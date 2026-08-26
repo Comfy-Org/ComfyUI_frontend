@@ -5,7 +5,15 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useResizeObserver, whenever } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  watch,
+} from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -49,6 +57,7 @@ let node: LGraphNode | undefined
 let widgetInstance: IBaseWidget | undefined
 let pointer: CanvasPointer | undefined
 let rowGeometry: { y: number; width: number; canvasHeight: number } | undefined
+let redrawOnActivation = false
 const scaleFactor = 2
 
 function findLegacyWidget():
@@ -105,6 +114,14 @@ watch(
 onBeforeUnmount(() => {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
 })
+onDeactivated(() => {
+  redrawOnActivation = true
+})
+onActivated(() => {
+  if (!redrawOnActivation) return
+  redrawOnActivation = false
+  draw()
+})
 
 whenever(() => !canvasStore.linearMode, bindWidget)
 watch(() => findLegacyWidget()?.widget, bindWidget, { flush: 'post' })
@@ -157,7 +174,8 @@ function withRowGeometry(run: () => void) {
 }
 
 function draw() {
-  if (!widgetInstance || !node || !rowEl.value) return
+  const element = canvasEl.value
+  if (!widgetInstance || !node || !rowEl.value || !element?.isConnected) return
   const widget = widgetInstance
   const host = node
   const row = rowEl.value
@@ -171,15 +189,15 @@ function draw() {
   if (grows) widget.computedHeight = height
   const overdrawPx = overdraw.value
   hitAreaHeight.value = height === 0 ? 0 : height + 2
-  canvasEl.value.height =
+  element.height =
     height === 0 ? 0 : (height + 2 + 2 * overdrawPx) * scaleFactor
-  canvasEl.value.width = (width + 2 * overdrawPx) * scaleFactor
+  element.width = (width + 2 * overdrawPx) * scaleFactor
   withRowGeometry(() => {
-    const ctx = canvasEl.value.getContext('2d')
+    const ctx = element.getContext('2d')
     if (!ctx) return
     ctx.scale(scaleFactor, scaleFactor)
     ctx.translate(overdrawPx, overdrawPx + 1 - drawY)
-    widget.draw?.(ctx, host, width, drawY, drawnHeight)
+    widget.draw?.(ctx, host, width, drawY, drawnHeight, canvas.low_quality)
   })
 }
 function augmentToWidgetPointerEvent(

@@ -1134,7 +1134,6 @@ export const CORE_SETTINGS: SettingParams[] = [
     },
     defaultValue: 8,
     versionAdded: '1.26.7',
-    hideInVueNodes: true,
   },
   {
     id: 'Comfy.Canvas.SelectionToolbox',
