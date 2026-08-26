@@ -21,6 +21,7 @@ import { useExecutionErrorStore } from './executionErrorStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
+import { registerNodeTypeCullingOptOut } from '@/services/vueNodeCullingService'
 import { useSidebarTabStore } from './workspace/sidebarTabStore'
 
 const legacySeverityKinds = new Map<
@@ -96,6 +97,9 @@ function workspaceStoreSetup() {
   const workflow = computed(() => useWorkflowStore())
   const colorPalette = useLegacyColorPaletteService()
   const bottomPanel = useBottomPanelStore()
+  const vueNodes = {
+    registerCullingOptOut: registerNodeTypeCullingOptOut
+  }
 
   const authStore = useAuthStore()
   const apiKeyStore = useApiKeyAuthStore()
@@ -144,6 +148,7 @@ function workspaceStoreSetup() {
     workflow,
     colorPalette,
     bottomPanel,
+    vueNodes,
     user: partialUserStore,
 
     lastNodeErrors: computed(() => executionErrorStore.lastNodeErrors),
