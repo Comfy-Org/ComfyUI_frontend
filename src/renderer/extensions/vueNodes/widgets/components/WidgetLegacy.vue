@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { useResizeObserver, whenever } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
@@ -43,6 +50,7 @@ let node: LGraphNode | undefined
 let widgetInstance: IBaseWidget | undefined
 let pointer: CanvasPointer | undefined
 let rowGeometry: { y: number; width: number; canvasHeight: number } | undefined
+let redrawOnActivation = false
 const scaleFactor = 2
 
 function findLegacyWidget():
@@ -86,6 +94,14 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
+})
+onDeactivated(() => {
+  redrawOnActivation = true
+})
+onActivated(() => {
+  if (!redrawOnActivation) return
+  redrawOnActivation = false
+  draw()
 })
 
 whenever(() => !canvasStore.linearMode, bindWidget)
@@ -139,10 +155,11 @@ function withRowGeometry(run: () => void) {
 }
 
 function draw() {
-  if (!widgetInstance || !node) return
+  const element = canvasEl.value
+  if (!widgetInstance || !node || !element?.isConnected) return
   const widget = widgetInstance
   const host = node
-  const row = canvasEl.value.parentElement
+  const row = element.parentElement
   const width = row.clientWidth
   const heights = getRowHeights(widget, host, row)
   const { minHeight, height, grows } = heights
@@ -151,14 +168,14 @@ function draw() {
   const drawY = classicDrawY(host, heights)
   rowGeometry = { y: drawY - 1, width, canvasHeight: height }
   if (grows) widget.computedHeight = height
-  canvasEl.value.height = height === 0 ? 0 : (height + 2) * scaleFactor
-  canvasEl.value.width = width * scaleFactor
+  element.height = height === 0 ? 0 : (height + 2) * scaleFactor
+  element.width = width * scaleFactor
   withRowGeometry(() => {
-    const ctx = canvasEl.value.getContext('2d')
+    const ctx = element.getContext('2d')
     if (!ctx) return
     ctx.scale(scaleFactor, scaleFactor)
     ctx.translate(0, 1 - drawY)
-    widget.draw?.(ctx, host, width, drawY, drawnHeight)
+    widget.draw?.(ctx, host, width, drawY, drawnHeight, canvas.low_quality)
   })
 }
 function augmentToWidgetPointerEvent(
