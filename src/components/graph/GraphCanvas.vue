@@ -18,12 +18,13 @@
       @pointermove.capture="forwardPointerMovePanEvent"
       @keydown="forwardKeyDownToCanvas"
     >
-      <LGraphNode
-        v-for="nodeData in allNodes"
-        :key="nodeData.id"
-        :node-data
-        :data-node-id="nodeData.id"
-      />
+      <KeepAlive v-for="nodeData in allNodes" :key="nodeData.id">
+        <LGraphNode
+          v-if="activeNodeIds.has(nodeData.id)"
+          :node-data
+          :data-node-id="nodeData.id"
+        />
+      </KeepAlive>
     </TransformPane>
     <LinkOverlayCanvas
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
@@ -165,11 +166,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { cn } from '@comfyorg/tailwind-utils'
-import { until, useEventListener, whenever } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
+import { until, useElementSize, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
   defineAsyncComponent,
@@ -283,10 +280,9 @@ import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPan
 import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
-import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
-import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
-import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
-import { api } from '@/scripts/api'
+import { useViewportKeepAlive } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlive'
+import { useViewportKeepAlivePins } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlivePins'
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -315,6 +311,7 @@ const emit = defineEmits<{
   ready: []
 }>()
 const canvasRef = ref<HTMLCanvasElement | null>(null)
+const { width: canvasWidth, height: canvasHeight } = useElementSize(canvasRef)
 const transformPaneRef =
   useTemplateRef<InstanceType<typeof TransformPane>>('transformPaneRef')
 const vueNodeDropTarget = computed(() => {
@@ -518,6 +515,31 @@ const allNodes = computed((): NodeState[] => {
   const graphId = canvasStore.currentGraph?.id
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
+})
+const allNodeIds = computed(() => allNodes.value.map(({ id }) => id))
+const nodeTypesById = computed(
+  () => new Map(allNodes.value.map(({ id, type }) => [id, type]))
+)
+const { pinnedNodeIds } = useViewportKeepAlivePins({
+  getRoot: () => vueNodeDropTarget.value,
+  getLinkConnector: () => canvasStore.canvas?.linkConnector
+})
+const { activeNodeIds } = useViewportKeepAlive({
+  nodeIds: allNodeIds,
+  getNodeType: (nodeId) => nodeTypesById.value.get(nodeId),
+  pinnedNodeIds,
+  isEnabled: () => settingStore.get('Comfy.VueNodes.ViewportKeepAlive'),
+  getNodeBounds: (nodeId) => {
+    const { rootGraphId } = canvasStore
+    return rootGraphId
+      ? (layoutStore.getNodeLayout(rootGraphId, nodeId)?.bounds ?? null)
+      : null
+  },
+  getViewportSize: () => ({
+    width: canvasWidth.value,
+    height: canvasHeight.value
+  }),
+  getGeometryVersion: () => layoutStore.geometryVersion
 })
 
 useViewportPreview({
