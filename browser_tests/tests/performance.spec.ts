@@ -508,11 +508,9 @@ test.describe('Performance', { tag: ['@perf'] }, () => {
       const m = await comfyPage.perf.stopMeasuring('vue-zoom-culling')
       recordMeasurement(m)
       console.log(
-        `Vue zoom culling: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame`
+        `Vue zoom culling: ${m.styleRecalcs} style recalcs, ${m.layouts} layouts, ${m.frameDurationMs.toFixed(1)}ms/frame`,
       )
     })
-  })
-
   })
 
   test(
