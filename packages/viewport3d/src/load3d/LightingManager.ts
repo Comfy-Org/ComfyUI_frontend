@@ -4,6 +4,7 @@ import type {
   EventManagerInterface,
   LightingManagerInterface
 } from './interfaces'
+import type { LightInfoLight } from '#/lightInfo/types'
 
 export class LightingManager implements LightingManagerInterface {
   lights: THREE.Light[] = []
@@ -66,6 +67,30 @@ export class LightingManager implements LightingManagerInterface {
     })
 
     this.eventManager.emitEvent('lightIntensityChange', intensity)
+  }
+
+  getLightInfo(): LightInfoLight[] {
+    return this.lights.flatMap((light): LightInfoLight[] => {
+      const color = `#${light.color.getHexString()}`
+      if (light instanceof THREE.AmbientLight) {
+        return [{ type: 'hemisphere', color, intensity: light.intensity }]
+      }
+      if (light instanceof THREE.DirectionalLight) {
+        const { x, y, z } = light.position
+        const target = light.target.position
+        return [
+          {
+            type: 'directional',
+            color,
+            intensity: light.intensity,
+            position: { x, y, z },
+            target: { x: target.x, y: target.y, z: target.z },
+            castShadow: light.castShadow
+          }
+        ]
+      }
+      return []
+    })
   }
 
   setHDRIMode(hdriActive: boolean): void {

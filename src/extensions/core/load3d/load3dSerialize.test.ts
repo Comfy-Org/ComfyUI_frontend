@@ -7,6 +7,7 @@ import type {
   CameraState,
   ModelAnimationState
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import type { LightInfoLight } from '@comfyorg/viewport3d/lightInfo/types'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 function makeNode(props: Record<string, unknown> = {}): LGraphNode {
@@ -19,6 +20,10 @@ const baseCameraState: CameraState = {
   zoom: 1,
   cameraType: 'perspective'
 } as unknown as CameraState
+
+const viewportLights: LightInfoLight[] = [
+  { type: 'hemisphere', color: '#ffffff', intensity: 1.5 }
+]
 
 function makeLoad3d({
   cameraType = 'perspective',
@@ -37,14 +42,24 @@ function makeLoad3d({
     getCameraState: vi.fn(() => baseCameraState),
     stopRecording: vi.fn(),
     getModelInfo: vi.fn(() => modelInfo),
-    getAppliedAnimation: vi.fn(() => animation)
+    getAppliedAnimation: vi.fn(() => animation),
+    getLightInfo: vi.fn(() => viewportLights)
   } as unknown as Load3d
 }
 
 describe('snapshotLoad3dState', () => {
-  it('returns only camera_info and model_3d_info', () => {
+  it('returns camera_info, model_3d_info and light_info', () => {
     const result = snapshotLoad3dState(makeNode(), makeLoad3d())
-    expect(Object.keys(result).sort()).toEqual(['camera_info', 'model_3d_info'])
+    expect(Object.keys(result).sort()).toEqual([
+      'camera_info',
+      'light_info',
+      'model_3d_info'
+    ])
+  })
+
+  it('records the viewport lights', () => {
+    const result = snapshotLoad3dState(makeNode(), makeLoad3d())
+    expect(result.light_info).toEqual(viewportLights)
   })
 
   it('writes the camera state into properties["Camera Config"]', () => {

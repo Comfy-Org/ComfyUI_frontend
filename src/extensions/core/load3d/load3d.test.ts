@@ -192,6 +192,7 @@ interface FakeLoad3d {
   getCurrentCameraType: ReturnType<typeof vi.fn>
   getModelInfo: ReturnType<typeof vi.fn>
   getAppliedAnimation: ReturnType<typeof vi.fn>
+  getLightInfo: ReturnType<typeof vi.fn>
   applyModelTransform: ReturnType<typeof vi.fn>
   isSplatModel: ReturnType<typeof vi.fn>
   forceRender: ReturnType<typeof vi.fn>
@@ -209,6 +210,7 @@ function makeLoad3dMock(): FakeLoad3d {
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getModelInfo: vi.fn(() => null),
     getAppliedAnimation: vi.fn(() => null),
+    getLightInfo: vi.fn(() => []),
     applyModelTransform: vi.fn(),
     isSplatModel: vi.fn(() => false),
     forceRender: vi.fn(),
@@ -1056,6 +1058,7 @@ describe('Comfy.Load3D scene widget serializeValue caching', () => {
       handleResize: vi.fn(),
       getModelInfo: vi.fn(() => null),
       getAppliedAnimation: vi.fn(() => null),
+      getLightInfo: vi.fn(() => []),
       getRecordingData: vi.fn(() => null)
     }
   }
