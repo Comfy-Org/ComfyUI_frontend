@@ -286,6 +286,59 @@ describe('AnimationManager', () => {
     })
   })
 
+  describe('getAppliedAnimation', () => {
+    function setupTwoClips() {
+      manager.setupModelAnimations(
+        makeAnimatedModel([makeClip('a', 4), makeClip('b', 4)]),
+        null
+      )
+    }
+
+    it('is null while the model still shows its bind pose', () => {
+      setupTwoClips()
+
+      expect(manager.getAppliedAnimation()).toBeNull()
+    })
+
+    it('reports the clip and time after a seek', () => {
+      setupTwoClips()
+      manager.updateSelectedAnimation(1)
+
+      manager.setAnimationTime(1.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 1, time: 1.5 })
+    })
+
+    it('reports the frame reached by playback', () => {
+      setupTwoClips()
+      manager.toggleAnimation(true)
+
+      manager.update(0.5)
+
+      expect(manager.getAppliedAnimation()).toEqual({ clip: 0, time: 0.5 })
+    })
+
+    it.for([
+      {
+        reset: 'selecting another clip',
+        act: (m: AnimationManager) => m.updateSelectedAnimation(1)
+      },
+      {
+        reset: 'loading another model',
+        act: (m: AnimationManager) =>
+          m.setupModelAnimations(makeAnimatedModel([makeClip('c', 2)]), null)
+      },
+      { reset: 'disposing', act: (m: AnimationManager) => m.dispose() }
+    ])('returns to the bind pose after $reset', ({ act }) => {
+      setupTwoClips()
+      manager.setAnimationTime(2)
+
+      act(manager)
+
+      expect(manager.getAppliedAnimation()).toBeNull()
+    })
+  })
+
   describe('dispose', () => {
     it('stops all actions, clears state, and emits an empty list', () => {
       manager.setupModelAnimations(

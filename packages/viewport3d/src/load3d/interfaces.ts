@@ -44,6 +44,12 @@ export interface Model3DTransform {
   position: Vector3
   quaternion: Quaternion
   scale: Vector3
+  animation?: ModelAnimationState
+}
+
+export interface ModelAnimationState {
+  clip: number
+  time: number
 }
 
 export type Model3DInfo = Model3DTransform[]
@@ -208,6 +214,7 @@ export interface AnimationManagerInterface extends BaseManager {
   getAnimationTime(): number
   getAnimationDuration(): number
   setAnimationTime(time: number): void
+  getAppliedAnimation(): ModelAnimationState | null
 }
 
 export interface ModelManagerInterface {

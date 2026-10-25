@@ -75,6 +75,7 @@ function makeLoad3dMock(): Load3d {
     getCurrentCameraType: vi.fn(() => 'perspective'),
     getCameraState: vi.fn(() => ({ position: { x: 0, y: 0, z: 0 } })),
     getModelInfo: vi.fn(() => null),
+    getAppliedAnimation: vi.fn(() => null),
     cameraManager: { perspectiveCamera: { fov: 75 } },
     currentLoadGeneration: 0
   })

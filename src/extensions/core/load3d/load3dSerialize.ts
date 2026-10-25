@@ -35,7 +35,10 @@ export function snapshotLoad3dState(
   load3d.stopRecording()
 
   const modelInfo = load3d.getModelInfo()
-  const model_3d_info: Model3DInfo = modelInfo ? [modelInfo] : []
+  const animation = load3d.getAppliedAnimation()
+  const model_3d_info: Model3DInfo = modelInfo
+    ? [animation ? { ...modelInfo, animation } : modelInfo]
+    : []
 
   return {
     camera_info: cameraConfig.state ?? null,

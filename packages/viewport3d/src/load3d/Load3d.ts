@@ -25,6 +25,7 @@ import type {
   LoadModelOutcome,
   MaterialMode,
   Model3DTransform,
+  ModelAnimationState,
   UpDirection
 } from './interfaces'
 import { computeLetterboxedViewport, isLoad3dActive } from './load3dViewport'
@@ -598,6 +599,10 @@ class Load3d extends Viewport3d {
   public setAnimationTime(time: number): void {
     this.animationManager.setAnimationTime(time)
     this.forceRender()
+  }
+
+  public getAppliedAnimation(): ModelAnimationState | null {
+    return this.animationManager.getAppliedAnimation()
   }
 
   public captureThumbnail(

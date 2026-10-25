@@ -3,7 +3,10 @@ import { nextTick, reactive, toRaw, watch } from 'vue'
 
 import type Load3d from '@comfyorg/viewport3d/load3d/Load3d'
 import { snapshotLoad3dState } from '@/extensions/core/load3d/load3dSerialize'
-import type { CameraState } from '@comfyorg/viewport3d/load3d/interfaces'
+import type {
+  CameraState,
+  ModelAnimationState
+} from '@comfyorg/viewport3d/load3d/interfaces'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 function makeNode(props: Record<string, unknown> = {}): LGraphNode {
@@ -20,18 +23,21 @@ const baseCameraState: CameraState = {
 function makeLoad3d({
   cameraType = 'perspective',
   fov = 35,
-  modelInfo = { transform: { position: [0, 0, 0] } }
+  modelInfo = { transform: { position: [0, 0, 0] } },
+  animation = null
 }: {
   cameraType?: string
   fov?: number
   modelInfo?: unknown
+  animation?: ModelAnimationState | null
 } = {}) {
   return {
     getCurrentCameraType: vi.fn(() => cameraType),
     cameraManager: { perspectiveCamera: { fov } },
     getCameraState: vi.fn(() => baseCameraState),
     stopRecording: vi.fn(),
-    getModelInfo: vi.fn(() => modelInfo)
+    getModelInfo: vi.fn(() => modelInfo),
+    getAppliedAnimation: vi.fn(() => animation)
   } as unknown as Load3d
 }
 
@@ -76,6 +82,17 @@ describe('snapshotLoad3dState', () => {
       makeLoad3d({ modelInfo: info })
     )
     expect(result.model_3d_info).toEqual([info])
+  })
+
+  it('attaches the applied animation frame to the model entry', () => {
+    const info = { transform: { position: [1, 2, 3] } }
+    const result = snapshotLoad3dState(
+      makeNode(),
+      makeLoad3d({ modelInfo: info, animation: { clip: 2, time: 0.75 } })
+    )
+    expect(result.model_3d_info).toEqual([
+      { ...info, animation: { clip: 2, time: 0.75 } }
+    ])
   })
 
   it('returns an empty model_3d_info list when no model is loaded', () => {
