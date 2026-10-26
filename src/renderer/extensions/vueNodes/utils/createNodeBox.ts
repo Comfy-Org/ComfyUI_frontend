@@ -1,8 +1,6 @@
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type {
-  DefaultConnectionColors,
-  Point
-} from '@/lib/litegraph/src/interfaces'
+import type { DefaultConnectionColors } from '@comfyorg/graph-model/interfaces'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   NodeBox,
   NodeBoxSlot,
@@ -37,7 +35,7 @@ export function createNodeBox(
   const bounds = { x, y, width, height }
   const titleHeight = Math.max(0, node.pos[1] - y)
 
-  if (node.flags?.collapsed) {
+  if (node.flags.collapsed) {
     return {
       bounds,
       color: colors?.body,
@@ -69,8 +67,8 @@ export function createNodeBox(
           : undefined
     })
   }
-  node.inputs?.forEach((slot, index) => addSlot(slot, index, true))
-  node.outputs?.forEach((slot, index) => addSlot(slot, index, false))
+  node.inputs.forEach((slot, index) => addSlot(slot, index, true))
+  node.outputs.forEach((slot, index) => addSlot(slot, index, false))
 
   const widgets: NodeBoxWidget[] = []
   for (const widget of node.widgets ?? []) {
