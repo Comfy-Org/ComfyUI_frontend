@@ -33,7 +33,7 @@ const HYSTERESIS = 0.15
  */
 export function getLowQualityThreshold(
   minFontSize: number,
-  devicePixelRatio = window.devicePixelRatio || 1
+  devicePixelRatio = window.devicePixelRatio || 1,
 ): number {
   if (minFontSize <= 0) return 0
 
@@ -52,16 +52,11 @@ export function useLowQualityRendering(canvas: Ref<LGraphCanvas | undefined>) {
     devicePixelRatio.value = window.devicePixelRatio || 1
   })
 
-  // Read from the setting rather than the canvas instance: the instance field
-  // is a plain getter, so a settings change would not re-evaluate this until
-  // something else moved the camera.
   const threshold = computed(() =>
     getLowQualityThreshold(
-      settingStore.get('LiteGraph.Canvas.MinFontSizeForLOD') ??
-        canvas.value?.min_font_size_for_lod ??
-        0,
-      devicePixelRatio.value
-    )
+      settingStore.get('LiteGraph.Canvas.MinFontSizeForLOD'),
+      devicePixelRatio.value,
+    ),
   )
 
   const isLowQuality = ref(false)
@@ -73,17 +68,11 @@ export function useLowQualityRendering(canvas: Ref<LGraphCanvas | undefined>) {
       return
     }
 
-    // Asymmetric bounds: drop into boxes at the threshold, but climb back out
-    // only once clearly above it.
     isLowQuality.value = isLowQuality.value
       ? camera.z < limit * (1 + HYSTERESIS)
       : camera.z < limit
   })
 
-  // Vue owns node interaction only while its components exist. Below the
-  // threshold none are mounted, so litegraph has to take hit-testing back or
-  // the graph becomes unselectable, undraggable and unresizable while boxes
-  // are showing - with right-click still working, which is worse than either.
   watchEffect(() => {
     LiteGraph.vueNodesSuspended = isLowQuality.value
   })
@@ -96,7 +85,7 @@ export function useLowQualityRendering(canvas: Ref<LGraphCanvas | undefined>) {
     () => {
       canvas.value?.setDirty(true, true)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { isLowQuality }

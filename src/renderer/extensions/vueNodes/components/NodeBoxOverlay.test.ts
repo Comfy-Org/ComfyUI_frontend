@@ -1,6 +1,4 @@
-import { createTestingPinia } from '@pinia/testing'
 import { render, screen } from '@testing-library/vue'
-import { setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
@@ -8,33 +6,33 @@ import NodeBoxOverlay from '@/renderer/extensions/vueNodes/components/NodeBoxOve
 
 const callbacks = vi.hoisted(() => ({
   frame: vi.fn<() => void>(),
-  resize: vi.fn<() => void>()
+  resize: vi.fn<() => void>(),
 }))
 
-vi.mock('@vueuse/core', () => ({
+vi.mock<unknown>(import('@vueuse/core'), () => ({
   useRafFn: (callback: () => void) =>
     callbacks.frame.mockImplementation(callback),
   useResizeObserver: (_target: unknown, callback: () => void) =>
-    callbacks.resize.mockImplementation(callback)
+    callbacks.resize.mockImplementation(callback),
 }))
 
 const camera = reactive({ x: -100, y: -50, z: 2 })
 
-vi.mock('@/renderer/core/layout/transform/useTransformState', () => ({
-  useTransformState: () => ({ camera })
-}))
+vi.mock<unknown>(
+  import('@/renderer/core/layout/transform/useTransformState'),
+  () => ({ useTransformState: () => ({ camera }) }),
+)
 
 const originalDpr = window.devicePixelRatio
 
 function setDpr(value: number): void {
   Object.defineProperty(window, 'devicePixelRatio', {
     configurable: true,
-    value
+    value,
   })
 }
 
 beforeEach(() => {
-  setActivePinia(createTestingPinia({ stubActions: false }))
   Object.assign(camera, { x: -100, y: -50, z: 2 })
   setDpr(2)
 })
@@ -51,14 +49,14 @@ describe('NodeBoxOverlay', () => {
       save: vi.fn(),
       scale: vi.fn(),
       setTransform: vi.fn(),
-      translate: vi.fn()
+      translate: vi.fn(),
     }
     const { rerender } = render(NodeBoxOverlay, { props: { getBoxes } })
     const canvas = screen.getByTestId<HTMLCanvasElement>('node-box-overlay')
     Object.defineProperties(canvas, {
       clientHeight: { configurable: true, value: 200 },
       clientWidth: { configurable: true, value: 400 },
-      getContext: { configurable: true, value: () => context }
+      getContext: { configurable: true, value: () => context },
     })
 
     callbacks.resize()
@@ -72,7 +70,7 @@ describe('NodeBoxOverlay', () => {
       x: 100,
       y: 50,
       width: 200,
-      height: 100
+      height: 100,
     })
 
     callbacks.frame()
