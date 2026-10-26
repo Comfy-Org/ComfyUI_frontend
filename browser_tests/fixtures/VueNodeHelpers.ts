@@ -285,9 +285,9 @@ export class VueNodeHelpers {
       }
     } catch (error) {
       const belowLod = await this.page.evaluate(() => {
-        const canvas = window.app?.canvas
-        const minFontSize = canvas?.min_font_size_for_lod ?? 0
-        if (!canvas || minFontSize <= 0) return null
+        const canvas = window.app!.canvas
+        const minFontSize = canvas.min_font_size_for_lod
+        if (minFontSize <= 0) return null
 
         const textSize = window.LiteGraph?.NODE_TEXT_SIZE ?? 14
         const threshold =
@@ -300,7 +300,7 @@ export class VueNodeHelpers {
       if (belowLod) {
         throw new Error(
           `No Vue nodes are addressable: canvas zoom ${belowLod.scale.toFixed(3)} is below the level-of-detail threshold ${belowLod.threshold.toFixed(3)}, so nodes render as canvas boxes with no [data-node-id] element. Call ensureNodesAddressable(comfyPage) after loading, or set a zoom above the threshold.`,
-          { cause: error }
+          { cause: error },
         )
       }
       throw error

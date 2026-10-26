@@ -2,7 +2,7 @@
  * Draws nodes in the simplified form litegraph uses when zoomed out.
  *
  * Matches `LGraphCanvas.drawNode` under `low_quality`, which is not a plain
- * rectangle: it still draws the title bar in the node's own colour, the slots
+ * rectangle: it still draws the title bar in the node's own color, the slots
  * as small squares, and the widgets as rectangles - it drops only text,
  * rounding, strokes, badges and shadows. Rendering less than that makes the
  * graph change shape at the threshold rather than just losing detail.
@@ -10,13 +10,15 @@
  * Pure canvas drawing with no graph or renderer dependencies: it needs only a
  * 2D context and plain data.
  */
-import type { Bounds } from '@/renderer/core/layout/types'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
-/** Centre of a slot, in graph space. */
+import { boundsIntersect } from '@/renderer/core/layout/utils/layoutMath'
+
+/** Center of a slot, in graph space. */
 export interface NodeBoxSlot {
   x: number
   y: number
-  /** Type colour; falls back to the shared default when absent. */
+  /** Type color; falls back to the shared default when absent. */
   color?: string
 }
 
@@ -32,7 +34,7 @@ export interface NodeBox {
   bounds: Bounds
   /** Node's own background; falls back to the shared default when absent. */
   color?: string
-  /** Title bar colour; falls back to the shared title default when absent. */
+  /** Title bar color; falls back to the shared title default when absent. */
   titleColor?: string
   /** Height of the title strip at the top of {@link bounds}. */
   titleHeight?: number
@@ -61,12 +63,12 @@ const SEPARATOR_COLOR = 'rgba(0,0,0,0.2)'
 
 export function includeNodeTitleInBounds(
   bounds: Bounds,
-  titleHeight: number
+  titleHeight: number,
 ): Bounds {
   return {
     ...bounds,
     y: bounds.y - titleHeight,
-    height: bounds.height + titleHeight
+    height: bounds.height + titleHeight,
   }
 }
 
@@ -81,7 +83,7 @@ export function drawNodeBoxes(
   boxes: Iterable<NodeBox>,
   camera: NodeBoxCamera,
   viewport: Bounds,
-  style: NodeBoxStyle
+  style: NodeBoxStyle,
 ): number {
   const scale = camera.z || 1
 
@@ -89,11 +91,9 @@ export function drawNodeBoxes(
   ctx.scale(scale, scale)
   ctx.translate(camera.x, camera.y)
 
-  // Drawn in passes so the whole graph shares one fillStyle per pass, rather
-  // than cycling body/title/slot colours once per node.
   const visible: NodeBox[] = []
   for (const box of boxes) {
-    if (intersects(box.bounds, viewport)) visible.push(box)
+    if (boundsIntersect(box.bounds, viewport)) visible.push(box)
   }
 
   let currentColor = ''
@@ -103,7 +103,7 @@ export function drawNodeBoxes(
 
     ctx.fillStyle = fallback
     if (desired !== fallback) ctx.fillStyle = desired
-    currentColor = String(ctx.fillStyle)
+    currentColor = ctx.fillStyle
   }
 
   for (const { bounds, color } of visible) {
@@ -124,22 +124,16 @@ export function drawNodeBoxes(
   }
 
   setFill(style.widgetColor, style.widgetColor)
-  for (const { widgets } of visible) {
-    if (!widgets) continue
-    for (const widget of widgets) {
-      ctx.fillRect(widget.x, widget.y, widget.width, widget.height)
-    }
-  }
+  drawNodeBoxWidgets(ctx, visible)
 
-  for (const { slots } of visible) {
-    if (!slots) continue
+  for (const { slots = [] } of visible) {
     for (const slot of slots) {
       setFill(slot.color, style.defaultSlotColor)
       ctx.fillRect(
         slot.x - SLOT_SIZE / 2,
         slot.y - SLOT_SIZE / 2,
         SLOT_SIZE,
-        SLOT_SIZE
+        SLOT_SIZE,
       )
     }
   }
@@ -148,11 +142,13 @@ export function drawNodeBoxes(
   return visible.length
 }
 
-function intersects(a: Bounds, b: Bounds): boolean {
-  return !(
-    a.x + a.width < b.x ||
-    b.x + b.width < a.x ||
-    a.y + a.height < b.y ||
-    b.y + b.height < a.y
-  )
+function drawNodeBoxWidgets(
+  ctx: CanvasRenderingContext2D,
+  boxes: readonly NodeBox[],
+): void {
+  for (const { widgets = [] } of boxes) {
+    for (const widget of widgets) {
+      ctx.fillRect(widget.x, widget.y, widget.width, widget.height)
+    }
+  }
 }
