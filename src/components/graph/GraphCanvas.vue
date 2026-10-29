@@ -166,7 +166,11 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { cn } from '@comfyorg/tailwind-utils'
 import { until, useElementSize, useEventListener, whenever } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
 import {
   computed,
   defineAsyncComponent,
@@ -280,9 +284,12 @@ import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPan
 import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import { useViewportKeepAlive } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlive'
 import { useViewportKeepAlivePins } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlivePins'
-import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
+import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { useNewUserService } from '@/services/useNewUserService'
@@ -516,17 +523,12 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
-const allNodeIds = computed(() => allNodes.value.map(({ id }) => id))
-const nodeTypesById = computed(
-  () => new Map(allNodes.value.map(({ id, type }) => [id, type]))
-)
 const { pinnedNodeIds } = useViewportKeepAlivePins({
   getRoot: () => vueNodeDropTarget.value,
-  getLinkConnector: () => canvasStore.canvas?.linkConnector
+  getLinkConnector: () => canvasStore.canvas?.linkConnector,
 })
 const { activeNodeIds } = useViewportKeepAlive({
-  nodeIds: allNodeIds,
-  getNodeType: (nodeId) => nodeTypesById.value.get(nodeId),
+  nodes: allNodes,
   pinnedNodeIds,
   isEnabled: () => settingStore.get('Comfy.VueNodes.ViewportKeepAlive'),
   getNodeBounds: (nodeId) => {
@@ -537,9 +539,9 @@ const { activeNodeIds } = useViewportKeepAlive({
   },
   getViewportSize: () => ({
     width: canvasWidth.value,
-    height: canvasHeight.value
+    height: canvasHeight.value,
   }),
-  getGeometryVersion: () => layoutStore.geometryVersion
+  getGeometryVersion: () => layoutStore.geometryVersion,
 })
 
 useViewportPreview({
