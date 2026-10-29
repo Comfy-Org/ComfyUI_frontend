@@ -9,7 +9,7 @@ import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { boundsIntersect } from '@/renderer/core/layout/utils/layoutMath'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import {
-  getCullingOptOutVersion,
+  getCullingOptOuts,
   isNodeExcludedFromCulling
 } from '@/services/vueNodeCullingService'
 
@@ -79,24 +79,12 @@ export function useViewportKeepAlive({
   const activeNodeIds = shallowRef<Set<NodeId>>(new Set())
   let keepAliveActive = false
 
-  function shouldAttachNode(nodeId: NodeId, viewportBounds: Bounds): boolean {
-    const nodeType = getNodeType(nodeId)
-    if (isNodeExcludedFromCulling(nodeId, nodeType)) return true
-
-    const bounds = getNodeBounds(nodeId)
-    return (
-      !bounds ||
-      !isUsableBounds(bounds) ||
-      boundsIntersect(bounds, viewportBounds)
-    )
-  }
-
-  function getViewportActiveNodeIds(ids: NodeId[], viewportBounds: Bounds) {
+  function getViewportActiveNodeIds(viewportBounds: Bounds) {
     const next = new Set<NodeId>()
     for (const { id, type } of nodes.value) {
       const bounds = getNodeBounds(id)
       if (
-        isNodeTypeExcludedFromCulling(type) ||
+        isNodeExcludedFromCulling(id, type) ||
         !bounds ||
         !isUsableBounds(bounds) ||
         boundsIntersect(bounds, viewportBounds)

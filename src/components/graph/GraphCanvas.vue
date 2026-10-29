@@ -20,12 +20,17 @@
     >
       <KeepAlive v-for="nodeData in allNodes" :key="nodeData.id">
         <LGraphNode
-          v-if="activeNodeIds.has(nodeData.id)"
+          v-if="renderedNodeIds.has(nodeData.id)"
           :node-data
           :data-node-id="nodeData.id"
         />
       </KeepAlive>
     </TransformPane>
+    <NodeBoxOverlay
+      v-if="shouldRenderVueNodes && comfyAppReady && isLowQuality"
+      :get-boxes="getNodeBoxes"
+      :content-version="boxContentVersion"
+    />
     <LinkOverlayCanvas
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       :canvas="comfyApp.canvas"
@@ -153,63 +158,6 @@
       <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
-  <canvas
-    id="graph-canvas"
-    ref="canvasRef"
-    tabindex="1"
-    class="absolute inset-0 size-full touch-none"
-  />
-
-  <!-- TransformPane for Vue node rendering -->
-  <TransformPane
-    v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
-    ref="transformPaneRef"
-    :canvas="comfyApp.canvas"
-    :inert="canvasStore.isPickingNodes"
-    @wheel.capture="canvasInteractions.forwardEventToCanvas"
-    @pointerdown.capture="forwardPointerDownPanEvent"
-    @pointerup.capture="forwardPointerUpPanEvent"
-    @pointermove.capture="forwardPointerMovePanEvent"
-    @keydown.space="forwardSpaceKeyEvent"
-  >
-    <KeepAlive v-for="nodeData in allNodes" :key="nodeData.id">
-      <LGraphNode
-        v-if="renderedNodeIds.has(nodeData.id)"
-        :node-data
-        :data-node-id="nodeData.id"
-      />
-    </KeepAlive>
-  </TransformPane>
-
-  <NodeBoxOverlay
-    v-if="shouldRenderVueNodes && comfyAppReady && isLowQuality"
-    :get-boxes="getNodeBoxes"
-    :content-version="boxContentVersion"
-  />
-
-  <LinkOverlayCanvas
-    v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
-    :canvas="comfyApp.canvas"
-    @ready="onLinkOverlayReady"
-    @dispose="onLinkOverlayDispose"
-  />
-
-  <SelectionRectangle v-if="comfyAppReady" />
-
-  <NodeTooltip v-if="tooltipEnabled" />
-  <NodeSearchboxPopover ref="nodeSearchboxPopoverRef" />
-  <NodeDragPreview />
-  <VueNodeSwitchPopup />
-
-  <!-- Initialize components after comfyApp is ready. useAbsolutePosition requires
-  canvasStore.canvas to be initialized. -->
-  <template v-if="comfyAppReady">
-    <TitleEditor />
-    <SelectionToolbox v-if="selectionToolboxEnabled" />
-    <NodeContextMenu />
-    <!-- Render legacy DOM widgets only when Vue nodes are disabled -->
-    <DomWidgets v-if="!shouldRenderVueNodes" />
-  </template>
 </template>
 
 <script lang="ts">
@@ -217,7 +165,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useElementSize, useEventListener } from '@vueuse/core'
+import { until, useElementSize, useEventListener, whenever } from '@vueuse/core'
 import {
   computed,
   defineAsyncComponent,
@@ -319,7 +267,11 @@ import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { Bounds, NodeId } from '@/renderer/core/layout/types'
+import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
+import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import type { NodeId } from '@/renderer/core/layout/types'
 import { boundsIntersect } from '@/renderer/core/layout/utils/layoutMath'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
@@ -331,13 +283,9 @@ import { useLowQualityRendering } from '@/renderer/extensions/vueNodes/composabl
 import { useViewportKeepAlive } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlive'
 import { useViewportKeepAlivePins } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlivePins'
 import { createNodeBox } from '@/renderer/extensions/vueNodes/utils/createNodeBox'
-import {
-  LIGHT_THEME_NODE_LIGHTNESS,
-  applyLightThemeColor,
-  isRenderableColor
-} from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
-import { UnauthorizedError } from '@/scripts/api'
-import { app as comfyApp } from '@/scripts/app'
+import { isRenderableColor } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
+import { useApp } from '@/scripts/appInstance'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { updateControlWidgetLabel } from '@/core/graph/widgets/valueControlWidgets'
@@ -345,10 +293,7 @@ import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
 import { useThemeService } from '@/platform/theme/themeService'
 import { useNewUserService } from '@/services/useNewUserService'
 import { isNodeExcludedFromCulling } from '@/services/vueNodeCullingService'
-import {
-  collapseOutsideSelectionOnPrimaryPointerDown,
-  shouldIgnoreCopyPaste
-} from '@/workbench/eventHelpers'
+import { collapseOutsideSelectionOnPrimaryPointerDown } from '@/workbench/eventHelpers'
 import { storeToRefs } from 'pinia'
 
 import { useBootstrapStore } from '@/stores/bootstrapStore'
@@ -578,7 +523,6 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
-const allNodeIds = computed(() => allNodes.value.map(({ id }) => id))
 const nodeTypesById = computed(
   () => new Map(allNodes.value.map(({ id, type }) => [id, type]))
 )
@@ -588,8 +532,8 @@ const nodeColors = computed(() => {
     { body?: string; title?: string } | undefined
   >()
   for (const node of allNodes.value) {
-    const body = applyLightThemeColor(node.bgcolor)
-    const title = applyLightThemeColor(node.color)
+    const body = themeStore.toNodeColor(node.bgcolor)
+    const title = themeStore.toNodeColor(node.color)
     colors.set(node.id, {
       body: isRenderableColor(body) ? body : undefined,
       title: isRenderableColor(title) ? title : undefined
@@ -647,6 +591,15 @@ const { activeNodeIds } = useViewportKeepAlive({
   }),
   getGeometryVersion: () => layoutStore.geometryVersion
 })
+
+useViewportPreview({
+  canvasElement: () => canvasRef.value,
+  enabled: () =>
+    shouldRenderVueNodes.value &&
+    settingStore.get('Comfy.Node.DownscaleImagePreviews'),
+  nodes: () => allNodes.value
+})
+
 const { isLowQuality } = useLowQualityRendering(
   computed(() => canvasStore.canvas ?? undefined)
 )
