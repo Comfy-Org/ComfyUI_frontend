@@ -1,3 +1,5 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import type { App } from 'vue'
@@ -5,16 +7,15 @@ import { createI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
+import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import {
   TaskNotFoundError,
   taskService,
 } from '@/platform/tasks/services/taskService'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
@@ -22,10 +23,8 @@ import type {
 } from '@/platform/workspace/api/deploymentModelUploadApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
-
-import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
-import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))

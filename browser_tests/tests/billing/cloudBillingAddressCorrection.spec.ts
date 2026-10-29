@@ -1,6 +1,3 @@
-import { expect } from '@playwright/test'
-import type { Page, Route } from '@playwright/test'
-
 import { mockCloudComfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
@@ -13,6 +10,9 @@ import {
   openedUrls,
   recordOpenedUrl,
 } from '@e2e/fixtures/utils/recordOpenedUrl'
+import { expect } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
+
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 type AddressStatus =

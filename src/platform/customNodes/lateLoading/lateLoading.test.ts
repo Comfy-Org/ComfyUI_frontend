@@ -1,3 +1,5 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
@@ -12,9 +14,11 @@ import { computed } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
+import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
 import {
@@ -24,13 +28,9 @@ import {
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
-import { loadExtensions } from '@/platform/extensions/services/extensionLoader'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'

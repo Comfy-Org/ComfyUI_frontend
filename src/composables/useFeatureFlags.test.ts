@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import {
   assert,
   afterEach,
@@ -14,15 +15,14 @@ import {
   startFeatureFlagTelemetry,
   useFeatureFlags,
 } from '@/composables/useFeatureFlags'
-import * as distributionTypes from '@/platform/distribution/types'
 import {
   setLocalBillingNewUxEnabled,
   setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
+import * as distributionTypes from '@/platform/distribution/types'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 

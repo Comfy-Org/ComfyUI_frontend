@@ -1,10 +1,10 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyPageFixture as test,
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 test.describe(
   'Plain legacy widgets',

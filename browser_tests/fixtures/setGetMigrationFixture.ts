@@ -1,10 +1,8 @@
-import { z } from 'zod'
-
 import type { PromptResponse } from '@comfyorg/api-client/types'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { z } from 'zod'
 
 const promptRequest = z.object({ prompt: zComfyApiWorkflow })
 

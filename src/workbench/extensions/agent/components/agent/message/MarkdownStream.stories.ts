@@ -1,9 +1,9 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import { CORE_KEYBINDINGS } from '@/platform/keybindings/defaults'
+
 import MarkdownStream from './MarkdownStream.vue'
 
 const meta: Meta<typeof MarkdownStream> = {

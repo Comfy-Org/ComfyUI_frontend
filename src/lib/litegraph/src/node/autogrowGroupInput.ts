@@ -1,8 +1,8 @@
-import { shallowReadonly, shallowRef } from 'vue'
-
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { shallowReadonly, shallowRef } from 'vue'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
 

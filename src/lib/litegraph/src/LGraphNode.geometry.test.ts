@@ -1,13 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
-import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { bindMountedNodeSize } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+
+import { LGraph, LGraphNode, LiteGraph } from './litegraph'
 
 describe('layout geometry projection', () => {
   beforeEach(() => {

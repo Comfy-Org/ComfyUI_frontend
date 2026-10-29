@@ -1,7 +1,6 @@
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
-import { describe, expect, it } from 'vitest'
-
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { describe, expect, it } from 'vitest'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 

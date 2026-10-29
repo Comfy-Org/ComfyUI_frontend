@@ -1,26 +1,25 @@
-import { expect } from '@playwright/test'
-import type { ConsoleMessage, Locator, Page } from '@playwright/test'
-
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { parseNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
-
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
-import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
 import type { ComfyMenu } from '@e2e/fixtures/components/ComfyMenu'
-import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
 import type { ContextMenu } from '@e2e/fixtures/components/ContextMenu'
-import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
-import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { SubgraphEditor } from '@e2e/fixtures/components/SubgraphEditor'
+import type { CanvasHelper } from '@e2e/fixtures/helpers/CanvasHelper'
+import type { CommandHelper } from '@e2e/fixtures/helpers/CommandHelper'
+import type { NodeOperationsHelper } from '@e2e/fixtures/helpers/NodeOperationsHelper'
+import type { WorkflowHelper } from '@e2e/fixtures/helpers/WorkflowHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Position, Size } from '@e2e/fixtures/types'
 import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { SubgraphSlotReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { getAllHostPromotedWidgets } from '@e2e/fixtures/utils/promotedWidgets'
 import type { PromotedWidgetEntry } from '@e2e/fixtures/utils/promotedWidgets'
+import type { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { ConsoleMessage, Locator, Page } from '@playwright/test'
+
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 export interface GraphTopology {
   nodes: string[]

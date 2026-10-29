@@ -1,52 +1,54 @@
+import { flushErrorReports } from '@comfyorg/telemetry/reportError'
 import { captureMessage } from '@sentry/vue'
 import { createPinia, setActivePinia } from 'pinia'
-import type { Pinia } from 'pinia'
+
 import 'primeicons/primeicons.css'
+import type { Pinia } from 'pinia'
 import { createApp } from 'vue'
 import type { App as VueApp } from 'vue'
 
 import { setAssertReporter } from '@/base/assert'
+import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { flushProxyWidgetMigration } from '@/core/graph/subgraph/migration/proxyWidgetMigration'
 import { autoExposeKnownPreviewNodes } from '@/core/graph/subgraph/promotionUtils'
+import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
+import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
+import '@/platform/telemetry/initErrorReporter'
+import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
+import { isDesktop, isNightly } from '@/platform/distribution/types'
+
+import '@/lib/litegraph/public/css/litegraph.css'
+import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
+import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   configValueOrDefault,
   useRemoteConfigStore,
 } from '@/platform/remoteConfig/remoteConfigStore'
 import { reportAssertFailure } from '@/platform/telemetry/assertFailureReporter'
 import { reportFirebaseConfigSource } from '@/platform/telemetry/firebaseConfigSourceTelemetry'
+import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
 import { initSentry } from '@/platform/telemetry/initSentry'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import {
   markStoresPending,
   markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
-import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
-import '@/platform/telemetry/initErrorReporter'
-import { flushErrorReports } from '@comfyorg/telemetry/reportError'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import '@/lib/litegraph/public/css/litegraph.css'
-import { createAppRouter } from '@/router'
-import { captureSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
-import { isDesktop, isNightly } from '@/platform/distribution/types'
-import { stripPaymentReturnParams } from '@/platform/billing/subscription/utils/paymentReturnUrl'
-import { captureSignInHandoff } from '@/platform/auth/session/workspaceSignInHandoff'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { createToastId } from '@/types/toastId'
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import { installWorkspaceApiAuth } from '@/platform/workspace/api/workspaceApiAuth'
+import { createAppRouter } from '@/router'
 import { api } from '@/scripts/api'
 import { useBootstrapStore } from '@/stores/bootstrapStore'
-import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
-import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
-import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
+import { createToastId } from '@/types/toastId'
 
-import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
-import App from './App.vue'
 // Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
 import './assets/css/style.css'
+import App from './App.vue'
 import { i18n, syncDocumentLanguage, t } from './i18n'
-import { installTranslationSafeDomOps } from '@/base/dom/translationSafeDomOps'
 
 const isCloud = __DISTRIBUTION__ === 'cloud'
 const hasHostTelemetryBridge = Boolean(window.__comfyDesktop2?.Telemetry)

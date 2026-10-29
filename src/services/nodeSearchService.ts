@@ -1,11 +1,11 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { createNodeRankedSearch } from '@/platform/searchRanking/nodeRankedSearch'
 import type {
   OptionFilterWithValue,
   RankedSearch,
 } from '@/platform/searchRanking/rankedSearch'
 import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 export class NodeSearchService {
   public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>

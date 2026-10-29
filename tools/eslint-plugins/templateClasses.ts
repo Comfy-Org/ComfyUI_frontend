@@ -1,9 +1,14 @@
-import type { Rule } from 'eslint'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import type { AST } from 'vue-eslint-parser'
 
+import type { Category } from '@comfyorg/design-system-audits/textCategories'
+import {
+  CATEGORIES,
+  ELEMENT_DEFAULTS,
+  RELATIVE_SIZE,
+  classifyToken,
+} from '@comfyorg/design-system-audits/textCategories'
 import {
   FOR_STORIES,
   buttonVariants,
@@ -14,14 +19,8 @@ import { badgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
 import type { MessageVariants } from '@comfyorg/design-system/lib/message/message.variants'
 import { messageVariants } from '@comfyorg/design-system/lib/message/message.variants'
 import { cn } from '@comfyorg/tailwind-utils'
-
-import type { Category } from '@comfyorg/design-system-audits/textCategories'
-import {
-  CATEGORIES,
-  ELEMENT_DEFAULTS,
-  RELATIVE_SIZE,
-  classifyToken,
-} from '@comfyorg/design-system-audits/textCategories'
+import type { Rule } from 'eslint'
+import type { AST } from 'vue-eslint-parser'
 
 type VElement = AST.VElement
 type VAttribute = AST.VAttribute

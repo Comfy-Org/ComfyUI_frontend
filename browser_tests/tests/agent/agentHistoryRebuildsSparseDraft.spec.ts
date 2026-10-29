@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import type {
   AgentDraftSnapshot,
   AgentMessage,
@@ -7,18 +5,18 @@ import type {
   WorkflowListResponse,
   WorkflowResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import {
   agentTest as test,
   bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const THREAD_ID = '3b7e2d1c-9a4f-4e6b-8c2d-1f0e9d8c7b6a'
 const TURN_ID = '6c5b4a39-2817-4f6e-9d5c-4b3a29180716'

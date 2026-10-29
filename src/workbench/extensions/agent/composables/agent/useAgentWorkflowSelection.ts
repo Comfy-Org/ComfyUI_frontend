@@ -1,10 +1,3 @@
-import { until } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, nextTick, onScopeDispose, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { z } from 'zod'
-
-import { useToast } from '@/components/ui/toast/toastStore'
 import {
   validateComfyWorkflow,
   zComfyNode,
@@ -17,11 +10,17 @@ import type {
   AgentTargetUnavailableCause,
   AgentWorkflowBindSource,
 } from '@comfyorg/telemetry/types'
+import { until } from '@vueuse/core'
+import { storeToRefs } from 'pinia'
+import { computed, nextTick, onScopeDispose, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { z } from 'zod'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
 import type { CloudWorkflowRecord } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -30,6 +29,7 @@ import type {
   WorkflowReferenceMetadata,
   WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
+
 import type {
   CloudWorkflowRow,
   useAgentWorkflowResolver,

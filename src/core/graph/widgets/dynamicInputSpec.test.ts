@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
-
 import type { ComfyInputsSpec, InputSpec } from '@comfyorg/object-info-parser'
 import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
+import { describe, expect, it } from 'vitest'
 
 import { resolveDynamicInputSpec } from './dynamicInputSpec'
 

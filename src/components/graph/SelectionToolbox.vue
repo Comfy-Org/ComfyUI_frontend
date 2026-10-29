@@ -171,57 +171,56 @@
 </template>
 
 <script setup lang="ts">
+import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref, watch } from 'vue'
 
 import AlignButton from '@/components/graph/selectionToolbox/AlignButton.vue'
 import AskAgentButton from '@/components/graph/selectionToolbox/AskAgentButton.vue'
 import AskAgentComposer from '@/components/graph/selectionToolbox/AskAgentComposer.vue'
-import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import LinkDestinationButton from '@/components/graph/selectionToolbox/LinkDestinationButton.vue'
 import OutputNameField from '@/components/graph/selectionToolbox/OutputNameField.vue'
 import SlotLinkActions from '@/components/graph/selectionToolbox/SlotLinkActions.vue'
+import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
-import { useFrameNodes } from '@/composables/graph/useFrameNodes'
-import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
-import { useSelectionState } from '@/composables/graph/useSelectionState'
-import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
-import { st } from '@/i18n'
-import { isCloud } from '@/platform/distribution/types'
 import {
   getSlotLinkOptions,
   reportNameTakeover,
 } from '@/composables/graph/slotLinkMenu'
-import {
-  areSelectedLinksHidden,
-  getSelectedLinkIds,
-  getSelectedSocket,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
-import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { useFrameNodes } from '@/composables/graph/useFrameNodes'
+import { useSelectionState } from '@/composables/graph/useSelectionState'
+import { useRefreshableSelection } from '@/composables/useRefreshableSelection'
 import {
   closeNameField,
   nameFieldValue,
   submitNameField,
 } from '@/core/graph/namedOutputs/nameField'
-import type { ComfyCommandImpl } from '@comfyorg/keybindings/commandStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import { st } from '@/i18n'
+import {
+  areSelectedLinksHidden,
+  getSelectedLinkIds,
+  getSelectedSocket,
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import { isCloud } from '@/platform/distribution/types'
+import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
+import { toggleNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-
-import VerticalDivider from '@comfyorg/design-system/common/VerticalDivider'
 
 const commandStore = useCommandStore()
 const { can } = useProjectPermissions()

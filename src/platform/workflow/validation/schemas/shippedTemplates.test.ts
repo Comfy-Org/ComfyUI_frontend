@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
 
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const TEMPLATES_DIR = process.env.COMFYUI_TEMPLATES_DIR
 

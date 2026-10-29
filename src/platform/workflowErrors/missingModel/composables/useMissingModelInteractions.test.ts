@@ -1,15 +1,15 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 const mockGetNodeByExecutionId = vi.fn()
 const mockResolveNodeDisplayName = vi.fn()
@@ -48,8 +48,9 @@ vi.mock(import('@/utils/nodeTitleUtil'), () => ({
     mockResolveNodeDisplayName(...args),
 }))
 
-import { app } from '@/scripts/app'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { app } from '@/scripts/app'
+
 import {
   getModelStateKey,
   getNodeDisplayLabel,

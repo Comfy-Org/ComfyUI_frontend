@@ -60,15 +60,14 @@
 </template>
 
 <script setup lang="ts">
+import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTimeoutFn } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import type { FocusOutsideEvent, PointerDownOutsideEvent } from 'reka-ui'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 
 import type { TabPopoverStatusKind } from './workflowTabStatus'
 import { TAB_POPOVER_STATUS_I18N_KEYS } from './workflowTabStatus'

@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { ComfyApi } from '@comfyorg/api-client/ComfyApi'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 class FakeWebSocket {
   static readonly OPEN = 1

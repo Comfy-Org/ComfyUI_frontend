@@ -1,26 +1,3 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
-import {
-  nodeError,
-  runtimeError,
-  validationError,
-} from '@/utils/__tests__/nodeErrorHelpers'
-import {
-  createBoundaryLinkedSubgraph,
-  createTestRootGraph,
-  createTestSubgraph,
-  createTestSubgraphNode,
-} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { app } from '@/scripts/app'
-import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
   toOwningGraphId,
   toRootGraphId,
@@ -30,6 +7,29 @@ import {
   createNodeExecutionId,
   createNodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
+import { releaseRootGraph } from '@/core/graph/rootGraphRelease'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import {
+  createBoundaryLinkedSubgraph,
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode,
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
+import { useDialogStore } from '@/stores/dialogStore'
+import {
+  nodeError,
+  runtimeError,
+  validationError,
+} from '@/utils/__tests__/nodeErrorHelpers'
 
 beforeEach(() => {
   const settings = useSettingStore().settingValues
@@ -41,12 +41,14 @@ beforeEach(() => {
 
 vi.mock(import('@/i18n'))
 
-import { useExecutionErrorStore } from './executionErrorStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+
+import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createMissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
+
+import { useExecutionErrorStore } from './executionErrorStore'
 
 function showAsAppRoot(rootGraph: LGraph) {
   vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
