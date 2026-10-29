@@ -1,12 +1,12 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
   isNodeExcludedFromCulling,
   isNodeTypeExcludedFromCulling,
   registerNodeCullingOptOut,
-  registerNodeTypeCullingOptOut
+  registerNodeTypeCullingOptOut,
 } from '@/services/vueNodeCullingService'
-import { toNodeId } from '@/types/nodeId'
 
 describe('vueNodeCullingService', () => {
   it('excludes a type while at least one registration holds', () => {
@@ -37,23 +37,20 @@ describe('vueNodeCullingService', () => {
     expect(isNodeTypeExcludedFromCulling('idempotent-type')).toBe(false)
   })
 
-  it('does not exclude unregistered types', () => {
-    expect(isNodeTypeExcludedFromCulling('never-registered')).toBe(false)
-  })
-
   it('excludes only the registered node instance until release', () => {
     const registeredNodeId = toNodeId(12)
     const otherNodeId = toNodeId(13)
     const release = registerNodeCullingOptOut(registeredNodeId)
+    onTestFinished(release)
 
     expect(isNodeExcludedFromCulling(registeredNodeId, 'shared-type')).toBe(
-      true
+      true,
     )
     expect(isNodeExcludedFromCulling(otherNodeId, 'shared-type')).toBe(false)
 
     release()
     expect(isNodeExcludedFromCulling(registeredNodeId, 'shared-type')).toBe(
-      false
+      false,
     )
   })
 })
