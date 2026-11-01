@@ -61,6 +61,18 @@ export type {
 export { slotId } from '@comfyorg/graph-model/slotId'
 export type { ComfyExtension } from './comfy'
 export type {
+  MaskEditorCommitResult,
+  MaskEditorExtensionAPI,
+  MaskEditorImageSnapshot,
+  MaskEditorMask,
+  MaskEditorOverlayPoint,
+  MaskEditorPointerEvent,
+  MaskEditorTool,
+  MaskEditorToolContext,
+  MaskEditorToolRegistration,
+  MaskEditorToolSession
+} from '@comfyorg/mask-editor/extensionTypes'
+export type {
   ComfyDesktop2Bridge,
   ComfyDownloadProgress
 } from '@comfyorg/comfyui-desktop-bridge-types'
