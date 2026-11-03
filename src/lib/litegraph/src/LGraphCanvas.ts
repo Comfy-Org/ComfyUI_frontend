@@ -59,42 +59,10 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
-import {
-  copyToCanvasClipboard,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-import {
-  serializeItems,
-  insertItems,
-} from '@/core/graph/clipboard/graphTransfer'
-import type {
-  InsertOptions as IPasteFromClipboardOptions,
-  InsertResult as ClipboardPasteResult,
-} from '@/core/graph/clipboard/graphTransfer'
-import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
-import {
-  applyMarqueeSelection,
-  resolveClickSelection,
-  resolveMarqueeSelection,
-} from '@/core/selection/selectionIntent'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import {
-  onCanvasFrame,
-  runCanvasFramePhase,
-} from '@/lib/litegraph/src/canvas/canvasFrame'
-import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
-import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
-import {
-  applyLogicalCanvasStyle,
-  applyViewport,
-  measureViewport,
-  measureViewportFromElement,
-  readBrowserDpr,
-} from '@/renderer/core/canvas/canvasViewport'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
+import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
+import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import {
@@ -2217,7 +2185,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     function renderFrame(this: LGraphCanvas) {
       if (!this.pause_rendering) {
         try {
-          runCanvasFramePhase(this, 'update', this._maximumFrameGap)
+          runCanvasFramePhase(this.canvas, 'update')
           layoutStore.flushPendingChanges()
           const drawsSomething = this.dirty_canvas || this.dirty_bgcanvas
           this.draw()
@@ -4551,15 +4519,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
-    if (readBrowserDpr() !== this.dpr) {
-      const vp = measureViewportFromElement(this.canvas)
-      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
-        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
-        applyViewport(vp, this.canvas, this.bgcanvas, this)
-        force_canvas = force_bgcanvas = true
-      }
-    }
-
     const now = LiteGraph.getTime()
     this.render_time = (now - this.last_draw_time) * 0.001
     this.last_draw_time = now
@@ -4631,7 +4590,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.drawFrontCanvas(nodesForFrontPass, graphForFrontPass)
     }
 
-    runCanvasFramePhase(this, 'present', this._maximumFrameGap)
+    runCanvasFramePhase(this.canvas, 'present')
     this.fps = this.render_time ? 1.0 / this.render_time : 0
     this.frame++
   }

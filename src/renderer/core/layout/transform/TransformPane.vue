@@ -20,7 +20,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
+import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import { useTransformSettling } from '@/renderer/core/layout/transform/useTransformSettling'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 
@@ -77,7 +77,9 @@ watch(
   (canvas, _, onCleanup) => {
     if (!canvas) return
     syncWithCanvas(canvas)
-    onCleanup(onCanvasFrame(canvas, 'present', () => syncWithCanvas(canvas)))
+    onCleanup(
+      onCanvasFrame(canvas.canvas, 'present', () => syncWithCanvas(canvas))
+    )
   },
   { immediate: true },
 )

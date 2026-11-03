@@ -1,19 +1,20 @@
 type FramePhase = 'update' | 'present'
 
-type FrameCallback = (frameIntervalMs: number) => void
-
-const frames = new WeakMap<object, Record<FramePhase, Set<FrameCallback>>>()
+const frames = new WeakMap<
+  HTMLCanvasElement,
+  Record<FramePhase, Set<() => void>>
+>()
 
 export function onCanvasFrame(
-  canvas: object,
+  canvas: HTMLCanvasElement,
   phase: FramePhase,
-  callback: FrameCallback,
+  callback: () => void
 ): () => void {
-  const frame = frames.get(canvas) ?? {
-    update: new Set<FrameCallback>(),
-    present: new Set<FrameCallback>(),
+  let frame = frames.get(canvas)
+  if (!frame) {
+    frame = { update: new Set(), present: new Set() }
+    frames.set(canvas, frame)
   }
-  frames.set(canvas, frame)
   const callbacks = frame[phase]
   callbacks.add(callback)
   return () => {
@@ -22,10 +23,10 @@ export function onCanvasFrame(
 }
 
 export function runCanvasFramePhase(
-  canvas: object,
-  phase: FramePhase,
-  frameIntervalMs = 0,
+  canvas: HTMLCanvasElement,
+  phase: FramePhase
 ): void {
-  for (const callback of frames.get(canvas)?.[phase] ?? [])
-    callback(frameIntervalMs)
+  const callbacks = frames.get(canvas)?.[phase]
+  if (!callbacks) return
+  for (const callback of callbacks) callback()
 }
