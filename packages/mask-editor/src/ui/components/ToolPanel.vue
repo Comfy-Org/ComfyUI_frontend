@@ -23,10 +23,12 @@
           <MaskEditorToolIcon :tool="tool" />
         </span>
       </button>
-      <button
+      <Button
         v-for="tool in extensionTools?.tools.value"
         :key="tool.id"
         type="button"
+        variant="textonly"
+        size="unset"
         :aria-label="tool.label"
         :aria-pressed="extensionTools?.active.value?.tool.id === tool.id"
         :title="tool.label"
@@ -44,7 +46,7 @@
           :class="cn('size-6', tool.icon ?? 'icon-[lucide--puzzle]')"
           aria-hidden="true"
         />
-      </button>
+      </Button>
     </div>
 
     <div class="mt-auto flex flex-col items-center">
