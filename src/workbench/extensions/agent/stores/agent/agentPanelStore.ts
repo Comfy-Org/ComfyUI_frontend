@@ -1,3 +1,4 @@
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useEventListener, useLocalStorage, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { defineStore } from 'pinia'
@@ -132,6 +133,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
+  const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
@@ -623,6 +625,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     targetTracking,
     followsVisibleWorkflow,
     pendingCloudHandoff,
+    pendingErrorContext,
     initializeTargetTracking,
     retainWorkflowTarget,
     startFollowingVisibleWorkflow,
