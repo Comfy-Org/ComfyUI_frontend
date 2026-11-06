@@ -287,6 +287,23 @@ describe('PropertiesPanel errors tab icon', () => {
       'Blocking errors'
     )
   })
+
+  it('marks a node warning on the selected node as a warning', async () => {
+    const { executionId, executionErrorStore } = renderPanel('parameters')
+
+    const key = executionErrorStore.captureRunErrorKey()
+    if (key === null) throw new Error('Expected an active run error key')
+    executionErrorStore.recordNodeWarning(
+      executionId,
+      'Falling back to CPU',
+      key
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('panel-tab-icon')).toHaveAccessibleName(
+      'Warnings'
+    )
+  })
 })
 
 describe('PropertiesPanel prompt panel session', () => {

@@ -263,12 +263,6 @@ export const useExecutionStore = defineStore('execution', () => {
     bufferByJobId(pendingExecutionErrorsByJobId, error.detail.prompt_id, error)
   }
 
-  function bufferPendingNodeWarning(warning: ExecutionWarningWsMessage) {
-    const jobId = warning.prompt_id
-    const pending = pendingNodeWarningsByJobId.get(jobId) ?? []
-    bufferByJobId(pendingNodeWarningsByJobId, jobId, [...pending, warning])
-  }
-
   function mutateStatus(
     mutator: (map: Map<ComfyWorkflow, WorkflowExecutionStatus>) => void
   ) {
@@ -837,8 +831,10 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function handleExecutionWarning(e: CustomEvent<ExecutionWarningWsMessage>) {
-    bufferPendingNodeWarning(e.detail)
-    flushPendingNodeWarnings(e.detail.prompt_id)
+    const jobId = e.detail.prompt_id
+    const pending = pendingNodeWarningsByJobId.get(jobId) ?? []
+    bufferByJobId(pendingNodeWarningsByJobId, jobId, [...pending, e.detail])
+    flushPendingNodeWarnings(jobId)
   }
 
   function flushPendingNodeWarnings(jobId: string) {

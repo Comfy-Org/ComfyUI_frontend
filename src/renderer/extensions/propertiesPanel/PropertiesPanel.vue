@@ -16,6 +16,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import ReturnToPromptButton from '@/renderer/extensions/textEditor/promptPanel/ReturnToPromptButton.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -142,6 +143,7 @@ const { hasRelevantErrors, hasPendingErrorScanSelected, hasBlockingError } =
     currentGraph: () => canvasStore.currentGraph
   })
 
+const { hasMissingError } = storeToRefs(useExecutionErrorStore())
 const deprecatedNodesStore = useDeprecatedNodesStore()
 const hasDeprecatedNodes = computed(
   () => deprecatedNodesStore.nodeTypes.length > 0
@@ -160,7 +162,9 @@ function errorsTabIcon() {
         t(
           hasBlockingError.value
             ? 'rightSidePanel.severityErrorLabel'
-            : 'rightSidePanel.severitySetupLabel'
+            : hasMissingError.value
+              ? 'rightSidePanel.severitySetupLabel'
+              : 'rightSidePanel.severityWarningLabel'
         )
     }
   if (hasDeprecatedNodes.value)

@@ -38,10 +38,13 @@
           <div role="status" class="flex items-center gap-2 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
-                t('rightSidePanel.severityCountsStatus', {
-                  errors: errorCount,
-                  setup: missingCount
-                })
+                t(
+                  isMissingSeverityWarningsOnly
+                    ? 'rightSidePanel.severityCountsWarningsStatus'
+                    : 'rightSidePanel.severityCountsStatus',
+                  { errors: errorCount, setup: missingCount },
+                  missingCount
+                )
               }}
             </span>
             <span
@@ -448,6 +451,7 @@ import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useErrorsTabRequestStore } from './errorsTabRequestStore'
 import { useWorkflowErrorManager } from '@/platform/workflowErrors/workflowErrorManager'
 
@@ -650,6 +654,10 @@ const missingCount = computed(() =>
 const hasMixedSeverity = computed(
   () => errorCount.value > 0 && missingCount.value > 0
 )
+const executionErrorStore = useExecutionErrorStore()
+const isMissingSeverityWarningsOnly = computed(
+  () => !executionErrorStore.hasMissingError
+)
 
 const BUILD_FIXABLE_TYPES: ReadonlySet<ErrorGroup['type']> = new Set([
   'missing_node',
@@ -841,6 +849,14 @@ const hero = computed(() => {
       description: t('rightSidePanel.resolveBeforeRun')
     }
   }
+  if (missingCount.value > 0 && isMissingSeverityWarningsOnly.value) {
+    return {
+      count: missingCount.value,
+      countClass: 'text-warning',
+      title: t('rightSidePanel.warningsDetected', missingCount.value),
+      description: t('rightSidePanel.warningsFromRun')
+    }
+  }
   if (missingCount.value > 0) {
     return {
       count: missingCount.value,
@@ -869,7 +885,9 @@ const severityChips = computed(() => [
   {
     severity: 'missing' as const,
     active: activeSeverityFilter.value === 'missing',
-    label: t('rightSidePanel.setupFilter', missingCount.value)
+    label: isMissingSeverityWarningsOnly.value
+      ? t('rightSidePanel.warningsFilter', missingCount.value)
+      : t('rightSidePanel.setupFilter', missingCount.value)
   }
 ])
 
