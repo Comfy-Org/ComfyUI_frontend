@@ -146,6 +146,11 @@ export const zRelayedNodeErrors = z.record(
   zRelayedNodeError
 ) satisfies z.ZodType<NonNullable<ExecutionError['node_errors']>>
 
+export interface ExecutionWarningWsMessage extends StampedWorkflowId {
+  node: NodeId
+  text: string
+  prompt_id: JobId
+}
 export interface ProgressTextWsMessage {
   nodeId: NodeId
   text: string
