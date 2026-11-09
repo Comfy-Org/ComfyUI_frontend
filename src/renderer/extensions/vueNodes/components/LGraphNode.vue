@@ -23,9 +23,9 @@
         'outline-none',
         isRerouteNode
           ? 'h-(--node-height)'
-          : compactHeader
-            ? 'w-max max-w-(--collapsed-node-max-width)'
-            : 'min-h-(--node-height) min-w-(--min-node-width)',
+          : 'min-h-(--node-height) min-w-(--min-node-width)',
+        !isCollapsed &&
+          '[contain-intrinsic-size:auto_var(--node-width)_auto_var(--node-height)] data-measured:[content-visibility:auto]',
         cursorClass,
         shouldHandleNodePointerEvents &&
           !nodeData.flags?.ghost &&
