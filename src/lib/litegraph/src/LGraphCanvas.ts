@@ -802,12 +802,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   private _maximumFrameGap = 0
   /** Maximum frames per second to render. 0: unlimited. Default: 0 */
-  public get maximumFps() {
-    return this._maximumFrameGap > Number.EPSILON
-      ? 1000 / this._maximumFrameGap
-      : 0
-  }
-
   public set maximumFps(value: number) {
     this._maximumFrameGap = value > Number.EPSILON ? 1000 / value : 0
   }
