@@ -34,7 +34,10 @@ import { colorMenuEntries } from './canvas/colorMenuEntries'
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
+import {
+  onCanvasFrame,
+  runCanvasFramePhase
+} from '@/lib/litegraph/src/canvas/canvasFrame'
 import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
@@ -73,10 +76,7 @@ import {
 } from '@/renderer/core/canvas/canvasViewport'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-import { forEachNode } from '@/utils/graphTraversalUtil'
 
 import { CanvasPointer } from './CanvasPointer'
 import {
@@ -835,6 +835,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   private _maximumFrameGap = 0
   /** Maximum frames per second to render. 0: unlimited. Default: 0 */
+  public get maximumFps() {
+    return this._maximumFrameGap > Number.EPSILON
+      ? 1000 / this._maximumFrameGap
+      : 0
+  }
+
   public set maximumFps(value: number) {
     this._maximumFrameGap = value > Number.EPSILON ? 1000 / value : 0
   }
@@ -2211,7 +2217,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     function renderFrame(this: LGraphCanvas) {
       if (!this.pause_rendering) {
         try {
-          runCanvasFramePhase(this.canvas, 'update', this._maximumFrameGap)
+          runCanvasFramePhase(this, 'update', this._maximumFrameGap)
           layoutStore.flushPendingChanges()
           const drawsSomething = this.dirty_canvas || this.dirty_bgcanvas
           this.draw()
@@ -4563,6 +4569,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
+    if (readBrowserDpr() !== this.dpr) {
+      const vp = measureViewportFromElement(this.canvas)
+      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
+        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
+        applyViewport(vp, this.canvas, this.bgcanvas, this)
+        force_canvas = force_bgcanvas = true
+      }
+    }
+
     const now = LiteGraph.getTime()
     this.render_time = (now - this.last_draw_time) * 0.001
     this.last_draw_time = now
@@ -4634,7 +4649,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.drawFrontCanvas(nodesForFrontPass, graphForFrontPass)
     }
 
-    runCanvasFramePhase(this.canvas, 'present', this._maximumFrameGap)
+    runCanvasFramePhase(this, 'present', this._maximumFrameGap)
     this.fps = this.render_time ? 1.0 / this.render_time : 0
     this.frame++
   }
