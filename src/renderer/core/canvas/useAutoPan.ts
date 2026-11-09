@@ -73,7 +73,9 @@ export class AutoPanController {
   start() {
     if (this.stopFrame) return
     this.lastFrameTime = performance.now()
-    this.stopFrame = onCanvasFrame(this.canvas, 'update', () => this.tick())
+    this.stopFrame = onCanvasFrame(this.canvas, 'update', (frameIntervalMs) =>
+      this.tick(frameIntervalMs),
+    )
   }
 
   stop() {
@@ -81,13 +83,15 @@ export class AutoPanController {
     this.stopFrame = undefined
   }
 
-  private tick() {
+  private tick(frameIntervalMs: number) {
+    const { canvas, ds } = this.canvas
     const now = performance.now()
-    const elapsed = Math.min(50, now - this.lastFrameTime)
+    const stallLimit = Math.max(STALL_LIMIT_MS, frameIntervalMs)
+    const elapsed = Math.min(stallLimit, now - this.lastFrameTime)
     this.lastFrameTime = now
-    const maxPanSpeed = (this.maxPanSpeed * elapsed) / (1000 / 60)
-    const rect = this.canvas.getBoundingClientRect()
-    const scale = this.ds.scale
+    const maxPanSpeed = (this.maxPanSpeed * elapsed) / REFERENCE_FRAME_MS
+    const rect = canvas.getBoundingClientRect()
+    const scale = ds.scale
 
     const panX = calculateEdgePanSpeed(
       this.pointerX,
