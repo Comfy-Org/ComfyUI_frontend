@@ -117,6 +117,11 @@ import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMuta
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { useLinkStore } from '@/stores/linkStore'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import { forEachNode } from '@/utils/graphTraversalUtil'
 
 import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
@@ -5493,13 +5498,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const linkStore = useLinkStore()
     const graphScope = graphScopeOf(graph)
     this._passLinkRenderContext = this.buildLinkRenderContext()
-    try {
-      for (const node of nodes) {
-        if (node.flags.collapsed || !node._widgetSlotsDirty) continue
 
-        node._setConcreteSlots()
-        node.arrange()
-      }
+    for (const node of nodes) {
+      if (node.flags.collapsed || !node._widgetSlotsDirty) continue
+
+      node._setConcreteSlots()
+      node.arrange()
+    }
 
       const hiddenLinkLayouts = layoutGraphLinkBadges(
         this,
@@ -5563,50 +5568,39 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         else topologiesByTarget.set(key, [topology])
       }
 
-      for (const node of nodes) {
-        const topologies = topologiesByTarget.get(String(node.id))
-        if (!topologies) continue
-        topologies.sort((a, b) => a.targetSlot - b.targetSlot)
+    const topologiesByTarget = new Map<string, LinkTopology[]>()
+    for (const topology of linkStore.graphTopologies(graphScope)) {
+      const key = String(topology.targetNodeId)
+      const grouped = topologiesByTarget.get(key)
+      if (grouped) grouped.push(topology)
+      else topologiesByTarget.set(key, [topology])
+    }
 
-        for (const topology of topologies) {
-          const inputSlot = topology.targetSlot
-          const input = node.inputs.at(inputSlot)
-          const link = graph.getLink(topology.id)
-          if (!input || !link) continue
+    for (const node of nodes) {
+      const topologies = topologiesByTarget.get(String(node.id))
+      if (!topologies) continue
+      topologies.sort((a, b) => a.targetSlot - b.targetSlot)
 
-          const endPos: Point = LiteGraph.vueNodesMode
-            ? getSlotPosition(node, inputSlot, true)
-            : node.getInputPos(inputSlot)
+      for (const topology of topologies) {
+        const inputSlot = topology.targetSlot
+        const input = node.inputs.at(inputSlot)
+        const link = graph.getLink(topology.id)
+        if (!input || !link) continue
 
-          const start_node = graph.getNodeById(link.origin_id)
-          if (start_node == null) continue
+        const endPos: Point = LiteGraph.vueNodesMode
+          ? getSlotPosition(node, inputSlot, true)
+          : node.getInputPos(inputSlot)
 
-          const outputId = link.origin_slot
-          const startPos: Point =
-            outputId === -1
-              ? [start_node.pos[0] + 10, start_node.pos[1] + 10]
-              : LiteGraph.vueNodesMode
-                ? getSlotPosition(start_node, outputId, false)
-                : start_node.getOutputPos(outputId)
+        const start_node = graph.getNodeById(link.origin_id)
+        if (start_node == null) continue
 
-          const output =
-            outputId === -1 ? undefined : start_node.outputs[outputId]
-          if (!output) continue
-
-          renderConnection(link, startPos, endPos, output.dir, input.dir)
-        }
-      }
-
-      if (subgraph) {
-        for (const output of subgraph.inputNode.slots) {
-          if (!output.linkIds.length) continue
-
-          for (const linkId of output.linkIds) {
-            const resolved = LLink.resolve(linkId, graph)
-            if (!resolved) continue
-
-            const { link, inputNode, input } = resolved
-            if (!inputNode || !input) continue
+        const outputId = link.origin_slot
+        const startPos: Point =
+          outputId === -1
+            ? [start_node.pos[0] + 10, start_node.pos[1] + 10]
+            : LiteGraph.vueNodesMode
+              ? getSlotPosition(start_node, outputId, false)
+              : start_node.getOutputPos(outputId)
 
             const endPos = LiteGraph.vueNodesMode
               ? getSlotPosition(inputNode, link.target_slot, true)
@@ -5619,7 +5613,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         for (const input of subgraph.outputNode.slots) {
           if (!input.linkIds.length) continue
 
-          const resolved = LLink.resolve(input.linkIds[0], graph)
+        for (const linkId of output.linkIds) {
+          const resolved = LLink.resolve(linkId, graph)
           if (!resolved) continue
 
           const { link, outputNode, output } = resolved
@@ -5633,8 +5628,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      for (const snapping of snappingLinks)
-        this._renderSnappingLink(ctx, snapping)
+      for (const input of subgraph.outputNode.slots) {
+        if (!input.linkIds.length) continue
+
+        const resolved = LLink.resolve(input.linkIds[0], graph)
+        if (!resolved) continue
+
+        const { link, outputNode, output } = resolved
+        if (!outputNode || !output) continue
 
       if (graph.floatingLinks.size > 0) {
         this._renderFloatingLinks(
@@ -5655,18 +5656,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const reroute of visibleReroutes) {
         rerouteSet.add(reroute)
 
-        if (drawSnapGuides && selectedItems.has(reroute)) {
-          this.drawSnapGuide(ctx, reroute, RenderShape.CIRCLE, {
-            offsetToSlot: true,
-          })
-        }
-        reroute.draw(ctx, this._pattern)
+    visibleReroutes.sort((a, b) => a.linkIds.size - b.linkIds.size)
+    const drawSnapGuides = this._snapToGrid && this.isDragging
+    const { selectedItems } = this
+    for (const reroute of visibleReroutes) {
+      rerouteSet.add(reroute)
 
         if (!this.pointer.isDown) reroute.drawSlots(ctx)
       }
 
-      this.linkConnector.renderLinks.forEach((link: RenderLink) => {
-        if (!link.disconnectOnDrop || !link.disconnectOrigin) return
+      if (!this.pointer.isDown) reroute.drawSlots(ctx)
+    }
 
         const [originX, originY] = link.disconnectOrigin
         const radius = 35
@@ -5697,6 +5697,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     } finally {
       this._passLinkRenderContext = null
     }
+
+    this._passLinkRenderContext = null
+    ctx.globalAlpha = 1
   }
 
   private getNodeModeAlpha(node: LGraphNode) {
