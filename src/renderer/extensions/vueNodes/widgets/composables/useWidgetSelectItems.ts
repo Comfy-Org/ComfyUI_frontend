@@ -26,13 +26,14 @@ import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/co
 import type { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { assetContentUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 import {
   createAnnotatedPath,
   parseAnnotatedPath
 } from '@/utils/createAnnotatedPath'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { hdrPreviewAssetUrl, isHdrImageUrl } from '@/utils/hdrFormatUtil'
+import { isHdrImageUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { pagedItems, WrappedList } from '@/utils/pagedList'
@@ -185,7 +186,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
           ? ''
           : isHdrImageFilename(asset.name)
             ? asset.preview_id
-              ? hdrPreviewAssetUrl(asset.preview_id)
+              ? assetContentUrl(asset.preview_id)
               : ([asset.thumbnail_url, asset.preview_url].find(
                   (url) => url && !isHdrImageUrl(url)
                 ) ?? '')

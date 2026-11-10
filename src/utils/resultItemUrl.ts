@@ -1,9 +1,12 @@
-import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
+import { assetContentUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { isImageResult } from '@comfyorg/api-client/results/resultItem'
+import {
+  hasStoredVideoPreview,
+  isImageResult
+} from '@comfyorg/api-client/results/resultItem'
 
 function resultItemUrlParams(item: AugmentedResultItem): URLSearchParams {
   const params = new URLSearchParams()
@@ -34,8 +37,10 @@ export function resultItemPreviewUrl(
   if (isHdrImageFilename(item.filename))
     return (
       item.previewUrl ??
-      (item.preview_id ? hdrPreviewAssetUrl(item.preview_id) : '')
+      (item.preview_id ? assetContentUrl(item.preview_id) : '')
     )
+  if (hasStoredVideoPreview(item))
+    return item.previewUrl ?? assetContentUrl(item.preview_id)
   if (options.fullRes) return resultItemUrl(item)
   if (item.previewUrl !== undefined) return item.previewUrl
   if (item.url !== undefined) return item.url

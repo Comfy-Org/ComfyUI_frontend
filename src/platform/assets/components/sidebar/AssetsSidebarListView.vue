@@ -81,7 +81,10 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import {
+  assetContentUrl,
+  resolveMediaSrc
+} from '@/platform/assets/utils/assetUrlUtil'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
@@ -90,7 +93,6 @@ import {
   getMediaTypeFromFilename,
   truncateFilename
 } from '@/utils/formatUtil'
-import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
@@ -147,7 +149,7 @@ function isVideoAsset(asset: AssetItem): boolean {
 function getAssetPreviewUrl(asset: AssetItem): string {
   const mediaType = getAssetMediaType(asset)
   if (asset.preview_id && isHdrImageFilename(asset.name))
-    return hdrPreviewAssetUrl(asset.preview_id)
+    return assetContentUrl(asset.preview_id)
   if (mediaType === 'image' || mediaType === 'video')
     return resolveMediaSrc(asset.preview_url)
   return ''

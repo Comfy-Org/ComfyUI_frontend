@@ -7,7 +7,7 @@
     <slot>
       <VideoPreview
         v-if="hasMedia && media?.type === 'video'"
-        :image-urls="media.items.map((item) => resultItemPreviewUrl(item))"
+        :items="media.items"
         :node-id
         class="mt-2 flex-auto"
       />
