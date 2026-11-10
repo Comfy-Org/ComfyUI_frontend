@@ -4,8 +4,8 @@ import { assetContentUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { api } from '@/scripts/api'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
-  hasStoredVideoPreview,
-  isImageResult
+  isImageResult,
+  isVideoResult
 } from '@comfyorg/api-client/results/resultItem'
 
 function resultItemUrlParams(item: AugmentedResultItem): URLSearchParams {
@@ -39,7 +39,7 @@ export function resultItemPreviewUrl(
       item.previewUrl ??
       (item.preview_id ? assetContentUrl(item.preview_id) : '')
     )
-  if (hasStoredVideoPreview(item))
+  if (item.preview_id && isVideoResult(item))
     return item.previewUrl ?? assetContentUrl(item.preview_id)
   if (options.fullRes) return resultItemUrl(item)
   if (item.previewUrl !== undefined) return item.previewUrl

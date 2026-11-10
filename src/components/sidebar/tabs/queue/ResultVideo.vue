@@ -29,7 +29,7 @@ import {
   resultItemVhsAdvancedPreviewUrl
 } from '@/utils/resultItemUrl'
 import {
-  hasStoredVideoPreview,
+  isVideoResult,
   resultItemHtmlVideoType
 } from '@comfyorg/api-client/results/resultItem'
 
@@ -54,7 +54,9 @@ const playsResolvedUrl = computed(
 )
 
 const vhsPreviewFailed = ref(false)
-const playsStoredPreview = computed(() => hasStoredVideoPreview(props.result))
+const playsStoredPreview = computed(
+  () => !!props.result.preview_id && isVideoResult(props.result)
+)
 
 const vhsAdvancedPreviews = computed(() => {
   return (
