@@ -1,3 +1,4 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
@@ -7,9 +8,8 @@ import { useViewportKeepAlivePins } from '@/renderer/extensions/vueNodes/composa
 import {
   createMockLGraphNode,
   createMockLinkNetwork,
-  createMockNodeOutputSlot
+  createMockNodeOutputSlot,
 } from '@/utils/__tests__/litegraphTestUtils'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 function nodeWith(id: string, contents: string): HTMLElement {
   const root = document.createElement('div')
@@ -22,13 +22,13 @@ describe('useViewportKeepAlivePins', () => {
     {
       name: 'iframe',
       contents: '<iframe src="about:blank"></iframe>',
-      expected: new Set(['stateful'])
+      expected: new Set(['stateful']),
     },
     {
       name: 'idle media and ordinary widgets',
       contents: '<video></video><textarea></textarea>',
-      expected: new Set()
-    }
+      expected: new Set(),
+    },
   ])('retains only live state for $name', async ({ contents, expected }) => {
     const root = nodeWith('stateful', contents)
     const scope = effectScope()
@@ -36,8 +36,8 @@ describe('useViewportKeepAlivePins', () => {
     const { pinnedNodeIds } = scope.run(() =>
       useViewportKeepAlivePins({
         getRoot: () => root,
-        getLinkConnector: () => null
-      })
+        getLinkConnector: () => null,
+      }),
     )!
 
     await nextTick()
@@ -52,8 +52,8 @@ describe('useViewportKeepAlivePins', () => {
     const { pinnedNodeIds } = scope.run(() =>
       useViewportKeepAlivePins({
         getRoot: () => root.value,
-        getLinkConnector: () => null
-      })
+        getLinkConnector: () => null,
+      }),
     )!
     await nextTick()
     expect(pinnedNodeIds.value).toEqual(new Set())
@@ -76,8 +76,8 @@ describe('useViewportKeepAlivePins', () => {
     const { pinnedNodeIds } = scope.run(() =>
       useViewportKeepAlivePins({
         getRoot: () => root,
-        getLinkConnector: () => null
-      })
+        getLinkConnector: () => null,
+      }),
     )!
     await nextTick()
     expect(pinnedNodeIds.value).toEqual(new Set())
@@ -97,7 +97,7 @@ describe('useViewportKeepAlivePins', () => {
     const root = document.createElement('div')
     root.innerHTML = `
       <div data-node-id="focused"><input /></div>
-      <div data-node-id="playing"><video /></div>
+      <div data-node-id="playing"><video></video></div>
     `
     document.body.appendChild(root)
 
@@ -112,17 +112,17 @@ describe('useViewportKeepAlivePins', () => {
       const source = createMockLGraphNode({
         id: toNodeId('link-source'),
         outputs: [output],
-        getOutputPos: vi.fn(() => [0, 0])
+        getOutputPos: vi.fn(() => [0, 0]),
       })
       connector.renderLinks.push(
-        new ToInputRenderLink(createMockLinkNetwork(), source, output)
+        new ToInputRenderLink(createMockLinkNetwork(), source, output),
       )
 
       const { pinnedNodeIds } = scope.run(() =>
         useViewportKeepAlivePins({
           getRoot: () => root,
-          getLinkConnector: () => connector
-        })
+          getLinkConnector: () => connector,
+        }),
       )!
       await nextTick()
       expect(pinnedNodeIds.value).toEqual(new Set(['playing']))
@@ -135,7 +135,7 @@ describe('useViewportKeepAlivePins', () => {
       await nextTick()
 
       expect(pinnedNodeIds.value).toEqual(
-        new Set(['focused', 'playing', 'link-source'])
+        new Set(['focused', 'playing', 'link-source']),
       )
 
       input.blur()
