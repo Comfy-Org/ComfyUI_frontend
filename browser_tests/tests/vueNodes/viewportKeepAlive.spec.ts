@@ -13,10 +13,6 @@ test.describe(
       await comfyPage.canvasOps.setOffset([0, 0])
     })
 
-    test.afterEach(async ({ comfyPage }) => {
-      await comfyPage.canvasOps.resetView()
-    })
-
     test('detaches nodes and restores the same element without changing graph size', async ({
       comfyPage
     }) => {
@@ -86,11 +82,23 @@ test.describe(
       const outputSlot = comfyPage.vueNodes.getOutputSlotConnectionDot('3', 0)
       await expect(outputSlot).toBeVisible()
       const sourceElement = await sourceNode.elementHandle()
+      const unpinnedNode = comfyPage.vueNodes.getNodeLocator('1')
+      await expect(unpinnedNode).toBeVisible()
+      const unpinnedElement = await unpinnedNode.elementHandle()
 
-      await outputSlot.hover()
+      const slotBox = await outputSlot.boundingBox()
+      if (!slotBox) throw new Error('Output slot has no bounding box')
+      const slotCenter = {
+        x: slotBox.x + slotBox.width / 2,
+        y: slotBox.y + slotBox.height / 2
+      }
+      await comfyPage.page.mouse.move(slotCenter.x, slotCenter.y)
       await comfyPage.page.mouse.down()
       try {
         await test.step('Start a link drag without focus or selection pins', async () => {
+          await comfyPage.page.mouse.move(slotCenter.x + 60, slotCenter.y, {
+            steps: 5
+          })
           await comfyPage.page.evaluate(() => {
             window.app!.canvas.deselectAll()
             if (document.activeElement instanceof HTMLElement) {
@@ -109,13 +117,13 @@ test.describe(
         await test.step('Cull offscreen nodes while retaining the drag source', async () => {
           await comfyPage.canvasOps.setOffset([-100_000, 0])
           await expect
-            .poll(() => comfyPage.vueNodes.getNodeCount())
-            .toBeLessThan(245)
-          await expect
             .poll(() =>
-              sourceElement.evaluate((element) => element.isConnected)
+              unpinnedElement.evaluate((element) => element.isConnected)
             )
-            .toBe(true)
+            .toBe(false)
+          expect(
+            await sourceElement.evaluate((element) => element.isConnected)
+          ).toBe(true)
         })
 
         await comfyPage.canvas.press('Escape')
