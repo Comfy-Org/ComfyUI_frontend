@@ -3,11 +3,11 @@ import {
   useMutationObserver,
   useThrottleFn
 } from '@vueuse/core'
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 
 import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 const LIVE_STATE_SELECTOR = 'iframe, video, audio'
 const LIVE_STATE_SCAN_THROTTLE_MS = 100
@@ -103,7 +103,7 @@ export function useViewportKeepAlivePins({
     () => queueMicrotask(refreshLinkDragSources)
   )
 
-  void nextTick(refreshLiveState)
+  watch(getRoot, refreshLiveState, { immediate: true, flush: 'post' })
 
   const pinnedNodeIds = computed(() => {
     const nodeIds = new Set<NodeId>()
