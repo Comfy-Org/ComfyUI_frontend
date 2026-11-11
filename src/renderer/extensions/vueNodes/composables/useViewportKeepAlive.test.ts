@@ -1,3 +1,7 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { fromPartial } from '@total-typescript/shoehorn'
 import {
   afterEach,
   beforeEach,
@@ -5,27 +9,23 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { computed, effectScope, reactive, ref } from 'vue'
-import { fromPartial } from '@total-typescript/shoehorn'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { NodeId } from '@/renderer/core/layout/types'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import type { NodeId } from '@/renderer/core/layout/types'
 import {
   getKeepAliveBounds,
-  useViewportKeepAlive
+  useViewportKeepAlive,
 } from '@/renderer/extensions/vueNodes/composables/useViewportKeepAlive'
 import { registerNodeTypeCullingOptOut } from '@/services/vueNodeCullingService'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const camera = reactive({ x: 0, y: 0, z: 1 })
 
 vi.mock(import('@/renderer/core/layout/transform/useTransformState'), () => ({
   useTransformState: () =>
-    fromPartial<ReturnType<typeof useTransformState>>({ camera })
+    fromPartial<ReturnType<typeof useTransformState>>({ camera }),
 }))
 
 const activeScopes: ReturnType<typeof effectScope>[] = []
@@ -33,7 +33,7 @@ const activeScopes: ReturnType<typeof effectScope>[] = []
 function nodeData(id: string, type = 'test'): Pick<NodeState, 'id' | 'type'> {
   return {
     id: toNodeId(id),
-    type
+    type,
   }
 }
 
@@ -53,8 +53,8 @@ function setup(bounds: Record<string, Bounds | null>) {
         isEnabled: () => enabled.value,
         getNodeBounds: (nodeId) => bounds[nodeId],
         getViewportSize: () => ({ width: 1000, height: 1000 }),
-        getGeometryVersion: () => geometryVersion.value
-      }).activeNodeIds
+        getGeometryVersion: () => geometryVersion.value,
+      }).activeNodeIds,
   )!
 
   return { activeNodeIds, enabled, geometryVersion, nodes, pinned }
@@ -71,31 +71,38 @@ afterEach(() => {
 describe('getKeepAliveBounds', () => {
   it('uses a capped graph-space buffer around the viewport', () => {
     expect(
-      getKeepAliveBounds(camera, { width: 1000, height: 1000 })
+      getKeepAliveBounds(camera, { width: 1000, height: 1000 }),
     ).toMatchObject({ x: -500, y: -500, width: 2000 })
 
     expect(
-      getKeepAliveBounds({ x: 0, y: 0, z: 0.05 }, { width: 1000, height: 1000 })
+      getKeepAliveBounds(
+        { x: 0, y: 0, z: 0.05 },
+        { width: 1000, height: 1000 },
+      ),
     ).toMatchObject({ x: -2000, width: 24_000 })
   })
 })
 
 describe('useViewportKeepAlive', () => {
-  it('keeps every node active below the large-graph threshold', () => {
-    const { activeNodeIds } = setup({
+  it('keeps every node active below the large-graph threshold', async () => {
+    const { activeNodeIds, nodes } = setup({
       near: { x: 0, y: 0, width: 100, height: 100 },
-      far: { x: 50_000, y: 0, width: 100, height: 100 }
+      far: { x: 50_000, y: 0, width: 100, height: 100 },
     })
-
     expect(activeNodeIds.value).toEqual(new Set(['near', 'far']))
+
+    nodes.value = [...nodes.value, nodeData('added')]
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(activeNodeIds.value).toEqual(new Set(['near', 'far', 'added']))
   })
 
   it('keeps only buffered, unknown, and invalid nodes active in large graphs', () => {
     const bounds = Object.fromEntries(
       Array.from({ length: 150 }, (_, index) => [
         `node-${index}`,
-        { x: 50_000, y: 0, width: 100, height: 100 }
-      ])
+        { x: 50_000, y: 0, width: 100, height: 100 },
+      ]),
     ) as Record<string, Bounds | null>
     bounds['node-0'] = { x: 0, y: 0, width: 100, height: 100 }
     bounds['node-1'] = null
@@ -114,9 +121,9 @@ describe('useViewportKeepAlive', () => {
           x: index === 0 ? 0 : 50_000,
           y: 0,
           width: 100,
-          height: 100
-        }
-      ])
+          height: 100,
+        },
+      ]),
     )
     const { activeNodeIds, pinned } = setup(bounds)
     pinned.value = new Set([toNodeId('node-0'), toNodeId('node-1')])
@@ -131,8 +138,8 @@ describe('useViewportKeepAlive', () => {
     const bounds = Object.fromEntries(
       Array.from({ length: 150 }, (_, index) => [
         `node-${index}`,
-        { x: index * 2000, y: 0, width: 100, height: 100 }
-      ])
+        { x: index * 2000, y: 0, width: 100, height: 100 },
+      ]),
     )
     const { activeNodeIds, pinned } = setup(bounds)
     expect(activeNodeIds.value).toEqual(new Set(['node-0']))
@@ -155,17 +162,17 @@ describe('useViewportKeepAlive', () => {
     const bounds = Object.fromEntries(
       Array.from({ length: 150 }, (_, index) => [
         `node-${index}`,
-        { x: index === 0 ? 0 : 50_000, y: 0, width: 100, height: 100 }
-      ])
+        { x: index === 0 ? 0 : 50_000, y: 0, width: 100, height: 100 },
+      ]),
     )
     const { activeNodeIds, nodes } = setup(bounds)
     const nodeTypes = new Map([
       [toNodeId('node-1'), 'canvas-widget'],
-      [toNodeId('node-2'), 'editor-widget']
+      [toNodeId('node-2'), 'editor-widget'],
     ])
     nodes.value = nodes.value.map((node) => ({
       ...node,
-      type: nodeTypes.get(node.id) ?? node.type
+      type: nodeTypes.get(node.id) ?? node.type,
     }))
 
     await vi.advanceTimersByTimeAsync(150)
@@ -191,8 +198,8 @@ describe('useViewportKeepAlive', () => {
     const bounds = Object.fromEntries(
       Array.from({ length: 150 }, (_, index) => [
         `node-${index}`,
-        { x: index === 0 ? 0 : 50_000, y: 0, width: 100, height: 100 }
-      ])
+        { x: index === 0 ? 0 : 50_000, y: 0, width: 100, height: 100 },
+      ]),
     )
     const { activeNodeIds, enabled } = setup(bounds)
     await vi.advanceTimersByTimeAsync(150)
@@ -211,8 +218,8 @@ describe('useViewportKeepAlive', () => {
     const bounds = Object.fromEntries(
       Array.from({ length: 150 }, (_, index) => [
         `node-${index}`,
-        { x: 50_000, y: 0, width: 100, height: 100 }
-      ])
+        { x: 50_000, y: 0, width: 100, height: 100 },
+      ]),
     )
     const { activeNodeIds, geometryVersion } = setup(bounds)
     bounds['node-0'] = { x: 0, y: 0, width: 100, height: 100 }

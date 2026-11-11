@@ -1,13 +1,13 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   useEventListener,
   useMutationObserver,
-  useThrottleFn
+  useThrottleFn,
 } from '@vueuse/core'
-import { computed, nextTick, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 
 import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
 
 const LIVE_STATE_SELECTOR = 'iframe, video, audio'
 const LIVE_STATE_SCAN_THROTTLE_MS = 100
@@ -29,7 +29,7 @@ function findLiveStateNodeIds(root: ParentNode): Set<NodeId> {
 }
 
 function findLinkDragSourceIds(
-  connector: LinkConnector | null | undefined
+  connector: LinkConnector | null | undefined,
 ): Set<NodeId> {
   const nodeIds = new Set<NodeId>()
   if (!connector?.isConnecting) return nodeIds
@@ -47,7 +47,7 @@ interface UseViewportKeepAlivePinsOptions {
 
 export function useViewportKeepAlivePins({
   getRoot,
-  getLinkConnector
+  getLinkConnector,
 }: UseViewportKeepAlivePinsOptions) {
   const focusedNodeId = shallowRef<NodeId | null>(null)
   const liveStateNodeIds = shallowRef<Set<NodeId>>(new Set())
@@ -73,7 +73,7 @@ export function useViewportKeepAlivePins({
   const refreshLiveStateThrottled = useThrottleFn(
     refreshLiveState,
     LIVE_STATE_SCAN_THROTTLE_MS,
-    true
+    true,
   )
 
   function refreshLinkDragSources(): void {
@@ -81,29 +81,29 @@ export function useViewportKeepAlivePins({
   }
 
   useEventListener(document, ['focusin', 'focusout'], refreshFocusedNode, {
-    capture: true
+    capture: true,
   })
   useEventListener(document, ['play', 'pause', 'ended'], refreshLiveState, {
-    capture: true
+    capture: true,
   })
   useMutationObserver(getRoot, () => void refreshLiveStateThrottled(), {
     childList: true,
-    subtree: true
+    subtree: true,
   })
 
   watch(getLinkConnector, refreshLinkDragSources, { immediate: true })
   useEventListener(
     () => getLinkConnector()?.events,
     'drag-started',
-    refreshLinkDragSources
+    refreshLinkDragSources,
   )
   useEventListener(
     () => getLinkConnector()?.events,
     'reset',
-    () => queueMicrotask(refreshLinkDragSources)
+    () => queueMicrotask(refreshLinkDragSources),
   )
 
-  void nextTick(refreshLiveState)
+  watch(getRoot, refreshLiveState, { immediate: true, flush: 'post' })
 
   const pinnedNodeIds = computed(() => {
     const nodeIds = new Set<NodeId>()
