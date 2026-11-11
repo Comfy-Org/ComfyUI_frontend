@@ -1,9 +1,7 @@
 <template>
-  <ExtensionToolPanel
-    v-if="extensionTools?.active.value"
-    :runtime="extensionTools.active.value.runtime"
-  />
-  <component :is="currentPanelComponent" v-else />
+  <slot>
+    <component :is="currentPanelComponent" />
+  </slot>
 </template>
 
 <script setup lang="ts">
@@ -16,12 +14,6 @@ import { useMaskEditorStore } from '#/maskEditorStore'
 import BrushSettingsPanel from './BrushSettingsPanel.vue'
 import ColorSelectSettingsPanel from './ColorSelectSettingsPanel.vue'
 import PaintBucketSettingsPanel from './PaintBucketSettingsPanel.vue'
-import ExtensionToolPanel from './ExtensionToolPanel.vue'
-import type { MaskEditorExtensionTools } from '@/renderer/extensions/maskEditor/composables/useMaskEditorExtensionTools'
-
-const { extensionTools } = defineProps<{
-  extensionTools?: MaskEditorExtensionTools
-}>()
 
 const currentPanelComponent = computed<Component>(() => {
   const tool = useMaskEditorStore().currentTool

@@ -8,11 +8,11 @@
         data-testid="tool-button"
         :data-tool="tool"
         :aria-label="tooltips[tool]"
-        :aria-pressed="!extensionTools?.active.value && currentTool === tool"
+        :aria-pressed="!extensionActive && currentTool === tool"
         :class="
           cn(
             'maskEditor_toolPanelContainer',
-            !extensionTools?.active.value &&
+            !extensionActive &&
               currentTool === tool &&
               'maskEditor_toolPanelContainerSelected'
           )
@@ -23,30 +23,7 @@
           <MaskEditorToolIcon :tool="tool" />
         </span>
       </button>
-      <Button
-        v-for="tool in extensionTools?.tools.value"
-        :key="tool.id"
-        type="button"
-        variant="textonly"
-        size="unset"
-        :aria-label="tool.label"
-        :aria-pressed="extensionTools?.active.value?.tool.id === tool.id"
-        :title="tool.label"
-        :data-tool="tool.id"
-        :class="
-          cn(
-            'maskEditor_toolPanelContainer',
-            extensionTools?.active.value?.tool.id === tool.id &&
-              'maskEditor_toolPanelContainerSelected'
-          )
-        "
-        @click="extensionTools?.activate(tool.id)"
-      >
-        <i
-          :class="cn('size-6', tool.icon ?? 'icon-[lucide--puzzle]')"
-          aria-hidden="true"
-        />
-      </Button>
+      <slot />
     </div>
 
     <div class="mt-auto flex flex-col items-center">
@@ -84,7 +61,6 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, useTemplateRef, watchEffect } from 'vue'
-import type { MaskEditorExtensionTools } from '@/renderer/extensions/maskEditor/composables/useMaskEditorExtensionTools'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -96,9 +72,9 @@ import type { Tools as ToolName } from '#/types'
 import { Tools, allTools } from '#/types'
 import { useMaskEditorStore } from '#/maskEditorStore'
 
-const { toolManager, extensionTools } = defineProps<{
+const { toolManager, extensionActive = false } = defineProps<{
+  extensionActive?: boolean
   toolManager: ReturnType<typeof useToolManager>
-  extensionTools?: MaskEditorExtensionTools
 }>()
 
 const { t } = useI18n()
