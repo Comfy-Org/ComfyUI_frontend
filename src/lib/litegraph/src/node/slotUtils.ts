@@ -10,7 +10,9 @@ import type {
   INodeInputSlot,
   INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import { toRaw } from 'vue'
 
+import { slotAdapters } from '@/lib/litegraph/src/node/slotDescriptorState'
 import { inputLinkId, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 
 type CommonIoSlotProps = SharedIntersection<
@@ -18,9 +20,7 @@ type CommonIoSlotProps = SharedIntersection<
   ISerialisableNodeOutput
 >
 
-function serializesLegacyLinkPresence(
-  slot: INodeOutputSlot,
-): slot is INodeOutputSlot & {
+function serializesLegacyLinkPresence(slot: object): slot is {
   _serialiseLinkIds(ids: LinkId[]): LinkId[] | null
 } {
   return (
@@ -85,14 +85,15 @@ export function outputAsSerializable(
   // Output widgets do not exist in Litegraph; this is a temporary downstream workaround.
   const outputWidget = widget ? { widget: { name: widget.name } } : null
   const ids = node.graph ? outputLinkIds(node.graph, node.id, slotIndex) : []
+  const adapter = slotAdapters.get(toRaw(slot)) ?? slot
   const links = node.graph
-    ? serializesLegacyLinkPresence(slot)
-      ? slot._serialiseLinkIds(ids)
+    ? serializesLegacyLinkPresence(adapter)
+      ? adapter._serialiseLinkIds(ids)
       : ids.length
         ? ids
         : null
-    : serializesLegacyLinkPresence(slot)
-      ? slot._serialiseLinkIds([])
+    : serializesLegacyLinkPresence(adapter)
+      ? adapter._serialiseLinkIds([])
       : null
 
   return {
