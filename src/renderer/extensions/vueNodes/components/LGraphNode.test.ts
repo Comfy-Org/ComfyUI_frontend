@@ -20,10 +20,7 @@ import { createI18n } from 'vue-i18n'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { setSelectedIn } from '@/core/selection/selectionStore'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  INodeOutputSlot,
-  LGraphNode as LiteGraphNode,
-} from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode as LiteGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -40,6 +37,7 @@ import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createMockNodeOutputSlot } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -1089,12 +1087,11 @@ describe('LGraphNode', () => {
           ...baseLgraphNodeMock,
           computeSize: (): [number, number] => [measuredWidth, 26],
         }
-        const output: INodeOutputSlot = {
+        const output = createMockNodeOutputSlot({
           name: 'out',
           type: 'IMAGE',
           links: [],
-          boundingRect: [0, 0, 0, 0],
-        }
+        })
         const { container, rerender } = renderLGraphNode({
           nodeData: { ...mockNodeData, outputs: [output] },
         })

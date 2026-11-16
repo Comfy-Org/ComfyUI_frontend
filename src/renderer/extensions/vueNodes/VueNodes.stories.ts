@@ -1,5 +1,6 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { toSlotRecordId } from '@comfyorg/graph-model/slotRecordId'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
@@ -160,36 +161,36 @@ const meta: Meta<StoryArgs> = {
           properties: {},
           inputs: [
             {
+              id: toSlotRecordId(createUuidv4()),
               name: 'model',
               type: 'MODEL',
               boundingRect: [0, 0, 0, 0],
-              link: null,
             },
             {
+              id: toSlotRecordId(createUuidv4()),
               name: 'positive',
               type: 'CONDITIONING',
               boundingRect: [0, 0, 0, 0],
-              link: null,
             },
             {
+              id: toSlotRecordId(createUuidv4()),
               name: 'negative',
               type: 'CONDITIONING',
               boundingRect: [0, 0, 0, 0],
-              link: null,
             },
             {
+              id: toSlotRecordId(createUuidv4()),
               name: 'latent_image',
               type: 'LATENT',
               boundingRect: [0, 0, 0, 0],
-              link: null,
             },
           ],
           outputs: [
             {
+              id: toSlotRecordId(createUuidv4()),
               name: 'LATENT',
               type: 'LATENT',
               boundingRect: [0, 0, 0, 0],
-              links: [],
             },
           ],
         }))
