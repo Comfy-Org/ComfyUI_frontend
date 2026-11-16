@@ -54,6 +54,7 @@ import WidgetGrid from '@/renderer/extensions/vueNodes/components/WidgetGrid.vue
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { createSlotMembership } from '@/stores/slotStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createUuidv4 } from '@/utils/uuid'
@@ -111,8 +112,7 @@ const nodeData = computed<NodeState>(() => ({
   flags: {
     collapsed: false,
   },
-  inputs: previewInputs.value,
-  outputs: previewOutputs.value,
+  slots: createSlotMembership(previewInputs.value, previewOutputs.value),
   properties: {},
 }))
 

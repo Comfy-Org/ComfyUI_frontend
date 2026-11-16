@@ -39,6 +39,7 @@ import { useLinkStore } from '@/stores/linkStore'
 import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -138,17 +139,12 @@ function processWidgets({
   rootGraph?: LGraph | null
 }) {
   return computeOnAppGraph({
-    nodeData: {
+    nodeData: createNodeState({
       id: nodeId,
       graphId: subgraphId ?? GRAPH_ID,
       type: nodeType,
       title: 'Test',
-      mode: 0,
-      flags: {},
-      inputs: [],
-      outputs: [],
-      properties: {},
-    },
+    }),
     widgetIds,
     graphId: GRAPH_ID,
     showAdvanced,

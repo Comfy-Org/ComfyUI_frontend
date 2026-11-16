@@ -11,6 +11,10 @@ import type {
   NodeLocatorId,
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import {
+  getInputSlotRecords,
+  getOutputSlotRecords,
+} from '@comfyorg/graph-model/slotMembership'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
@@ -84,7 +88,7 @@ function inputSlotIndex(state: NodeState): ReadonlyMap<string, number> {
   if (!index) {
     index = computed(() => {
       const byName = new Map<string, number>()
-      for (const [slot, input] of state.inputs.entries()) {
+      for (const [slot, input] of getInputSlotRecords(state.slots).entries()) {
         const name =
           input.widget?.name ||
           (input.widgetId !== undefined ? input.name : undefined)
@@ -184,7 +188,8 @@ export function widgetLinkedUpstream(
   )
   return {
     nodeId: link.originNodeId,
-    outputName: origin?.outputs[link.originSlot]?.name,
+    outputName:
+      origin && getOutputSlotRecords(origin.slots)[link.originSlot]?.name,
   }
 }
 

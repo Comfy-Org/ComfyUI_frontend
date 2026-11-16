@@ -36,6 +36,7 @@ import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayo
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { createSlotMembership } from '@/stores/slotStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createMockNodeOutputSlot } from '@/utils/__tests__/litegraphTestUtils'
 import { nodeError, validationError } from '@/utils/__tests__/nodeErrorHelpers'
@@ -237,8 +238,7 @@ const mockNodeData: NodeState = {
   type: 'TestNode',
   mode: 0,
   flags: {},
-  inputs: [],
-  outputs: [],
+  slots: createSlotMembership(),
   properties: {},
 }
 
@@ -1093,7 +1093,10 @@ describe('LGraphNode', () => {
           links: [],
         })
         const { container, rerender } = renderLGraphNode({
-          nodeData: { ...mockNodeData, outputs: [output] },
+          nodeData: {
+            ...mockNodeData,
+            slots: createSlotMembership([], [output]),
+          },
         })
         const minWidth = () =>
           getNodeRoot(container).style.getPropertyValue('--min-node-width')

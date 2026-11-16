@@ -4,12 +4,7 @@ import type { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type {
-  InputSlotRecord,
-  OutputSlotRecord,
-} from '@comfyorg/graph-model/slots'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { shallowReactive } from 'vue'
 
 import { assert } from '@/base/assert'
 import {
@@ -17,6 +12,7 @@ import {
   transferLayoutAttachment,
 } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createSlotMembership, useSlotStore } from '@/stores/slotStore'
 
 export function createNodeShellState(
   title: string,
@@ -27,9 +23,8 @@ export function createNodeShellState(
     flags: {},
     graphId: zeroUuid,
     id: UNASSIGNED_NODE_ID,
-    inputs: shallowReactive<InputSlotRecord[]>([]),
+    slots: createSlotMembership(),
     mode: LGraphEventMode.ALWAYS,
-    outputs: shallowReactive<OutputSlotRecord[]>([]),
     properties: {},
     title: title || 'Unnamed',
     type: type ?? '',
@@ -94,7 +89,7 @@ export function registerNodeState(
     node._state.graphId = previousGraphId
     return {
       ok: false,
-      reason: store.canRegisterSlots(node._state)
+      reason: useSlotStore().canRegister(node._state.slots)
         ? 'node-id-collision'
         : 'slot-id-collision',
     }
@@ -129,7 +124,8 @@ function canTransferNodeState(
     node.id === replacement.id &&
     replacement._graphScope === undefined &&
     node._graphScope !== undefined &&
-    useNodeDataStore().ownsNode(node._graphScope, node._state)
+    useNodeDataStore().ownsNode(node._graphScope, node._state) &&
+    useSlotStore().canRegister(replacement._state.slots)
   )
 }
 
@@ -137,6 +133,9 @@ function transferNodeState(node: LGraphNode, replacement: LGraphNode): void {
   const registeredState = node._state
   const detachedState = { ...registeredState }
   const { graphId: _graphId, id: _id, ...replacementState } = replacement._state
+  const slotStore = useSlotStore()
+  slotStore.register(replacementState.slots)
+  slotStore.unregister(registeredState.slots)
   Object.assign(registeredState, {
     bgcolor: undefined,
     boxcolor: undefined,

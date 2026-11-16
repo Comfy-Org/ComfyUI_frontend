@@ -3,12 +3,14 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { getInputSlotRecords } from '@comfyorg/graph-model/slotMembership'
 import { toSlotRecordId } from '@comfyorg/graph-model/slotRecordId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it } from 'vitest'
 
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createSlotMembership } from '@/stores/slotStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createUuidv4 } from '@/utils/uuid'
 
@@ -28,23 +30,25 @@ function node(id: number, type: string, widgetName = 'value'): NodeState {
     type,
     title: type,
     flags: {},
-    inputs: [
-      {
-        id: toSlotRecordId(createUuidv4()),
-        name: 'value',
-        type: 'INT',
-        widget: { name: 'value' },
-        boundingRect: [0, 0, 0, 0],
-      },
-    ],
-    outputs: [
-      {
-        id: toSlotRecordId(createUuidv4()),
-        name: 'INT',
-        type: 'INT',
-        boundingRect: [0, 0, 0, 0],
-      },
-    ],
+    slots: createSlotMembership(
+      [
+        {
+          id: toSlotRecordId(createUuidv4()),
+          name: 'value',
+          type: 'INT',
+          widget: { name: 'value' },
+          boundingRect: [0, 0, 0, 0],
+        },
+      ],
+      [
+        {
+          id: toSlotRecordId(createUuidv4()),
+          name: 'INT',
+          type: 'INT',
+          boundingRect: [0, 0, 0, 0],
+        },
+      ],
+    ),
     mode: LGraphEventMode.ALWAYS,
     properties: {},
   }
@@ -168,10 +172,16 @@ describe('subgraph input value source', () => {
 
   it('resolves only the host inputs that carry a widget, keyed by input name', () => {
     const host = node(29, 'subgraph')
-    host.inputs = [
-      { ...host.inputs[0], name: 'image', widgetId: undefined },
-      { ...host.inputs[0], name: 'steps', widgetId: hostValue },
-    ]
+    const [input] = getInputSlotRecords(host.slots)
+    host.slots = createSlotMembership([
+      { ...input, name: 'image', widgetId: undefined },
+      {
+        ...input,
+        id: toSlotRecordId(createUuidv4()),
+        name: 'steps',
+        widgetId: hostValue,
+      },
+    ])
 
     expect([...resolveInputValueSources(rootId, host)]).toEqual([
       [

@@ -52,6 +52,10 @@ import type {
   ISerialisedNode,
   SubgraphIO,
 } from '@comfyorg/graph-model/serialisation'
+import {
+  getInputSlotRecords,
+  getOutputSlotRecords,
+} from '@comfyorg/graph-model/slotMembership'
 import type {
   IFoundSlot,
   INodeInputSlot,
@@ -89,6 +93,11 @@ import {
   createNodeShellState,
   setTrackedNodeState,
 } from '@/core/graph/nodeShell/nodeShellState'
+import {
+  createInputSlotView,
+  createOutputSlotView,
+  resolveInputSlotView,
+} from '@/core/graph/nodeShell/slotDescriptorView'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import { isSelectedIn, setSelectedIn } from '@/core/selection/selectionStore'
 import { isHiddenAutogrowGroupInput } from '@/lib/litegraph/src/node/autogrowGroupInput'
@@ -164,11 +173,6 @@ import {
 } from './measure'
 import { NodeInputSlot } from './node/NodeInputSlot'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
-import {
-  createInputSlotView,
-  createOutputSlotView,
-  resolveInputSlotView,
-} from './node/slotDescriptorView'
 import {
   inputHasLink,
   inputLink,
@@ -1391,8 +1395,8 @@ export class LGraphNode
   constructor(title: string, type?: string) {
     initializeWidgetsView(this)
     this._state = createNodeShellState(title, type, this.title_mode)
-    this._inputs = createInputSlotView(this, this._state.inputs)
-    this._outputs = createOutputSlotView(this, this._state.outputs)
+    this._inputs = createInputSlotView(this, this._state.slots)
+    this._outputs = createOutputSlotView(this, this._state.slots)
     for (const property of [
       'inputs',
       'outputs',
@@ -1603,10 +1607,10 @@ export class LGraphNode
         properties: o.properties,
       }
 
-    o.inputs = state.inputs.map((input, i) =>
+    o.inputs = getInputSlotRecords(state.slots).map((input, i) =>
       inputAsSerializable(input, this, i),
     )
-    o.outputs = state.outputs.map((output, i) =>
+    o.outputs = getOutputSlotRecords(state.slots).map((output, i) =>
       outputAsSerializable(output, this, i),
     )
 

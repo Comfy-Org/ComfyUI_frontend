@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { computeProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
 
 const GRAPH_ID = 'graph-widget-rename'
 
@@ -25,17 +26,12 @@ function setup(initialName: string) {
 
 function renderedWidgetNames(graph: LGraph, node: LGraphNode): string[] {
   return computeProcessedWidgets({
-    nodeData: {
+    nodeData: createNodeState({
       id: node.id,
       graphId: GRAPH_ID,
       type: 'TestNode',
       title: 'Test',
-      mode: 0,
-      flags: {},
-      properties: {},
-      inputs: [],
-      outputs: [],
-    },
+    }),
     widgetIds: undefined,
     graphId: GRAPH_ID,
     showAdvanced: true,
@@ -158,17 +154,12 @@ describe('widget rename after registration (#15600)', () => {
     widget.name = 'Renamed'
 
     const rendered = computeProcessedWidgets({
-      nodeData: {
+      nodeData: createNodeState({
         id: node.id,
         graphId: GRAPH_ID,
         type: 'TestNode',
         title: 'Test',
-        mode: 0,
-        flags: {},
-        properties: {},
-        inputs: [],
-        outputs: [],
-      },
+      }),
       widgetIds: undefined,
       graphId: GRAPH_ID,
       showAdvanced: true,

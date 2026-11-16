@@ -34,21 +34,26 @@ import {
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ChangeTracker } from '@/scripts/changeTracker'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
+import { createSlotMembership } from '@/stores/slotStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { createUuidv4 } from '@/utils/uuid'
 
-/** Creates a node shell state with minimal required fields. */
-export function createNodeState(overrides: Partial<NodeState> = {}): NodeState {
+export function createNodeState(
+  overrides: Partial<NodeState> & {
+    inputs?: readonly InputSlotRecord[]
+    outputs?: readonly OutputSlotRecord[]
+  } = {},
+): NodeState {
+  const { inputs = [], outputs = [], ...state } = overrides
   return {
     flags: {},
     graphId: zeroUuid,
     id: toNodeId(1),
-    inputs: [],
+    slots: createSlotMembership(inputs, outputs),
     mode: LGraphEventMode.ALWAYS,
-    outputs: [],
     title: 'Test Node',
     type: 'TestNode',
-    ...overrides,
+    ...state,
     properties: overrides.properties ?? {},
   }
 }

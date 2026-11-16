@@ -121,7 +121,7 @@
               class="absolute left-0 -translate-x-1/2"
             />
             <SlotConnectionDot
-              v-if="nodeData.outputs.length"
+              v-if="nodeData.slots.outputIds.length"
               multi
               class="absolute right-0 translate-x-1/2"
             />
@@ -277,6 +277,10 @@ import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import {
+  getInputSlotRecords,
+  getOutputSlotRecords,
+} from '@comfyorg/graph-model/slotMembership'
 import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
@@ -489,7 +493,8 @@ const nodeOpacity = computed(() => {
   return globalOpacity
 })
 
-const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
+const inputs = computed(() => getInputSlotRecords(nodeData.slots))
+const hasInputs = computed(() => nonWidgetedInputs(inputs.value).length > 0)
 
 // Use canvas interactions for proper wheel event handling and pointer event capture control
 const { handleWheel, forwardEventToCanvas, shouldHandleNodePointerEvents } =
@@ -934,10 +939,10 @@ const { canSelectInputs, nodeType, processedWidgets } = useProcessedWidgets(
 const measuredLabelsKey = computed(() =>
   [
     nodeData.title,
-    ...nodeData.inputs.map(
+    ...getInputSlotRecords(nodeData.slots).map(
       (slot) => slot.label || slot.localized_name || slot.name,
     ),
-    ...nodeData.outputs.map(
+    ...getOutputSlotRecords(nodeData.slots).map(
       (slot) => slot.label || slot.localized_name || slot.name,
     ),
     ...processedWidgets.value
@@ -1017,7 +1022,10 @@ const showAdvancedInputsButton = computed(() => {
       const visibility = widgetValueStore.getWidgetVisibility(id)
       if (visibility) return visibility.surfaces.vueNode === 'advanced'
       return widgetValueStore.getWidget(id)?.options?.advanced
-    }) || nodeData.inputs.some((input) => isAdvancedSocketInput(node, input))
+    }) ||
+    getInputSlotRecords(nodeData.slots).some((input) =>
+      isAdvancedSocketInput(node, input),
+    )
   const alwaysShowAdvanced = settingStore.get(
     'Comfy.Node.AlwaysShowAdvancedWidgets',
   )
@@ -1025,7 +1033,7 @@ const showAdvancedInputsButton = computed(() => {
 })
 
 const hasVideoInput = computed(() =>
-  nodeData.inputs.some((input) => input.type === 'VIDEO'),
+  inputs.value.some((input) => input.type === 'VIDEO'),
 )
 
 const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])

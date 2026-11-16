@@ -15,13 +15,13 @@ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import enMessages from '@/locales/en/main.json'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { createSlotMembership } from '@/stores/slotStore'
 
 import NodeHeader from './NodeHeader.vue'
 import SharedNodeTooltip from './SharedNodeTooltip.vue'
 
 const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
-  inputs: [],
-  outputs: [],
+  slots: createSlotMembership(),
   id: toNodeId('1'),
   graphId: 'test-graph',
   title: 'KSampler',

@@ -3,6 +3,7 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { getInputSlotRecords } from '@comfyorg/graph-model/slotMembership'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -81,7 +82,9 @@ export function resolveInputValueSource(
     const valueSlot =
       node.type === 'Reroute'
         ? 0
-        : node.inputs.findIndex((input) => input.widget?.name === 'value')
+        : getInputSlotRecords(node.slots).findIndex(
+            (input) => input.widget?.name === 'value',
+          )
     const upstream =
       valueSlot < 0
         ? undefined
@@ -108,7 +111,7 @@ export function resolveInputValueSources(
     rootGraph: { id: rootGraphId },
   })
   return new Map(
-    host.inputs.flatMap(({ name, widgetId }, index) =>
+    getInputSlotRecords(host.slots).flatMap(({ name, widgetId }, index) =>
       widgetId
         ? [[name, resolveInputValueSource(scope, host, index, widgetId)]]
         : [],

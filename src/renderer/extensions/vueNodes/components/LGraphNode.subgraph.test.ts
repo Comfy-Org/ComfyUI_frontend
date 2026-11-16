@@ -14,6 +14,7 @@ import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
+import { createSlotMembership } from '@/stores/slotStore'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -80,8 +81,7 @@ describe('Vue Node - Subgraph Functionality', () => {
     type: 'TestNode',
     mode: 0,
     flags: {},
-    inputs: [],
-    outputs: [],
+    slots: createSlotMembership(),
     properties: {},
   })
 

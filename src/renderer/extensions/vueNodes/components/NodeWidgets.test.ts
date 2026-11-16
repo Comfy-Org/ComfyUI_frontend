@@ -19,6 +19,7 @@ import NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.v
 import type { ProcessedWidget } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { createSlotMembership } from '@/stores/slotStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 const GRAPH_ID = 'graph-test'
@@ -55,8 +56,7 @@ function createMockNodeData(
     title: 'Test Node',
     mode: 0,
     flags: {},
-    inputs: [],
-    outputs: [],
+    slots: createSlotMembership(),
     properties: {},
   }
 }

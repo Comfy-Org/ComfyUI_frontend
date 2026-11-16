@@ -32,11 +32,11 @@
     </div>
 
     <div
-      v-if="nodeData.outputs.length"
+      v-if="outputs.length"
       :class="cn('ml-auto flex min-w-0 flex-col', unifiedDotsClass)"
     >
       <OutputSlot
-        v-for="(output, index) in nodeData.outputs"
+        v-for="{ output, index } in outputSlots"
         :key="`output-${output.name}-${index}`"
         :slot-data="output"
         :dot-only="unified"
@@ -56,6 +56,10 @@ import {
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import {
+  getInputSlotRecords,
+  getOutputSlotRecords,
+} from '@comfyorg/graph-model/slotMembership'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, inject, onBeforeUnmount, onErrorCaptured, ref } from 'vue'
@@ -93,6 +97,11 @@ const {
 const canvasStore = useCanvasStore()
 const executionErrorStore = useExecutionErrorStore()
 const linkStore = useLinkStore()
+const inputs = computed(() => getInputSlotRecords(nodeData.slots))
+const outputs = computed(() => getOutputSlotRecords(nodeData.slots))
+const outputSlots = computed(() =>
+  outputs.value.flatMap((output, index) => [{ output, index }]),
+)
 const nodeLocatorId = computed(() =>
   locatorIdFromState(nodeData, canvasStore.rootGraphId),
 )
@@ -108,7 +117,7 @@ const nodeScope = computed<GraphScope | null>(() => {
 
 const linkedWidgetInputs = computed(() =>
   unified && nodeScope.value
-    ? linkedWidgetedInputs(nodeData.id, nodeData.inputs, nodeScope.value)
+    ? linkedWidgetedInputs(nodeData.id, inputs.value, nodeScope.value)
     : [],
 )
 
@@ -139,11 +148,11 @@ function isListedInput(node: LGraphNode, input: INodeInputSlot, index: number) {
 const filteredInputs = computed(() => {
   const rootGraph = useApp().rootGraphOrUndefined
   const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
-  const inputs =
+  const listedInputs =
     unified || !node
-      ? nodeData.inputs
-      : nodeData.inputs.filter((input, i) => isListedInput(node, input, i))
-  return [...nonWidgetedInputs(inputs), ...linkedWidgetInputs.value]
+      ? inputs.value
+      : inputs.value.filter((input, i) => isListedInput(node, input, i))
+  return [...nonWidgetedInputs(listedInputs), ...linkedWidgetInputs.value]
 })
 
 const body =
@@ -155,7 +164,7 @@ function slotItems(): BodyItem[] {
       inputs: filteredInputs.value.map((input, index) =>
         getActualInputIndex(input, index),
       ),
-      outputs: [...nodeData.outputs.keys()],
+      outputs: [...outputs.value.keys()],
     },
   ]
 }
@@ -181,10 +190,8 @@ const unifiedDotsClass = computed((): string =>
   ),
 )
 
-// Get the actual index of an input slot in the node's inputs array
-// (accounting for filtered widget slots)
 function getActualInputIndex(input: INodeSlot, filteredIndex: number): number {
-  const actualIndex = nodeData.inputs.findIndex((i) => i === input)
+  const actualIndex = inputs.value.findIndex((i) => i === input)
   return actualIndex !== -1 ? actualIndex : filteredIndex
 }
 
