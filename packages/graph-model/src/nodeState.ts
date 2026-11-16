@@ -3,7 +3,7 @@ import type { INodeFlags } from './interfaces'
 import type { NodeId } from './nodeId'
 import type { NodeProperty } from './nodeProperty'
 import type { ISerialisedNode } from './serialisation'
-import type { INodeInputSlot, INodeOutputSlot } from './slots'
+import type { InputSlotDescriptor, OutputSlotDescriptor } from './slots'
 import type { UUID } from './uuid'
 
 export type { NodeProperty } from './nodeProperty'
@@ -13,10 +13,10 @@ export interface NodeState {
 
   graphId: UUID
   readonly id: NodeId
-  inputs: INodeInputSlot[]
+  inputs: InputSlotDescriptor[]
   lastSerialization?: ISerialisedNode
   mode: LGraphEventMode
-  outputs: INodeOutputSlot[]
+  outputs: OutputSlotDescriptor[]
   properties: Record<string, NodeProperty | undefined>
   title: string
   type: string

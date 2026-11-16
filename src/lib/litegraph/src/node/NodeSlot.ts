@@ -14,6 +14,7 @@ import type {
   INodeInputSlot,
   INodeOutputSlot,
   ISubgraphInput,
+  SlotDescriptor,
 } from '@comfyorg/graph-model/slots'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { shallowReactive } from 'vue'
@@ -25,6 +26,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getCenter } from '@/lib/litegraph/src/measure'
 
 import { SlotBase } from './SlotBase'
+import { bindSlotDescriptor } from './slotDescriptorState'
 
 let isNodeInputSlot: (slot: NodeSlot) => boolean
 
@@ -47,6 +49,10 @@ const ROTATION_OFFSET = -Math.PI
 /** Shared base class for {@link LGraphNode} input and output slots. */
 export abstract class NodeSlot extends SlotBase implements INodeSlot {
   pos?: Point
+  declare readonly _state: SlotDescriptor
+  declare alwaysVisible?: boolean
+  declare widgetId?: INodeInputSlot['widgetId']
+  declare slot_index?: number
 
   /** The offset from the parent node to the center point of this slot. */
   private get _centreOffset(): Readonly<Point> {
@@ -83,8 +89,8 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
       | OptionalProps<INodeSlot, 'boundingRect'>
       | OptionalProps<ISubgraphInput, 'link' | 'boundingRect'>,
     node: LGraphNode,
+    descriptor?: SlotDescriptor,
   ) {
-    // https://github.com/Comfy-Org/litegraph.js/issues/1138
     const { boundingRect, name, type, ...rest } = slot
     if ('_listenerController' in rest) delete rest._listenerController
     const rectangle = boundingRect
@@ -96,8 +102,11 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     Object.assign(this, rest)
     this._node = node
 
-    // Return the proxy so in-place field writes (rename, retype) reach Vue.
-    return shallowReactive(this)
+    const view = shallowReactive(this)
+    Object.defineProperty(this, '_state', {
+      value: bindSlotDescriptor(view, descriptor),
+    })
+    return view
   }
 
   /**
