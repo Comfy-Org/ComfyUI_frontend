@@ -6,6 +6,7 @@ import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, toRaw } from 'vue'
 
@@ -166,6 +167,7 @@ describe('useNodeDataStore', () => {
 
     expect(graph.nodes).toEqual([original])
     expect(challenger._graphScope).toBeUndefined()
+    expect(challenger._state.graphId).toBe(zeroUuid)
     expect(challenger.graph).toBeNull()
     expect(toRaw(store.getSlotRecord(record.id))).toBe(toRaw(record))
     expect(console.warn).not.toHaveBeenCalled()
