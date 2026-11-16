@@ -17,7 +17,6 @@ import type {
   SlotDescriptor,
 } from '@comfyorg/graph-model/slots'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import { shallowReactive } from 'vue'
 
 import { MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
 import { LabelPosition, SlotShape, SlotType } from '@/lib/litegraph/src/draw'
@@ -26,7 +25,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getCenter } from '@/lib/litegraph/src/measure'
 
 import { SlotBase } from './SlotBase'
-import { bindSlotDescriptor } from './slotDescriptorState'
+import { bindSlotDescriptor, createSlotAdapter } from './slotDescriptorState'
 
 let isNodeInputSlot: (slot: NodeSlot) => boolean
 
@@ -102,7 +101,7 @@ export abstract class NodeSlot extends SlotBase implements INodeSlot {
     Object.assign(this, rest)
     this._node = node
 
-    const view = shallowReactive(this)
+    const view = createSlotAdapter(this)
     Object.defineProperty(this, '_state', {
       value: bindSlotDescriptor(view, descriptor),
     })
