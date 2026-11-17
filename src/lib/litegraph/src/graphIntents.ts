@@ -64,6 +64,10 @@ let activeSource: GraphIntentSource = 'local'
 let rootScopedSource: RootScopedSource | null = null
 let severedLinkSink: LinkId[] | null = null
 
+export function graphIntentSource(): GraphIntentSource {
+  return activeSource
+}
+
 export function onGraphIntent(listener: GraphIntentListener): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

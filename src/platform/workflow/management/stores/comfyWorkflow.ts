@@ -94,6 +94,7 @@ export interface WorkflowChangeTracker {
   prepareForSave(): void
   restore(): void
   updateModified(previousState?: ComfyWorkflowJSON): void
+  bindGraph(graph: LGraph): void
   captureCanvasState(): void
   squashState(): Promise<void>
   markModified(): void

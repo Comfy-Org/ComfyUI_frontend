@@ -20,6 +20,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
+import { noteGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import {
   linkIdReservations,
   mintLinkId,
@@ -167,7 +168,6 @@ export class SubgraphInputNode
   ): void {
     const { subgraph } = this
 
-    // Break floating links
     const inputIndex = node.inputs.indexOf(input)
     for (const floatingLink of slotFloatingLinks(
       subgraph,
@@ -176,6 +176,7 @@ export class SubgraphInputNode
       inputIndex,
     )) {
       subgraph.removeFloatingLink(floatingLink)
+      noteGraphEdit(subgraph)
     }
 
     subgraph.setDirtyCanvas(false, true)
@@ -184,6 +185,7 @@ export class SubgraphInputNode
 
     const subgraphInputIndex = link.origin_slot
     link.disconnect(subgraph, 'output')
+    noteGraphEdit(subgraph)
     subgraph.incrementVersion()
 
     const subgraphInput = this.slots.at(subgraphInputIndex)
@@ -196,7 +198,6 @@ export class SubgraphInputNode
       return
     }
 
-    // search in the inputs list for this link
     const index = subgraphInput.linkIds.indexOf(link.id)
     if (index !== -1) {
       subgraphInput.linkIds.splice(index, 1)

@@ -21,6 +21,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
 import { idMintModeFor } from './docBoundGraphs'
+import { noteGraphEdit } from './graphEdits'
 import { linkIdReservations, mintLinkId } from './idAllocation'
 import { NullGraphError } from './infrastructure/NullGraphError'
 import { LiteGraph } from './litegraphInstance'
@@ -192,6 +193,7 @@ export function connectFloatingReroute(
     floating: { slotType },
   })
   if (!reroute) return
+  noteGraphEdit(graph)
 
   const parentReroute = graph.getReroute(afterRerouteId)
   const fromLastFloatingReroute = parentReroute?.floating?.slotType === 'output'
@@ -320,6 +322,7 @@ export function connectSlots(
     return
   }
   graph._addLink(link)
+  noteGraphEdit(graph)
 
   if (replacingLink) {
     finalizeInputLinkRemoval(
@@ -393,6 +396,7 @@ export function disconnectOutput(
   if (!target_node && node.graph) {
     for (const link of slotFloatingLinks(node.graph, 'output', node.id, slot)) {
       node.graph.removeFloatingLink(link)
+      noteGraphEdit(node.graph)
       removedFloating = true
     }
   }
@@ -431,6 +435,7 @@ export function disconnectOutput(
     const input = target?.inputs[link_info.target_slot]
 
     link_info.disconnect(graph, 'input')
+    noteGraphEdit(graph)
     graph.incrementVersion()
 
     if (target && input) {
@@ -497,6 +502,7 @@ export function disconnectInput(
     )
       continue
     graph.removeFloatingLink(link)
+    noteGraphEdit(graph)
   }
 
   const link_id = inputLinkId(graph, node.id, slot) ?? null
@@ -523,6 +529,7 @@ export function disconnectInput(
       }
 
       link_info.disconnect(graph, keepReroutes ? 'output' : undefined)
+      noteGraphEdit(graph)
       graph.incrementVersion()
 
       node.onConnectionsChange?.(

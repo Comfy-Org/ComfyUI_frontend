@@ -1553,6 +1553,7 @@ export const useWorkflowService = () => {
       if (useApp().rootGraphOrUndefined !== graph) return null
       bindCanvasTracker(loadedWorkflow.changeTracker)
       activateLoadedGraph(loadedWorkflow)
+      ;(loadedWorkflow as ComfyWorkflow).changeTracker?.bindGraph(graph)
       return loadedWorkflow
     }
 

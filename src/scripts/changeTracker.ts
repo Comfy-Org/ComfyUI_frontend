@@ -8,6 +8,10 @@ import _ from 'es-toolkit/compat'
 import { assert } from '@/base/assert'
 import { isGraphLoading } from '@/core/graph/graphLoadState'
 import {
+  bindGraphEditOwner,
+  isGraphEditActive,
+} from '@/lib/litegraph/src/graphEdits'
+import {
   observeGroupId,
   observeLinkId,
   observeNodeId,
@@ -564,7 +568,6 @@ export class ChangeTracker implements WorkflowChangeTracker {
   updateModified(previousState?: ComfyWorkflowJSON) {
     const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
     if (workflow) {
-      // Declared non-null, but a tracker can still lack it at runtime.
       const initialState = this.initialState as ComfyWorkflowJSON | null
       if (initialState) {
         workflow.isModified = !ChangeTracker.graphEqual(
@@ -597,6 +600,25 @@ export class ChangeTracker implements WorkflowChangeTracker {
     }
   }
 
+  /** Capture completed local graph edits on this tracker's own graph. */
+  bindGraph(graph: LGraph) {
+    bindGraphEditOwner(graph, this, (edit) => {
+      if (
+        edit.source !== 'local' ||
+        edit.graph !== this.workflow.graph ||
+        this.workflow.changeTracker !== this ||
+        this.preview ||
+        this.changeCount > 0 ||
+        this._restoringState ||
+        this.isLoadingGraph ||
+        isChangeCaptureSuppressed()
+      )
+        return
+
+      this.captureGraphState(edit.graph)
+    })
+  }
+
   /** Snapshot the workflow's own graph into activeState and push undo. */
   captureCanvasState() {
     const graph = this.workflow.graph
@@ -607,6 +629,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.preview ||
       isInsideChangeTransaction ||
       isUndoRedoing ||
+      isGraphEditActive(this) ||
       this.isLoadingGraph ||
       isChangeCaptureSuppressed()
     )
@@ -622,6 +645,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
       return
     }
 
+    if (this.captureGraphState(graph)) void this.squashState(this.activeState)
+  }
+
+  private captureGraphState(graph: LGraph): boolean {
     const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
     if (!ChangeTracker.graphEqual(this.activeState, currentState)) {
       const previousState = this.activeState
@@ -643,13 +670,15 @@ export class ChangeTracker implements WorkflowChangeTracker {
       this.activeState = currentState
       this.updateModified(previousState)
       forgetRemovedNodeHistories(graph, nodeHistoryWidgets)
-      void this.squashState()
+      return true
     }
+    return false
   }
-  squashState = useDebounceFn(() => {
+  squashState = useDebounceFn((capturedState?: ComfyWorkflowJSON) => {
     const graph = this.workflow.graph
     if (
       !graph ||
+      (capturedState && this.activeState !== capturedState) ||
       !isActiveTracker(this) ||
       this.preview ||
       this.changeCount > 0 ||
@@ -806,11 +835,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   beforeChange() {
+    if (isGraphEditActive(this)) return
     this.changeCount++
   }
 
   afterChange() {
-    if (this.changeCount === 0) return
+    if (isGraphEditActive(this) || this.changeCount === 0) return
     if (!--this.changeCount) {
       this.captureCanvasState()
     }
