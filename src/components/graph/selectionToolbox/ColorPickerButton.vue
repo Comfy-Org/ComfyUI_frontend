@@ -62,6 +62,7 @@ import type { Raw } from 'vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { withGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import type {
   ColorOption as CanvasColorOption,
   LiteGraphCanvasEvent,
@@ -73,14 +74,12 @@ import {
   isColorable,
 } from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { getItemsColorOption } from '@/utils/litegraphUtil'
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
-const workflowStore = useWorkflowStore()
 
 const showColorPicker = ref(false)
 
@@ -105,17 +104,20 @@ const applyColorName = (value: unknown) => {
 const applyColor = (colorOption: ColorOption | null) => {
   const canvasColorOption = colorOption?.option ?? null
 
-  for (const item of canvasStore.selectedItems) {
-    if (isColorable(item)) {
-      item.setColorOption(canvasColorOption)
+  const canvas = canvasStore.canvas
+  const items = canvasStore.selectedItems
+  withGraphEdit(canvas?.graph, () => {
+    for (const item of items) {
+      if (isColorable(item)) {
+        item.setColorOption(canvasColorOption)
+      }
     }
-  }
 
-  canvasStore.canvas?.setDirty(true, true)
+    canvas?.setDirty(true, true)
+  })
   selectedColorOption.value = colorOption
   currentColorOption.value = canvasColorOption
   showColorPicker.value = false
-  workflowStore.activeWorkflow?.changeTracker?.captureCanvasState()
 }
 
 const currentColorOption = shallowRef<CanvasColorOption | null>(null)

@@ -66,6 +66,12 @@ Programmatic connectivity can create undo history without synthetic gestures.
 Extension vetoes and callback ordering remain synchronous. Snapshot undo and
 workflow serialization retain their existing formats.
 
-Unmigrated selection, asynchronous widget, prompt, and editor-session callers
+Synchronous selection and node batches reuse this scope. Mutation notes remain
+inert outside a scope, so field setters do not become automatic history triggers.
+Fitting node heights keeps its legacy change transaction, because a mounted Vue
+node fits through layout rather than a noted field. Selection expansion is
+unchanged.
+
+Asynchronous widget, prompt, and editor-session callers
 still require explicit completion boundaries in later slices. Text editors
 retain editor-local undo until their session ends.

@@ -8,6 +8,7 @@ import {
   serializeItems,
 } from '@/core/graph/clipboard/graphTransfer'
 import { t } from '@/i18n'
+import { withGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -49,9 +50,9 @@ export function useSelectionOperations() {
 
   const pasteSelection = () => {
     const canvas = useApp().canvas
-    pasteFromCanvasClipboard(canvas, { connectInputs: false })
-
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+    withGraphEdit(canvas.graph, () => {
+      pasteFromCanvasClipboard(canvas, { connectInputs: false })
+    })
   }
 
   const duplicateSelection = () => {
@@ -64,9 +65,9 @@ export function useSelectionOperations() {
       return
     }
 
-    insertItems(canvas, serializeItems(canvas), { connectInputs: false })
-
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+    withGraphEdit(canvas.graph, () => {
+      insertItems(canvas, serializeItems(canvas), { connectInputs: false })
+    })
   }
 
   const deleteSelection = () => {
@@ -80,10 +81,10 @@ export function useSelectionOperations() {
       return
     }
 
-    canvas.deleteSelected()
-    canvas.setDirty(true, true)
-
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+    withGraphEdit(canvas.graph, () => {
+      canvas.deleteSelected()
+      canvas.setDirty(true, true)
+    })
   }
 
   const renameSelection = async () => {

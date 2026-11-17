@@ -1,4 +1,5 @@
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
+import { withGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -6,9 +7,6 @@ import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightF
 import { useApp } from '@/scripts/appInstance'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
-/**
- * Composable for handling node information and utility operations
- */
 export function useSelectedNodeActions() {
   const { getSelectedNodes, getSelectedNodesShallow, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()
@@ -31,23 +29,27 @@ export function useSelectedNodeActions() {
   }
 
   const toggleNodeCollapse = () => {
+    const canvas = useApp().canvas
     const selectedNodes = getSelectedNodes()
-    selectedNodes.forEach((node) => {
-      node.collapse()
-    })
+    withGraphEdit(canvas.graph, () => {
+      selectedNodes.forEach((node) => {
+        node.collapse()
+      })
 
-    useApp().canvas.setDirty(true, true)
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+      canvas.setDirty(true, true)
+    })
   }
 
   const toggleNodePin = () => {
+    const canvas = useApp().canvas
     const selectedNodes = getSelectedNodes()
-    selectedNodes.forEach((node) => {
-      node.pin(!node.pinned)
-    })
+    withGraphEdit(canvas.graph, () => {
+      selectedNodes.forEach((node) => {
+        node.pin(!node.pinned)
+      })
 
-    useApp().canvas.setDirty(true, true)
-    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+      canvas.setDirty(true, true)
+    })
   }
 
   const toggleNodeBypass = () => {

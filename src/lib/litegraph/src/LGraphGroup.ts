@@ -31,6 +31,7 @@ import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { canvasClass } from './canvas/canvasClassAccess'
 import { colorMenuEntries } from './canvas/colorMenuEntries'
 import { strokeShape } from './draw'
+import { noteGraphEdit } from './graphEdits'
 import { createMutationView } from './infrastructure/createMutationView'
 import {
   defineAbsorbingBuffer,
@@ -191,13 +192,14 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     )
   }
 
-  /** @inheritdoc {@link IColorable.setColorOption} */
   setColorOption(colorOption: ColorOption | null): void {
+    const previous = this.color
     if (colorOption == null) {
       this.color = undefined
     } else {
       this.color = colorOption.groupcolor
     }
+    if (this.graph && this.color !== previous) noteGraphEdit(this.graph)
   }
 
   /** @inheritdoc {@link IColorable.getColorOption} */

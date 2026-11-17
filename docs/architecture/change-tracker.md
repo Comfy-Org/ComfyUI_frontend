@@ -11,8 +11,9 @@ history by comparing serialized graph snapshots.
 2. Deep-compares the result against the last known `activeState`
 3. If different, pushes `activeState` onto `undoQueue` and replaces it
 
-**It is not reactive.** Connectivity captures completed edits through its
-bound owner. Other graph edits require `captureCanvasState()` triggers.
+**It is not reactive.** Connectivity and synchronous selection actions capture
+completed edits through their bound owner. Unmigrated graph edits require
+`captureCanvasState()` triggers.
 
 **INVARIANT:** `captureCanvasState()` asserts that it is called on the active
 workflow's tracker. Calling it on an inactive tracker logs a warning and
@@ -27,7 +28,7 @@ tracker's own graph, so they also hold for a workflow that is not on screen.
 `differsOnlyInNodeHistoryWidgets()` still reads `app.rootGraph`, so the
 undo-coalescing comparison assumes the tracker's workflow is the visible one.
 
-## Explicit connectivity completion
+## Explicit edit completion
 
 Connectivity captures its completed edit through a tracker bound to the root
 graph state, even without a canvas gesture. Same-root reentrant connections and
@@ -46,6 +47,18 @@ transaction still owns its grouped capture, and unmigrated operations retain
 gesture fallback. Text editors retain local undo during their sessions. See
 [the connectivity completion decision](../adr/WORKFLOW-HISTORY-connectivity-edit-completion.md)
 for the ownership tradeoffs.
+
+Synchronous selection actions reuse the same completion scope. Paste, duplicate,
+delete, collapse, pin, mode, and color batches complete against the originating
+graph, after synchronous callbacks finish. Applied membership, field, and
+geometry changes mark the scope; empty, refused, and unchanged actions do not
+capture unrelated pending edits. Mode toggles retain shallow selection while
+collapse and pin retain descendant expansion. Fitting node heights still groups
+its capture in a legacy change transaction.
+
+Mutation notes do not open a scope. Programmatic field assignments outside an
+explicit action therefore retain their existing history behavior. Async work
+must not use a synchronous scope across suspension.
 
 ## Automatic Triggers
 
@@ -74,8 +87,8 @@ rendering. They **do not cover**:
 - **Vue-rendered widgets** — Vue handles events internally without triggering
   native DOM events that the tracker listens to (e.g., `mouseup` on a Vue
   dropdown doesn't bubble the same way as a native LiteGraph widget click)
-- **Programmatic graph mutations outside connectivity** — Applying a template,
-  pasting nodes, and aligning still require their own capture boundaries
+- **Unmigrated programmatic mutations** — Applying a template, aligning, and
+  editing workflow metadata still require their own capture boundaries
 - **Async operations** — File uploads, API calls that change widget values
   after the initial user gesture
 
@@ -93,11 +106,9 @@ useWorkflowStore().activeWorkflow?.changeTracker?.captureCanvasState()
 These locations call `captureCanvasState()` directly:
 
 - `WidgetSelectDropdown.vue` — After dropdown selection and file upload
-- `ColorPickerButton.vue` — After changing node colors
 - `NodeSearchBoxPopover.vue` — After adding a node from search
 - `builderViewOptions.ts` — After setting default view
-- `useSelectionOperations.ts` — After align, copy, paste, duplicate, group
-- `useSelectedNodeActions.ts` — After pin, bypass, collapse
+- `useSelectionOperations.ts` — After asynchronous rename
 - `useGroupMenuOptions.ts` — After group operations
 - `useSubgraphOperations.ts` — After subgraph enter/exit
 - `useCanvasRefresh.ts` — After canvas refresh

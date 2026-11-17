@@ -7,6 +7,7 @@ import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 
 import { assert } from '@/base/assert'
+import { noteGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import {
   canTransferLayoutAttachment,
   transferLayoutAttachment,
@@ -32,10 +33,6 @@ export function createNodeShellState(
   }
 }
 
-/**
- * Writes a shell-state field, emitting `node:property:changed` on change.
- * Returns whether the value changed.
- */
 export function setTrackedNodeState<K extends keyof NodeState>(
   node: LGraphNode,
   property: K,
@@ -45,6 +42,7 @@ export function setTrackedNodeState<K extends keyof NodeState>(
   if (oldValue === value) return false
 
   node._state[property] = value
+  if (node.graph) noteGraphEdit(node.graph)
   node.graph?.trigger('node:property:changed', {
     nodeId: node.id,
     property,
