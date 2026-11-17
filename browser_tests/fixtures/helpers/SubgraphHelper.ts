@@ -365,10 +365,15 @@ export class SubgraphHelper {
     interiorNode: NodeReference,
     inputName: string,
   ): Promise<void> {
-    const slot = await this.disconnectPromotedInput(interiorNode, inputName)
+    await this.page.evaluate(() => window.app!.canvas.emitBeforeChange())
+    try {
+      const slot = await this.disconnectPromotedInput(interiorNode, inputName)
 
-    await this.connectFromInput(interiorNode, slot.index, inputName)
-    await slot.expectLinkCount(1, 'Interior link should be restored')
+      await this.connectFromInput(interiorNode, slot.index, inputName)
+      await slot.expectLinkCount(1, 'Interior link should be restored')
+    } finally {
+      await this.page.evaluate(() => window.app!.canvas.emitAfterChange())
+    }
   }
 
   async promoteWidget(nodeLocator: Locator, widgetName: string): Promise<void> {
