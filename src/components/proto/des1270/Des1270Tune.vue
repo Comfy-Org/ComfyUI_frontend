@@ -170,6 +170,14 @@ const GROUPS = [
       { value: 'inside', label: 'Over the node' },
       { value: 'outside', label: 'Past the edge' }
     ]
+  },
+  {
+    key: 'jumpZoom',
+    label: 'Jump zoom',
+    choices: [
+      { value: 'cap', label: 'Cap at 100%' },
+      { value: 'fit', label: 'Fit View (uncapped)' }
+    ]
   }
 ] as Group<keyof Des1270Options>[]
 
