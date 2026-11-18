@@ -164,7 +164,7 @@ function slotItems(): BodyItem[] {
       inputs: filteredInputs.value.map((input, index) =>
         getActualInputIndex(input, index),
       ),
-      outputs: [...outputs.value.keys()],
+      outputs: outputSlots.value.map(({ index }) => index),
     },
   ]
 }

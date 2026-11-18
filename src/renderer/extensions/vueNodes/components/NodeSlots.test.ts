@@ -266,6 +266,25 @@ describe('NodeSlots.vue', () => {
     expect(getRenderedSlotIndex(container, 'renamed-result')).toBe(0)
   })
 
+  it('hands only rendered output indices to the node body after an earlier output is deleted', () => {
+    const body: VueNodeBodyContext = {
+      slotItems: shallowRef(),
+      widgetItems: shallowRef(),
+      rowOf: () => undefined,
+      reportContentHeight: vi.fn(),
+    }
+    const node = new LGraphNode('Output removal')
+    node.addOutput('removed', 'IMAGE')
+    node.addOutput('kept', 'IMAGE')
+    renderSlots(node._state, defaultSlotStubs, getActivePinia(), true, body)
+
+    Reflect.deleteProperty(node.outputs, '0')
+
+    expect(body.slotItems.value?.()).toEqual([
+      { kind: 'slots', inputs: [], outputs: [1] },
+    ])
+  })
+
   it.for([
     { syncLayout: true, handsSlots: true },
     { syncLayout: false, handsSlots: false },
