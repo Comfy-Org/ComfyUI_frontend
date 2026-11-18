@@ -27,7 +27,7 @@ export function useCanvasAgentComposer() {
   const panel = useAgentPanelStore()
 
   function openFor(nodes: readonly LGraphNode[], fromWidth?: number): void {
-    if (!nodes.length) return
+    if (!nodes.length || options.value.reveal === 'off') return
     composerFor.value = {
       ids: nodes.map((node) => String(node.id)),
       titles: nodes.map((node) => node.title || node.type || 'Node'),

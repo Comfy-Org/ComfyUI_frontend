@@ -6,7 +6,10 @@ import { buildStructuredMenu } from '@/composables/graph/contextMenuConverter'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { composerFor } from '@/workbench/extensions/agent/proto/des1270'
+import {
+  composerFor,
+  options
+} from '@/workbench/extensions/agent/proto/des1270'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import {
@@ -38,6 +41,13 @@ describe('Ask agent in the node menu', () => {
   beforeEach(() => {
     composerFor.value = null
     useAgentPanelStore().enabled = true
+  })
+
+  it('is missing while the ✦ is off on the canvas', () => {
+    const before = options.value
+    options.value = { ...before, reveal: 'off' }
+    expect(askAgentMenuOption([a])).toBeUndefined()
+    options.value = before
   })
 
   it('is missing while the agent is off', () => {

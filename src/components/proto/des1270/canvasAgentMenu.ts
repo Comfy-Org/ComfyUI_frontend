@@ -35,7 +35,8 @@ export function askAgentMenuOption(
   nodes: readonly LGraphNode[]
 ): MenuOption | undefined {
   if (!useAgentPanelStore().enabled || !nodes.length) return undefined
-  if (options.value.nodeMenuAsk === 'off') return undefined
+  if (options.value.nodeMenuAsk === 'off' || options.value.reveal === 'off')
+    return undefined
   return {
     label: t('agent.canvas.askAgent'),
     icon: ASK_ICON,

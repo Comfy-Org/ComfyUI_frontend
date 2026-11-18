@@ -6,7 +6,7 @@ import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 
 /** DES-1270 prototype options, switched from the tune panel. */
 export interface Des1270Options {
-  reveal: 'toolbar' | 'selection' | 'hover'
+  reveal: 'toolbar' | 'selection' | 'hover' | 'off'
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
   pinsControl: 'toolbar' | 'history' | 'both'

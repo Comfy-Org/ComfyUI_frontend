@@ -139,7 +139,8 @@ const GROUPS = [
     choices: [
       { value: 'toolbar', label: 'In node toolbar' },
       { value: 'selection', label: 'On selection' },
-      { value: 'hover', label: 'Hover (shipped)' }
+      { value: 'hover', label: 'Hover' },
+      { value: 'off', label: 'Off (main)' }
     ]
   },
   {

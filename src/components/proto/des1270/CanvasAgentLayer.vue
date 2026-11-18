@@ -152,6 +152,7 @@ const dragging = computed(
 const triggerNodes = computed<LGraphNode[]>(() => {
   void tick.value
   void canvasStore.selectedItems
+  if (options.value.reveal === 'off') return []
   if (options.value.reveal === 'hover')
     return hoveredId.value ? nodesFor([hoveredId.value]) : []
   return [...lg.selectedItems].filter(isLGraphNode)
@@ -161,7 +162,9 @@ const triggerIds = computed(() => triggerNodes.value.map((n) => String(n.id)))
 const { openFor, close, send } = useCanvasAgentComposer()
 const inToolbar = computed(() => options.value.reveal === 'toolbar')
 const atBottom = computed(() => options.value.composerOpens === 'bottom')
-const composerHere = computed(() => !inToolbar.value && !atBottom.value)
+const composerHere = computed(
+  () => !inToolbar.value && !atBottom.value && options.value.reveal !== 'off'
+)
 const composerAnchor = computed(() => {
   void tick.value
   return composerFor.value
@@ -342,6 +345,6 @@ const at = (box: Box) => ({
         @reply="reply(card.chat.id, $event)"
       />
     </div>
-    <CanvasAgentBottomComposer v-if="atBottom" />
+    <CanvasAgentBottomComposer v-if="atBottom && options.reveal !== 'off'" />
   </div>
 </template>

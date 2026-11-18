@@ -31,7 +31,7 @@ export const MILESTONES: readonly Milestone[] = [
     label: '0 · Today (main)',
     preset: {
       ...M1,
-      reveal: 'hover',
+      reveal: 'off',
       pinStyle: 'bubble',
       examplePrompts: 'off',
       canvasPins: 'off',
