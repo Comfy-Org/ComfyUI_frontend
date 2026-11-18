@@ -1,0 +1,262 @@
+<script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
+import { useLocalStorage } from '@vueuse/core'
+import { computed } from 'vue'
+
+import Button from '@comfyorg/design-system/button/Button'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type {
+  Des1270Options,
+  PinStatus
+} from '@/workbench/extensions/agent/proto/des1270'
+import {
+  chats,
+  finish,
+  forceFailed,
+  forceWaiting,
+  options,
+  resetChats,
+  seedChat
+} from '@/workbench/extensions/agent/proto/des1270'
+
+const open = useLocalStorage('proto.des1270.tuneOpen', true)
+const QUESTION = 'Why do my faces come out blurry?'
+const COPY = {
+  title: 'DES-1270 tune',
+  scenario: 'Scenario',
+  reset: 'Reset',
+  agent: 'Fake agent (latest chat)',
+  design: 'Design options',
+  panel: 'Agent panel',
+  theme: 'Theme',
+  dark: 'Dark',
+  light: 'Light',
+  open: 'Open',
+  closed: 'Closed'
+}
+
+const canvasStore = useCanvasStore()
+const panel = useAgentPanelStore()
+const settings = useSettingStore()
+
+function canvas() {
+  return canvasStore.getCanvas()
+}
+
+function prompts(): LGraphNode[] {
+  const nodes = canvas().graph?.nodes ?? []
+  const clips = nodes.filter((n) => n.type === 'CLIPTextEncode')
+  return clips.length ? clips.slice(0, 2) : nodes.slice(0, 2)
+}
+
+const ids = (nodes: LGraphNode[]) => nodes.map((n) => String(n.id))
+const titles = (nodes: LGraphNode[]) =>
+  nodes.map((n) => n.title || n.type || 'Node')
+
+function show(nodes: LGraphNode[], scale = 1): void {
+  const lg = canvas()
+  lg.ds.scale = scale
+  if (nodes[0]) lg.centerOnNode(nodes[0])
+  lg.setDirty(true, true)
+}
+
+function seed(status: PinStatus): void {
+  resetChats()
+  const nodes = prompts()
+  seedChat(ids(nodes), titles(nodes), QUESTION, status)
+  canvas().deselectAll()
+  show(nodes)
+}
+
+function zoomedOut(): void {
+  resetChats()
+  const nodes = canvas().graph?.nodes ?? []
+  const states: PinStatus[] = ['done', 'waiting', 'working', 'failed', 'seen']
+  nodes
+    .slice(0, states.length)
+    .forEach((node, i) =>
+      seedChat([String(node.id)], titles([node]), QUESTION, states[i])
+    )
+  canvas().deselectAll()
+  show(nodes, 0.3)
+}
+
+const SCENARIOS: { label: string; run: () => void }[] = [
+  {
+    label: 'Select two prompts',
+    run: () => {
+      resetChats()
+      const nodes = prompts()
+      canvas().selectNodes(nodes)
+      show(nodes)
+    }
+  },
+  { label: 'Agent working', run: () => seed('working') },
+  { label: 'Finished, not seen', run: () => seed('done') },
+  { label: 'Needs an answer', run: () => seed('waiting') },
+  { label: 'Failed', run: () => seed('failed') },
+  { label: 'Zoomed out, 5 pins', run: zoomedOut }
+]
+
+const AGENT: { label: string; run: () => void }[] = [
+  { label: 'Finish now', run: () => finish() },
+  { label: 'Ask a question', run: () => forceWaiting() },
+  { label: 'Fail', run: () => forceFailed() }
+]
+const hasChat = computed(() => chats.value.length > 0)
+
+function reset(): void {
+  resetChats()
+  canvas().deselectAll()
+  show([], 1)
+}
+
+type Group<K extends keyof Des1270Options> = {
+  key: K
+  label: string
+  choices: { value: Des1270Options[K]; label: string }[]
+}
+const GROUPS = [
+  {
+    key: 'reveal',
+    label: '✦ button shows',
+    choices: [
+      { value: 'selection', label: 'On selection' },
+      { value: 'hover', label: 'Hover (shipped)' }
+    ]
+  },
+  {
+    key: 'pinStyle',
+    label: 'Pin',
+    choices: [
+      { value: 'bubble', label: 'Comment bubble + dot' },
+      { value: 'button', label: '✦ button + ring' }
+    ]
+  }
+] as Group<keyof Des1270Options>[]
+
+function set<K extends keyof Des1270Options>(
+  key: K,
+  value: Des1270Options[K]
+): void {
+  options.value = { ...options.value, [key]: value }
+}
+
+function setPanel(openPanel: boolean): void {
+  if (openPanel) panel.open('topbar_button')
+  else panel.close('topbar_button')
+}
+
+function theme(id: 'dark' | 'light'): void {
+  void settings.set('Comfy.ColorPalette', id)
+}
+</script>
+
+<template>
+  <div
+    class="fixed bottom-14 left-14 z-panel w-72 rounded-lg border border-border bg-background text-xs text-foreground shadow-lg"
+    data-testid="des1270-tune"
+  >
+    <button
+      type="button"
+      class="flex w-full items-center justify-between px-3 py-2 font-medium"
+      :aria-expanded="open"
+      @click="open = !open"
+    >
+      {{ COPY.title }}
+      <i
+        :class="
+          cn(
+            'icon-[lucide--chevron-down] text-muted-foreground transition-transform',
+            !open && 'rotate-180'
+          )
+        "
+      />
+    </button>
+    <div
+      v-if="open"
+      class="flex max-h-[70vh] flex-col gap-3 overflow-y-auto px-3 pb-3"
+    >
+      <section class="flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <span class="font-medium">{{ COPY.scenario }}</span>
+          <Button size="sm" variant="muted-textonly" @click="reset">
+            <i class="icon-[lucide--rotate-ccw] size-3" />{{ COPY.reset }}
+          </Button>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <Button
+            v-for="s in SCENARIOS"
+            :key="s.label"
+            size="sm"
+            variant="secondary"
+            :data-scenario="s.label"
+            @click="s.run"
+            >{{ s.label }}</Button
+          >
+        </div>
+      </section>
+      <section class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ COPY.agent }}</span>
+        <div class="flex flex-wrap gap-1">
+          <Button
+            v-for="a in AGENT"
+            :key="a.label"
+            size="sm"
+            variant="secondary"
+            :disabled="!hasChat"
+            :data-agent="a.label"
+            @click="a.run"
+            >{{ a.label }}</Button
+          >
+        </div>
+      </section>
+      <span class="font-medium">{{ COPY.design }}</span>
+      <section v-for="g in GROUPS" :key="g.key" class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ g.label }}</span>
+        <div class="flex flex-wrap gap-1">
+          <Button
+            v-for="c in g.choices"
+            :key="String(c.value)"
+            size="sm"
+            :variant="options[g.key] === c.value ? 'inverted' : 'secondary'"
+            :aria-pressed="options[g.key] === c.value"
+            :data-option="`${g.key}:${c.value}`"
+            @click="set(g.key, c.value)"
+            >{{ c.label }}</Button
+          >
+        </div>
+      </section>
+      <section class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ COPY.panel }}</span>
+        <div class="flex gap-1">
+          <Button
+            v-for="state in [true, false]"
+            :key="String(state)"
+            size="sm"
+            :variant="panel.isOpen === state ? 'inverted' : 'secondary'"
+            :aria-pressed="panel.isOpen === state"
+            :data-option="`panel:${state ? 'open' : 'closed'}`"
+            @click="setPanel(state)"
+            >{{ state ? COPY.open : COPY.closed }}</Button
+          >
+        </div>
+      </section>
+      <section class="flex flex-col gap-1">
+        <span class="text-muted-foreground">{{ COPY.theme }}</span>
+        <div class="flex gap-1">
+          <Button size="sm" variant="secondary" @click="theme('dark')">{{
+            COPY.dark
+          }}</Button>
+          <Button size="sm" variant="secondary" @click="theme('light')">{{
+            COPY.light
+          }}</Button>
+        </div>
+      </section>
+    </div>
+  </div>
+</template>

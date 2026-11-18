@@ -86,3 +86,52 @@ describe('ChatHistorySelectButton', () => {
     )
   })
 })
+
+describe('ChatHistorySelectButton canvas chats', () => {
+  const { t } = i18n.global
+  function mount(props: Record<string, unknown>) {
+    return render(ChatHistorySelectButton, {
+      props: { title: 'Blurry faces', ...props },
+      global: { plugins: [i18n] }
+    })
+  }
+
+  it('names the node a canvas chat is about', () => {
+    mount({ subtitle: 'CLIP Text Encode (Prompt) +1', status: 'seen' })
+
+    expect(screen.getByTestId('chat-history-node')).toHaveTextContent(
+      'CLIP Text Encode (Prompt) +1'
+    )
+    expect(
+      screen.getByRole('button', {
+        name: `Blurry faces, CLIP Text Encode (Prompt) +1, ${t('agent.canvas.status.seen')}`
+      })
+    ).toBeVisible()
+  })
+
+  it.for([
+    { status: 'waiting', mark: 'bg-warning' },
+    { status: 'done', mark: 'bg-success' },
+    { status: 'failed', mark: 'bg-destructive' },
+    { status: 'working', mark: 'motion-safe:animate-spin' }
+  ] as const)(
+    'shows and names the $status pin state on the row',
+    ({ status, mark }) => {
+      mount({ subtitle: 'KSampler', status })
+
+      expect(
+        screen.getByRole('button', {
+          name: `Blurry faces, KSampler, ${t(`agent.canvas.status.${status}`)}`
+        })
+      ).toBeVisible()
+      expect(screen.getByTestId('chat-history-status')).toHaveClass(mark)
+    }
+  )
+
+  it('keeps a panel chat to its title', () => {
+    mount({})
+
+    expect(screen.queryByTestId('chat-history-node')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Blurry faces' })).toBeVisible()
+  })
+})

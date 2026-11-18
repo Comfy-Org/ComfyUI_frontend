@@ -38,6 +38,7 @@
     <template v-if="comfyAppReady">
       <TitleEditor />
       <SelectionToolbox v-if="selectionToolboxEnabled" />
+      <CanvasAgentLayer v-if="agentPanelEnabled" />
       <NodeContextMenu />
       <DomWidgets v-if="!shouldRenderVueNodes" />
     </template>
@@ -145,6 +146,7 @@ import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'
 import NodeSelectionModeBanner from '@/components/graph/NodeSelectionModeBanner.vue'
 import SelectionToolbox from '@/components/graph/SelectionToolbox.vue'
+import CanvasAgentLayer from '@/components/proto/des1270/CanvasAgentLayer.vue'
 import TitleEditor from '@/components/graph/TitleEditor.vue'
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
@@ -167,6 +169,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphSettings } from '@/platform/settings/composables/useLitegraphSettings'
 import { CORE_SETTINGS } from '@/platform/settings/constants/coreSettings'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { isCloud } from '@/platform/distribution/types'
 import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
@@ -265,6 +268,7 @@ const canvasMenuEnabled = computed(() =>
   settingStore.get('Comfy.Graph.CanvasMenu')
 )
 const tooltipEnabled = computed(() => settingStore.get('Comfy.EnableTooltips'))
+const agentPanelEnabled = computed(() => useAgentPanelStore().enabled)
 const selectionToolboxEnabled = computed(
   () =>
     settingStore.get('Comfy.Canvas.SelectionToolbox') &&

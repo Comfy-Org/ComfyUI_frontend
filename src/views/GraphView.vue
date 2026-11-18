@@ -34,6 +34,7 @@
   <MenuHamburger />
   <TourOverlay v-if="graphReady" />
   <FirstRunTour />
+  <Des1270Tune />
 </template>
 
 <script setup lang="ts">
@@ -52,6 +53,7 @@ import {
 
 import { runWhenGlobalIdle } from '@/base/common/async'
 import MenuHamburger from '@/components/MenuHamburger.vue'
+import Des1270Tune from '@/components/proto/des1270/Des1270Tune.vue'
 import UnloadWindowConfirmDialog from '@/components/dialog/UnloadWindowConfirmDialog.vue'
 import GraphCanvas from '@/components/graph/GraphCanvas.vue'
 import PartnerNodesEducationCard from '@/components/actionbar/PartnerNodesEducationCard.vue'

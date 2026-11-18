@@ -6178,6 +6178,25 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "agent": {
+    "canvas": {
+      "ask": "Ask the agent about the selected nodes",
+      "placeholder": "Ask about the selected nodes",
+      "send": "Send",
+      "openInPanel": "Open in panel",
+      "close": "Close",
+      "working": "Working…",
+      "reply": "Reply",
+      "orAnswer": "Or type an answer",
+      "pin": "Agent chat: {title}, {status}",
+      "pinGroup": "{count} agent chats",
+      "status": {
+        "working": "working",
+        "waiting": "needs your answer",
+        "done": "finished, not seen",
+        "failed": "failed",
+        "seen": "finished"
+      }
+    },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",
     "openVideo": "Open video: {name}",

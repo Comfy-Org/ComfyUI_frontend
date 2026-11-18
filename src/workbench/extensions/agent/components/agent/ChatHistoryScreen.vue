@@ -9,6 +9,7 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
+import type { PinStatus } from '@/workbench/extensions/agent/proto/des1270'
 
 import type {
   ChatSession,
@@ -23,6 +24,8 @@ const {
   groups: HistoryGroups
   loadingId?: string | null
   failedId?: string | null
+  /** Extra row details for chats started from the canvas: the node, and the pin status. */
+  rowMeta?: (id: string) => { subtitle: string; status: PinStatus } | undefined
 }>()
 const emit = defineEmits<{
   back: []
@@ -196,6 +199,8 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
               :title="session.title"
               :loading="loadingId === session.id"
               :failed="failedId === session.id"
+              :subtitle="rowMeta?.(session.id)?.subtitle"
+              :status="rowMeta?.(session.id)?.status"
               @select="pick(session)"
             />
             <Button

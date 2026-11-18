@@ -48,6 +48,14 @@ import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
 import WorkflowSelectorChip from './composer/WorkflowSelectorChip.vue'
 import AgentPaywallCard from './message/AgentPaywallCard.vue'
+import {
+  chats as canvasChats,
+  focusRequest,
+  markSeen,
+  panelChat,
+  panelChatId
+} from '@/workbench/extensions/agent/proto/des1270'
+import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
 const {
   entries,
@@ -215,6 +223,7 @@ watch(
 function onNewChat(
   source: 'new_chat_button' | 'history_back' = 'new_chat_button'
 ): void {
+  panelChatId.value = null
   view.value = { screen: 'chat' }
   emit('newChat', source)
 }
@@ -249,7 +258,15 @@ async function openHistoryChat(
   }
 }
 
-function onSelectHistory(id: string): Promise<void> {
+async function onSelectHistory(id: string): Promise<void> {
+  const canvasChat = canvasChats.value.find((chat) => chat.id === id)
+  if (canvasChat) {
+    panelChatId.value = id
+    focusRequest.value = canvasChat.nodeIds
+    view.value = { screen: 'chat' }
+    return
+  }
+  panelChatId.value = null
   return openHistoryChat(id, 'stay')
 }
 
@@ -325,7 +342,85 @@ function onWorkflowTargetRequired(): void {
 
 const { t } = useI18n()
 
-const sessionTitle = computed(() => customTitle || deriveSessionTitle(entries))
+function canvasEntries(chat: CanvasChat): ConversationEntry[] {
+  const turns = chat.messages.map((message, i) =>
+    message.role === 'user'
+      ? {
+          id: `${chat.id}-${i}`,
+          role: 'user',
+          text: message.text,
+          tags: i === 0 ? chat.nodeTitles : undefined
+        }
+      : {
+          id: `${chat.id}-${i}`,
+          role: 'assistant',
+          parts: [
+            {
+              type: 'text',
+              text: [message.text, ...(message.choices ?? [])].join('\n\n- '),
+              state: 'done'
+            }
+          ],
+          streaming: false,
+          thinking: false
+        }
+  )
+  const working =
+    chat.status === 'working'
+      ? [
+          {
+            id: `${chat.id}-working`,
+            role: 'assistant',
+            parts: [],
+            streaming: true,
+            thinking: true
+          }
+        ]
+      : []
+  return [...turns, ...working] as unknown as ConversationEntry[]
+}
+
+const shownEntries = computed(() =>
+  panelChat.value ? canvasEntries(panelChat.value) : entries
+)
+
+watch(
+  () => panelChat.value?.status,
+  (status) => {
+    if (status === 'done' && panelChat.value) markSeen(panelChat.value.id)
+  }
+)
+
+const shownHistoryGroups = computed<HistoryGroups>(() => ({
+  ...historyGroups,
+  today: [
+    ...[...canvasChats.value]
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((chat) => ({
+        id: chat.id,
+        title: chat.title,
+        updatedAt: chat.updatedAt,
+        titleSource: 'server' as const
+      })),
+    ...historyGroups.today
+  ]
+}))
+
+function canvasRowMeta(id: string) {
+  const chat = canvasChats.value.find((c) => c.id === id)
+  if (!chat) return undefined
+  const extra =
+    chat.nodeTitles.length > 1 ? ` +${chat.nodeTitles.length - 1}` : ''
+  const removed = chat.nodeRemoved ? ' (node removed)' : ''
+  return {
+    subtitle: `${chat.nodeTitles[0]}${extra}${removed}`,
+    status: chat.status
+  }
+}
+
+const sessionTitle = computed(
+  () => panelChat.value?.title || customTitle || deriveSessionTitle(entries)
+)
 const displayTitle = computed(
   () => sessionTitle.value || t('agent.newChatTitle')
 )
@@ -424,7 +519,8 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
     <template v-if="showHistory">
       <ChatHistoryScreen
         :inert="blocked"
-        :groups="historyGroups"
+        :groups="shownHistoryGroups"
+        :row-meta="canvasRowMeta"
         :loading-id="loadingHistoryId"
         :failed-id="failedHistoryId"
         class="min-h-0 flex-1"
@@ -511,8 +607,8 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
 
       <div :inert="blocked" class="relative min-h-0 flex-1">
         <ConversationView
-          v-if="entries.length && !resumingChat"
-          :entries
+          v-if="shownEntries.length && !resumingChat"
+          :entries="shownEntries"
           :conversation-id="sessionId"
           :editable-turn-id
           :answering-ask-ids
