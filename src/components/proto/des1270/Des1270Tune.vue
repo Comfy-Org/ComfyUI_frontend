@@ -172,6 +172,14 @@ const GROUPS = [
     ]
   },
   {
+    key: 'chatHistory',
+    label: 'Chat history',
+    choices: [
+      { value: 'screen', label: 'Screen' },
+      { value: 'menu', label: 'Menu' }
+    ]
+  },
+  {
     key: 'pinsControl',
     label: 'Hide pins control',
     choices: [

@@ -2,10 +2,10 @@
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import type { PinStatus } from '@/workbench/extensions/agent/proto/des1270'
+
+import ChatStatusMark from './ChatStatusMark.vue'
 
 const {
   title,
@@ -20,11 +20,6 @@ const {
   subtitle?: string
   status?: PinStatus
 }>()
-const STATUS_DOT: Partial<Record<PinStatus, string>> = {
-  waiting: 'bg-warning',
-  done: 'bg-success',
-  failed: 'bg-destructive'
-}
 const emit = defineEmits<{ select: [] }>()
 const { t } = useI18n()
 const displayTitle = computed(() => title.trim() || t('agent.untitledChat'))
@@ -70,18 +65,7 @@ const errorId = useId()
           <span class="truncate">{{ subtitle }}</span>
         </span>
       </span>
-      <i
-        v-if="status === 'working'"
-        aria-hidden="true"
-        data-testid="chat-history-status"
-        class="icon-[lucide--loader-circle] size-3 text-muted-foreground motion-safe:animate-spin"
-      />
-      <span
-        v-else-if="status && STATUS_DOT[status]"
-        aria-hidden="true"
-        data-testid="chat-history-status"
-        :class="cn('size-2 shrink-0 rounded-full', STATUS_DOT[status])"
-      />
+      <ChatStatusMark :status />
     </Button>
     <span v-if="loading" role="status" class="sr-only">{{
       t('g.loading')

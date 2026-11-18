@@ -55,9 +55,12 @@ import {
   markSeen,
   panelChat as anyPanelChat,
   panelChatId,
+  options as protoOptions,
   scopeOf,
   showsPinsControl
 } from '@/workbench/extensions/agent/proto/des1270'
+import CanvasAgentHistoryMenu from '@/components/proto/des1270/CanvasAgentHistoryMenu.vue'
+import { historyRows } from '@/components/proto/des1270/chatHistoryMenu'
 import CanvasAgentPinsToggle from '@/components/proto/des1270/CanvasAgentPinsToggle.vue'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
@@ -281,6 +284,20 @@ async function onSelectHistory(id: string): Promise<void> {
   }
   panelChatId.value = null
   return openHistoryChat(id, 'stay')
+}
+
+const historyAsMenu = computed(() => protoOptions.value.chatHistory === 'menu')
+const historyMenuRows = computed(() =>
+  historyRows(shownHistoryGroups.value, canvasRowMeta)
+)
+
+function onSelectFromMenu(id: string): void {
+  view.value = {
+    screen: 'history',
+    previousThreadId: sessionId,
+    selection: { status: 'idle' }
+  }
+  void onSelectHistory(id)
 }
 
 function onBackFromHistory(): void {
@@ -557,7 +574,28 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         :inert="blocked"
         class="flex h-10 shrink-0 items-center px-2"
       >
+        <CanvasAgentHistoryMenu
+          v-if="historyAsMenu"
+          :rows="historyMenuRows"
+          :current-id="panelChatId ?? sessionId"
+          :show-pins-toggle="showsPinsControl('history')"
+          @select="onSelectFromMenu"
+        >
+          <Button
+            id="agent-chat-history"
+            :tooltip="t('agent.showChatHistory')"
+            tooltip-side="right"
+            type="button"
+            variant="muted-textonly"
+            size="icon-sm"
+            :aria-label="t('agent.showChatHistory')"
+            class="size-6 shrink-0 data-coach-hover:bg-accent data-[state=open]:bg-secondary"
+          >
+            <i aria-hidden="true" class="icon-[lucide--history]" />
+          </Button>
+        </CanvasAgentHistoryMenu>
         <Button
+          v-else
           id="agent-chat-history"
           :tooltip="t('agent.showChatHistory')"
           tooltip-side="right"
