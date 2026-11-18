@@ -1088,4 +1088,28 @@ describe('useCoreCommands', () => {
       expect(useToast().error).toHaveBeenCalled()
     })
   })
+
+  describe('Comfy.Canvas.ToggleAgentPins', () => {
+    const findCommand = () =>
+      useCoreCommands().find(
+        (cmd) => cmd.id === 'Comfy.Canvas.ToggleAgentPins'
+      )!
+
+    it.for([false, true])(
+      'flips the saved agent pins setting from hidden=%s',
+      async (hidden) => {
+        const settingStore = useSettingStore()
+        settingStore.settingValues['Comfy.Agent.CanvasPinsHidden'] = hidden
+        const set = vi.spyOn(settingStore, 'set').mockResolvedValue()
+
+        expect(findCommand().active?.()).toBe(!hidden)
+        await findCommand().function()
+
+        expect(set).toHaveBeenCalledWith(
+          'Comfy.Agent.CanvasPinsHidden',
+          !hidden
+        )
+      }
+    )
+  })
 })

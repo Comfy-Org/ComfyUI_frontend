@@ -15,9 +15,12 @@ import {
   forceWaiting,
   markSeen,
   openCardId,
+  options,
+  pinShows,
   reply,
   resetChats,
-  scopeOf
+  scopeOf,
+  showsPinsControl
 } from './des1270'
 
 const TAB_A = 'doc:aaaa'
@@ -219,4 +222,55 @@ describe('DES-1270 tab scope', () => {
     expect(scopeOf(tab('workflows/a.json'))).toBe('path:workflows/a.json')
     expect(scopeOf(null)).toBeNull()
   })
+})
+
+describe('DES-1270 hiding canvas pins', () => {
+  it.for([
+    { status: 'waiting', shows: true },
+    { status: 'done', shows: true },
+    { status: 'failed', shows: true },
+    { status: 'working', shows: false },
+    { status: 'seen', shows: false }
+  ] as const)(
+    'with pins hidden, a $status pin shows: $shows',
+    ({ status, shows }) => {
+      expect(
+        pinShows({ id: 'c', status }, { hidden: true, openId: null })
+      ).toBe(shows)
+    }
+  )
+
+  it('shows every pin while pins are not hidden', () => {
+    expect(
+      pinShows({ id: 'c', status: 'seen' }, { hidden: false, openId: null })
+    ).toBe(true)
+    expect(
+      pinShows({ id: 'c', status: 'working' }, { hidden: false, openId: null })
+    ).toBe(true)
+  })
+
+  it('keeps the pin whose card is open, so opening it does not yank the card', () => {
+    expect(
+      pinShows({ id: 'open', status: 'seen' }, { hidden: true, openId: 'open' })
+    ).toBe(true)
+    expect(
+      pinShows(
+        { id: 'other', status: 'seen' },
+        { hidden: true, openId: 'open' }
+      )
+    ).toBe(false)
+  })
+
+  it.for([
+    { place: 'toolbar', control: 'toolbar', shown: true },
+    { place: 'history', control: 'toolbar', shown: false },
+    { place: 'history', control: 'both', shown: true },
+    { place: 'toolbar', control: 'history', shown: false }
+  ] as const)(
+    'the $control tune setting puts the control in $place: $shown',
+    ({ place, control, shown }) => {
+      options.value = { ...options.value, pinsControl: control }
+      expect(showsPinsControl(place)).toBe(shown)
+    }
+  )
 })

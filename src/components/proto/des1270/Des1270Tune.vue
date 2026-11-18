@@ -172,6 +172,15 @@ const GROUPS = [
     ]
   },
   {
+    key: 'pinsControl',
+    label: 'Hide pins control',
+    choices: [
+      { value: 'toolbar', label: 'Canvas toolbar' },
+      { value: 'history', label: 'Chat history' },
+      { value: 'both', label: 'Both' }
+    ]
+  },
+  {
     key: 'jumpZoom',
     label: 'Jump zoom',
     choices: [

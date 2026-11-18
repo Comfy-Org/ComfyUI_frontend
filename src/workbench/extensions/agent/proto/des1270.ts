@@ -10,6 +10,7 @@ export interface Des1270Options {
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
   bottomComposer: 'onClick' | 'always'
+  pinsControl: 'toolbar' | 'history' | 'both'
   pinStyle: 'bubble' | 'button' | 'buttonDot'
   jumpZoom: 'cap' | 'fit'
 }
@@ -21,6 +22,7 @@ export const options = useLocalStorage<Des1270Options>(
     toolbarFill: 'white',
     composerOpens: 'aboveToolbar',
     bottomComposer: 'onClick',
+    pinsControl: 'both',
     pinStyle: 'bubble',
     jumpZoom: 'cap'
   },
@@ -266,6 +268,32 @@ const TAB_STATUS: Partial<Record<PinStatus, TabChatStatus>> = {
   seen: 'seen'
 }
 const TAB_ORDER: TabChatStatus[] = ['waiting', 'in-progress', 'unseen', 'seen']
+
+const SHOWN_WHEN_HIDDEN: PinStatus[] = ['waiting', 'done', 'failed']
+
+/**
+ * Whether a chat's pin shows on the canvas. With pins hidden, only news
+ * stays: a question, an unseen answer or a failure, plus the pin whose card
+ * is open.
+ */
+export function pinShows(
+  chat: Pick<CanvasChat, 'id' | 'status'>,
+  {
+    hidden,
+    openId = openCardId.value
+  }: { hidden: boolean; openId?: string | null }
+): boolean {
+  return (
+    !hidden || SHOWN_WHEN_HIDDEN.includes(chat.status) || chat.id === openId
+  )
+}
+
+/** Where the tune shows the hide-pins control. */
+export function showsPinsControl(place: 'toolbar' | 'history'): boolean {
+  return (
+    options.value.pinsControl === place || options.value.pinsControl === 'both'
+  )
+}
 
 /** The more urgent of two tab chat marks. */
 export function moreUrgentTabStatus(

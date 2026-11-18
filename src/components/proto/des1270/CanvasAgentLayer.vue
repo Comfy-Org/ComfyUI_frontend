@@ -11,6 +11,7 @@ import Button from '@comfyorg/design-system/button/Button'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -26,6 +27,7 @@ import {
   openCardId,
   options,
   panelChatId,
+  pinShows,
   reply,
   scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
@@ -60,6 +62,7 @@ const canvasStore = useCanvasStore()
 const lg = canvasStore.getCanvas()
 const panel = useAgentPanelStore()
 const workflowStore = useWorkflowStore()
+const settingStore = useSettingStore()
 const scope = computed(() => scopeOf(workflowStore.activeWorkflow))
 const scopedChats = computed(() => chatsIn(scope.value))
 const { left: canvasLeft, top: canvasTop } = useElementBounding(lg.canvas)
@@ -190,7 +193,9 @@ watch(triggerIds, (ids) => {
 
 const pins = computed(() => {
   void tick.value
+  const hidden = settingStore.get('Comfy.Agent.CanvasPinsHidden')
   return scopedChats.value.flatMap((chat) => {
+    if (!pinShows(chat, { hidden, openId: openCardId.value })) return []
     const anchor = anchorFor(nodesFor(chat.nodeIds))
     return anchor ? [{ chat, box: anchor.box }] : []
   })

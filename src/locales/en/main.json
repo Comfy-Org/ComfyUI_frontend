@@ -6181,6 +6181,8 @@
     "canvas": {
       "ask": "Ask the agent about the selected nodes",
       "askAgent": "Ask agent",
+      "showPins": "Show agent pins",
+      "hidePins": "Hide agent pins",
       "placeholderWorkflow": "Ask about this workflow",
       "targetWorkflow": "Workflow",
       "placeholder": "Ask about the selected nodes",

@@ -156,6 +156,9 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
       <h2 class="m-0 text-xs font-normal text-muted-foreground">
         {{ t('agent.history') }}
       </h2>
+      <div v-if="$slots.actions" class="ml-auto flex items-center">
+        <slot name="actions" />
+      </div>
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-2">

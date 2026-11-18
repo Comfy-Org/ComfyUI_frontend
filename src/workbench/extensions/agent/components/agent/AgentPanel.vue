@@ -55,8 +55,10 @@ import {
   markSeen,
   panelChat as anyPanelChat,
   panelChatId,
-  scopeOf
+  scopeOf,
+  showsPinsControl
 } from '@/workbench/extensions/agent/proto/des1270'
+import CanvasAgentPinsToggle from '@/components/proto/des1270/CanvasAgentPinsToggle.vue'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
 const {
@@ -542,7 +544,11 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         @delete="onDeleteHistory"
         @copy-markdown="emit('copyHistory', $event)"
         @rename="(id, title) => emit('renameHistory', id, title)"
-      />
+      >
+        <template v-if="showsPinsControl('history')" #actions>
+          <CanvasAgentPinsToggle />
+        </template>
+      </ChatHistoryScreen>
     </template>
 
     <template v-else>

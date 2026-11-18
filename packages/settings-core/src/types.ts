@@ -129,6 +129,7 @@ export type Settings = {
   'Comfy.InstalledVersion': string | null
   'Comfy.Node.AllowImageSizeDraw': boolean
   'Comfy.Minimap.Visible': boolean
+  'Comfy.Agent.CanvasPinsHidden': boolean
   'Comfy.Minimap.NodeColors': boolean
   'Comfy.Minimap.ShowLinks': boolean
   'Comfy.Minimap.ShowGroups': boolean
