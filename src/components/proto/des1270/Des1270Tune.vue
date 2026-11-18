@@ -149,6 +149,7 @@ const GROUPS = [
     key: 'composerOpens',
     label: 'Composer opens',
     choices: [
+      { value: 'aboveToolbar', label: 'Above the toolbar' },
       { value: 'dropdown', label: 'Dropdown' },
       { value: 'morph', label: 'Toolbar becomes composer' },
       { value: 'above', label: 'Above the node' }

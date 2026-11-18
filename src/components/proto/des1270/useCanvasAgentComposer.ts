@@ -63,6 +63,7 @@ export function useToolbarAgent() {
   return {
     inToolbar,
     morphing: computed(() => opensAs('morph')),
+    popoverAbove: computed(() => opensAs('aboveToolbar')),
     hidesToolbar: computed(() => opensAs('above'))
   }
 }

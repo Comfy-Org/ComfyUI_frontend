@@ -141,6 +141,7 @@
             </template>
           </div>
         </TooltipProvider>
+        <CanvasAgentToolbarPopover v-if="agent.popoverAbove.value" />
       </div>
     </Transition>
   </div>
@@ -153,6 +154,7 @@ import ArrangeButton from '@/components/graph/selectionToolbox/ArrangeButton.vue
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
+import CanvasAgentToolbarPopover from '@/components/proto/des1270/CanvasAgentToolbarPopover.vue'
 import CanvasAgentToolbarComposer from '@/components/proto/des1270/CanvasAgentToolbarComposer.vue'
 import CanvasAgentToolboxButton from '@/components/proto/des1270/CanvasAgentToolboxButton.vue'
 import { useToolbarAgent } from '@/components/proto/des1270/useCanvasAgentComposer'
