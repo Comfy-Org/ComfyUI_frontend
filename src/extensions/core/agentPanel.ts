@@ -28,6 +28,7 @@ import {
 } from '@/workbench/extensions/agent/crdt/restoreOpMinter'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { askAgentContextMenuItems } from '@/components/proto/des1270/canvasAgentMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   clearPendingSignInAccept,
@@ -79,6 +80,7 @@ export function registerAgentPanelExtension(): void {
 
   useExtensionService().registerExtension({
     name: 'Comfy.AgentPanel',
+    getNodeMenuItems: askAgentContextMenuItems,
     beforeLoadGraph() {
       notifyRestoreMintersBeforeGraphLoad()
       useCanvasStore().stopNodePicking()

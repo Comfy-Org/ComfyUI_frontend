@@ -6180,6 +6180,7 @@
   "agent": {
     "canvas": {
       "ask": "Ask the agent about the selected nodes",
+      "askAgent": "Ask agent",
       "placeholder": "Ask about the selected nodes",
       "send": "Send",
       "openInPanel": "Open in panel",

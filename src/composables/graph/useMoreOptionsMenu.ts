@@ -1,6 +1,10 @@
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
+import {
+  askAgentMenuOption,
+  menuTargets
+} from '@/components/proto/des1270/canvasAgentMenu'
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/composables/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -204,6 +208,11 @@ export function useMoreOptionsMenu() {
     }
 
     const options: MenuOption[] = []
+
+    const askAgent = groupContext
+      ? undefined
+      : askAgentMenuOption(menuTargets(node, selectedNodes.value))
+    if (askAgent) options.push(askAgent, { type: 'divider' })
 
     // Section 1: Basic selection operations (Rename, Copy, Duplicate)
     const basicOps = getBasicSelectionOptions()

@@ -179,9 +179,12 @@ function openComposer(): void {
   openFor(triggerNodes.value)
 }
 
+const sameNodes = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id))
+
 watch(triggerIds, (ids) => {
   const open = composerFor.value
-  if (inToolbar.value && open && ids.join() !== open.ids.join()) close()
+  if (inToolbar.value && open && !sameNodes(ids, open.ids)) close()
 })
 
 const pins = computed(() => {
