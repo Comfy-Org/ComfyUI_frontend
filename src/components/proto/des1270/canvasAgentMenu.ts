@@ -6,6 +6,7 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
+import { options } from '@/workbench/extensions/agent/proto/des1270'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { useCanvasAgentComposer } from './useCanvasAgentComposer'
@@ -34,6 +35,7 @@ export function askAgentMenuOption(
   nodes: readonly LGraphNode[]
 ): MenuOption | undefined {
   if (!useAgentPanelStore().enabled || !nodes.length) return undefined
+  if (options.value.nodeMenuAsk === 'off') return undefined
   return {
     label: t('agent.canvas.askAgent'),
     icon: ASK_ICON,

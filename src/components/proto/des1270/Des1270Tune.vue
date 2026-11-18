@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { useLocalStorage } from '@vueuse/core'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
 import { computed } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -25,6 +25,9 @@ import {
   seedChat
 } from '@/workbench/extensions/agent/proto/des1270'
 
+import type { Milestone } from './des1270Milestones'
+import { MILESTONES, currentMilestone } from './des1270Milestones'
+
 const open = useLocalStorage('proto.des1270.tuneOpen', true)
 const QUESTION = 'Why do my faces come out blurry?'
 const COPY = {
@@ -32,7 +35,9 @@ const COPY = {
   scenario: 'Scenario',
   reset: 'Reset',
   agent: 'Fake agent (latest chat)',
-  design: 'Design options',
+  milestone: 'Milestone',
+  custom: 'Custom',
+  explore: 'Explore',
   panel: 'Agent panel',
   theme: 'Theme',
   dark: 'Dark',
@@ -213,6 +218,38 @@ const GROUPS = [
       { value: 'cap', label: 'Cap at 100%' },
       { value: 'fit', label: 'Fit View (uncapped)' }
     ]
+  },
+  {
+    key: 'canvasPins',
+    label: 'Canvas pins',
+    choices: [
+      { value: 'on', label: 'On' },
+      { value: 'off', label: 'Off (main)' }
+    ]
+  },
+  {
+    key: 'nodeMenuAsk',
+    label: 'Ask agent in node menu',
+    choices: [
+      { value: 'on', label: 'On' },
+      { value: 'off', label: 'Off (main)' }
+    ]
+  },
+  {
+    key: 'topbarAgent',
+    label: 'Top-bar Agent button',
+    choices: [
+      { value: 'show', label: 'Show' },
+      { value: 'hide', label: 'Hide' }
+    ]
+  },
+  {
+    key: 'composerNodePick',
+    label: 'Panel composer + Nodes',
+    choices: [
+      { value: 'show', label: 'Show' },
+      { value: 'hide', label: 'Hide' }
+    ]
   }
 ] as Group<keyof Des1270Options>[]
 
@@ -222,6 +259,22 @@ function set<K extends keyof Des1270Options>(
 ): void {
   options.value = { ...options.value, [key]: value }
 }
+
+const milestone = computed(() => currentMilestone(options.value))
+
+function pick(next: Milestone): void {
+  options.value = { ...next.preset }
+}
+
+useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, textarea, [contenteditable="true"]')) return
+  const next = MILESTONES[Number(event.code.replace('Digit', '')) - 1]
+  if (!/^Digit[1-9]$/.test(event.code) || !next) return
+  event.preventDefault()
+  pick(next)
+})
 
 function setPanel(openPanel: boolean): void {
   if (openPanel) panel.open('topbar_button')
@@ -258,6 +311,50 @@ function theme(id: 'dark' | 'light'): void {
       v-if="open"
       class="flex max-h-[70vh] flex-col gap-3 overflow-y-auto px-3 pb-3"
     >
+      <section class="flex flex-col gap-1" data-testid="des1270-milestones">
+        <div class="flex items-center justify-between">
+          <span class="font-medium tracking-wide uppercase">{{
+            COPY.milestone
+          }}</span>
+          <span v-if="!milestone" class="text-muted-foreground">{{
+            COPY.custom
+          }}</span>
+        </div>
+        <div
+          role="radiogroup"
+          :aria-label="COPY.milestone"
+          class="flex flex-col"
+        >
+          <Button
+            v-for="(m, index) in MILESTONES"
+            :key="m.id"
+            role="radio"
+            size="sm"
+            variant="muted-textonly"
+            :aria-checked="milestone?.id === m.id"
+            :data-milestone="m.id"
+            :class="
+              cn(
+                'justify-between',
+                milestone?.id === m.id && 'bg-secondary text-foreground'
+              )
+            "
+            @click="pick(m)"
+          >
+            <span>{{ m.label }}</span>
+            <span class="flex items-center gap-2">
+              <i
+                v-if="milestone?.id === m.id"
+                aria-hidden="true"
+                class="icon-[lucide--check]"
+              />
+              <kbd class="font-sans text-muted-foreground"
+                >⌥{{ index + 1 }}</kbd
+              >
+            </span>
+          </Button>
+        </div>
+      </section>
       <section class="flex flex-col gap-1">
         <div class="flex items-center justify-between">
           <span class="font-medium">{{ COPY.scenario }}</span>
@@ -292,7 +389,7 @@ function theme(id: 'dark' | 'light'): void {
           >
         </div>
       </section>
-      <span class="font-medium">{{ COPY.design }}</span>
+      <span class="font-medium">{{ COPY.explore }}</span>
       <section v-for="g in GROUPS" :key="g.key" class="flex flex-col gap-1">
         <span class="text-muted-foreground">{{ g.label }}</span>
         <div class="flex flex-wrap gap-1">

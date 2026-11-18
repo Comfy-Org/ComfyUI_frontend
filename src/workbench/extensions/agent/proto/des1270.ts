@@ -16,6 +16,10 @@ export interface Des1270Options {
   composerNodes: 'none' | 'line' | 'count'
   examplePrompts: 'off' | 'chips' | 'list'
   actionPrompts: 'canvas' | 'panel'
+  canvasPins: 'on' | 'off'
+  nodeMenuAsk: 'on' | 'off'
+  topbarAgent: 'show' | 'hide'
+  composerNodePick: 'show' | 'hide'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -30,7 +34,11 @@ export const options = useLocalStorage<Des1270Options>(
     jumpZoom: 'cap',
     composerNodes: 'none',
     examplePrompts: 'off',
-    actionPrompts: 'canvas'
+    actionPrompts: 'canvas',
+    canvasPins: 'on',
+    nodeMenuAsk: 'on',
+    topbarAgent: 'show',
+    composerNodePick: 'show'
   },
   { mergeDefaults: true }
 )
@@ -297,8 +305,9 @@ export function pinShows(
 
 /** Where the tune shows the hide-pins control. */
 export function showsPinsControl(place: 'toolbar' | 'history'): boolean {
+  const { pinsControl, canvasPins } = options.value
   return (
-    options.value.pinsControl === place || options.value.pinsControl === 'both'
+    canvasPins === 'on' && (pinsControl === place || pinsControl === 'both')
   )
 }
 

@@ -12,6 +12,7 @@ import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { options } from '@/workbench/extensions/agent/proto/des1270'
 import type { WorkflowReferenceOption } from '@/workbench/extensions/agent/types/workflowReference'
 
 const {
@@ -78,6 +79,7 @@ async function pickWorkflow(workflow: WorkflowReferenceOption): Promise<void> {
       <Tooltip :disabled="!nodeReferenceDisabledReason">
         <TooltipTrigger as-child>
           <MenuItem
+            v-if="options.composerNodePick === 'show'"
             :disabled="!!nodeReferenceDisabledReason"
             :aria-description="nodeReferenceDisabledReason"
             @select="emit('selectNodes', $event)"

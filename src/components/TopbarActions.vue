@@ -26,7 +26,7 @@
     </Button>
     <CurrentUserButton v-if="showCurrentUser" compact class="shrink-0 p-1" />
     <LoginButton v-else-if="showLoginButton" class="p-1" />
-    <template v-if="showAgentEntry">
+    <template v-if="showAgentEntry && options.topbarAgent === 'show'">
       <div
         data-testid="agent-entry-separator"
         class="h-5 w-px shrink-0 bg-border/50"
@@ -63,6 +63,7 @@ import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { options } from '@/workbench/extensions/agent/proto/des1270'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 const settingStore = useSettingStore()

@@ -196,6 +196,7 @@ watch(triggerIds, (ids) => {
 
 const pins = computed(() => {
   void tick.value
+  if (options.value.canvasPins === 'off') return []
   const hidden = settingStore.get('Comfy.Agent.CanvasPinsHidden')
   return scopedChats.value.flatMap((chat) => {
     if (!pinShows(chat, { hidden, openId: openCardId.value })) return []
