@@ -42,7 +42,9 @@
                   isMissingSeverityWarningsOnly
                     ? 'rightSidePanel.severityCountsWarningsStatus'
                     : 'rightSidePanel.severityCountsStatus',
-                  { errors: errorCount, setup: missingCount },
+                  isMissingSeverityWarningsOnly
+                    ? { errors: errorCount, warnings: missingCount }
+                    : { errors: errorCount, setup: missingCount },
                   missingCount
                 )
               }}
@@ -656,7 +658,9 @@ const hasMixedSeverity = computed(
 )
 const executionErrorStore = useExecutionErrorStore()
 const isMissingSeverityWarningsOnly = computed(
-  () => !executionErrorStore.hasMissingError
+  () =>
+    !executionErrorStore.hasMissingError &&
+    executionErrorStore.lastNodeWarnings !== null
 )
 
 const BUILD_FIXABLE_TYPES: ReadonlySet<ErrorGroup['type']> = new Set([

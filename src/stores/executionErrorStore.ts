@@ -540,8 +540,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   function recordNodeWarning(
     executionId: string,
     message: string,
-    key: string
+    key: string | null = activeRunErrorKey.value
   ) {
+    if (key === null) return
     const nodeWarnings = {
       ...runErrorsByWorkflow.value.get(key)?.nodeWarnings,
       [executionId]: message
@@ -549,7 +550,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     updateRunErrors({ nodeWarnings }, key)
   }
 
-  function clearNodeWarning(executionId: string, key: string | null) {
+  function clearNodeWarning(
+    executionId: string,
+    key: string | null = activeRunErrorKey.value
+  ) {
     if (key === null) return
     const nodeWarnings = runErrorsByWorkflow.value.get(key)?.nodeWarnings
     if (!nodeWarnings || !(executionId in nodeWarnings)) return
@@ -572,15 +576,9 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    *  loaded graph rather than the run, so only replacing or discarding the
    *  graph invalidates it. */
   function clearRunErrors() {
-    updateRunErrors(
-      {
-        absorbedValidationErrors: new WeakMap(),
-        nodeErrors: null,
-        executionError: null,
-        promptError: null
-      },
-      activeRunErrorKey.value
-    )
+    if (activeRunErrorKey.value !== null) {
+      runErrorsByWorkflow.value.delete(activeRunErrorKey.value)
+    }
     isErrorOverlayOpen.value = false
   }
 

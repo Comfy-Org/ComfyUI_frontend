@@ -118,7 +118,7 @@ describe('TabErrors.vue', () => {
             warningsFromRun: 'Nodes reported warnings during the run',
             severityCountsStatus: '{errors} blocking, {setup} setup required',
             severityCountsWarningsStatus:
-              '{errors} blocking, {setup} warning | {errors} blocking, {setup} warnings',
+              '{errors} blocking, {warnings} warning | {errors} blocking, {warnings} warnings',
             errorsFilter: '{count} Error | {count} Errors',
             errorsFilterActive:
               '{count} Error detected | {count} Errors detected',
@@ -220,10 +220,10 @@ describe('TabErrors.vue', () => {
   }
 
   function seedNodeWarning(pinia: Pinia, nodeId = '1') {
-    const store = useExecutionErrorStore(pinia)
-    const key = store.captureRunErrorKey()
-    if (key === null) throw new Error('Expected an active run error key')
-    store.recordNodeWarning(nodeId, 'Falling back to CPU', key)
+    useExecutionErrorStore(pinia).recordNodeWarning(
+      nodeId,
+      'Falling back to CPU'
+    )
   }
 
   it('renders "no issues" state when store is empty', () => {

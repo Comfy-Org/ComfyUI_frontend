@@ -810,7 +810,7 @@ export function useErrorGroups(
         type: 'execution' as const,
         severity: 'missing' as const,
         groupKey: 'execution:node_warning',
-        displayTitle: t('rightSidePanel.nodeWarningsTitle'),
+        displayTitle: t('rightSidePanel.nodeWarningsTitle', cards.length),
         count: cards.length,
         cards,
         priority: 4,

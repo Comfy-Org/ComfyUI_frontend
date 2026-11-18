@@ -1050,6 +1050,14 @@ describe('clearRunErrors', () => {
     ])
     expect(executionErrorStore.hasAnyError).toBe(true)
   })
+
+  it('clears node warnings from the previous run', () => {
+    executionErrorStore.recordNodeWarning('1', 'Falling back to CPU')
+
+    executionErrorStore.clearRunErrors()
+
+    expect(executionErrorStore.lastNodeWarnings).toBeNull()
+  })
 })
 
 describe('added-node error scan coordination', () => {
