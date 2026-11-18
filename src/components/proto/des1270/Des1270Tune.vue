@@ -132,8 +132,26 @@ const GROUPS = [
     key: 'reveal',
     label: '✦ button shows',
     choices: [
+      { value: 'toolbar', label: 'In node toolbar' },
       { value: 'selection', label: 'On selection' },
       { value: 'hover', label: 'Hover (shipped)' }
+    ]
+  },
+  {
+    key: 'toolbarFill',
+    label: 'Toolbar ✦ fill',
+    choices: [
+      { value: 'white', label: 'White' },
+      { value: 'plain', label: 'Plain' }
+    ]
+  },
+  {
+    key: 'composerOpens',
+    label: 'Composer opens',
+    choices: [
+      { value: 'dropdown', label: 'Dropdown' },
+      { value: 'morph', label: 'Toolbar becomes composer' },
+      { value: 'above', label: 'Above the node' }
     ]
   },
   {

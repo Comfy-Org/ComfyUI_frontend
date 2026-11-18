@@ -18,8 +18,8 @@ import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 import {
-  ask,
   chatForNodes,
+  composerFor,
   chatsIn,
   focusRequest,
   markSeen,
@@ -33,6 +33,10 @@ import {
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
+import {
+  useCanvasAgentComposer,
+  useKeepInCanvas
+} from './useCanvasAgentComposer'
 import type { Box, CanvasView, ScreenPoint } from './canvasAgentGeometry'
 import {
   clearOf,
@@ -143,7 +147,11 @@ const triggerNodes = computed<LGraphNode[]>(() => {
 })
 const triggerIds = computed(() => triggerNodes.value.map((n) => String(n.id)))
 
-const composerFor = ref<{ ids: string[]; titles: string[] } | null>(null)
+const { openFor, close, send } = useCanvasAgentComposer()
+const inToolbar = computed(() => options.value.reveal === 'toolbar')
+const composerHere = computed(
+  () => !inToolbar.value || options.value.composerOpens === 'above'
+)
 const composerAnchor = computed(() => {
   void tick.value
   return composerFor.value
@@ -152,7 +160,12 @@ const composerAnchor = computed(() => {
 })
 
 const button = computed(() => {
-  if (composerFor.value || dragging.value || !triggerNodes.value.length)
+  if (
+    inToolbar.value ||
+    composerFor.value ||
+    dragging.value ||
+    !triggerNodes.value.length
+  )
     return undefined
   if (chatForNodes(scope.value, triggerIds.value)) return undefined
   const placed = anchorFor(triggerNodes.value)
@@ -160,23 +173,13 @@ const button = computed(() => {
 })
 
 function openComposer(): void {
-  composerFor.value = {
-    ids: triggerIds.value,
-    titles: triggerNodes.value.map((n) => n.title || n.type || 'Node')
-  }
-  openCardId.value = null
+  openFor(triggerNodes.value)
 }
 
-function onSend(text: string): void {
-  const target = composerFor.value
-  if (!target || !scope.value) return
-  const chat = ask(scope.value, target.ids, target.titles, text)
-  composerFor.value = null
-  if (panel.isVisible) {
-    panel.view = { screen: 'chat' }
-    panelChatId.value = chat.id
-  }
-}
+watch(triggerIds, (ids) => {
+  const open = composerFor.value
+  if (inToolbar.value && open && ids.join() !== open.ids.join()) close()
+})
 
 const pins = computed(() => {
   void tick.value
@@ -254,7 +257,8 @@ watch(focusRequest, (ids) => {
 })
 
 const composerEl = useTemplateRef<HTMLElement>('composerEl')
-onClickOutside(composerEl, () => (composerFor.value = null))
+onClickOutside(composerEl, close)
+useKeepInCanvas(() => composerEl.value)
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
 onClickOutside(cardEl, () => (openCardId.value = null), {
   ignore: ['[data-testid="canvas-agent-pin"]']
@@ -303,12 +307,12 @@ const at = (box: Box) => ({
     </div>
 
     <div
-      v-if="composerFor && composerAnchor"
+      v-if="composerFor && composerHere && composerAnchor"
       ref="composerEl"
       class="absolute top-0 left-0"
       :style="at(composerAnchor.box)"
     >
-      <CanvasAgentComposer @send="onSend" @close="composerFor = null" />
+      <CanvasAgentComposer @send="send" @close="close" />
     </div>
 
     <div

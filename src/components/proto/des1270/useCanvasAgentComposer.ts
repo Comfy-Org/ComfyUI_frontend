@@ -1,0 +1,98 @@
+import { useRafFn } from '@vueuse/core'
+import { computed, onUnmounted } from 'vue'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import {
+  ask,
+  composerFor,
+  openCardId,
+  options,
+  panelChatId,
+  scopeOf
+} from '@/workbench/extensions/agent/proto/des1270'
+
+import { shiftIntoView } from './canvasAgentGeometry'
+
+/** Opens, sends and closes the canvas agent's mini composer. */
+export function useCanvasAgentComposer() {
+  const workflowStore = useWorkflowStore()
+  const panel = useAgentPanelStore()
+
+  function openFor(nodes: readonly LGraphNode[], fromWidth?: number): void {
+    if (!nodes.length) return
+    composerFor.value = {
+      ids: nodes.map((node) => String(node.id)),
+      titles: nodes.map((node) => node.title || node.type || 'Node'),
+      fromWidth
+    }
+    openCardId.value = null
+  }
+
+  function close(): void {
+    composerFor.value = null
+  }
+
+  function send(text: string): void {
+    const target = composerFor.value
+    const scope = scopeOf(workflowStore.activeWorkflow)
+    if (!target || !scope) return
+    const chat = ask(scope, target.ids, target.titles, text)
+    composerFor.value = null
+    if (panel.isVisible) {
+      panel.view = { screen: 'chat' }
+      panelChatId.value = chat.id
+    }
+  }
+
+  return { openFor, close, send }
+}
+
+/** Where the ✦ lives and how its composer shows, for the selection toolbox. */
+export function useToolbarAgent() {
+  const panel = useAgentPanelStore()
+  const inToolbar = computed(
+    () => panel.enabled && options.value.reveal === 'toolbar'
+  )
+  const opensAs = (mode: typeof options.value.composerOpens) =>
+    inToolbar.value &&
+    options.value.composerOpens === mode &&
+    composerFor.value !== null
+  return {
+    inToolbar,
+    morphing: computed(() => opensAs('morph')),
+    hidesToolbar: computed(() => opensAs('above'))
+  }
+}
+
+/** Shifts an element sideways, every frame, so it stays on the canvas and clear of the docked agent panel. */
+export function useKeepInCanvas(
+  target: () => HTMLElement | null | undefined,
+  gutter = 8
+): void {
+  const lg = useCanvasStore().getCanvas()
+  let last: HTMLElement | undefined
+  useRafFn(() => {
+    const el = target()
+    if (!el) return
+    last = el
+    const current = Number.parseFloat(el.style.translate) || 0
+    const box = el.getBoundingClientRect()
+    const bounds = lg.canvas.getBoundingClientRect()
+    const dock = document
+      .querySelector('[data-testid="docked-agent-panel"]')
+      ?.getBoundingClientRect()
+    const right = dock?.width ? Math.min(bounds.right, dock.left) : bounds.right
+    const shift = shiftIntoView(
+      { left: box.left - current, right: box.right - current },
+      { left: bounds.left, right },
+      gutter
+    )
+    el.style.translate = shift ? `${shift}px 0` : ''
+  })
+  onUnmounted(() => {
+    if (last) last.style.translate = ''
+  })
+}

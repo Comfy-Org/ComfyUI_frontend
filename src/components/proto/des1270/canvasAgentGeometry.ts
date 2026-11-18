@@ -146,3 +146,14 @@ export function groupPins(
   }
   return groups
 }
+
+/** How far to move a span sideways so it sits `gutter` px inside `bounds`; the left edge wins when it can't fit. */
+export function shiftIntoView(
+  span: { left: number; right: number },
+  bounds: { left: number; right: number },
+  gutter = 8
+): number {
+  const fromLeft = bounds.left + gutter - span.left
+  const fromRight = bounds.right - gutter - span.right
+  return Math.max(fromLeft, Math.min(0, fromRight)) || 0
+}

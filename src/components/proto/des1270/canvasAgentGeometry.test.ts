@@ -7,6 +7,7 @@ import {
   nearestSocketDistance,
   nodeAnchor,
   pinBox,
+  shiftIntoView,
   toScreenPoint
 } from './canvasAgentGeometry'
 
@@ -122,5 +123,24 @@ describe('pin groups when zoomed out', () => {
     expect(mostUrgent(['seen', 'working', 'failed'])).toBe('failed')
     expect(mostUrgent(['done', 'working'])).toBe('working')
     expect(mostUrgent(['seen', 'done'])).toBe('done')
+  })
+})
+
+describe('composer stays on screen', () => {
+  const canvas = { left: 0, right: 1000 }
+
+  it('leaves a composer that fits alone', () => {
+    expect(shiftIntoView({ left: 300, right: 672 }, canvas)).toBe(0)
+  })
+
+  it('moves it in from either edge, 8 px clear', () => {
+    expect(shiftIntoView({ left: -60, right: 312 }, canvas)).toBe(68)
+    expect(shiftIntoView({ left: 800, right: 1172 }, canvas)).toBe(-180)
+  })
+
+  it('keeps the left edge in view when the canvas is too narrow', () => {
+    expect(
+      shiftIntoView({ left: -20, right: 380 }, { left: 0, right: 300 })
+    ).toBe(28)
   })
 })

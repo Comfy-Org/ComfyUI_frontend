@@ -1,15 +1,27 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
+const { bare = false, fromWidth } = defineProps<{
+  bare?: boolean
+  fromWidth?: number
+}>()
 const emit = defineEmits<{ send: [text: string]; close: [] }>()
 
 const { t } = useI18n()
 const text = ref('')
 const input = useTemplateRef<HTMLInputElement>('input')
-onMounted(() => input.value?.focus())
+const width = ref(fromWidth ? `${fromWidth}px` : undefined)
+onMounted(() => {
+  input.value?.focus()
+  if (width.value)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => (width.value = undefined))
+    )
+})
 
 function send(): void {
   const value = text.value.trim()
@@ -27,7 +39,15 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div
     data-testid="canvas-agent-composer"
-    class="pointer-events-auto flex w-93 items-center gap-2 rounded-xl border border-border bg-secondary py-1.5 pr-1.5 pl-3 shadow-lg"
+    :style="{ width }"
+    :class="
+      cn(
+        'pointer-events-auto flex w-93 items-center gap-2 transition-[width] duration-200 ease-out motion-reduce:transition-none',
+        bare
+          ? 'h-8 pl-2'
+          : 'rounded-xl border border-border bg-secondary py-1.5 pr-1.5 pl-3 shadow-lg'
+      )
+    "
   >
     <input
       ref="input"

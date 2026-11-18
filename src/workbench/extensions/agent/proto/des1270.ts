@@ -6,14 +6,22 @@ import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 
 /** DES-1270 prototype options, switched from the tune panel. */
 export interface Des1270Options {
-  reveal: 'selection' | 'hover'
+  reveal: 'toolbar' | 'selection' | 'hover'
+  toolbarFill: 'white' | 'plain'
+  composerOpens: 'dropdown' | 'morph' | 'above'
   pinStyle: 'bubble' | 'button'
   pinSide: 'inside' | 'outside'
 }
 
 export const options = useLocalStorage<Des1270Options>(
   'proto.des1270.options.v1',
-  { reveal: 'selection', pinStyle: 'bubble', pinSide: 'inside' },
+  {
+    reveal: 'toolbar',
+    toolbarFill: 'white',
+    composerOpens: 'dropdown',
+    pinStyle: 'bubble',
+    pinSide: 'inside'
+  },
   { mergeDefaults: true }
 )
 
@@ -43,6 +51,16 @@ export const WORK_MS = 3000
 
 /** Every canvas chat, across workflow tabs; each one belongs to its tab's scope. */
 export const chats = useLocalStorage<CanvasChat[]>('proto.des1270.chats.v1', [])
+
+/** The nodes the mini composer is open for, and the toolbar width it grows from. */
+export interface ComposerTarget {
+  ids: string[]
+  titles: string[]
+  fromWidth?: number
+}
+
+/** The open mini composer, wherever it shows. */
+export const composerFor = ref<ComposerTarget | null>(null)
 
 /** The chat whose card is open next to its pin. */
 export const openCardId = ref<string | null>(null)

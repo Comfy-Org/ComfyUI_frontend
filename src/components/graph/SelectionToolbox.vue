@@ -6,13 +6,14 @@
   >
     <Transition name="slide-up">
       <div
-        v-if="visible"
+        v-if="visible && !agent.hidesToolbar.value"
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
         @wheel="canvasInteractions.forwardEventToCanvas"
       >
         <TooltipProvider :delay-duration="1000">
-          <div class="flex h-8 gap-1">
+          <CanvasAgentToolbarComposer v-if="agent.morphing.value" />
+          <div v-else class="flex h-8 gap-1">
             <template v-if="hasLinkSelection">
               <ToolboxButton
                 v-if="linksHidden"
@@ -130,6 +131,7 @@
                 :icon="command.icon"
                 @click="commandStore.execute(command.id)"
               />
+              <CanvasAgentToolboxButton v-if="agent.inToolbar.value" />
               <ExecuteButton v-if="hasOutputNodesSelected" />
               <ToolboxButton
                 :label="$t('g.moreOptions')"
@@ -151,6 +153,9 @@ import ArrangeButton from '@/components/graph/selectionToolbox/ArrangeButton.vue
 import ColorPickerButton from '@/components/graph/selectionToolbox/ColorPickerButton.vue'
 import ExecuteButton from '@/components/graph/selectionToolbox/ExecuteButton.vue'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
+import CanvasAgentToolbarComposer from '@/components/proto/des1270/CanvasAgentToolbarComposer.vue'
+import CanvasAgentToolboxButton from '@/components/proto/des1270/CanvasAgentToolboxButton.vue'
+import { useToolbarAgent } from '@/components/proto/des1270/useCanvasAgentComposer'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import { useSelectionToolboxPosition } from '@/composables/canvas/useSelectionToolboxPosition'
 import { useFrameNodes } from '@/composables/graph/useFrameNodes'
@@ -182,6 +187,7 @@ const { isRefreshable, refreshSelected } = useRefreshableSelection()
 
 const toolboxRef = ref<HTMLElement | undefined>()
 const { visible } = useSelectionToolboxPosition(toolboxRef)
+const agent = useToolbarAgent()
 
 const extensionToolboxCommands = computed<ComfyCommandImpl[]>(() => {
   const commandIds = new Set<string>(
