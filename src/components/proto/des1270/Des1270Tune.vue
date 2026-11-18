@@ -160,7 +160,8 @@ const GROUPS = [
     label: 'Pin',
     choices: [
       { value: 'bubble', label: 'Comment bubble + dot' },
-      { value: 'button', label: '✦ button + ring' }
+      { value: 'button', label: '✦ button + ring' },
+      { value: 'buttonDot', label: '✦ button + dot' }
     ]
   },
   {

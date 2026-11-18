@@ -9,7 +9,7 @@ export interface Des1270Options {
   reveal: 'toolbar' | 'selection' | 'hover'
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'dropdown' | 'morph' | 'above'
-  pinStyle: 'bubble' | 'button'
+  pinStyle: 'bubble' | 'button' | 'buttonDot'
   jumpZoom: 'cap' | 'fit'
 }
 

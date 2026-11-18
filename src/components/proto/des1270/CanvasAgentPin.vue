@@ -13,7 +13,7 @@ const {
   label
 } = defineProps<{
   status: PinStatus
-  pinStyle?: 'bubble' | 'button'
+  pinStyle?: 'bubble' | 'button' | 'buttonDot'
   count?: number
   label: string
 }>()
@@ -43,9 +43,8 @@ const working = computed(() => status === 'working' && count === 1)
     :class="
       cn(
         'pointer-events-auto relative size-7 border border-border shadow-md',
-        pinStyle === 'bubble'
-          ? 'rounded-full rounded-bl-none'
-          : cn('rounded-lg', RING[status])
+        pinStyle === 'bubble' ? 'rounded-full rounded-bl-none' : 'rounded-lg',
+        pinStyle === 'button' && RING[status]
       )
     "
     @click="emit('open')"
@@ -58,8 +57,9 @@ const working = computed(() => status === 'working' && count === 1)
     />
     <i v-else aria-hidden="true" class="icon-[lucide--sparkle]" />
     <span
-      v-if="pinStyle === 'bubble' && DOT[status]"
+      v-if="pinStyle !== 'button' && DOT[status]"
       aria-hidden="true"
+      data-testid="canvas-agent-pin-dot"
       :class="
         cn(
           'absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background',
