@@ -21,6 +21,7 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
+import { noteGraphEdit } from '@/lib/litegraph/src/graphEdits'
 import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 
 import type { RenderLink } from './RenderLink'
@@ -216,10 +217,19 @@ export class FloatingRenderLink implements RenderLink {
     events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const floatingLink = this.link
+    const { origin_id, origin_slot } = floatingLink
+    const graph = this.outputNode?.graph
     floatingLink.updateEndpoints({
       originNodeId: outputNode.id,
       originSlot: outputNode.outputs.indexOf(output),
     })
+    if (
+      graph &&
+      (floatingLink.origin_id !== origin_id ||
+        floatingLink.origin_slot !== origin_slot)
+    ) {
+      noteGraphEdit(graph)
+    }
 
     events.dispatch('output-moved', this)
   }
