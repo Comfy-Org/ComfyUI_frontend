@@ -13,6 +13,9 @@ export interface Des1270Options {
   chatHistory: 'screen' | 'menu'
   pinStyle: 'bubble' | 'button' | 'buttonDot'
   jumpZoom: 'cap' | 'fit'
+  composerNodes: 'none' | 'line' | 'count'
+  examplePrompts: 'off' | 'chips' | 'list'
+  actionPrompts: 'canvas' | 'panel'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -24,7 +27,10 @@ export const options = useLocalStorage<Des1270Options>(
     pinsControl: 'both',
     chatHistory: 'screen',
     pinStyle: 'bubble',
-    jumpZoom: 'cap'
+    jumpZoom: 'cap',
+    composerNodes: 'none',
+    examplePrompts: 'off',
+    actionPrompts: 'canvas'
   },
   { mergeDefaults: true }
 )

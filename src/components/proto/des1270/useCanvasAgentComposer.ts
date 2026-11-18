@@ -16,6 +16,11 @@ import {
 
 import { shiftIntoView } from './canvasAgentGeometry'
 
+/** How a message was sent: `action` for an example prompt that builds or edits. */
+export interface SendOptions {
+  action?: boolean
+}
+
 /** Opens, sends and closes the canvas agent's mini composer. */
 export function useCanvasAgentComposer() {
   const workflowStore = useWorkflowStore()
@@ -35,16 +40,17 @@ export function useCanvasAgentComposer() {
     composerFor.value = null
   }
 
-  function send(text: string): void {
+  function send(text: string, sent: SendOptions = {}): void {
     const target = composerFor.value
     const scope = scopeOf(workflowStore.activeWorkflow)
     if (!target || !scope) return
     const chat = ask(scope, target.ids, target.titles, text)
     composerFor.value = null
-    if (panel.isVisible) {
-      panel.view = { screen: 'chat' }
-      panelChatId.value = chat.id
-    }
+    const toPanel = sent.action && options.value.actionPrompts === 'panel'
+    if (!toPanel && !panel.isVisible) return
+    panel.view = { screen: 'chat' }
+    panelChatId.value = chat.id
+    if (toPanel) panel.open('topbar_button')
   }
 
   return { openFor, close, send }

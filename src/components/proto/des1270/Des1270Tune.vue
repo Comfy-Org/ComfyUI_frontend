@@ -155,6 +155,32 @@ const GROUPS = [
     ]
   },
   {
+    key: 'composerNodes',
+    label: 'Composer nodes',
+    choices: [
+      { value: 'none', label: 'None' },
+      { value: 'line', label: 'Chips, one line' },
+      { value: 'count', label: 'Count chip' }
+    ]
+  },
+  {
+    key: 'examplePrompts',
+    label: 'Example prompts',
+    choices: [
+      { value: 'off', label: 'Off' },
+      { value: 'chips', label: 'Chips above' },
+      { value: 'list', label: 'List below' }
+    ]
+  },
+  {
+    key: 'actionPrompts',
+    label: 'Action prompts',
+    choices: [
+      { value: 'canvas', label: 'Answer on canvas' },
+      { value: 'panel', label: 'Open in panel' }
+    ]
+  },
+  {
     key: 'pinStyle',
     label: 'Pin',
     choices: [
