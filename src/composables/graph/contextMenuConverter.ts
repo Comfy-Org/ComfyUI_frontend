@@ -228,7 +228,6 @@ function removeDuplicateMenuOptions(options: MenuOption[]): MenuOption[] {
  * Order groups for menu items - defines the display order of sections
  */
 const MENU_ORDER: string[] = [
-  'Ask agent',
   // Section 0: Media operations (surfaced at the top for media nodes)
   'Open Image',
   'Open in Mask Editor',
@@ -239,6 +238,7 @@ const MENU_ORDER: string[] = [
   'Rename',
   'Copy',
   'Duplicate',
+  'Ask agent',
   // Section 2: Node actions
   'Run Branch',
   'Pin',
@@ -312,17 +312,17 @@ export function buildStructuredMenu(options: MenuOption[]): MenuOption[] {
   coreLabels.sort((a, b) => getMenuItemOrder(a) - getMenuItemOrder(b))
 
   // Section boundaries based on MENU_ORDER indices
-  // Section 0: 0 (Ask agent)
-  // Section 1: 1-5 (Open Image, Open in Mask Editor, Copy Image, Paste Image, Save Image)
-  // Section 2: 6-8 (Rename, Copy, Duplicate)
+  // Section 0: 0-4 (Open Image, Open in Mask Editor, Copy Image, Paste Image, Save Image)
+  // Section 1: 5-7 (Rename, Copy, Duplicate)
+  // Section 2: 8 (Ask agent)
   // Section 3: 9-14 (Run Branch, Pin, Unpin, Bypass, Remove Bypass, Mute)
   // Section 4: 15-20 (Convert to Subgraph, Frame selection, Frame Nodes, Minimize Node, Expand Node, Clone)
   // Section 5: 21-22 (Node Info, Color)
   // Section 6: 23+ (Clipspace and fallback items)
   const getSectionNumber = (index: number): number => {
-    if (index === 0) return 0
-    if (index <= 5) return 1
-    if (index <= 8) return 2
+    if (index <= 4) return 0
+    if (index <= 7) return 1
+    if (index === 8) return 2
     if (index <= 14) return 3
     if (index <= 20) return 4
     if (index <= 22) return 5

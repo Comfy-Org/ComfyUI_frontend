@@ -81,18 +81,20 @@ describe('Ask agent in the node menu', () => {
     expect(composerFor.value?.ids).toEqual(['1', '2'])
   })
 
-  it('sorts first, in its own group above Rename', () => {
+  it('sorts second, in its own group between Duplicate and Bypass', () => {
     const menu = buildStructuredMenu([
-      { label: 'Rename', source: 'vue' },
       { label: 'Bypass', source: 'vue' },
+      { label: 'Duplicate', source: 'vue' },
+      { label: 'Rename', source: 'vue' },
       { label: 'Ask agent', source: 'vue' },
       { label: 'Ask agent', source: 'litegraph' }
     ])
 
     expect(menu.map((o) => o.label ?? o.type)).toEqual([
-      'Ask agent',
-      'divider',
       'Rename',
+      'Duplicate',
+      'divider',
+      'Ask agent',
       'divider',
       'Bypass'
     ])

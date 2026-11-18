@@ -209,15 +209,15 @@ export function useMoreOptionsMenu() {
 
     const options: MenuOption[] = []
 
-    const askAgent = groupContext
-      ? undefined
-      : askAgentMenuOption(menuTargets(node, selectedNodes.value))
-    if (askAgent) options.push(askAgent, { type: 'divider' })
-
     // Section 1: Basic selection operations (Rename, Copy, Duplicate)
     const basicOps = getBasicSelectionOptions()
     options.push(...basicOps)
     options.push({ type: 'divider' })
+
+    const askAgent = groupContext
+      ? undefined
+      : askAgentMenuOption(menuTargets(node, selectedNodes.value))
+    if (askAgent) options.push(askAgent, { type: 'divider' })
 
     // Section 2: Node actions (Run Branch, Pin, Bypass, Mute)
     if (hasOutputNodesSelected.value) {
