@@ -131,7 +131,7 @@ function anchorFor(
   const node = nodes[0]
   if (!node) return undefined
   const corner = toScreenPoint(nodeAnchor(node.boundingRect), view())
-  const box = pinBox(corner, BUTTON, options.value.pinSide)
+  const box = pinBox(corner, BUTTON)
   if (lg.low_quality) return { box, distance: Infinity }
   return clearOfSockets(box, socketsOf(node), { maxSteps: 3 })
 }
@@ -301,7 +301,6 @@ const at = (box: Box) => ({
         :status="group.status"
         :count="group.ids.length"
         :pin-style="options.pinStyle"
-        :side="options.pinSide"
         :data-chat-ids="group.ids.join()"
         :label="pinLabel(group.ids)"
         @open="onPin(group.ids)"

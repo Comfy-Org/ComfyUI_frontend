@@ -10,7 +10,6 @@ export interface Des1270Options {
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'dropdown' | 'morph' | 'above'
   pinStyle: 'bubble' | 'button'
-  pinSide: 'inside' | 'outside'
   jumpZoom: 'cap' | 'fit'
 }
 
@@ -21,7 +20,6 @@ export const options = useLocalStorage<Des1270Options>(
     toolbarFill: 'white',
     composerOpens: 'aboveToolbar',
     pinStyle: 'bubble',
-    pinSide: 'inside',
     jumpZoom: 'cap'
   },
   { mergeDefaults: true }

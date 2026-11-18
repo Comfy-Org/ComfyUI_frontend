@@ -38,22 +38,10 @@ export function nodeAnchor(
   return [bounds[0] + bounds[2], bounds[1]]
 }
 
-/** Which way a pin grows from its anchor: over its node, or past its right edge. */
-export type PinSide = 'inside' | 'outside'
-
-/**
- * Places a pin of `size` with its tail `gap` px above the anchor. Inside, the
- * pin's right edge lines up with the node's; outside, its left edge starts
- * `gap` px past it.
- */
-export function pinBox(
-  anchor: ScreenPoint,
-  size: number,
-  side: PinSide,
-  gap = 4
-): Box {
+/** Places a pin of `size` just past the anchor: `gap` px right of it and `gap` px above. */
+export function pinBox(anchor: ScreenPoint, size: number, gap = 4): Box {
   return {
-    left: side === 'inside' ? anchor.x - size : anchor.x + gap,
+    left: anchor.x + gap,
     top: anchor.y - gap - size,
     width: size,
     height: size

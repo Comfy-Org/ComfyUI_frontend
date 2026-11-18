@@ -9,13 +9,11 @@ import type { PinStatus } from '@/workbench/extensions/agent/proto/des1270'
 const {
   status,
   pinStyle = 'bubble',
-  side = 'inside',
   count = 1,
   label
 } = defineProps<{
   status: PinStatus
   pinStyle?: 'bubble' | 'button'
-  side?: 'inside' | 'outside'
   count?: number
   label: string
 }>()
@@ -46,10 +44,7 @@ const working = computed(() => status === 'working' && count === 1)
       cn(
         'pointer-events-auto relative size-7 border border-border shadow-md',
         pinStyle === 'bubble'
-          ? cn(
-              'rounded-full',
-              side === 'inside' ? 'rounded-br-none' : 'rounded-bl-none'
-            )
+          ? 'rounded-full rounded-bl-none'
           : cn('rounded-lg', RING[status])
       )
     "
@@ -67,8 +62,7 @@ const working = computed(() => status === 'working' && count === 1)
       aria-hidden="true"
       :class="
         cn(
-          'absolute -top-0.5 size-2.5 rounded-full ring-2 ring-background',
-          side === 'inside' ? '-left-0.5' : '-right-0.5',
+          'absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background',
           DOT[status]
         )
       "

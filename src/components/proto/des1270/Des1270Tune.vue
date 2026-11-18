@@ -164,14 +164,6 @@ const GROUPS = [
     ]
   },
   {
-    key: 'pinSide',
-    label: 'Pin at the top-right corner',
-    choices: [
-      { value: 'inside', label: 'Over the node' },
-      { value: 'outside', label: 'Past the edge' }
-    ]
-  },
-  {
     key: 'jumpZoom',
     label: 'Jump zoom',
     choices: [

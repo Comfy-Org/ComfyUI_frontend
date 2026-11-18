@@ -35,17 +35,14 @@ describe('pin anchor', () => {
   )
 
   it.for([0.1, 0.25, 0.54, 1, 2])(
-    'at %s zoom the pin stays 28 px and its tail stays 4 px above the anchor',
+    'at %s zoom the pin stays 28 px, 4 px past the corner and 4 px above it',
     (scale) => {
       const anchor = toScreenPoint(nodeAnchor(NODE_BOUNDS), viewAt(scale))
-      const inside = pinBox(anchor, 28, 'inside')
-      const outside = pinBox(anchor, 28, 'outside')
+      const pin = pinBox(anchor, 28)
 
-      expect(inside).toMatchObject({ width: 28, height: 28 })
-      expect(inside.left + inside.width).toBeCloseTo(anchor.x)
-      expect(inside.top + inside.height).toBeCloseTo(anchor.y - 4)
-      expect(outside.left).toBeCloseTo(anchor.x + 4)
-      expect(outside.top).toBe(inside.top)
+      expect(pin).toMatchObject({ width: 28, height: 28 })
+      expect(pin.left).toBeCloseTo(anchor.x + 4)
+      expect(pin.top + pin.height).toBeCloseTo(anchor.y - 4)
     }
   )
 
@@ -71,22 +68,22 @@ describe('pin anchor', () => {
 })
 
 describe('pin keep-out', () => {
-  const box = pinBox({ x: 540, y: 120 }, 28, 'inside')
+  const box = pinBox({ x: 540, y: 120 }, 28)
 
   it('measures the distance from the pin to the nearest socket', () => {
-    expect(nearestSocketDistance(box, [{ x: 540, y: 160 }])).toBeCloseTo(44)
+    expect(nearestSocketDistance(box, [{ x: 550, y: 160 }])).toBeCloseTo(44)
     expect(nearestSocketDistance(box, [])).toBe(Infinity)
   })
 
   it('only nudges the pin up, and by 24 px at most', () => {
-    const placed = clearOfSockets(box, [{ x: 540, y: 120 }], { maxSteps: 3 })
+    const placed = clearOfSockets(box, [{ x: 550, y: 120 }], { maxSteps: 3 })
 
     expect(placed.box.left).toBe(box.left)
     expect(box.top - placed.box.top).toBe(24)
   })
 
   it('stops nudging once it is 24 px from every socket', () => {
-    const placed = clearOfSockets(box, [{ x: 540, y: 130 }], { maxSteps: 3 })
+    const placed = clearOfSockets(box, [{ x: 550, y: 130 }], { maxSteps: 3 })
 
     expect(placed.distance).toBeGreaterThanOrEqual(24)
     expect(box.top - placed.box.top).toBe(16)
