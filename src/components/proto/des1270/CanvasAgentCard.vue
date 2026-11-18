@@ -60,7 +60,10 @@ function onKeydown(event: KeyboardEvent): void {
         <i aria-hidden="true" class="icon-[lucide--x]" />
       </Button>
     </header>
-    <div class="flex max-h-72 flex-col gap-3 overflow-y-auto">
+    <div
+      data-wheel-scroll
+      class="flex max-h-72 flex-col gap-3 overflow-y-auto overscroll-contain"
+    >
       <template v-for="(message, i) in chat.messages" :key="i">
         <p
           v-if="message.role === 'user'"

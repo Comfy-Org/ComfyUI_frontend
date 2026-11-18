@@ -33,6 +33,7 @@ import {
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
+import { useWheelToCanvas } from './canvasAgentWheel'
 import {
   useCanvasAgentComposer,
   useKeepInCanvas
@@ -74,6 +75,7 @@ onUnmounted(stopFrames)
 
 const hoveredId = ref<string | null>(null)
 const layer = useTemplateRef<HTMLElement>('layer')
+useWheelToCanvas(layer)
 useEventListener(document, 'pointermove', (event: PointerEvent) => {
   if (options.value.reveal !== 'hover') return
   const target = event.target as Element | null
