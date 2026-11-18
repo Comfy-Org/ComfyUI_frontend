@@ -155,14 +155,6 @@ const GROUPS = [
     ]
   },
   {
-    key: 'bottomComposer',
-    label: 'Bottom composer',
-    choices: [
-      { value: 'onClick', label: 'On click' },
-      { value: 'always', label: 'Always visible' }
-    ]
-  },
-  {
     key: 'pinStyle',
     label: 'Pin',
     choices: [

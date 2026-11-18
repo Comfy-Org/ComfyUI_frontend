@@ -9,7 +9,6 @@ export interface Des1270Options {
   reveal: 'toolbar' | 'selection' | 'hover'
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
-  bottomComposer: 'onClick' | 'always'
   pinsControl: 'toolbar' | 'history' | 'both'
   chatHistory: 'screen' | 'menu'
   pinStyle: 'bubble' | 'button' | 'buttonDot'
@@ -22,7 +21,6 @@ export const options = useLocalStorage<Des1270Options>(
     reveal: 'toolbar',
     toolbarFill: 'white',
     composerOpens: 'aboveToolbar',
-    bottomComposer: 'onClick',
     pinsControl: 'both',
     chatHistory: 'screen',
     pinStyle: 'bubble',

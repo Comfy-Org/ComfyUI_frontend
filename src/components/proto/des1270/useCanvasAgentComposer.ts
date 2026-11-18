@@ -35,7 +35,8 @@ export function useCanvasAgentComposer() {
     composerFor.value = null
   }
 
-  function send(text: string, target = composerFor.value): void {
+  function send(text: string): void {
+    const target = composerFor.value
     const scope = scopeOf(workflowStore.activeWorkflow)
     if (!target || !scope) return
     const chat = ask(scope, target.ids, target.titles, text)

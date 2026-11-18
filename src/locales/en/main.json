@@ -6186,7 +6186,6 @@
       "showPinsOnCanvas": "Show pins on canvas",
       "searchChats": "Search chats…",
       "noChatsMatch": "No chats match",
-      "placeholderWorkflow": "Ask about this workflow",
       "targetWorkflow": "Workflow",
       "nodeRemovedName": "{name} (removed)",
       "placeholder": "Ask about the selected nodes",
