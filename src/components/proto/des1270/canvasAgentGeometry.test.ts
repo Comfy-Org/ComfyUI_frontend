@@ -6,6 +6,7 @@ import {
   mostUrgent,
   nearestSocketDistance,
   nodeAnchor,
+  bottomComposerSpan,
   pinBox,
   shiftIntoView,
   toScreenPoint
@@ -139,5 +140,36 @@ describe('composer stays on screen', () => {
     expect(
       shiftIntoView({ left: -20, right: 380 }, { left: 0, right: 300 })
     ).toBe(28)
+  })
+})
+
+describe('bottom-of-screen composer', () => {
+  it('sits 560 px wide, centred in the visible canvas', () => {
+    expect(bottomComposerSpan({ left: 0, right: 1440 }, 1196)).toEqual({
+      left: 440,
+      width: 560
+    })
+  })
+
+  it('stays centred on the canvas a docked panel leaves visible', () => {
+    expect(bottomComposerSpan({ left: 0, right: 1020 }, 1300)).toEqual({
+      left: 230,
+      width: 560
+    })
+  })
+
+  it('shrinks so it never runs under the canvas toolbar', () => {
+    const span = bottomComposerSpan({ left: 0, right: 1020 }, 776)
+
+    expect(span.left + span.width).toBe(768)
+    expect(span.left + span.width / 2).toBe(510)
+  })
+
+  it('slides left of the toolbar instead of getting too narrow', () => {
+    const span = bottomComposerSpan({ left: 0, right: 760 }, 516)
+
+    expect(span.width).toBe(500)
+    expect(span.left + span.width).toBe(508)
+    expect(span.left).toBe(8)
   })
 })

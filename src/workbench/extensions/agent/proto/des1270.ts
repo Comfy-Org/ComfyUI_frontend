@@ -8,7 +8,8 @@ import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 export interface Des1270Options {
   reveal: 'toolbar' | 'selection' | 'hover'
   toolbarFill: 'white' | 'plain'
-  composerOpens: 'aboveToolbar' | 'dropdown' | 'morph' | 'above'
+  composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
+  bottomComposer: 'onClick' | 'always'
   pinStyle: 'bubble' | 'button' | 'buttonDot'
   jumpZoom: 'cap' | 'fit'
 }
@@ -19,6 +20,7 @@ export const options = useLocalStorage<Des1270Options>(
     reveal: 'toolbar',
     toolbarFill: 'white',
     composerOpens: 'aboveToolbar',
+    bottomComposer: 'onClick',
     pinStyle: 'bubble',
     jumpZoom: 'cap'
   },

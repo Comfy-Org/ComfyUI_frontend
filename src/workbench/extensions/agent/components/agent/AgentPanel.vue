@@ -424,7 +424,9 @@ function canvasRowMeta(id: string) {
     chat.nodeTitles.length > 1 ? ` +${chat.nodeTitles.length - 1}` : ''
   const removed = chat.nodeRemoved ? ' (node removed)' : ''
   return {
-    subtitle: `${chat.nodeTitles[0]}${extra}${removed}`,
+    subtitle: chat.nodeTitles.length
+      ? `${chat.nodeTitles[0]}${extra}${removed}`
+      : t('agent.canvas.targetWorkflow'),
     status: chat.status
   }
 }

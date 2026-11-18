@@ -35,8 +35,7 @@ export function useCanvasAgentComposer() {
     composerFor.value = null
   }
 
-  function send(text: string): void {
-    const target = composerFor.value
+  function send(text: string, target = composerFor.value): void {
     const scope = scopeOf(workflowStore.activeWorkflow)
     if (!target || !scope) return
     const chat = ask(scope, target.ids, target.titles, text)
@@ -63,8 +62,7 @@ export function useToolbarAgent() {
   return {
     inToolbar,
     morphing: computed(() => opensAs('morph')),
-    popoverAbove: computed(() => opensAs('aboveToolbar')),
-    hidesToolbar: computed(() => opensAs('above'))
+    popoverAbove: computed(() => opensAs('aboveToolbar'))
   }
 }
 

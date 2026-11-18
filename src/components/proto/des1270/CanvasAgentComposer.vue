@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-const { bare = false, fromWidth } = defineProps<{
+const {
+  autofocus = true,
+  bare = false,
+  fill = false,
+  fromWidth,
+  placeholder
+} = defineProps<{
+  autofocus?: boolean
   bare?: boolean
+  fill?: boolean
   fromWidth?: number
+  placeholder?: string
 }>()
 const emit = defineEmits<{ send: [text: string]; close: [] }>()
 
@@ -16,17 +25,23 @@ const text = ref('')
 const input = useTemplateRef<HTMLInputElement>('input')
 const width = ref(fromWidth ? `${fromWidth}px` : undefined)
 onMounted(() => {
-  input.value?.focus()
+  if (autofocus) input.value?.focus()
   if (width.value)
     requestAnimationFrame(() =>
       requestAnimationFrame(() => (width.value = undefined))
     )
 })
 
+const hint = computed(() => placeholder ?? t('agent.canvas.placeholder'))
+
 function send(): void {
   const value = text.value.trim()
-  if (value) emit('send', value)
+  if (!value) return
+  emit('send', value)
+  text.value = ''
 }
+
+defineExpose({ focus: () => input.value?.focus() })
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Enter' && !event.isComposing) {
@@ -42,7 +57,8 @@ function onKeydown(event: KeyboardEvent): void {
     :style="{ width }"
     :class="
       cn(
-        'pointer-events-auto flex w-93 items-center gap-2 transition-[width] duration-200 ease-out motion-reduce:transition-none',
+        'pointer-events-auto flex items-center gap-2 transition-[width] duration-200 ease-out motion-reduce:transition-none',
+        fill ? 'w-full' : 'w-93',
         bare
           ? 'h-8 pl-2'
           : 'rounded-xl border border-border bg-secondary py-1.5 pr-1.5 pl-3 shadow-lg'
@@ -53,8 +69,8 @@ function onKeydown(event: KeyboardEvent): void {
       ref="input"
       v-model="text"
       type="text"
-      :aria-label="t('agent.canvas.placeholder')"
-      :placeholder="t('agent.canvas.placeholder')"
+      :aria-label="hint"
+      :placeholder="hint"
       class="min-w-0 flex-1 border-none bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
       @keydown="onKeydown"
     />

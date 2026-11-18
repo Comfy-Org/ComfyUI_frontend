@@ -30,6 +30,7 @@ import {
   scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
 
+import CanvasAgentBottomComposer from './CanvasAgentBottomComposer.vue'
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
@@ -68,7 +69,8 @@ const stopFrames = onCanvasFrame(lg, 'present', () => {
   tick.value++
   if (workflowStore.isBusy) return
   for (const chat of scopedChats.value) {
-    const removed = nodesFor(chat.nodeIds).length === 0
+    const removed =
+      chat.nodeIds.length > 0 && nodesFor(chat.nodeIds).length === 0
     if (chat.nodeRemoved !== removed) chat.nodeRemoved = removed
   }
 })
@@ -152,9 +154,8 @@ const triggerIds = computed(() => triggerNodes.value.map((n) => String(n.id)))
 
 const { openFor, close, send } = useCanvasAgentComposer()
 const inToolbar = computed(() => options.value.reveal === 'toolbar')
-const composerHere = computed(
-  () => !inToolbar.value || options.value.composerOpens === 'above'
-)
+const atBottom = computed(() => options.value.composerOpens === 'bottom')
+const composerHere = computed(() => !inToolbar.value && !atBottom.value)
 const composerAnchor = computed(() => {
   void tick.value
   return composerFor.value
@@ -332,5 +333,6 @@ const at = (box: Box) => ({
         @reply="reply(card.chat.id, $event)"
       />
     </div>
+    <CanvasAgentBottomComposer v-if="atBottom" />
   </div>
 </template>

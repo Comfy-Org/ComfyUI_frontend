@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { onClickOutside } from '@vueuse/core'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,28 +11,15 @@ import {
   options
 } from '@/workbench/extensions/agent/proto/des1270'
 
-import CanvasAgentComposer from './CanvasAgentComposer.vue'
-import {
-  useCanvasAgentComposer,
-  useKeepInCanvas
-} from './useCanvasAgentComposer'
+import { useCanvasAgentComposer } from './useCanvasAgentComposer'
 
 const { t } = useI18n()
 const canvasStore = useCanvasStore()
-const { openFor, close, send } = useCanvasAgentComposer()
+const { openFor, close } = useCanvasAgentComposer()
 
 const nodes = computed(() => canvasStore.selectedItems.filter(isLGraphNode))
 const open = computed(() => composerFor.value !== null)
-const dropdown = computed(
-  () => open.value && options.value.composerOpens === 'dropdown'
-)
-
 const root = useTemplateRef<HTMLElement>('root')
-const popover = useTemplateRef<HTMLElement>('popover')
-onClickOutside(popover, close, {
-  ignore: ['[data-testid="canvas-agent-toolbar-button"]']
-})
-useKeepInCanvas(() => popover.value)
 
 function onClick(): void {
   if (open.value) return close()
@@ -42,7 +28,7 @@ function onClick(): void {
 </script>
 
 <template>
-  <div v-if="nodes.length" ref="root" class="relative">
+  <div v-if="nodes.length" ref="root">
     <Button
       :variant="options.toolbarFill === 'white' ? 'inverted' : 'muted-textonly'"
       :tooltip="t('agent.canvas.ask')"
@@ -53,13 +39,5 @@ function onClick(): void {
     >
       <i aria-hidden="true" class="icon-[lucide--sparkle]" />
     </Button>
-    <div
-      v-if="dropdown"
-      class="absolute top-full left-1/2 mt-3 -translate-x-1/2"
-    >
-      <div ref="popover">
-        <CanvasAgentComposer @send="send" @close="close" />
-      </div>
-    </div>
   </div>
 </template>

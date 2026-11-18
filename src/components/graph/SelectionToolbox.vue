@@ -6,7 +6,7 @@
   >
     <Transition name="slide-up">
       <div
-        v-if="visible && !agent.hidesToolbar.value"
+        v-if="visible"
         data-testid="selection-toolbox"
         class="selection-toolbox pointer-events-auto floating-panel"
         @wheel="canvasInteractions.forwardEventToCanvas"

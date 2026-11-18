@@ -150,9 +150,16 @@ const GROUPS = [
     label: 'Composer opens',
     choices: [
       { value: 'aboveToolbar', label: 'Above the toolbar' },
-      { value: 'dropdown', label: 'Dropdown' },
       { value: 'morph', label: 'Toolbar becomes composer' },
-      { value: 'above', label: 'Above the node' }
+      { value: 'bottom', label: 'Bottom of screen' }
+    ]
+  },
+  {
+    key: 'bottomComposer',
+    label: 'Bottom composer',
+    choices: [
+      { value: 'onClick', label: 'On click' },
+      { value: 'always', label: 'Always visible' }
     ]
   },
   {

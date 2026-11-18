@@ -145,3 +145,30 @@ export function shiftIntoView(
   const fromRight = bounds.right - gutter - span.right
   return Math.max(fromLeft, Math.min(0, fromRight)) || 0
 }
+
+/**
+ * Where the bottom-of-screen composer sits, in screen px: centred in the
+ * visible canvas, as wide as `maxWidth` allows, and clear of the canvas
+ * toolbar. When centring would make it narrower than `minWidth`, it slides
+ * left instead of shrinking.
+ */
+export function bottomComposerSpan(
+  visible: { left: number; right: number },
+  toolbarLeft: number | undefined,
+  { maxWidth = 560, minWidth = 320, gap = 8 } = {}
+): { left: number; width: number } {
+  const limitLeft = visible.left + gap
+  const limitRight = Math.min(
+    visible.right - gap,
+    (toolbarLeft ?? Infinity) - gap
+  )
+  const centre = (visible.left + visible.right) / 2
+  const half = Math.min(maxWidth / 2, centre - limitLeft, limitRight - centre)
+  if (half * 2 >= minWidth) return { left: centre - half, width: half * 2 }
+  const width = Math.max(0, Math.min(maxWidth, limitRight - limitLeft))
+  const left = Math.min(
+    Math.max(centre - width / 2, limitLeft),
+    limitRight - width
+  )
+  return { left, width }
+}
