@@ -143,6 +143,14 @@ const GROUPS = [
       { value: 'bubble', label: 'Comment bubble + dot' },
       { value: 'button', label: '✦ button + ring' }
     ]
+  },
+  {
+    key: 'pinSide',
+    label: 'Pin at the top-right corner',
+    choices: [
+      { value: 'inside', label: 'Over the node' },
+      { value: 'outside', label: 'Past the edge' }
+    ]
   }
 ] as Group<keyof Des1270Options>[]
 

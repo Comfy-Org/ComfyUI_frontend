@@ -13,11 +13,48 @@ export interface ScreenPoint {
   y: number
 }
 
-/** Places a square of `size` outside the top-right corner of `rect`, `gap` px away on both axes. */
-export function cornerBox(rect: Box, size: number, gap = 4): Box {
+/** How the canvas maps to the screen: screen = (canvas + offset) × scale + origin. */
+export interface CanvasView {
+  scale: number
+  offset: readonly [number, number]
+  origin: ScreenPoint
+}
+
+/** Converts a point in canvas coordinates to screen px. */
+export function toScreenPoint(
+  [x, y]: readonly [number, number],
+  { scale, offset, origin }: CanvasView
+): ScreenPoint {
   return {
-    left: rect.left + rect.width + gap,
-    top: rect.top - gap - size,
+    x: (x + offset[0]) * scale + origin.x,
+    y: (y + offset[1]) * scale + origin.y
+  }
+}
+
+/** A node's top-right corner, title included, from its bounds `[x, y, width, height]` in canvas coordinates. */
+export function nodeAnchor(
+  bounds: ArrayLike<number>
+): readonly [number, number] {
+  return [bounds[0] + bounds[2], bounds[1]]
+}
+
+/** Which way a pin grows from its anchor: over its node, or past its right edge. */
+export type PinSide = 'inside' | 'outside'
+
+/**
+ * Places a pin of `size` with its tail `gap` px above the anchor. Inside, the
+ * pin's right edge lines up with the node's; outside, its left edge starts
+ * `gap` px past it.
+ */
+export function pinBox(
+  anchor: ScreenPoint,
+  size: number,
+  side: PinSide,
+  gap = 4
+): Box {
+  return {
+    left: side === 'inside' ? anchor.x - size : anchor.x + gap,
+    top: anchor.y - gap - size,
     width: size,
     height: size
   }

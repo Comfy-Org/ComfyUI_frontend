@@ -11,7 +11,6 @@ import Button from '@comfyorg/design-system/button/Button'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -34,16 +33,18 @@ import {
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
-import type { Box, ScreenPoint } from './canvasAgentGeometry'
+import type { Box, CanvasView, ScreenPoint } from './canvasAgentGeometry'
 import {
   clearOf,
   clearOfSockets,
-  cornerBox,
-  groupPins
+  groupPins,
+  nodeAnchor,
+  pinBox,
+  toScreenPoint
 } from './canvasAgentGeometry'
 
 const BUTTON = 28
-const PAD = 10
+const CARD_GAP = 8
 const GROUP_BELOW_SCALE = 0.5
 const GROUP_RADIUS = 36
 
@@ -87,42 +88,26 @@ useEventListener(document, 'pointermove', (event: PointerEvent) => {
   hoveredId.value = node ? String(node.id) : null
 })
 
-function toScreen(x: number, y: number): ScreenPoint {
+function view(): CanvasView {
   const { scale, offset } = lg.ds
   return {
-    x: (x + offset[0]) * scale + canvasLeft.value,
-    y: (y + offset[1]) * scale + canvasTop.value
+    scale,
+    offset: [offset[0], offset[1]],
+    origin: { x: canvasLeft.value, y: canvasTop.value }
   }
 }
 
 function nodesFor(ids: readonly string[]): LGraphNode[] {
-  const wanted = new Set(ids)
-  return (lg.graph?.nodes ?? []).filter((node) => wanted.has(String(node.id)))
+  const nodes = lg.graph?.nodes ?? []
+  return ids.flatMap((id) => nodes.find((node) => String(node.id) === id) ?? [])
 }
 
-function screenRect(nodes: readonly LGraphNode[]): Box | undefined {
-  if (!nodes.length) return undefined
-  let [x1, y1, x2, y2] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const node of nodes) {
-    const b: Rect = [0, 0, 0, 0]
-    node.measure(b)
-    x1 = Math.min(x1, b[0])
-    y1 = Math.min(y1, b[1])
-    x2 = Math.max(x2, b[0] + b[2])
-    y2 = Math.max(y2, b[1] + b[3])
-  }
-  const a = toScreen(x1 - PAD, y1 - PAD)
-  const b = toScreen(x2 + PAD, y2 + PAD)
-  return { left: a.x, top: a.y, width: b.x - a.x, height: b.y - a.y }
-}
-
-function sockets(): ScreenPoint[] {
-  return (lg.graph?.nodes ?? [])
-    .flatMap((node) => [
-      ...(node.inputs ?? []).map((_, i) => node.getInputPos(i)),
-      ...(node.outputs ?? []).map((_, i) => node.getOutputPos(i))
-    ])
-    .map(([x, y]) => toScreen(x, y))
+function socketsOf(node: LGraphNode): ScreenPoint[] {
+  const at = view()
+  return [
+    ...(node.inputs ?? []).map((_, i) => node.getInputPos(i)),
+    ...(node.outputs ?? []).map((_, i) => node.getOutputPos(i))
+  ].map(([x, y]) => toScreenPoint([x, y], at))
 }
 
 function toolboxBox(): Box | undefined {
@@ -136,10 +121,12 @@ function toolboxBox(): Box | undefined {
 function anchorFor(
   nodes: readonly LGraphNode[]
 ): { box: Box; distance: number } | undefined {
-  const rect = screenRect(nodes)
-  if (!rect) return undefined
-  const placed = clearOfSockets(cornerBox(rect, BUTTON), sockets())
-  return { ...placed, box: clearOf(placed.box, toolboxBox()) }
+  const node = nodes[0]
+  if (!node) return undefined
+  const corner = toScreenPoint(nodeAnchor(node.boundingRect), view())
+  const box = pinBox(corner, BUTTON, options.value.pinSide)
+  if (lg.low_quality) return { box, distance: Infinity }
+  return clearOfSockets(box, socketsOf(node), { maxSteps: 3 })
 }
 
 const dragging = computed(
@@ -168,7 +155,8 @@ const button = computed(() => {
   if (composerFor.value || dragging.value || !triggerNodes.value.length)
     return undefined
   if (chatForNodes(scope.value, triggerIds.value)) return undefined
-  return anchorFor(triggerNodes.value)
+  const placed = anchorFor(triggerNodes.value)
+  return placed && { ...placed, box: clearOf(placed.box, toolboxBox()) }
 })
 
 function openComposer(): void {
@@ -307,6 +295,8 @@ const at = (box: Box) => ({
         :status="group.status"
         :count="group.ids.length"
         :pin-style="options.pinStyle"
+        :side="options.pinSide"
+        :data-chat-ids="group.ids.join()"
         :label="pinLabel(group.ids)"
         @open="onPin(group.ids)"
       />
@@ -325,7 +315,7 @@ const at = (box: Box) => ({
       v-if="card"
       ref="cardEl"
       class="absolute top-0 left-0"
-      :style="at({ ...card.box, left: card.box.left + 36 })"
+      :style="at({ ...card.box, left: card.box.left + BUTTON + CARD_GAP })"
     >
       <CanvasAgentCard
         :chat="card.chat"

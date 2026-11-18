@@ -8,11 +8,12 @@ import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 export interface Des1270Options {
   reveal: 'selection' | 'hover'
   pinStyle: 'bubble' | 'button'
+  pinSide: 'inside' | 'outside'
 }
 
 export const options = useLocalStorage<Des1270Options>(
   'proto.des1270.options.v1',
-  { reveal: 'selection', pinStyle: 'bubble' },
+  { reveal: 'selection', pinStyle: 'bubble', pinSide: 'inside' },
   { mergeDefaults: true }
 )
 
