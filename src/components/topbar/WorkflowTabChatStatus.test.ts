@@ -1,10 +1,17 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import {
+  ask,
+  finish,
+  resetChats
+} from '@/workbench/extensions/agent/proto/des1270'
 
 import WorkflowTabChatStatus from './WorkflowTabChatStatus.vue'
 
@@ -115,6 +122,54 @@ describe('WorkflowTabChatStatus', () => {
 
   it('shows the status of its own tab only', () => {
     useWorkflowTabActivityStore().setChatPaths(['/workflows/other.json'])
+    renderStatus()
+
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+})
+
+describe('WorkflowTabChatStatus canvas chats (DES-1270)', () => {
+  function asTab(active: boolean) {
+    const store = useWorkflowStore()
+    vi.spyOn(store, 'getWorkflowByPath').mockReturnValue(
+      fromPartial({ path, activeState: { id: 'doc-t' } })
+    )
+    vi.spyOn(store, 'isActive').mockReturnValue(active)
+  }
+
+  it("shows a background tab's working canvas chat as a spinner", () => {
+    resetChats()
+    asTab(false)
+    ask('doc:doc-t', ['1'], ['KSampler'], 'Q')
+    renderStatus()
+
+    expect(screen.getByRole('img', { name: labels.working })).toBeVisible()
+  })
+
+  it("shows a background tab's finished canvas chat as a green dot", () => {
+    resetChats()
+    asTab(false)
+    finish(ask('doc:doc-t', ['1'], ['KSampler'], 'Q').id)
+    renderStatus()
+
+    expect(screen.getByRole('img', { name: labels.unseen })).toHaveClass(
+      'bg-success'
+    )
+  })
+
+  it('leaves the active tab to its pins', () => {
+    resetChats()
+    asTab(true)
+    ask('doc:doc-t', ['1'], ['KSampler'], 'Q')
+    renderStatus()
+
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
+  it("ignores another tab's canvas chats", () => {
+    resetChats()
+    asTab(false)
+    ask('doc:other', ['1'], ['KSampler'], 'Q')
     renderStatus()
 
     expect(screen.queryByRole('img')).toBeNull()

@@ -3,14 +3,31 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
+import {
+  canvasTabStatus,
+  moreUrgentTabStatus,
+  scopeOf
+} from '@/workbench/extensions/agent/proto/des1270'
 
 const { workflowPath } = defineProps<{ workflowPath: string }>()
 
 const { t } = useI18n()
 const tabActivity = useWorkflowTabActivityStore()
-const status = computed(() => tabActivity.chatStatusFor(workflowPath))
+const workflowStore = useWorkflowStore()
+const canvasStatus = computed(() => {
+  const workflow = workflowStore.getWorkflowByPath(workflowPath)
+  if (!workflow || workflowStore.isActive(workflow)) return undefined
+  return canvasTabStatus(scopeOf(workflow))
+})
+const status = computed(() =>
+  moreUrgentTabStatus(
+    canvasStatus.value,
+    tabActivity.chatStatusFor(workflowPath)
+  )
+)
 
 const LABEL_KEYS: Record<TabChatStatus, string> = {
   waiting: 'g.agentNeedsApproval',

@@ -48,12 +48,14 @@ import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
 import WorkflowSelectorChip from './composer/WorkflowSelectorChip.vue'
 import AgentPaywallCard from './message/AgentPaywallCard.vue'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
-  chats as canvasChats,
+  chatsIn,
   focusRequest,
   markSeen,
-  panelChat,
-  panelChatId
+  panelChat as anyPanelChat,
+  panelChatId,
+  scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
@@ -218,6 +220,15 @@ watch(
     if (!historyVisible && exhausted) emit('standingPaywallShown')
   },
   { immediate: true }
+)
+
+const workflowStore = useWorkflowStore()
+const canvasScope = computed(() => scopeOf(workflowStore.activeWorkflow))
+const canvasChats = computed(() => chatsIn(canvasScope.value))
+const panelChat = computed(() =>
+  anyPanelChat.value?.scope === canvasScope.value
+    ? anyPanelChat.value
+    : undefined
 )
 
 function onNewChat(

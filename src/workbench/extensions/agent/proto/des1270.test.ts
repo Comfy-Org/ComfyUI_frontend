@@ -1,18 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 
 import {
   WORK_MS,
   ask,
+  canvasTabStatus,
   chatForNodes,
   chats,
+  chatsIn,
   finish,
   forceFailed,
   forceWaiting,
   markSeen,
   openCardId,
   reply,
-  resetChats
+  resetChats,
+  scopeOf
 } from './des1270'
+
+const TAB_A = 'doc:aaaa'
+const TAB_B = 'doc:bbbb'
+
+function tab(path: string, id?: string) {
+  return {
+    path,
+    activeState: id ? ({ id } as ComfyWorkflow['activeState']) : null
+  }
+}
 
 describe('DES-1270 fake canvas agent', () => {
   beforeEach(() => {
@@ -21,11 +37,7 @@ describe('DES-1270 fake canvas agent', () => {
   })
 
   it('works for 3 s, then finishes with an answer not seen yet', () => {
-    const chat = ask(
-      ['1', '2'],
-      ['CLIP Text Encode', 'CLIP Text Encode'],
-      'Why blurry?'
-    )
+    const chat = ask(TAB_A, ['1', '2'], ['CLIP', 'CLIP'], 'Why blurry?')
     expect(chat.status).toBe('working')
     expect(chat.title).toBe('Blurry faces')
 
@@ -35,26 +47,25 @@ describe('DES-1270 fake canvas agent', () => {
     expect(chats.value[0].messages.at(-1)?.role).toBe('assistant')
   })
 
-  it('continues the chat for the same nodes instead of starting a new one', () => {
-    ask(['1', '2'], ['A', 'B'], 'First')
-    ask(['2', '1'], ['B', 'A'], 'Second')
+  it('continues the chat for the same nodes in the same tab', () => {
+    ask(TAB_A, ['1', '2'], ['A', 'B'], 'First')
+    ask(TAB_A, ['2', '1'], ['B', 'A'], 'Second')
 
     expect(chats.value).toHaveLength(1)
-    expect(chatForNodes(['1', '2'])?.messages.map((m) => m.text)).toEqual([
-      'First',
-      'Second'
-    ])
+    expect(
+      chatForNodes(TAB_A, ['1', '2'])?.messages.map((m) => m.text)
+    ).toEqual(['First', 'Second'])
   })
 
   it('starts a separate chat for a different selection', () => {
-    ask(['1'], ['A'], 'First')
-    ask(['1', '2'], ['A', 'B'], 'Second')
+    ask(TAB_A, ['1'], ['A'], 'First')
+    ask(TAB_A, ['1', '2'], ['A', 'B'], 'Second')
 
-    expect(chats.value).toHaveLength(2)
+    expect(chatsIn(TAB_A)).toHaveLength(2)
   })
 
   it('opening the card counts as seen, so green clears', () => {
-    const { id } = ask(['1'], ['A'], 'Q')
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
     finish(id)
     expect(chats.value[0].status).toBe('done')
 
@@ -64,7 +75,7 @@ describe('DES-1270 fake canvas agent', () => {
   })
 
   it('finishes as seen when its card is already open', () => {
-    const { id } = ask(['1'], ['A'], 'Q')
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
     openCardId.value = id
     vi.advanceTimersByTime(WORK_MS)
 
@@ -72,7 +83,7 @@ describe('DES-1270 fake canvas agent', () => {
   })
 
   it('can be forced to wait for an answer or to fail', () => {
-    const { id } = ask(['1'], ['A'], 'Q')
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
     forceWaiting(id)
     expect(chats.value[0].status).toBe('waiting')
     expect(chats.value[0].messages.at(-1)?.choices?.length).toBeGreaterThan(0)
@@ -85,7 +96,7 @@ describe('DES-1270 fake canvas agent', () => {
   })
 
   it('a reply sends the chat back to work', () => {
-    const { id } = ask(['1'], ['A'], 'Q')
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
     forceWaiting(id)
 
     reply(id, 'Raise CFG to 7')
@@ -95,5 +106,117 @@ describe('DES-1270 fake canvas agent', () => {
       role: 'user',
       text: 'Raise CFG to 7'
     })
+  })
+})
+
+describe('DES-1270 canvas chats belong to their workflow tab', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetChats()
+  })
+
+  it('two tabs with the same node ids do not share pins', () => {
+    ask(TAB_A, ['5', '6'], ['CLIP', 'CLIP'], 'In tab A')
+    ask(TAB_B, ['5', '6'], ['CLIP', 'CLIP'], 'In tab B')
+
+    expect(chats.value).toHaveLength(2)
+    expect(chatsIn(TAB_A).map((c) => c.messages[0].text)).toEqual(['In tab A'])
+    expect(chatsIn(TAB_B).map((c) => c.messages[0].text)).toEqual(['In tab B'])
+    expect(chatForNodes(TAB_B, ['5', '6'])?.messages).toHaveLength(1)
+  })
+
+  it('a chat in a background tab keeps working and finishes there', () => {
+    ask(TAB_B, ['5'], ['KSampler'], 'Q')
+    ask(TAB_A, ['5'], ['KSampler'], 'Q')
+
+    vi.advanceTimersByTime(WORK_MS)
+
+    expect(chatsIn(TAB_B)[0].status).toBe('done')
+    expect(chatsIn(TAB_A)[0].status).toBe('done')
+  })
+
+  it('the tune acts on the latest chat of the tab it is given', () => {
+    const a = ask(TAB_A, ['1'], ['A'], 'Q')
+    ask(TAB_B, ['1'], ['A'], 'Q')
+
+    forceWaiting(TAB_A)
+
+    expect(chatsIn(TAB_A)[0].status).toBe('waiting')
+    expect(chatsIn(TAB_B)[0].status).toBe('working')
+    expect(a.id).toBe(chatsIn(TAB_A)[0].id)
+  })
+
+  it.for([
+    { pins: ['working'], mark: 'in-progress' },
+    { pins: ['done', 'working'], mark: 'in-progress' },
+    { pins: ['done'], mark: 'unseen' },
+    { pins: ['waiting', 'working'], mark: 'waiting' },
+    { pins: ['seen'], mark: 'seen' }
+  ] as const)(
+    'drives the background tab mark: $pins shows $mark',
+    ({ pins, mark }) => {
+      pins.forEach((status, i) => {
+        const { id } = ask(TAB_B, [String(i)], ['N'], 'Q')
+        if (status === 'done') finish(id)
+        if (status === 'seen') {
+          finish(id)
+          markSeen(id)
+        }
+        if (status === 'waiting') forceWaiting(id)
+      })
+
+      expect(canvasTabStatus(TAB_B)).toBe(mark)
+      expect(canvasTabStatus(TAB_A)).toBeUndefined()
+    }
+  )
+
+  it('clearing one tab leaves the other tab alone', () => {
+    ask(TAB_A, ['1'], ['A'], 'Q')
+    ask(TAB_B, ['1'], ['A'], 'Q')
+
+    resetChats(TAB_A)
+
+    expect(chatsIn(TAB_A)).toHaveLength(0)
+    expect(chatsIn(TAB_B)).toHaveLength(1)
+  })
+
+  it('keeps chats in local storage so they survive a reload', async () => {
+    ask(TAB_A, ['1'], ['A'], 'Kept')
+    await nextTick()
+
+    const stored = JSON.parse(
+      localStorage.getItem('proto.des1270.chats.v1') ?? '[]'
+    )
+    expect(stored[0]).toMatchObject({ scope: TAB_A, nodeIds: ['1'] })
+  })
+})
+
+describe('DES-1270 tab scope', () => {
+  it('uses the workflow document id, so rename and save keep the scope', () => {
+    const unsaved = tab('workflows/Unsaved Workflow.json', 'doc-1')
+    const saved = tab('workflows/portrait.json', 'doc-1')
+
+    expect(scopeOf(unsaved)).toBe('doc:doc-1')
+    expect(scopeOf(saved)).toBe(scopeOf(unsaved))
+  })
+
+  it('gives each new tab its own scope', () => {
+    expect(scopeOf(tab('workflows/Unsaved Workflow.json', 'doc-1'))).not.toBe(
+      scopeOf(tab('workflows/Unsaved Workflow (2).json', 'doc-2'))
+    )
+  })
+
+  it('reads the id from a tab that is not loaded yet', () => {
+    expect(
+      scopeOf({
+        path: 'workflows/a.json',
+        originalContent: JSON.stringify({ id: 'doc-9' })
+      })
+    ).toBe('doc:doc-9')
+  })
+
+  it('falls back to the path when a tab has no document id', () => {
+    expect(scopeOf(tab('workflows/a.json'))).toBe('path:workflows/a.json')
+    expect(scopeOf(null)).toBeNull()
   })
 })

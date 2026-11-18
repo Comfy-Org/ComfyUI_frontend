@@ -1,6 +1,9 @@
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
+
 /** DES-1270 prototype options, switched from the tune panel. */
 export interface Des1270Options {
   reveal: 'selection' | 'hover'
@@ -25,6 +28,7 @@ export interface CanvasChatMessage {
 
 export interface CanvasChat {
   id: string
+  scope: string
   title: string
   nodeIds: string[]
   nodeTitles: string[]
@@ -36,7 +40,8 @@ export interface CanvasChat {
 
 export const WORK_MS = 3000
 
-export const chats = ref<CanvasChat[]>([])
+/** Every canvas chat, across workflow tabs; each one belongs to its tab's scope. */
+export const chats = useLocalStorage<CanvasChat[]>('proto.des1270.chats.v1', [])
 
 /** The chat whose card is open next to its pin. */
 export const openCardId = ref<string | null>(null)
@@ -50,6 +55,45 @@ export const focusRequest = ref<string[] | null>(null)
 export const panelChat = computed(() =>
   chats.value.find((chat) => chat.id === panelChatId.value)
 )
+
+type ScopedWorkflow = Pick<ComfyWorkflow, 'path'> &
+  Partial<Pick<ComfyWorkflow, 'activeState' | 'originalContent'>>
+
+function documentIdOf(workflow: ScopedWorkflow): string | undefined {
+  const activeId = workflow.activeState?.id
+  if (activeId) return activeId
+  if (typeof workflow.originalContent !== 'string') return undefined
+  try {
+    const parsed: unknown = JSON.parse(workflow.originalContent)
+    return typeof parsed === 'object' &&
+      parsed !== null &&
+      'id' in parsed &&
+      typeof parsed.id === 'string' &&
+      parsed.id
+      ? parsed.id
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The scope a workflow tab's canvas chats belong to: the workflow's document
+ * id, the same proof the tab binding uses, so it survives rename, save and
+ * reload. A tab with no document id yet falls back to its path.
+ */
+export function scopeOf(
+  workflow: ScopedWorkflow | null | undefined
+): string | null {
+  if (!workflow) return null
+  const id = documentIdOf(workflow)
+  return id ? `doc:${id}` : `path:${workflow.path}`
+}
+
+/** The canvas chats that belong to one workflow tab. */
+export function chatsIn(scope: string | null): CanvasChat[] {
+  return scope ? chats.value.filter((chat) => chat.scope === scope) : []
+}
 
 const ANSWER =
   'Your negative prompt has no blur terms, and CFG is 4. Add "blurry, soft focus" to the negative prompt and raise CFG to 7.'
@@ -72,8 +116,9 @@ function find(id: string): CanvasChat | undefined {
   return chats.value.find((chat) => chat.id === id)
 }
 
-function latest(): CanvasChat | undefined {
-  return [...chats.value].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+function latest(scope?: string | null): CanvasChat | undefined {
+  const pool = scope === undefined ? chats.value : chatsIn(scope)
+  return [...pool].sort((a, b) => b.updatedAt - a.updatedAt)[0]
 }
 
 function stopTimer(id: string): void {
@@ -91,32 +136,38 @@ function startWork(chat: CanvasChat): void {
   )
 }
 
-/** The canvas chat for exactly this set of nodes, if there is one. */
+/** The canvas chat for exactly this set of nodes in this tab, if there is one. */
 export function chatForNodes(
+  scope: string | null,
   nodeIds: readonly string[]
 ): CanvasChat | undefined {
   const key = setKey(nodeIds)
-  return chats.value.find((chat) => setKey(chat.nodeIds) === key)
+  return chatsIn(scope).find((chat) => setKey(chat.nodeIds) === key)
 }
 
 /** Sends a message about these nodes: continues their chat or starts one. */
 export function ask(
+  scope: string,
   nodeIds: string[],
   nodeTitles: string[],
   text: string
 ): CanvasChat {
-  const existing = chatForNodes(nodeIds)
-  const chat: CanvasChat = existing ?? {
-    id: `canvas-${Date.now()}-${chats.value.length}`,
-    title: titleFor(text),
-    nodeIds,
-    nodeTitles,
-    status: 'working',
-    messages: [],
-    updatedAt: Date.now()
-  }
-  if (!existing) chats.value = [...chats.value, chat]
-  const live = find(chat.id)!
+  const existing = chatForNodes(scope, nodeIds)
+  if (!existing)
+    chats.value = [
+      ...chats.value,
+      {
+        id: `canvas-${Date.now()}-${chats.value.length}`,
+        scope,
+        title: titleFor(text),
+        nodeIds,
+        nodeTitles,
+        status: 'working',
+        messages: [],
+        updatedAt: Date.now()
+      }
+    ]
+  const live = existing ?? chats.value[chats.value.length - 1]
   live.messages.push({ role: 'user', text })
   startWork(live)
   return live
@@ -130,9 +181,13 @@ export function reply(id: string, text: string): void {
   startWork(chat)
 }
 
+function pick(idOrScope?: string | null): CanvasChat | undefined {
+  return (idOrScope && find(idOrScope)) || latest(idOrScope)
+}
+
 /** Ends the agent's turn with an answer the user hasn't seen. */
-export function finish(id?: string): void {
-  const chat = id ? find(id) : latest()
+export function finish(idOrScope?: string | null): void {
+  const chat = pick(idOrScope)
   if (!chat) return
   stopTimer(chat.id)
   chat.status = openCardId.value === chat.id ? 'seen' : 'done'
@@ -141,8 +196,8 @@ export function finish(id?: string): void {
 }
 
 /** Ends the agent's turn with a question for the user. */
-export function forceWaiting(id?: string): void {
-  const chat = id ? find(id) : latest()
+export function forceWaiting(idOrScope?: string | null): void {
+  const chat = pick(idOrScope)
   if (!chat) return
   stopTimer(chat.id)
   chat.status = 'waiting'
@@ -151,8 +206,8 @@ export function forceWaiting(id?: string): void {
 }
 
 /** Ends the agent's turn with an error. */
-export function forceFailed(id?: string): void {
-  const chat = id ? find(id) : latest()
+export function forceFailed(idOrScope?: string | null): void {
+  const chat = pick(idOrScope)
   if (!chat) return
   stopTimer(chat.id)
   chat.status = 'failed'
@@ -168,12 +223,13 @@ export function markSeen(id: string): void {
 
 /** Builds a chat in a given state, for the tune scenarios. */
 export function seedChat(
+  scope: string,
   nodeIds: string[],
   nodeTitles: string[],
   text: string,
   status: PinStatus
 ): CanvasChat {
-  const chat = ask(nodeIds, nodeTitles, text)
+  const chat = ask(scope, nodeIds, nodeTitles, text)
   if (status === 'working') return chat
   if (status === 'waiting') forceWaiting(chat.id)
   else if (status === 'failed') forceFailed(chat.id)
@@ -182,10 +238,45 @@ export function seedChat(
   return chat
 }
 
-export function resetChats(): void {
-  for (const id of timers.keys()) stopTimer(id)
-  chats.value = []
+const TAB_STATUS: Partial<Record<PinStatus, TabChatStatus>> = {
+  waiting: 'waiting',
+  working: 'in-progress',
+  done: 'unseen',
+  seen: 'seen'
+}
+const TAB_ORDER: TabChatStatus[] = ['waiting', 'in-progress', 'unseen', 'seen']
+
+/** The more urgent of two tab chat marks. */
+export function moreUrgentTabStatus(
+  a: TabChatStatus | undefined,
+  b: TabChatStatus | undefined
+): TabChatStatus | undefined {
+  return TAB_ORDER.find((status) => status === a || status === b)
+}
+
+/** The tab mark a tab's canvas chats call for. Failed has no tab chat mark. */
+export function canvasTabStatus(
+  scope: string | null
+): TabChatStatus | undefined {
+  return chatsIn(scope)
+    .map((chat) => TAB_STATUS[chat.status])
+    .reduce<TabChatStatus | undefined>(
+      (most, status) => moreUrgentTabStatus(most, status),
+      undefined
+    )
+}
+
+/** Drops this tab's canvas chats, or every tab's without a scope. */
+export function resetChats(scope?: string | null): void {
+  const dropped = scope === undefined ? chats.value : chatsIn(scope ?? null)
+  for (const chat of dropped) stopTimer(chat.id)
+  chats.value =
+    scope === undefined
+      ? []
+      : chats.value.filter((chat) => chat.scope !== scope)
   openCardId.value = null
   panelChatId.value = null
   focusRequest.value = null
 }
+
+for (const chat of chats.value) if (chat.status === 'working') startWork(chat)

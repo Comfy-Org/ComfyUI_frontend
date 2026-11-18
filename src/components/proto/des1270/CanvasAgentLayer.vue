@@ -12,6 +12,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
@@ -20,13 +21,14 @@ import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 import {
   ask,
   chatForNodes,
-  chats,
+  chatsIn,
   focusRequest,
   markSeen,
   openCardId,
   options,
   panelChatId,
-  reply
+  reply,
+  scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
 
 import CanvasAgentCard from './CanvasAgentCard.vue'
@@ -49,12 +51,16 @@ const { t } = useI18n()
 const canvasStore = useCanvasStore()
 const lg = canvasStore.getCanvas()
 const panel = useAgentPanelStore()
+const workflowStore = useWorkflowStore()
+const scope = computed(() => scopeOf(workflowStore.activeWorkflow))
+const scopedChats = computed(() => chatsIn(scope.value))
 const { left: canvasLeft, top: canvasTop } = useElementBounding(lg.canvas)
 
 const tick = ref(0)
 const stopFrames = onCanvasFrame(lg, 'present', () => {
   tick.value++
-  for (const chat of chats.value) {
+  if (workflowStore.isBusy) return
+  for (const chat of scopedChats.value) {
     const removed = nodesFor(chat.nodeIds).length === 0
     if (chat.nodeRemoved !== removed) chat.nodeRemoved = removed
   }
@@ -161,7 +167,7 @@ const composerAnchor = computed(() => {
 const button = computed(() => {
   if (composerFor.value || dragging.value || !triggerNodes.value.length)
     return undefined
-  if (chatForNodes(triggerIds.value)) return undefined
+  if (chatForNodes(scope.value, triggerIds.value)) return undefined
   return anchorFor(triggerNodes.value)
 })
 
@@ -175,8 +181,8 @@ function openComposer(): void {
 
 function onSend(text: string): void {
   const target = composerFor.value
-  if (!target) return
-  const chat = ask(target.ids, target.titles, text)
+  if (!target || !scope.value) return
+  const chat = ask(scope.value, target.ids, target.titles, text)
   composerFor.value = null
   if (panel.isVisible) {
     panel.view = { screen: 'chat' }
@@ -186,7 +192,7 @@ function onSend(text: string): void {
 
 const pins = computed(() => {
   void tick.value
-  return chats.value.flatMap((chat) => {
+  return scopedChats.value.flatMap((chat) => {
     const anchor = anchorFor(nodesFor(chat.nodeIds))
     return anchor ? [{ chat, box: anchor.box }] : []
   })
@@ -206,7 +212,12 @@ const groups = computed(() => {
 })
 
 const chatById = (id: string): CanvasChat | undefined =>
-  chats.value.find((chat) => chat.id === id)
+  scopedChats.value.find((chat) => chat.id === id)
+
+watch(scope, () => {
+  composerFor.value = null
+  openCardId.value = null
+})
 
 function pinLabel(ids: string[]): string {
   if (ids.length > 1) return t('agent.canvas.pinGroup', { count: ids.length })

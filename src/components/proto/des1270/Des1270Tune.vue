@@ -7,6 +7,7 @@ import Button from '@comfyorg/design-system/button/Button'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type {
@@ -14,12 +15,13 @@ import type {
   PinStatus
 } from '@/workbench/extensions/agent/proto/des1270'
 import {
-  chats,
+  chatsIn,
   finish,
   forceFailed,
   forceWaiting,
   options,
   resetChats,
+  scopeOf,
   seedChat
 } from '@/workbench/extensions/agent/proto/des1270'
 
@@ -42,6 +44,8 @@ const COPY = {
 const canvasStore = useCanvasStore()
 const panel = useAgentPanelStore()
 const settings = useSettingStore()
+const workflowStore = useWorkflowStore()
+const scope = computed(() => scopeOf(workflowStore.activeWorkflow))
 
 function canvas() {
   return canvasStore.getCanvas()
@@ -65,21 +69,24 @@ function show(nodes: LGraphNode[], scale = 1): void {
 }
 
 function seed(status: PinStatus): void {
-  resetChats()
   const nodes = prompts()
-  seedChat(ids(nodes), titles(nodes), QUESTION, status)
+  if (!scope.value || !nodes.length) return
+  resetChats(scope.value)
+  seedChat(scope.value, ids(nodes), titles(nodes), QUESTION, status)
   canvas().deselectAll()
   show(nodes)
 }
 
 function zoomedOut(): void {
-  resetChats()
+  const here = scope.value
+  if (!here) return
+  resetChats(here)
   const nodes = canvas().graph?.nodes ?? []
   const states: PinStatus[] = ['done', 'waiting', 'working', 'failed', 'seen']
   nodes
     .slice(0, states.length)
     .forEach((node, i) =>
-      seedChat([String(node.id)], titles([node]), QUESTION, states[i])
+      seedChat(here, [String(node.id)], titles([node]), QUESTION, states[i])
     )
   canvas().deselectAll()
   show(nodes, 0.3)
@@ -89,7 +96,7 @@ const SCENARIOS: { label: string; run: () => void }[] = [
   {
     label: 'Select two prompts',
     run: () => {
-      resetChats()
+      resetChats(scope.value)
       const nodes = prompts()
       canvas().selectNodes(nodes)
       show(nodes)
@@ -103,14 +110,14 @@ const SCENARIOS: { label: string; run: () => void }[] = [
 ]
 
 const AGENT: { label: string; run: () => void }[] = [
-  { label: 'Finish now', run: () => finish() },
-  { label: 'Ask a question', run: () => forceWaiting() },
-  { label: 'Fail', run: () => forceFailed() }
+  { label: 'Finish now', run: () => finish(scope.value) },
+  { label: 'Ask a question', run: () => forceWaiting(scope.value) },
+  { label: 'Fail', run: () => forceFailed(scope.value) }
 ]
-const hasChat = computed(() => chats.value.length > 0)
+const hasChat = computed(() => chatsIn(scope.value).length > 0)
 
 function reset(): void {
-  resetChats()
+  resetChats(scope.value)
   canvas().deselectAll()
   show([], 1)
 }
