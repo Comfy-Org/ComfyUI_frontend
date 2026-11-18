@@ -134,4 +134,38 @@ describe('ChatHistorySelectButton canvas chats', () => {
     expect(screen.queryByTestId('chat-history-node')).toBeNull()
     expect(screen.getByRole('button', { name: 'Blurry faces' })).toBeVisible()
   })
+
+  it('names every node of a multi-node chat and uses the node icon', () => {
+    render(ChatHistorySelectButton, {
+      props: {
+        title: 'Blurry faces',
+        subtitle: 'KSampler +1',
+        nodeList: 'KSampler, Load VAE (removed)'
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Blurry faces, KSampler, Load VAE (removed)'
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('chat-history-node')).toHaveTextContent(
+      'KSampler +1'
+    )
+    expect(screen.getByTestId('chat-history-node-icon')).toHaveClass(
+      'icon-[comfy--node]'
+    )
+  })
+
+  it('uses the workflow icon for a chat about the whole workflow', () => {
+    render(ChatHistorySelectButton, {
+      props: { title: 'Ideas', subtitle: 'Workflow', onWorkflow: true },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.getByTestId('chat-history-node-icon')).toHaveClass(
+      'icon-[lucide--workflow]'
+    )
+  })
 })

@@ -60,7 +60,10 @@ import {
   showsPinsControl
 } from '@/workbench/extensions/agent/proto/des1270'
 import CanvasAgentHistoryMenu from '@/components/proto/des1270/CanvasAgentHistoryMenu.vue'
-import { historyRows } from '@/components/proto/des1270/chatHistoryMenu'
+import {
+  canvasChatMeta,
+  historyRows
+} from '@/components/proto/des1270/chatHistoryMenu'
 import CanvasAgentPinsToggle from '@/components/proto/des1270/CanvasAgentPinsToggle.vue'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
@@ -439,15 +442,10 @@ const shownHistoryGroups = computed<HistoryGroups>(() => ({
 function canvasRowMeta(id: string) {
   const chat = canvasChats.value.find((c) => c.id === id)
   if (!chat) return undefined
-  const extra =
-    chat.nodeTitles.length > 1 ? ` +${chat.nodeTitles.length - 1}` : ''
-  const removed = chat.nodeRemoved ? ' (node removed)' : ''
-  return {
-    subtitle: chat.nodeTitles.length
-      ? `${chat.nodeTitles[0]}${extra}${removed}`
-      : t('agent.canvas.targetWorkflow'),
-    status: chat.status
-  }
+  return canvasChatMeta(chat, {
+    workflow: t('agent.canvas.targetWorkflow'),
+    removed: (name) => t('agent.canvas.nodeRemovedName', { name })
+  })
 }
 
 const sessionTitle = computed(

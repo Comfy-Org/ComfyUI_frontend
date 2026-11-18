@@ -19,6 +19,7 @@ import Switch from '@comfyorg/design-system/switch/Switch'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import ChatNodeLine from '@/workbench/extensions/agent/components/agent/ChatNodeLine.vue'
 import ChatStatusMark from '@/workbench/extensions/agent/components/agent/ChatStatusMark.vue'
 
 import type { HistoryMenuRow } from './chatHistoryMenu'
@@ -114,13 +115,12 @@ function onSelect(id: AcceptableValue): void {
               <span class="truncate">{{
                 row.title.trim() || t('agent.untitledChat')
               }}</span>
-              <span
+              <ChatNodeLine
                 v-if="row.subtitle"
-                class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
-              >
-                <i aria-hidden="true" class="icon-[lucide--workflow] size-3" />
-                <span class="truncate">{{ row.subtitle }}</span>
-              </span>
+                :label="row.subtitle"
+                :on-workflow="row.onWorkflow"
+                :node-list="row.nodeList"
+              />
               <span class="text-xs text-muted-foreground">{{
                 relativeTime(row.updatedAt, now, locale)
               }}</span>

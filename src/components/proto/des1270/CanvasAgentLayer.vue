@@ -72,9 +72,12 @@ const stopFrames = onCanvasFrame(lg, 'present', () => {
   tick.value++
   if (workflowStore.isBusy) return
   for (const chat of scopedChats.value) {
+    const present = new Set(nodesFor(chat.nodeIds).map((n) => String(n.id)))
+    const gone = chat.nodeIds.filter((id) => !present.has(id))
     const removed =
-      chat.nodeIds.length > 0 && nodesFor(chat.nodeIds).length === 0
+      chat.nodeIds.length > 0 && gone.length === chat.nodeIds.length
     if (chat.nodeRemoved !== removed) chat.nodeRemoved = removed
+    if (gone.join() !== (chat.removedIds ?? []).join()) chat.removedIds = gone
   }
 })
 onUnmounted(stopFrames)

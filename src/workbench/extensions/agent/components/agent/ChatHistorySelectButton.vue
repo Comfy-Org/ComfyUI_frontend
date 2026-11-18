@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import type { PinStatus } from '@/workbench/extensions/agent/proto/des1270'
 
+import ChatNodeLine from './ChatNodeLine.vue'
 import ChatStatusMark from './ChatStatusMark.vue'
 
 const {
@@ -12,12 +13,16 @@ const {
   loading = false,
   failed = false,
   subtitle,
+  onWorkflow = false,
+  nodeList = '',
   status
 } = defineProps<{
   title: string
   loading?: boolean
   failed?: boolean
   subtitle?: string
+  onWorkflow?: boolean
+  nodeList?: string
   status?: PinStatus
 }>()
 const emit = defineEmits<{ select: [] }>()
@@ -26,7 +31,7 @@ const displayTitle = computed(() => title.trim() || t('agent.untitledChat'))
 const accessibleName = computed(() =>
   [
     displayTitle.value,
-    subtitle,
+    nodeList || subtitle,
     status ? t(`agent.canvas.status.${status}`) : undefined
   ]
     .filter(Boolean)
@@ -56,14 +61,12 @@ const errorId = useId()
       <i v-else aria-hidden="true" class="icon-[lucide--circle-check]" />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate">{{ displayTitle }}</span>
-        <span
+        <ChatNodeLine
           v-if="subtitle"
-          data-testid="chat-history-node"
-          class="flex min-w-0 items-center gap-1 truncate text-muted-foreground"
-        >
-          <i aria-hidden="true" class="icon-[lucide--workflow] size-3" />
-          <span class="truncate">{{ subtitle }}</span>
-        </span>
+          :label="subtitle"
+          :on-workflow
+          :node-list
+        />
       </span>
       <ChatStatusMark :status />
     </Button>

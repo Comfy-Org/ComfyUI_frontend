@@ -1,18 +1,56 @@
-import type { PinStatus } from '@/workbench/extensions/agent/proto/des1270'
+import type {
+  CanvasChat,
+  PinStatus
+} from '@/workbench/extensions/agent/proto/des1270'
 import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 
+/** A canvas chat's node line in the history: what it shows, its icon, and the names for hover and search. */
+export interface ChatRowMeta {
+  subtitle: string
+  status: PinStatus
+  onWorkflow: boolean
+  nodeList: string
+  nodeTitles: string[]
+}
+
 /** One row of the chat history menu. */
-export interface HistoryMenuRow {
+export interface HistoryMenuRow extends Partial<ChatRowMeta> {
   id: string
   title: string
   updatedAt: number
-  subtitle?: string
-  status?: PinStatus
 }
 
-type RowMeta = (
-  id: string
-) => { subtitle: string; status: PinStatus } | undefined
+type RowMeta = (id: string) => ChatRowMeta | undefined
+
+/** The node line for a canvas chat: "KSampler +2", with every name listed for hover, removed ones marked. */
+export function canvasChatMeta(
+  chat: Pick<CanvasChat, 'nodeIds' | 'nodeTitles' | 'removedIds' | 'status'>,
+  labels: { workflow: string; removed: (name: string) => string }
+): ChatRowMeta {
+  const removed = new Set(chat.removedIds)
+  const names = chat.nodeTitles.map((name, i) =>
+    removed.has(chat.nodeIds[i]) ? labels.removed(name) : name
+  )
+  const base = {
+    status: chat.status,
+    nodeTitles: chat.nodeTitles
+  }
+  if (!names.length)
+    return {
+      ...base,
+      subtitle: labels.workflow,
+      onWorkflow: true,
+      nodeList: ''
+    }
+  if (names.length === 1)
+    return { ...base, subtitle: names[0], onWorkflow: false, nodeList: '' }
+  return {
+    ...base,
+    subtitle: `${chat.nodeTitles[0]} +${names.length - 1}`,
+    onWorkflow: false,
+    nodeList: names.join(', ')
+  }
+}
 
 /** The history groups as one list, newest first, with canvas chats' node line and status. */
 export function historyRows(
@@ -34,7 +72,7 @@ export function historyRows(
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-/** Rows whose title or node line contains every word of `query`, ignoring case. */
+/** Rows whose title or node names contain every word of `query`, ignoring case. */
 export function filterRows(
   rows: readonly HistoryMenuRow[],
   query: string
@@ -42,7 +80,9 @@ export function filterRows(
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return [...rows]
   return rows.filter((row) => {
-    const text = `${row.title} ${row.subtitle ?? ''}`.toLowerCase()
+    const text = [row.title, row.subtitle, ...(row.nodeTitles ?? [])]
+      .join(' ')
+      .toLowerCase()
     return words.every((word) => text.includes(word))
   })
 }

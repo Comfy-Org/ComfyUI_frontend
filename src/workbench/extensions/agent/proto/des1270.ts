@@ -51,6 +51,7 @@ export interface CanvasChat {
   messages: CanvasChatMessage[]
   updatedAt: number
   nodeRemoved?: boolean
+  removedIds?: string[]
 }
 
 export const WORK_MS = 3000
