@@ -33,6 +33,7 @@ import {
 import CanvasAgentCard from './CanvasAgentCard.vue'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
+import { animateToNodes } from './canvasAgentFocus'
 import { useWheelToCanvas } from './canvasAgentWheel'
 import {
   useCanvasAgentComposer,
@@ -225,10 +226,8 @@ function pinLabel(ids: string[]): string {
 
 function onPin(ids: string[]): void {
   if (ids.length > 1) {
-    const node = nodesFor(chatById(ids[0])?.nodeIds ?? [])[0]
-    lg.ds.scale = 1
-    if (node) lg.centerOnNode(node)
-    lg.setDirty(true, true)
+    const nodeIds = ids.flatMap((id) => chatById(id)?.nodeIds ?? [])
+    animateToNodes(lg, nodesFor([...new Set(nodeIds)]))
     return
   }
   composerFor.value = null
@@ -250,12 +249,9 @@ function openInPanel(chat: CanvasChat): void {
 }
 
 watch(focusRequest, (ids) => {
-  const node = ids && nodesFor(ids)[0]
-  if (node) {
-    lg.centerOnNode(node)
-    lg.setDirty(true, true)
-  }
-  if (ids) focusRequest.value = null
+  if (!ids) return
+  animateToNodes(lg, nodesFor(ids))
+  focusRequest.value = null
 })
 
 const composerEl = useTemplateRef<HTMLElement>('composerEl')
