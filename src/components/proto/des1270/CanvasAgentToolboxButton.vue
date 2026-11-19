@@ -37,7 +37,7 @@ function onClick(): void {
       data-testid="canvas-agent-toolbar-button"
       @click="onClick"
     >
-      <i aria-hidden="true" class="icon-[lucide--sparkle]" />
+      <i aria-hidden="true" class="icon-[lucide--astroid]" />
     </Button>
   </div>
 </template>

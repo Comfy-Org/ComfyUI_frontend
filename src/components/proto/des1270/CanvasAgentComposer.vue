@@ -189,7 +189,7 @@ function onKeydown(event: KeyboardEvent): void {
           class="w-full justify-start font-normal"
           @click="sendExample(example)"
         >
-          <i aria-hidden="true" class="icon-[lucide--sparkle] size-3" />
+          <i aria-hidden="true" class="icon-[lucide--astroid] size-3" />
           {{ t(`agent.canvas.examples.${example.key}`) }}
         </Button>
       </li>

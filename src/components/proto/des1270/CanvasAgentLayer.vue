@@ -303,7 +303,7 @@ const at = (box: Box) => ({
         class="pointer-events-auto size-7 rounded-lg border border-border shadow-md motion-safe:animate-in motion-safe:fade-in"
         @click="openComposer"
       >
-        <i aria-hidden="true" class="icon-[lucide--sparkle]" />
+        <i aria-hidden="true" class="icon-[lucide--astroid]" />
       </Button>
     </div>
 

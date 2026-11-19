@@ -11,7 +11,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import { useCanvasAgentComposer } from './useCanvasAgentComposer'
 
-const ASK_ICON = 'icon-[lucide--sparkle]'
+const ASK_ICON = 'icon-[lucide--astroid]'
 
 function askAbout(nodes: readonly LGraphNode[]): void {
   const canvas = useCanvasStore().getCanvas()

@@ -58,7 +58,7 @@ describe('Ask agent in the node menu', () => {
   it('uses the ✦ icon and has no shortcut', () => {
     expect(askAgentMenuOption([a])).toMatchObject({
       label: 'Ask agent',
-      icon: 'icon-[lucide--sparkle]'
+      icon: 'icon-[lucide--astroid]'
     })
     expect(askAgentMenuOption([a])?.shortcut).toBeUndefined()
   })

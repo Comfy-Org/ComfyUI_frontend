@@ -55,7 +55,7 @@ const working = computed(() => status === 'working' && count === 1)
       aria-hidden="true"
       class="icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin"
     />
-    <i v-else aria-hidden="true" class="icon-[lucide--sparkle]" />
+    <i v-else aria-hidden="true" class="icon-[lucide--astroid]" />
     <span
       v-if="pinStyle !== 'button' && DOT[status]"
       aria-hidden="true"
