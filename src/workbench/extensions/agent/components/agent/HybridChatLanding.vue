@@ -13,19 +13,22 @@ import {
 import type { ChatRowMeta } from '@/components/proto/des1270/chatHistoryMenu'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
-import { useChatSearch } from '@/workbench/extensions/agent/composables/agent/useChatSearch'
 
-import ChatSearchButton from './ChatSearchButton.vue'
-import ChatSearchField from './ChatSearchField.vue'
 import ChatTile from './ChatTile.vue'
 
 const LOADING_STATE_DELAY_MS = 120
 const SHOWN = 5
 
-const { landing, chats, rowMeta } = defineProps<{
+const {
+  landing,
+  chats,
+  rowMeta,
+  query = ''
+} = defineProps<{
   landing: FollowLanding
   chats?: ChatSession[]
   rowMeta?: (id: string) => ChatRowMeta | undefined
+  query?: string
 }>()
 const emit = defineEmits<{
   select: [id: string]
@@ -40,24 +43,17 @@ const waitingToShowLoading = computed(
   () => landing.status === 'loading' && !loadingStateReady.value
 )
 
-const {
-  searching,
-  query,
-  toggle: toggleSearch,
-  close: closeSearch
-} = useChatSearch()
-
 const allChats = computed(() => chats ?? landing.chats)
 const matches = computed(() =>
   allChats.value.filter((chat) =>
-    chatMatchesQuery(chat.title, rowMeta?.(chat.id), query.value)
+    chatMatchesQuery(chat.title, rowMeta?.(chat.id), query)
   )
 )
 const shown = computed(() =>
-  query.value ? matches.value : matches.value.slice(0, SHOWN)
+  query ? matches.value : matches.value.slice(0, SHOWN)
 )
 const hasMore = computed(
-  () => !query.value && (allChats.value.length > SHOWN || landing.hasMore)
+  () => !query && (allChats.value.length > SHOWN || landing.hasMore)
 )
 
 function nodesOf(meta: ChatRowMeta | undefined) {
@@ -79,22 +75,8 @@ function nodesOf(meta: ChatRowMeta | undefined) {
       t('agent.chatTile.heading', { workflowName: landing.workflowName })
     "
     :aria-busy="landing.status === 'loading'"
-    class="flex h-full flex-col overflow-y-auto px-2 pt-2 pb-4"
+    class="flex h-full flex-col overflow-y-auto px-2 pt-1 pb-4"
   >
-    <div class="flex h-8 shrink-0 items-center gap-2 px-3">
-      <h2
-        class="m-0 min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground"
-      >
-        {{
-          t('agent.chatTile.heading', { workflowName: landing.workflowName })
-        }}
-      </h2>
-      <ChatSearchButton :pressed="searching" @toggle="toggleSearch" />
-    </div>
-    <div v-if="searching" class="shrink-0 px-3 pb-1">
-      <ChatSearchField v-model="query" @close="closeSearch" />
-    </div>
-
     <div
       v-if="landing.status === 'loading'"
       role="status"

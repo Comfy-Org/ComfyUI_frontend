@@ -59,7 +59,8 @@ const {
   hasWorkflowTarget = false,
   workflowSelecting = false,
   openingChat = false,
-  getMentionNodes = () => []
+  getMentionNodes = () => [],
+  placeholder
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -76,6 +77,8 @@ const {
   workflowSelecting?: boolean
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
+  /** Replaces the composer's own placeholder text. */
+  placeholder?: string
 }>()
 const emit = defineEmits<{
   send: [
@@ -150,6 +153,11 @@ function withErrorContext(text: string): string {
 }
 
 const placeholderLabel = computed(() =>
+  openingChat || placeholder === undefined
+    ? defaultPlaceholder.value
+    : placeholder
+)
+const defaultPlaceholder = computed(() =>
   t(
     openingChat
       ? 'agent.openingChat'

@@ -6576,8 +6576,11 @@
       "upgradePlan": "Upgrade plan"
     },
     "chatTile": {
-      "heading": "Chats in {workflowName}"
-    }
+      "heading": "Chats in {workflowName}",
+      "headingCount": "Chats in {workflowName} ({count})"
+    },
+    "alreadyNewChat": "Already in a new chat",
+    "startNewChat": "Start a new chat"
   },
   "skillPacks": {
     "title": "Agent Skill Packs",

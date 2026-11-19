@@ -6,8 +6,10 @@ import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent
 import {
   options,
   panelChat,
+  panelChatId,
   pendingPanelDraft,
-  reply
+  reply,
+  startPanelChat
 } from '@/workbench/extensions/agent/proto/des1270'
 
 const NODE_TOKEN = /@\[Node: [^\]]*\]\s*/g
@@ -15,7 +17,8 @@ const NODE_TOKEN = /@\[Node: [^\]]*\]\s*/g
 /**
  * The side panel's half of "Send goes to: Current panel chat": it puts a
  * question the busy chat couldn't take into the panel composer, and sends the
- * panel composer into the canvas chat it shows.
+ * panel composer into the canvas chat it shows. On the hybrid landing, a send
+ * starts a new chat in `landingScope`.
  */
 export function usePanelChatSend() {
   const { t } = useI18n()
@@ -47,11 +50,29 @@ export function usePanelChatSend() {
     { immediate: true }
   )
 
-  function sendInPanelChat(text: string): boolean {
+  function sendInPanelChat(
+    text: string,
+    landingScope?: string | null
+  ): boolean {
+    const nodes = composer.nodes
+    const question = text.replace(NODE_TOKEN, '').trim()
+    if (landingScope) {
+      panelChatId.value = startPanelChat(
+        landingScope,
+        nodes.map((node) => node.id),
+        nodes.map((node) => node.title),
+        question
+      ).id
+      composer.clearDraft()
+      return true
+    }
     const chat = panelChat.value
     if (options.value.sendTo !== 'panelChat' || !chat) return false
-    const nodeTitles = composer.nodes.map((node) => node.title)
-    reply(chat.id, text.replace(NODE_TOKEN, '').trim(), nodeTitles)
+    reply(
+      chat.id,
+      question,
+      nodes.map((node) => node.title)
+    )
     composer.clearDraft()
     return true
   }

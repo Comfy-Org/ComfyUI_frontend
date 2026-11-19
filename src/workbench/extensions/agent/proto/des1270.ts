@@ -41,7 +41,7 @@ export const options = useLocalStorage<Des1270Options>(
     topbarAgent: 'show',
     composerNodePick: 'show',
     sendTo: 'canvasChat',
-    chatLanding: 'off',
+    chatLanding: 'titleList',
     historyTiles: 'rows'
   },
   { mergeDefaults: true }
@@ -254,6 +254,16 @@ export function askInPanel(
     startWork(current)
     return current
   }
+  return startPanelChat(scope, nodeIds, nodeTitles, text)
+}
+
+/** Starts a new chat in the panel with this message. */
+export function startPanelChat(
+  scope: string,
+  nodeIds: string[],
+  nodeTitles: string[],
+  text: string
+): CanvasChat {
   chats.value = [
     ...chats.value,
     {

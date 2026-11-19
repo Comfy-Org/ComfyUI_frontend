@@ -21,7 +21,8 @@ const {
   hasSelection = false,
   hybrid = false,
   chats,
-  rowMeta
+  rowMeta,
+  query = ''
 } = defineProps<{
   openingWorkflowName?: string
   landing?: FollowLanding | null
@@ -30,6 +31,7 @@ const {
   hybrid?: boolean
   chats?: ChatSession[]
   rowMeta?: (id: string) => ChatRowMeta | undefined
+  query?: string
 }>()
 const emit = defineEmits<{
   insert: [text: string, prompt: AgentStarterPromptAttribution]
@@ -87,6 +89,7 @@ watch(
     :landing
     :chats
     :row-meta
+    :query
     :inert="openingListedChat"
     @select="emit('selectChat', $event)"
     @retry="emit('retry')"

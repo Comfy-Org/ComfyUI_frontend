@@ -5,8 +5,9 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-const { isMaximized = false } = defineProps<{
+const { isMaximized = false, alreadyNewChat = false } = defineProps<{
   isMaximized?: boolean
+  alreadyNewChat?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -57,12 +58,17 @@ const sizeToggleLabel = computed(() =>
 
     <div class="ml-auto flex items-center gap-2">
       <Button
-        :tooltip="t('agent.newChat')"
+        :tooltip="
+          alreadyNewChat ? t('agent.alreadyNewChat') : t('agent.newChat')
+        "
         tooltip-side="bottom"
         variant="muted-textonly"
         size="icon"
         :aria-label="t('agent.newChat')"
-        @click="emit('newChat')"
+        :aria-disabled="alreadyNewChat || undefined"
+        data-testid="agent-new-chat-button"
+        class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
+        @click="!alreadyNewChat && emit('newChat')"
       >
         <i aria-hidden="true" class="icon-[lucide--plus]" />
       </Button>

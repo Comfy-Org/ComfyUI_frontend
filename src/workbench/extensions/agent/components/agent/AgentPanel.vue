@@ -60,6 +60,9 @@ import {
   showsPinsControl
 } from '@/workbench/extensions/agent/proto/des1270'
 import CanvasAgentHistoryMenu from '@/components/proto/des1270/CanvasAgentHistoryMenu.vue'
+import { useChatSearch } from '@/workbench/extensions/agent/composables/agent/useChatSearch'
+import ChatSearchButton from './ChatSearchButton.vue'
+import ChatSearchField from './ChatSearchField.vue'
 import {
   canvasChatMeta,
   historyRows
@@ -446,6 +449,30 @@ const shownEntries = computed(() =>
   panelChat.value ? canvasEntries(panelChat.value) : entries
 )
 
+const onHybridLanding = computed(
+  () =>
+    protoOptions.value.chatLanding === 'hybrid' &&
+    shownLanding.value !== null &&
+    !showHistory.value &&
+    !shownEntries.value.length &&
+    !resumingChat.value
+)
+const landingChatCount = computed(() => {
+  if (!landing) return String(canvasSessions.value.length)
+  return landing.hasMore
+    ? `${landing.chats.length}+`
+    : String(landing.chats.length)
+})
+const {
+  searching: landingSearching,
+  query: landingQuery,
+  toggle: toggleLandingSearch,
+  close: closeLandingSearch
+} = useChatSearch()
+watch(onHybridLanding, (shown) => {
+  if (!shown) closeLandingSearch()
+})
+
 watch(
   () => panelChat.value?.status,
   (status) => {
@@ -539,7 +566,10 @@ function onComposerSend(
   attachments: ComposerAttachment[],
   references?: WorkflowReference[]
 ): void {
-  if (sendInPanelChat(text)) return
+  if (
+    sendInPanelChat(text, onHybridLanding.value ? canvasScope.value : undefined)
+  )
+    return
   if (references !== undefined) emit('send', text, attachments, references)
   else emit('send', text, attachments)
 }
@@ -553,6 +583,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
   >
     <PanelHeader
       :is-maximized
+      :already-new-chat="onHybridLanding"
       @new-chat="onNewChat"
       @start-tour="emit('startTour')"
       @toggle-size="emit('toggleSize')"
@@ -630,7 +661,24 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         >
           <i aria-hidden="true" class="icon-[lucide--history]" />
         </Button>
-        <template v-if="renaming">
+        <template v-if="onHybridLanding">
+          <h2
+            data-testid="agent-landing-heading"
+            class="m-0 min-w-0 flex-1 truncate px-2 text-xs font-normal text-muted-foreground"
+          >
+            {{
+              t('agent.chatTile.headingCount', {
+                workflowName: shownLanding?.workflowName ?? '',
+                count: landingChatCount
+              })
+            }}
+          </h2>
+          <ChatSearchButton
+            :pressed="landingSearching"
+            @toggle="toggleLandingSearch"
+          />
+        </template>
+        <template v-else-if="renaming">
           <Input
             ref="renameInput"
             v-model="renameDraft"
@@ -684,6 +732,13 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         </div>
       </div>
 
+      <div
+        v-if="onHybridLanding && landingSearching"
+        class="shrink-0 px-4 pb-1"
+      >
+        <ChatSearchField v-model="landingQuery" @close="closeLandingSearch" />
+      </div>
+
       <div :inert="blocked" class="relative min-h-0 flex-1">
         <ConversationView
           v-if="shownEntries.length && !resumingChat"
@@ -720,6 +775,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :hybrid="protoOptions.chatLanding === 'hybrid'"
           :chats="landing ? undefined : canvasSessions"
           :row-meta="canvasRowMeta"
+          :query="landingQuery"
           :user-name
           :has-selection="hasNodeSelectionModeAddition"
           @insert="
@@ -781,6 +837,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             :has-workflow-target="!workflowDetached"
             :workflow-selecting="selectingTabPath !== null || savingReference"
             :get-mention-nodes
+            :placeholder="onHybridLanding ? t('agent.startNewChat') : undefined"
             @focusin="onComposerFocus"
             @send="onComposerSend"
             @stop="emit('stop', $event)"
@@ -799,7 +856,14 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             "
             @workflow-target-required="onWorkflowTargetRequired"
           >
-            <template #header>
+            <template
+              v-if="
+                !onHybridLanding ||
+                workflowDetached ||
+                selectingTabPath !== null
+              "
+              #header
+            >
               <WorkflowSelectorChip
                 ref="workflowSelectorRef"
                 :active-tab
