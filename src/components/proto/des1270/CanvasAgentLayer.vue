@@ -38,6 +38,7 @@ import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import CanvasAgentPin from './CanvasAgentPin.vue'
 import { animateToNodes } from './canvasAgentFocus'
 import { useWheelToCanvas } from './canvasAgentWheel'
+import { useCanvasClickOutside } from './useCanvasClickOutside'
 import {
   useCanvasAgentComposer,
   useKeepInCanvas
@@ -279,9 +280,11 @@ const composerEl = useTemplateRef<HTMLElement>('composerEl')
 onClickOutside(composerEl, close)
 useKeepInCanvas(() => composerEl.value)
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
-onClickOutside(cardEl, () => (openCardId.value = null), {
-  ignore: ['[data-testid="canvas-agent-pin"]']
-})
+useCanvasClickOutside(
+  cardEl,
+  () => (openCardId.value = null),
+  '[data-testid="canvas-agent-pin"]'
+)
 
 const at = (box: Box) => ({
   transform: `translate(${box.left}px, ${box.top}px)`
