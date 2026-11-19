@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onClickOutside, useRafFn } from '@vueuse/core'
+import { useRafFn } from '@vueuse/core'
 import { cn } from '@comfyorg/tailwind-utils'
 import { ref, useTemplateRef } from 'vue'
 
@@ -10,6 +10,7 @@ import {
   useCanvasAgentComposer,
   useKeepInCanvas
 } from './useCanvasAgentComposer'
+import { useCanvasClickOutside } from './useCanvasClickOutside'
 
 const GAP = 8
 
@@ -19,9 +20,11 @@ const wrapper = useTemplateRef<HTMLElement>('wrapper')
 const composer = useTemplateRef<HTMLElement>('composer')
 const below = ref(false)
 
-onClickOutside(composer, close, {
-  ignore: ['[data-testid="canvas-agent-toolbar-button"]']
-})
+useCanvasClickOutside(
+  composer,
+  close,
+  '[data-testid="canvas-agent-toolbar-button"]'
+)
 useKeepInCanvas(() => composer.value)
 useRafFn(() => {
   const toolbar = wrapper.value?.parentElement?.getBoundingClientRect()

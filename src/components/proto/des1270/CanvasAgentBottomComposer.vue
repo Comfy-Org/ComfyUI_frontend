@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onClickOutside, useRafFn } from '@vueuse/core'
+import { useRafFn } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -8,6 +8,7 @@ import { composerFor } from '@/workbench/extensions/agent/proto/des1270'
 import CanvasAgentComposer from './CanvasAgentComposer.vue'
 import { bottomComposerSpan } from './canvasAgentGeometry'
 import { useCanvasAgentComposer } from './useCanvasAgentComposer'
+import { useCanvasClickOutside } from './useCanvasClickOutside'
 
 const canvasStore = useCanvasStore()
 const lg = canvasStore.getCanvas()
@@ -39,12 +40,11 @@ useRafFn(() => {
 
 const root = useTemplateRef<HTMLElement>('root')
 const composer = useTemplateRef<{ focus: () => void }>('composer')
-onClickOutside(root, close, {
-  ignore: [
-    '[data-testid="canvas-agent-toolbar-button"]',
-    '[data-testid="canvas-agent-button"]'
-  ]
-})
+useCanvasClickOutside(
+  root,
+  close,
+  '[data-testid="canvas-agent-toolbar-button"], [data-testid="canvas-agent-button"]'
+)
 watch(composerFor, async (open) => {
   if (!open) return
   await nextTick()

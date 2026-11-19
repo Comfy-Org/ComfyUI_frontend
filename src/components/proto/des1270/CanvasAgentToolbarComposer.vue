@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { onClickOutside } from '@vueuse/core'
 import { useTemplateRef } from 'vue'
 
 import { composerFor } from '@/workbench/extensions/agent/proto/des1270'
@@ -9,10 +8,11 @@ import {
   useCanvasAgentComposer,
   useKeepInCanvas
 } from './useCanvasAgentComposer'
+import { useCanvasClickOutside } from './useCanvasClickOutside'
 
 const { close, send } = useCanvasAgentComposer()
 const el = useTemplateRef<HTMLElement>('el')
-onClickOutside(el, close)
+useCanvasClickOutside(el, close)
 useKeepInCanvas(() => el.value?.closest<HTMLElement>('.selection-toolbox'))
 </script>
 

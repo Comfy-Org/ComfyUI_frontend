@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {
-  onClickOutside,
-  useElementBounding,
-  useEventListener
-} from '@vueuse/core'
+import { useElementBounding, useEventListener } from '@vueuse/core'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -277,7 +273,7 @@ watch(focusRequest, (ids) => {
 })
 
 const composerEl = useTemplateRef<HTMLElement>('composerEl')
-onClickOutside(composerEl, close)
+useCanvasClickOutside(composerEl, close)
 useKeepInCanvas(() => composerEl.value)
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
 useCanvasClickOutside(
