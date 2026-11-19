@@ -28,6 +28,7 @@ import {
 
 import type { Milestone } from './des1270Milestones'
 import { MILESTONES, currentMilestone } from './des1270Milestones'
+import { inapplicable } from './tuneRules'
 
 const open = useLocalStorage('proto.des1270.tuneOpen', true)
 const QUESTION = 'Why do my faces come out blurry?'
@@ -296,6 +297,11 @@ const GROUPS = [
   }
 ] as Group<keyof Des1270Options>[]
 
+const shownGroups = computed(() => {
+  const hidden = inapplicable(options.value)
+  return GROUPS.filter((group) => !hidden.has(group.key))
+})
+
 function set<K extends keyof Des1270Options>(
   key: K,
   value: Des1270Options[K]
@@ -433,7 +439,11 @@ function theme(id: 'dark' | 'light'): void {
         </div>
       </section>
       <span class="font-medium">{{ COPY.explore }}</span>
-      <section v-for="g in GROUPS" :key="g.key" class="flex flex-col gap-1">
+      <section
+        v-for="g in shownGroups"
+        :key="g.key"
+        class="flex flex-col gap-1"
+      >
         <span class="text-muted-foreground">{{ g.label }}</span>
         <div class="flex flex-wrap gap-1">
           <Button
