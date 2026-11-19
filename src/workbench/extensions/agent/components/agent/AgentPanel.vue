@@ -50,8 +50,6 @@ import WorkflowSelectorChip from './composer/WorkflowSelectorChip.vue'
 import AgentPaywallCard from './message/AgentPaywallCard.vue'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
-  archiveChat,
-  archivedChatIds,
   chatsIn,
   focusRequest,
   markSeen,
@@ -235,11 +233,7 @@ watch(
 
 const workflowStore = useWorkflowStore()
 const canvasScope = computed(() => scopeOf(workflowStore.activeWorkflow))
-const canvasChats = computed(() =>
-  chatsIn(canvasScope.value).filter(
-    (chat) => !archivedChatIds.value.includes(chat.id)
-  )
-)
+const canvasChats = computed(() => chatsIn(canvasScope.value))
 const canvasSessions = computed(() =>
   [...canvasChats.value]
     .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -585,7 +579,6 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         @back="onBackFromHistory"
         @select="onSelectHistory"
         @delete="onDeleteHistory"
-        @archive="archiveChat"
         @copy-markdown="emit('copyHistory', $event)"
         @rename="(id, title) => emit('renameHistory', id, title)"
       >
@@ -608,7 +601,6 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :show-pins-toggle="showsPinsControl('history')"
           :tiles="protoOptions.historyTiles === 'tiles'"
           @select="onSelectFromMenu"
-          @archive="archiveChat"
         >
           <Button
             id="agent-chat-history"
@@ -735,7 +727,6 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             }
           "
           @select-chat="onLandingSelect"
-          @archive-chat="archiveChat"
           @retry="emit('retryLanding')"
           @show-all="onOpenHistory"
         />

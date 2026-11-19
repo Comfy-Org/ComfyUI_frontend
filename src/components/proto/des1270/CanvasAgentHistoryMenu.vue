@@ -37,7 +37,7 @@ const {
   showPinsToggle?: boolean
   tiles?: boolean
 }>()
-const emit = defineEmits<{ select: [id: string]; archive: [id: string] }>()
+const emit = defineEmits<{ select: [id: string] }>()
 
 const { t, locale } = useI18n()
 const settingStore = useSettingStore()
@@ -126,7 +126,6 @@ function onSelect(id: AcceptableValue): void {
                 :status="row.status"
                 :current="row.id === currentId"
                 :selectable="false"
-                @archive="emit('archive', row.id)"
               />
             </ListboxItem>
           </template>

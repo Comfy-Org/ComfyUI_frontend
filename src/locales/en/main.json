@@ -6576,7 +6576,6 @@
       "upgradePlan": "Upgrade plan"
     },
     "chatTile": {
-      "archive": "Archive chat",
       "heading": "Chats in {workflowName}"
     }
   },

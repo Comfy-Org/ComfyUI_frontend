@@ -416,18 +416,6 @@ export function resetChats(scope?: string | null): void {
 for (const chat of chats.value)
   if (chat.status === 'working' && !chat.held) startWork(chat)
 
-/** Chats archived from a tile; the prototype only hides them. */
-export const archivedChatIds = useLocalStorage<string[]>(
-  'proto.des1270.archived.v1',
-  []
-)
-
-/** Hides a chat everywhere it's listed. */
-export function archiveChat(id: string): void {
-  if (!archivedChatIds.value.includes(id))
-    archivedChatIds.value = [...archivedChatIds.value, id]
-}
-
 /** A node a mock chat is about. */
 export interface MockNode {
   id: string
@@ -446,7 +434,6 @@ export function seedMockChats(
   nodes: { sampler?: MockNode; prompts: MockNode[] }
 ): void {
   resetChats(scope)
-  archivedChatIds.value = []
   const now = Date.now()
   const chat = (
     id: string,

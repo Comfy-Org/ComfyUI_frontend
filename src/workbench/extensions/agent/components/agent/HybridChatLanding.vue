@@ -24,7 +24,6 @@ const { landing, chats, rowMeta } = defineProps<{
 }>()
 const emit = defineEmits<{
   select: [id: string]
-  archive: [id: string]
   retry: []
   showAll: []
 }>()
@@ -180,7 +179,6 @@ function nodesOf(meta: ChatRowMeta | undefined) {
             :status="rowMeta?.(chat.id)?.status"
             :loading="landing.openingId === chat.id"
             @select="emit('select', chat.id)"
-            @archive="emit('archive', chat.id)"
           />
         </li>
       </ul>

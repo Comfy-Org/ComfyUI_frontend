@@ -34,7 +34,6 @@ const {
 const emit = defineEmits<{
   insert: [text: string, prompt: AgentStarterPromptAttribution]
   selectChat: [id: string]
-  archiveChat: [id: string]
   retry: []
   showAll: []
 }>()
@@ -90,7 +89,6 @@ watch(
     :row-meta
     :inert="openingListedChat"
     @select="emit('selectChat', $event)"
-    @archive="emit('archiveChat', $event)"
     @retry="emit('retry')"
     @show-all="emit('showAll')"
   />

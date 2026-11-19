@@ -35,7 +35,7 @@ const {
   loading?: boolean
   selectable?: boolean
 }>()
-const emit = defineEmits<{ select: []; archive: [] }>()
+const emit = defineEmits<{ select: [] }>()
 
 const { t } = useI18n()
 const displayTitle = computed(() => title.trim() || t('agent.untitledChat'))
@@ -62,7 +62,7 @@ const accessibleName = computed(() =>
     :data-current="current || undefined"
     :class="
       cn(
-        'group relative flex min-w-0 items-start gap-2 rounded-lg px-3 py-2 hover:bg-secondary has-focus-visible:bg-secondary',
+        'group relative flex min-w-0 items-start gap-2 rounded-lg px-3 py-2 hover:bg-secondary has-focus-visible:bg-secondary has-data-[state=open]:bg-secondary',
         current && 'bg-secondary'
       )
     "
@@ -107,27 +107,19 @@ const accessibleName = computed(() =>
       <ChatStatusMark v-else :status="shownStatus" />
       <span
         data-testid="chat-tile-time"
-        class="text-xs whitespace-nowrap text-muted-foreground group-hover:hidden group-has-focus-visible:hidden"
+        :class="
+          cn(
+            'text-xs whitespace-nowrap text-muted-foreground',
+            $slots.actions &&
+              'group-hover:hidden group-has-focus-visible:hidden group-has-data-[state=open]:hidden'
+          )
+        "
       >
         {{ time }}
       </span>
-      <Button
-        type="button"
-        variant="muted-textonly"
-        size="icon-sm"
-        :tooltip="t('agent.chatTile.archive')"
-        :aria-label="t('agent.chatTile.archive')"
-        data-testid="chat-tile-archive"
-        class="hidden group-hover:inline-flex group-has-focus-visible:inline-flex"
-        @click.stop="emit('archive')"
-        @pointerdown.stop
-        @keydown.stop
-      >
-        <i aria-hidden="true" class="icon-[lucide--archive] size-3.5" />
-      </Button>
       <div
         v-if="$slots.actions"
-        class="relative hidden items-center group-hover:flex group-has-focus-visible:flex"
+        class="relative hidden items-center group-hover:flex group-has-focus-visible:flex group-has-data-[state=open]:flex"
       >
         <slot name="actions" />
       </div>

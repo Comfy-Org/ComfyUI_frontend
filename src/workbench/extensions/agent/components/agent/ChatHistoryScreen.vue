@@ -39,7 +39,6 @@ const emit = defineEmits<{
   delete: [id: string]
   copyMarkdown: [id: string]
   rename: [id: string, title: string]
-  archive: [id: string]
 }>()
 
 const { t, locale } = useI18n()
@@ -218,7 +217,6 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
               :status="rowMeta?.(session.id)?.status"
               :loading="loadingId === session.id"
               @select="pick(session)"
-              @archive="emit('archive', session.id)"
             >
               <template #actions>
                 <Menu
