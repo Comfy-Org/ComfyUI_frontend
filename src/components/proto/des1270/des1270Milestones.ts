@@ -15,7 +15,7 @@ const PRD_M1: Des1270Options = {
   chatHistory: 'screen',
   pinStyle: 'buttonDot',
   composerNodes: 'none',
-  examplePrompts: 'chips',
+  examplePrompts: 'list',
   actionPrompts: 'canvas',
   canvasPins: 'on',
   nodeMenuAsk: 'on',
@@ -48,7 +48,6 @@ export const MILESTONES: readonly Milestone[] = [
     preset: {
       ...PRD_M1,
       composerOpens: 'morph',
-      examplePrompts: 'list',
       canvasPins: 'off',
       nodeMenuAsk: 'off',
       sendTo: 'panelChat',

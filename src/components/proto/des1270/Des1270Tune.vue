@@ -203,7 +203,6 @@ const GROUPS = [
     label: 'Example prompts',
     choices: [
       { value: 'off', label: 'Off' },
-      { value: 'chips', label: 'Chips above' },
       { value: 'list', label: 'List below' }
     ]
   },

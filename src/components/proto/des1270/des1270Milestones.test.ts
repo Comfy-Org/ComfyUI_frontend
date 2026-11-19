@@ -12,7 +12,7 @@ const OLD_M1: Des1270Options = {
   chatHistory: 'screen',
   pinStyle: 'buttonDot',
   composerNodes: 'none',
-  examplePrompts: 'chips',
+  examplePrompts: 'list',
   actionPrompts: 'canvas',
   canvasPins: 'on',
   nodeMenuAsk: 'on',
@@ -70,7 +70,6 @@ describe('tune milestones', () => {
     expect(changedKeys(mvp, OLD_M1)).toEqual(
       expect.arrayContaining([
         'composerOpens',
-        'examplePrompts',
         'canvasPins',
         'nodeMenuAsk',
         'sendTo',
@@ -78,7 +77,7 @@ describe('tune milestones', () => {
         'historyTiles'
       ])
     )
-    expect(changedKeys(mvp, OLD_M1)).toHaveLength(7)
+    expect(changedKeys(mvp, OLD_M1)).toHaveLength(6)
     expect(mvp).toMatchObject({
       reveal: 'toolbar',
       toolbarFill: 'white',

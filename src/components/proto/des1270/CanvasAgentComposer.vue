@@ -123,21 +123,6 @@ function onKeydown(event: KeyboardEvent): void {
         </template>
       </Tag>
     </div>
-    <div
-      v-if="options.examplePrompts === 'chips' && examples.length"
-      data-testid="canvas-agent-example-chips"
-      :class="cn('flex flex-wrap gap-1', bare && 'px-2 pt-1')"
-    >
-      <Button
-        v-for="example in examples"
-        :key="example.key"
-        size="sm"
-        variant="tertiary"
-        @click="sendExample(example)"
-      >
-        {{ t(`agent.canvas.examples.${example.key}`) }}
-      </Button>
-    </div>
     <div :class="cn('flex items-center gap-2', bare && 'h-8 pl-2')">
       <TextTooltip
         v-if="options.composerNodes === 'count' && titles.length"

@@ -13,7 +13,7 @@ export interface Des1270Options {
   chatHistory: 'screen' | 'menu'
   pinStyle: 'bubble' | 'buttonDot'
   composerNodes: 'none' | 'line' | 'count'
-  examplePrompts: 'off' | 'chips' | 'list'
+  examplePrompts: 'off' | 'list'
   actionPrompts: 'canvas' | 'panel'
   canvasPins: 'on' | 'off'
   nodeMenuAsk: 'on' | 'off'
@@ -48,6 +48,8 @@ export const options = useLocalStorage<Des1270Options>(
 )
 
 const savedPinStyle: string = options.value.pinStyle
+const savedExamples: string = options.value.examplePrompts
+if (savedExamples === 'chips') options.value.examplePrompts = 'list'
 if (savedPinStyle === 'button') options.value.pinStyle = 'buttonDot'
 if ('jumpZoom' in options.value) {
   const { jumpZoom: _dropped, ...kept } = options.value as Des1270Options & {
