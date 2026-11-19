@@ -85,23 +85,28 @@ onUnmounted(stopFrames)
 const hoveredId = ref<string | null>(null)
 const layer = useTemplateRef<HTMLElement>('layer')
 useWheelToCanvas(layer)
-useEventListener(document, 'pointermove', (event: PointerEvent) => {
-  if (options.value.reveal !== 'hover') return
-  const target = event.target as Element | null
-  if (target && layer.value?.contains(target)) return
-  const nodeEl = target?.closest<HTMLElement>('[data-node-id]')
-  if (nodeEl) {
-    hoveredId.value = nodeEl.dataset.nodeId ?? null
-    return
-  }
-  if (target !== lg.canvas) return
-  const { scale, offset } = lg.ds
-  const node = lg.graph?.getNodeOnPos(
-    (event.clientX - canvasLeft.value) / scale - offset[0],
-    (event.clientY - canvasTop.value) / scale - offset[1]
-  )
-  hoveredId.value = node ? String(node.id) : null
-})
+useEventListener(
+  document,
+  'pointermove',
+  (event: PointerEvent) => {
+    if (options.value.reveal !== 'hover') return
+    const target = event.target as Element | null
+    if (target && layer.value?.contains(target)) return
+    const nodeEl = target?.closest<HTMLElement>('[data-node-id]')
+    if (nodeEl) {
+      hoveredId.value = nodeEl.dataset.nodeId ?? null
+      return
+    }
+    if (target !== lg.canvas) return
+    const { scale, offset } = lg.ds
+    const node = lg.graph?.getNodeOnPos(
+      (event.clientX - canvasLeft.value) / scale - offset[0],
+      (event.clientY - canvasTop.value) / scale - offset[1]
+    )
+    hoveredId.value = node ? String(node.id) : null
+  },
+  { capture: true }
+)
 
 function view(): CanvasView {
   const { scale, offset } = lg.ds
