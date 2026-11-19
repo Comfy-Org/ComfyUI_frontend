@@ -167,7 +167,6 @@ const GROUPS = [
     label: '✦ button shows',
     choices: [
       { value: 'toolbar', label: 'In node toolbar' },
-      { value: 'selection', label: 'On selection' },
       { value: 'hover', label: 'Hover' },
       { value: 'off', label: 'Off (main)' }
     ]

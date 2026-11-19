@@ -174,7 +174,7 @@ const composerAnchor = computed(() => {
 
 const button = computed(() => {
   if (
-    inToolbar.value ||
+    options.value.reveal !== 'hover' ||
     composerFor.value ||
     dragging.value ||
     !triggerNodes.value.length

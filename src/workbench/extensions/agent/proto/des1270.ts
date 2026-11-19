@@ -6,7 +6,7 @@ import type { TabChatStatus } from '@/stores/workflowTabActivityStore'
 
 /** DES-1270 prototype options, switched from the tune panel. */
 export interface Des1270Options {
-  reveal: 'toolbar' | 'selection' | 'hover' | 'off'
+  reveal: 'toolbar' | 'hover' | 'off'
   toolbarFill: 'white' | 'plain'
   composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
   pinsControl: 'toolbar' | 'history' | 'both'
@@ -50,6 +50,8 @@ export const options = useLocalStorage<Des1270Options>(
 const savedPinStyle: string = options.value.pinStyle
 const savedExamples: string = options.value.examplePrompts
 const savedComposerNodes: string = options.value.composerNodes
+const savedReveal: string = options.value.reveal
+if (savedReveal === 'selection') options.value.reveal = 'toolbar'
 if (savedComposerNodes === 'line') options.value.composerNodes = 'count'
 if (savedExamples === 'chips') options.value.examplePrompts = 'list'
 if (savedPinStyle === 'button') options.value.pinStyle = 'buttonDot'
