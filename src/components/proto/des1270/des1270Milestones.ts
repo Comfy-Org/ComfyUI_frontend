@@ -38,7 +38,7 @@ export const MILESTONES: readonly Milestone[] = [
       examplePrompts: 'off',
       canvasPins: 'off',
       nodeMenuAsk: 'off',
-      chatLanding: 'titleList',
+      chatLanding: 'off',
       historyTiles: 'rows'
     }
   },
@@ -51,7 +51,7 @@ export const MILESTONES: readonly Milestone[] = [
       canvasPins: 'off',
       nodeMenuAsk: 'off',
       sendTo: 'panelChat',
-      chatLanding: 'titleList',
+      chatLanding: 'off',
       historyTiles: 'rows'
     }
   },

@@ -245,6 +245,7 @@ const canvasSessions = computed(() =>
     }))
 )
 const shownLanding = computed<FollowLanding | null>(() => {
+  if (protoOptions.value.chatLanding === 'off') return null
   if (landing) return landing
   if (!canvasSessions.value.length) return null
   return {

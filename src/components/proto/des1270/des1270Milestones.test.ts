@@ -93,7 +93,7 @@ describe('tune milestones', () => {
     })
   })
 
-  it('gives Today and the MVP the title list, and the PRD milestones tiles', () => {
+  it('turns the workflow chat list off for Today and the MVP, and gives the PRD milestones tiles', () => {
     expect(
       MILESTONES.map(({ id, preset }) => [
         id,
@@ -101,8 +101,8 @@ describe('tune milestones', () => {
         preset.historyTiles
       ])
     ).toEqual([
-      ['today', 'titleList', 'rows'],
-      ['mvp', 'titleList', 'rows'],
+      ['today', 'off', 'rows'],
+      ['mvp', 'off', 'rows'],
       ['m2', 'hybrid', 'tiles'],
       ['m3', 'hybrid', 'tiles']
     ])

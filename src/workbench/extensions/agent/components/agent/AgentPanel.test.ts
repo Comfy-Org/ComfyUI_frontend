@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { defineComponent, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { options as protoOptions } from '@/workbench/extensions/agent/proto/des1270'
+
 // The node preview constructs its observer at import time; jsdom omits this API.
 vi.hoisted(() => {
   globalThis.ResizeObserver = class {
@@ -292,6 +294,10 @@ describe('AgentPanel', () => {
   })
 
   describe('the chats of the visible workflow', () => {
+    beforeEach(() => {
+      protoOptions.value.chatLanding = 'titleList'
+    })
+
     const landing = {
       workflowName: 'portrait',
       status: 'ready' as const,

@@ -20,7 +20,7 @@ export interface Des1270Options {
   topbarAgent: 'show' | 'hide'
   composerNodePick: 'show' | 'hide'
   sendTo: 'canvasChat' | 'panelChat'
-  chatLanding: 'titleList' | 'hybrid'
+  chatLanding: 'off' | 'titleList' | 'hybrid'
   historyTiles: 'rows' | 'tiles'
 }
 
@@ -41,7 +41,7 @@ export const options = useLocalStorage<Des1270Options>(
     topbarAgent: 'show',
     composerNodePick: 'show',
     sendTo: 'canvasChat',
-    chatLanding: 'titleList',
+    chatLanding: 'off',
     historyTiles: 'rows'
   },
   { mergeDefaults: true }

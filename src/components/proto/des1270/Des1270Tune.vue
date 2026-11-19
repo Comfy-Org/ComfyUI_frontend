@@ -232,6 +232,7 @@ const GROUPS = [
     key: 'chatLanding',
     label: 'Workflow with chats',
     choices: [
+      { value: 'off', label: 'Off (main)' },
       { value: 'titleList', label: 'Title list (PR 23353)' },
       { value: 'hybrid', label: 'Hybrid tiles' }
     ]
