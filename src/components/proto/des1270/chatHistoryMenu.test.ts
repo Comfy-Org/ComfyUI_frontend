@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { HistoryMenuRow } from './chatHistoryMenu'
 import {
   canvasChatMeta,
+  chatMatchesQuery,
   filterRows,
   historyRows,
   relativeTime
@@ -157,5 +158,14 @@ describe('chat history menu', () => {
     { ago: 8 * 24 * 3600_000, text: 'last week' }
   ])('says $text', ({ ago, text }) => {
     expect(relativeTime(NOW - ago, NOW, 'en')).toBe(text)
+  })
+})
+
+describe('chatMatchesQuery', () => {
+  it('matches every word across title, node names and preview', () => {
+    const meta = { nodeTitles: ['KSampler'], preview: 'Raise CFG to 6' }
+    expect(chatMatchesQuery('Blurry faces', meta, 'ksampler cfg')).toBe(true)
+    expect(chatMatchesQuery('Blurry faces', meta, 'blurry upscale')).toBe(false)
+    expect(chatMatchesQuery('Anything', undefined, '  ')).toBe(true)
   })
 })

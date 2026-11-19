@@ -113,3 +113,17 @@ export function relativeTime(
       return format.format(Math.round(seconds / size), unit)
   return format.format(0, 'second')
 }
+
+/** Whether a chat's title, node names or preview contain every word of `query`, ignoring case. An empty query matches everything. */
+export function chatMatchesQuery(
+  title: string,
+  meta: Partial<ChatRowMeta> | undefined,
+  query: string
+): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return true
+  const text = [title, ...(meta?.nodeTitles ?? []), meta?.preview]
+    .join(' ')
+    .toLowerCase()
+  return words.every((word) => text.includes(word))
+}

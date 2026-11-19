@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { useTimestamp, useTimeout } from '@vueuse/core'
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import Input from '@comfyorg/design-system/input/Input'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 
-import { relativeTime } from '@/components/proto/des1270/chatHistoryMenu'
+import {
+  chatMatchesQuery,
+  relativeTime
+} from '@/components/proto/des1270/chatHistoryMenu'
 import type { ChatRowMeta } from '@/components/proto/des1270/chatHistoryMenu'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import { useChatSearch } from '@/workbench/extensions/agent/composables/agent/useChatSearch'
 
+import ChatSearchButton from './ChatSearchButton.vue'
+import ChatSearchField from './ChatSearchField.vue'
 import ChatTile from './ChatTile.vue'
 
 const LOADING_STATE_DELAY_MS = 120
@@ -35,36 +40,25 @@ const waitingToShowLoading = computed(
   () => landing.status === 'loading' && !loadingStateReady.value
 )
 
-const searching = ref(false)
-const query = ref('')
-const searchInput = useTemplateRef<InstanceType<typeof Input>>('searchInput')
+const {
+  searching,
+  query,
+  toggle: toggleSearch,
+  close: closeSearch
+} = useChatSearch()
 
 const allChats = computed(() => chats ?? landing.chats)
-const matches = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return allChats.value
-  return allChats.value.filter((chat) => {
-    const meta = rowMeta?.(chat.id)
-    const haystack = [chat.title, ...(meta?.nodeTitles ?? []), meta?.preview]
-      .join(' ')
-      .toLowerCase()
-    return words.every((word) => haystack.includes(word))
-  })
-})
+const matches = computed(() =>
+  allChats.value.filter((chat) =>
+    chatMatchesQuery(chat.title, rowMeta?.(chat.id), query.value)
+  )
+)
 const shown = computed(() =>
   query.value ? matches.value : matches.value.slice(0, SHOWN)
 )
 const hasMore = computed(
   () => !query.value && (allChats.value.length > SHOWN || landing.hasMore)
 )
-
-async function toggleSearch(): Promise<void> {
-  searching.value = !searching.value
-  query.value = ''
-  if (!searching.value) return
-  await nextTick()
-  searchInput.value?.focus()
-}
 
 function nodesOf(meta: ChatRowMeta | undefined) {
   return meta
@@ -95,29 +89,10 @@ function nodesOf(meta: ChatRowMeta | undefined) {
           t('agent.chatTile.heading', { workflowName: landing.workflowName })
         }}
       </h2>
-      <Button
-        type="button"
-        variant="muted-textonly"
-        size="icon-sm"
-        :tooltip="t('agent.canvas.searchChats')"
-        :aria-label="t('agent.canvas.searchChats')"
-        :aria-pressed="searching"
-        class="size-6"
-        @click="toggleSearch"
-      >
-        <i aria-hidden="true" class="icon-[lucide--search] size-3.5" />
-      </Button>
+      <ChatSearchButton :pressed="searching" @toggle="toggleSearch" />
     </div>
     <div v-if="searching" class="shrink-0 px-3 pb-1">
-      <Input
-        ref="searchInput"
-        v-model="query"
-        type="search"
-        :placeholder="t('agent.canvas.searchChats')"
-        :aria-label="t('agent.canvas.searchChats')"
-        class="h-8 px-3"
-        @keydown.escape="toggleSearch"
-      />
+      <ChatSearchField v-model="query" @close="closeSearch" />
     </div>
 
     <div

@@ -12,7 +12,13 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
 import ChatTile from './ChatTile.vue'
 import type { ChatRowMeta } from '@/components/proto/des1270/chatHistoryMenu'
-import { relativeTime } from '@/components/proto/des1270/chatHistoryMenu'
+import {
+  chatMatchesQuery,
+  relativeTime
+} from '@/components/proto/des1270/chatHistoryMenu'
+import { useChatSearch } from '@/workbench/extensions/agent/composables/agent/useChatSearch'
+import ChatSearchButton from './ChatSearchButton.vue'
+import ChatSearchField from './ChatSearchField.vue'
 
 import type {
   ChatSession,
@@ -55,18 +61,41 @@ function tileNodes(id: string) {
     : undefined
 }
 
-const sections = computed(() =>
-  (
+const {
+  searching,
+  query,
+  toggle: toggleSearch,
+  close: closeSearch
+} = useChatSearch()
+
+const allSections = computed(
+  () =>
     [
       ['current', t('agent.historyCurrent'), groups.current],
       ['today', t('agent.historyToday'), groups.today],
       ['yesterday', t('agent.historyYesterday'), groups.yesterday],
       ['earlier', t('agent.historyEarlier'), groups.earlier]
     ] as const
-  ).filter(([, , items]) => items.length > 0)
+)
+const sections = computed(() =>
+  allSections.value
+    .map(
+      ([key, label, items]) =>
+        [
+          key,
+          label,
+          items.filter((session) =>
+            chatMatchesQuery(session.title, rowMeta?.(session.id), query.value)
+          )
+        ] as const
+    )
+    .filter(([, , items]) => items.length > 0)
 )
 
-const isEmpty = computed(() => sections.value.length === 0)
+const isEmpty = computed(() =>
+  allSections.value.every(([, , items]) => items.length === 0)
+)
+const noMatches = computed(() => !isEmpty.value && !sections.value.length)
 
 function pick(session: ChatSession): void {
   emit('select', session.id)
@@ -174,9 +203,13 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
       <h2 class="m-0 text-xs font-normal text-muted-foreground">
         {{ t('agent.history') }}
       </h2>
-      <div v-if="$slots.actions" class="ml-auto flex items-center">
+      <div class="ml-auto flex items-center gap-1">
         <slot name="actions" />
+        <ChatSearchButton :pressed="searching" @toggle="toggleSearch" />
       </div>
+    </div>
+    <div v-if="searching" class="shrink-0 px-4 pb-1">
+      <ChatSearchField v-model="query" @close="closeSearch" />
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-2">
@@ -185,6 +218,13 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
         class="px-2 py-8 text-center text-sm text-muted-foreground"
       >
         {{ t('agent.historyEmpty') }}
+      </p>
+      <p
+        v-else-if="noMatches"
+        data-testid="chat-history-no-match"
+        class="px-2 py-8 text-center text-sm text-muted-foreground"
+      >
+        {{ t('agent.canvas.noChatsMatch') }}
       </p>
 
       <section v-for="[key, label, items] in sections" :key class="mb-3">

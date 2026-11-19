@@ -396,3 +396,39 @@ describe('ChatHistoryScreen', () => {
     expect(emitted().rename).toBeUndefined()
   })
 })
+
+describe('ChatHistoryScreen search', () => {
+  const groups: HistoryGroups = {
+    ...emptyGroups,
+    today: [{ ...originalSession, title: 'Blurry faces' }],
+    yesterday: [{ ...secondSession, title: 'Batch job' }]
+  }
+
+  it('filters chats across sections, hides empty sections, and says when nothing matches', async () => {
+    const user = userEvent.setup()
+    renderScreen(groups)
+
+    await user.click(screen.getByRole('button', { name: 'Search chats…' }))
+    await user.keyboard('blur')
+
+    expect(screen.getByText('Blurry faces')).toBeInTheDocument()
+    expect(screen.queryByText('Batch job')).not.toBeInTheDocument()
+    expect(renderedBucketLabels()).toEqual(['Today'])
+
+    await user.keyboard('zzz')
+    expect(screen.getByTestId('chat-history-no-match')).toBeInTheDocument()
+  })
+
+  it('clears and closes on Escape', async () => {
+    const user = userEvent.setup()
+    renderScreen(groups)
+
+    await user.click(screen.getByRole('button', { name: 'Search chats…' }))
+    await user.keyboard('blur{Escape}')
+
+    expect(
+      screen.queryByRole('searchbox', { name: 'Search chats…' })
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Batch job')).toBeInTheDocument()
+  })
+})
