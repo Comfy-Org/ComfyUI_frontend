@@ -13,7 +13,7 @@ const {
   label
 } = defineProps<{
   status: PinStatus
-  pinStyle?: 'bubble' | 'button' | 'buttonDot'
+  pinStyle?: 'bubble' | 'buttonDot'
   count?: number
   label: string
 }>()
@@ -23,11 +23,6 @@ const DOT: Partial<Record<PinStatus, string>> = {
   waiting: 'bg-warning',
   done: 'bg-success',
   failed: 'bg-destructive'
-}
-const RING: Partial<Record<PinStatus, string>> = {
-  waiting: 'ring-2 ring-warning',
-  done: 'ring-2 ring-success',
-  failed: 'ring-2 ring-destructive'
 }
 const working = computed(() => status === 'working' && count === 1)
 </script>
@@ -43,8 +38,7 @@ const working = computed(() => status === 'working' && count === 1)
     :class="
       cn(
         'pointer-events-auto relative size-7 border border-border shadow-md',
-        pinStyle === 'bubble' ? 'rounded-full rounded-bl-none' : 'rounded-lg',
-        pinStyle === 'button' && RING[status]
+        pinStyle === 'bubble' ? 'rounded-full rounded-bl-none' : 'rounded-lg'
       )
     "
     @click="emit('open')"
@@ -57,7 +51,7 @@ const working = computed(() => status === 'working' && count === 1)
     />
     <i v-else aria-hidden="true" class="icon-[lucide--astroid]" />
     <span
-      v-if="pinStyle !== 'button' && DOT[status]"
+      v-if="DOT[status]"
       aria-hidden="true"
       data-testid="canvas-agent-pin-dot"
       :class="

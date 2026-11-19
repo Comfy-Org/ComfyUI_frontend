@@ -11,7 +11,7 @@ export interface Des1270Options {
   composerOpens: 'aboveToolbar' | 'morph' | 'bottom'
   pinsControl: 'toolbar' | 'history' | 'both'
   chatHistory: 'screen' | 'menu'
-  pinStyle: 'bubble' | 'button' | 'buttonDot'
+  pinStyle: 'bubble' | 'buttonDot'
   jumpZoom: 'cap' | 'fit'
   composerNodes: 'none' | 'line' | 'count'
   examplePrompts: 'off' | 'chips' | 'list'
@@ -44,6 +44,9 @@ export const options = useLocalStorage<Des1270Options>(
   },
   { mergeDefaults: true }
 )
+
+const savedPinStyle: string = options.value.pinStyle
+if (savedPinStyle === 'button') options.value.pinStyle = 'buttonDot'
 
 /** What a canvas chat's pin shows. `seen` is finished and already opened. */
 export type PinStatus = 'working' | 'waiting' | 'done' | 'failed' | 'seen'
