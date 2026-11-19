@@ -6576,8 +6576,8 @@
       "upgradePlan": "Upgrade plan"
     },
     "chatTile": {
-      "heading": "Chats in {workflowName}",
-      "headingCount": "Chats in this workflow ({count})"
+      "heading": "Chats in this workflow",
+      "headingCut": "Chats in this workflow · {shown} of {total}"
     },
     "alreadyNewChat": "Already in a new chat",
     "startNewChat": "Start a new chat"

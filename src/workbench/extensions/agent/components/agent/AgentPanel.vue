@@ -457,11 +457,12 @@ const onHybridLanding = computed(
     !shownEntries.value.length &&
     !resumingChat.value
 )
-const landingChatCount = computed(() => {
-  if (!landing) return String(canvasSessions.value.length)
-  return landing.hasMore
-    ? `${landing.chats.length}+`
-    : String(landing.chats.length)
+const LANDING_SHOWN = 5
+const landingHeading = computed(() => {
+  const total = landing ? undefined : canvasSessions.value.length
+  if (total === undefined || total <= LANDING_SHOWN)
+    return t('agent.chatTile.heading')
+  return t('agent.chatTile.headingCut', { shown: LANDING_SHOWN, total })
 })
 const {
   searching: landingSearching,
@@ -666,7 +667,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             data-testid="agent-landing-heading"
             class="m-0 min-w-0 flex-1 truncate px-2 text-xs font-normal text-muted-foreground"
           >
-            {{ t('agent.chatTile.headingCount', { count: landingChatCount }) }}
+            {{ landingHeading }}
           </h2>
           <ChatSearchButton
             :pressed="landingSearching"

@@ -71,9 +71,7 @@ function nodesOf(meta: ChatRowMeta | undefined) {
   <section
     v-if="!waitingToShowLoading"
     data-testid="hybrid-chat-landing"
-    :aria-label="
-      t('agent.chatTile.heading', { workflowName: landing.workflowName })
-    "
+    :aria-label="t('agent.chatTile.heading')"
     :aria-busy="landing.status === 'loading'"
     class="flex h-full flex-col overflow-y-auto px-2 pt-1 pb-4"
   >
