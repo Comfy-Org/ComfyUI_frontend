@@ -194,7 +194,6 @@ const GROUPS = [
     label: 'Composer nodes',
     choices: [
       { value: 'none', label: 'None' },
-      { value: 'line', label: 'Chips, one line' },
       { value: 'count', label: 'Count chip' }
     ]
   },

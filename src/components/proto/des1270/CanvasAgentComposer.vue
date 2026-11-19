@@ -106,23 +106,6 @@ function onKeydown(event: KeyboardEvent): void {
       )
     "
   >
-    <div
-      v-if="options.composerNodes === 'line' && titles.length"
-      data-testid="canvas-agent-composer-nodes"
-      :class="cn('flex gap-1 overflow-x-auto', bare && 'px-2 pt-1')"
-    >
-      <Tag
-        v-for="(title, index) in titles"
-        :key="`${index}-${title}`"
-        :label="title"
-        shape="rounded"
-        class="shrink-0"
-      >
-        <template #icon>
-          <i aria-hidden="true" class="icon-[comfy--node] size-3" />
-        </template>
-      </Tag>
-    </div>
     <div :class="cn('flex items-center gap-2', bare && 'h-8 pl-2')">
       <TextTooltip
         v-if="options.composerNodes === 'count' && titles.length"
