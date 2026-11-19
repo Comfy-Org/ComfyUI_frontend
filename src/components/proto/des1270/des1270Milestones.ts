@@ -7,7 +7,7 @@ export interface Milestone {
   preset: Des1270Options
 }
 
-const M1: Des1270Options = {
+const PRD_M1: Des1270Options = {
   reveal: 'toolbar',
   toolbarFill: 'white',
   composerOpens: 'aboveToolbar',
@@ -21,7 +21,8 @@ const M1: Des1270Options = {
   canvasPins: 'on',
   nodeMenuAsk: 'on',
   topbarAgent: 'show',
-  composerNodePick: 'show'
+  composerNodePick: 'show',
+  sendTo: 'canvasChat'
 }
 
 /** The milestones at the top of the tune panel. Edit a preset here to change what picking it sets. */
@@ -30,7 +31,7 @@ export const MILESTONES: readonly Milestone[] = [
     id: 'today',
     label: '0 · Today (main)',
     preset: {
-      ...M1,
+      ...PRD_M1,
       reveal: 'off',
       pinStyle: 'bubble',
       examplePrompts: 'off',
@@ -38,12 +39,24 @@ export const MILESTONES: readonly Milestone[] = [
       nodeMenuAsk: 'off'
     }
   },
-  { id: 'm1', label: '1 · M1 (PRD)', preset: M1 },
   {
-    id: 'm2',
-    label: '2 · M2 (PRD)',
+    id: 'mvp',
+    label: '1 · M1 (MVP)',
     preset: {
-      ...M1,
+      ...PRD_M1,
+      composerOpens: 'morph',
+      examplePrompts: 'list',
+      canvasPins: 'off',
+      nodeMenuAsk: 'off',
+      sendTo: 'panelChat'
+    }
+  },
+  { id: 'm2', label: '2 · M2 (PRD)', preset: PRD_M1 },
+  {
+    id: 'm3',
+    label: '3 · M3 (PRD)',
+    preset: {
+      ...PRD_M1,
       composerOpens: 'bottom',
       chatHistory: 'menu',
       pinsControl: 'history',

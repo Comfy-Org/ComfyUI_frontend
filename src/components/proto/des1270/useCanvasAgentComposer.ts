@@ -5,9 +5,13 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { ComposerTarget } from '@/workbench/extensions/agent/proto/des1270'
 import {
   ask,
+  askInPanel,
   composerFor,
+  currentPanelChat,
+  pendingPanelDraft,
   openCardId,
   options,
   panelChatId,
@@ -40,10 +44,33 @@ export function useCanvasAgentComposer() {
     composerFor.value = null
   }
 
+  function sendToPanel(
+    target: ComposerTarget,
+    scope: string,
+    text: string
+  ): void {
+    composerFor.value = null
+    panel.view = { screen: 'chat' }
+    panel.open('topbar_button')
+    const current = currentPanelChat(scope)
+    if (current?.status === 'working') {
+      panelChatId.value = current.id
+      pendingPanelDraft.value = {
+        text,
+        nodeIds: target.ids,
+        nodeTitles: target.titles
+      }
+      return
+    }
+    panelChatId.value = askInPanel(scope, target.ids, target.titles, text).id
+  }
+
   function send(text: string, sent: SendOptions = {}): void {
     const target = composerFor.value
     const scope = scopeOf(workflowStore.activeWorkflow)
     if (!target || !scope) return
+    if (options.value.sendTo === 'panelChat')
+      return sendToPanel(target, scope, text)
     const chat = ask(scope, target.ids, target.titles, text)
     composerFor.value = null
     const toPanel = sent.action && options.value.actionPrompts === 'panel'

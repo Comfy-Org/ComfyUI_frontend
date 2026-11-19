@@ -20,6 +20,7 @@ export interface Des1270Options {
   nodeMenuAsk: 'on' | 'off'
   topbarAgent: 'show' | 'hide'
   composerNodePick: 'show' | 'hide'
+  sendTo: 'canvasChat' | 'panelChat'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -38,7 +39,8 @@ export const options = useLocalStorage<Des1270Options>(
     canvasPins: 'on',
     nodeMenuAsk: 'on',
     topbarAgent: 'show',
-    composerNodePick: 'show'
+    composerNodePick: 'show',
+    sendTo: 'canvasChat'
   },
   { mergeDefaults: true }
 )
@@ -51,6 +53,7 @@ export interface CanvasChatMessage {
   text: string
   choices?: string[]
   error?: boolean
+  nodeTitles?: string[]
 }
 
 export interface CanvasChat {
@@ -211,11 +214,65 @@ export function ask(
   return live
 }
 
+/**
+ * The chat the side panel would show for this tab: the one it shows now, else
+ * the tab's latest.
+ */
+export function currentPanelChat(scope: string): CanvasChat | undefined {
+  const shown = panelChatId.value ? find(panelChatId.value) : undefined
+  return shown?.scope === scope ? shown : latest(scope)
+}
+
+/** Sends a message about these nodes to the panel's current chat, or starts one; the nodes go with the message. */
+export function askInPanel(
+  scope: string,
+  nodeIds: string[],
+  nodeTitles: string[],
+  text: string
+): CanvasChat {
+  const current = currentPanelChat(scope)
+  if (current) {
+    current.messages.push({ role: 'user', text, nodeTitles })
+    startWork(current)
+    return current
+  }
+  chats.value = [
+    ...chats.value,
+    {
+      id: `canvas-${Date.now()}-${chats.value.length}`,
+      scope,
+      title: titleFor(text),
+      nodeIds,
+      nodeTitles,
+      status: 'working',
+      messages: [{ role: 'user', text, nodeTitles }],
+      updatedAt: Date.now()
+    }
+  ]
+  const started = chats.value[chats.value.length - 1]
+  startWork(started)
+  return started
+}
+
+/** A question the panel should put in its composer, with its nodes, because the chat was busy. */
+export interface PanelDraft {
+  text: string
+  nodeIds: string[]
+  nodeTitles: string[]
+}
+
+/** The draft waiting for the side panel's composer; the panel clears it. */
+export const pendingPanelDraft = ref<PanelDraft | null>(null)
+
 /** Sends a reply in an existing canvas chat. */
-export function reply(id: string, text: string): void {
+export function reply(id: string, text: string, nodeTitles?: string[]): void {
   const chat = find(id)
   if (!chat || !text.trim()) return
-  chat.messages.push({ role: 'user', text })
+  chat.messages.push(
+    nodeTitles?.length
+      ? { role: 'user', text, nodeTitles }
+      : { role: 'user', text }
+  )
   startWork(chat)
 }
 

@@ -6,6 +6,9 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyW
 import {
   WORK_MS,
   ask,
+  askInPanel,
+  currentPanelChat,
+  panelChatId,
   canvasTabStatus,
   chatForNodes,
   chats,
@@ -273,4 +276,47 @@ describe('DES-1270 hiding canvas pins', () => {
       expect(showsPinsControl(place)).toBe(shown)
     }
   )
+})
+
+describe('DES-1270 send to the current panel chat', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetChats()
+    panelChatId.value = null
+  })
+
+  it('starts a chat when the tab has none, with the nodes on the message', () => {
+    const chat = askInPanel(TAB_A, ['7'], ['KSampler'], 'What does this do?')
+
+    expect(chatsIn(TAB_A)).toHaveLength(1)
+    expect(chat.status).toBe('working')
+    expect(chat.messages).toEqual([
+      { role: 'user', text: 'What does this do?', nodeTitles: ['KSampler'] }
+    ])
+  })
+
+  it('adds to the chat the panel shows, even for other nodes', () => {
+    const first = askInPanel(TAB_A, ['7'], ['KSampler'], 'First')
+    vi.advanceTimersByTime(WORK_MS)
+    panelChatId.value = first.id
+
+    const second = askInPanel(TAB_A, ['8'], ['VAE Decode'], 'Second')
+
+    expect(second.id).toBe(first.id)
+    expect(chatsIn(TAB_A)).toHaveLength(1)
+    expect(second.messages.at(-1)).toEqual({
+      role: 'user',
+      text: 'Second',
+      nodeTitles: ['VAE Decode']
+    })
+    expect(second.status).toBe('working')
+  })
+
+  it("uses the tab's latest chat when the panel shows another tab's", () => {
+    const other = askInPanel(TAB_B, ['1'], ['Load Image'], 'Other tab')
+    panelChatId.value = other.id
+    const mine = askInPanel(TAB_A, ['7'], ['KSampler'], 'Mine')
+
+    expect(currentPanelChat(TAB_A)?.id).toBe(mine.id)
+  })
 })

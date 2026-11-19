@@ -6228,7 +6228,8 @@
         "done": "finished, not seen",
         "failed": "failed",
         "seen": "finished"
-      }
+      },
+      "busy": "Comfy Agent is still working. Send your question when it's done."
     },
     "previewAsset": "Preview {name}",
     "title": "Comfy Agent",

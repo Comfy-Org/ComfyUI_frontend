@@ -1,32 +1,93 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Des1270Options } from '@/workbench/extensions/agent/proto/des1270'
+
 import { MILESTONES, currentMilestone } from './des1270Milestones'
 
+const OLD_M1: Des1270Options = {
+  reveal: 'toolbar',
+  toolbarFill: 'white',
+  composerOpens: 'aboveToolbar',
+  pinsControl: 'toolbar',
+  chatHistory: 'screen',
+  pinStyle: 'buttonDot',
+  jumpZoom: 'cap',
+  composerNodes: 'none',
+  examplePrompts: 'chips',
+  actionPrompts: 'canvas',
+  canvasPins: 'on',
+  nodeMenuAsk: 'on',
+  topbarAgent: 'show',
+  composerNodePick: 'show',
+  sendTo: 'canvasChat'
+}
+
+const preset = (id: string) =>
+  MILESTONES.find((milestone) => milestone.id === id)?.preset
+
+function changedKeys(a: Des1270Options, b: Des1270Options): string[] {
+  return (Object.keys(a) as (keyof Des1270Options)[]).filter(
+    (key) => a[key] !== b[key]
+  )
+}
+
 describe('tune milestones', () => {
+  it('lists Today, the MVP, then the two PRD milestones', () => {
+    expect(MILESTONES.map((milestone) => milestone.label)).toEqual([
+      '0 · Today (main)',
+      '1 · M1 (MVP)',
+      '2 · M2 (PRD)',
+      '3 · M3 (PRD)'
+    ])
+  })
+
   it('finds the milestone whose preset matches every option', () => {
     for (const milestone of MILESTONES)
       expect(currentMilestone({ ...milestone.preset })?.id).toBe(milestone.id)
   })
 
   it('is custom once any option differs from every preset', () => {
-    const [, m1] = MILESTONES
-    expect(currentMilestone({ ...m1.preset, jumpZoom: 'fit' })).toBeUndefined()
+    expect(
+      currentMilestone({ ...preset('mvp')!, jumpZoom: 'fit' })
+    ).toBeUndefined()
   })
 
-  it('keeps M2 to the PRD differences from M1', () => {
-    const [, m1, m2] = MILESTONES
-    const changed = (
-      Object.keys(m1.preset) as (keyof typeof m1.preset)[]
-    ).filter((key) => m1.preset[key] !== m2.preset[key])
-    expect(changed).toEqual(
+  it('keeps M2 as the old PRD M1 and M3 as the old PRD M2', () => {
+    expect(preset('m2')).toEqual(OLD_M1)
+    expect(preset('m3')).toEqual({
+      ...OLD_M1,
+      composerOpens: 'bottom',
+      chatHistory: 'menu',
+      pinsControl: 'history',
+      topbarAgent: 'hide',
+      composerNodePick: 'hide'
+    })
+  })
+
+  it('sets the MVP apart from M2 only where the shipped MVP differs', () => {
+    const mvp = preset('mvp')!
+    expect(changedKeys(mvp, OLD_M1)).toEqual(
       expect.arrayContaining([
         'composerOpens',
-        'chatHistory',
-        'pinsControl',
-        'topbarAgent',
-        'composerNodePick'
+        'examplePrompts',
+        'canvasPins',
+        'nodeMenuAsk',
+        'sendTo'
       ])
     )
-    expect(changed).toHaveLength(5)
+    expect(changedKeys(mvp, OLD_M1)).toHaveLength(5)
+    expect(mvp).toMatchObject({
+      reveal: 'toolbar',
+      toolbarFill: 'white',
+      composerOpens: 'morph',
+      composerNodes: 'none',
+      examplePrompts: 'list',
+      canvasPins: 'off',
+      nodeMenuAsk: 'off',
+      chatHistory: 'screen',
+      topbarAgent: 'show',
+      composerNodePick: 'show',
+      sendTo: 'panelChat'
+    })
   })
 })

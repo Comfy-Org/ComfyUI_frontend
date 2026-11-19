@@ -65,6 +65,7 @@ import {
   historyRows
 } from '@/components/proto/des1270/chatHistoryMenu'
 import CanvasAgentPinsToggle from '@/components/proto/des1270/CanvasAgentPinsToggle.vue'
+import { usePanelChatSend } from '@/components/proto/des1270/usePanelChatSend'
 import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
 
 const {
@@ -382,7 +383,7 @@ function canvasEntries(chat: CanvasChat): ConversationEntry[] {
           id: `${chat.id}-${i}`,
           role: 'user',
           text: message.text,
-          tags: i === 0 ? chat.nodeTitles : undefined
+          tags: message.nodeTitles ?? (i === 0 ? chat.nodeTitles : undefined)
         }
       : {
           id: `${chat.id}-${i}`,
@@ -513,11 +514,14 @@ function removeAttachment(id: string): void {
   composerRef.value?.removeAttachment(id)
 }
 
+const { sendInPanelChat } = usePanelChatSend()
+
 function onComposerSend(
   text: string,
   attachments: ComposerAttachment[],
   references?: WorkflowReference[]
 ): void {
+  if (sendInPanelChat(text)) return
   if (references !== undefined) emit('send', text, attachments, references)
   else emit('send', text, attachments)
 }

@@ -179,6 +179,14 @@ const GROUPS = [
     ]
   },
   {
+    key: 'sendTo',
+    label: 'Send goes to',
+    choices: [
+      { value: 'canvasChat', label: 'Canvas chat' },
+      { value: 'panelChat', label: 'Current panel chat' }
+    ]
+  },
+  {
     key: 'actionPrompts',
     label: 'Action prompts',
     choices: [
