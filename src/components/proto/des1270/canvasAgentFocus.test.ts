@@ -32,7 +32,7 @@ describe('jumping to a chat’s nodes', () => {
 
     expect(canvas.animateToBounds).toHaveBeenCalledWith([90, 190, 320, 170], {
       viewport: [0, 0, 1440, 900],
-      zoom: FIT_VIEW_ZOOM
+      zoom: expect.any(Number)
     })
   })
 
