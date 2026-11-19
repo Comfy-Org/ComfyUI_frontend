@@ -220,14 +220,6 @@ const GROUPS = [
     ]
   },
   {
-    key: 'jumpZoom',
-    label: 'Jump zoom',
-    choices: [
-      { value: 'cap', label: 'Cap at 100%' },
-      { value: 'fit', label: 'Fit View (uncapped)' }
-    ]
-  },
-  {
     key: 'canvasPins',
     label: 'Canvas pins',
     choices: [

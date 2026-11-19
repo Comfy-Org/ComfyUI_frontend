@@ -47,10 +47,10 @@ describe('jumping to a chat’s nodes', () => {
     )
   })
 
-  it('passes the capped zoom to animateToBounds', () => {
+  it('passes the 100% capped zoom to animateToBounds', () => {
     const canvas = fakeCanvas()
 
-    animateToNodes(canvas, [node(100, 200, 300, 150)], { maxScale: 1 })
+    animateToNodes(canvas, [node(100, 200, 300, 150)])
 
     const { zoom } = canvas.animateToBounds.mock.calls[0][1]
     expect(scaleFor(zoom, [90, 190, 320, 170])).toBeCloseTo(1)
@@ -70,22 +70,18 @@ describe('jump zoom', () => {
 
   it('stops at 100% when Fit View would frame a small node closer', () => {
     expect(scaleFor(FIT_VIEW_ZOOM, small)).toBeGreaterThan(1)
-    expect(scaleFor(jumpZoom(small, VIEW, 0.4, 1), small)).toBeCloseTo(1)
+    expect(scaleFor(jumpZoom(small, VIEW, 0.4), small)).toBeCloseTo(1)
   })
 
   it('keeps Fit View framing when the nodes already fit below 100%', () => {
-    expect(jumpZoom(wide, VIEW, 0.4, 1)).toBe(FIT_VIEW_ZOOM)
-  })
-
-  it('is plain Fit View when uncapped', () => {
-    expect(jumpZoom(small, VIEW, 0.4, null)).toBe(FIT_VIEW_ZOOM)
+    expect(jumpZoom(wide, VIEW, 0.4)).toBe(FIT_VIEW_ZOOM)
   })
 
   it('only pans when already zoomed in past 100%', () => {
-    expect(jumpZoom(small, VIEW, 1.5, 1)).toBe(0)
+    expect(jumpZoom(small, VIEW, 1.5)).toBe(0)
   })
 
   it('zooms out when the nodes would not fit at the current zoom', () => {
-    expect(jumpZoom(wide, VIEW, 1.5, 1)).toBe(FIT_VIEW_ZOOM)
+    expect(jumpZoom(wide, VIEW, 1.5)).toBe(FIT_VIEW_ZOOM)
   })
 })

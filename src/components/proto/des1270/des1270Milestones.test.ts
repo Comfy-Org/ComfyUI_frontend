@@ -11,7 +11,6 @@ const OLD_M1: Des1270Options = {
   pinsControl: 'toolbar',
   chatHistory: 'screen',
   pinStyle: 'buttonDot',
-  jumpZoom: 'cap',
   composerNodes: 'none',
   examplePrompts: 'chips',
   actionPrompts: 'canvas',
@@ -48,7 +47,7 @@ describe('tune milestones', () => {
 
   it('is custom once any option differs from every preset', () => {
     expect(
-      currentMilestone({ ...preset('mvp')!, jumpZoom: 'fit' })
+      currentMilestone({ ...preset('mvp')!, chatHistory: 'menu' })
     ).toBeUndefined()
   })
 

@@ -240,14 +240,10 @@ function pinLabel(ids: string[]): string {
     : ''
 }
 
-const jumpOptions = () => ({
-  maxScale: options.value.jumpZoom === 'cap' ? 1 : null
-})
-
 function onPin(ids: string[]): void {
   if (ids.length > 1) {
     const nodeIds = ids.flatMap((id) => chatById(id)?.nodeIds ?? [])
-    animateToNodes(lg, nodesFor([...new Set(nodeIds)]), jumpOptions())
+    animateToNodes(lg, nodesFor([...new Set(nodeIds)]))
     return
   }
   composerFor.value = null
@@ -270,7 +266,7 @@ function openInPanel(chat: CanvasChat): void {
 
 watch(focusRequest, (ids) => {
   if (!ids) return
-  animateToNodes(lg, nodesFor(ids), jumpOptions())
+  animateToNodes(lg, nodesFor(ids))
   focusRequest.value = null
 })
 

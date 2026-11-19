@@ -14,7 +14,6 @@ const PRD_M1: Des1270Options = {
   pinsControl: 'toolbar',
   chatHistory: 'screen',
   pinStyle: 'buttonDot',
-  jumpZoom: 'cap',
   composerNodes: 'none',
   examplePrompts: 'chips',
   actionPrompts: 'canvas',

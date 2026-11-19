@@ -12,7 +12,6 @@ export interface Des1270Options {
   pinsControl: 'toolbar' | 'history' | 'both'
   chatHistory: 'screen' | 'menu'
   pinStyle: 'bubble' | 'buttonDot'
-  jumpZoom: 'cap' | 'fit'
   composerNodes: 'none' | 'line' | 'count'
   examplePrompts: 'off' | 'chips' | 'list'
   actionPrompts: 'canvas' | 'panel'
@@ -32,7 +31,6 @@ export const options = useLocalStorage<Des1270Options>(
     pinsControl: 'both',
     chatHistory: 'screen',
     pinStyle: 'bubble',
-    jumpZoom: 'cap',
     composerNodes: 'none',
     examplePrompts: 'off',
     actionPrompts: 'canvas',
@@ -47,6 +45,12 @@ export const options = useLocalStorage<Des1270Options>(
 
 const savedPinStyle: string = options.value.pinStyle
 if (savedPinStyle === 'button') options.value.pinStyle = 'buttonDot'
+if ('jumpZoom' in options.value) {
+  const { jumpZoom: _dropped, ...kept } = options.value as Des1270Options & {
+    jumpZoom?: unknown
+  }
+  options.value = kept
+}
 
 /** What a canvas chat's pin shows. `seen` is finished and already opened. */
 export type PinStatus = 'working' | 'waiting' | 'done' | 'failed' | 'seen'
