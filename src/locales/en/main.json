@@ -6577,7 +6577,7 @@
     },
     "chatTile": {
       "heading": "Chats in {workflowName}",
-      "headingCount": "Chats in {workflowName} ({count})"
+      "headingCount": "Chats in this workflow ({count})"
     },
     "alreadyNewChat": "Already in a new chat",
     "startNewChat": "Start a new chat"

@@ -666,12 +666,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             data-testid="agent-landing-heading"
             class="m-0 min-w-0 flex-1 truncate px-2 text-xs font-normal text-muted-foreground"
           >
-            {{
-              t('agent.chatTile.headingCount', {
-                workflowName: shownLanding?.workflowName ?? '',
-                count: landingChatCount
-              })
-            }}
+            {{ t('agent.chatTile.headingCount', { count: landingChatCount }) }}
           </h2>
           <ChatSearchButton
             :pressed="landingSearching"
@@ -856,14 +851,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             "
             @workflow-target-required="onWorkflowTargetRequired"
           >
-            <template
-              v-if="
-                !onHybridLanding ||
-                workflowDetached ||
-                selectingTabPath !== null
-              "
-              #header
-            >
+            <template #header>
               <WorkflowSelectorChip
                 ref="workflowSelectorRef"
                 :active-tab
