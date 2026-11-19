@@ -52,9 +52,7 @@ const matches = computed(() =>
 const shown = computed(() =>
   query ? matches.value : matches.value.slice(0, SHOWN)
 )
-const hasMore = computed(
-  () => !query && (allChats.value.length > SHOWN || landing.hasMore)
-)
+const showAllChats = computed(() => !query)
 
 function nodesOf(meta: ChatRowMeta | undefined) {
   return meta
@@ -138,7 +136,7 @@ function nodesOf(meta: ChatRowMeta | undefined) {
         </li>
       </ul>
       <Button
-        v-if="hasMore"
+        v-if="showAllChats"
         type="button"
         variant="muted-textonly"
         size="sm"

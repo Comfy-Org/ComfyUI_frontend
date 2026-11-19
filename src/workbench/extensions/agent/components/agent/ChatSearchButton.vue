@@ -21,6 +21,6 @@ const { t } = useI18n()
     class="size-6"
     @click="emit('toggle')"
   >
-    <i aria-hidden="true" class="icon-[lucide--search] size-3.5" />
+    <i aria-hidden="true" class="icon-[lucide--search]" />
   </Button>
 </template>

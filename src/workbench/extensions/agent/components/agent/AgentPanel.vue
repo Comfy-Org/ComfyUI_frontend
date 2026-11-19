@@ -627,8 +627,14 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         :inert="blocked"
         class="flex h-10 shrink-0 items-center px-2"
       >
+        <span
+          v-if="onHybridLanding"
+          aria-hidden="true"
+          data-testid="agent-landing-history-spacer"
+          class="size-6 shrink-0"
+        />
         <CanvasAgentHistoryMenu
-          v-if="historyAsMenu"
+          v-else-if="historyAsMenu"
           :rows="historyMenuRows"
           :current-id="panelChatId ?? sessionId"
           :show-pins-toggle="showsPinsControl('history')"

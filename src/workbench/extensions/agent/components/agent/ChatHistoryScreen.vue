@@ -271,12 +271,13 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
                     <Button
                       variant="muted-textonly"
                       size="icon-sm"
+                      class="size-6"
                       :aria-label="t('agent.chatOptions')"
                       :disabled="loadingId === session.id"
                     >
                       <i
                         aria-hidden="true"
-                        class="icon-[lucide--chevron-down] size-3"
+                        class="icon-[lucide--chevron-down]"
                       />
                     </Button>
                   </template>
