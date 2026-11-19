@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener, useLocalStorage } from '@vueuse/core'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 
@@ -22,7 +22,8 @@ import {
   options,
   resetChats,
   scopeOf,
-  seedChat
+  seedChat,
+  seedMockChats
 } from '@/workbench/extensions/agent/proto/des1270'
 
 import type { Milestone } from './des1270Milestones'
@@ -97,6 +98,33 @@ function zoomedOut(): void {
   show(nodes, 0.3)
 }
 
+function workflowWithChats(): boolean {
+  const here = scope.value
+  const nodes = canvas().graph?.nodes ?? []
+  if (!here || !nodes.length) return false
+  const sampler = nodes.find((n) => n.type === 'KSampler')
+  seedMockChats(here, {
+    sampler: sampler && { id: String(sampler.id), title: titles([sampler])[0] },
+    prompts: prompts().map((n) => ({ id: String(n.id), title: titles([n])[0] }))
+  })
+  return true
+}
+
+const mockSeeded = useLocalStorage('proto.des1270.mockSeeded.v1', false)
+watch(
+  scope,
+  (here) => {
+    if (mockSeeded.value || !here || chatsIn(here).length) return
+    let tries = 0
+    const attempt = () => {
+      if (workflowWithChats()) mockSeeded.value = true
+      else if (++tries < 40) setTimeout(attempt, 250)
+    }
+    attempt()
+  },
+  { immediate: true }
+)
+
 const SCENARIOS: { label: string; run: () => void }[] = [
   {
     label: 'Select two prompts',
@@ -111,7 +139,8 @@ const SCENARIOS: { label: string; run: () => void }[] = [
   { label: 'Finished, not seen', run: () => seed('done') },
   { label: 'Needs an answer', run: () => seed('waiting') },
   { label: 'Failed', run: () => seed('failed') },
-  { label: 'Zoomed out, 5 pins', run: zoomedOut }
+  { label: 'Zoomed out, 5 pins', run: zoomedOut },
+  { label: 'Workflow with chats', run: () => void workflowWithChats() }
 ]
 
 const AGENT: { label: string; run: () => void }[] = [
@@ -200,6 +229,22 @@ const GROUPS = [
     choices: [
       { value: 'bubble', label: 'Comment bubble + dot' },
       { value: 'buttonDot', label: '✦ button + dot' }
+    ]
+  },
+  {
+    key: 'chatLanding',
+    label: 'Workflow with chats',
+    choices: [
+      { value: 'titleList', label: 'Title list (PR 23353)' },
+      { value: 'hybrid', label: 'Hybrid tiles' }
+    ]
+  },
+  {
+    key: 'historyTiles',
+    label: 'History tiles',
+    choices: [
+      { value: 'rows', label: 'Rows (today)' },
+      { value: 'tiles', label: 'Tiles' }
     ]
   },
   {

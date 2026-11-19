@@ -50,6 +50,8 @@ import WorkflowSelectorChip from './composer/WorkflowSelectorChip.vue'
 import AgentPaywallCard from './message/AgentPaywallCard.vue'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import {
+  archiveChat,
+  archivedChatIds,
   chatsIn,
   focusRequest,
   markSeen,
@@ -233,7 +235,38 @@ watch(
 
 const workflowStore = useWorkflowStore()
 const canvasScope = computed(() => scopeOf(workflowStore.activeWorkflow))
-const canvasChats = computed(() => chatsIn(canvasScope.value))
+const canvasChats = computed(() =>
+  chatsIn(canvasScope.value).filter(
+    (chat) => !archivedChatIds.value.includes(chat.id)
+  )
+)
+const canvasSessions = computed(() =>
+  [...canvasChats.value]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .map((chat) => ({
+      id: chat.id,
+      title: chat.title,
+      updatedAt: chat.updatedAt,
+      titleSource: 'server' as const
+    }))
+)
+const shownLanding = computed<FollowLanding | null>(() => {
+  if (landing) return landing
+  if (!canvasSessions.value.length) return null
+  return {
+    workflowName: workflowStore.activeWorkflow?.filename ?? '',
+    status: 'ready',
+    chats: canvasSessions.value.slice(0, 5),
+    hasMore: canvasSessions.value.length > 5,
+    openingId: null,
+    failedId: null
+  }
+})
+
+function onLandingSelect(id: string): void {
+  if (canvasChats.value.some((chat) => chat.id === id)) void onSelectHistory(id)
+  else emit('openLandingChat', id)
+}
 const panelChat = computed(() =>
   anyPanelChat.value?.scope === canvasScope.value
     ? anyPanelChat.value
@@ -427,17 +460,7 @@ watch(
 
 const shownHistoryGroups = computed<HistoryGroups>(() => ({
   ...historyGroups,
-  today: [
-    ...[...canvasChats.value]
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map((chat) => ({
-        id: chat.id,
-        title: chat.title,
-        updatedAt: chat.updatedAt,
-        titleSource: 'server' as const
-      })),
-    ...historyGroups.today
-  ]
+  today: [...canvasSessions.value, ...historyGroups.today]
 }))
 
 function canvasRowMeta(id: string) {
@@ -555,12 +578,14 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         :inert="blocked"
         :groups="shownHistoryGroups"
         :row-meta="canvasRowMeta"
+        :tiles="protoOptions.historyTiles === 'tiles'"
         :loading-id="loadingHistoryId"
         :failed-id="failedHistoryId"
         class="min-h-0 flex-1"
         @back="onBackFromHistory"
         @select="onSelectHistory"
         @delete="onDeleteHistory"
+        @archive="archiveChat"
         @copy-markdown="emit('copyHistory', $event)"
         @rename="(id, title) => emit('renameHistory', id, title)"
       >
@@ -581,7 +606,9 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :rows="historyMenuRows"
           :current-id="panelChatId ?? sessionId"
           :show-pins-toggle="showsPinsControl('history')"
+          :tiles="protoOptions.historyTiles === 'tiles'"
           @select="onSelectFromMenu"
+          @archive="archiveChat"
         >
           <Button
             id="agent-chat-history"
@@ -696,7 +723,10 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
         <NewChatScreen
           v-else
           :opening-workflow-name
-          :landing
+          :landing="shownLanding"
+          :hybrid="protoOptions.chatLanding === 'hybrid'"
+          :chats="landing ? undefined : canvasSessions"
+          :row-meta="canvasRowMeta"
           :user-name
           :has-selection="hasNodeSelectionModeAddition"
           @insert="
@@ -704,7 +734,8 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
               composerRef?.insert(text, prompt)
             }
           "
-          @select-chat="emit('openLandingChat', $event)"
+          @select-chat="onLandingSelect"
+          @archive-chat="archiveChat"
           @retry="emit('retryLanding')"
           @show-all="onOpenHistory"
         />

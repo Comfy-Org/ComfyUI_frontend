@@ -20,6 +20,8 @@ export interface Des1270Options {
   topbarAgent: 'show' | 'hide'
   composerNodePick: 'show' | 'hide'
   sendTo: 'canvasChat' | 'panelChat'
+  chatLanding: 'titleList' | 'hybrid'
+  historyTiles: 'rows' | 'tiles'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -38,7 +40,9 @@ export const options = useLocalStorage<Des1270Options>(
     nodeMenuAsk: 'on',
     topbarAgent: 'show',
     composerNodePick: 'show',
-    sendTo: 'canvasChat'
+    sendTo: 'canvasChat',
+    chatLanding: 'titleList',
+    historyTiles: 'rows'
   },
   { mergeDefaults: true }
 )
@@ -74,6 +78,7 @@ export interface CanvasChat {
   updatedAt: number
   nodeRemoved?: boolean
   removedIds?: string[]
+  held?: boolean
 }
 
 export const WORK_MS = 3000
@@ -408,4 +413,132 @@ export function resetChats(scope?: string | null): void {
   focusRequest.value = null
 }
 
-for (const chat of chats.value) if (chat.status === 'working') startWork(chat)
+for (const chat of chats.value)
+  if (chat.status === 'working' && !chat.held) startWork(chat)
+
+/** Chats archived from a tile; the prototype only hides them. */
+export const archivedChatIds = useLocalStorage<string[]>(
+  'proto.des1270.archived.v1',
+  []
+)
+
+/** Hides a chat everywhere it's listed. */
+export function archiveChat(id: string): void {
+  if (!archivedChatIds.value.includes(id))
+    archivedChatIds.value = [...archivedChatIds.value, id]
+}
+
+/** A node a mock chat is about. */
+export interface MockNode {
+  id: string
+  title: string
+}
+
+const MINUTE = 60_000
+
+/**
+ * Gives a workflow tab a few chats so the panel opens on its chat list: two
+ * from the canvas, one working, one waiting for an answer, and one with a long
+ * title. They stay in their state; the fake agent doesn't run them.
+ */
+export function seedMockChats(
+  scope: string,
+  nodes: { sampler?: MockNode; prompts: MockNode[] }
+): void {
+  resetChats(scope)
+  archivedChatIds.value = []
+  const now = Date.now()
+  const chat = (
+    id: string,
+    title: string,
+    ago: number,
+    status: PinStatus,
+    about: MockNode[],
+    messages: CanvasChatMessage[]
+  ): CanvasChat => ({
+    id: `mock-${id}-${now}`,
+    scope,
+    title,
+    nodeIds: about.map((node) => node.id),
+    nodeTitles: about.map((node) => node.title),
+    status,
+    messages,
+    updatedAt: now - ago,
+    held: true
+  })
+  const sampler = nodes.sampler ? [nodes.sampler] : []
+  chats.value = [
+    ...chats.value,
+    chat(
+      'sunset',
+      'Swap the background for a sunset beach',
+      25 * MINUTE,
+      'working',
+      [],
+      [
+        {
+          role: 'user',
+          text: 'Swap the background for a sunset beach, keep the subject.'
+        }
+      ]
+    ),
+    chat(
+      'upscaler',
+      'Pick an upscaler for print',
+      2 * MINUTE,
+      'waiting',
+      [],
+      [
+        { role: 'user', text: 'I need this at 4K for print.' },
+        {
+          role: 'assistant',
+          text: 'Which matters more for the print?',
+          choices: ['Sharp detail', 'Fast renders']
+        }
+      ]
+    ),
+    chat('blur', 'Blurry faces', 3 * 60 * MINUTE, 'seen', sampler, [
+      {
+        role: 'user',
+        text: 'Why are the faces blurry?',
+        nodeTitles: sampler.map((n) => n.title)
+      },
+      {
+        role: 'assistant',
+        text: 'CFG is 1. Raise it to 6 and add 8 more steps.'
+      }
+    ]),
+    chat(
+      'batch',
+      'Turn this portrait workflow into a batch job that renders twelve seeds and saves each to its own folder',
+      26 * 60 * MINUTE,
+      'seen',
+      [],
+      [
+        { role: 'user', text: 'Make this a batch job with twelve seeds.' },
+        {
+          role: 'assistant',
+          text: 'Done. Each seed now saves to its own folder under output/portraits.'
+        }
+      ]
+    ),
+    chat(
+      'prompts',
+      'Tighten both prompts',
+      3 * 24 * 60 * MINUTE,
+      'done',
+      nodes.prompts,
+      [
+        {
+          role: 'user',
+          text: 'Make these prompts shorter.',
+          nodeTitles: nodes.prompts.map((n) => n.title)
+        },
+        {
+          role: 'assistant',
+          text: 'Both prompts are now under 40 words and keep the lighting cues.'
+        }
+      ]
+    )
+  ]
+}

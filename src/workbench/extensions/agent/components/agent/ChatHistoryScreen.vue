@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTimestamp } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -9,7 +10,9 @@ import Menu from '@comfyorg/design-system/menu/Menu'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
 import ChatHistorySelectButton from './ChatHistorySelectButton.vue'
+import ChatTile from './ChatTile.vue'
 import type { ChatRowMeta } from '@/components/proto/des1270/chatHistoryMenu'
+import { relativeTime } from '@/components/proto/des1270/chatHistoryMenu'
 
 import type {
   ChatSession,
@@ -19,13 +22,16 @@ import type {
 const {
   groups,
   loadingId = null,
-  failedId = null
+  failedId = null,
+  rowMeta,
+  tiles = false
 } = defineProps<{
   groups: HistoryGroups
   loadingId?: string | null
   failedId?: string | null
   /** Extra row details for chats started from the canvas: the node, and the pin status. */
   rowMeta?: (id: string) => ChatRowMeta | undefined
+  tiles?: boolean
 }>()
 const emit = defineEmits<{
   back: []
@@ -33,9 +39,22 @@ const emit = defineEmits<{
   delete: [id: string]
   copyMarkdown: [id: string]
   rename: [id: string, title: string]
+  archive: [id: string]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const now = useTimestamp({ interval: 30_000 })
+
+function tileNodes(id: string) {
+  const meta = rowMeta?.(id)
+  return meta
+    ? {
+        label: meta.subtitle,
+        onWorkflow: meta.onWorkflow,
+        nodeList: meta.nodeList
+      }
+    : undefined
+}
 
 const sections = computed(() =>
   (
@@ -173,8 +192,63 @@ function getSessionMenuItems(session: ChatSession): MenuItem[] {
         <p class="my-0 px-2 py-1 text-xs text-muted-foreground">
           {{ label }}
         </p>
+        <div v-if="tiles" class="flex flex-col gap-1">
+          <template v-for="session in items" :key="session.id">
+            <div
+              v-if="renamingId === session.id"
+              class="flex items-center px-3 py-2"
+            >
+              <Input
+                :ref="focusInput"
+                v-model="renameDraft"
+                type="text"
+                :aria-label="t('g.rename')"
+                :maxlength="MAX_TITLE_LENGTH"
+                class="h-8 flex-1 px-3"
+                @keydown="onRenameKeydown(session, $event)"
+                @blur="commitRename(session)"
+              />
+            </div>
+            <ChatTile
+              v-else
+              :title="session.title"
+              :time="relativeTime(session.updatedAt, now, locale, 'narrow')"
+              :preview="rowMeta?.(session.id)?.preview"
+              :nodes="tileNodes(session.id)"
+              :status="rowMeta?.(session.id)?.status"
+              :loading="loadingId === session.id"
+              @select="pick(session)"
+              @archive="emit('archive', session.id)"
+            >
+              <template #actions>
+                <Menu
+                  :items="getSessionMenuItems(session)"
+                  side="bottom"
+                  align="end"
+                  :side-offset="4"
+                  class="agent-scope"
+                  @close-auto-focus="onMenuCloseAutoFocus"
+                >
+                  <template #trigger>
+                    <Button
+                      variant="muted-textonly"
+                      size="icon-sm"
+                      :aria-label="t('agent.chatOptions')"
+                      :disabled="loadingId === session.id"
+                    >
+                      <i
+                        aria-hidden="true"
+                        class="icon-[lucide--chevron-down] size-3"
+                      />
+                    </Button>
+                  </template>
+                </Menu>
+              </template>
+            </ChatTile>
+          </template>
+        </div>
         <div
-          v-for="session in items"
+          v-for="session in tiles ? [] : items"
           :key="session.id"
           class="group flex items-center gap-2 rounded-sm px-2 py-1 hover:bg-accent"
         >

@@ -21,7 +21,9 @@ const PRD_M1: Des1270Options = {
   nodeMenuAsk: 'on',
   topbarAgent: 'show',
   composerNodePick: 'show',
-  sendTo: 'canvasChat'
+  sendTo: 'canvasChat',
+  chatLanding: 'hybrid',
+  historyTiles: 'tiles'
 }
 
 /** The milestones at the top of the tune panel. Edit a preset here to change what picking it sets. */
@@ -35,7 +37,9 @@ export const MILESTONES: readonly Milestone[] = [
       pinStyle: 'bubble',
       examplePrompts: 'off',
       canvasPins: 'off',
-      nodeMenuAsk: 'off'
+      nodeMenuAsk: 'off',
+      chatLanding: 'titleList',
+      historyTiles: 'rows'
     }
   },
   {
@@ -47,7 +51,9 @@ export const MILESTONES: readonly Milestone[] = [
       examplePrompts: 'list',
       canvasPins: 'off',
       nodeMenuAsk: 'off',
-      sendTo: 'panelChat'
+      sendTo: 'panelChat',
+      chatLanding: 'titleList',
+      historyTiles: 'rows'
     }
   },
   { id: 'm2', label: '2 · M2 (PRD)', preset: PRD_M1 },

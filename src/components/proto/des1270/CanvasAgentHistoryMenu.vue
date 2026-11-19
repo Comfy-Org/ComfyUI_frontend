@@ -21,6 +21,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import ChatNodeLine from '@/workbench/extensions/agent/components/agent/ChatNodeLine.vue'
 import ChatStatusMark from '@/workbench/extensions/agent/components/agent/ChatStatusMark.vue'
+import ChatTile from '@/workbench/extensions/agent/components/agent/ChatTile.vue'
 
 import type { HistoryMenuRow } from './chatHistoryMenu'
 import { filterRows, relativeTime } from './chatHistoryMenu'
@@ -28,13 +29,15 @@ import { filterRows, relativeTime } from './chatHistoryMenu'
 const {
   rows,
   currentId = null,
-  showPinsToggle = false
+  showPinsToggle = false,
+  tiles = false
 } = defineProps<{
   rows: HistoryMenuRow[]
   currentId?: string | null
   showPinsToggle?: boolean
+  tiles?: boolean
 }>()
-const emit = defineEmits<{ select: [id: string] }>()
+const emit = defineEmits<{ select: [id: string]; archive: [id: string] }>()
 
 const { t, locale } = useI18n()
 const settingStore = useSettingStore()
@@ -99,8 +102,36 @@ function onSelect(id: AcceptableValue): void {
               query ? t('agent.canvas.noChatsMatch') : t('agent.historyEmpty')
             }}
           </p>
+          <template v-if="tiles">
+            <ListboxItem
+              v-for="row in shown"
+              :key="row.id"
+              :value="row.id"
+              data-testid="chat-history-menu-row"
+              class="mb-1 block cursor-pointer rounded-lg outline-none last:mb-0 data-highlighted:bg-secondary"
+            >
+              <ChatTile
+                :title="row.title"
+                :time="relativeTime(row.updatedAt, now, locale, 'narrow')"
+                :preview="row.preview"
+                :nodes="
+                  row.subtitle
+                    ? {
+                        label: row.subtitle,
+                        onWorkflow: row.onWorkflow ?? false,
+                        nodeList: row.nodeList ?? ''
+                      }
+                    : undefined
+                "
+                :status="row.status"
+                :current="row.id === currentId"
+                :selectable="false"
+                @archive="emit('archive', row.id)"
+              />
+            </ListboxItem>
+          </template>
           <ListboxItem
-            v-for="row in shown"
+            v-for="row in tiles ? [] : shown"
             :key="row.id"
             :value="row.id"
             data-testid="chat-history-menu-row"

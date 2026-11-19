@@ -6574,6 +6574,10 @@
       "addCredits": "Add credits",
       "subscribe": "Subscribe",
       "upgradePlan": "Upgrade plan"
+    },
+    "chatTile": {
+      "archive": "Archive chat",
+      "heading": "Chats in {workflowName}"
     }
   },
   "skillPacks": {

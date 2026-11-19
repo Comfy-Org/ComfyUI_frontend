@@ -18,7 +18,9 @@ const OLD_M1: Des1270Options = {
   nodeMenuAsk: 'on',
   topbarAgent: 'show',
   composerNodePick: 'show',
-  sendTo: 'canvasChat'
+  sendTo: 'canvasChat',
+  chatLanding: 'hybrid',
+  historyTiles: 'tiles'
 }
 
 const preset = (id: string) =>
@@ -51,7 +53,7 @@ describe('tune milestones', () => {
     ).toBeUndefined()
   })
 
-  it('keeps M2 as the old PRD M1 and M3 as the old PRD M2', () => {
+  it('keeps M2 as the old PRD M1 and M3 as the old PRD M2, with chat tiles', () => {
     expect(preset('m2')).toEqual(OLD_M1)
     expect(preset('m3')).toEqual({
       ...OLD_M1,
@@ -71,10 +73,12 @@ describe('tune milestones', () => {
         'examplePrompts',
         'canvasPins',
         'nodeMenuAsk',
-        'sendTo'
+        'sendTo',
+        'chatLanding',
+        'historyTiles'
       ])
     )
-    expect(changedKeys(mvp, OLD_M1)).toHaveLength(5)
+    expect(changedKeys(mvp, OLD_M1)).toHaveLength(7)
     expect(mvp).toMatchObject({
       reveal: 'toolbar',
       toolbarFill: 'white',
@@ -88,5 +92,20 @@ describe('tune milestones', () => {
       composerNodePick: 'show',
       sendTo: 'panelChat'
     })
+  })
+
+  it('gives Today and the MVP the title list, and the PRD milestones tiles', () => {
+    expect(
+      MILESTONES.map(({ id, preset }) => [
+        id,
+        preset.chatLanding,
+        preset.historyTiles
+      ])
+    ).toEqual([
+      ['today', 'titleList', 'rows'],
+      ['mvp', 'titleList', 'rows'],
+      ['m2', 'hybrid', 'tiles'],
+      ['m3', 'hybrid', 'tiles']
+    ])
   })
 })

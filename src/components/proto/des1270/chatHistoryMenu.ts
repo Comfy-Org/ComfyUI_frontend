@@ -11,6 +11,7 @@ export interface ChatRowMeta {
   onWorkflow: boolean
   nodeList: string
   nodeTitles: string[]
+  preview?: string
 }
 
 /** One row of the chat history menu. */
@@ -24,7 +25,8 @@ type RowMeta = (id: string) => ChatRowMeta | undefined
 
 /** The node line for a canvas chat: "KSampler +2", with every name listed for hover, removed ones marked. */
 export function canvasChatMeta(
-  chat: Pick<CanvasChat, 'nodeIds' | 'nodeTitles' | 'removedIds' | 'status'>,
+  chat: Pick<CanvasChat, 'nodeIds' | 'nodeTitles' | 'removedIds' | 'status'> &
+    Partial<Pick<CanvasChat, 'messages'>>,
   labels: { workflow: string; removed: (name: string) => string }
 ): ChatRowMeta {
   const removed = new Set(chat.removedIds)
@@ -33,7 +35,8 @@ export function canvasChatMeta(
   )
   const base = {
     status: chat.status,
-    nodeTitles: chat.nodeTitles
+    nodeTitles: chat.nodeTitles,
+    preview: chat.messages?.at(-1)?.text
   }
   if (!names.length)
     return {
@@ -100,10 +103,11 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function relativeTime(
   then: number,
   now: number,
-  locale: string
+  locale: string,
+  style: Intl.RelativeTimeFormatStyle = 'long'
 ): string {
   const seconds = Math.round((then - now) / 1000)
-  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto', style })
   for (const [unit, size] of UNITS)
     if (Math.abs(seconds) >= size)
       return format.format(Math.round(seconds / size), unit)
