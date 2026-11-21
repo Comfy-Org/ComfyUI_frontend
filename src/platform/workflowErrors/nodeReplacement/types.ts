@@ -40,6 +40,7 @@ export type MissingNodeType =
       }
       isReplaceable?: boolean
       replacement?: NodeReplacement
+      editorReplacementCandidate?: NodeReplacement
     }
 
 /** How the workflow with missing nodes came to be open: brought in by a drop, import or paste, or reopened as Comfy starts or a tab opens. */
