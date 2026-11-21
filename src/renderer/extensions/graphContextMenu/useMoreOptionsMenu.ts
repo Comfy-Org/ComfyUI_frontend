@@ -19,7 +19,6 @@ import {
   toRepairMenuOptions
 } from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { getCoreReplacementMenuOption } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
 import {
   shouldHideLinkedCoreMediaInputActions,
   shouldHideLinkedCoreMediaInputPreview
@@ -236,13 +235,6 @@ export function useMoreOptionsMenu() {
     if (hasMultipleNodes.value) {
       options.push(...getMultipleNodesOptions())
       options.push(...getAlignmentOptions(node))
-      if (selectedNodes.value.length > 1 && node && canvasStore.canvas) {
-        const replacement = getCoreReplacementMenuOption(
-          canvasStore.canvas,
-          node
-        )
-        if (replacement) options.push(replacement)
-      }
     }
     if (groupContext) {
       options.push(getFitGroupToNodesOption(groupContext))
