@@ -15,6 +15,10 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import {
+  getNodeRepairItems,
+  toRepairMenuOptions
+} from '@/platform/graphRepair/repairMenu'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -326,6 +330,11 @@ export function useMoreOptionsMenu() {
 
     const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
     if (hideSlotLinks) options.push(hideSlotLinks)
+    if (node && !groupContext && canvasStore.canvas) {
+      options.push(
+        ...toRepairMenuOptions(getNodeRepairItems(canvasStore.canvas, node))
+      )
+    }
 
     options.push(
       getDeleteOption(
@@ -335,7 +344,10 @@ export function useMoreOptionsMenu() {
       )
     )
 
-    return buildStructuredMenu(options, t('contextMenu.Extensions'))
+    return buildStructuredMenu(options, {
+      extensions: t('contextMenu.Extensions'),
+      repair: t('contextMenu.Repair')
+    })
   })
 
   const menuOptionsWithSubmenu = computed(() =>
