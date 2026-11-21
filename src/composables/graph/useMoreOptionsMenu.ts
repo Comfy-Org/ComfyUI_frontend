@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { getCoreReplacementMenuOption } from '@/composables/useContextMenuTranslation'
 import {
   getSlotLinksToHide,
   hideLinks
@@ -231,6 +232,13 @@ export function useMoreOptionsMenu() {
     if (hasMultipleNodes.value) {
       options.push(...getMultipleNodesOptions())
       options.push(...getAlignmentOptions(node))
+      if (selectedNodes.value.length > 1 && node && canvasStore.canvas) {
+        const replacement = getCoreReplacementMenuOption(
+          canvasStore.canvas,
+          node
+        )
+        if (replacement) options.push(replacement)
+      }
     }
     if (groupContext) {
       options.push(getFitGroupToNodesOption(groupContext))
