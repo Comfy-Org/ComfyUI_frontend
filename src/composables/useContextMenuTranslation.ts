@@ -7,6 +7,12 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import {
+  getCanvasRepairItems,
+  getNodeRepairItems,
+  toLitegraphRepairSection
+} from '@/platform/graphRepair/repairMenu'
 import { useApp } from '@/scripts/appInstance'
 
 export function translateContextMenuItems(
@@ -78,6 +84,7 @@ export const useContextMenuTranslation = () => {
     for (const item of legacyItems) {
       res.push(item)
     }
+    res.push(...toLitegraphRepairSection(getCanvasRepairItems(this)))
 
     for (const item of res) {
       if (item?.content) {
@@ -107,6 +114,9 @@ export const useContextMenuTranslation = () => {
     for (const item of newApiItems) {
       res.push(item)
     }
+
+    if (!getNodeMenuSource(this))
+      res.push(...toLitegraphRepairSection(getNodeRepairItems(this, node)))
 
     return res
   }
