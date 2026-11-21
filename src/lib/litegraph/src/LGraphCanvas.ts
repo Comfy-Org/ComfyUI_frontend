@@ -176,7 +176,6 @@ import type {
   ColorOption,
   DefaultConnectionColors,
   Dictionary,
-  INodeSlot,
   ISlotType,
   LinkSegment,
   NullableProperties,
@@ -3439,7 +3438,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       !this.connecting_links &&
       !node.flags.collapsed
     ) {
-      let mClikSlot: INodeSlot | false = false
+      let mClikSlot: INodeInputSlot | INodeOutputSlot | false = false
       let mClikSlot_index: number | false = false
       let mClikSlot_isOut: boolean = false
       const { inputs, outputs } = node
@@ -3495,23 +3494,43 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           e.canvasY - 80
         ]
 
+        const slot = mClikSlot
         pointer.onClick = () =>
-          this.createDefaultNodeForSlot({
-            nodeFrom: !mClikSlot_isOut ? null : node,
-            slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
-            nodeTo: !mClikSlot_isOut ? node : null,
-            slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
-            position: posRef,
-            nodeType: 'AUTO',
-            posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
-            posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0]
-          })
+          LiteGraph.prefer_link_reroutes
+            ? this._addFloatingRerouteAtSlot(node, slot, [
+                posRef[0] + (mClikSlot_isOut ? 80 : -80),
+                e.canvasY
+              ])
+            : this.createDefaultNodeForSlot({
+                nodeFrom: !mClikSlot_isOut ? null : node,
+                slotFrom: !mClikSlot_isOut ? null : mClikSlot_index,
+                nodeTo: !mClikSlot_isOut ? node : null,
+                slotTo: !mClikSlot_isOut ? mClikSlot_index : null,
+                position: posRef,
+                nodeType: 'AUTO',
+                posAdd: [!mClikSlot_isOut ? -30 : 30, -alphaPosY * 130],
+                posSizeFix: [!mClikSlot_isOut ? -1 : 0, 0]
+              })
       }
     }
 
     if (this.allow_dragcanvas) {
       pointer.onDragStart = () => (this.dragging_canvas = true)
       pointer.finally = () => (this.dragging_canvas = false)
+    }
+  }
+
+  private _addFloatingRerouteAtSlot(
+    node: LGraphNode,
+    slot: INodeInputSlot | INodeOutputSlot,
+    pos: Point
+  ): void {
+    this.emitBeforeChange()
+    try {
+      node.connectFloatingReroute(pos, slot)
+      this.setDirty(false, true)
+    } finally {
+      this.emitAfterChange()
     }
   }
 
@@ -6935,8 +6954,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
       const { name } = slotX
       iSlotConn = nodeX.slots.findIndex((s) => s.name === name)
-      // If it's not found in the main slots, it might be the empty slot from a Subgraph node.
-      // In that case, the original `slotX` object is the correct one, so don't overwrite it.
       if (iSlotConn !== -1) {
         slotX = nodeX.slots[iSlotConn]
       }
@@ -6954,7 +6971,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return
           }
 
-          // ok slotX
           iSlotConn = isFrom
             ? nodeX.findOutputSlot(slotX.name)
             : nodeX.findInputSlot(slotX.name)
@@ -6975,7 +6991,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.push('Search', null)
     }
 
-    // get defaults nodes for this slottype
     const fromSlotType =
       slotX.type == LiteGraph.EVENT ? '_event_' : slotTypeKey(slotX.type)
     const slotTypesDefault = isFrom
@@ -6989,11 +7004,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const slotDefault of defaults) {
         const nodeType =
           typeof slotDefault === 'string' ? slotDefault : slotDefault.node
-        if (nodeType) options.push(nodeType)
+        if (nodeType && !LiteGraph.registered_node_types[nodeType]?.skip_list)
+          options.push(nodeType)
       }
     }
 
-    // build menu
     const menu = new LiteGraph.ContextMenu<string>(options, {
       event: opts.e,
       extra: slotX,
@@ -7005,7 +7020,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     return menu
 
-    // callback
     function inner_clicked(
       this: LGraphCanvas,
       v: string | undefined,
@@ -7029,7 +7043,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                 { afterRerouteId }
               )
               if (!slot) console.warn('Failed to make new connection.')
-              // }
             } else {
               if (!opts.nodeTo)
                 throw new TypeError(
