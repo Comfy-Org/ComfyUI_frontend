@@ -11,7 +11,13 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import {
+  getCanvasRepairItems,
+  getNodeRepairItems,
+  toLitegraphRepairSection
+} from '@/platform/graphRepair/repairMenu'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
 import { useApp } from '@/scripts/appInstance'
@@ -106,6 +112,7 @@ export const useContextMenuTranslation = () => {
     for (const item of legacyItems) {
       res.push(item)
     }
+    res.push(...toLitegraphRepairSection(getCanvasRepairItems(this)))
 
     for (const item of res) {
       if (item?.content) {
@@ -142,6 +149,9 @@ export const useContextMenuTranslation = () => {
     for (const item of newApiItems) {
       res.push(item)
     }
+
+    if (!getNodeMenuSource(this))
+      res.push(...toLitegraphRepairSection(getNodeRepairItems(this, node)))
 
     return res
   }
