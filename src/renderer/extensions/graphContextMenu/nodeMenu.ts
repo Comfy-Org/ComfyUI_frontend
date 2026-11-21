@@ -14,7 +14,6 @@ export const NODE_MENU_SECTIONS = {
   selection: ['rename', 'copy', 'duplicate'],
   actions: [
     'runBranch',
-    'replaceWithCoreEquivalent',
     'pin',
     'bypass',
     'groupAlways',
@@ -67,7 +66,6 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
   node: ['rename', 'fitHeight', 'collapse', 'pin', 'color', 'shape'],
   actions: [
     'runBranch',
-    'replaceWithCoreEquivalent',
     'bypass',
     'groupAlways',
     'groupNever',
