@@ -22,14 +22,13 @@ export function useAskAgentAboutIssues() {
     const request: AgentErrorContext = {
       ...context,
       workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path
+      workflowPath: origin?.path ?? null
     }
 
     const attach = (): void => {
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
       panelStore.open('error_context')
-      if (workflowStore.activeWorkflow?.path !== origin?.path) return
       panelStore.pendingErrorContext = request
     }
 
