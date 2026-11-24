@@ -1492,6 +1492,7 @@
           "src/workbench/extensions/agent/services/agent/agentToolGlyph.ts",
           "src/workbench/extensions/agent/services/agent/agentToolGlyph.test.ts",
           "src/App.vue",
+          "src/App.askAgentPort.test.ts",
           "src/App.test.ts",
           "src/components/toast/**",
           "src/composables/useProgressBarBackground.ts",
