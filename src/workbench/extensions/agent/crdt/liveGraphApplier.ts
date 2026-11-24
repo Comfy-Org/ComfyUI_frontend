@@ -17,7 +17,10 @@ import {
   reportRemoteDynamicGroupRowMismatch
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
-import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
+import {
+  isValueControlMode,
+  isValueControlWidget
+} from '@/core/graph/widgets/valueControl'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
@@ -62,6 +65,7 @@ import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
   allSubgraphDefinitions,
   readSubgraphDefinitions,
+  readSubgraphInteriorTypes,
   readSubgraphInteriorWidgets
 } from './agentSubgraphDefinitions'
 import type {
@@ -869,6 +873,34 @@ function widestSelectionWidgetCount(node: LGraphNode): number {
   )
 }
 
+const SYNTHESIZED_CONTROL_NAMES = [
+  'control_after_generate',
+  'control_filter_list'
+] as const
+
+function synthesizedWidgetName(name: string): boolean {
+  return SYNTHESIZED_CONTROL_NAMES.some(
+    (control) => name === control || name.endsWith(` ${control}`)
+  )
+}
+
+function explicitControlName(input: object, name: string): boolean {
+  const { control_after_generate: afterGenerate, control_filter_list: filter } =
+    input as Record<string, unknown>
+  if (filter === name) return true
+  return afterGenerate === name && !isValueControlMode(afterGenerate)
+}
+
+function undeclaredByNodeDefinition(node: LGraphNode, name: string): boolean {
+  const inputs = node.constructor.nodeData?.inputs
+  if (inputs === undefined) return false
+  if (synthesizedWidgetName(name)) return false
+  if (name.includes('.') || name.startsWith('_extra_')) return false
+  if (Object.values(inputs).some((input) => explicitControlName(input, name)))
+    return false
+  return !Object.hasOwn(inputs, name)
+}
+
 function selectionDependentAbsence(node: LGraphNode, name: string): boolean {
   const index = overflowWidgetIndex(name)
   return index === null
@@ -1557,6 +1589,7 @@ export class LiveGraphApplier {
     const hasFull = full !== undefined && full.size > 0
     if (!hasGranular && !hasFull) return
     const docInteriors = readSubgraphInteriorWidgets(doc)
+    const docTypes = readSubgraphInteriorTypes(doc)
     const targets = interiorSyncTargets(granular, full, docInteriors)
     for (const [definitionId, nodes] of targets) {
       this.try(context, () =>
@@ -1565,6 +1598,7 @@ export class LiveGraphApplier {
           definitionId,
           nodes,
           docInteriors,
+          docTypes.get(definitionId),
           mode
         )
       )
@@ -1576,6 +1610,7 @@ export class LiveGraphApplier {
     definitionId: string,
     nodes: ReadonlyMap<string, ReadonlySet<string> | 'all'>,
     docInteriors: ReturnType<typeof readSubgraphInteriorWidgets>,
+    docTypes: ReadonlyMap<string, string | undefined> | undefined,
     mode: ApplyMode
   ): void {
     const subgraph = graph.rootGraph.subgraphs.get(definitionId)
@@ -1597,6 +1632,11 @@ export class LiveGraphApplier {
         ? subgraph.getNodeById(mapped)
         : subgraph.getNodeById(toNodeId(nodeId))
       if (!live) continue
+      const docType = docTypes?.get(nodeId)
+      if (docType !== undefined && docType !== live.type) {
+        this.reportInteriorTypeMismatch(definitionId, nodeId, docType, live)
+        continue
+      }
       this.applyInteriorWidgets(live, widgets, names, mode)
       this.propagateInteriorToHosts(
         graph,
@@ -1607,6 +1647,26 @@ export class LiveGraphApplier {
         mode
       )
     }
+  }
+
+  private reportInteriorTypeMismatch(
+    definitionId: string,
+    nodeId: string,
+    docType: string,
+    live: LGraphNode
+  ): void {
+    this.reportOnce(
+      `interior-type:${definitionId}:${nodeId}`,
+      `Subgraph interior node ${nodeId} is ${docType} in the document but ${live.type} on the canvas`,
+      'agent_graph_interior_type_mismatch',
+      {
+        definitionId,
+        documentNodeId: nodeId,
+        documentType: docType,
+        liveNodeId: live.id,
+        liveType: live.type
+      }
+    )
   }
 
   private propagateInteriorToHosts(
@@ -1792,8 +1852,12 @@ export class LiveGraphApplier {
       if (hiddenRowController(node, name)) continue
       if (selectionDependentAbsence(node, name)) continue
       if (removedValueControl(node, name)) continue
-      if (reportMissing || overflowWidgetIndex(name) !== null)
-        this.reportMissingWidget(node, name)
+      if (!reportMissing && overflowWidgetIndex(name) === null) continue
+      if (undeclaredByNodeDefinition(node, name)) {
+        this.incrementFailureCount()
+        continue
+      }
+      this.reportMissingWidget(node, name)
     }
   }
 
