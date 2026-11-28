@@ -4689,6 +4689,12 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
       'applied',
       'applied'
     ])
+    expect(project(doc, catalog).nodes[0]?.widgets_values).toEqual([
+      'grouped',
+      2,
+      'first',
+      ''
+    ])
     doc.destroy()
   })
 
