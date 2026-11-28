@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Erstellen Sie aus einem ersten Bild oder aus einem ersten und einem letzten Bild ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden.",
+    "display_name": "MAGI-2 Bild zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis",
+        "tooltip": "auto wählt das Seitenverhältnis, das dem ersten Bild am nächsten kommt. MAGI-2 streckt die Frames auf das gewählte Seitenverhältnis."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "first_frame": {
+        "name": "erstes Bild"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "last_frame": {
+        "name": "letztes Bild"
+      },
+      "prompt": {
+        "name": "Prompt"
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Erstellen Sie ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden, das von Referenzbildern, -videos und -audio angeleitet wird, um Charaktere, Orte, Kamerabewegungen oder Stimmen konsistent zu halten.",
+    "display_name": "MAGI-2 Referenz zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Verweisen Sie auf Referenzen als @Image1, @Video1, @Audio1 (nach Typ nummeriert, in Eingabereihenfolge; jedes Bild eines Batch zählt)."
+      },
+      "reference_audios": {
+        "name": "Referenzaudio",
+        "tooltip": "Clips, die länger als 30 s sind, werden auf ihre ersten 30 s gekürzt; jeder Typ wird insgesamt auf 30 s gekürzt. Audio, das kürzer als 2 s ist, wird mit Stille aufgefüllt; Video muss mindestens 2 s lang sein."
+      },
+      "reference_images": {
+        "name": "Referenzbilder",
+        "tooltip": "Insgesamt bis zu 10 Bilder."
+      },
+      "reference_videos": {
+        "name": "Referenzvideos",
+        "tooltip": "Clips, die länger als 30 s sind, werden auf ihre ersten 30 s gekürzt; jeder Typ wird insgesamt auf 30 s gekürzt. Audio, das kürzer als 2 s ist, wird mit Stille aufgefüllt; Video muss mindestens 2 s lang sein."
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Erstellen Sie aus einem Text-Prompt ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden.",
+    "display_name": "MAGI-2 Text zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "prompt": {
+        "name": "Prompt"
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Beleuchtet ein Bild mit Lichtanpassungen und optionaler referenzbasierter Lichtübertragung neu.",
     "display_name": "Magnific Bild-Neubeleuchtung",
@@ -15470,6 +15589,91 @@
       }
     }
   },
+  "MeshyImageToReliefNode": {
+    "description": "Wandeln Sie ein Foto in ein Flachreliefmodell und eine 16-Bit-Tiefenkarte für 3D-Druck, Lasergravur und CNC-Fräsen um. Nur die verbundenen Ausgaben werden generiert und heruntergeladen; ist keine Modellausgabe verbunden, gibt die Aufgabe nur die Tiefenkarte zurück.",
+    "display_name": "Meshy: Bild zu Relief",
+    "inputs": {
+      "base": {
+        "name": "base",
+        "tooltip": "none entfernt den Hintergrund und erstellt keine Grundplatte."
+      },
+      "base_base_thickness_mm": {
+        "name": "base_thickness_mm"
+      },
+      "bend": {
+        "name": "bend",
+        "tooltip": "convex wölbt die Vorderseite nach außen, concave krümmt sie nach innen."
+      },
+      "carving_mode": {
+        "name": "carving_mode",
+        "tooltip": "emboss hebt die näheren Bereiche des Fotos an, engrave vertieft sie."
+      },
+      "color_mapping": {
+        "name": "color_mapping",
+        "tooltip": "Färbt die Dateien GLB, OBJ, FBX und USDZ mit dem Foto ein. STL und 3MF bleiben weiß."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "image": {
+        "name": "Bild",
+        "tooltip": "Dunkle Motive auf hellem Hintergrund werden hervorgehoben. Transparenz wird vor dem Upload entfernt; legen Sie ein transparentes Logo daher zuerst auf einen weißen Hintergrund."
+      },
+      "mesh_resolution": {
+        "name": "mesh_resolution",
+        "tooltip": "Mesh-Punkte entlang der längeren Seite des Fotos. Bei 1024 ist die GLB etwa 50 MB und die STL etwa 105 MB groß, bei 2048 etwa 200 MB bzw. 420 MB; eine Biegung verdoppelt diese Werte."
+      },
+      "relief_type": {
+        "name": "relief_type",
+        "tooltip": "low: flache Gravur für Lasergravur, CNC und Plaketten. high: tiefere Gravur für 3D-gedruckte Objekte."
+      },
+      "relief_type_carving_depth_mm": {
+        "name": "carving_depth_mm"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Der Seed steuert, ob der Node erneut ausgeführt wird; die Ergebnisse sind unabhängig vom Seed nicht deterministisch. Ändern Sie ihn, um eine Ausgabe anzufordern, die nach dem letzten Durchlauf verbunden wurde."
+      },
+      "size_mm": {
+        "name": "size_mm",
+        "tooltip": "Länge der längeren Seite des Fotos auf dem Modell, flach gemessen, bevor es gebogen wird."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "STL",
+        "tooltip": null
+      },
+      "2": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "3": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "4": {
+        "name": "USDZ",
+        "tooltip": null
+      },
+      "5": {
+        "name": "3MF",
+        "tooltip": null
+      },
+      "6": {
+        "name": "depth_map",
+        "tooltip": "Tiefenkarte mit dem vollständigen 16-Bit-Bereich; Bild speichern (Erweitert) schreibt sie als 16-Bit-PNG."
+      },
+      "7": {
+        "name": "Vorschau",
+        "tooltip": null
+      }
+    }
+  },
   "MeshyMultiImageToModelNode": {
     "display_name": "Meshy: Mehrere Bilder zu Modell",
     "inputs": {
@@ -15765,6 +15969,44 @@
         "tooltip": null
       },
       "3": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyTextureN1Node": {
+    "description": "Texturieren Sie ein zuvor erstelltes Modell mit Meshy N1 anhand von 1 bis 4 Referenzansichten desselben Objekts.",
+    "display_name": "Meshy: Modell texturieren (N1)",
+    "inputs": {
+      "enable_original_uv": {
+        "name": "enable_original_uv",
+        "tooltip": "Verwenden Sie die ursprünglichen UVs des Modells, anstatt neue UVs zu generieren. Wenn diese Option aktiviert ist, bewahrt Meshy vorhandene Texturen des hochgeladenen Modells. Hat das Modell keine ursprünglichen UVs, kann die Qualität der Ausgabe geringer sein."
+      },
+      "extra_views": {
+        "name": "Zusätzliche Ansichten",
+        "tooltip": "Weitere Ansichten desselben Objekts, in beliebiger Reihenfolge. Zusammen mit front_view maximal 4 Bilder."
+      },
+      "front_view": {
+        "name": "front_view",
+        "tooltip": "Die Ansicht, die Meshy als Vorderseite behandelt. Ein Bild texturiert die Vorderseite und lässt die Rückseite unverändert; fügen Sie in extra_views Rück- und Seitenansichten hinzu, um eine originalgetreue Rückseite zu erhalten."
+      },
+      "meshy_task_id": {
+        "name": "meshy_task_id"
+      },
+      "model": {
+        "name": "Modell"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "2": {
         "name": "FBX",
         "tooltip": null
       }
@@ -19904,6 +20146,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "Generieren Sie Textantworten mit den GPT-Modellen von OpenAI. Geben Sie einen Text-Prompt und optional Bilder oder Dateien als Kontext an.",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "Steuerung nach der Generierung"
+      },
+      "model": {
+        "name": "Modell",
+        "tooltip": "Das Modell, das zum Generieren der Antwort verwendet wird."
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "Prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "Seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "Generiert Bilder synchron über den GPT-Image-Endpoint von OpenAI.",
     "display_name": "OpenAI GPT Image 2",
@@ -21995,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Ausgabe-Framerate. „source“ behält die Framerate des Videos bei, bis zu 60. Eine höhere Framerate wird interpoliert. Ausgabe über 30 fps kostet doppelt so viel."
+        "tooltip": "Ausgabe-Bildrate. „source“ behält die Bildrate des Videos bei, bis zu 60. Eine höhere Rate wird interpoliert. Ausgabe über 30 fps kostet doppelt so viel, außer mit Turbo."
       },
       "target": {
         "name": "Ziel",
@@ -22003,7 +22278,7 @@
       },
       "turbo": {
         "name": "Turbo",
-        "tooltip": "Schnelleres Upscaling mit weicheren Details zum gleichen Preis."
+        "tooltip": "Schnelleres Upscaling mit weicheren Details zu einem niedrigeren Preis."
       },
       "video": {
         "name": "Video",
@@ -22970,7 +23245,7 @@
       },
       "model": {
         "name": "Modell",
-        "tooltip": "Das für die Generierung zu verwendende Modell. Die Modelle recraftv4_styles sind für stilistisch konsistente Generierung ausgelegt und benötigen immer eine style_id oder style_references; recraftv4_1_flash ist das schnellste und günstigste Modell und unterstützt überhaupt keine Stile."
+        "tooltip": "Das für die Generierung zu verwendende Modell. Die Modelle recraftv4_styles sind für stilkonsistente Generierung ausgelegt und erfordern immer eine style_id oder style_references; recraftv4_1_flash führt Recraft V4.1 Flash V2 aus, das schnellste und günstigste Modell, und unterstützt überhaupt keine Stile."
       },
       "model_size": {
         "name": "Größe"
@@ -23081,6 +23356,14 @@
     "inputs": {
       "image": {
         "name": "image"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical schichtet Formen hierarchisch übereinander; cut_out erzeugt Formen, die sich niemals überlappen, für Plotter, Vinylschneider und Siebdruck."
+      },
+      "version": {
+        "name": "Version",
+        "tooltip": "v1_pro (Vectorizer Pro) liefert sauberere SVGs mit glatten Kurven, geraden Linien und scharfen Ecken – am besten für Schriftzüge und komplexe Formen."
       }
     },
     "outputs": {
@@ -29133,7 +29416,7 @@
       },
       "face_limit": {
         "name": "Flächenlimit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "Geometriequalität"
@@ -29210,7 +29493,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Anzahl an Flächen. -1 lässt Tripo adaptiv wählen (etwa 1.4M Flächen bei v3.x standard, 2M bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500,000, Quad-Meshes auf 150,000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29353,7 +29636,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30125,7 +30408,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30202,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Anzahl an Flächen. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30269,8 +30552,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texturmodell: v3.0 für mit v3.x generierte Meshes, v2.5 für mit v2.5 generierte Meshes."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30333,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texturmodell: v3.0 für mit v3.x generierte Meshes, v2.5 für mit v2.5 generierte Meshes."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
