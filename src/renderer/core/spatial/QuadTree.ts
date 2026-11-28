@@ -219,8 +219,7 @@ class QuadNode<T> {
 export class QuadTree<T> {
   private root: QuadNode<T>
   private itemMap: Map<string, QuadTreeItem<T>> = new Map()
-  /** Items not fully inside the root bounds; queries scan them directly. */
-  private outside: Map<string, QuadTreeItem<T>> = new Map()
+  private itemsOutsideRoot: Map<string, QuadTreeItem<T>> = new Map()
   private options: Required<QuadTreeOptions>
 
   constructor(bounds: Bounds, options: QuadTreeOptions = {}) {
@@ -246,7 +245,7 @@ export class QuadTree<T> {
       this.remove(id)
     }
 
-    if (!this.root.insert(item)) this.outside.set(id, item)
+    if (!this.root.insert(item)) this.itemsOutsideRoot.set(id, item)
     this.itemMap.set(id, item)
     return true
   }
@@ -255,7 +254,7 @@ export class QuadTree<T> {
     const item = this.itemMap.get(id)
     if (!item) return false
 
-    const success = this.outside.delete(id) || this.root.remove(item)
+    const success = this.itemsOutsideRoot.delete(id) || this.root.remove(item)
     if (success) {
       this.itemMap.delete(id)
     }
@@ -274,7 +273,7 @@ export class QuadTree<T> {
 
   query(searchBounds: Bounds): T[] {
     const items = this.root.query(searchBounds)
-    for (const item of this.outside.values()) {
+    for (const item of this.itemsOutsideRoot.values()) {
       if (boundsIntersect(item.bounds, searchBounds)) items.push(item)
     }
     return items.map((item) => item.data)
@@ -288,7 +287,7 @@ export class QuadTree<T> {
       this.options.maxItemsPerNode
     )
     this.itemMap.clear()
-    this.outside.clear()
+    this.itemsOutsideRoot.clear()
   }
 
   get size(): number {
