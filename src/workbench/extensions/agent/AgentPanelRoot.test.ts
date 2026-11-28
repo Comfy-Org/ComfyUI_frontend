@@ -21505,11 +21505,14 @@ describe('AgentPanelRoot proactive qualification', () => {
     )
     expect(
       telemetry.trackProactiveGreetingEnrolled
-    ).toHaveBeenCalledExactlyOnceWith({
-      ...assignment.telemetry,
-      canvas_state: 'empty',
-      copy_locale: 'en'
-    })
+    ).toHaveBeenCalledExactlyOnceWith(
+      {
+        ...assignment.telemetry,
+        canvas_state: 'empty',
+        copy_locale: 'en'
+      },
+      expect.any(AbortSignal)
+    )
     await waitFor(() => expect(screen.getByRole('textbox')).toHaveFocus())
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     await screen.findByRole('button', { name: 'Stop' })
