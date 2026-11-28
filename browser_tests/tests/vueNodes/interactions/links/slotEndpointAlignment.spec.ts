@@ -133,13 +133,15 @@ test.describe(
           )
 
           await test.step('expanded', async () => {
-            for (const [i, node] of nodes.entries()) {
-              await expect
-                .poll(() => maxEndpointDeviation(node), {
-                  message: `node ${NODE_IDS[i]}`
-                })
-                .toBeLessThan(1)
-            }
+            await expect
+              .poll(() =>
+                Promise.all(
+                  nodes.map(
+                    async (node) => (await maxEndpointDeviation(node)) < 1
+                  )
+                )
+              )
+              .toEqual(NODE_IDS.map(() => true))
           })
 
           await test.step('collapsed', async () => {
@@ -148,14 +150,33 @@ test.describe(
             await expect(
               comfyPage.page.locator('[data-collapsed]')
             ).toHaveCount(3)
-            for (const [i, node] of nodes.entries()) {
-              await expect
-                .poll(() => maxEndpointDeviation(node), {
-                  message: `node ${NODE_IDS[i]}`
-                })
-                .toBeLessThan(1)
-            }
+            await expect
+              .poll(() =>
+                Promise.all(
+                  nodes.map(
+                    async (node) => (await maxEndpointDeviation(node)) < 1
+                  )
+                )
+              )
+              .toEqual(NODE_IDS.map(() => true))
           })
+        })
+
+        test('link endpoints sit on the slot dots of a reroute', async ({
+          comfyPage
+        }) => {
+          await comfyPage.workflow.loadWorkflow(
+            'links/single_connected_reroute_node'
+          )
+          const rerouteId = await comfyPage.page.evaluate(() =>
+            String(
+              window.app!.graph.nodes.find(({ type }) => type === 'Reroute')?.id
+            )
+          )
+          const reroute = new VueNodeFixture(
+            comfyPage.vueNodes.getNodeLocator(rerouteId)
+          )
+          await expect.poll(() => maxEndpointDeviation(reroute)).toBeLessThan(1)
         })
       })
     }

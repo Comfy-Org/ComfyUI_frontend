@@ -372,7 +372,7 @@ describe('Vue slot geometry', () => {
     expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
   })
 
-  it('places collapsed and unanchored slots below the active theme header', () => {
+  it('places collapsed and unanchored slots by the active theme geometry', () => {
     useThemeStore().activePresetId = 'classic'
     const collapsed = makeNode({
       inputs: [makeInput()],
@@ -387,7 +387,22 @@ describe('Vue slot geometry', () => {
     })
 
     expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
-    expect(getSlotPosition(unanchored, 0, true)).toEqual([300, 414])
+    expect(getSlotPosition(unanchored, 0, true)).toEqual([310, 414])
+  })
+
+  it('insets unanchored reroute slots by the active theme slot inset', () => {
+    useThemeStore().activePresetId = 'classic'
+    const reroute = makeNode({
+      inputs: [makeInput()],
+      outputs: [makeOutput()],
+      titleMode: TitleMode.NO_TITLE,
+      type: 'Reroute',
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(reroute, 0, true)).toEqual([310, 380])
+    expect(getSlotPosition(reroute, 0, false)).toEqual([530, 380])
   })
 
   it('ignores expanded slot anchors after the node collapses', () => {

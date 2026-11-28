@@ -21,6 +21,7 @@ import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import type { PxThemeToken } from '@comfyorg/theme-core/themePresetSchema'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import { pointInBounds } from '@/renderer/core/layout/utils/layoutMath'
@@ -199,8 +200,16 @@ function getVueSlotPosition(
   )
 }
 
+function themeLength(name: PxThemeToken) {
+  return themePx(useThemeStore().activeTheme.cssTokens, name)
+}
+
 function headerHeight() {
-  return themePx(useThemeStore().activeTheme.cssTokens, 'node-header-height')
+  return themeLength('node-header-height')
+}
+
+function slotInset() {
+  return themeLength('node-slot-inset')
 }
 
 function getDerivedSlotAnchor(
@@ -251,18 +260,16 @@ function calculateVueInputSlotPosition(
   const input = node.inputs.at(slotIndex)
   if (!input) return [nodeX, nodeY]
 
+  const x = nodeX + slotInset()
   const widgetSlotY = getWidgetSlotY(node, input)
   if (widgetSlotY !== undefined) {
-    return [nodeX, getVueNodeContentY(node, nodeY) + widgetSlotY]
+    return [x, getVueNodeContentY(node, nodeY) + widgetSlotY]
   }
 
   const renderedIndex = node.inputs
     .slice(0, slotIndex)
     .filter((candidate) => !isWidgetInputSlot(candidate)).length
-  return [
-    nodeX,
-    getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)
-  ]
+  return [x, getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)]
 }
 
 function getWidgetSlotY(
@@ -290,7 +297,7 @@ function calculateVueOutputSlotPosition(
   }
 
   return [
-    nodeX + nodeWidth,
+    nodeX + nodeWidth - slotInset(),
     getVueNodeContentY(node, nodeY) + getVueSlotY(node, slotIndex)
   ]
 }
