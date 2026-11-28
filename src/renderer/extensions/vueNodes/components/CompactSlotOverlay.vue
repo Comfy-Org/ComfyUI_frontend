@@ -322,8 +322,9 @@ function sampleGesture(
     keep: keepArea(current, node)
   })
   const state = dropState.value
-  if (state.phase === 'open' && state.leftAt !== undefined) graceExpiry.start()
-  else graceExpiry.stop()
+  const leaving = state.phase === 'open' && state.leftAt !== undefined
+  if (!leaving) graceExpiry.stop()
+  else if (!graceExpiry.isPending.value) graceExpiry.start()
 }
 
 const graceExpiry = useTimeoutFn(
