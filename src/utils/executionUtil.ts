@@ -5,7 +5,8 @@ import type {
 } from '@/lib/litegraph/src/litegraph'
 import {
   ExecutableNodeDTO,
-  LGraphEventMode
+  LGraphEventMode,
+  LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ComfyApiWorkflow,
@@ -45,6 +46,86 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
     return value.__value__
   }
   return value
+}
+
+type PromptNode = Pick<ComfyApiWorkflow[string], 'class_type' | 'inputs'>
+type Prompt = Record<string, PromptNode>
+type Link = [string | number, number]
+
+const BRANCH_NODE_TYPE = 'BranchNode'
+const LOOP_BOUNDARY_TYPES = new Set(['StartLoop', 'EndLoop'])
+
+function isLink(value: unknown): value is Link {
+  return (
+    Array.isArray(value) && value.length === 2 && typeof value[1] === 'number'
+  )
+}
+
+function pickedBranchInput(node: PromptNode): string | undefined {
+  if (node.class_type !== BRANCH_NODE_TYPE) return undefined
+  const names = unwrapExportedWidgetValue(node.inputs.branch_names)
+  if (!Array.isArray(names)) return undefined
+  const index = names.indexOf(node.inputs.branch)
+  return index < 0 ? undefined : `autogrow.branch${index}`
+}
+
+function unpickedBranchInputs(prompt: Prompt): Map<string, string[]> {
+  const cut = new Map<string, string[]>()
+  for (const [id, node] of Object.entries(prompt)) {
+    const picked = pickedBranchInput(node)
+    if (!picked) continue
+    const names = Object.entries(node.inputs)
+      .filter(
+        ([name, value]) =>
+          name.startsWith('autogrow.') && name !== picked && isLink(value)
+      )
+      .map(([name]) => name)
+    if (names.length) cut.set(id, names)
+  }
+  return cut
+}
+
+function reachedFromOutputs(
+  prompt: Prompt,
+  outputs: ReadonlySet<string>,
+  cut: ReadonlyMap<string, readonly string[]>
+): Set<string> {
+  const reached = new Set<string>()
+  const pending = [...outputs].filter((id) => Object.hasOwn(prompt, id))
+  for (const id of pending) {
+    if (reached.has(id)) continue
+    reached.add(id)
+    for (const [name, value] of Object.entries(prompt[id].inputs)) {
+      if (!isLink(value) || cut.get(id)?.includes(name)) continue
+      const origin = String(value[0])
+      if (Object.hasOwn(prompt, origin)) pending.push(origin)
+    }
+  }
+  return reached
+}
+
+/** None when the prompt has a loop: core also runs an End Loop's inputs that no output reaches. */
+export function findUnpickedBranchNodes(
+  prompt: Prompt,
+  outputs: ReadonlySet<string>
+): Set<string> {
+  const nodes = Object.values(prompt)
+  if (nodes.some((node) => LOOP_BOUNDARY_TYPES.has(node.class_type))) {
+    return new Set()
+  }
+  const cut = unpickedBranchInputs(prompt)
+  if (!cut.size) return new Set()
+  const kept = reachedFromOutputs(prompt, outputs, cut)
+  return new Set(
+    [...reachedFromOutputs(prompt, outputs, new Map())].filter(
+      (id) => !kept.has(id)
+    )
+  )
+}
+
+function isOutputClass(classType: string | undefined): boolean {
+  if (!classType) return false
+  return !!LiteGraph.registered_node_types[classType]?.nodeData?.output_node
 }
 
 /**
@@ -190,7 +271,12 @@ export const graphToPrompt = async (
     }
   }
 
-  // Remove inputs connected to removed nodes
+  removeLinksToMissingNodes(output)
+
+  return { workflow: workflow as ComfyWorkflowJSON, output }
+}
+
+function removeLinksToMissingNodes(output: ComfyApiWorkflow): void {
   for (const { inputs } of Object.values(output)) {
     for (const [i, input] of Object.entries(inputs)) {
       if (
@@ -202,6 +288,15 @@ export const graphToPrompt = async (
       }
     }
   }
+}
 
-  return { workflow: workflow as ComfyWorkflowJSON, output }
+/** Judges the prompt's own values, not the live graph, which may have changed since it was built. */
+export function dropUnpickedBranches(output: ComfyApiWorkflow): void {
+  const nodes = Object.entries(output)
+  if (!nodes.some(([, node]) => node.class_type === BRANCH_NODE_TYPE)) return
+  const outputs = new Set(
+    nodes.filter(([, node]) => isOutputClass(node.class_type)).map(([id]) => id)
+  )
+  for (const id of findUnpickedBranchNodes(output, outputs)) delete output[id]
+  removeLinksToMissingNodes(output)
 }

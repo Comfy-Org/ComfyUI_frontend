@@ -80,6 +80,7 @@ import * as litegraphUtil from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 import { graphToPrompt } from '@/utils/executionUtil'
+import { addTwoLoaderBranch } from '@/utils/__tests__/branchGraphFixture'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
@@ -3185,6 +3186,22 @@ describe('ComfyApp', () => {
       await expect(app.queuePrompt(0, 3)).resolves.toBe(true)
 
       expect(seeds).toEqual([0, 1])
+    })
+
+    it('queues the prompt without unpicked Branch options', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(app.graphToPrompt).mockRestore()
+      const { a, b } = addTwoLoaderBranch(app.rootGraph, 'B')
+      const queued: string[][] = []
+      vi.spyOn(api, 'queuePrompt').mockImplementation((_number, data) => {
+        queued.push(Object.keys(data.output))
+        return Promise.resolve({ prompt_id: 'job-1' })
+      })
+
+      await expect(app.queuePrompt(0, 1)).resolves.toBe(true)
+
+      expect(queued[0]).toContain(String(b.id))
+      expect(queued[0]).not.toContain(String(a.id))
     })
 
     it('advances widgets of the submitted workflow when another graph is shown during serialization', async () => {

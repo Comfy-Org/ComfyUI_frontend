@@ -181,7 +181,11 @@ import type { ExtensionManager } from '@/types/extensionTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { graphToPrompt, unwrapExportedWidgetValue } from '@/utils/executionUtil'
+import {
+  dropUnpickedBranches,
+  graphToPrompt,
+  unwrapExportedWidgetValue
+} from '@/utils/executionUtil'
 import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promptBuildErrorFingerprint'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
@@ -2192,6 +2196,7 @@ export class ComfyApp implements IComfyApp {
             stoppedOnWorkflowChange = true
             break
           }
+          dropUnpickedBranches(p.output)
           let workflowContext: WorkflowExecutionContext | undefined
           if (executionContext) {
             workflowContext = toWorkflowExecutionContext(executionContext, {
