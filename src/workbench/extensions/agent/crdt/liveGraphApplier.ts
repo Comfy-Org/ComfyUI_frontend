@@ -22,6 +22,10 @@ import {
 } from '@/core/graph/widgets/documentSlots'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import {
+  isValueControlWidget,
+  isValueControlMode
+} from '@/core/graph/widgets/valueControl'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
@@ -53,12 +57,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import { isValueControlMode } from '@/core/graph/widgets/valueControl'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
@@ -74,6 +77,7 @@ import type {
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { placementOffset } from './batchPlacement'
 import { promotedHostInputs } from './promotedHostInputs'
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export type NodeChange = 'add' | 'update' | 'delete'
 
@@ -928,6 +932,24 @@ function selectionDependentAbsence(node: LGraphNode, name: string): boolean {
     : index < widestSelectionWidgetCount(node)
 }
 
+function removedValueControl(node: LGraphNode, name: string): boolean {
+  return (node.widgets ?? []).some((widget) =>
+    widget.linkedWidgets?.some(
+      (linked) => linked.name === name && isValueControlWidget(linked)
+    )
+  )
+}
+
+function explainedWidgetAbsence(
+  node: LGraphNode,
+  name: string,
+  placeholder: boolean
+): boolean {
+  if (hiddenRowController(node, name)) return true
+  if (selectionDependentAbsence(node, name)) return true
+  return !placeholder && removedValueControl(node, name)
+}
+
 function documentWidget(
   node: LGraphNode,
   name: string
@@ -1040,10 +1062,17 @@ function mountedWidgetValues(
   deferred: ReadonlySet<string>
 ): Record<string, unknown> | undefined {
   if (widgets === undefined || Array.isArray(widgets)) return undefined
+  const promptOnlyControllers = (node.widgets ?? [])
+    .filter((widget) => isReplicatedValueWidget(widget))
+    .map(({ name }) => name)
   const mounted = Object.entries(widgets).filter(([name]) => {
     const index = overflowWidgetIndex(name)
     return index === null
-      ? !constructedNames.has(name) || deferred.has(name)
+      ? !constructedNames.has(name) ||
+          deferred.has(name) ||
+          promptOnlyControllers.some((controller) =>
+            name.startsWith(`${controller}.`)
+          )
       : overflowWidget(node, name) === undefined || index >= constructed.length
   })
   return mounted.length === 0 ? undefined : Object.fromEntries(mounted)
@@ -1095,12 +1124,24 @@ function isUnregisteredPlaceholder(node: LGraphNode): boolean {
   )
 }
 
+/**
+ * Shells `missingNode` stood up because construction failed. A successfully
+ * constructed node with execution errors also sets `has_errors`, but only a
+ * shell stands in for an edit the live graph never actually applied.
+ */
+const constructorFallbackShells = new WeakSet<LGraphNode>()
+
+function isConstructorFallbackShell(node: LGraphNode): boolean {
+  return constructorFallbackShells.has(node)
+}
+
 function missingNode(docNode: DocNode): LGraphNode {
   const node = new LGraphNode(
     docNode.serialised.title || docNode.type || 'Missing Node',
     docNode.type
   )
   node.has_errors = true
+  constructorFallbackShells.add(node)
   return node
 }
 
@@ -1522,7 +1563,12 @@ export class LiveGraphApplier {
       } else {
         const constructed = serializableWidgets(node)
         const constructedNames = new Set(
-          node.widgets?.map((widget) => widget.name)
+          (node.widgets ?? [])
+            .filter(
+              (widget) =>
+                widget.serialize !== false || !isReplicatedValueWidget(widget)
+            )
+            .map((widget) => widget.name)
         )
         const deferred = deferredRowCounts(node, constructed, docNode.widgets)
         configureRemoteNode(node, {
@@ -1934,10 +1980,10 @@ export class LiveGraphApplier {
     unresolved: readonly [string, WidgetValue][],
     reportMissing: boolean
   ): void {
-    const placeholder = isUnregisteredPlaceholder(node)
+    const placeholder =
+      isUnregisteredPlaceholder(node) || isConstructorFallbackShell(node)
     for (const [name] of unresolved) {
-      if (hiddenRowController(node, name)) continue
-      if (selectionDependentAbsence(node, name)) continue
+      if (explainedWidgetAbsence(node, name, placeholder)) continue
       if (!reportMissing && overflowWidgetIndex(name) === null) continue
       if (undeclaredByNodeDefinition(node, name)) {
         this.incrementFailureCount()
@@ -2452,7 +2498,7 @@ const MOUNTED_LAST = Number.MAX_SAFE_INTEGER
  * depth.
  */
 function widgetEntryRank(node: LGraphNode, name: string): number {
-  const live = serializableWidgets(node)
+  const live = node.widgets ?? []
   const liveIndex = live.findIndex((widget) => widget.name === name)
   if (liveIndex !== -1) return liveIndex
   const index = overflowWidgetIndex(name)

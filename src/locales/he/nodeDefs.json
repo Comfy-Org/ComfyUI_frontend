@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "הנפשת פריים ראשון, או יצירת מעבר מפריים ראשון לפריים אחרון, לכדי וידאו 1080p באורך 4 עד 30 שניות עם שמע מובנה.",
+    "display_name": "MAGI-2 תמונה לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "האפשרות auto בוחרת את היחס הקרוב ביותר לפריים הראשון. MAGI-2 מותח את הפריימים ליחס שנבחר."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "יצירת וידאו 1080p באורך 4 עד 30 שניות עם שמע מובנה, בהנחיית תמונות, סרטונים ושמע להפניה, כדי לשמור על עקביות של דמויות, מיקומים, תנועות מצלמה או קולות.",
+    "display_name": "MAGI-2 הפניה לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "יש להפנות למקורות באמצעות @Image1, @Video1, @Audio1 (ממוספרים לפי סוג, בסדר הקלט; כל תמונה באצווה נספרת)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "קטעים שאורכם עולה על 30 s נחתכים ל-30 s הראשונות שלהם, וכל סוג נחתך ל-30 s בסך הכול. לשמע שאורכו קצר מ-2 s מתווסף שקט; אורך הווידאו חייב להיות לפחות 2 s."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "עד 10 תמונות בסך הכול."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "קטעים שאורכם עולה על 30 s נחתכים ל-30 s הראשונות שלהם, וכל סוג נחתך ל-30 s בסך הכול. לשמע שאורכו קצר מ-2 s מתווסף שקט; אורך הווידאו חייב להיות לפחות 2 s."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "יצירת וידאו 1080p באורך 4 עד 30 שניות עם שמע מובנה מתוך פרומפט טקסט.",
+    "display_name": "MAGI-2 טקסט לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "שינוי ה-seed מפעיל מחדש את הצומת; תוצאות MAGI-2 עשויות להשתנות גם עם אותו seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "הארת תמונה מחדש עם התאמות תאורה ואפשרות להעברת תאורה מתמונה נוספת.",
     "display_name": "Magnific Image Relight",
@@ -22151,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "קצב הפריימים של הפלט. 'source' שומר על קצב הווידאו, עד 60. קצב גבוה יותר מחושב באמצעות אינטרפולציה. פלט מעל 30 fps עולה פי שניים."
+        "tooltip": "קצב פריימים בפלט. 'source' שומר על קצב הווידאו, עד 60. קצב גבוה יותר עובר אינטרפולציה. פלט מעל 30 fps עולה פי שניים, למעט במצב turbo."
       },
       "target": {
         "name": "יעד",
@@ -22159,7 +22278,7 @@
       },
       "turbo": {
         "name": "טורבו",
-        "tooltip": "הגדלת רזולוציה מהירה יותר עם פרטים רכים יותר, באותו מחיר."
+        "tooltip": "הגדלת רזולוציה מהירה יותר עם פרטים רכים יותר, במחיר נמוך יותר."
       },
       "video": {
         "name": "וידאו",
@@ -29297,7 +29416,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4 מיליון פאות ב-v3.x standard,‏ 2 מיליון ב-detailed).‏ Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ־1.4 מיליון פאות ב-v3.x standard, ו-2 מיליון ב-detailed). Tripo מגביל בשקט רשתות quad ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -29374,7 +29493,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4 מיליון פאות ב-v3.x standard, 2 מיליון ב-detailed). ‏Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ־1.4 מיליון פאות ב-v3.x standard, ו-2 מיליון ב-detailed). Tripo מגביל בשקט רשתות quad ל-150,000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29517,7 +29636,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4 מיליון פאות ב-v3.x standard,‏ 2 מיליון ב-detailed).‏ Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ־1.4 מיליון פאות ב-v3.x standard, ו-2 מיליון ב-detailed). Tripo מגביל בשקט רשתות quad ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -30289,7 +30408,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4M פאות ב-v3.x standard, ‏2M ב-detailed). Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ־1.4 מיליון פאות ב-v3.x standard, ו-2 מיליון ב-detailed). Tripo מגביל בשקט רשתות quad ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -30366,7 +30485,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4M פאות ב-v3.x standard, ו-2M ב-detailed). Tripo מגבילה בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ־1.4 מיליון פאות ב-v3.x standard, ו-2 מיליון ב-detailed). Tripo מגביל בשקט רשתות quad ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גאומטריה"
@@ -30433,8 +30552,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "מודל מרקם: v3.0 עבור רשתות שנוצרו עם v3.x, ‏v2.5 עבור רשתות שנוצרו עם v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30615,7 @@
         "name": "מזהה משימת מודל"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "מודל מרקמים: v3.0 לרשתות שנוצרו באמצעות v3.x, v2.5 לרשתות שנוצרו באמצעות v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
