@@ -2417,7 +2417,9 @@ export const zCccSiteTagUsage = z.object({
  */
 export const zCccStaffApp = z.object({
   description: z.string().max(1000),
+  draft_page: z.string().max(2048).optional(),
   enabled: z.boolean(),
+  hub_page: z.string().max(300).optional(),
   on_desktop: z.boolean(),
   on_hub: z.boolean(),
   picture: z.string().max(200).optional(),
@@ -3037,6 +3039,33 @@ export const zDeployToCloudError = z.object({
  */
 export const zDeploymentCompatibilityRequest = z.object({
   node_types: z.array(z.string())
+})
+
+/**
+ * One model file added to a deployment: comfy-deploy's DeploymentModel (an entry of its GET /v1/deployments/{id}/models, and its POST 202), passed through as written; the fields are comfy-deploy's.
+ */
+export const zDeploymentModel = z.object({
+  failure: z.string().optional(),
+  filename: z.string(),
+  id: z.string(),
+  sizeBytes: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  status: z.enum(['adding', 'ready', 'failed', 'removing']),
+  type: z.string()
+})
+
+/**
+ * comfy-deploy's DeploymentModelList (its GET /v1/deployments/{id}/models 200), passed through as written: every model file added to the deployment, oldest first.
+ */
+export const zDeploymentModelList = z.object({
+  addEnabled: z.boolean(),
+  models: z.array(zDeploymentModel)
 })
 
 /**
@@ -4633,6 +4662,7 @@ export const zPromptOutputsSkippedNodeError = z.object({
  * Detailed execution error information from ComfyUI
  */
 export const zExecutionError = z.object({
+  catalog_id: z.string().optional(),
   current_inputs: z.record(z.string(), z.unknown()),
   current_outputs: z.record(z.string(), z.unknown()),
   exception_message: z.string(),
@@ -6021,7 +6051,9 @@ export const zBillingHandoffCreateRequest = z.object({
   amount_cents: z.coerce
     .bigint()
     .gte(BigInt(500))
-    .lte(BigInt(250000))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
     .optional(),
   auto_top_up: zTopupAutoTopUpSettings.optional(),
   client_version: z.string().max(64),
@@ -6035,7 +6067,12 @@ export const zBillingHandoffCreateRequest = z.object({
  * Request body for creating a hosted credit top-up checkout session.
  */
 export const zCreateTopupCheckoutRequest = z.object({
-  amount_cents: z.coerce.bigint().gte(BigInt(500)).lte(BigInt(250000)),
+  amount_cents: z.coerce
+    .bigint()
+    .gte(BigInt(500))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
   auto_top_up: zTopupAutoTopUpSettings.optional(),
   idempotency_key: z.string().optional(),
   return_url: z.url()
@@ -9946,7 +9983,7 @@ export const zListWorkspaceDeploymentModelsPath = z.object({
 /**
  * comfy-deploy's model list, unchanged
  */
-export const zListWorkspaceDeploymentModelsResponse = zPlatformPassthroughBody
+export const zListWorkspaceDeploymentModelsResponse = zDeploymentModelList
 
 export const zAddWorkspaceDeploymentModelBody = zAddDeploymentModelRequest
 
@@ -9958,7 +9995,7 @@ export const zAddWorkspaceDeploymentModelPath = z.object({
 /**
  * comfy-deploy's new entry, unchanged
  */
-export const zAddWorkspaceDeploymentModelResponse = zPlatformPassthroughBody
+export const zAddWorkspaceDeploymentModelResponse = zDeploymentModel
 
 export const zRemoveWorkspaceDeploymentModelPath = z.object({
   id: z.string(),

@@ -43,10 +43,16 @@ export const workspaceApi = vi.mockObject<typeof realWorkspaceApi>(
     }),
     refreshDeploymentModelUploadParts: async () => [],
     completeDeploymentModelUpload: async () => {},
-    addDeploymentModel: async (_workspaceId, _deploymentId, { filename }) => ({
+    addDeploymentModel: async (
+      _workspaceId,
+      _deploymentId,
+      { filename, type }
+    ) => ({
       id: 'model-1',
       filename: filename ?? '',
-      status: 'adding'
+      sizeBytes: 0n,
+      status: 'adding',
+      type
     }),
     listDeploymentModels: async () => [],
     removeDeploymentModel: async () => {},

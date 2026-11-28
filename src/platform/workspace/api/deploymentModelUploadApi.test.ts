@@ -14,6 +14,18 @@ const MODEL_ID = 'model-41c2'
 const target = { workspaceId: 'ws-1', deploymentId: 'dep-1' }
 const PIECE_BYTES = 10
 
+function modelEntry(
+  status: DeploymentModelEntry['status'] = 'adding'
+): DeploymentModelEntry {
+  return {
+    id: MODEL_ID,
+    filename: 'my_style_v2.safetensors',
+    sizeBytes: 100n,
+    status,
+    type: 'loras'
+  }
+}
+
 class StorageRequest {
   static sent: StorageRequest[] = []
   static peakInFlight = 0
@@ -106,11 +118,7 @@ function ingestAnswers(parts: DeploymentModelUploadPart[]) {
     .spyOn(workspaceApi, 'addDeploymentModel')
     .mockImplementation(async () => {
       calls.push(`add after ${StorageRequest.sent.length} pieces`)
-      return {
-        id: MODEL_ID,
-        filename: 'my_style_v2.safetensors',
-        status: 'adding'
-      }
+      return modelEntry()
     })
   const renew = vi
     .spyOn(workspaceApi, 'refreshDeploymentModelUploadParts')
@@ -345,11 +353,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
                 parts: [piece(1)]
               }
       )
-      const entry = {
-        id: MODEL_ID,
-        filename: 'my_style_v2.safetensors',
-        status: 'adding'
-      }
+      const entry = modelEntry()
       const controller = new AbortController()
       let answerAdd!: () => void
       ingest.add.mockImplementation(
@@ -523,12 +527,7 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
           signal?.addEventListener('abort', () =>
             reject(new DOMException('canceled', 'AbortError'))
           )
-          answerAdd = () =>
-            resolve({
-              id: MODEL_ID,
-              filename: 'my_style_v2.safetensors',
-              status: 'adding'
-            })
+          answerAdd = () => resolve(modelEntry())
         })
     )
 
@@ -581,11 +580,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
     vi.useFakeTimers()
   })
 
-  function entry(status: string) {
-    return { id: MODEL_ID, filename: 'my_style_v2.safetensors', status }
-  }
-
-  it.for([
+  it.for<{ status: DeploymentModelEntry['status']; outcome: string }>([
     { status: 'ready', outcome: 'ready' },
     { status: 'failed', outcome: 'failed' },
     { status: 'removing', outcome: 'gone' }
@@ -594,9 +589,9 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
     async ({ status, outcome }) => {
       const list = vi
         .spyOn(workspaceApi, 'listDeploymentModels')
-        .mockResolvedValueOnce([entry('adding')])
+        .mockResolvedValueOnce([modelEntry('adding')])
         .mockRejectedValueOnce(new Error('network'))
-        .mockResolvedValueOnce([entry(status)])
+        .mockResolvedValueOnce([modelEntry(status)])
 
       const answer = deploymentModelUploadApi.waitForDeploymentModel(
         target,
@@ -630,7 +625,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
   it('stops reading once the signal aborts', async () => {
     const list = vi
       .spyOn(workspaceApi, 'listDeploymentModels')
-      .mockResolvedValue([entry('adding')])
+      .mockResolvedValue([modelEntry('adding')])
     const controller = new AbortController()
 
     const answer = deploymentModelUploadApi.waitForDeploymentModel(
@@ -663,7 +658,7 @@ describe('deploymentModelUploadApi.waitForDeploymentModel', () => {
       controller.signal
     )
     controller.abort()
-    answerList([entry('ready')])
+    answerList([modelEntry('ready')])
 
     await expect(answer).resolves.toBeUndefined()
     expect(list).toHaveBeenCalledOnce()
@@ -675,16 +670,12 @@ describe('deploymentModelUploadApi.clearDeploymentModel', () => {
     vi.useFakeTimers()
   })
 
-  function entry(status: string) {
-    return { id: MODEL_ID, filename: 'my_style_v2.safetensors', status }
-  }
-
   it('removes the entry and answers once the list no longer has it', async () => {
     const remove = vi
       .spyOn(workspaceApi, 'removeDeploymentModel')
       .mockResolvedValue(undefined)
     vi.spyOn(workspaceApi, 'listDeploymentModels')
-      .mockResolvedValueOnce([entry('removing')])
+      .mockResolvedValueOnce([modelEntry('removing')])
       .mockResolvedValueOnce([])
 
     const cleared = deploymentModelUploadApi.clearDeploymentModel(
@@ -699,7 +690,7 @@ describe('deploymentModelUploadApi.clearDeploymentModel', () => {
   })
 
   it.for([
-    { list: 'still has it', listed: [entry('failed')], cleared: false },
+    { list: 'still has it', listed: [modelEntry('failed')], cleared: false },
     { list: 'no longer has it', listed: [], cleared: true }
   ])(
     'answers $cleared when the removal fails and the list $list',

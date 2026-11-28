@@ -2,7 +2,7 @@ import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import axios from 'axios'
 import type { AxiosRequestConfig } from 'axios'
 import { isPlainObject } from 'es-toolkit'
-import { z } from 'zod'
+import type { z } from 'zod'
 
 import type {
   AcceptInviteResponse,
@@ -32,6 +32,8 @@ import type {
 } from '@comfyorg/ingest-types'
 import {
   zDeploymentCompatibility,
+  zDeploymentModel,
+  zDeploymentModelList,
   zReleaseUnsupportedPacks,
   zStartWorkspaceDeploymentResult,
   zWorkspaceDeploymentCpuServer
@@ -82,17 +84,7 @@ const CPU_SERVER_READ_TIMEOUT_MS = 15_000
 
 export type { DeploymentModelUploadPart }
 
-const zDeploymentModelEntry = z.object({
-  id: z.string(),
-  filename: z.string(),
-  status: z.string()
-})
-
-export type DeploymentModelEntry = z.infer<typeof zDeploymentModelEntry>
-
-const zDeploymentModelList = z.object({
-  models: z.array(zDeploymentModelEntry)
-})
+export type DeploymentModelEntry = z.infer<typeof zDeploymentModel>
 
 function deploymentPath(
   workspaceId: WorkspaceId,
@@ -323,7 +315,7 @@ export const workspaceApi = {
         payload,
         signal
       )
-      return zDeploymentModelEntry.parse(data)
+      return zDeploymentModel.parse(data)
     } catch (err) {
       if (isModelsSwitchOff(err)) return 'notOn'
       handleAxiosError(err, 'addDeploymentModel')

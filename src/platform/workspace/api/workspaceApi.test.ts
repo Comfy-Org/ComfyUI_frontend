@@ -55,6 +55,20 @@ beforeEach(() => {
 
 const AUTH_HEADER = { Authorization: 'Bearer test-token' } as const
 
+function modelEntryBody(status: string) {
+  return {
+    id: 'model-1',
+    filename: 'my_style_v2.safetensors',
+    sizeBytes: 12,
+    status,
+    type: 'loras'
+  }
+}
+
+function parsedModelEntry(status: string) {
+  return { ...modelEntryBody(status), sizeBytes: 12n }
+}
+
 function axiosRejection(status: number, data: unknown) {
   return {
     isAxiosError: true,
@@ -636,17 +650,14 @@ describe('workspaceApi', () => {
     })
 
     it('addDeploymentModel() sends POST /workspaces/:id/deployments/:deployment/models with the upload and its folder', async () => {
-      const entry = {
-        id: 'model-1',
-        filename: 'my_style_v2.safetensors',
-        status: 'adding'
-      }
-      mockAxiosInstance.post.mockResolvedValue({ data: entry })
+      mockAxiosInstance.post.mockResolvedValue({
+        data: modelEntryBody('adding')
+      })
       const payload = { blobId: 'blob-1', type: 'loras' }
 
       await expect(
         workspaceApi.addDeploymentModel('ws-1', 'dep-1', payload)
-      ).resolves.toEqual(entry)
+      ).resolves.toEqual(parsedModelEntry('adding'))
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1/models',
         payload,
@@ -711,23 +722,60 @@ describe('workspaceApi', () => {
     })
 
     it('listDeploymentModels() reads GET /workspaces/:id/deployments/:deployment/models', async () => {
-      const entry = {
-        id: 'model-1',
-        filename: 'my_style_v2.safetensors',
-        status: 'ready'
-      }
       mockAxiosInstance.get.mockResolvedValue({
-        data: { addEnabled: true, models: [entry] }
+        data: { addEnabled: true, models: [modelEntryBody('ready')] }
       })
       const controller = new AbortController()
 
       await expect(
         workspaceApi.listDeploymentModels('ws-1', 'dep-1', controller.signal)
-      ).resolves.toEqual([entry])
+      ).resolves.toEqual([parsedModelEntry('ready')])
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/api/workspaces/ws-1/deployments/dep-1/models',
         { headers: AUTH_HEADER, signal: controller.signal }
       )
+    })
+
+    it.for([
+      {
+        body: { models: [modelEntryBody('ready')] },
+        reason: 'has no addEnabled'
+      },
+      {
+        body: { addEnabled: true, models: [modelEntryBody('uploading')] },
+        reason: 'has an entry with an unknown status'
+      },
+      {
+        body: {
+          addEnabled: true,
+          models: [
+            { id: 'model-1', filename: 'a.safetensors', status: 'ready' }
+          ]
+        },
+        reason: 'has an entry without its size and folder'
+      }
+    ])(
+      'listDeploymentModels() rejects a list that $reason',
+      async ({ body }) => {
+        mockAxiosInstance.get.mockResolvedValue({ data: body })
+
+        await expect(
+          workspaceApi.listDeploymentModels('ws-1', 'dep-1')
+        ).rejects.toMatchObject({ name: 'ZodError' })
+      }
+    )
+
+    it('addDeploymentModel() rejects an entry with an unknown status', async () => {
+      mockAxiosInstance.post.mockResolvedValue({
+        data: modelEntryBody('uploading')
+      })
+
+      await expect(
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras'
+        })
+      ).rejects.toMatchObject({ name: 'ZodError' })
     })
 
     it('removeDeploymentModel() sends DELETE for the entry', async () => {
