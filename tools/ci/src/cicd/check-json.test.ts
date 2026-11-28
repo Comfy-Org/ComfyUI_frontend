@@ -55,12 +55,15 @@ async function checkTrackedJson(
 
 describe('check-json.sh', () => {
   it.for([
-    ['scripts/cicd'],
-    ['tools/ci/src/cicd'],
-    ['scripts/cicd', 'tools/ci/src/cicd']
+    { layout: 'legacy', scriptDirectories: ['scripts/cicd'] },
+    { layout: 'workspace', scriptDirectories: ['tools/ci/src/cicd'] },
+    {
+      layout: 'mixed',
+      scriptDirectories: ['scripts/cicd', 'tools/ci/src/cicd']
+    }
   ])(
-    'checks translations when the selected branch stores scripts in %j',
-    async (scriptDirectories) => {
+    'checks translations when the selected branch uses the $layout layout',
+    async ({ scriptDirectories }) => {
       const workflow = z
         .object({
           jobs: z.object({
