@@ -27,7 +27,8 @@ interface Options {
   }) => Promise<AgentUsageStatusResponse>
   requireLocalInstallation?: boolean
   onEnrolled: (
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal: AbortSignal
   ) => boolean | Promise<boolean>
 }
 
@@ -116,11 +117,14 @@ export function useProactiveGreeting(options: Options) {
     if (!current?.telemetry) return
     const candidate = { variant: current.variant, canvas: options.canvas() }
     const copyLocale = options.copyLocale?.(candidate)
-    const admitted = await options.onEnrolled({
-      ...current.telemetry,
-      canvas_state: candidate.canvas,
-      ...(copyLocale && { copy_locale: copyLocale })
-    })
+    const admitted = await options.onEnrolled(
+      {
+        ...current.telemetry,
+        canvas_state: candidate.canvas,
+        ...(copyLocale && { copy_locale: copyLocale })
+      },
+      controller?.signal ?? AbortSignal.abort()
+    )
     if (isStale()) return
     if (!admitted) {
       if (enrollment.value?.scope === currentScope) enrollment.value = undefined

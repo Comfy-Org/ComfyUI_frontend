@@ -2392,6 +2392,20 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('drops an exposure cancelled while initialization is pending', async () => {
+      const provider = createProvider()
+      const controller = new AbortController()
+      const admission = provider.trackProactiveGreetingEnrolled(
+        enrollment,
+        controller.signal
+      )
+      controller.abort()
+      await vi.dynamicImportSettled()
+
+      await expect(admission).resolves.toBe(false)
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
+    })
+
     it('rejects enrollment while disabled even for an already enrolled pair', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()

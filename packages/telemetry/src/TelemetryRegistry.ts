@@ -514,13 +514,17 @@ export class TelemetryRegistry implements TelemetryDispatcher {
   }
 
   async trackProactiveGreetingEnrolled(
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
   ): Promise<boolean> {
     const owner = this.providers.find(
       (provider) => provider.trackProactiveGreetingEnrolled !== undefined
     )
     try {
-      return (await owner?.trackProactiveGreetingEnrolled?.(metadata)) === true
+      const admitted = signal
+        ? await owner?.trackProactiveGreetingEnrolled?.(metadata, signal)
+        : await owner?.trackProactiveGreetingEnrolled?.(metadata)
+      return admitted === true
     } catch (error) {
       console.error('[Telemetry] Provider dispatch failed', error)
       return false

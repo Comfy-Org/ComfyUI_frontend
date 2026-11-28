@@ -2022,7 +2022,8 @@ export interface TelemetryProvider {
   trackAgentOnboardingStep?(metadata: AgentOnboardingStepMetadata): void
   trackAgentMessageSent?(metadata: AgentMessageSentMetadata): void
   trackProactiveGreetingEnrolled?(
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
   ): boolean | Promise<boolean>
   trackAgentStarterPromptClicked?(
     metadata: AgentStarterPromptClickedMetadata
@@ -2100,7 +2101,8 @@ export type TelemetryDispatcher = Omit<
   'trackProactiveGreetingEnrolled'
 > & {
   trackProactiveGreetingEnrolled(
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
   ): Promise<boolean>
 }
 

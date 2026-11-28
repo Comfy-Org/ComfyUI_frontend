@@ -961,10 +961,12 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   async trackProactiveGreetingEnrolled(
-    metadata: ProactiveGreetingEnrolledMetadata
+    metadata: ProactiveGreetingEnrolledMetadata,
+    signal?: AbortSignal
   ): Promise<boolean> {
     await this.posthogReady
     if (
+      signal?.aborted ||
       !this.isEnabled ||
       !this.isInitialized ||
       !this.posthog ||

@@ -1669,10 +1669,11 @@ const proactive = useProactiveGreeting({
   copyLocale: (greeting) =>
     resolveProactiveGreetingCopyLocale(greeting.variant, locale.value, te),
   getUsageStatus: (options) => rest.getUsageStatus(options),
-  onEnrolled: (metadata) =>
+  onEnrolled: (metadata, signal) =>
     requiresHostProactiveGreetingAdmission()
       ? enrollHostProactiveGreeting(metadata)
-      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata) ?? false)
+      : (useTelemetry()?.trackProactiveGreetingEnrolled(metadata, signal) ??
+        false)
 })
 
 const completedTurnClaimedCanvasContent = ref(false)

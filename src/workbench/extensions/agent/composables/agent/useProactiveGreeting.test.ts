@@ -128,10 +128,13 @@ describe('first-use qualification', () => {
       expect(state.attribution.value).toBeUndefined()
       pending.resolve({ has_used_agent: false })
       await vi.waitFor(() => expect(state.attribution.value).toEqual(telemetry))
-      expect(state.onEnrolled).toHaveBeenCalledExactlyOnceWith({
-        ...telemetry,
-        canvas_state: 'empty'
-      })
+      expect(state.onEnrolled).toHaveBeenCalledExactlyOnceWith(
+        {
+          ...telemetry,
+          canvas_state: 'empty'
+        },
+        expect.any(AbortSignal)
+      )
       state.active.value = false
       expect(state.attribution.value).toEqual(telemetry)
       state.getUsageStatus.mockResolvedValue({ has_used_agent: true })
