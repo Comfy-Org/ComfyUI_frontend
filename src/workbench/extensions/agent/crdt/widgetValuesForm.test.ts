@@ -105,6 +105,38 @@ describe('the proven widget form', () => {
     })
   })
 
+  it('suppresses a dynamic combo whose nested layout is value-dependent', () => {
+    useNodeDefStore().addNodeDef(
+      nodeDef('NestedAutogrow', {
+        mode: [
+          'COMFY_DYNAMICCOMBO_V3',
+          {
+            options: [
+              {
+                key: 'advanced',
+                inputs: {
+                  required: {
+                    rows: ['COMFY_AUTOGROW_V3', {}]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      })
+    )
+    const node = nodeWith('NestedAutogrow', (n) => {
+      n.addWidget('combo', 'mode', 'advanced', () => {}, {
+        values: ['advanced']
+      })
+    })
+
+    expect(widgetValuesFormVerdict(node)).toMatchObject({
+      declared: false,
+      reason: 'value_dependent_layout'
+    })
+  })
+
   it('declares nothing for a missing-node shell that round-trips a stored payload', () => {
     const node = nodeWith('Uninstalled', (n) => {
       n.addWidget('text', 'UNKNOWN', 'fabricated', () => {})

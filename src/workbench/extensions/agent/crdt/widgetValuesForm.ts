@@ -22,6 +22,7 @@
 import type { WidgetValuesForm } from '@comfyorg/comfy-multi-player'
 
 import { assert } from '@/base/assert'
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -406,9 +407,9 @@ export function classifyWidgetValuesForm(
 
 function layoutDependsOnUnsupportedValues(node: LGraphNode): boolean {
   const definition = useNodeDefStore().fromLGraphNode(node)
-  return Object.values(definition?.inputs ?? {}).some((spec) =>
-    UNSUPPORTED_VALUE_DEPENDENT_INPUT_TYPES.has(spec.type)
-  )
+  return Object.values(definition?.inputs ?? {})
+    .flatMap(inputSpecTree)
+    .some((spec) => UNSUPPORTED_VALUE_DEPENDENT_INPUT_TYPES.has(spec.type))
 }
 
 /**
