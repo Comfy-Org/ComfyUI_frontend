@@ -230,6 +230,8 @@ export interface INodeFlags {
   allow_interaction?: boolean
   pinned?: boolean
   collapsed?: boolean
+  /** Bundles the slot-only inputs and outputs into the title bar while the node stays expanded. */
+  compactSlots?: boolean
   /** Configuration setting for {@link LGraphNode.connectInputToOutput} */
   keepAllLinksOnBypass?: boolean
   /** Node is in ghost placement mode (semi-transparent, following cursor) */

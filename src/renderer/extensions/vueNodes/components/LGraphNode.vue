@@ -123,6 +123,12 @@
             />
             <NodeSlots :node-data unified />
           </template>
+          <CompactSlotOverlay
+            v-else-if="isSlotCompacted"
+            :node-data
+            :position
+            :size
+          />
           <NodeHeader
             :node-data
             :collapsed="isCollapsed"
@@ -159,7 +165,7 @@
             :data-testid="`node-body-${nodeData.id}`"
             data-part="node-body"
           >
-            <NodeSlots :node-data />
+            <NodeSlots v-if="!isSlotCompacted" :node-data />
 
             <NodeWidgets
               v-if="hasRenderableWidgets"
@@ -283,6 +289,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
@@ -291,6 +298,7 @@ import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
+import CompactSlotOverlay from '@/renderer/extensions/vueNodes/components/CompactSlotOverlay.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
@@ -415,6 +423,14 @@ const bodyTop = computed(
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
 
 const isCollapsed = computed(() => nodeData.flags?.collapsed ?? false)
+const isSlotCompacted = computed(
+  () =>
+    !!nodeData.flags?.compactSlots &&
+    settingStore.get('Comfy.Node.SlotCompaction') &&
+    displayHeader.value &&
+    !isCollapsed.value &&
+    !isRerouteNode.value
+)
 const compactHeader = computed(
   () =>
     isCollapsed.value &&
@@ -1018,14 +1034,35 @@ function offsetFromBody(points: ReadonlyMap<number, { x: number; y: number }>) {
   )
 }
 
+function titleEdgeAnchors(
+  direction: 'input' | 'output',
+  slotCount: number,
+  rendered: ReadonlyMap<number, { x: number; y: number }>
+) {
+  const edge = titleEdgeSlotAnchor({
+    direction,
+    width: bodyWidth.value,
+    headerHeight: themePx(themeTokens.value, 'node-header-height'),
+    titleHeight: LiteGraph.NODE_TITLE_HEIGHT
+  })
+  return new Map(
+    Array.from({ length: slotCount }, (_, index) => [
+      index,
+      rendered.get(index) ?? edge
+    ])
+  )
+}
+
 const slotAnchors = computed(() => {
   const layout = bodyLayout.value
-  return (
-    layout && {
-      input: offsetFromBody(layout.inputs),
-      output: offsetFromBody(layout.outputs)
-    }
-  )
+  if (!layout) return undefined
+  const input = offsetFromBody(layout.inputs)
+  const output = offsetFromBody(layout.outputs)
+  if (!isSlotCompacted.value) return { input, output }
+  return {
+    input: titleEdgeAnchors('input', nodeData.inputs.length, input),
+    output: titleEdgeAnchors('output', nodeData.outputs.length, new Map())
+  }
 })
 
 provide(vueNodeBodyKey, {

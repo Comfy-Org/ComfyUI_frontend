@@ -9,7 +9,7 @@ import { filterOutputNodes } from '@/utils/nodeFilterUtil'
  * Composable for handling node information and utility operations
  */
 export function useSelectedNodeActions() {
-  const { getSelectedNodes, toggleSelectedNodesMode } =
+  const { getSelectedNodes, getSelectedNodesShallow, toggleSelectedNodesMode } =
     useSelectedLiteGraphItems()
   const commandStore = useCommandStore()
   const workflowStore = useWorkflowStore()
@@ -30,6 +30,18 @@ export function useSelectedNodeActions() {
     const selectedNodes = getSelectedNodes()
     selectedNodes.forEach((node) => {
       node.collapse()
+    })
+
+    useApp().canvas.setDirty(true, true)
+    workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
+  }
+
+  const toggleNodeSlotCompaction = () => {
+    const selectedNodes = getSelectedNodesShallow()
+    const compact = !selectedNodes.every((node) => node.flags.compactSlots)
+    selectedNodes.forEach((node) => {
+      if (compact) node.flags.compactSlots = true
+      else delete node.flags.compactSlots
     })
 
     useApp().canvas.setDirty(true, true)
@@ -61,6 +73,7 @@ export function useSelectedNodeActions() {
   return {
     adjustNodeSize,
     toggleNodeCollapse,
+    toggleNodeSlotCompaction,
     toggleNodePin,
     toggleNodeBypass,
     runBranch

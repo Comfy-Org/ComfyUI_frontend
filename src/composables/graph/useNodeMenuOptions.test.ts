@@ -24,6 +24,7 @@ vi.mock(import('@/composables/graph/useSelectedNodeActions'), () => ({
   useSelectedNodeActions: () => ({
     adjustNodeSize: vi.fn(),
     toggleNodeCollapse: vi.fn(),
+    toggleNodeSlotCompaction: vi.fn(),
     toggleNodePin: vi.fn(),
     toggleNodeBypass: vi.fn(),
     runBranch: vi.fn()

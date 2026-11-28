@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type { MenuOption } from './menuOption'
@@ -19,11 +20,36 @@ export function useNodeMenuOptions() {
   const {
     adjustNodeSize,
     toggleNodeCollapse,
+    toggleNodeSlotCompaction,
     toggleNodePin,
     toggleNodeBypass,
     runBranch
   } = useSelectedNodeActions()
-  const { areAllSelectedNodesInMode } = useSelectedLiteGraphItems()
+  const { areAllSelectedNodesInMode, getSelectedNodesShallow } =
+    useSelectedLiteGraphItems()
+  const settingStore = useSettingStore()
+
+  const getSlotCompactionOptions = (bump: () => void): MenuOption[] => {
+    if (!settingStore.get('Comfy.Node.SlotCompaction')) return []
+    const compacted = getSelectedNodesShallow().every(
+      (node) => node.flags.compactSlots
+    )
+    return [
+      {
+        id: 'compactSlots',
+        label: compacted
+          ? t('contextMenu.Expand Slots')
+          : t('contextMenu.Compact Slots'),
+        icon: compacted
+          ? 'icon-[lucide--unfold-vertical]'
+          : 'icon-[lucide--fold-vertical]',
+        action: () => {
+          toggleNodeSlotCompaction()
+          bump()
+        }
+      }
+    ]
+  }
 
   const shapeSubmenu = computed(() =>
     shapeOptions.map((shape) => ({
@@ -64,6 +90,7 @@ export function useNodeMenuOptions() {
         bump()
       }
     },
+    ...getSlotCompactionOptions(bump),
     {
       id: 'shape',
       label: t('contextMenu.Shape'),
