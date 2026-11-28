@@ -2599,9 +2599,10 @@ describe('LiveGraphApplier', () => {
       const materializedIds = [...graph.links.keys()]
       linksMap(doc).set('1', [1, 3, 0, 4, 0, 'IMAGE'])
       const minted: GraphOperation[] = []
-      const minter = attachDocOpMinter({
+      const minterDeps = {
         isEnabled: () => true,
         isDocBound: () => true,
+        isBoundWorkflow: () => true,
         getGraph: () => graph,
         boundRootGraphId: () => toRootGraphId(graph.id),
         docInputNames: () => ['image'],
@@ -2610,8 +2611,9 @@ describe('LiveGraphApplier', () => {
         mayWritePromotedHost: () => true,
         docHasSubgraphDefinition: () => true,
         onWidgetWriteRefused: () => {},
-        enqueue: (operations) => minted.push(...operations)
-      })
+        enqueue: (operations: GraphOperation[]) => minted.push(...operations)
+      }
+      const minter = attachDocOpMinter(minterDeps)
       onTestFinished(() => minter.detach())
 
       graph.remove(origin)
