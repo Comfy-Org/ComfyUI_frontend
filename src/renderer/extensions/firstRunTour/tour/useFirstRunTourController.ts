@@ -310,6 +310,20 @@ function useFirstRunTourControllerInternal() {
     }
   }
 
+  async function enableRendererForTourStart(
+    ownership: symbol,
+    restoreRenderer: boolean,
+    shouldCancel: () => boolean
+  ): Promise<void> {
+    try {
+      if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
+        await writeRenderer(ownership, true, restoreRenderer)
+    } catch (error) {
+      await cleanUpFailedTourStart(ownership, shouldCancel)
+      throw error
+    }
+  }
+
   function canBeginTour(shouldCancel: () => boolean): boolean {
     const available =
       !engine.activeTour ||
@@ -374,8 +388,7 @@ function useFirstRunTourControllerInternal() {
       return false
     }
 
-    if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
-      await writeRenderer(ownership, true, restoreRenderer)
+    await enableRendererForTourStart(ownership, restoreRenderer, shouldCancel)
     if (!ownsTourStart(ownership) || shouldCancel()) {
       await cleanUpFailedTourStart(ownership, shouldCancel)
       return false

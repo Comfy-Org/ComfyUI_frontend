@@ -615,14 +615,15 @@ describe('useFirstRunTourController', () => {
         'failed to persist renderer setting'
       )
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
-        true
+        false
       )
+      expect(useOnboardingTourStore().activeTour).toBeNull()
       vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
       const retrying = controller.beginTour('image_z_image_turbo')
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(retrying).resolves.toBe(false)
-      expect(useSettingStore().set).toHaveBeenCalledTimes(2)
+      expect(useSettingStore().set).toHaveBeenCalledTimes(4)
       expect(useSettingStore().set).toHaveBeenNthCalledWith(
         1,
         'Comfy.VueNodes.Enabled',
@@ -630,6 +631,16 @@ describe('useFirstRunTourController', () => {
       )
       expect(useSettingStore().set).toHaveBeenNthCalledWith(
         2,
+        'Comfy.VueNodes.Enabled',
+        false
+      )
+      expect(useSettingStore().set).toHaveBeenNthCalledWith(
+        3,
+        'Comfy.VueNodes.Enabled',
+        true
+      )
+      expect(useSettingStore().set).toHaveBeenNthCalledWith(
+        4,
         'Comfy.VueNodes.Enabled',
         false
       )
