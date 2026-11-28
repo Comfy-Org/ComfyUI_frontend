@@ -4609,6 +4609,89 @@ describe('wireNodeSnapshot widget form (schema A24)', () => {
     doc.destroy()
   })
 
+  it('keeps a nested dynamic group row count writable through the catalog', () => {
+    useNodeDefStore().addNodeDef(
+      nodeDef('Nested Group', {
+        mode: [
+          'COMFY_DYNAMICCOMBO_V3',
+          {
+            options: [
+              {
+                key: 'grouped',
+                inputs: {
+                  required: {
+                    rows: [
+                      'COMFY_DYNAMICGROUP_V3',
+                      {
+                        template: {
+                          required: { field: ['STRING', { default: '' }] }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      })
+    )
+    const node = nodeWith('Nested Group', (n) => {
+      n.addWidget('combo', 'mode', 'grouped', () => {}, {
+        values: ['grouped']
+      })
+      n.addWidget('number', 'mode.rows', 1, () => {})
+      n.addWidget('text', 'mode.rows.0.field', 'first', () => {})
+    })
+    const catalog: WidgetCatalog = {
+      types: {
+        'Nested Group': {
+          widget_order: ['mode', 'mode.rows'],
+          dynamic_groups: {
+            'mode.rows': {
+              min: 0,
+              max: 3,
+              widgets: ['field'],
+              defaults: { field: '' }
+            }
+          }
+        }
+      }
+    }
+    const snapshot = wireNodeSnapshot(node)!
+    expect(snapshot).not.toHaveProperty('widgets_values_form')
+    const doc = mint({ nodes: [], links: [] }, catalog)
+
+    const { outcomes } = applyOps(
+      doc,
+      mintWireOps(
+        [
+          {
+            op: 'add_node',
+            node_id: node.id,
+            class_type: 'Nested Group',
+            pos: [0, 0],
+            node: snapshot
+          },
+          {
+            op: 'set_widget',
+            node_id: node.id,
+            widget: 'mode.rows',
+            value: 2
+          }
+        ],
+        { actor: 'human:user:tab', baseVersion: 1 }
+      ),
+      catalog
+    )
+
+    expect(outcomes.map((outcome) => outcome.outcome)).toEqual([
+      'applied',
+      'applied'
+    ])
+    doc.destroy()
+  })
+
   it('applies an uncatalogued dynamic combo from its producer form', () => {
     useNodeDefStore().addNodeDef(
       nodeDef('Dynamic', { mode: ['COMFY_DYNAMICCOMBO_V3', {}] })
