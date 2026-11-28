@@ -30,7 +30,11 @@ export function useNodeMenuOptions() {
   const settingStore = useSettingStore()
 
   const getSlotCompactionOptions = (bump: () => void): MenuOption[] => {
-    if (!settingStore.get('Comfy.Node.SlotCompaction')) return []
+    if (
+      !settingStore.get('Comfy.Node.SlotCompaction') ||
+      !settingStore.get('Comfy.VueNodes.Enabled')
+    )
+      return []
     const compacted = getSelectedNodesShallow().every(
       (node) => node.flags.compactSlots
     )

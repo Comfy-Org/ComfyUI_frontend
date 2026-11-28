@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import type { INodeSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -59,10 +59,12 @@ import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConn
 import { createLinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConnectorAdapter'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import {
+  DROP_PALETTE_TIMING,
   dropPaletteTop,
   nextDropPaletteState
 } from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
 import type {
+  CanvasRect,
   CompactSlotRow,
   DropPaletteState,
   SlotSide
@@ -279,6 +281,59 @@ function smoothedVelocity(x: number, y: number, now: number): Point2D {
   }
 }
 
+function keepArea(current: DropOffer, node: CanvasRect): CanvasRect {
+  const margin = metrics.value.closeMarginPx / canvasScale()
+  const state = dropState.value
+  const paletteTop =
+    state.phase === 'open'
+      ? nodeTop.value + paletteTopFor(state.entryY, current)
+      : node.y
+  const top = Math.min(node.y, paletteTop)
+  const bottom = Math.max(
+    node.y + node.height,
+    paletteTop + paletteHeight(current)
+  )
+  return {
+    x: node.x - margin,
+    y: top - margin,
+    width: node.width + 2 * margin,
+    height: bottom - top + 2 * margin
+  }
+}
+
+function sampleGesture(
+  current: DropOffer,
+  pointer: Point2D,
+  pointerVelocity: Point2D
+) {
+  const node = {
+    x: position.x,
+    y: nodeTop.value,
+    width: size.width,
+    height: size.height + LiteGraph.NODE_TITLE_HEIGHT
+  }
+  dropState.value = nextDropPaletteState(dropState.value, {
+    pointer,
+    velocity: pointerVelocity,
+    now: performance.now(),
+    node,
+    keep: keepArea(current, node)
+  })
+  const state = dropState.value
+  if (state.phase === 'open' && state.leftAt !== undefined) graceExpiry.start()
+  else graceExpiry.stop()
+}
+
+const graceExpiry = useTimeoutFn(
+  () => {
+    const current = offer.value
+    if (current && lastSample)
+      sampleGesture(current, lastSample, { x: 0, y: 0 })
+  },
+  DROP_PALETTE_TIMING.graceMs,
+  { immediate: false }
+)
+
 watch(
   () =>
     offer.value && {
@@ -287,40 +342,15 @@ watch(
       y: dragState.pointer.canvas.y
     },
   (frame) => {
-    if (!frame) return resetGesture()
+    if (!frame) {
+      graceExpiry.stop()
+      return resetGesture()
+    }
     const { current, x, y } = frame
     const now = performance.now()
     velocity = smoothedVelocity(x, y, now)
     lastSample = { x, y, t: now }
-
-    const margin = metrics.value.closeMarginPx / canvasScale()
-    const node = {
-      x: position.x,
-      y: nodeTop.value,
-      width: size.width,
-      height: size.height + LiteGraph.NODE_TITLE_HEIGHT
-    }
-    const state = dropState.value
-    const paletteBottom =
-      state.phase === 'open'
-        ? nodeTop.value +
-          paletteTopFor(state.entryY, current) +
-          paletteHeight(current)
-        : node.y + node.height
-    const keep = {
-      x: node.x - margin,
-      y: node.y - margin,
-      width: node.width + 2 * margin,
-      height:
-        Math.max(node.y + node.height, paletteBottom) - node.y + 2 * margin
-    }
-    dropState.value = nextDropPaletteState(state, {
-      pointer: { x, y },
-      velocity,
-      now,
-      node,
-      keep
-    })
+    sampleGesture(current, { x, y }, velocity)
   }
 )
 </script>

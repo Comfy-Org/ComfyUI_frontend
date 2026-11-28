@@ -75,6 +75,7 @@
         )
       "
     />
+    <CompactSlotOverlay v-if="isSlotCompacted" :node-data :position :size />
     <div
       :class="
         cn(
@@ -123,12 +124,6 @@
             />
             <NodeSlots :node-data unified />
           </template>
-          <CompactSlotOverlay
-            v-else-if="isSlotCompacted"
-            :node-data
-            :position
-            :size
-          />
           <NodeHeader
             :node-data
             :collapsed="isCollapsed"

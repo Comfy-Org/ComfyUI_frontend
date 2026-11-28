@@ -31,6 +31,11 @@ describe('nextDropPaletteState', () => {
       velocity: { x: 0, y: 1 }
     },
     {
+      name: 'aims diagonally past the node corner',
+      pointer: { x: 0, y: 240 },
+      velocity: { x: 1, y: 1 }
+    },
+    {
       name: 'heads toward the node too slowly to arrive soon',
       pointer: { x: 40, y: 130 },
       velocity: { x: 0.2, y: 0 }
@@ -82,6 +87,14 @@ describe('nextDropPaletteState', () => {
     expect(state).toBe(open)
   })
 
+  it('starts the grace period when the pointer moves alongside the keep zone without entering it', () => {
+    const state = nextDropPaletteState(
+      open,
+      sample({ pointer: { x: 20, y: 400 }, velocity: { x: 0.5, y: 0 } })
+    )
+    expect(state).toEqual({ ...open, leftAt: 1000 })
+  })
+
   it('closes only after the grace period outside the keep zone', () => {
     const away = { pointer: { x: 20, y: 140 }, velocity: { x: -0.5, y: 0 } }
     const leaving = nextDropPaletteState(open, sample({ ...away, now: 1000 }))
@@ -124,7 +137,12 @@ describe('dropPaletteTop', () => {
       lift: 30,
       expected: 6
     },
-    { name: 'never starts above the node', entryY: 120, lift: 30, expected: 0 }
+    {
+      name: 'rises above the node top to keep the default row over a finger',
+      entryY: 120,
+      lift: 30,
+      expected: -74
+    }
   ])('$name', ({ entryY, lift, expected }) => {
     expect(dropPaletteTop({ ...metrics, entryY, lift })).toBe(expected)
   })
