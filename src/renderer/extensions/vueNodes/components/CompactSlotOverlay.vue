@@ -38,6 +38,7 @@
   <CompactSlotInspectSheet
     v-else-if="inspecting"
     :columns="sheetColumns"
+    :read-only="canvasStore.isReadOnly"
     :node-id="nodeData.id"
     :node-type="nodeData.type"
     :style="{ ...surfaceStyle, top: 'var(--node-header-height)' }"
@@ -185,6 +186,7 @@ const sheetColumns = computed(() => {
 })
 
 function disconnect(side: SlotSide, index: number) {
+  if (canvasStore.isReadOnly) return
   const node = canvasStore.currentGraph?.getNodeById(nodeData.id)
   if (!node) return
   if (side === 'input') node.disconnectInput(index, true)

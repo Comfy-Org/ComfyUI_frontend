@@ -36,7 +36,7 @@
             :connected="row.connected"
           />
           <Button
-            v-if="row.connected"
+            v-if="row.connected && !readOnly"
             variant="muted-textonly"
             size="icon-sm"
             :data-testid="`compact-slot-disconnect-${column.side}-${row.index}`"
@@ -74,6 +74,7 @@ defineProps<{
   columns: { side: SlotSide; rows: CompactSlotRow[] }[]
   nodeId: NodeId
   nodeType: string
+  readOnly: boolean
 }>()
 
 const emit = defineEmits<{
