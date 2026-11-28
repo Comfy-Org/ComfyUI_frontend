@@ -765,10 +765,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       const definition: SubgraphDefinition = JSON.parse(
         JSON.stringify(subgraph.asSerialisable())
       )
-      for (const node of definition.nodes)
-        if (typeof node === 'object' && node !== null)
-          Reflect.deleteProperty(node, '__incarnation')
-      return definition
+      return {
+        ...definition,
+        nodes: definition.nodes.map((node) =>
+          typeof node === 'object' && node !== null
+            ? omitDocumentBookkeeping(node)
+            : node
+        )
+      }
     } catch (error) {
       reportError(error, {
         surface: 'agent',

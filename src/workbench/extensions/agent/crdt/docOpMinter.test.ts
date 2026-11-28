@@ -3301,9 +3301,16 @@ describe('attachDocOpMinter', () => {
     const interior = outer.nodes.find((node) => node.type === 'TestPrompt')
     assert.exists(interior)
     interior.configure(
-      Object.assign(interior.serialize(), { __incarnation: '0' })
+      Object.assign(interior.serialize(), { [NODE_INCARNATION_KEY]: '0' })
     )
-    expect(interior.serialize()).toHaveProperty('__incarnation')
+    const serialize = interior.serialize.bind(interior)
+    interior.serialize = () => ({
+      ...serialize(),
+      [OPAQUE_WIDGETS_KEY]: [37],
+      [WIDGET_FORM_KEY]: { kind: 'positional' },
+      extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
+    })
+    expect(interior.serialize()).toHaveProperty(NODE_INCARNATION_KEY)
     await afterFlush()
 
     const definitions = minted.filter((op) => op.op === 'define_subgraph')
@@ -3311,9 +3318,19 @@ describe('attachDocOpMinter', () => {
       inner.id,
       outer.id
     ])
-    for (const op of definitions)
-      for (const node of op.subgraph_definition.nodes)
-        expect(node).not.toHaveProperty('__incarnation')
+    expect(definitions[1].subgraph_definition.nodes).toContainEqual(
+      expect.objectContaining({
+        type: 'TestPrompt',
+        extension_payload: { [NODE_INCARNATION_KEY]: 'user-data' }
+      })
+    )
+    const nodeKeys = z
+      .array(z.record(z.string(), z.unknown()))
+      .parse(definitions.flatMap((op) => op.subgraph_definition.nodes))
+      .flatMap(Object.keys)
+    expect(nodeKeys).not.toContain(NODE_INCARNATION_KEY)
+    expect(nodeKeys).not.toContain(OPAQUE_WIDGETS_KEY)
+    expect(nodeKeys).not.toContain(WIDGET_FORM_KEY)
     expect(applyMinted(doc, minted)).toEqual(['applied', 'applied', 'applied'])
   })
 
