@@ -17,15 +17,20 @@ const GIT_ENV = {
 
 async function checkTrackedJson(
   contents: string,
-  { command = `bash "${SCRIPT}"`, scriptDirectory = 'tools/ci/src/cicd' } = {}
+  {
+    command = `bash "${SCRIPT}"`,
+    scriptDirectories = ['tools/ci/src/cicd']
+  } = {}
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-json-'))
   try {
     await execFileAsync('git', ['init', '-q'], { cwd: dir, env: GIT_ENV })
-    fs.mkdirSync(path.join(dir, scriptDirectory), { recursive: true })
-    fs.copyFileSync(SCRIPT, path.join(dir, scriptDirectory, 'check-json.sh'))
+    for (const scriptDirectory of scriptDirectories) {
+      fs.mkdirSync(path.join(dir, scriptDirectory), { recursive: true })
+      fs.copyFileSync(SCRIPT, path.join(dir, scriptDirectory, 'check-json.sh'))
+    }
     fs.writeFileSync(path.join(dir, 'fixture.json'), contents)
-    await execFileAsync('git', ['add', 'fixture.json', scriptDirectory], {
+    await execFileAsync('git', ['add', 'fixture.json', ...scriptDirectories], {
       cwd: dir,
       env: GIT_ENV
     })
@@ -49,9 +54,13 @@ async function checkTrackedJson(
 }
 
 describe('check-json.sh', () => {
-  it.for(['scripts/cicd', 'tools/ci/src/cicd'])(
-    'checks translations when the selected branch stores scripts in %s',
-    async (scriptDirectory) => {
+  it.for([
+    ['scripts/cicd'],
+    ['tools/ci/src/cicd'],
+    ['scripts/cicd', 'tools/ci/src/cicd']
+  ])(
+    'checks translations when the selected branch stores scripts in %j',
+    async (scriptDirectories) => {
       const workflow = z
         .object({
           jobs: z.object({
@@ -76,7 +85,7 @@ describe('check-json.sh', () => {
       expect(
         await checkTrackedJson('{"translated":"value"}', {
           command,
-          scriptDirectory
+          scriptDirectories
         })
       ).toMatchObject({ status: 0 })
     }
