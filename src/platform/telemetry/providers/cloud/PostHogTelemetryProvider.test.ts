@@ -2353,9 +2353,15 @@ describe('PostHogTelemetryProvider', () => {
         const provider = createProvider()
         await vi.dynamicImportSettled()
         hoisted.mockCapture.mockImplementationOnce(capture)
-        expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
-        expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
-        expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          false
+        )
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          true
+        )
+        expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+          true
+        )
         expect(hoisted.mockCapture).toHaveBeenCalledTimes(2)
         expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
           TelemetryEvents.EXPERIMENT_EXPOSURE,
@@ -2367,17 +2373,16 @@ describe('PostHogTelemetryProvider', () => {
       }
     )
 
-    it('does not queue an exposure before initialization and admits a later retry', async () => {
+    it('waits for initialization before deciding whether to admit exposure', async () => {
       const provider = createProvider()
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
+      const admission = provider.trackProactiveGreetingEnrolled(enrollment)
+      expect(hoisted.mockCapture).not.toHaveBeenCalled()
       await vi.dynamicImportSettled()
-      expect(hoisted.mockCapture).not.toHaveBeenCalledWith(
-        TelemetryEvents.EXPERIMENT_EXPOSURE,
-        expect.anything()
-      )
 
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
+      await expect(admission).resolves.toBe(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
       expect(hoisted.mockCapture).toHaveBeenCalledOnce()
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.EXPERIMENT_EXPOSURE,
@@ -2390,31 +2395,41 @@ describe('PostHogTelemetryProvider', () => {
     it('rejects enrollment while disabled even for an already enrolled pair', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
       hoisted.mockCapture.mockClear()
       useRemoteConfigStore().acceptConfig(
         { telemetry_disabled_events: [TelemetryEvents.EXPERIMENT_EXPOSURE] },
         false
       )
       await nextTick()
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        false
+      )
       expect(hoisted.mockCapture).not.toHaveBeenCalled()
       useRemoteConfigStore().acceptConfig(
         { telemetry_disabled_events: [] },
         false
       )
       await nextTick()
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
       expect(hoisted.mockCapture).not.toHaveBeenCalled()
     })
 
     it('rejects an already enrolled pair after SDK opt-out', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(true)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        true
+      )
 
       hoisted.mockHasOptedOutCapturing.mockReturnValue(true)
-      expect(provider.trackProactiveGreetingEnrolled(enrollment)).toBe(false)
+      expect(await provider.trackProactiveGreetingEnrolled(enrollment)).toBe(
+        false
+      )
       expect(hoisted.mockCapture).toHaveBeenCalledOnce()
     })
 
@@ -2459,15 +2474,15 @@ describe('PostHogTelemetryProvider', () => {
         group_key: '["user-before","workspace-a"]',
         variant: 'generic' as const
       }
-      provider.trackProactiveGreetingEnrolled({
+      await provider.trackProactiveGreetingEnrolled({
         ...context,
         canvas_state: 'empty'
       })
-      provider.trackProactiveGreetingEnrolled({
+      await provider.trackProactiveGreetingEnrolled({
         ...context,
         canvas_state: 'empty'
       })
-      provider.trackProactiveGreetingEnrolled({
+      await provider.trackProactiveGreetingEnrolled({
         ...context,
         canvas_state: 'workflow'
       })
@@ -2519,7 +2534,7 @@ describe('PostHogTelemetryProvider', () => {
         })
       )
       expect(hoisted.mockIdentify).toHaveBeenLastCalledWith('user-after')
-      provider.trackProactiveGreetingEnrolled({
+      await provider.trackProactiveGreetingEnrolled({
         ...context,
         workspace_id: 'workspace-b',
         group_key: '["user-before","workspace-b"]',

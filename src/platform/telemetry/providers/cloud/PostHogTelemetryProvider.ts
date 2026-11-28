@@ -267,8 +267,13 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   private disabledEvents = new Set<TelemetryEventName>(DEFAULT_DISABLED_EVENTS)
   private desktopEntryAttribution: DesktopEntryAttribution | null = null
   private stopSubscriptionTierWatch: WatchStopHandle | null = null
+  private readonly posthogReady: Promise<void>
 
   constructor() {
+    let resolvePosthogReady!: () => void
+    this.posthogReady = new Promise((resolve) => {
+      resolvePosthogReady = resolve
+    })
     const windowConfig = window.__CONFIG__
     const remoteConfigStore = useRemoteConfigStore()
     watch(
@@ -307,6 +312,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
             )
             this.registerDesktopEntryProps()
             this.flushEventQueue()
+            resolvePosthogReady()
 
             await whenStoresReady()
             const currentUser = useCurrentUser()
@@ -325,14 +331,17 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
           .catch((error) => {
             console.error('Failed to load PostHog:', error)
             this.isEnabled = false
+            resolvePosthogReady()
           })
       } catch (error) {
         console.error('Failed to initialize PostHog:', error)
         this.isEnabled = false
+        resolvePosthogReady()
       }
     } else {
       console.warn('PostHog API key not provided in runtime config')
       this.isEnabled = false
+      resolvePosthogReady()
     }
   }
 
@@ -951,9 +960,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     })
   }
 
-  trackProactiveGreetingEnrolled(
+  async trackProactiveGreetingEnrolled(
     metadata: ProactiveGreetingEnrolledMetadata
-  ): boolean {
+  ): Promise<boolean> {
+    await this.posthogReady
     if (
       !this.isEnabled ||
       !this.isInitialized ||

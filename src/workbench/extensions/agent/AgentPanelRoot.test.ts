@@ -21523,6 +21523,52 @@ describe('AgentPanelRoot proactive qualification', () => {
     expect(fetchRequests('/api/agent/usage-status')).toHaveLength(1)
   })
 
+  it('preserves proactive attribution when a failed send is retried', async () => {
+    const target = addTab('workflows/proactive.json', {
+      activeState: fromPartial<ComfyWorkflowJSON>({
+        id: 'wf-proactive',
+        nodes: []
+      })
+    })
+    workflowStore.activeWorkflow = target
+    useAgentWorkflowTabBindingStore().bind('wf-proactive', target.path)
+    useAgentPanelStore().setWorkflowTarget(target)
+    const delegate = vi.mocked(fetch).getMockImplementation()!
+    let messagePosts = 0
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/agent/usage-status'))
+        return json(200, { has_used_agent: false })
+      if (url.includes('/messages') && init?.method === 'POST') {
+        messagePosts += 1
+        return messagePosts === 1
+          ? json(500, { detail: 'temporary error' })
+          : json(202, ack('wf-proactive', `m-${messagePosts}`))
+      }
+      return delegate(input, init)
+    })
+    render(AgentPanelRoot, {
+      props: { proactiveAssignment: assignment },
+      global: { plugins: [i18n] }
+    })
+    await screen.findByRole('heading', {
+      name: 'A little help to get you started!'
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+    await waitFor(() =>
+      expect(telemetry.trackAgentMessageSent).toHaveBeenCalledTimes(2)
+    )
+
+    expect(telemetry.trackAgentMessageSent.mock.calls.at(-1)?.[0]).toEqual(
+      expect.objectContaining({ proactive_greeting: assignment.telemetry })
+    )
+  })
+
   it('keeps an accepted baseline send unattributed while exposure is pending', async () => {
     const target = addTab('workflows/proactive.json', {
       activeState: fromPartial<ComfyWorkflowJSON>({

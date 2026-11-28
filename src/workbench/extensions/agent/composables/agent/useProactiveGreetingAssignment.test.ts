@@ -338,6 +338,26 @@ describe('Desktop remote assignment', () => {
     expect(get).toHaveBeenCalledTimes(2)
   })
 
+  it('loads the initial assignment when host subscription is unavailable', async () => {
+    window.__comfyDesktop2!.Telemetry = Object.assign(
+      window.__comfyDesktop2!.Telemetry!,
+      {
+        onProactiveGreetingAdmissionChanged: () =>
+          undefined as unknown as () => void
+      }
+    )
+    vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('allowed')
+    vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
+      data: { agent_proactive_greeting_assignment: assignment }
+    })
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+
+    const result = scope.run(useProactiveGreetingAssignment)!
+
+    await vi.waitFor(() => expect(result.value?.variant).toBe('B'))
+  })
+
   it('discards an in-flight assignment when Desktop revokes admission for the same pair', async () => {
     const invalidateAdmission = installHost()
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('allowed')
@@ -495,6 +515,43 @@ describe('Desktop remote assignment', () => {
       expect(get).not.toHaveBeenCalled()
     }
   )
+
+  it('proves the Firebase actor when a Cloud host requests verification', async () => {
+    distribution.isCloud = true
+    useRemoteConfigStore().acceptConfig(
+      {
+        enable_telemetry: true,
+        agent_proactive_greeting_assignment: {
+          ...assignment,
+          variant: 'generic'
+        }
+      },
+      true
+    )
+    const getIdToken = vi.fn(async () => 'firebase-id-token')
+    useAuthStore().currentUser = fromPartial<User>({
+      uid: identity.userId,
+      getIdToken
+    })
+    vi.mocked(getHostProactiveGreetingAdmission)
+      .mockResolvedValueOnce('verify-firebase')
+      .mockResolvedValueOnce('allowed')
+    const get = vi.spyOn(ingestApiClient, 'get')
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+
+    const result = scope.run(useProactiveGreetingAssignment)!
+
+    await vi.waitFor(() => expect(result.value?.variant).toBe('B'))
+    expect(getIdToken).toHaveBeenCalledOnce()
+    expect(getHostProactiveGreetingAdmission).toHaveBeenNthCalledWith(
+      2,
+      identity.userId,
+      'firebase-id-token',
+      expect.any(AbortSignal)
+    )
+    expect(get).not.toHaveBeenCalled()
+  })
 
   it('rejects a response whose pair was replaced while loading', async () => {
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('allowed')

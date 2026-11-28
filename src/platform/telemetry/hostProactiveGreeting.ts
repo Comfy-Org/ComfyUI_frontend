@@ -64,7 +64,8 @@ export function supportsHostProactiveGreeting(): boolean {
 
 export async function getHostProactiveGreetingAdmission(
   userId: string,
-  firebaseIdToken?: string
+  firebaseIdToken?: string,
+  signal?: AbortSignal
 ): Promise<HostAdmission> {
   const telemetry = getHostProactiveGreetingBridge()
   if (!telemetry) return 'denied'
@@ -77,7 +78,7 @@ export async function getHostProactiveGreetingAdmission(
       ? result
       : 'denied'
   } catch {
-    reportHostProactiveGreetingFailure('admission')
+    if (!signal?.aborted) reportHostProactiveGreetingFailure('admission')
     return 'denied'
   }
 }
@@ -90,7 +91,14 @@ export function subscribeToHostProactiveGreetingAdmission(
   try {
     const unsubscribe: unknown =
       telemetry.onProactiveGreetingAdmissionChanged(callback)
-    if (typeof unsubscribe === 'function') return () => unsubscribe()
+    if (typeof unsubscribe === 'function')
+      return () => {
+        try {
+          unsubscribe()
+        } catch {
+          reportHostProactiveGreetingFailure('subscribe')
+        }
+      }
   } catch {
     reportHostProactiveGreetingFailure('subscribe')
   }

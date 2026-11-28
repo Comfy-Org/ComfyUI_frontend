@@ -2895,7 +2895,10 @@ function buildRetryMetadata(
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
-    starter_prompt_click_id: starter ? starter.clickId : null
+    starter_prompt_click_id: starter ? starter.clickId : null,
+    ...(proactive.attribution.value && {
+      proactive_greeting: { ...proactive.attribution.value }
+    })
   }
 }
 

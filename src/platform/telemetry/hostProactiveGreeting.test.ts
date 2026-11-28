@@ -88,6 +88,30 @@ it.for([
   }
 )
 
+it('does not warn when an aborted admission request later rejects', async () => {
+  let rejectAdmission!: (error: Error) => void
+  installHost(
+    vi.fn(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectAdmission = reject
+        })
+    )
+  )
+  const controller = new AbortController()
+  const admission = getHostProactiveGreetingAdmission(
+    'user-a',
+    undefined,
+    controller.signal
+  )
+
+  controller.abort()
+  rejectAdmission(new Error('closed panel'))
+
+  await expect(admission).resolves.toBe('denied')
+  expect(reportError).not.toHaveBeenCalled()
+})
+
 it('fails closed and reports a sanitized warning once when host admission throws', async () => {
   installHost(
     vi.fn().mockRejectedValue(new Error('disconnected for user-a, token-a'))
@@ -110,7 +134,18 @@ it('fails closed and reports a sanitized warning once when host admission throws
   )
 })
 
-it('leaves the subscription unavailable and warns once when the bridge throws', () => {
+it('warns once when subscription setup or disposal throws', () => {
+  installHost(
+    async () => 'allowed',
+    () => () => {
+      throw new Error('disconnected during cleanup')
+    }
+  )
+  const unsubscribe = subscribeToHostProactiveGreetingAdmission(vi.fn())
+  expect(unsubscribe).toEqual(expect.any(Function))
+  unsubscribe!()
+  unsubscribe!()
+
   installHost(
     async () => 'allowed',
     () => {

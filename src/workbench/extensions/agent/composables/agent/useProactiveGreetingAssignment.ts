@@ -79,7 +79,11 @@ async function verifyHostFirebaseUser(
     return 'failed'
   }
   if (!token || isStale()) return
-  const admission = await getHostProactiveGreetingAdmission(userId, token)
+  const admission = await getHostProactiveGreetingAdmission(
+    userId,
+    token,
+    signal
+  )
   if (admission === 'allowed' && !isStale()) return true
 }
 
@@ -119,10 +123,17 @@ async function loadHostAssignment(
   signal: AbortSignal
 ): Promise<HostAssignment | AssignmentLoadFailure | undefined> {
   const isAborted = (): boolean => signal.aborted
-  const admission = await getHostProactiveGreetingAdmission(userId)
+  const admission = await getHostProactiveGreetingAdmission(
+    userId,
+    undefined,
+    signal
+  )
   if (isAborted() || admission === 'denied') return
-  if (isCloud)
-    return admission === 'allowed' ? { userId, workspaceId } : undefined
+  if (isCloud) {
+    if (admission === 'allowed') return { userId, workspaceId }
+    const proof = await verifyHostFirebaseUser(userId, firebaseUser, signal)
+    return proof === true ? { userId, workspaceId } : proof
+  }
 
   const assignment = await readLocalAssignment(userId, workspaceId, signal)
   if (!assignment || assignment === 'failed') return assignment
@@ -172,8 +183,8 @@ export function useProactiveGreetingAssignment() {
         admissionRevision.value++
       })
     : undefined
-  if (unsubscribe) {
-    onScopeDispose(unsubscribe)
+  if (unsubscribe) onScopeDispose(unsubscribe)
+  if (requiresHostAdmission) {
     watch(
       [
         () => identity.value.userId,
