@@ -54,6 +54,7 @@ import type {
   RemoteApplyContext
 } from './liveGraphApplier'
 import { changesForRejectedOps } from './rejectedOpChanges'
+import { mintWireOps } from './opEnvelope'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -2562,6 +2563,91 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  it.for([
+    {
+      name: 'unwrapped connection',
+      wrap: (_node: LGraphNode) => {}
+    },
+    {
+      name: 'fixed-arity connect wrapper',
+      wrap: (node: LGraphNode) => {
+        const original = node.connect
+        node.connect = (slot, target, input, reroute) =>
+          original.call(node, slot, target, input, reroute)
+      }
+    },
+    {
+      name: 'fixed-arity connectSlots wrapper',
+      wrap: (node: LGraphNode) => {
+        const original = node.connectSlots
+        node.connectSlots = (output, target, input, reroute) =>
+          original.call(node, output, target, input, reroute)
+      }
+    }
+  ])(
+    'preserves an unrelated document link after local deletion with $name',
+    async ({ wrap }) => {
+      const { graph, doc, applyCollected, applyEdit } = setup({
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)],
+        links: []
+      })
+      applyCollected()
+      const origin = graph.getNodeById(toNodeId(1))
+      assert.exists(origin)
+      wrap(origin)
+      applyEdit(() => linksMap(doc).set('5', [5, 1, 0, 2, 0, 'IMAGE']))
+      const materializedIds = [...graph.links.keys()]
+      linksMap(doc).set('1', [1, 3, 0, 4, 0, 'IMAGE'])
+      const minted: GraphOperation[] = []
+      const minter = attachDocOpMinter({
+        isEnabled: () => true,
+        isDocBound: () => true,
+        getGraph: () => graph,
+        boundRootGraphId: () => toRootGraphId(graph.id),
+        docInputNames: () => ['image'],
+        docWidgetValue: () => undefined,
+        docPromotedWidgets: () => null,
+        mayWritePromotedHost: () => true,
+        docHasSubgraphDefinition: () => true,
+        onWidgetWriteRefused: () => {},
+        enqueue: (operations) => minted.push(...operations)
+      })
+      onTestFinished(() => minter.detach())
+
+      graph.remove(origin)
+      await new Promise<void>((resolve) => queueMicrotask(resolve))
+      const result = applyOps(
+        doc,
+        mintWireOps(minted, { actor: 'human:test:tab', baseVersion: 1 }),
+        CATALOG
+      )
+
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(['applied'])
+      expect(linksMap(doc).get('1')).toEqual([1, 3, 0, 4, 0, 'IMAGE'])
+      expect(nodesMap(doc).has('1')).toBe(false)
+      expect(linksMap(doc).has('5')).toBe(false)
+      expect(materializedIds.filter((id) => id !== toLinkId(5))).toEqual([])
+    }
+  )
+
+  it('repairs a matching connection whose live id differs from its document id', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup({
+      nodes: [sourceNode(1), sinkNode(2)],
+      links: []
+    })
+    applyCollected()
+    const origin = graph.getNodeById(toNodeId(1))
+    const target = graph.getNodeById(toNodeId(2))
+    assert.exists(origin)
+    assert.exists(target)
+    expect(origin.connect(0, target, 0)?.id).toBe(toLinkId(1))
+
+    applyEdit(() => linksMap(doc).set('5', [5, 1, 0, 2, 0, 'IMAGE']))
+
+    expect([...graph.links.keys()]).toEqual([toLinkId(5)])
+    expect(target.getInputLink(0)?.id).toBe(toLinkId(5))
+  })
+
   it('reports a link id collision with a subgraph once without replacing its link', () => {
     const { graph, applyCollected, applyEdit, doc } = setup({
       nodes: [sourceNode(1), sinkNode(2)],
@@ -2579,18 +2665,17 @@ describe('LiveGraphApplier', () => {
     expect(existing?.id).toBe(toLinkId(1))
 
     applyCollected()
-    graph.removeLink(toLinkId(2))
     applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
 
     expect(subgraph.links.get(toLinkId(1))).toBe(existing)
-    expect(graph.getNodeById(toNodeId(2))?.getInputLink(0)?.id).toBe(
-      toLinkId(3)
-    )
+    expect(graph.getNodeById(toNodeId(2))?.getInputLink(0)).toBeNull()
+    expect(graph.links.size).toBe(0)
+    expect(linksMap(doc).get('1')).toEqual([1, 1, 0, 2, 0, 'IMAGE'])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'agent_graph_link_id_reminted',
-        context: { linkId: toLinkId(1), liveId: toLinkId(2) }
+        errorType: 'agent_graph_link_refused',
+        context: { linkId: toLinkId(1) }
       })
     )
   })

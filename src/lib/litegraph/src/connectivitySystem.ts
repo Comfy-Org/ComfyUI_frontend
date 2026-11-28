@@ -240,10 +240,11 @@ export function connectSlots(
 
   const reservedIds = linkIdReservations(graph.rootGraph)
   const requestedId = options?.requestedId
-  const linkId =
-    requestedId !== undefined && !reservedIds.has(requestedId)
-      ? requestedId
-      : mintLinkId(graph.state, reservedIds)
+  if (requestedId !== undefined && reservedIds.has(requestedId)) {
+    if (replacingLink) graph.afterChange()
+    return null
+  }
+  const linkId = requestedId ?? mintLinkId(graph.state, reservedIds)
 
   const link = new LLink(
     linkId,

@@ -2053,22 +2053,33 @@ export class LiveGraphApplier {
       graph.removeLink(link.id)
       return 'unresolved'
     }
-    if (isLinkPresent(graph, origin, originSlot, target, targetSlot))
+    if (isLinkPresent(graph, origin, originSlot, target, targetSlot, link.id))
       return 'present'
     graph.removeLink(link.id)
 
     const created = origin.connect(originSlot, target, targetSlot, undefined, {
       requestedId: link.id
     })
-    if (created && created.id !== link.id) {
+    if (!created) {
       this.reportOnce(
         `link-id:${link.id}`,
-        `Live graph reminted link ${link.id} as ${created.id}`,
+        `Live graph refused document link ${link.id}`,
+        'agent_graph_link_refused',
+        { linkId: link.id }
+      )
+      return 'refused'
+    }
+    if (created.id !== link.id) {
+      graph.removeLink(created.id)
+      this.reportOnce(
+        `link-id:${link.id}`,
+        `Removed reminted live link ${created.id}; document link ${link.id} remains unapplied`,
         'agent_graph_link_id_reminted',
         { linkId: link.id, liveId: created.id }
       )
+      return 'refused'
     }
-    return created ? 'connected' : 'refused'
+    return 'connected'
   }
 
   private placeBatch(
@@ -2153,12 +2164,14 @@ function isLinkPresent(
   origin: LGraphNode,
   originSlot: number,
   target: LGraphNode,
-  targetSlot: number
+  targetSlot: number,
+  linkId: LinkId
 ): boolean {
   const currentId = target.inputs[targetSlot]?.link
   const current = currentId == null ? undefined : graph.links.get(currentId)
   return (
     current !== undefined &&
+    current.id === linkId &&
     current.origin_id === origin.id &&
     current.origin_slot === originSlot
   )

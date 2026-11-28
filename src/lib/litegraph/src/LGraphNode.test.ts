@@ -101,6 +101,27 @@ describe('LGraphNode', () => {
     }
   )
 
+  test('refuses an occupied requested link id without replacing either connection', () => {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    node.addOutput('image', 'IMAGE')
+    target.addInput('first', 'IMAGE')
+    target.addInput('second', 'IMAGE')
+    graph.add(node)
+    graph.add(target)
+    const first = node.connect(0, target, 0)
+    const second = node.connect(0, target, 1)
+
+    expect(
+      node.connect(0, target, 1, undefined, { requestedId: toLinkId(1) })
+    ).toBeNull()
+
+    expect(target.getInputLink(0)).toBe(first)
+    expect(target.getInputLink(1)).toBe(second)
+    expect([...graph.links.keys()]).toEqual([toLinkId(1), toLinkId(2)])
+    expect(node.connect(0, target, 1)?.id).toBe(toLinkId(3))
+  })
+
   test.for([
     LGraphEventMode.ALWAYS,
     LGraphEventMode.ON_EVENT,
