@@ -26,6 +26,8 @@ const PROD_CONFIG: FirebaseOptions = {
 
 const BUILD_TIME_CONFIG = __USE_PROD_CONFIG__ ? PROD_CONFIG : DEV_CONFIG
 
+export type FirebaseConfigSource = 'server' | 'build-time'
+
 const REQUIRED_FIREBASE_FIELDS = [
   'apiKey',
   'authDomain',
@@ -35,10 +37,6 @@ const REQUIRED_FIREBASE_FIELDS = [
   'appId'
 ] as const
 
-/**
- * Whether the server's firebase_config has every field Firebase needs. The type is
- * hand-declared, not generated from the server's contract, so nothing else checks it.
- */
 function isCompleteFirebaseConfig(
   runtimeConfig: unknown
 ): runtimeConfig is FirebaseOptions {
@@ -49,24 +47,27 @@ function isCompleteFirebaseConfig(
   )
 }
 
+function resolveFirebaseConfig(): {
+  source: FirebaseConfigSource
+  config: FirebaseOptions
+} {
+  const { firebase_config, firebase_env } = useRemoteConfigStore().config
+  if (isCompleteFirebaseConfig(firebase_config))
+    return { source: 'server', config: firebase_config }
+  if (firebase_env === 'dev') return { source: 'server', config: DEV_CONFIG }
+  return { source: 'build-time', config: BUILD_TIME_CONFIG }
+}
+
+/** Whether {@link getFirebaseConfig} names the project from the server or falls back to the build. */
+export function getFirebaseConfigSource(): FirebaseConfigSource {
+  return resolveFirebaseConfig().source
+}
+
 /**
  * Firebase config for the current backend: the server's firebase_config (cloud builds)
  * when it is complete, else the bundled DEV_CONFIG when the server reports a dev-tier
  * backend, else the build-time default.
  */
 export function getFirebaseConfig(): FirebaseOptions {
-  const { config } = useRemoteConfigStore()
-  const runtimeConfig = config.firebase_config
-  if (isCompleteFirebaseConfig(runtimeConfig)) return runtimeConfig
-  if (config.firebase_env === 'dev') return DEV_CONFIG
-  return BUILD_TIME_CONFIG
-}
-
-/** Whether {@link getFirebaseConfig} names the project from the server rather than the build. */
-export function hasServerFirebaseConfig(): boolean {
-  const { config } = useRemoteConfigStore()
-  return (
-    isCompleteFirebaseConfig(config.firebase_config) ||
-    config.firebase_env === 'dev'
-  )
+  return resolveFirebaseConfig().config
 }

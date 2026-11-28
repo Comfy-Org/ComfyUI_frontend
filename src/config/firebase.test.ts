@@ -5,12 +5,12 @@ async function loadFirebase(useProdConfig: boolean) {
   vi.stubGlobal('__USE_PROD_CONFIG__', useProdConfig)
   const { useRemoteConfigStore } =
     await import('@/platform/remoteConfig/remoteConfigStore')
-  const { getFirebaseConfig, hasServerFirebaseConfig } =
+  const { getFirebaseConfig, getFirebaseConfigSource } =
     await import('./firebase')
-  return { getFirebaseConfig, hasServerFirebaseConfig, useRemoteConfigStore }
+  return { getFirebaseConfig, getFirebaseConfigSource, useRemoteConfigStore }
 }
 
-const CLOUD = {
+const cloudConfig = {
   apiKey: 'cloud-key',
   authDomain: 'cloud.example.com',
   projectId: 'some-cloud-project',
@@ -22,8 +22,8 @@ const CLOUD = {
 describe('getFirebaseConfig', () => {
   it('honors a full server-provided firebase_config (cloud builds)', async () => {
     const { getFirebaseConfig, useRemoteConfigStore } = await loadFirebase(true)
-    useRemoteConfigStore().acceptConfig({ firebase_config: CLOUD }, false)
-    expect(getFirebaseConfig()).toEqual(CLOUD)
+    useRemoteConfigStore().acceptConfig({ firebase_config: cloudConfig }, false)
+    expect(getFirebaseConfig()).toEqual(cloudConfig)
   })
 
   it('uses the dev project when the server reports firebase_env "dev", even if the build-time fallback is prod', async () => {
@@ -32,7 +32,7 @@ describe('getFirebaseConfig', () => {
     expect(getFirebaseConfig().projectId).toBe('dreamboothy-dev')
   })
 
-  it('falls back to the build-time config when the server reports no firebase_env', async () => {
+  it('falls back to the build-time config when the server names no project', async () => {
     const prod = await loadFirebase(true)
     prod.useRemoteConfigStore().acceptConfig({}, false)
     expect(prod.getFirebaseConfig().projectId).toBe('dreamboothy')
@@ -44,14 +44,14 @@ describe('getFirebaseConfig', () => {
 
   it.for([
     ['an empty object', {}],
-    ['a config without appId', { ...CLOUD, appId: undefined }],
-    ['a config with an empty projectId', { ...CLOUD, projectId: '' }]
+    ['a config without appId', { ...cloudConfig, appId: undefined }],
+    ['a config with an empty projectId', { ...cloudConfig, projectId: '' }]
   ] as const)(
     'ignores %s and falls through to firebase_env',
     async ([, incomplete]) => {
       const {
         getFirebaseConfig,
-        hasServerFirebaseConfig,
+        getFirebaseConfigSource,
         useRemoteConfigStore
       } = await loadFirebase(true)
       useRemoteConfigStore().acceptConfig(
@@ -59,18 +59,29 @@ describe('getFirebaseConfig', () => {
         false
       )
       expect(getFirebaseConfig().projectId).toBe('dreamboothy-dev')
-      expect(hasServerFirebaseConfig()).toBe(true)
+      expect(getFirebaseConfigSource()).toBe('server')
     }
   )
 
   it('does not count an incomplete firebase_config as naming the project', async () => {
-    const { getFirebaseConfig, hasServerFirebaseConfig, useRemoteConfigStore } =
+    const { getFirebaseConfig, getFirebaseConfigSource, useRemoteConfigStore } =
       await loadFirebase(true)
     useRemoteConfigStore().acceptConfig(
       { firebase_config: { projectId: 'some-cloud-project' } as never },
       false
     )
     expect(getFirebaseConfig().projectId).toBe('dreamboothy')
-    expect(hasServerFirebaseConfig()).toBe(false)
+    expect(getFirebaseConfigSource()).toBe('build-time')
+  })
+
+  it.for([
+    { serverConfig: { firebase_config: cloudConfig }, source: 'server' },
+    { serverConfig: { firebase_env: 'dev' as const }, source: 'server' },
+    { serverConfig: {}, source: 'build-time' }
+  ])('reports the $source source for %#', async ({ serverConfig, source }) => {
+    const { getFirebaseConfigSource, useRemoteConfigStore } =
+      await loadFirebase(true)
+    useRemoteConfigStore().acceptConfig(serverConfig, false)
+    expect(getFirebaseConfigSource()).toBe(source)
   })
 })

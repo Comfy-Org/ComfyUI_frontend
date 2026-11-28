@@ -57,6 +57,9 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentRunApprovalAnswerFailedMetadata,
+  AgentRunApprovalRecoveryAttemptedMetadata,
+  AgentRunApprovalRecoveryOutcomeMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
   AgentRunModeChangedMetadata,
@@ -68,12 +71,14 @@ import type {
   AgentWorkflowBoundMetadata,
   AgentWorkflowAppliedMetadata,
   AuthErrorMetadata,
+  AssetDownloadMetadata,
   AuthMetadata,
   ImageLoadFailureMetadata,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   BeginCheckoutMetadata,
   BootstrapCompleteMetadata,
+  CustomDeploymentTelemetryEvent,
   DefaultViewSetMetadata,
   EnterLinearMetadata,
   ExecutionErrorMetadata,
@@ -117,6 +122,9 @@ import type {
   TemplateMetadata,
   UiButtonClickMetadata,
   WidgetFavoriteToggledMetadata,
+  PromptEditorClosedMetadata,
+  PromptEditorExposureMetadata,
+  PromptEditorOpenedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowLinkOpenedMetadata,
@@ -516,6 +524,15 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
 
+  trackAssetDownload(metadata: AssetDownloadMetadata): void {
+    this.trackEvent(
+      metadata.outcome === 'completed'
+        ? TelemetryEvents.ASSET_DOWNLOAD_COMPLETED
+        : TelemetryEvents.ASSET_DOWNLOAD_FAILED,
+      metadata
+    )
+  }
+
   trackBootstrapComplete(metadata: BootstrapCompleteMetadata): void {
     this.trackEvent(TelemetryEvents.BOOTSTRAP_COMPLETE, metadata)
   }
@@ -828,6 +845,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(event.name, event.properties)
   }
 
+  trackCustomDeploymentEvent(event: CustomDeploymentTelemetryEvent): void {
+    this.trackEvent(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -979,6 +1000,30 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED, metadata)
   }
 
+  trackAgentRunApprovalAnswerFailed(
+    metadata: AgentRunApprovalAnswerFailedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED, metadata)
+  }
+
+  trackAgentRunApprovalRecoveryAttempted(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+      metadata
+    )
+  }
+
+  trackAgentRunApprovalRecoveryOutcome(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+      metadata
+    )
+  }
+
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_RUN_MODE_CHANGED, metadata)
   }
@@ -1009,6 +1054,22 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackWidgetFavoriteToggled(metadata: WidgetFavoriteToggledMetadata): void {
     this.trackEvent(TelemetryEvents.WIDGET_FAVORITE_TOGGLED, metadata)
+  }
+
+  trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_EXPOSURE, metadata)
+  }
+
+  trackPromptEditorOpened(metadata: PromptEditorOpenedMetadata): void {
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_OPENED, metadata)
+  }
+
+  trackPromptEditorClosed(metadata: PromptEditorClosedMetadata): void {
+    if (metadata.end_reason === 'pagehide') {
+      this.captureOnTeardown(TelemetryEvents.PROMPT_EDITOR_CLOSED, metadata)
+      return
+    }
+    this.trackEvent(TelemetryEvents.PROMPT_EDITOR_CLOSED, metadata)
   }
 
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {

@@ -9,6 +9,7 @@ import { api } from '@/scripts/api'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
+  isLoopbackOnlyRefusal,
   listSkillPacks,
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
@@ -18,7 +19,7 @@ import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
 const AGENT_EXPERIENCE_FLAG = 'agent-in-app-experience'
 const SKILL_PACKS_FLAG = 'agent-skill-packs'
 
-function isRoutesUnavailable(error: unknown): boolean {
+function isGateOff(error: unknown): boolean {
   return error instanceof SkillPacksApiError && error.status === 404
 }
 
@@ -30,6 +31,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
   // Refreshes keep the last confirmation until a response replaces it.
   const catalogConfirmed = ref(false)
   const loadFailed = ref(false)
+  const loadFailureReason = ref<string>()
+  const catalogUnavailable = ref(false)
   const flagsEnabled = ref(false)
   // Disabled backend gates answer 404, independently of PostHog flags.
   const routesAvailable = ref(true)
@@ -64,6 +67,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     hasLoaded.value = false
     catalogConfirmed.value = false
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    catalogUnavailable.value = false
     routesAvailable.value = true
   }
 
@@ -173,6 +178,7 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     packs.value = nextPacks
     hasLoaded.value = true
     catalogConfirmed.value = true
+    catalogUnavailable.value = false
     routesAvailable.value = true
   }
 
@@ -181,6 +187,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     const requestScope = scope.value
     loading.value = true
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    catalogUnavailable.value = false
     try {
       const nextPacks = await listSkillPacks()
       if (isSuperseded(generation, requestScope)) return false
@@ -188,11 +196,15 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
       return true
     } catch (error) {
       if (isSuperseded(generation, requestScope)) return false
-      if (isRoutesUnavailable(error)) {
-        markUnavailable()
+      if (isGateOff(error) && !catalogConfirmed.value) {
+        packs.value = []
+        hasLoaded.value = false
+        catalogUnavailable.value = true
         return false
       }
       loadFailed.value = true
+      if (isLoopbackOnlyRefusal(error))
+        loadFailureReason.value = error.message.trim() || undefined
       throw error
     } finally {
       if (generation === fetchGeneration) loading.value = false
@@ -207,6 +219,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     loading.value = false
     hasLoaded.value = true
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    catalogUnavailable.value = false
     const rest = packs.value.filter((existing) => existing.name !== pack.name)
     packs.value = [...rest, pack].sort((a, b) => a.name.localeCompare(b.name))
   }
@@ -217,6 +231,13 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     fetchGeneration++
     inFlight = undefined
     loading.value = false
+    if (catalogConfirmed.value) {
+      loadFailed.value = false
+      loadFailureReason.value = undefined
+    } else if (loadFailed.value) {
+      hasLoaded.value = false
+    }
+    catalogUnavailable.value = false
     packs.value = packs.value.filter((pack) => pack.name !== name)
   }
 
@@ -263,6 +284,8 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     catalogConfirmed,
     catalogGeneration,
     loadFailed,
+    loadFailureReason,
+    catalogUnavailable,
     scope,
     enabled,
     flagsEnabled,
