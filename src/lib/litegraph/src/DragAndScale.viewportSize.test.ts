@@ -79,7 +79,6 @@ describe('DragAndScale anchored zoom', () => {
   )
 
   it('keeps the centre of an offset, high-DPI element in place by default', () => {
-    // Backing store at DPR 2, laid out 13px from the left and 29px from the top
     const element = createTestCanvasElement({
       width: 1600,
       height: 1200,
