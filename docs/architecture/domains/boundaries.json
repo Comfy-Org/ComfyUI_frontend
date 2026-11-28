@@ -928,6 +928,8 @@
           "src/composables/functional/**",
           "src/composables/useReconnectingNotification.ts",
           "src/composables/useReconnectingNotification.test.ts",
+          "src/platform/extensions/services/loadSerialisedNode.ts",
+          "src/platform/extensions/services/withGraphConfiguring.ts",
           "src/extensions/core/index.ts",
           "src/extensions/core/index.cloud.test.ts",
           "src/extensions/core/index.cloudAgentFailure.test.ts",

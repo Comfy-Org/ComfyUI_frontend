@@ -17,11 +17,11 @@ import { selectedCanvasNodes } from '@/renderer/core/canvas/litegraph/selectionA
 import {
   createMissingNode,
   loadSerialisedNode
-} from '@/core/graph/loadSerialisedNode'
+} from '@/platform/extensions/services/loadSerialisedNode'
 import {
   isGraphConfiguring,
   withGraphConfiguring
-} from '@/core/graph/withGraphConfiguring'
+} from '@/platform/extensions/services/withGraphConfiguring'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import { setBackendNodeText, st, t } from '@/i18n'
 import { normalizeI18nKey } from '@/utils/formatUtil'
