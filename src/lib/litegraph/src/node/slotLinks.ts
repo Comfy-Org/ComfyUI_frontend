@@ -179,11 +179,6 @@ export function captureInputLayout(node: LGraphNode): InputLayoutSnapshot {
   return { inputs: [...node.inputs], links }
 }
 
-/**
- * Keeps the node's floating input links on their inputs: a floating link records
- * a slot index, so it follows its input to the input's slot in the final layout.
- * A floating link whose input is not in the final layout keeps its index.
- */
 function moveFloatingInputLinks(
   node: LGraphNode,
   previousInputs: readonly INodeInputSlot[],
