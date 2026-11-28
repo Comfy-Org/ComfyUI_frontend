@@ -264,6 +264,7 @@ describe('LiveGraphApplier PrimitiveNode links to created widget inputs', () => 
   it('connects a created primitive to every created widget input', () => {
     const graph = applyWorkflow(primitiveFannedOut)
 
+    expect(liveNode(graph, 7).inputs[0].link).toBe(1)
     expect(liveNode(graph, 8).inputs[0].link).toBe(2)
   })
 })
