@@ -63,8 +63,9 @@ import { reportLostEdit } from './reportLostEdit'
 import {
   isValueWidget,
   provenWidgetValuesForm,
-  valueWidgetsOnly
+  replicatedWidgetValues
 } from './widgetValuesForm'
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export interface DocOpMinterDeps {
   /** Slice 00's product gate. */
@@ -74,7 +75,7 @@ export interface DocOpMinterDeps {
   /** Records a local edit that cannot yet enter the semantic document. */
   onUnboundLocalIntent?(): void
   /** Records a local edit to the visible workflow while another one, or none, is bound. */
-  onUnboundVisibleIntent?(): void
+  onUnboundVisibleIntent?(rootGraph: LGraph): void
   /** Whether `workflow` is the one whose document the panel is bound to. */
   isBoundWorkflow(workflow: ComfyWorkflow): boolean
   /** Receives minted semantic operations (the sender's inbox). */
@@ -267,16 +268,27 @@ export function wireNodeSnapshot(
   } = wireSerialized
   const snapshot = { ...rest, flags } satisfies WorkflowNode
   if (!named || node.isSubgraphNode()) return snapshot
-  const values = valueWidgetsOnly(node, named)
+  const values = replicatedWidgetValues(node, named)
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
   const positional = serialized.widgets_values
   const namedCount = Object.keys(named).length
   if (Array.isArray(positional) && positional.length > namedCount)
     onPositionalDropped?.({ positional: positional.length, named: namedCount })
+  const wireValues =
+    form && hasDynamicComboInput(node)
+      ? form.order.map((name) => values[name])
+      : values
   return form
-    ? { ...snapshot, widgets_values: values, widgets_values_form: form }
+    ? { ...snapshot, widgets_values: wireValues, widgets_values_form: form }
     : { ...snapshot, widgets_values: values }
+}
+
+function hasDynamicComboInput(node: LGraphNode): boolean {
+  const definition = useNodeDefStore().fromLGraphNode(node)
+  return Object.values(definition?.inputs ?? {}).some(
+    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3'
+  )
 }
 
 function nodeKey(graphId: string, nodeId: NodeId): string {
@@ -312,11 +324,6 @@ function reachableIntentGraph(
   return path ? traverseSubgraphPath(graph, path) : null
 }
 
-/**
- * Whether the live widget, or the store metadata the intent was keyed by when
- * the live widget is missing or omits a field, identifies a value the document
- * carries. Unknown widgets fail closed.
- */
 function isValueWidgetWrite(
   owner: LGraphNode | null,
   event: IntentOf<'set_widget'>
@@ -328,7 +335,8 @@ function isValueWidgetWrite(
   const widget = owner?.widgets?.find(
     (candidate) => candidate.name === event.name
   )
-  return isValueWidget(widget, stored)
+  if (owner?.isSubgraphNode()) return isValueWidget(widget, stored)
+  return isReplicatedValueWidget(widget, stored)
 }
 
 function promotedHostWrite(
@@ -877,8 +885,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   }
 
   function noteVisibleUnboundEdit(eventRootGraphId: string): void {
-    if (eventRootGraphId === deps.getGraph()?.id)
-      deps.onUnboundVisibleIntent?.()
+    const rootGraph = deps.getGraph()?.rootGraph
+    if (eventRootGraphId === rootGraph?.id)
+      deps.onUnboundVisibleIntent?.(rootGraph)
   }
 
   /** True when `graph` is the bound document's root graph. */
@@ -911,6 +920,24 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     return true
   }
 
+  function rootGraphIdForWidgetWrite(
+    owner: LGraphNode | null,
+    eventGraph: LGraph | Subgraph | null,
+    graph: LGraph
+  ) {
+    const visibleRootGraphId = graph.rootGraph.id
+    const rootGraphId = deps.boundRootGraphId() ?? visibleRootGraphId
+    const ownerRootGraphId =
+      owner?.graph?.rootGraph.id ?? eventGraph?.rootGraph.id
+    if (
+      ownerRootGraphId !== visibleRootGraphId ||
+      visibleRootGraphId === rootGraphId
+    )
+      return rootGraphId
+    noteVisibleUnboundEdit(ownerRootGraphId)
+    return null
+  }
+
   function routeSetWidget(
     event: IntentOf<'set_widget'>,
     retried: HeldPromotedWrite | null
@@ -924,12 +951,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       ? findNodeInHierarchy(eventGraph, event.nodeId)
       : null
     if (!isValueWidgetWrite(owner, event)) return
-    const rootGraphId = deps.boundRootGraphId() ?? graph.id
-    const ownerRootGraphId = owner?.graph?.rootGraph.id
-    if (ownerRootGraphId === graph.id && graph.id !== rootGraphId) {
-      noteVisibleUnboundEdit(ownerRootGraphId)
-      return
-    }
+    const rootGraphId = rootGraphIdForWidgetWrite(owner, eventGraph, graph)
+    if (rootGraphId === null) return
     const routed = routedWidgetOperation(graph, rootGraphId, event, owner, deps)
     if ('unresolvedGraphId' in routed) {
       reportUnresolvedWidgetOwner(routed.unresolvedGraphId, event)
@@ -1616,7 +1639,8 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     if (eventRootGraphId === null) return
     if (eventRootGraphId === deps.boundRootGraphId())
       deps.onUnboundLocalIntent?.()
-    else if (eventRootGraphId === graph?.id) deps.onUnboundVisibleIntent?.()
+    else if (eventRootGraphId === graph?.rootGraph.id)
+      deps.onUnboundVisibleIntent?.(graph.rootGraph)
   }
 
   function onIntent(event: GraphIntentEvent): void {
