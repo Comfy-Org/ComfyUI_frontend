@@ -564,7 +564,7 @@ export function isExecutionPathActive(
   return isAncestorPathActive(rootGraph, executionId)
 }
 
-function getCandidateActivityExecutionId(candidate: {
+export function getCandidateActivityExecutionId(candidate: {
   nodeId?: string | number | null | undefined
   sourceExecutionId?: string | number | null | undefined
 }): string | null {
