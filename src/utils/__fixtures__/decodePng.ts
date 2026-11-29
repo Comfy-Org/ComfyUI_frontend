@@ -11,7 +11,7 @@ export interface DecodedPng {
   }[]
 }
 
-export function readU32be(bytes: Uint8Array, offset: number): number {
+function readU32be(bytes: Uint8Array, offset: number): number {
   return (
     ((bytes[offset] << 24) |
       (bytes[offset + 1] << 16) |
