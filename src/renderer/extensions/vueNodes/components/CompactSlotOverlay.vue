@@ -67,6 +67,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { useCompactSlotDropPalette } from '@/renderer/extensions/vueNodes/interactions/compactSlots/useCompactSlotDropPalette'
 import {
   COMPACT_SURFACE_INSET,
@@ -116,8 +117,16 @@ const pinned = ref(false)
 const dismissed = ref(false)
 const mouseOver = ref(false)
 const hovered = refDebounced(mouseOver, HOVER_DELAY_MS)
+const { state: linkDrag } = useSlotLinkDragUIState()
+const draggingFromNode = computed(
+  () =>
+    linkDrag.active && String(linkDrag.source?.nodeId) === String(nodeData.id)
+)
 const inspecting = computed(
-  () => pinned.value || (hovered.value && !dismissed.value)
+  () =>
+    draggingFromNode.value ||
+    pinned.value ||
+    (hovered.value && !dismissed.value)
 )
 
 function trackMouse(event: PointerEvent, entering: boolean) {
