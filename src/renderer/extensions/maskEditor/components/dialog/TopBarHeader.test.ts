@@ -1,14 +1,20 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import TopBarHeader from '@/renderer/extensions/maskEditor/components/dialog/TopBarHeader.vue'
+import { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
+import type { useMaskEditorSaver } from '@/renderer/extensions/maskEditor/composables/useMaskEditorSaver'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 
 const mockSaver = vi.hoisted(() => ({
-  save: vi.fn().mockResolvedValue(undefined)
+  save: vi.fn<ReturnType<typeof useMaskEditorSaver>['save']>(
+    async () => 'saved'
+  )
 }))
 
 vi.mock(
@@ -37,7 +43,18 @@ const i18n = createI18n({
   }
 })
 
-const renderHeader = () => render(TopBarHeader, { global: { plugins: [i18n] } })
+const renderHeader = (
+  props: Partial<{ signal: AbortSignal; closeSession: () => void }> = {}
+) =>
+  render(TopBarHeader, {
+    props: {
+      signal: props.signal ?? new AbortController().signal,
+      closeSession:
+        props.closeSession ??
+        (() => useDialogStore().closeDialog({ key: 'global-mask-editor' }))
+    },
+    global: { plugins: [i18n] }
+  })
 
 describe('TopBarHeader', () => {
   it('hides the brush, saves, and closes the dialog on success', async () => {
@@ -53,10 +70,51 @@ describe('TopBarHeader', () => {
     expect(useDialogStore().closeDialog).toHaveBeenCalledTimes(1)
   })
 
+  it('starts a fresh header when a saving dialog is replaced before the render flush', async () => {
+    let finishSave = () => {}
+    mockSaver.save.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve('saved')
+        })
+    )
+    const dialogs = useDialogStore()
+    render(
+      defineComponent(
+        () => () =>
+          h(
+            'div',
+            dialogs.dialogStack.map((dialog) =>
+              h('div', { key: dialog.key }, [
+                dialog.headerComponent
+                  ? h(dialog.headerComponent, dialog.headerProps)
+                  : null
+              ])
+            )
+          )
+      ),
+      { global: { plugins: [i18n] } }
+    )
+    const node = new LGraphNode('Mask editor test')
+    node.imgs = [new Image()]
+    const editor = useMaskEditor()
+    editor.openMaskEditor(node)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('button', { name: 'Saving' })).toBeDisabled()
+    dialogs.closeDialog({ key: 'global-mask-editor' })
+    editor.openMaskEditor(node)
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeEnabled()
+    finishSave()
+    await nextTick()
+    expect(dialogs.dialogStack).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
   it('shows Saving and disables Save until the host save finishes', async () => {
     let resolve = () => {}
-    const promise = new Promise<void>((finish) => {
-      resolve = finish
+    const promise = new Promise<'saved'>((finish) => {
+      resolve = () => finish('saved')
     })
     mockSaver.save.mockReturnValueOnce(promise)
     const user = userEvent.setup()
