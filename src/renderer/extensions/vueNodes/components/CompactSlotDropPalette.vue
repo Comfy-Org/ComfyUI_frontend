@@ -41,7 +41,7 @@ import CompactSlotSurface from './CompactSlotSurface.vue'
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'
 
-const { defaultIndex } = defineProps<{
+const { direction, defaultIndex } = defineProps<{
   direction: SlotDirection
   rows: CompactSlotRow[]
   defaultIndex: number | undefined
@@ -54,7 +54,8 @@ const { defaultIndex } = defineProps<{
 const { t } = useI18n()
 
 function rowHint(row: CompactSlotRow): string | undefined {
-  if (row.connected) return t('slotCompaction.replaceLink')
+  if (row.connected && direction === 'input')
+    return t('slotCompaction.replaceLink')
   if (row.index === defaultIndex) return t('slotCompaction.defaultTarget')
   return undefined
 }
