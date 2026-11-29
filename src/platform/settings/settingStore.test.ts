@@ -937,6 +937,36 @@ describe('useSettingStore', () => {
       })
     })
 
+    it.for([
+      {
+        status: 400,
+        statusText: 'Bad Request',
+        outcome: 'refused',
+        kept: 'saved'
+      },
+      {
+        status: 500,
+        statusText: 'Server Error',
+        outcome: 'indeterminate',
+        kept: 'unsaved'
+      }
+    ])(
+      'reports a set the server answers with $status as $outcome and keeps the $kept value',
+      async ({ status, statusText, outcome, kept }) => {
+        store.settingValues['Comfy.Locale'] = 'saved'
+        vi.mocked(api.storeSetting).mockResolvedValue(
+          new Response(null, { status, statusText })
+        )
+
+        expect(await store.set('Comfy.Locale', 'unsaved')).toEqual({
+          status: outcome,
+          statusCode: status,
+          statusText
+        })
+        expect(store.get('Comfy.Locale')).toBe(kept)
+      }
+    )
+
     it('does not track telemetry when persistence fails', async () => {
       store.addSetting({
         id: 'Comfy.Locale',
