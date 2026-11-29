@@ -95,9 +95,11 @@ const selectedSingleNode = computed(() => {
     : null
 })
 
-const isSingleSubgraphNode = computed(() => {
-  return selectedSingleNode.value instanceof SubgraphNode
-})
+const selectedSubgraphNode = computed(() =>
+  selectedSingleNode.value instanceof SubgraphNode
+    ? selectedSingleNode.value
+    : null
+)
 
 const workflowKey = computed(() => workflowStore.activeWorkflow?.path ?? '')
 
@@ -203,7 +205,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
   }
 
   if (hasSelection.value) {
-    if (selectedSingleNode.value && !isSingleSubgraphNode.value) {
+    if (selectedSingleNode.value && !selectedSubgraphNode.value) {
       list.push({
         label: () => t('rightSidePanel.info'),
         value: 'info'
@@ -225,7 +227,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
 function isActiveTabAvailable() {
   return (
     tabs.value.some((tab) => tab.value === activeTab.value) ||
-    (activeTab.value === 'subgraph' && isSingleSubgraphNode.value)
+    (activeTab.value === 'subgraph' && selectedSubgraphNode.value !== null)
   )
 }
 
@@ -326,7 +328,7 @@ function handleTitleCancel() {
         <div class="flex gap-2">
           <ReturnToPromptButton />
           <Button
-            v-if="isSingleSubgraphNode"
+            v-if="selectedSubgraphNode"
             variant="secondary"
             size="icon"
             data-testid="subgraph-editor-toggle"
@@ -389,15 +391,15 @@ function handleTitleCancel() {
         <TabGlobalSettings v-else-if="activeTab === 'settings'" />
       </template>
       <SubgraphEditor
-        v-else-if="isSingleSubgraphNode && isEditingSubgraph"
+        v-else-if="selectedSubgraphNode && isEditingSubgraph"
         :key="singleSubgraphKey"
-        :node="selectedSingleNode"
+        :node="selectedSubgraphNode"
       />
       <template v-else>
         <TabSubgraphInputs
-          v-if="activeTab === 'parameters' && isSingleSubgraphNode"
+          v-if="activeTab === 'parameters' && selectedSubgraphNode"
           :key="singleSubgraphKey"
-          :node="selectedSingleNode as SubgraphNode"
+          :node="selectedSubgraphNode"
         />
         <TabNormalInputs
           v-else-if="activeTab === 'parameters'"
