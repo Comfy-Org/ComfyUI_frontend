@@ -1,12 +1,17 @@
 <template>
   <WidgetLayoutField
     data-testid="widget-text-row"
-    :widget="layoutWidget"
+    :widget-id
+    :display-label
     :input-id
     :value-text="modelValue"
     full-width-control
     :root-class="
-      cn(!isReadOnly && 'hover:bg-muted', size === 'large' && 'py-3 text-sm')
+      cn(
+        !isReadOnly && 'hover:bg-muted',
+        size === 'large' && 'py-3 text-sm',
+        invalid && 'border border-destructive'
+      )
     "
   >
     <Loader
@@ -18,7 +23,7 @@
       v-if="pathProvider"
       :id="inputId"
       type="button"
-      :aria-label="widget.name"
+      :aria-label="widgetName(widgetId)"
       :disabled="isReadOnly"
       class="absolute inset-0 h-full w-full truncate px-2 text-right text-xs"
       data-part="widget-text-input"
@@ -45,7 +50,7 @@
       :size="1"
       data-part="widget-text-input"
       :data-size="size"
-      :aria-label="widget.name"
+      :aria-label="widgetName(widgetId)"
       :aria-invalid="invalid || undefined"
       :readonly="isReadOnly"
     />
@@ -54,13 +59,8 @@
       :provider="pathProvider"
       :widget="pathTarget"
       :initial-value="session.value"
-      :label="widget.label || widget.name"
-      :maxlength="
-        'maxlength' in filteredProps &&
-        typeof filteredProps.maxlength === 'number'
-          ? filteredProps.maxlength
-          : undefined
-      "
+      :label="pathLabel"
+      :maxlength
       @close="session = undefined"
       @confirm="confirmPath"
     />
@@ -76,8 +76,13 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import PathCompletionDialog from '@/renderer/extensions/PathCompletionDialog.vue'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import {
+  widgetLabel,
+  widgetName,
+  widgetOptions
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
   filterWidgetProps
@@ -87,33 +92,36 @@ import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
 const {
-  widget,
+  widgetId,
+  displayLabel,
   size = 'medium',
   invalid = false,
   loading = false,
   nodeType
 } = defineProps<{
-  widget: SimplifiedWidget<string>
+  widgetId: WidgetId
+  displayLabel?: string
   size?: 'medium' | 'large'
   invalid?: boolean
   loading?: boolean
   nodeType?: string
 }>()
 
+const options = computed(() => widgetOptions(widgetId))
+
 const modelValue = defineModel<string>({ default: '' })
 const inputId = useId()
 
 const filteredProps = computed(() =>
-  filterWidgetProps(widget.options, INPUT_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
 )
 
 const isReadOnly = computed(() =>
-  Boolean(widget.options?.read_only || widget.options?.disabled)
+  Boolean(options.value.read_only || options.value.disabled)
 )
 
 const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
-  const type = widget.nodeType ?? nodeType
-  return type ? { nodeType: type, widgetName: widget.name } : undefined
+  return nodeType ? { nodeType, widgetName: widgetName(widgetId) } : undefined
 })
 const pathProvider = computed(() => {
   const providers = contributions.value.flatMap(({ augmentation }) =>
@@ -122,6 +130,14 @@ const pathProvider = computed(() => {
   return providers.length === 1 ? providers[0] : undefined
 })
 const session = shallowRef<{ value: string }>()
+const pathLabel = computed(
+  () => displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
+)
+const maxlength = computed(() =>
+  typeof filteredProps.value.maxlength === 'number'
+    ? filteredProps.value.maxlength
+    : undefined
+)
 
 watch(
   contributions,
@@ -135,8 +151,8 @@ watch(
         errorType: 'error_evaluating_widget_augmentation',
         surface: 'platform',
         context: {
-          nodeType: widget.nodeType ?? nodeType,
-          widgetName: widget.name
+          nodeType,
+          widgetName: widgetName(widgetId)
         }
       })
     }
@@ -163,16 +179,10 @@ function confirmPath(value: string) {
 }
 
 watch(
-  [pathProvider, isReadOnly, modelValue, () => widget],
+  [pathProvider, isReadOnly, modelValue, () => widgetId],
   () => {
     session.value = undefined
   },
   { flush: 'sync' }
 )
-
-const layoutWidget = computed(() => ({
-  name: widget.name,
-  label: widget.label,
-  borderStyle: cn(widget.borderStyle, invalid && 'border border-destructive')
-}))
 </script>

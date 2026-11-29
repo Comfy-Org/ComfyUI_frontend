@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -12,7 +13,7 @@ import type {
   WidgetAugmentationTarget
 } from '@/platform/extensions/widgetAugmentation'
 import WidgetInputText from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue'
-import { createMockWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
+import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: vi.fn()
@@ -47,12 +48,12 @@ function renderPath(
   return render(WidgetInputText, {
     global: { plugins: [i18n] },
     props: {
-      widget: createMockWidget({
+      widgetId: registerTestWidget({
         name: widget.widgetName,
-        nodeType: widget.nodeType,
         value: initialPath,
         options
       }),
+      nodeType: widget.nodeType,
       modelValue: '/media/'
     }
   })
@@ -216,14 +217,8 @@ it.for([
   const view = renderPath(async () => ({ status: 'ready', items: [] }))
   await user.click(screen.getByRole('button', { name: 'path' }))
   await user.type(screen.getByRole('combobox'), 'draft')
-  await view.rerender({
-    widget: createMockWidget({
-      name: 'path',
-      nodeType: 'PathTest',
-      value: initialPath,
-      options
-    })
-  })
+  registerTestWidget({ name: 'path', value: initialPath, options })
+  await nextTick()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'path' })).toBeDisabled()
   expect(view.emitted('update:modelValue')).toBeUndefined()
