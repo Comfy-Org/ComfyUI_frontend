@@ -785,9 +785,9 @@ describe('useSettingStore', () => {
         onChange
       })
 
-      await expect(
-        store.set('Comfy.Locale', 'newvalue')
-      ).resolves.toBeUndefined()
+      expect(await store.set('Comfy.Locale', 'newvalue')).toEqual({
+        status: 'saved'
+      })
 
       expect(api.storeSetting).toHaveBeenCalledWith('Comfy.Locale', 'newvalue')
       expect(store.get('Comfy.Locale')).toBe('newvalue')
