@@ -103,7 +103,7 @@ const { nodeData, position, size } = defineProps<{
 const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
 
-const HOVER_DELAY_MS = 300
+const HOVER_DELAY_MS = 150
 const SHEET_ROW_HEIGHT = { fine: 20, coarse: 40 } as const
 const PALETTE_ROW_PADDING_X = 4
 
