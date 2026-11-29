@@ -480,12 +480,19 @@ export function useSlotLinkInteraction({
 
     let snapPosChanged = false
     if (activeAdapter) {
-      const snapX = newCandidate
-        ? newCandidate.layout.position.x
-        : state.pointer.canvas.x
-      const snapY = newCandidate
-        ? newCandidate.layout.position.y
-        : state.pointer.canvas.y
+      const graph = useApp().canvas.graph
+      const snapLayout =
+        newCandidate &&
+        ((graph &&
+          getGraphSlotLayout(
+            graph,
+            newCandidate.layout.nodeId,
+            newCandidate.layout.index,
+            newCandidate.layout.type === 'input'
+          )) ||
+          newCandidate.layout)
+      const snapX = snapLayout ? snapLayout.position.x : state.pointer.canvas.x
+      const snapY = snapLayout ? snapLayout.position.y : state.pointer.canvas.y
       const currentSnap = activeAdapter.linkConnector.state.snapLinksPos
       snapPosChanged =
         !currentSnap || currentSnap[0] !== snapX || currentSnap[1] !== snapY

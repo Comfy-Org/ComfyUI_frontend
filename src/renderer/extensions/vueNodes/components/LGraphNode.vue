@@ -75,7 +75,13 @@
         )
       "
     />
-    <CompactSlotOverlay v-if="isSlotCompacted" :node-data :position :size />
+    <CompactSlotOverlay
+      v-if="isSlotCompacted"
+      ref="compactSlotOverlay"
+      :node-data
+      :position
+      :size
+    />
     <div
       :class="
         cn(
@@ -1048,15 +1054,26 @@ function titleEdgeAnchors(
   )
 }
 
+const compactSlotOverlay = useTemplateRef('compactSlotOverlay')
+
 const slotAnchors = computed(() => {
   const layout = bodyLayout.value
   if (!layout) return undefined
   const input = offsetFromBody(layout.inputs)
   const output = offsetFromBody(layout.outputs)
   if (!isSlotCompacted.value) return { input, output }
+  const surface = compactSlotOverlay.value?.anchors
   return {
-    input: titleEdgeAnchors('input', nodeData.inputs.length, input),
-    output: titleEdgeAnchors('output', nodeData.outputs.length, new Map())
+    input: titleEdgeAnchors(
+      'input',
+      nodeData.inputs.length,
+      new Map([...input, ...(surface?.input ?? [])])
+    ),
+    output: titleEdgeAnchors(
+      'output',
+      nodeData.outputs.length,
+      surface?.output ?? new Map()
+    )
   }
 })
 
@@ -1075,6 +1092,7 @@ watch(
   ([rootGraphId, id, anchors], _, onCleanup) => {
     if (!rootGraphId) return
     layoutStore.setDerivedSlotAnchors(rootGraphId, id, anchors)
+    canvasStore.canvas?.setDirty(true, true)
     onCleanup(() =>
       layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined)
     )

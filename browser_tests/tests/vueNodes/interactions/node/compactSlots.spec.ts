@@ -35,6 +35,19 @@ function inputOrigin(page: Page, nodeId: string, name: string) {
   )
 }
 
+function inputEndpointOnScreen(page: Page, nodeId: string, index: number) {
+  return page.evaluate(
+    ([id, slot]) => {
+      const canvas = window.app!.canvas
+      const rect = canvas.canvas.getBoundingClientRect()
+      const node = window.app!.graph.getNodeById(id)!
+      const [x, y] = canvas.ds.convertOffsetToCanvas(node.getInputPos(slot))
+      return { x: x + rect.left, y: y + rect.top }
+    },
+    [toNodeId(nodeId), index] as const
+  )
+}
+
 async function compactKSampler(comfyPage: ComfyPage) {
   await openContextMenu(comfyPage, 'KSampler')
   await comfyPage.contextMenu.clickMenuItemExact('Compact Slots')
@@ -101,6 +114,47 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
     await test.step('Escape closes the sheet', async () => {
       await comfyPage.page.keyboard.press('Escape')
       await expect(node.getByTestId('compact-slot-inspect-sheet')).toBeHidden()
+    })
+  })
+
+  test('hovering a bundle opens the sheet and anchors links to its rows', async ({
+    comfyPage
+  }) => {
+    await compactKSampler(comfyPage)
+    const { page } = comfyPage
+    const node = comfyPage.vueNodes.getNodeLocator(KSAMPLER)
+    const sheet = node.getByTestId('compact-slot-inspect-sheet')
+    const bundle = await node
+      .getByTestId('compact-slot-bar-input')
+      .boundingBox()
+    if (!bundle) throw new Error('input bundle is not available')
+
+    await test.step('Resting on the bundle opens the sheet', async () => {
+      await page.mouse.move(
+        bundle.x + bundle.width / 2,
+        bundle.y + bundle.height / 2
+      )
+      await expect(sheet).toBeVisible()
+    })
+
+    await test.step('The negative link ends at its sheet row', async () => {
+      const negative = await inputIndex(page, KSAMPLER, 'negative')
+      const dot = await sheet
+        .locator(`[data-slot-key="${KSAMPLER}-in-${negative}"]`)
+        .boundingBox()
+      if (!dot) throw new Error('negative row dot is not available')
+      const centre = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
+      await expect
+        .poll(async () => {
+          const end = await inputEndpointOnScreen(page, KSAMPLER, negative)
+          return Math.hypot(end.x - centre.x, end.y - centre.y)
+        })
+        .toBeLessThan(1)
+    })
+
+    await test.step('Leaving the bundle closes the sheet', async () => {
+      await page.mouse.move(bundle.x - 200, bundle.y + 400)
+      await expect(sheet).toBeHidden()
     })
   })
 

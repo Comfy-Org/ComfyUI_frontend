@@ -56,14 +56,12 @@
 
 <script setup lang="ts">
 import { onKeyStroke } from '@vueuse/core'
-import { computed } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
-import { inputHasWidget } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import { slotHasLinks } from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
+import type {
+  CompactSlotColumn,
+  CompactSlotRow
+} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -72,8 +70,9 @@ import CompactSlotSurface from './CompactSlotSurface.vue'
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'
 
-const { nodeData } = defineProps<{
+defineProps<{
   nodeData: NodeState
+  columns: CompactSlotColumn[]
   readOnly: boolean
 }>()
 
@@ -83,29 +82,6 @@ const emit = defineEmits<{
 }>()
 
 onKeyStroke('Escape', () => emit('close'))
-
-const canvasStore = useCanvasStore()
-
-const columns = computed(() => {
-  const graph = canvasStore.currentGraph
-  const rowsOf = (
-    direction: SlotDirection,
-    slots: INodeSlot[]
-  ): CompactSlotRow[] =>
-    slots.map((slot, index) => ({
-      slot,
-      index,
-      connected: !!graph && slotHasLinks(graph, direction, nodeData.id, index)
-    }))
-  const inputs = rowsOf('input', nodeData.inputs).filter(
-    ({ slot }) => !inputHasWidget(slot)
-  )
-  const outputs = rowsOf('output', nodeData.outputs)
-  return [
-    ...(inputs.length ? [{ direction: 'input' as const, rows: inputs }] : []),
-    ...(outputs.length ? [{ direction: 'output' as const, rows: outputs }] : [])
-  ]
-})
 
 function slotLabel({ slot, index }: CompactSlotRow): string {
   return slot.label || slot.localized_name || slot.name || String(index)

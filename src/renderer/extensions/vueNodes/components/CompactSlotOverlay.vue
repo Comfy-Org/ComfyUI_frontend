@@ -6,7 +6,7 @@
       type="button"
       :data-testid="`compact-slot-bar-${direction}`"
       :aria-label="
-        $t(inspecting ? 'slotCompaction.hideSlots' : 'slotCompaction.showSlots')
+        $t(pinned ? 'slotCompaction.hideSlots' : 'slotCompaction.showSlots')
       "
       :aria-expanded="inspecting"
       :class="
@@ -19,7 +19,9 @@
         )
       "
       @pointerdown.stop
-      @click.stop="inspecting = !inspecting"
+      @pointerenter="trackMouse($event, true)"
+      @pointerleave="trackMouse($event, false)"
+      @click.stop="pinned ? close() : (pinned = true)"
     >
       <SlotConnectionDot multi />
     </button>
@@ -40,24 +42,49 @@
     v-else-if="inspecting"
     ref="sheet"
     :node-data
+    :columns
     :read-only="canvasStore.isReadOnly"
     :style="{ ...surfaceStyle, top: 'var(--node-header-height)' }"
     @disconnect="disconnect"
-    @close="inspecting = false"
+    @close="close"
+    @pointerenter="trackMouse($event, true)"
+    @pointerleave="trackMouse($event, false)"
   />
 </template>
 
 <script setup lang="ts">
-import { onClickOutside } from '@vueuse/core'
+import {
+  onClickOutside,
+  refDebounced,
+  unrefElement,
+  useMediaQuery
+} from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCompactSlotDropPalette } from '@/renderer/extensions/vueNodes/interactions/compactSlots/useCompactSlotDropPalette'
-import { nonWidgetedInputs } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import { disconnectSlot } from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
+import {
+  COMPACT_SURFACE_INSET,
+  compactSurfaceAnchors
+} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import type {
+  CompactSlotColumn,
+  CompactSlotRow
+} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import {
+  inputHasWidget,
+  nonWidgetedInputs
+} from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
+import {
+  disconnectSlot,
+  slotHasLinks
+} from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
@@ -76,9 +103,55 @@ const { nodeData, position, size } = defineProps<{
 const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
 
-const inspecting = ref(false)
-onClickOutside(useTemplateRef('sheet'), () => (inspecting.value = false), {
-  ignore: [useTemplateRef<HTMLElement>('bundles')]
+const HOVER_DELAY_MS = 300
+const SHEET_ROW_HEIGHT = { fine: 20, coarse: 40 } as const
+const PALETTE_ROW_PADDING_X = 4
+
+const bundles = useTemplateRef<HTMLElement>('bundles')
+const sheet = useTemplateRef<ComponentPublicInstance>('sheet')
+const sheetElement = computed(() => unrefElement(sheet))
+const coarsePointer = useMediaQuery('(pointer: coarse)')
+
+const pinned = ref(false)
+const dismissed = ref(false)
+const mouseOver = ref(false)
+const hovered = refDebounced(mouseOver, HOVER_DELAY_MS)
+const inspecting = computed(
+  () => pinned.value || (hovered.value && !dismissed.value)
+)
+
+function trackMouse(event: PointerEvent, entering: boolean) {
+  if (event.pointerType !== 'mouse') return
+  mouseOver.value = entering
+  if (entering) dismissed.value = false
+}
+
+function close() {
+  pinned.value = false
+  dismissed.value = true
+}
+
+onClickOutside(sheetElement, close, { ignore: [bundles] })
+
+const columns = computed((): CompactSlotColumn[] => {
+  const graph = canvasStore.currentGraph
+  const rowsOf = (
+    direction: CompactSlotColumn['direction'],
+    slots: INodeSlot[]
+  ): CompactSlotRow[] =>
+    slots.map((slot, index) => ({
+      slot,
+      index,
+      connected: !!graph && slotHasLinks(graph, direction, nodeData.id, index)
+    }))
+  const inputs = rowsOf('input', nodeData.inputs).filter(
+    ({ slot }) => !inputHasWidget(slot)
+  )
+  const outputs = rowsOf('output', nodeData.outputs)
+  return [
+    ...(inputs.length ? [{ direction: 'input' as const, rows: inputs }] : []),
+    ...(outputs.length ? [{ direction: 'output' as const, rows: outputs }] : [])
+  ]
 })
 
 const bundleDirections = computed((): SlotDirection[] => [
@@ -99,6 +172,37 @@ const { palette, aimedIndex } = useCompactSlotDropPalette(
     height: size.height + LiteGraph.NODE_TITLE_HEIGHT
   })
 )
+
+const slotInset = computed(() =>
+  themePx(themeStore.activeTheme.cssTokens, 'node-slot-inset')
+)
+
+const anchors = computed(() => {
+  const open = palette.value
+  if (open)
+    return compactSurfaceAnchors({
+      columns: [{ direction: open.direction, rows: open.rows }],
+      top: open.top - LiteGraph.NODE_TITLE_HEIGHT + COMPACT_SURFACE_INSET,
+      rowHeight: open.rowHeight,
+      inset: COMPACT_SURFACE_INSET + PALETTE_ROW_PADDING_X + slotInset.value,
+      width: size.width
+    })
+  if (!inspecting.value) return undefined
+  return compactSurfaceAnchors({
+    columns: columns.value,
+    top:
+      themePx(themeStore.activeTheme.cssTokens, 'node-header-height') -
+      LiteGraph.NODE_TITLE_HEIGHT +
+      COMPACT_SURFACE_INSET,
+    rowHeight: coarsePointer.value
+      ? SHEET_ROW_HEIGHT.coarse
+      : SHEET_ROW_HEIGHT.fine,
+    inset: COMPACT_SURFACE_INSET + slotInset.value,
+    width: size.width
+  })
+})
+
+defineExpose({ anchors })
 
 function disconnect(direction: SlotDirection, index: number) {
   if (canvasStore.isReadOnly) return
