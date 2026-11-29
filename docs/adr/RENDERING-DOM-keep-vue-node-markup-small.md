@@ -1,4 +1,4 @@
-# ADR-RENDERING-DOM-0062: Keep Vue node markup small
+# ADR-RENDERING-DOM-keep-vue-node-markup-small: Keep Vue node markup small
 
 Date: 2026-11-24
 

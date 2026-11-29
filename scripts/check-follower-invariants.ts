@@ -777,7 +777,7 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
         file,
         line: lineOf(parsed.sourceFile, node),
         rule: 'op-producers-outlive-the-panel',
-        message: `calls ${factory}() outside ${OP_PRODUCER_OWNER} — the op producer mints at the command site and its lifetime is the page, so a component that attaches one also detaches it on unmount and a hand edit made with the panel closed then mints nothing at all: no operation, no retained batch, nothing for the next resubscribe to replay; see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2`
+        message: `calls ${factory}() outside ${OP_PRODUCER_OWNER} — the op producer mints at the command site and its lifetime is the page, so a component that attaches one also detaches it on unmount and a hand edit made with the panel closed then mints nothing at all: no operation, no retained batch, nothing for the next resubscribe to replay; see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2`
       })
     const receiver = producerDetachReference(node)
     if (
@@ -789,7 +789,7 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
         file,
         line: lineOf(parsed.sourceFile, node),
         rule: 'op-producers-outlive-the-panel',
-        message: `reaches ${receiver}.detach from a disposal route a panel close reaches — closing the Agent panel is an ordinary one-click unmount, and an edit made while it is closed must still mint, be held, and replay with its original op_id after the next acknowledged resubscribe; see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2`
+        message: `reaches ${receiver}.detach from a disposal route a panel close reaches — closing the Agent panel is an ordinary one-click unmount, and an edit made while it is closed must still mint, be held, and replay with its original op_id after the next acknowledged resubscribe; see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2`
       })
   })
   return violations

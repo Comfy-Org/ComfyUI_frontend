@@ -1,4 +1,4 @@
-# ADR-WIDGET-FOLDER-0052: Sparse Folder Scope Components
+# ADR-WIDGET-FOLDER-sparse-folder-scope-components: Sparse Folder Scope Components
 
 Date: 2026-11-03
 
@@ -47,4 +47,4 @@ that feeds browsing, search, and stepping, so users can combine them. Separate
 keys also survive a save by renderers that do not recognise them, while a widened
 folder-lock format would fail its schema there and be dropped. Predicates match
 server-provided data literally and do not derive categories from it, per
-[ADR-API-SERVER-FACTS-0042](API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md).
+[ADR-API-SERVER-FACTS-server-facts-are-rendered-not-derived](API-SERVER-FACTS-server-facts-are-rendered-not-derived.md).

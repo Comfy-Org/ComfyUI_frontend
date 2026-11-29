@@ -42,7 +42,7 @@ const liveMinters = new Set<PageOpMinter>()
  * The handle carries no `detach`: the producer's lifetime is the page, and a
  * panel close must not be able to stop it. Page teardown goes through
  * {@link destroyAgentPageOpMinters}. See
- * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`
+ * `docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md`
  * Stage 2.
  */
 export function retainDocOpMinterForPage(

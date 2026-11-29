@@ -1,4 +1,4 @@
-# ADR-CANVAS-PLACEMENT-0063: Ghost placement owns its lifetime
+# ADR-CANVAS-PLACEMENT-ghost-placement-owns-its-lifetime: Ghost placement owns its lifetime
 
 Date: 2026-11-26
 

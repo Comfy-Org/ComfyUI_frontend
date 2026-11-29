@@ -1,4 +1,4 @@
-# ADR-WIDGET-LAYOUT-0061: Vue node rows and slots are derived, not measured
+# ADR-WIDGET-LAYOUT-vue-node-rows-and-slots-are-derived-not-measured: Vue node rows and slots are derived, not measured
 
 Date: 2026-11-23
 
@@ -10,7 +10,7 @@ Proposed
 
 Vue nodes learn where their ports are by reading the DOM. `syncSlotOffsets` reads the node's rectangle and every port's rectangle, converts them to graph-space offsets, and writes a transient snapshot to the layout store. Link endpoints, link hit areas and link-drop targeting read that snapshot. Three owners trigger the measurement: the shared node resize observer, the widget grid's row observer and layout-key watcher, and the `NodeSlots` post-flush watcher.
 
-The DOM is the authority because CSS allocates row heights. [ADR-WIDGET-LAYOUT-0054](WIDGET-LAYOUT-0054-widgets-declare-their-row-size-once.md) gives Vue each widget's declared sizing, but Vue applies it only as a minimum and lets content and `min-content` tracks decide the final height. [ADR-WIDGET-LAYOUT-0057](WIDGET-LAYOUT-0057-user-sized-widget-heights-are-widget-intent.md) stores user-chosen heights as widget components, but they too pass through CSS before they become geometry. Growable regions additionally read the DOM to find their content floor.
+The DOM is the authority because CSS allocates row heights. [ADR-WIDGET-LAYOUT-widgets-declare-their-row-size-once](WIDGET-LAYOUT-widgets-declare-their-row-size-once.md) gives Vue each widget's declared sizing, but Vue applies it only as a minimum and lets content and `min-content` tracks decide the final height. [ADR-WIDGET-LAYOUT-user-sized-widget-heights-are-widget-intent](WIDGET-LAYOUT-user-sized-widget-heights-are-widget-intent.md) stores user-chosen heights as widget components, but they too pass through CSS before they become geometry. Growable regions additionally read the DOM to find their content floor.
 
 Measuring has measured costs. When viewport keep-alive admits a node during zoom, the `NodeSlots` post-flush watcher reads geometry right after Vue patches the new DOM, which forces a synchronous style and layout. Deferring the read until after the browser's own layout removed the forced layout but moved the same work into the frame's render phase. Skipping measurement for reactivated nodes left ports misaligned with link endpoints. Every measurement also needs equality checks, canvas invalidation and a window in which a link draws from a stale or formula offset.
 
@@ -25,7 +25,7 @@ The system's inputs are:
 - the node's body size and collapsed state from the layout store;
 - the ordered body items the node renders: the block of slot-only inputs and outputs, then widget rows (socket rows and control rows);
 - each control row's declared sizing, read as 0054 specifies;
-- user heights from the widget height component (0057), which follows the shared component lifecycle of [ADR-WIDGET-COMPONENTS-0058](WIDGET-COMPONENTS-0058-shared-component-lifecycle-and-persistence.md);
+- user heights from the widget height component (0057), which follows the shared component lifecycle of [ADR-WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence](WIDGET-COMPONENTS-shared-component-lifecycle-and-persistence.md);
 - content heights reported for rows whose height depends on their content (below);
 - renderer constants: header height, body padding, row gap, slot row height, the socket-row overlap and the default widget row height.
 
@@ -46,7 +46,7 @@ Core number, combo, toggle, slider and single-line text widgets stay content-mea
 
 A Vue widget component whose rendered minimum exceeds the minimum its widget declares must either render within the declared minimum or raise its row's minimum from data. The textarea widget raises it: its header and two lines at the textarea font-size setting are a function of that setting, applied both to the component's own `min-height` and to the row's sizing, so the two agree by construction. The text preview renders within its declared 60 px.
 
-Link endpoints and link-drop targeting read slot anchors from the derivation. `syncSlotOffsets`, its three trigger owners and their tests are removed. The layout store's slot-offset snapshot remains only for the subgraph input and output panels, which are not Vue nodes. Mounted node views still own their size measurement as [ADR-CANVAS-0054](CANVAS-0054-mounted-node-views-own-measurements.md) decides; its requirement that slot offsets be restored after history changes no longer applies to Vue nodes, because their anchors are recomputed from the restored data.
+Link endpoints and link-drop targeting read slot anchors from the derivation. `syncSlotOffsets`, its three trigger owners and their tests are removed. The layout store's slot-offset snapshot remains only for the subgraph input and output panels, which are not Vue nodes. Mounted node views still own their size measurement as [ADR-CANVAS-mounted-node-views-own-measurements](CANVAS-mounted-node-views-own-measurements.md) decides; its requirement that slot offsets be restored after history changes no longer applies to Vue nodes, because their anchors are recomputed from the restored data.
 
 ## Alternatives considered
 
@@ -68,7 +68,7 @@ Fitting a node to its content (double-clicking a resize corner) becomes a comput
 
 The node's footer tabs overlap the body bottom by a constant that depends on which tab shows; the derivation subtracts it. Any new footer variant must add its overhang there.
 
-This advances [ADR-ECS-0008](ECS-0008-entity-component-system.md): row and slot geometry become a plain-data derivation produced by a system, rather than state written back from the renderer. Each node computes it and publishes the anchors to the layout store under `(rootGraphId, nodeId)`.
+This advances [ADR-ECS-entity-component-system](ECS-entity-component-system.md): row and slot geometry become a plain-data derivation produced by a system, rather than state written back from the renderer. Each node computes it and publishes the anchors to the layout store under `(rootGraphId, nodeId)`.
 
 ## Extension impact
 
