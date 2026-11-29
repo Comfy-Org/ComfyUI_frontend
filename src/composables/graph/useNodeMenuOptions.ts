@@ -31,12 +31,13 @@ export function useNodeMenuOptions() {
   const settingStore = useSettingStore()
 
   const getSlotCompactionOptions = (bump: () => void): MenuOption[] => {
-    const nodes = getSelectedNodesShallow()
+    const nodes = getSelectedNodesShallow().filter((node) =>
+      supportsSlotCompaction(node.type, node.title_mode)
+    )
     if (
       !settingStore.get('Comfy.Node.SlotCompaction') ||
       !settingStore.get('Comfy.VueNodes.Enabled') ||
-      !nodes.length ||
-      !nodes.every((node) => supportsSlotCompaction(node.type, node.title_mode))
+      !nodes.length
     )
       return []
     const compacted = nodes.every((node) => node.flags.compactSlots)

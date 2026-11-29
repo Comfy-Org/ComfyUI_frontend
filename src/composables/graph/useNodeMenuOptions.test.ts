@@ -146,8 +146,13 @@ describe('useNodeMenuOptions slot compaction entry', () => {
     },
     { name: 'an empty selection', selected: () => [], expected: undefined },
     {
-      name: 'a selection with a Reroute',
-      selected: () => [node(), node({ type: 'Reroute' })],
+      name: 'a compacted node selected with a Reroute',
+      selected: () => [node({ compactSlots: true }), node({ type: 'Reroute' })],
+      expected: 'contextMenu.Expand Slots'
+    },
+    {
+      name: 'a selection of only Reroutes',
+      selected: () => [node({ type: 'Reroute' })],
       expected: undefined
     }
   ])('offers $expected for $name', ({ selected, expected }) => {
