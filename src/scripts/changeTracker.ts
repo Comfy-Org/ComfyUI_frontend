@@ -6,6 +6,13 @@ import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layer
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  observeGroupId,
+  observeLinkId,
+  observeNodeId,
+  observeRerouteId
+} from '@/lib/litegraph/src/idAllocation'
+import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import type {
   ComfyWorkflow,
   WorkflowChangeTracker
@@ -31,7 +38,8 @@ import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
@@ -117,6 +125,15 @@ function keepingLiveNodeHistoryValues(
   if (!widgets.size) return target
   const live = clone(rootGraph.serialize()) as ComfyWorkflowJSON
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
+}
+
+function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
+  if (!graph || !issued) return
+  const { state } = graph
+  observeNodeId(state, toNodeId(issued.lastNodeId))
+  observeLinkId(state, issued.lastLinkId)
+  observeGroupId(state, toGroupId(issued.lastGroupId))
+  observeRerouteId(state, issued.lastRerouteId)
 }
 
 function forgetRemovedNodeHistories(
@@ -676,6 +693,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
           targetState,
           this.initialState
         )
+        const issuedIds = this.workflow.graph && {
+          ...this.workflow.graph.state
+        }
         let restored = false
         this._restoringState = true
         try {
@@ -702,7 +722,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
           } else {
             source.push(prevState)
           }
-          if (restored) this.finishRestore(previousState)
+          if (restored) {
+            keepIssuedIds(this.workflow.graph, issuedIds)
+            this.finishRestore(previousState)
+          }
         }
       }
     }
