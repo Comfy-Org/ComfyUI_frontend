@@ -1,17 +1,17 @@
 <template>
-  <CompactSlotSurface
+  <div
     data-testid="compact-slot-inspect-sheet"
+    class="pointer-events-none absolute inset-x-0 z-40 flex items-start justify-between gap-2"
     @pointerdown.stop
   >
-    <div class="flex justify-between gap-2">
+    <CompactSlotSurface
+      v-for="column in columns"
+      :key="column.direction"
+      :class="column.direction === 'output' && 'ml-auto'"
+    >
       <div
-        v-for="column in columns"
-        :key="column.direction"
         :class="
-          cn(
-            'flex min-w-0 flex-col',
-            column.direction === 'output' && 'ml-auto items-end'
-          )
+          cn('flex flex-col', column.direction === 'output' && 'items-end')
         "
       >
         <div
@@ -50,8 +50,8 @@
           </Button>
         </div>
       </div>
-    </div>
-  </CompactSlotSurface>
+    </CompactSlotSurface>
+  </div>
 </template>
 
 <script setup lang="ts">

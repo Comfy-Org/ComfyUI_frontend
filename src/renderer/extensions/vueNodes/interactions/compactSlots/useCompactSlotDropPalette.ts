@@ -6,10 +6,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { preferredSlotIndex } from '@/renderer/core/canvas/links/linkDropOrchestrator'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import {
-  dropPaletteTop,
-  nextDropPaletteState
-} from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
+import { nextDropPaletteState } from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
 import type { DropPaletteState } from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
 import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { VUE_NODE_BODY } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
@@ -77,20 +74,9 @@ export function useCompactSlotDropPalette(
     const gesture = state.value
     if (!current || gesture.phase !== 'open') return undefined
     const { rowHeight } = metrics.value
-    const defaultRow = Math.max(
-      0,
-      current.rows.findIndex((row) => row.index === current.defaultIndex)
-    )
     return {
       ...current,
       rowHeight,
-      top: dropPaletteTop({
-        entryY: gesture.entryY,
-        nodeTop: toValue(nodeBounds).y,
-        defaultRow,
-        rowHeight,
-        padding: PALETTE_PADDING
-      }),
       height: current.rows.length * rowHeight + 2 * PALETTE_PADDING
     }
   })
@@ -99,15 +85,12 @@ export function useCompactSlotDropPalette(
     const margin =
       metrics.value.closeMarginPx / (canvasStore.canvas?.ds.scale ?? 1)
     const open = palette.value
-    const top = open ? Math.min(node.y, node.y + open.top) : node.y
-    const bottom = open
-      ? Math.max(node.y + node.height, node.y + open.top + open.height)
-      : node.y + node.height
+    const height = Math.max(node.height, open?.height ?? 0)
     return {
       x: node.x - margin,
-      y: top - margin,
+      y: node.y - margin,
       width: node.width + 2 * margin,
-      height: bottom - top + 2 * margin
+      height: height + 2 * margin
     }
   }
 

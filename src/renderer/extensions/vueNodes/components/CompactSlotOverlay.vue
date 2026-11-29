@@ -36,7 +36,7 @@
     :row-height="palette.rowHeight"
     :node-id="nodeData.id"
     :node-type="nodeData.type"
-    :style="{ ...surfaceStyle, top: `${palette.top}px` }"
+    :style="surfaceStyle"
   />
   <CompactSlotInspectSheet
     v-else-if="inspecting"
@@ -44,7 +44,7 @@
     :node-data
     :columns
     :read-only="canvasStore.isReadOnly"
-    :style="{ ...surfaceStyle, top: 'var(--node-header-height)' }"
+    :style="surfaceStyle"
     @disconnect="disconnect"
     @close="close"
     @pointerenter="trackMouse($event, true)"
@@ -169,7 +169,8 @@ const bundleDirections = computed((): SlotDirection[] => [
 ])
 
 const surfaceStyle = computed(() => ({
-  '--node': themeStore.toNodeColor(nodeData.bgcolor)
+  '--node': themeStore.toNodeColor(nodeData.bgcolor),
+  top: 0
 }))
 
 const { palette, aimedIndex } = useCompactSlotDropPalette(
@@ -186,12 +187,14 @@ const slotInset = computed(() =>
   themePx(themeStore.activeTheme.cssTokens, 'node-slot-inset')
 )
 
+const surfaceTop = COMPACT_SURFACE_INSET - LiteGraph.NODE_TITLE_HEIGHT
+
 const anchors = computed(() => {
   const open = palette.value
   if (open)
     return compactSurfaceAnchors({
       columns: [{ direction: open.direction, rows: open.rows }],
-      top: open.top - LiteGraph.NODE_TITLE_HEIGHT + COMPACT_SURFACE_INSET,
+      top: surfaceTop,
       rowHeight: open.rowHeight,
       inset: COMPACT_SURFACE_INSET + PALETTE_ROW_PADDING_X + slotInset.value,
       width: size.width
@@ -199,10 +202,7 @@ const anchors = computed(() => {
   if (!inspecting.value) return undefined
   return compactSurfaceAnchors({
     columns: columns.value,
-    top:
-      themePx(themeStore.activeTheme.cssTokens, 'node-header-height') -
-      LiteGraph.NODE_TITLE_HEIGHT +
-      COMPACT_SURFACE_INSET,
+    top: surfaceTop,
     rowHeight: coarsePointer.value
       ? SHEET_ROW_HEIGHT.coarse
       : SHEET_ROW_HEIGHT.fine,
