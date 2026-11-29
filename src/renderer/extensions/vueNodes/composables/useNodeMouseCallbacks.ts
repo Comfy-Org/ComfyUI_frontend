@@ -132,6 +132,7 @@ export function useNodeMouseCallbacks(
     const node = canvas?.graph?.getNodeById(toValue(nodeId))
     if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return
     if (event.button !== 0 || !node?.onMouseDown) return
+    if (!(canvas.allow_interaction || node.flags.allow_interaction)) return
     holdCanvasPointerUntilRelease(canvas, event.pointerId)
     if (deliver(node, 'onMouseDown', event)) cancelNodePress(event.pointerId)
   })
