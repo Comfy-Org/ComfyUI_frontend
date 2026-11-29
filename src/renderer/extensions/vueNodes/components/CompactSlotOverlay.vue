@@ -59,9 +59,9 @@
 <script setup lang="ts">
 import {
   onClickOutside,
-  refDebounced,
   unrefElement,
-  useMediaQuery
+  useMediaQuery,
+  useTimeoutFn
 } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -108,7 +108,7 @@ const { nodeData, position, size } = defineProps<{
 const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
 
-const HOVER_DELAY_MS = 150
+const HOVER_DELAY_MS = { open: 150, close: 350 } as const
 const SHEET_ROW_HEIGHT = { fine: 20, coarse: 40 } as const
 const PALETTE_ROW_PADDING_X = 4
 
@@ -119,8 +119,13 @@ const coarsePointer = useMediaQuery('(pointer: coarse)')
 
 const pinned = ref<SlotDirection>()
 const dismissed = ref(false)
-const mouseOver = ref<SlotDirection>()
-const hovered = refDebounced(mouseOver, HOVER_DELAY_MS)
+const hoverTarget = ref<SlotDirection>()
+const hovered = ref<SlotDirection>()
+const { start: settleHover, stop: holdHover } = useTimeoutFn(
+  () => (hovered.value = hoverTarget.value),
+  () => (hoverTarget.value ? HOVER_DELAY_MS.open : HOVER_DELAY_MS.close),
+  { immediate: false }
+)
 const { state: linkDrag } = useSlotLinkDragUIState()
 const draggedDirection = computed(() =>
   linkDrag.active && String(linkDrag.source?.nodeId) === String(nodeData.id)
@@ -136,7 +141,9 @@ const inspectedDirection = computed(
 
 function trackMouse(event: PointerEvent, direction: SlotDirection | undefined) {
   if (event.pointerType !== 'mouse') return
-  mouseOver.value = direction
+  hoverTarget.value = direction
+  if (direction === hovered.value) holdHover()
+  else settleHover()
   if (direction) dismissed.value = false
 }
 

@@ -7,7 +7,12 @@
     <CompactSlotSurface
       v-for="column in columns"
       :key="column.direction"
-      :class="column.direction === 'output' && 'ml-auto'"
+      :class="
+        cn(
+          'relative before:absolute before:-inset-3 before:-z-10',
+          column.direction === 'output' && 'ml-auto'
+        )
+      "
     >
       <div class="flex flex-col">
         <div
