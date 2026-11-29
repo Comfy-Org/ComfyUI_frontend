@@ -51,7 +51,6 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useDialogService } from '@/services/dialogService'
 import { resolveSubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import type { SubgraphPseudoWidgetCache } from '@/services/subgraphPseudoWidgetCache'
 import { transformInputSpecV2ToV1 } from '@comfyorg/object-info-parser/migration'
@@ -84,7 +83,7 @@ import {
 } from '@/stores/previewExposureStore'
 import { useSubgraphStore } from '@/stores/subgraphStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
@@ -94,6 +93,7 @@ import { markCoreMediaMenuCallback } from '@/utils/coreMediaMenuActionUtils'
 import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { normalizeI18nKey } from '@/utils/formatUtil'
+import { promptRenameWidget } from '@/utils/widgetUtil'
 import {
   isAnimatedOutput,
   isVideoNode,
@@ -115,17 +115,7 @@ export function getExtraOptionsForWidget(
     options.unshift({
       content: `${t('contextMenu.RenameWidget')}: ${widget.label ?? widget.name}`,
       callback: markNodeMenuCallback(async () => {
-        const newLabel = await useDialogService().prompt({
-          title: t('g.rename'),
-          message: t('g.enterNewNamePrompt'),
-          defaultValue: widget.label,
-          placeholder: widget.name
-        })
-        if (newLabel === null) return
-        widget.label = newLabel || undefined
-        input.label = newLabel || undefined
-        widget.callback?.(widget.value)
-        useCanvasStore().canvas?.setDirty(true)
+        await promptRenameWidget(widget, node, t)
       }, `widget:${node.graph?.id}:${node.id}:${widget.name}:rename`)
     })
   }
@@ -713,7 +703,7 @@ export const useLitegraphService = () => {
           {
             content: 'Edit Subgraph Widgets',
             callback: markNodeMenuCallback(() => {
-              usePropertiesPanelStore().openPanel('subgraph')
+              void useCommandStore().execute('Comfy.Graph.EditSubgraphWidgets')
             }, 'editSubgraphWidgets')
           },
           {

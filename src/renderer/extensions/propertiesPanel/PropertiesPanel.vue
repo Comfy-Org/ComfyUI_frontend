@@ -14,12 +14,12 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { renameGraphItem,resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import ReturnToPromptButton from '@/renderer/extensions/textEditor/promptPanel/ReturnToPromptButton.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import TabInfo from './info/TabInfo.vue'
@@ -275,17 +275,8 @@ const allowTitleEdit = computed(() => {
 function handleTitleEdit(newTitle: string) {
   isEditing.value = false
 
-  const trimmedTitle = newTitle.trim()
-  if (!trimmedTitle) return
-
-  const node = selectedGroups.value[0] || selectedNodes.value[0]
-  if (!node) return
-
-  if (trimmedTitle === node.title) return
-
-  node.title = trimmedTitle
-  panelTitle.value = trimmedTitle
-  canvasStore.canvas?.setDirty(true, true)
+  const item = selectedGroups.value[0] ?? selectedNodes.value[0]
+  if (item && renameGraphItem(item, newTitle)) panelTitle.value = item.title
 }
 
 function handleTitleCancel() {
