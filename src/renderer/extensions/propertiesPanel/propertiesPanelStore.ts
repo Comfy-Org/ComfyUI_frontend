@@ -42,6 +42,7 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
 
   watch([isOpen, activeTab], ([open, tab]) => {
     if (!open || tab !== 'errors') errorsTabRequestStore.clearRequests()
+    if (!open || tab !== 'parameters') focusedSection.value = null
   })
 
   /** Opens the panel, optionally on a tab; returns false when it cannot open. */
@@ -57,22 +58,14 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
   }
 
   function togglePanel() {
-    isOpen.value = !isOpen.value
+    if (isOpen.value) closePanel()
+    else openPanel()
   }
 
-  /**
-   * Focus on a specific section in the properties panel.
-   * This will open the panel, switch to the parameters tab, and signal
-   * the component to expand and scroll to the section.
-   */
   function focusSection(section: PropertiesPanelSection) {
-    openPanel('parameters')
-    focusedSection.value = section
+    if (openPanel('parameters')) focusedSection.value = section
   }
 
-  /**
-   * Clear the focused section after it has been handled.
-   */
   function clearFocusedSection() {
     focusedSection.value = null
   }

@@ -1,3 +1,4 @@
+import { uniq } from 'es-toolkit'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
@@ -11,7 +12,6 @@ type FlatAndCategorizeSelectedItemsResult = {
   all: MixedSelectionItem[]
   nodes: LGraphNode[]
   groups: LGraphGroup[]
-  others: Positionable[]
   nodeToParentGroup: Map<LGraphNode, LGraphGroup>
 }
 
@@ -21,7 +21,7 @@ type FlatItemsContext = {
   parentGroup?: LGraphGroup
 }
 
-/** Flattens selected groups into their contents and splits the result into nodes, groups, and unsupported items. */
+/** Flattens selected groups into their contents and splits the result into nodes and groups, dropping unsupported items. */
 export function flatAndCategorizeSelectedItems(
   items: Positionable[]
 ): FlatAndCategorizeSelectedItemsResult {
@@ -29,12 +29,11 @@ export function flatAndCategorizeSelectedItems(
     nodeToParentGroup: new Map<LGraphNode, LGraphGroup>(),
     depth: 0
   }
-  const { all, nodes, groups, others } = flatItems(items, ctx)
+  const { all, nodes, groups } = flatItems(items, ctx)
   return {
-    all: repeatItems(all),
-    nodes: repeatItems(nodes),
-    groups: repeatItems(groups),
-    others: repeatItems(others),
+    all: uniq(all),
+    nodes: uniq(nodes),
+    groups: uniq(groups),
     nodeToParentGroup: ctx.nodeToParentGroup
   }
 }
@@ -48,7 +47,6 @@ export function useFlatAndCategorizeSelectedItems(
     flattedItems: computed(() => result.value.all),
     selectedNodes: computed(() => result.value.nodes),
     selectedGroups: computed(() => result.value.groups),
-    selectedOthers: computed(() => result.value.others),
     nodeToParentGroup: computed(() => result.value.nodeToParentGroup)
   }
 }
@@ -60,14 +58,12 @@ function flatItems(
   const result: MixedSelectionItem[] = []
   const nodes: LGraphNode[] = []
   const groups: LGraphGroup[] = []
-  const others: Positionable[] = []
 
   if (ctx.depth > 1000) {
     return {
       all: [],
       nodes: [],
-      groups: [],
-      others: []
+      groups: []
     }
   }
 
@@ -87,38 +83,22 @@ function flatItems(
       const {
         all: childAll,
         nodes: childNodes,
-        groups: childGroups,
-        others: childOthers
+        groups: childGroups
       } = flatItems(children, childCtx)
       result.push(...childAll)
       nodes.push(...childNodes)
       groups.push(...childGroups)
-      others.push(...childOthers)
     } else if (isLGraphNode(item)) {
       result.push(item)
       nodes.push(item)
       if (ctx.parentGroup) {
         ctx.nodeToParentGroup.set(item, ctx.parentGroup)
       }
-    } else {
-      others.push(item)
     }
   }
   return {
     all: result,
     nodes,
-    groups,
-    others
+    groups
   }
-}
-
-function repeatItems<T>(items: T[]): T[] {
-  const itemSet = new Set<T>()
-  const result: T[] = []
-  for (const item of items) {
-    if (itemSet.has(item)) continue
-    itemSet.add(item)
-    result.push(item)
-  }
-  return result
 }

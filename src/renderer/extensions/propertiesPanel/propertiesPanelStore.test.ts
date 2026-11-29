@@ -64,6 +64,40 @@ describe('usePropertiesPanelStore', () => {
     expect(store.focusedSection).toBeNull()
   })
 
+  it.for([
+    {
+      leave: 'closing the panel',
+      act: (store: ReturnType<typeof usePropertiesPanelStore>) =>
+        store.closePanel()
+    },
+    {
+      leave: 'switching tabs',
+      act: (store: ReturnType<typeof usePropertiesPanelStore>) =>
+        store.openPanel('info')
+    }
+  ])('drops an unhandled focused section after $leave', async ({ act }) => {
+    useMenu('Top')
+    const store = usePropertiesPanelStore()
+    store.focusSection('advanced-inputs')
+    await nextTick()
+
+    act(store)
+    await nextTick()
+
+    expect(store.focusedSection).toBeNull()
+  })
+
+  it('does not record a focused section or open state while the legacy menu is enabled', () => {
+    useMenu('Disabled')
+    const store = usePropertiesPanelStore()
+
+    store.focusSection('advanced-inputs')
+    store.togglePanel()
+
+    expect(store.focusedSection).toBeNull()
+    expect(useSettingStore().get('Comfy.RightSidePanel.IsOpen')).toBe(false)
+  })
+
   it('drops pending errors tab requests when the panel leaves the errors tab', async () => {
     useMenu('Top')
     const store = usePropertiesPanelStore()
