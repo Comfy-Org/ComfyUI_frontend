@@ -13,7 +13,8 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { encodeRgbaAsPng } from '@/utils/pngEncodeUtil'
+import * as imageOutput from '@comfyorg/mask-editor/imageOutput'
+import { encodeRgbaAsPng } from '@comfyorg/mask-editor/pngEncodeUtil'
 import { decodePng } from '@/utils/__fixtures__/decodePng'
 import { useMaskEditorSaver } from './useMaskEditorSaver'
 import { useMaskEditorLoader } from './useMaskEditorLoader'
@@ -186,7 +187,6 @@ describe('useMaskEditorSaver', () => {
       }
     )
 
-    // Mock Image constructor so loadImageFromUrl resolves
     vi.stubGlobal(
       'Image',
       class MockImage {
@@ -390,7 +390,7 @@ describe('useMaskEditorSaver', () => {
           .mock.calls.filter(([, options]) => options?.method === 'POST')
       ).toHaveLength(4)
       expect(mockNode.widgets?.[0].value).toBe(
-        'clipspace-painted-masked-123.png [input]'
+        'clipspace/clipspace-painted-masked-123.png'
       )
       expect(api.fetchApi).toHaveBeenCalledWith(
         '/upload/image',
@@ -520,25 +520,20 @@ describe('useMaskEditorSaver', () => {
     const store = useNodeOutputStore()
     const locatorId = String(mockNode.id)
 
-    // Precondition: node has never been executed, no outputs exist
     expect(app.nodeOutputs[locatorId]).toBeUndefined()
 
     const { save } = useMaskEditorSaver()
     await save()
 
-    // After mask editor save, the node must have outputs in the store
-    // so the image preview displays correctly (not blank).
-    // Bug: the old code used updateNodeImages which silently no-ops
-    // when there are no pre-existing outputs for the node.
     expect(store.nodeOutputs[locatorId]).toBeDefined()
     expect(store.nodeOutputs[locatorId]?.images?.length).toBeGreaterThan(0)
     expect(
       useWidgetValueStore().getWidget(
         widgetId('maskeditor-saver-test', toNodeId(42), 'image')
       )?.value
-    ).toBe('clipspace-painted-masked-123.png [input]')
+    ).toBe('clipspace/clipspace-painted-masked-123.png')
     expect(mockNode.properties['image']).toBe(
-      'clipspace-painted-masked-123.png [input]'
+      'clipspace/clipspace-painted-masked-123.png'
     )
   })
 
@@ -575,24 +570,110 @@ describe('useMaskEditorSaver', () => {
     expect(mockNode.widgets?.[0].value).toBe('original.png [input]')
   })
 
-  it('omits subfolder from the upload FormData under the unified contract', async () => {
-    const { save } = useMaskEditorSaver()
-    await save()
+  it('uploads every layer into the clipspace subfolder so they stay out of the input list', async () => {
+    await useMaskEditorSaver().save()
 
-    // The unified contract uploads to /upload/image with only image + type;
-    // subfolder is intentionally omitted (the server assigns it). Assert it
-    // here so the next reader knows the omission is deliberate, not accidental.
-    expect(api.fetchApi).toHaveBeenCalledWith(
-      '/upload/image',
-      expect.objectContaining({ method: 'POST' })
-    )
-    const [, init] = vi
+    const uploads = vi
       .mocked(api.fetchApi)
-      .mock.calls.find(([, options]) => options?.method === 'POST')!
-    const body = init?.body as FormData
-    expect(body).toBeInstanceOf(FormData)
-    expect(body.get('type')).toBe('input')
-    expect(body.get('subfolder')).toBeNull()
+      .mock.calls.filter(([, init]) => init?.method === 'POST')
+      .map(([route, init]) => {
+        const body = init?.body as FormData
+        return [route, body.get('type'), body.get('subfolder')]
+      })
+    expect(uploads).toEqual([
+      ['/upload/image', 'input', 'clipspace'],
+      ['/upload/image', 'input', 'clipspace'],
+      ['/upload/image', 'input', 'clipspace'],
+      ['/upload/image', 'input', 'clipspace']
+    ])
+  })
+
+  it('references the saved image by filename when the server flattens subfolders', async () => {
+    vi.mocked(api.fetchApi).mockImplementation(async (route) =>
+      route.startsWith('/view?')
+        ? new Response(null, { status: 404 })
+        : Response.json({
+            name: 'clipspace-painted-masked-123.png',
+            subfolder: '',
+            type: 'input'
+          })
+    )
+
+    await useMaskEditorSaver().save()
+
+    expect(mockNode.properties['image']).toBe(
+      'clipspace-painted-masked-123.png'
+    )
+  })
+
+  it('uploads each named product after setting the local preview', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(456)
+    const append = vi.spyOn(FormData.prototype, 'append')
+    vi.spyOn(imageOutput, 'createImageOutput').mockResolvedValue({
+      maskedImage: { canvas: createMockCanvas(), blob: new Blob(['mask']) },
+      paintLayer: { canvas: createMockCanvas(), blob: new Blob(['paint']) },
+      paintedImage: { canvas: createMockCanvas(), blob: new Blob(['painted']) },
+      paintedMaskedImage: {
+        canvas: createMockCanvas(),
+        blob: new Blob(['painted-masked'])
+      }
+    })
+    const uploads: Record<string, string> = {}
+    vi.mocked(api.fetchApi).mockImplementation(async (route, init) => {
+      if (route.startsWith('/view?')) return new Response(null, { status: 404 })
+      expect(mockNode.imgs?.[0].src).toBe('data:image/png;base64,mock')
+      if (!(init?.body instanceof FormData)) throw new Error('Missing upload')
+      const file = init.body.get('image')
+      if (!(file instanceof File)) throw new Error('Missing image file')
+      const imageAppend = append.mock.calls.find(
+        ([name], index) =>
+          name === 'image' && append.mock.contexts[index] === init.body
+      )
+      const filename = imageAppend?.[2]
+      if (!filename) throw new Error('Missing image filename')
+      uploads[filename] = await file.text()
+      return Response.json({ name: `server-${filename}`, type: 'input' })
+    })
+
+    await useMaskEditorSaver().save()
+
+    expect(uploads).toEqual({
+      'clipspace-mask-456.png': 'mask',
+      'clipspace-paint-456.png': 'paint',
+      'clipspace-painted-456.png': 'painted',
+      'clipspace-painted-masked-456.png': 'painted-masked'
+    })
+    expect(mockDataStore.outputData).toMatchObject({
+      maskedImage: { ref: { filename: 'server-clipspace-mask-456.png' } },
+      paintLayer: { ref: { filename: 'server-clipspace-paint-456.png' } },
+      paintedImage: { ref: { filename: 'server-clipspace-painted-456.png' } },
+      paintedMaskedImage: {
+        ref: { filename: 'server-clipspace-painted-masked-456.png' }
+      }
+    })
+    expect(mockNode.images?.[0].filename).toBe(
+      'server-clipspace-painted-masked-456.png'
+    )
+  })
+
+  it('retains the local preview without updating server references when an upload fails', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(456)
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ name: 'first-upload.png' }))
+      .mockResolvedValueOnce(new Response('upload rejected', { status: 500 }))
+
+    await expect(useMaskEditorSaver().save()).rejects.toThrow(
+      'Failed to upload clipspace-paint-456.png (500: upload rejected)'
+    )
+
+    expect(api.fetchApi).toHaveBeenCalledTimes(3)
+    expect(mockNode.imgs?.[0].src).toBe('data:image/png;base64,mock')
+    expect(mockDataStore.outputData?.maskedImage.ref.filename).toBe(
+      'clipspace-mask-456.png'
+    )
+    expect(mockNode.widgets?.[0].value).toBe('original.png [input]')
+    expect(useNodeOutputStore().nodeOutputs['42']).toBeUndefined()
   })
 
   it('uploads masked layers with inverted mask alpha and preserved RGB', async () => {

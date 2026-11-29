@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 
 import { decodePng } from '@/utils/__fixtures__/decodePng'
-import { encodeRgbaAsPng } from '@/utils/pngEncodeUtil'
+import { encodeRgbaAsPng } from '@comfyorg/mask-editor/pngEncodeUtil'
 import { copyPngTextMetadata } from './pngTextMetadata'
 
 function chunk(type: string, data: Uint8Array): Uint8Array<ArrayBuffer> {

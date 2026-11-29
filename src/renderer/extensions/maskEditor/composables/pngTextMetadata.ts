@@ -1,4 +1,4 @@
-import { crc32 } from '@/utils/pngEncodeUtil'
+import { crc32 } from '@comfyorg/mask-editor/pngEncodeUtil'
 
 const TEXT_CHUNKS = new Set(['tEXt', 'zTXt', 'iTXt'])
 const PNG_HEADER_SIZE = 33
