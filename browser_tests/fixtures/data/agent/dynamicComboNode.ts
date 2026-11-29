@@ -1,4 +1,4 @@
-import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 export const DYNAMIC_COMBO_CLASS = 'DynamicModePicker'
 
@@ -25,6 +25,15 @@ export const dynamicComboNodeDef: ComfyNodeDef = {
               }
             }
           ]
+        }
+      ],
+      seed: [
+        'INT',
+        {
+          default: 0,
+          min: 0,
+          max: 2147483647,
+          control_after_generate: true
         }
       ]
     }

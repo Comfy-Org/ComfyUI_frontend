@@ -1,9 +1,9 @@
 import {
   zDynamicComboInputSpec,
   zDynamicGroupInputSpec
-} from '@/schemas/nodeDefSchema'
-import type { ComfyInputsSpec, InputSpec } from '@/schemas/nodeDefSchema'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+} from '@comfyorg/object-info-parser'
+import type { ComfyInputsSpec, InputSpec } from '@comfyorg/object-info-parser'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 export function resolveDynamicInputSpec(
   inputs: ComfyInputsSpec,
