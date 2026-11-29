@@ -108,6 +108,7 @@ const activePromotedRows = computed<PromotedRow[]>({
 })
 
 function getActivePreviewRows(): PreviewRow[] {
+  if (!node.graph) return []
   const hostLocator = getPreviewExposureHostLocator(node)
   if (!hostLocator) return []
   const rootGraphId = node.rootGraph.id
