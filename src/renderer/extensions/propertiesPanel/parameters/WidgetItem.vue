@@ -8,18 +8,14 @@ import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
-import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
-import {
-  getComponent,
-  shouldExpand
-} from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import WidgetControl from '@/renderer/extensions/vueNodes/components/WidgetControl.vue'
+import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
+import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
-import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { renameWidget } from '@/utils/widgetUtil'
-import type { WidgetValue } from '@/utils/widgetUtil'
 
 import WidgetActions from './WidgetActions.vue'
 
@@ -49,12 +45,13 @@ const canvasStore = useCanvasStore()
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const isEditing = ref(false)
 
-const widgetComponent = computed(() => {
-  const component = getComponent(widget.type)
-  return component || WidgetLegacy
-})
-
 const itemWidgetId = computed(() => getWidgetIdForNode(node, widget))
+const { processedWidgets } = useProcessedWidgets(
+  () => node._state,
+  () => (itemWidgetId.value ? [itemWidgetId.value] : []),
+  { contextMenu: false, mountDomWidgets: false }
+)
+const control = computed(() => processedWidgets.value[0])
 
 const displayNodeName = computed((): string | null => {
   if (!node) return null
@@ -69,14 +66,6 @@ const hasParents = computed(() => parents.length > 0)
 const favoriteNode = computed(() =>
   isShownOnParents && hasParents.value ? parents[0] : node
 )
-
-const widgetValue = computed({
-  get: () => widget.value,
-  set: (newValue: WidgetValue) => {
-    if (newValue !== undefined && itemWidgetId.value)
-      setWidgetValue(itemWidgetId.value, newValue)
-  }
-})
 
 const displayLabel = customRef((track, trigger) => {
   return {
@@ -147,7 +136,7 @@ const displayLabel = customRef((track, trigger) => {
           :node
           :parents
           :is-shown-on-parents
-          @reset-to-default="widgetValue = $event"
+          @reset-to-default="control?.updateHandler($event)"
         />
       </div>
     </div>
@@ -162,18 +151,16 @@ const displayLabel = customRef((track, trigger) => {
         class="pi pi-star-fill pointer-events-none absolute -top-1 -right-1 text-xs text-muted-foreground"
       />
     </div>
-    <component
-      :is="widgetComponent"
-      v-if="itemWidgetId"
-      v-model="widgetValue"
-      :widget-id="itemWidgetId"
+    <WidgetControl
+      v-if="control"
+      :widget="control"
       :node-id="node.id"
       :node-type="node.type"
       :node-title="displayNodeName ?? undefined"
       :class="
         cn(
-          'col-span-1 text-xs text-node-foreground',
-          shouldExpand(widget.type) && 'min-h-36'
+          'col-span-1 grid min-w-0 grid-cols-1 text-xs text-node-foreground',
+          shouldExpand(control.type, control.sizing) && 'min-h-36'
         )
       "
     />

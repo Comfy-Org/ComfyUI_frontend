@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import WidgetDescription from '@/components/builder/WidgetDescription.vue'
 import { useAppModeWidgetResizing } from '@/components/builder/useAppModeWidgetResizing'
+import { isWidgetLinked } from '@/composables/graph/widgetValue'
 import { getLoaderDropIndicator } from '@/components/builder/useLoaderDropIndicator'
 import { useResolvedSelectedInputs } from '@/components/builder/useResolvedSelectedInputs'
 import Button from '@comfyorg/design-system/button/Button'
@@ -19,8 +20,6 @@ import NodeWidgets from '@/renderer/extensions/vueNodes/components/NodeWidgets.v
 import { useApp } from '@/scripts/appInstance'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
@@ -48,7 +47,6 @@ const executionErrorStore = useExecutionErrorStore()
 const appModeStore = useAppModeStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const widgetValueStore = useWidgetValueStore()
-const linkStore = useLinkStore()
 const maskEditor = useMaskEditor()
 
 const { onPointerDown, onPointerUp } = useAppModeWidgetResizing(
@@ -80,13 +78,6 @@ function ensureSelectedWidgetState(
   )
 }
 
-function isWidgetInputLinked(node: LGraphNode, widgetName: string): boolean {
-  const graph = node.graph
-  const slot = node.inputs?.findIndex((i) => i.widget?.name === widgetName)
-  if (!graph || slot === undefined || slot < 0) return false
-  return linkStore.isInputSlotConnected(graphScopeOf(graph), node.id, slot)
-}
-
 watchEffect(() => {
   for (const entry of resolvedInputs.value) {
     if (entry.status !== 'resolved') continue
@@ -101,7 +92,7 @@ const mappedSelections = computed((): WidgetEntry[] => {
     const { widgetId, node, widget, config } = entry
     if (node.mode !== LGraphEventMode.ALWAYS) return []
 
-    if (isWidgetInputLinked(node, widget.name)) return []
+    if (isWidgetLinked(node, widget)) return []
     const fullNodeData = nodeToNodeData(node, widgetId)
 
     return [

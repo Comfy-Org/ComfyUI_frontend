@@ -34,7 +34,8 @@ export function isWidgetAttached(node: LGraphNode, widget: IBaseWidget) {
   return node.widgets?.includes(widget) ?? false
 }
 
-function isWidgetLinked(node: LGraphNode, widget: IBaseWidget) {
+/** Whether a link feeds the input slot backing the widget. */
+export function isWidgetLinked(node: LGraphNode, widget: IBaseWidget) {
   const graph = node.graph
   const slot = node.inputs.findIndex(
     (input) => input.widget?.name === widget.name

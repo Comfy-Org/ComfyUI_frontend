@@ -67,28 +67,16 @@
             :name="row.widget.name"
             :enable="row.selectable"
           >
-            <div
-              :data-node-tooltip="row.widget.tooltipText"
-              data-node-tooltip-side="top"
+            <WidgetControl
+              :widget="row.widget"
+              :display-label="row.displayLabel"
+              :node-id
+              :node-type
+              :node-title
               :data-content-key="row.controlContentKey"
               :class="row.controlClass"
-            >
-              <component
-                :is="row.widget.vueComponent"
-                :model-value="row.widget.value"
-                :widget-id="row.widget.widgetId"
-                :display-label="row.displayLabel"
-                :node-id
-                :node-type
-                :node-title
-                :invalid="row.widget.hasError"
-                :aria-invalid="row.widget.hasError || undefined"
-                :class="cn('col-span-full', row.widget.hasError && 'font-bold')"
-                @update:model-value="row.widget.updateHandler"
-                @contextmenu="row.widget.handleContextMenu"
-                @removed="restoreRowFocus"
-              />
-            </div>
+              @removed="restoreRowFocus"
+            />
           </AppInput>
           <GrowableRegionHandle
             v-if="row.growable"
@@ -149,6 +137,7 @@ import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
 import InputSlot from './InputSlot.vue'
+import WidgetControl from './WidgetControl.vue'
 
 const SectionContents: FunctionalComponent = (_, { slots }) => slots.default?.()
 SectionContents.inheritAttrs = false
