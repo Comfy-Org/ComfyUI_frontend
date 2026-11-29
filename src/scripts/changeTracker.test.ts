@@ -26,7 +26,12 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -1765,6 +1770,36 @@ describe('ChangeTracker', () => {
         ])
       }
     )
+
+    it('keeps the node and group ids it already issued after Undo removes their owners', async () => {
+      const graph = app.rootGraph
+      graph.clear()
+      const emptyGraph = graph.serialize()
+      const emptyState = await requireValidWorkflow(emptyGraph)
+      graph.add(new LGraphNode('Removed by undo'))
+      graph.add(new LGraphGroup('Removed by undo'))
+      const tracker = createTracker(
+        await requireValidWorkflow(graph.serialize())
+      )
+      tracker.undoQueue.push(emptyState)
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        graph.configure(emptyGraph)
+        tracker.reset(emptyState)
+        mockCanvasState(emptyState)
+        return true
+      })
+
+      await tracker.undo()
+      const nextNode = new LGraphNode('Added after undo')
+      graph.add(nextNode)
+      const nextGroup = new LGraphGroup('Added after undo')
+      graph.add(nextGroup)
+
+      expect({ node: nextNode.id, group: nextGroup.id }).toEqual({
+        node: '2',
+        group: 2
+      })
+    })
 
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
