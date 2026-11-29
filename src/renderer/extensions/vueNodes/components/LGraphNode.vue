@@ -8,6 +8,7 @@
     tabindex="0"
     :data-node-id="nodeData.id"
     :data-collapsed="isCollapsed || undefined"
+    :data-compact-slots="isSlotCompacted || undefined"
     :data-emphasized="isEmphasized || undefined"
     :data-ghost="nodeData.flags?.ghost || undefined"
     :data-node-type="nodeData.type"
@@ -291,7 +292,10 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
-import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import {
+  COMPACT_BUNDLE_INSET,
+  supportsSlotCompaction
+} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
@@ -1046,10 +1050,14 @@ function titleEdgeAnchors(
     headerHeight: themePx(themeTokens.value, 'node-header-height'),
     titleHeight: LiteGraph.NODE_TITLE_HEIGHT
   })
+  const bundle = {
+    x: edge.x + (direction === 'input' ? 1 : -1) * COMPACT_BUNDLE_INSET,
+    y: edge.y
+  }
   return new Map(
     Array.from({ length: slotCount }, (_, index) => [
       index,
-      rendered.get(index) ?? edge
+      rendered.get(index) ?? bundle
     ])
   )
 }

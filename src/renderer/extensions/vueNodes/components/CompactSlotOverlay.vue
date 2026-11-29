@@ -17,9 +17,7 @@
         cn(
           'absolute top-0 z-40 flex h-(--node-header-height) cursor-pointer items-center',
           'pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
-          direction === 'input'
-            ? 'left-0 -translate-x-1/2'
-            : 'right-0 translate-x-1/2'
+          direction === 'input' ? 'left-0' : 'right-0'
         )
       "
       @pointerdown.stop
