@@ -9,11 +9,7 @@
       :key="column.direction"
       :class="column.direction === 'output' && 'ml-auto'"
     >
-      <div
-        :class="
-          cn('flex flex-col', column.direction === 'output' && 'items-end')
-        "
-      >
+      <div class="flex flex-col">
         <div
           v-for="row in column.rows"
           :key="row.index"
@@ -27,7 +23,10 @@
           <component
             :is="column.direction === 'input' ? InputSlot : OutputSlot"
             :class="
-              cn('min-w-0', column.direction === 'output' && 'justify-end')
+              cn(
+                'min-w-0 flex-1',
+                column.direction === 'output' && 'justify-end'
+              )
             "
             :slot-data="row.slot"
             :index="row.index"

@@ -6,9 +6,13 @@
       type="button"
       :data-testid="`compact-slot-bar-${direction}`"
       :aria-label="
-        $t(pinned ? 'slotCompaction.hideSlots' : 'slotCompaction.showSlots')
+        $t(
+          pinned === direction
+            ? 'slotCompaction.hideSlots'
+            : 'slotCompaction.showSlots'
+        )
       "
-      :aria-expanded="inspecting"
+      :aria-expanded="inspectedDirection === direction"
       :class="
         cn(
           'absolute top-0 z-40 flex h-(--node-header-height) cursor-pointer items-center',
@@ -19,9 +23,9 @@
         )
       "
       @pointerdown.stop
-      @pointerenter="trackMouse($event, true)"
-      @pointerleave="trackMouse($event, false)"
-      @click.stop="pinned ? close() : (pinned = true)"
+      @pointerenter="trackMouse($event, direction)"
+      @pointerleave="trackMouse($event, undefined)"
+      @click.stop="togglePin(direction)"
     >
       <SlotConnectionDot multi />
     </button>
@@ -39,16 +43,16 @@
     :style="surfaceStyle"
   />
   <CompactSlotInspectSheet
-    v-else-if="inspecting"
+    v-else-if="inspectedColumns.length"
     ref="sheet"
     :node-data
-    :columns
+    :columns="inspectedColumns"
     :read-only="canvasStore.isReadOnly"
     :style="surfaceStyle"
     @disconnect="disconnect"
     @close="close"
-    @pointerenter="trackMouse($event, true)"
-    @pointerleave="trackMouse($event, false)"
+    @pointerenter="trackMouse($event, inspectedDirection)"
+    @pointerleave="trackMouse($event, undefined)"
   />
 </template>
 
@@ -113,30 +117,36 @@ const sheet = useTemplateRef<ComponentPublicInstance>('sheet')
 const sheetElement = computed(() => unrefElement(sheet))
 const coarsePointer = useMediaQuery('(pointer: coarse)')
 
-const pinned = ref(false)
+const pinned = ref<SlotDirection>()
 const dismissed = ref(false)
-const mouseOver = ref(false)
+const mouseOver = ref<SlotDirection>()
 const hovered = refDebounced(mouseOver, HOVER_DELAY_MS)
 const { state: linkDrag } = useSlotLinkDragUIState()
-const draggingFromNode = computed(
-  () =>
-    linkDrag.active && String(linkDrag.source?.nodeId) === String(nodeData.id)
+const draggedDirection = computed(() =>
+  linkDrag.active && String(linkDrag.source?.nodeId) === String(nodeData.id)
+    ? linkDrag.source?.type
+    : undefined
 )
-const inspecting = computed(
+const inspectedDirection = computed(
   () =>
-    draggingFromNode.value ||
-    pinned.value ||
-    (hovered.value && !dismissed.value)
+    draggedDirection.value ??
+    pinned.value ??
+    (dismissed.value ? undefined : hovered.value)
 )
 
-function trackMouse(event: PointerEvent, entering: boolean) {
+function trackMouse(event: PointerEvent, direction: SlotDirection | undefined) {
   if (event.pointerType !== 'mouse') return
-  mouseOver.value = entering
-  if (entering) dismissed.value = false
+  mouseOver.value = direction
+  if (direction) dismissed.value = false
+}
+
+function togglePin(direction: SlotDirection) {
+  if (pinned.value === direction) close()
+  else pinned.value = direction
 }
 
 function close() {
-  pinned.value = false
+  pinned.value = undefined
   dismissed.value = true
 }
 
@@ -163,6 +173,12 @@ const columns = computed((): CompactSlotColumn[] => {
   ]
 })
 
+const inspectedColumns = computed(() =>
+  columns.value.filter(
+    ({ direction }) => direction === inspectedDirection.value
+  )
+)
+
 const bundleDirections = computed((): SlotDirection[] => [
   ...(nonWidgetedInputs(nodeData.inputs).length ? (['input'] as const) : []),
   ...(nodeData.outputs.length ? (['output'] as const) : [])
@@ -170,7 +186,7 @@ const bundleDirections = computed((): SlotDirection[] => [
 
 const surfaceStyle = computed(() => ({
   '--node': themeStore.toNodeColor(nodeData.bgcolor),
-  top: 0
+  top: 'var(--node-header-height)'
 }))
 
 const { palette, aimedIndex } = useCompactSlotDropPalette(
@@ -187,22 +203,27 @@ const slotInset = computed(() =>
   themePx(themeStore.activeTheme.cssTokens, 'node-slot-inset')
 )
 
-const surfaceTop = COMPACT_SURFACE_INSET - LiteGraph.NODE_TITLE_HEIGHT
+const surfaceTop = computed(
+  () =>
+    themePx(themeStore.activeTheme.cssTokens, 'node-header-height') -
+    LiteGraph.NODE_TITLE_HEIGHT +
+    COMPACT_SURFACE_INSET
+)
 
 const anchors = computed(() => {
   const open = palette.value
   if (open)
     return compactSurfaceAnchors({
       columns: [{ direction: open.direction, rows: open.rows }],
-      top: surfaceTop,
+      top: surfaceTop.value,
       rowHeight: open.rowHeight,
       inset: COMPACT_SURFACE_INSET + PALETTE_ROW_PADDING_X + slotInset.value,
       width: size.width
     })
-  if (!inspecting.value) return undefined
+  if (!inspectedColumns.value.length) return undefined
   return compactSurfaceAnchors({
-    columns: columns.value,
-    top: surfaceTop,
+    columns: inspectedColumns.value,
+    top: surfaceTop.value,
     rowHeight: coarsePointer.value
       ? SHEET_ROW_HEIGHT.coarse
       : SHEET_ROW_HEIGHT.fine,
