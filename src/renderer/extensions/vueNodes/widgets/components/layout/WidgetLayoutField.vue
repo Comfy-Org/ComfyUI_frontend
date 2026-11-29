@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import {
-  useWidgetBorderStyle,
-  widgetLabel,
-  widgetName
-} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -33,11 +27,13 @@ const {
 
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 const hideLayoutField = useHideLayoutField()
-const hitAreaLabel = computed(() =>
-  hideLayoutField
-    ? displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
-    : undefined
-)
+
+function activateControl() {
+  if (!inputId) return
+  const control = document.getElementById(inputId)
+  control?.focus()
+  control?.click()
+}
 </script>
 
 <template>
@@ -56,12 +52,18 @@ const hitAreaLabel = computed(() =>
     @pointerup.stop
   >
     <label
-      v-if="inputId"
+      v-if="inputId && !hideLayoutField"
       :for="inputId"
-      :aria-hidden="hitAreaLabel === undefined || undefined"
-      :aria-label="hitAreaLabel"
+      aria-hidden="true"
       data-testid="widget-row-hit-area"
       class="absolute inset-0 -z-10 cursor-[inherit]"
+    />
+    <div
+      v-else-if="inputId"
+      aria-hidden="true"
+      data-testid="widget-row-hit-area"
+      class="absolute inset-0 -z-10 cursor-[inherit]"
+      @click="activateControl"
     />
     <slot name="leading" />
     <WidgetLayoutFieldLabel
