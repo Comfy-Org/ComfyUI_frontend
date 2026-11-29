@@ -35,7 +35,7 @@ describe('TabSettings', () => {
     expect(screen.getByRole('switch', { name: 'Pinned' })).toBeInTheDocument()
   })
 
-  it('shows the new state after a control changes the node', async () => {
+  it('shows the new state and keeps focus on the control after it changes the node', async () => {
     const user = userEvent.setup()
     const node = markRaw(new LGraphNode('A'))
     new LGraph().add(node)
@@ -48,6 +48,7 @@ describe('TabSettings', () => {
       screen.getByRole('button', { name: 'Bypass', pressed: true })
     ).toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Pinned' })).toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Pinned' })).toHaveFocus()
   })
 
   it('offers color and pin but no node state for groups alone', () => {

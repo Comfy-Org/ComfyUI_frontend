@@ -1,17 +1,17 @@
 <template>
-  <div :key="revision" class="space-y-4 text-sm text-muted-foreground">
+  <div class="space-y-4 text-sm text-muted-foreground">
     <SetNodeState
-      v-if="modeNodes.length > 0"
-      :nodes="modeNodes"
+      v-if="currentModeNodes.length > 0"
+      :nodes="currentModeNodes"
       @changed="handleChanged"
     />
-    <SetNodeColor :nodes @changed="handleChanged" />
-    <SetPinned :nodes @changed="handleChanged" />
+    <SetNodeColor :nodes="currentNodes" @changed="handleChanged" />
+    <SetPinned :nodes="currentNodes" @changed="handleChanged" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -32,6 +32,15 @@ const { nodes, modeNodes = [] } = defineProps<{
 
 const canvasStore = useCanvasStore()
 const revision = ref(0)
+
+const currentNodes = computed(() => {
+  void revision.value
+  return [...nodes]
+})
+const currentModeNodes = computed(() => {
+  void revision.value
+  return [...modeNodes]
+})
 
 function handleChanged() {
   revision.value++
