@@ -7,6 +7,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useHideLayoutField } from '@/types/widgetTypes'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 
 const { widgetId, displayLabel, inputId } = defineProps<{
   widgetId: WidgetId
@@ -22,10 +23,14 @@ const label = computed(
 
 <template>
   <label
-    v-if="!hideLayoutField"
     :for="inputId"
     :title="label"
-    class="max-w-fit min-w-0 flex-1 cursor-[inherit] content-center-safe truncate text-node-foreground select-none"
+    :class="
+      cn(
+        'max-w-fit min-w-0 flex-1 cursor-[inherit] content-center-safe truncate text-node-foreground select-none',
+        hideLayoutField && 'sr-only'
+      )
+    "
     data-part="widget-label"
     data-testid="widget-layout-field-label"
   >

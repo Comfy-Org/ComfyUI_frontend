@@ -37,13 +37,24 @@ function renderField(
 
 describe('WidgetLayoutField', () => {
   it.for([
-    { target: 'row', disabled: false, expected: '1' },
-    { target: 'row', disabled: true, expected: '0' },
-    { target: 'primary', disabled: false, expected: '1' },
-    { target: 'secondary', disabled: false, expected: '0' }
+    { target: 'row', disabled: false, hideLayoutField: false, expected: '1' },
+    { target: 'row', disabled: true, hideLayoutField: false, expected: '0' },
+    { target: 'row', disabled: false, hideLayoutField: true, expected: '1' },
+    {
+      target: 'primary',
+      disabled: false,
+      hideLayoutField: false,
+      expected: '1'
+    },
+    {
+      target: 'secondary',
+      disabled: false,
+      hideLayoutField: false,
+      expected: '0'
+    }
   ] as const)(
-    'activates $target with disabled=$disabled',
-    async ({ target, disabled, expected }) => {
+    'activates $target with disabled=$disabled and hideLayoutField=$hideLayoutField',
+    async ({ target, disabled, hideLayoutField, expected }) => {
       const user = userEvent.setup()
       const Harness = defineComponent({
         components: { WidgetLayoutField },
@@ -60,14 +71,16 @@ describe('WidgetLayoutField', () => {
           </WidgetLayoutField>
         `
       })
-      render(Harness)
+      render(Harness, {
+        global: { provide: { [HideLayoutFieldKey as symbol]: hideLayoutField } }
+      })
       const targets = {
-        row: screen.getByTestId('widget-row-hit-area'),
-        primary: screen.getByRole('button', { name: 'field' }),
-        secondary: screen.getByRole('button', { name: 'Secondary' })
+        row: () => screen.getByTestId('widget-row-hit-area'),
+        primary: () => screen.getByRole('button', { name: 'field' }),
+        secondary: () => screen.getByRole('button', { name: 'Secondary' })
       }
 
-      await user.click(targets[target])
+      await user.click(targets[target]())
 
       expect(screen.getByTestId('count')).toHaveTextContent(expected)
     }
@@ -102,12 +115,7 @@ describe('WidgetLayoutField', () => {
       ).toBeInTheDocument()
     })
 
-    it('hides the label area when HideLayoutFieldKey is true', () => {
-      renderField({ name: 'seed' }, { hideLayoutField: true })
-      expect(screen.queryByTestId('widget-layout-field-label')).toBeNull()
-    })
-
-    it('preserves the control name when the label is hidden', () => {
+    it('names the control with a visually hidden label when HideLayoutFieldKey is true', () => {
       renderField(
         { name: 'ckpt_name' },
         {
@@ -115,8 +123,11 @@ describe('WidgetLayoutField', () => {
           slotContent: '<button id="field-input">model.safetensors</button>'
         }
       )
+      expect(screen.getByTestId('widget-layout-field-label')).toHaveClass(
+        'sr-only'
+      )
       expect(
-        screen.getByRole('button', { name: 'model.safetensors' })
+        screen.getByRole('button', { name: 'ckpt_name' })
       ).toBeInTheDocument()
     })
   })
