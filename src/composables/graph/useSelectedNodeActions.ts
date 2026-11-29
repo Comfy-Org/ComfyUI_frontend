@@ -42,6 +42,7 @@ export function useSelectedNodeActions() {
     selectedNodes.forEach((node) => {
       if (compact) node.flags.compactSlots = true
       else delete node.flags.compactSlots
+      node.graph?.incrementVersion()
     })
 
     useApp().canvas.setDirty(true, true)

@@ -1,4 +1,6 @@
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConnectorAdapter'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
@@ -10,7 +12,7 @@ import type { SlotLinkDragContext } from '@/renderer/extensions/vueNodes/composa
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { parseSlotId } from '@comfyorg/graph-model/slotId'
-import type { SlotId } from '@comfyorg/graph-model/slotId'
+import type { SlotDirection, SlotId } from '@comfyorg/graph-model/slotId'
 
 interface DropResolutionContext {
   adapter: LinkConnectorAdapter | null
@@ -32,6 +34,17 @@ function getCandidateSlotLayout(
   )
 
   return layout ? { key: identifier.key, layout } : null
+}
+
+/** The slot a link of `type` lands on when it is dropped on `node`'s body. */
+export function preferredSlotIndex(
+  node: LGraphNode,
+  direction: SlotDirection,
+  type: INodeSlot['type']
+): number | undefined {
+  return direction === 'input'
+    ? node.findInputByType(type)?.index
+    : node.findOutputByType(type)?.index
 }
 
 export const resolveSlotTargetCandidate = (
@@ -105,13 +118,7 @@ export const resolveNodeSurfaceSlotCandidate = (
   if (connectingTo !== 'input' && connectingTo !== 'output') return null
 
   const isInput = connectingTo === 'input'
-  const slotType = firstLink.fromSlot.type
-
-  const result = isInput
-    ? node.findInputByType(slotType)
-    : node.findOutputByType(slotType)
-
-  const index = result?.index
+  const index = preferredSlotIndex(node, connectingTo, firstLink.fromSlot.type)
   if (index == null) {
     session.preferredSlotForNode.set(nodeId, null)
     return null

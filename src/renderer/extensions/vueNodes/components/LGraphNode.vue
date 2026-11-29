@@ -285,6 +285,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
@@ -422,9 +423,8 @@ const isSlotCompacted = computed(
   () =>
     !!nodeData.flags?.compactSlots &&
     settingStore.get('Comfy.Node.SlotCompaction') &&
-    displayHeader.value &&
     !isCollapsed.value &&
-    !isRerouteNode.value
+    supportsSlotCompaction(nodeData.type, nodeData.titleMode)
 )
 const compactHeader = computed(
   () =>

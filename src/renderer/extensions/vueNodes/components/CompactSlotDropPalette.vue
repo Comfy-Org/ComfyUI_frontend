@@ -1,26 +1,20 @@
 <template>
-  <div
-    data-testid="compact-slot-drop-palette"
-    :data-entry-side="entrySide"
-    :class="COMPACT_SLOT_SURFACE_CLASS"
-  >
+  <CompactSlotSurface data-testid="compact-slot-drop-palette">
     <div
       v-for="row in rows"
       :key="row.index"
       :class="
         cn(
-          'lg-slot relative flex items-center gap-2 rounded-md px-1',
-          'after:absolute after:inset-y-0 after:w-(--palette-overshoot)',
-          entrySide === 'left' ? 'after:left-full' : 'after:right-full',
-          side === 'output' && 'flex-row-reverse',
+          'lg-slot flex items-center gap-2 rounded-md px-1',
+          direction === 'output' && 'flex-row-reverse',
           row.index === aimedIndex && 'bg-primary/20 ring-1 ring-primary'
         )
       "
       :style="{ height: `${rowHeight}px` }"
     >
       <component
-        :is="side === 'input' ? InputSlot : OutputSlot"
-        :class="cn('min-w-0 flex-1', side === 'output' && 'justify-end')"
+        :is="direction === 'input' ? InputSlot : OutputSlot"
+        :class="cn('min-w-0 flex-1', direction === 'output' && 'justify-end')"
         :slot-data="row.slot"
         :index="row.index"
         :node-id="nodeId"
@@ -32,28 +26,25 @@
         {{ rowHint(row) }}
       </span>
     </div>
-  </div>
+  </CompactSlotSurface>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-import { COMPACT_SLOT_SURFACE_CLASS } from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
-import type {
-  CompactSlotRow,
-  SlotSide
-} from '@/renderer/extensions/vueNodes/interactions/compactSlots/dropPaletteState'
+import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import CompactSlotSurface from './CompactSlotSurface.vue'
 import InputSlot from './InputSlot.vue'
 import OutputSlot from './OutputSlot.vue'
 
 const { defaultIndex } = defineProps<{
-  side: SlotSide
+  direction: SlotDirection
   rows: CompactSlotRow[]
   defaultIndex: number | undefined
-  entrySide: 'left' | 'right'
   aimedIndex: number | undefined
   rowHeight: number
   nodeId: NodeId

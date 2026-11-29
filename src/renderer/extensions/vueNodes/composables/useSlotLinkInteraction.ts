@@ -41,10 +41,13 @@ import { toPoint } from '@/renderer/core/layout/utils/geometry'
 import { createSlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
+import {
+  disconnectSlot,
+  slotHasLinks
+} from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
 import { useApp } from '@/scripts/appInstance'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -736,13 +739,7 @@ export function useSlotLinkInteraction({
       existingInputLink !== undefined || inputFloatingCount > 0
 
     const hasExistingOutputLink =
-      isOutputSlot &&
-      (useLinkStore().isOutputSlotConnected(
-        graphScopeOf(graph),
-        localNodeId,
-        index
-      ) ||
-        slotFloatingLinks(graph, 'output', localNodeId, index).length > 0)
+      isOutputSlot && slotHasLinks(graph, 'output', localNodeId, index)
 
     const shouldBreakExistingInputLink =
       isInputSlot &&
@@ -759,11 +756,11 @@ export function useSlotLinkInteraction({
       !event.shiftKey
 
     if (shouldBreakExistingInputLink && resolvedNode) {
-      resolvedNode.disconnectInput(index, true)
+      disconnectSlot(resolvedNode, 'input', index)
     }
 
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
-      resolvedNode.disconnectOutput(index)
+      disconnectSlot(resolvedNode, 'output', index)
       canvas.setDirty(true, true)
       event.preventDefault()
       event.stopPropagation()
@@ -834,7 +831,8 @@ export function useSlotLinkInteraction({
           : undefined,
         movingExistingOutput: shouldMoveExistingOutput
       },
-      event.pointerId
+      event.pointerId,
+      event.pointerType
     )
 
     pointerSession.begin(event.pointerId)

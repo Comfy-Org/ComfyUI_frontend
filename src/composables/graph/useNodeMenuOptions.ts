@@ -6,6 +6,7 @@ import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 
 import type { MenuOption } from './menuOption'
 import { useNodeCustomization } from './useNodeCustomization'
@@ -30,14 +31,15 @@ export function useNodeMenuOptions() {
   const settingStore = useSettingStore()
 
   const getSlotCompactionOptions = (bump: () => void): MenuOption[] => {
+    const nodes = getSelectedNodesShallow()
     if (
       !settingStore.get('Comfy.Node.SlotCompaction') ||
-      !settingStore.get('Comfy.VueNodes.Enabled')
+      !settingStore.get('Comfy.VueNodes.Enabled') ||
+      !nodes.length ||
+      !nodes.every((node) => supportsSlotCompaction(node.type, node.title_mode))
     )
       return []
-    const compacted = getSelectedNodesShallow().every(
-      (node) => node.flags.compactSlots
-    )
+    const compacted = nodes.every((node) => node.flags.compactSlots)
     return [
       {
         id: 'compactSlots',
