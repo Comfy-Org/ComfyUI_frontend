@@ -26,13 +26,13 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { getWidgetDefaultValue } from '@/utils/widgetUtil'
-import type { WidgetValue } from '@/utils/widgetUtil'
+import { getWidgetIdForNode } from '@/utils/litegraphUtil'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 import PropertiesAccordionItem from '@comfyorg/design-system/accordion/PropertiesAccordionItem'
 import { HideLayoutFieldKey, WidgetHeightKey } from '@/types/widgetTypes'
 
 import { GetNodeParentGroupKey } from '@/renderer/extensions/propertiesPanel/parentGroup'
-import { useSetWidgetValue } from '@/composables/graph/widgetValue'
 import WidgetItem from './WidgetItem.vue'
 import { getStableWidgetRenderKey } from '@/core/graph/subgraph/widgetRenderKey'
 
@@ -117,7 +117,6 @@ provide(WidgetHeightKey, 'h-7')
 
 const canvasStore = useCanvasStore()
 const executionErrorStore = useExecutionErrorStore()
-const setWidgetValue = useSetWidgetValue()
 const propertiesPanelStore = usePropertiesPanelStore()
 const errorsTabRequestStore = useErrorsTabRequestStore()
 const nodeDefStore = useNodeDefStore()
@@ -209,27 +208,9 @@ function handleResetAllWidgets() {
   for (const { widget, node: widgetNode } of widgetsProp) {
     const spec = nodeDefStore.getInputSpecForWidget(widgetNode, widget.name)
     const defaultValue = getWidgetDefaultValue(spec)
-    if (defaultValue !== undefined) {
-      setWidgetValue(widgetNode, widget, defaultValue)
-    }
+    const id = getWidgetIdForNode(widgetNode, widget)
+    if (defaultValue !== undefined && id) setWidgetValue(id, defaultValue)
   }
-}
-
-function handleWidgetValueUpdate(
-  widgetNode: LGraphNode,
-  widget: IBaseWidget,
-  newValue: WidgetValue
-) {
-  if (newValue === undefined) return
-  setWidgetValue(widgetNode, widget, newValue)
-}
-
-function handleWidgetReset(
-  widgetNode: LGraphNode,
-  widget: IBaseWidget,
-  newValue: WidgetValue
-) {
-  setWidgetValue(widgetNode, widget, newValue)
 }
 
 defineExpose({
@@ -318,8 +299,6 @@ defineExpose({
           :hidden-favorite-indicator
           :show-node-name
           :host
-          @update:widget-value="handleWidgetValueUpdate(node, widget, $event)"
-          @reset-to-default="handleWidgetReset(node, widget, $event)"
         />
       </div>
     </PropertiesAccordionItem>

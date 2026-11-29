@@ -15,6 +15,7 @@ import {
 } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 import { renameWidget } from '@/utils/widgetUtil'
@@ -40,11 +41,6 @@ const {
   showNodeName?: boolean
   parents?: SubgraphNode[]
   isShownOnParents?: boolean
-}>()
-
-const emit = defineEmits<{
-  'update:widgetValue': [value: WidgetValue]
-  resetToDefault: [value: WidgetValue]
 }>()
 
 const { t } = useI18n()
@@ -77,7 +73,8 @@ const favoriteNode = computed(() =>
 const widgetValue = computed({
   get: () => widget.value,
   set: (newValue: WidgetValue) => {
-    emit('update:widgetValue', newValue)
+    if (newValue !== undefined && itemWidgetId.value)
+      setWidgetValue(itemWidgetId.value, newValue)
   }
 })
 
@@ -150,7 +147,7 @@ const displayLabel = customRef((track, trigger) => {
           :node
           :parents
           :is-shown-on-parents
-          @reset-to-default="emit('resetToDefault', $event)"
+          @reset-to-default="widgetValue = $event"
         />
       </div>
     </div>

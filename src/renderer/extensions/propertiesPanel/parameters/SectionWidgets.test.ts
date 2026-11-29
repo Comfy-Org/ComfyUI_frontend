@@ -41,13 +41,7 @@ vi.mock(import('@/scripts/app'))
 
 const WidgetItemStub = defineComponent({
   inheritAttrs: false,
-  emits: ['update:widget-value', 'reset-to-default'],
-  template: `
-    <button
-      data-testid="widget-edit"
-      @click="$emit('update:widget-value', 'real_model.safetensors')"
-    />
-  `
+  template: '<div />'
 })
 
 const PropertiesAccordionItemStub = defineComponent({
@@ -144,6 +138,11 @@ describe('SectionWidgets', () => {
     } = createHostWithPromotedModel()
     const executionErrorStore = useExecutionErrorStore()
     const clearSpy = vi.spyOn(executionErrorStore, 'clearWidgetRelatedErrors')
+    vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
+      name: promotedWidget.name,
+      type: 'COMBO',
+      default: 'real_model.safetensors'
+    })
     const user = userEvent.setup()
 
     render(SectionWidgets, {
@@ -159,7 +158,7 @@ describe('SectionWidgets', () => {
       }
     })
 
-    await user.click(screen.getByTestId('widget-edit'))
+    await user.click(screen.getByRole('button', { name: 'Reset all' }))
 
     expect(clearSpy).toHaveBeenNthCalledWith(
       1,
@@ -306,6 +305,7 @@ describe('SectionWidgets', () => {
 
   it('tracks and resets all widgets when the Reset all button is clicked', async () => {
     const { node, widget } = createSimpleNodeWithWidget()
+    app.rootGraph.add(node)
     vi.mocked(useNodeDefStore().getInputSpecForWidget).mockReturnValue({
       name: widget.name,
       type: 'COMBO',
