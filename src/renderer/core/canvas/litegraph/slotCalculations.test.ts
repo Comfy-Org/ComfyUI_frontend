@@ -368,8 +368,8 @@ describe('Vue slot geometry', () => {
       renderingSize: [80, 28]
     })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
-    expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
+    expect(getSlotPosition(node, 0, true)).toEqual([312, 384])
+    expect(getSlotPosition(node, 0, false)).toEqual([368, 384])
   })
 
   it('places collapsed and unanchored slots by the active theme geometry', () => {
@@ -386,7 +386,7 @@ describe('Vue slot geometry', () => {
       size: [240, 160]
     })
 
-    expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
+    expect(getSlotPosition(collapsed, 0, true)).toEqual([312, 385])
     expect(getSlotPosition(unanchored, 0, true)).toEqual([310, 414])
   })
 
@@ -418,8 +418,8 @@ describe('Vue slot geometry', () => {
       output: [[0, { x: 180, y: 73 }]]
     })
 
-    expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
-    expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
+    expect(getSlotPosition(node, 0, true)).toEqual([312, 384])
+    expect(getSlotPosition(node, 0, false)).toEqual([368, 384])
   })
 
   it('accounts for headerless and reroute node structure', () => {

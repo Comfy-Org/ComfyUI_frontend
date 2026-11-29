@@ -8,7 +8,7 @@
     tabindex="0"
     :data-node-id="nodeData.id"
     :data-collapsed="isCollapsed || undefined"
-    :data-compact-slots="isSlotCompacted || undefined"
+    :data-title-slots="isCollapsed || isSlotCompacted || undefined"
     :data-emphasized="isEmphasized || undefined"
     :data-ghost="nodeData.flags?.ghost || undefined"
     :data-node-type="nodeData.type"
@@ -119,15 +119,11 @@
           class="relative flex flex-col items-center justify-center"
         >
           <template v-if="isCollapsed">
-            <SlotConnectionDot
-              v-if="hasInputs"
-              multi
-              class="absolute left-0 -translate-x-1/2"
-            />
+            <SlotConnectionDot v-if="hasInputs" multi class="absolute left-0" />
             <SlotConnectionDot
               v-if="nodeData.outputs.length"
               multi
-              class="absolute right-0 translate-x-1/2"
+              class="absolute right-0"
             />
             <NodeSlots :node-data unified />
           </template>
@@ -292,10 +288,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
-import {
-  COMPACT_BUNDLE_INSET,
-  supportsSlotCompaction
-} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
@@ -1050,14 +1043,10 @@ function titleEdgeAnchors(
     headerHeight: themePx(themeTokens.value, 'node-header-height'),
     titleHeight: LiteGraph.NODE_TITLE_HEIGHT
   })
-  const bundle = {
-    x: edge.x + (direction === 'input' ? 1 : -1) * COMPACT_BUNDLE_INSET,
-    y: edge.y
-  }
   return new Map(
     Array.from({ length: slotCount }, (_, index) => [
       index,
-      rendered.get(index) ?? bundle
+      rendered.get(index) ?? edge
     ])
   )
 }

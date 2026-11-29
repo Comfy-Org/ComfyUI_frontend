@@ -23,9 +23,6 @@ export interface CompactSlotColumn {
   rows: CompactSlotRow[]
 }
 
-/** Distance from the node edge to the centre of a title-bar slot bundle. */
-export const COMPACT_BUNDLE_INSET = 12
-
 /** Border plus padding between a compact surface's edge and its rows. */
 export const COMPACT_SURFACE_INSET = 5
 
