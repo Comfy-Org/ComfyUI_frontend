@@ -148,6 +148,7 @@ export type Settings = {
   'Comfy.Canvas.MouseWheelScroll': string
   'Comfy.VueNodes.Enabled': boolean
   'Comfy.VueNodes.ViewportKeepAlive': boolean
+  'Comfy.VueNodes.HideSafeModelExtensions': boolean
   'Comfy.AppBuilder.VueNodeSwitchDismissed': boolean
   'Comfy.PartnerNodesEducation.Dismissed': boolean
   'Comfy.ModelLibrary.UseAssetBrowser': boolean

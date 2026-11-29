@@ -464,6 +464,10 @@
     "name": "Detach offscreen nodes in large graphs",
     "tooltip": "On large graphs, nodes outside the viewport are detached from the page and reattached when they return, keeping their state. Turn off to keep every node attached, at the cost of large-graph performance."
   },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Hide .safetensors and .sft extensions",
+    "tooltip": "Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames."
+  },
   "Comfy_WidgetControlMode": {
     "name": "Widget control mode",
     "tooltip": "Controls when widget values are updated (randomize/increment/decrement), either before the prompt is queued or after.",
