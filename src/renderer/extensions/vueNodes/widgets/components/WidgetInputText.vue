@@ -134,6 +134,7 @@ const pathLabel = computed(
   () => displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
 )
 const maxlength = computed(() =>
+  'maxlength' in filteredProps.value &&
   typeof filteredProps.value.maxlength === 'number'
     ? filteredProps.value.maxlength
     : undefined
