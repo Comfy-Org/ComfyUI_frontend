@@ -408,7 +408,8 @@ function handleTitleCancel() {
         <TabInfo v-else-if="activeTab === 'info'" :nodes="selectedNodes" />
         <TabSettings
           v-else-if="activeTab === 'settings'"
-          :nodes="flattedItems"
+          :nodes="selectedNodes"
+          :groups="selectedGroups"
         />
       </template>
     </div>

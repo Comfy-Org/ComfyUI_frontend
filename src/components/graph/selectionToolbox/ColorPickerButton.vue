@@ -64,10 +64,10 @@ import type {
   Positionable
 } from '@/lib/litegraph/src/litegraph'
 import {
-  LGraphCanvas,
-  LiteGraph,
-  isColorable
-} from '@/lib/litegraph/src/litegraph'
+  NO_COLOR_OPTION_NAME,
+  applyColorOption,
+  getNodeColorOptions
+} from '@/composables/graph/useNodeCustomization'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
@@ -86,41 +86,25 @@ type ColorOption = {
   value: string
 }
 
-const NO_COLOR_OPTION: ColorOption = {
-  name: 'noColor',
-  localizedName: t('color.noColor'),
-  value: LiteGraph.NODE_DEFAULT_BGCOLOR
-}
-const colorOptions: ColorOption[] = [
-  NO_COLOR_OPTION,
-  ...Object.entries(LGraphCanvas.node_colors).map(([name, color]) => ({
+const colorOptions: ColorOption[] = getNodeColorOptions().map(
+  ({ name, bgcolor }) => ({
     name,
     localizedName: t(`color.${name}`),
-    value: color.bgcolor
-  }))
-]
+    value: bgcolor
+  })
+)
+const noColorOption = colorOptions[0]
 
 const selectedColorOption = ref<ColorOption | null>(null)
 const applyColorName = (value: unknown) => {
-  if (typeof value === 'string') {
-    applyColor(colorOptions.find((option) => option.name === value) ?? null)
-  } else {
-    applyColor(null)
-  }
-}
-const applyColor = (colorOption: ColorOption | null) => {
-  const colorName = colorOption?.name ?? NO_COLOR_OPTION.name
-  const canvasColorOption =
-    colorName === NO_COLOR_OPTION.name
-      ? null
-      : LGraphCanvas.node_colors[colorName]
-
-  for (const item of canvasStore.selectedItems) {
-    if (isColorable(item)) {
-      item.setColorOption(canvasColorOption)
-    }
-  }
-
+  const colorOption =
+    typeof value === 'string'
+      ? (colorOptions.find((option) => option.name === value) ?? null)
+      : null
+  const canvasColorOption = applyColorOption(
+    canvasStore.selectedItems,
+    colorOption?.name ?? NO_COLOR_OPTION_NAME
+  )
   canvasStore.canvas?.setDirty(true, true)
   selectedColorOption.value = colorOption
   currentColorOption.value = canvasColorOption
@@ -140,7 +124,7 @@ const localizedCurrentColorName = computed(() => {
   const colorOption = colorOptions.find(
     (option) => option.value === currentColorOption.value?.bgcolor
   )
-  return colorOption?.localizedName ?? NO_COLOR_OPTION.localizedName
+  return colorOption?.localizedName ?? noColorOption.localizedName
 })
 const updateColorSelectionFromNode = (
   newSelectedItems: Raw<Positionable[]>
