@@ -35,7 +35,7 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
 const hideLayoutField = useHideLayoutField()
 const hitAreaLabel = computed(() =>
   hideLayoutField
-    ? (displayLabel ?? (widgetLabel(widgetId) || widgetName(widgetId)))
+    ? displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
     : undefined
 )
 </script>

@@ -115,19 +115,23 @@ describe('WidgetLayoutField', () => {
       ).toBeInTheDocument()
     })
 
-    it('names the control without rendering label text when HideLayoutFieldKey is true', () => {
-      renderField(
-        { name: 'ckpt_name' },
-        {
-          hideLayoutField: true,
-          slotContent: '<button id="field-input">model.safetensors</button>'
-        }
-      )
-      expect(screen.queryByText('ckpt_name')).toBeNull()
-      expect(
-        screen.getByRole('button', { name: 'ckpt_name' })
-      ).toBeInTheDocument()
-    })
+    it.for([{ displayLabel: undefined }, { displayLabel: '' }])(
+      'names the control without rendering label text when HideLayoutFieldKey is true (displayLabel: $displayLabel)',
+      ({ displayLabel }) => {
+        renderField(
+          { name: 'ckpt_name' },
+          {
+            hideLayoutField: true,
+            displayLabel,
+            slotContent: '<button id="field-input">model.safetensors</button>'
+          }
+        )
+        expect(screen.queryByText('ckpt_name')).toBeNull()
+        expect(
+          screen.getByRole('button', { name: 'ckpt_name' })
+        ).toBeInTheDocument()
+      }
+    )
   })
 
   describe('Slot content', () => {
