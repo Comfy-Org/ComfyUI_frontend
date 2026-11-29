@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useWidgetHeight } from '@/types/widgetTypes'
+import { computed } from 'vue'
+
+import {
+  useWidgetBorderStyle,
+  widgetLabel,
+  widgetName
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -26,6 +32,12 @@ const {
 }>()
 
 const borderStyle = useWidgetBorderStyle(() => widgetId)
+const hideLayoutField = useHideLayoutField()
+const hitAreaLabel = computed(() =>
+  hideLayoutField
+    ? (displayLabel ?? (widgetLabel(widgetId) || widgetName(widgetId)))
+    : undefined
+)
 </script>
 
 <template>
@@ -46,7 +58,8 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
     <label
       v-if="inputId"
       :for="inputId"
-      aria-hidden="true"
+      :aria-hidden="hitAreaLabel === undefined || undefined"
+      :aria-label="hitAreaLabel"
       data-testid="widget-row-hit-area"
       class="absolute inset-0 -z-10 cursor-[inherit]"
     />

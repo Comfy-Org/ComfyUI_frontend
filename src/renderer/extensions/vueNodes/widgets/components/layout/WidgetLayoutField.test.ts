@@ -115,7 +115,7 @@ describe('WidgetLayoutField', () => {
       ).toBeInTheDocument()
     })
 
-    it('names the control with a visually hidden label when HideLayoutFieldKey is true', () => {
+    it('names the control without rendering label text when HideLayoutFieldKey is true', () => {
       renderField(
         { name: 'ckpt_name' },
         {
@@ -123,9 +123,7 @@ describe('WidgetLayoutField', () => {
           slotContent: '<button id="field-input">model.safetensors</button>'
         }
       )
-      expect(screen.getByTestId('widget-layout-field-label')).toHaveClass(
-        'sr-only'
-      )
+      expect(screen.queryByText('ckpt_name')).toBeNull()
       expect(
         screen.getByRole('button', { name: 'ckpt_name' })
       ).toBeInTheDocument()
