@@ -2,6 +2,8 @@ import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-typ
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
+import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -254,7 +256,8 @@ function createMockCanvas(): Partial<LGraphCanvas> {
     draw: vi.fn(),
     selectItems: vi.fn(),
     setDirty: vi.fn(),
-    setGraph: vi.fn()
+    setGraph: vi.fn(),
+    finalizeGhostPlacement: vi.fn()
   }
 }
 
@@ -487,6 +490,145 @@ describe('ComfyApp', () => {
   })
 
   describe('loadGraphData', () => {
+    it.for([
+      {
+        name: 'keeps invalid combo values',
+        resetInvalidValues: false,
+        loadInput: (workflow: ComfyWorkflowJSON) => workflow,
+        scheduler: 'invalid'
+      },
+      {
+        name: 'resets invalid combo values',
+        resetInvalidValues: true,
+        loadInput: () => undefined,
+        scheduler: 'normal'
+      }
+    ])(
+      'matches individual node loading: $name',
+      async ({ resetInvalidValues, loadInput, scheduler }) => {
+        const alwaysSnapToGrid = LiteGraph.alwaysSnapToGrid
+        LiteGraph.alwaysSnapToGrid = true
+        onTestFinished(() => {
+          LiteGraph.alwaysSnapToGrid = alwaysSnapToGrid
+        })
+        class KSampler extends LGraphNode {
+          constructor(title = 'KSampler') {
+            super(title)
+            this.serialize_widgets = true
+            this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
+              values: ['euler', 'heun']
+            })
+            this.addWidget(
+              'combo',
+              'control_after_generate',
+              'fixed',
+              () => {},
+              {
+                values: ['fixed', 'randomize']
+              }
+            )
+            this.addWidget('combo', 'scheduler', 'normal', () => {}, {
+              values: ['normal', 'karras']
+            })
+          }
+        }
+        LiteGraph.registerNodeType('KSampler', KSampler)
+        const fixture = {
+          ...createWorkflowGraphData(),
+          last_node_id: 3,
+          nodes: [
+            {
+              id: 1,
+              type: 'KSampler',
+              pos: [13, 27],
+              size: [200, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {},
+              widgets_values: ['sample_heun', true, 'invalid']
+            },
+            {
+              id: 2,
+              type: 'KSampler',
+              pos: [313, 27],
+              size: [200, 100],
+              flags: {},
+              order: 1,
+              mode: 0,
+              properties: { configuredByWorkflow: true },
+              widgets_values: ['sample_euler', false, null]
+            },
+            {
+              id: 3,
+              type: 'MissingParityNode',
+              title: 'Unavailable node',
+              pos: [413, 57],
+              size: [237, 119],
+              flags: {},
+              order: 2,
+              mode: 0,
+              properties: { preserved: 'value' },
+              widgets_values: ['unknown']
+            }
+          ]
+        } satisfies ComfyWorkflowJSON
+        useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
+        mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
+        app.canvasElRef.value = document.createElement('canvas')
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+        const peerConfigurations: unknown[] = []
+        mockExtensionService.invokeExtensions.mockImplementation(
+          (method: string, node?: LGraphNode) => {
+            if (method === 'loadedGraphNode' && node?.id === toNodeId(1)) {
+              peerConfigurations.push(
+                app.rootGraph.getNodeById(toNodeId(2))?.properties
+                  .configuredByWorkflow
+              )
+            }
+            return []
+          }
+        )
+        await app.loadGraphData(loadInput(fixture), false, true, null)
+        expect(peerConfigurations).toEqual([true])
+        mockExtensionService.invokeExtensions.mockReturnValue([])
+        const graph = new LGraph()
+        const individuallyLoaded = withGraphConfiguring(() =>
+          fixture.nodes.map((info) =>
+            loadSerialisedNode(graph, structuredClone(info), {
+              resetInvalidValues
+            })
+          )
+        )
+
+        expect(individuallyLoaded.map((node) => node.serialize())).toEqual(
+          app.rootGraph.nodes.map((node) => node.serialize())
+        )
+        expect(
+          individuallyLoaded.map((node) => node.serialize().widgets_values)
+        ).toEqual([
+          ['heun', 'randomize', scheduler],
+          ['euler', 'fixed', 'normal'],
+          ['unknown']
+        ])
+        expect(individuallyLoaded[2].has_errors).toBe(true)
+      }
+    )
+
+    it('keeps configuring state through nested callbacks and clears it after failure', () => {
+      const failure = new Error('extension failed')
+      expect(() =>
+        withGraphConfiguring(() => {
+          expect(app.configuringGraph).toBe(true)
+          withGraphConfiguring(() => expect(app.configuringGraph).toBe(true))
+          expect(app.configuringGraph).toBe(true)
+          throw failure
+        })
+      ).toThrow(failure)
+      expect(app.configuringGraph).toBe(false)
+    })
+
     function prepareResourceReload() {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -2485,6 +2627,20 @@ describe('ComfyApp', () => {
       }
 
       expect(mockWorkflowService.showPendingWarnings).not.toHaveBeenCalled()
+    })
+
+    it('tells the warnings how a loaded workflow was opened', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+      await app.loadGraphData(createWorkflowGraphData(), false, false, null, {
+        opening: 'reopened'
+      })
+
+      expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ opening: 'reopened' })
+      )
     })
 
     it('keeps a configured load when the next queued configure fails without clearing it', async () => {
@@ -7552,6 +7708,38 @@ describe('ComfyApp', () => {
       } finally {
         releaseOpenWorkflow()
       }
+    })
+
+    it('tells the warnings a dropped workflow was brought in', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      await useRealWorkflowService()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } }
+      })
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('workflow.json', 'application/json')
+      ])
+      vi.mocked(useWorkflowStore().openWorkflow).mockImplementation(
+        async (workflow: ComfyWorkflow) => {
+          useWorkflowStore().activeWorkflow = markLoaded(workflow)
+          return markLoaded(workflow)
+        }
+      )
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => {
+        expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+          undefined,
+          { opening: 'brought_in' }
+        )
+      })
     })
 
     it('claims but ignores a drop while the canvas is select-only', async () => {
