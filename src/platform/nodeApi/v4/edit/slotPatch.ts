@@ -10,7 +10,7 @@ import type {
   SlotPatch,
   SlotSide
 } from '@/platform/nodeApi/v4/types'
-import { checkedChoice, checkedPoint, checkedString } from './checkedArguments'
+import { checkedChoice, checkedString } from './checkedArguments'
 import type { LiveSlot } from './liveSlot'
 import { SLOT_DIRECTIONS, SLOT_SHAPES } from './slotVocabulary'
 
@@ -24,7 +24,6 @@ const PATCH_FIELDS = {
   color: true,
   colorWhenUnconnected: true,
   shape: true,
-  position: true,
   direction: true,
   widget: true
 } satisfies Record<keyof InputSlotPatch, true>
@@ -204,14 +203,6 @@ function fieldChecks(
       )(value)
       return ({ slot }) => {
         slot.shape = shape
-      }
-    },
-    position(value) {
-      const position = clearable((given) =>
-        checkedPoint(member, 'position', given)
-      )(value)
-      return ({ slot }) => {
-        slot.pos = position
       }
     },
     direction(value) {

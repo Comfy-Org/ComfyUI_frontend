@@ -291,8 +291,6 @@ export interface SlotPatch {
   readonly colorWhenUnconnected?: string | null
   /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
   readonly shape?: SlotShape | null
-  /** The slot's center relative to the node's body; not for a widget's socket. */
-  readonly position?: Point | null
   /** The direction links leave the slot in, in either renderer; only the canvas renderer moves the label for it. */
   readonly direction?: SlotDirection | null
 }
@@ -315,7 +313,6 @@ export interface SlotSnapshot {
   readonly type: string
   readonly label: string | undefined
   readonly localizedName: string | undefined
-  readonly position: Point | undefined
   readonly direction: SlotDirection | undefined
   readonly shape: SlotShape
   readonly isConnected: boolean

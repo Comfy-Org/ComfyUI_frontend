@@ -274,7 +274,13 @@ flowchart TD
     `byName`, and is refused where a pack asked for one slot (`remove`,
     `connectTo`).
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
-    type, colors, shape, position and direction, and an input's `widget`.
+    type, colors, shape and direction, and an input's `widget`. A slot's
+    position is deferred from 4.0, in the patch and in `snapshot()`: two
+    converted packs set it through a typed patch (comfyui-mxtoolkit,
+    comfyui-radar-weight-node) and rgthree through a patch it builds; the
+    host places a widget's socket by its widget and does not save that
+    position, and Vue nodes lay slots out themselves. The converter drops
+    the field from those patches and lists each site for a person.
     - The canvas renderer draws the colors and the shape; under Vue nodes the
       dot keeps its type's color and is round
       ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
@@ -293,12 +299,8 @@ flowchart TD
       socket of, is refused; `widget: null` (or `undefined`, when the patch
       names it) makes the input a plain socket again and drops the position
       the host's layout wrote on it from the widget's row, which the canvas
-      would otherwise draw and the workflow save as the input's own; a
-      position in the same patch is then applied, and an input that had no
-      widget keeps its position. A `position` for an
-      input that is, or the same patch makes, a widget's socket is refused:
-      the host places such an input by its widget and does not save its
-      position.
+      would otherwise draw and the workflow save as the input's own; an
+      input that had no widget keeps the position the host gave it.
     - A type that is empty or an `Object.prototype` member, alone or in a
       list, is refused for every slot edit, as `defs.define` refuses it: the
       host's slot-type registry would add the slot and then fail. A list is
@@ -306,7 +308,7 @@ flowchart TD
       goes through `setOutputDataType`, which retypes its links; an input's
       link is kept.
     - `null` or `undefined` clears a field that has a default (label,
-      localized name, colors, shape, position, direction). Decisions 24 and
+      localized name, colors, shape, direction). Decisions 24 and
       26 say what a load gives back and refuse a subgraph node's slots.
 17. `addInput` and `addOutput` append through `node.addInput` and
     `node.addOutput` with the same name rule. `removeSlot` removes one through

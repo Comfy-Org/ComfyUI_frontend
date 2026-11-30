@@ -20,7 +20,7 @@ import { checkedChoice, checkedString } from './checkedArguments'
 import type { EditRunner } from './editRunner'
 import type { SlotHandles } from './liveSlot'
 import { liveNodeOf } from './nodeEdits'
-import { assertNotSubgraphNode, assertPositionShown } from './refusedEdits'
+import { assertNotSubgraphNode } from './refusedEdits'
 import { isShared } from './sharedDocument'
 import { isAwaitingSavedState } from '@/lib/litegraph/src/awaitingSavedState'
 import {
@@ -90,7 +90,6 @@ export function createSlotEdits(
       const live = locator.locate()
       if (!live) return false
       assertNotSubgraphNode(member, live.node)
-      assertPositionShown(member, live, checked.fields, checked.widget)
       assertFitsNode(member, live.node, live.side, {
         name: checked.name,
         widget: checked.widget,

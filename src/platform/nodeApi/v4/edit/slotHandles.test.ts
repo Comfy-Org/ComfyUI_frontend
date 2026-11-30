@@ -218,13 +218,12 @@ describe('slot handles', () => {
         type: 'MASK',
         label: 'Alpha',
         localizedName: 'Maske',
-        position: { x: 3, y: 4 },
         direction: 'left',
         shape: 'optional',
         isConnected: false
       })
       expect(Object.isFrozen(snapshot)).toBe(true)
-      expect(Object.isFrozen(snapshot?.position)).toBe(true)
+      expect(snapshot).not.toHaveProperty('position')
     })
 
     it.for([RenderShape.BOX, RenderShape.ARROW])(
@@ -288,7 +287,6 @@ describe('slot handles', () => {
 
     it('snapshot the host’s defaults as defaults', () => {
       expect(sourceHandle.outputs.at(0)?.snapshot()).toMatchObject({
-        position: undefined,
         direction: undefined,
         shape: 'default',
         isConnected: false

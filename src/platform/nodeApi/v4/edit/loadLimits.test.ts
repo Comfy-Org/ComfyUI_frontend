@@ -150,33 +150,10 @@ describe('edits and what a load keeps of them', () => {
       expect(names(reloaded().inputs)).toEqual(['model', 'latent', 'steps'])
     })
 
-    it("refuses a position for a widget's input, or one the same patch makes a widget's socket", () => {
-      const steps = handle.inputs.byName('steps')
-      assert(steps)
-      sampler.addWidget('number', 'extra', 1, () => {})
-      const added = handle.inputs.add('free', 'INT')
-
-      expect(() => steps.modify({ position: { x: 3, y: 4 } })).toThrow(
-        /^modify needs a slot that is not a widget's socket/
-      )
-      expectRefusal(
-        () => added?.modify({ widget: 'extra', position: { x: 3, y: 4 } }),
-        'modify'
-      )
-      expect(steps.modify({ widget: null, position: { x: 3, y: 4 } })).toBe(
-        true
-      )
-      expect(sampler.inputs[2].pos).toEqual([3, 4])
-      expect(handle.outputs.at(0)?.modify({ position: { x: 1, y: 1 } })).toBe(
-        true
-      )
-    })
-
-    it('keeps a label, a color and a position on a declared slot across a load', () => {
+    it('keeps a label and a color on a declared slot across a load', () => {
       handle.inputs.at(0)?.modify({
         label: 'Checkpoint',
-        color: '#123',
-        position: { x: 1, y: 2 }
+        color: '#123'
       })
 
       const [model] = reloaded().inputs
@@ -184,8 +161,7 @@ describe('edits and what a load keeps of them', () => {
       expect(model).toMatchObject({
         name: 'model',
         label: 'Checkpoint',
-        color_on: '#123',
-        pos: [1, 2]
+        color_on: '#123'
       })
     })
 
