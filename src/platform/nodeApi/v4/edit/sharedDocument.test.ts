@@ -151,7 +151,7 @@ describe('edits on a graph bound to a shared document', () => {
     expect(steps).toEqual(['before', 'after'])
   })
 
-  it("refuses reordering a subgraph node's inputs", () => {
+  it("refuses reordering a subgraph node's inputs, shared or not", () => {
     onTestFinished(enableSubgraphNodeCreation(root))
     const inner = new LGraphNode('Inner')
     inner.addInput('a', 'INT')
@@ -167,7 +167,7 @@ describe('edits on a graph bound to a shared document', () => {
     const handle = comfy.graph.node(String(node.id))
     boundRootGraphId = root.id
 
-    expect(handle?.inputs.reorder(['b', 'a'])).toBe(false)
+    expectRefusal(() => handle?.inputs.reorder(['b', 'a']), 'reorder')
     expect(node.subgraph.inputs.map(({ name }) => name)).toEqual(['a', 'b'])
     expect(steps).toEqual([])
   })

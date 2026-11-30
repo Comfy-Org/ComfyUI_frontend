@@ -7,8 +7,6 @@ import {
   outputLinks,
   replaceNodeInputs
 } from '@/lib/litegraph/src/node/slotLinks'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useLinkStore } from '@/stores/linkStore'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
@@ -163,13 +161,10 @@ export function createSlotEdits(
         slotSide === 'input' ? live.node.inputs : live.node.outputs
       const moved = permutation(member, order, current)
       const { graph, node: host } = live
-      if (host.isSubgraphNode() && slotSide === 'input')
-        assertPlacedOnce(member, host)
-      else assertNotSubgraphNode(member, host)
+      assertNotSubgraphNode(member, host)
       if (moved.every((was, now) => was === now)) return true
       if (isShared(graph) || isAwaitingSavedState(host)) return false
       return runner.apply(graph, () => {
-        if (host.isSubgraphNode()) return reorderSubgraphNodeInputs(host, moved)
         if (slotSide === 'input') return reorderInputs(host, moved)
         const reordered = reorderOutputs(graph, host, moved)
         if (reordered) moveFloatingOutputLinks(graph, host, moved)
@@ -231,38 +226,6 @@ function moveFloatingOutputLinks(
       link.origin_slot = from.indexOf(link.origin_slot)
     }
   }
-}
-
-function assertPlacedOnce(member: string, node: SubgraphNode): void {
-  const { rootGraph } = node
-  const graphs = [rootGraph, ...rootGraph.subgraphs.values()]
-  const placedElsewhere = graphs.some((candidate) =>
-    candidate.nodes.some(
-      (other: LGraphNode) => other !== node && other.type === node.type
-    )
-  )
-  if (placedElsewhere) {
-    throw invalidArgument(
-      member,
-      'a subgraph node whose subgraph is placed once',
-      node.type
-    )
-  }
-}
-
-function reorderSubgraphNodeInputs(
-  node: SubgraphNode,
-  from: readonly number[]
-): boolean {
-  const before = [...node.inputs]
-  const { subgraph } = node
-  if (!reorderSubgraphInputs(subgraph, from)) return false
-  if (node.inputs.every((input, index) => input === before[from[index]]))
-    return true
-  const back: number[] = []
-  from.forEach((previous, index) => (back[previous] = index))
-  reorderSubgraphInputs(subgraph, back)
-  return false
 }
 
 function reorderInputs(node: LGraphNode, from: readonly number[]): boolean {

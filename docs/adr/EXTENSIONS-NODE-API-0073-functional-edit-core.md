@@ -443,15 +443,12 @@ leaves the graph feeding execution the wrong data.
 26. A subgraph node's slots are its subgraph's inputs and outputs, which
     execution maps by position; an edit to the node's own list would feed a
     source to another input. So every slot edit on a subgraph node is
-    refused, except an input reorder, which goes through the host's
-    `reorderSubgraphInputs` and reorders the subgraph's inputs and the
-    node's together. That reorder requires exactly one node in the document
-    that places the subgraph, because the host leaves any other placement
-    in the old order with its links feeding other inputs; a subgraph placed
-    once inside a subgraph that is itself placed several times is one node.
-    Floating input links keep their index, as in decision 18 (#23466, PR
-    #24205). A pack edits
-    the subgraph's inputs and outputs in the subgraph.
+    refused, an input reorder included. The 4.0 proposal reordered the
+    inputs of a subgraph placed exactly once through the host's
+    `reorderSubgraphInputs`; that form is withdrawn: no converted pack and
+    no stored V1 pack reorders a subgraph node's inputs, and the host leaves
+    any other placement in the old order with its links feeding other
+    inputs. A pack edits the subgraph's inputs and outputs in the subgraph.
 
 ### Local edits and shared delivery
 
@@ -532,30 +529,30 @@ unusable argument leaves: always the document unchanged, with a `TypeError`.
 "Gone" is what a call does with a handle whose entity is deleted or whose
 document is no longer open.
 
-| Edit                                     | Host owner it goes through                                                                                                                                              | Step                                                                   | Gone                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------- |
-| `updateNode` `title`                     | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                                                                                         | One step                                                               | `false`, nothing changed               |
-| `updateNode` `mode`                      | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                                                                                          | One step                                                               | `false`                                |
-| `updateNode` `collapsed`                 | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                                                                                   | One step                                                               | `false`                                |
-| `updateNode` `color`, `bgColor`, `shape` | `LGraphNode` setters: node state store                                                                                                                                  | One step                                                               | `false`                                |
-| `updateNode` `properties`                | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name                                                             | One step                                                               | `false`                                |
-| `updateNode` `serializeWidgets`          | `LGraphNode.serialize_widgets`; `false` refused on a node whose class sets `widgetsHoldUserContent` (decision 25)                                                       | One step; a load gives the type's own value                            | `false`                                |
-| `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                                                                                  | One step                                                               | `false`                                |
-| `updateNode` `size`, `sizeConstraints`   | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                                                                                  | One step                                                               | `false`                                |
-| `updateNode` `resizable`                 | `LGraphNode.resizable` (node state store); the host's unpin sets it to `true`                                                                                           | No step: not saved                                                     | `false`                                |
-| `updateNode` with several fields         | All of the above in one transaction                                                                                                                                     | One step for the patch                                                 | `false`                                |
-| `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                                                                                   | One step                                                               | `false`                                |
-| `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent                                                                   | One step                                                               | `undefined`, nothing added             |
-| `updateSlot`                             | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)                                                               | One step                                                               | `false`                                |
-| `addInput`, `addOutput`                  | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                                                                                          | One step                                                               | `undefined`, nothing added             |
-| `removeSlot`                             | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                                                                                    | One step                                                               | `false`                                |
-| `reorderSlots`                           | Inputs: `replaceNodeInputs`, or `reorderSubgraphInputs` on a subgraph node placed once; outputs: `updateEndpoints`, then the list; refused on a subgraph node's outputs | One step; `false` if the link store refuses, slots and links unchanged | `false`                                |
-| `connect`                                | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent                                                                 | One step; `undefined` if the host refuses                              | `undefined`                            |
-| `disconnect`                             | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent                                                                    | One step; `false` and no step for a slot with no link                  | `false`                                |
-| `moveLinks`                              | The link store's `updateEndpoints`, all links validated before any moves                                                                                                | One step; `undefined` if the store refuses, links unchanged            | `undefined`                            |
-| `batch`                                  | The change tracker's transaction around the pack's function                                                                                                             | One step for all edits inside                                          | Each edit inside answers for itself    |
-| `updateGroup` `bounds`                   | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28)                                                             | One step                                                               | `false`                                |
-| `addBadge` (registration)                | `LGraphNode.badges`                                                                                                                                                     | No step: not saved                                                     | No badge, a disposer that does nothing |
+| Edit                                     | Host owner it goes through                                                                                        | Step                                                                   | Gone                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------- |
+| `updateNode` `title`                     | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                                   | One step                                                               | `false`, nothing changed               |
+| `updateNode` `mode`                      | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                                    | One step                                                               | `false`                                |
+| `updateNode` `collapsed`                 | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                             | One step                                                               | `false`                                |
+| `updateNode` `color`, `bgColor`, `shape` | `LGraphNode` setters: node state store                                                                            | One step                                                               | `false`                                |
+| `updateNode` `properties`                | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name       | One step                                                               | `false`                                |
+| `updateNode` `serializeWidgets`          | `LGraphNode.serialize_widgets`; `false` refused on a node whose class sets `widgetsHoldUserContent` (decision 25) | One step; a load gives the type's own value                            | `false`                                |
+| `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                            | One step                                                               | `false`                                |
+| `updateNode` `size`, `sizeConstraints`   | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                            | One step                                                               | `false`                                |
+| `updateNode` `resizable`                 | `LGraphNode.resizable` (node state store); the host's unpin sets it to `true`                                     | No step: not saved                                                     | `false`                                |
+| `updateNode` with several fields         | All of the above in one transaction                                                                               | One step for the patch                                                 | `false`                                |
+| `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                             | One step                                                               | `false`                                |
+| `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent             | One step                                                               | `undefined`, nothing added             |
+| `updateSlot`                             | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)         | One step                                                               | `false`                                |
+| `addInput`, `addOutput`                  | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                                    | One step                                                               | `undefined`, nothing added             |
+| `removeSlot`                             | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                              | One step                                                               | `false`                                |
+| `reorderSlots`                           | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node                | One step; `false` if the link store refuses, slots and links unchanged | `false`                                |
+| `connect`                                | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent           | One step; `undefined` if the host refuses                              | `undefined`                            |
+| `disconnect`                             | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent              | One step; `false` and no step for a slot with no link                  | `false`                                |
+| `moveLinks`                              | The link store's `updateEndpoints`, all links validated before any moves                                          | One step; `undefined` if the store refuses, links unchanged            | `undefined`                            |
+| `batch`                                  | The change tracker's transaction around the pack's function                                                       | One step for all edits inside                                          | Each edit inside answers for itself    |
+| `updateGroup` `bounds`                   | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28)       | One step                                                               | `false`                                |
+| `addBadge` (registration)                | `LGraphNode.badges`                                                                                               | No step: not saved                                                     | No badge, a disposer that does nothing |
 
 In a document bound to a shared document, `updateSlot`, `addInput`,
 `addOutput`, `removeSlot`, `reorderSlots` and `moveLinks` answer as in the
@@ -606,11 +603,6 @@ ADR-EXTENSIONS-NODE-API-0070.
   slot list be the node's slot list (shorten to the saved length, keep a
   saved slot's name, type, shape and order), and match a backend type's
   declared slots to it by a slot id rather than by name or position.
-- **Reordering one instance of a subgraph** (decision 26). Ticket draft:
-  _Title:_ "Reordering a subgraph's inputs from one instance leaves its other
-  instances in the old order". _Direction:_ reorder every instance's inputs
-  in the same call. Until then `reorderSlots` refuses the reorder while the
-  subgraph is placed more than once.
 - **Slot identity across undo** (decision 14). Ticket draft: _Title:_ "Give
   node slots an id that survives serialization". _Direction:_ a slot id kept
   in the saved workflow, as links keep theirs.

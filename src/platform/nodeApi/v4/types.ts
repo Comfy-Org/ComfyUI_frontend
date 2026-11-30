@@ -387,8 +387,8 @@ export interface SlotCollection<THandle> {
    */
   remove(ref: SlotRef): boolean
   /**
-   * Puts the slots in the order `names` gives, with their links; names each slot once. Refused on a subgraph node's
-   * outputs, and on its inputs while its subgraph is placed more than once; `false` in a shared document. A load restores a type's order.
+   * Puts the slots in the order `names` gives, with their links; names each slot once. Refused on a subgraph node;
+   * `false` in a shared document. A load restores a type's order.
    */
   reorder(names: readonly string[]): boolean
 }

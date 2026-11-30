@@ -4,26 +4,17 @@ import {
   describe,
   expect,
   it,
-  onTestFinished,
-  vi
+  onTestFinished
 } from 'vitest'
 
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-import {
-  LGraph,
-  LGraphNode,
-  LiteGraph,
-  LLink
-} from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useLitegraphService } from '@/services/litegraphService'
-import { useLinkStore } from '@/stores/linkStore'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
@@ -367,94 +358,7 @@ describe('edits and what a load keeps of them', () => {
 
     const fedBySources = { first: 'First source', second: 'Second source' }
 
-    it("keeps each subgraph input fed by its source through the host's own reorder (positive control)", () => {
-      reorderSubgraphInputs(subgraphNode.subgraph, [1, 0])
-
-      expect(sourceFeeding()).toEqual(fedBySources)
-    })
-
-    it('reorders its inputs through the subgraph, keeping each fed by its source', () => {
-      expect(subgraphHandle.inputs.reorder(['second', 'first'])).toBe(true)
-
-      expect(names(subgraphNode.subgraph.inputs)).toEqual(['second', 'first'])
-      expect(names(subgraphNode.inputs)).toEqual(['second', 'first'])
-      expect(sourceFeeding()).toEqual(fedBySources)
-    })
-
-    it('refuses to reorder its inputs while its subgraph is placed again, leaving every instance fed as before', () => {
-      const other = LiteGraph.createNode(subgraphNode.type)
-      assert(other)
-      graph.add(other)
-      const feedingId = inputLink(graph, subgraphNode.id, 0)?.origin_id
-      assert(feedingId !== undefined)
-      const feeding = graph.getNodeById(feedingId)
-      assert(feeding)
-      feeding.connect(0, other, 0)
-
-      expectRefusal(
-        () => subgraphHandle.inputs.reorder(['second', 'first']),
-        'reorder'
-      )
-      expect(names(subgraphNode.subgraph.inputs)).toEqual(['first', 'second'])
-      expect(inputLink(graph, other.id, 0)?.origin_id).toBe(feeding.id)
-      expect(sourceFeeding()).toEqual(fedBySources)
-    })
-
-    it('refuses to reorder its inputs while its subgraph is placed inside another subgraph', () => {
-      const holder = new LGraphNode('Holder')
-      graph.add(holder)
-      const outer = graph.convertToSubgraph(new Set([holder])).node
-      expect(subgraphHandle.inputs.reorder(['first', 'second'])).toBe(true)
-      const nested = LiteGraph.createNode(subgraphNode.type)
-      assert(nested)
-      outer.subgraph.add(nested)
-
-      expectRefusal(
-        () => subgraphHandle.inputs.reorder(['second', 'first']),
-        'reorder'
-      )
-      expect(names(subgraphNode.subgraph.inputs)).toEqual(['first', 'second'])
-    })
-
-    it('leaves its inputs and the version alone when the order is unchanged', () => {
-      const version = graph._version
-
-      expect(subgraphHandle.inputs.reorder(['first', 'second'])).toBe(true)
-
-      expect(names(subgraphNode.subgraph.inputs)).toEqual(['first', 'second'])
-      expect(graph._version).toBe(version)
-    })
-
-    it('says no and changes nothing when the host cannot reorder its inputs', () => {
-      vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
-        ok: false,
-        error: { code: 'occupied-target', message: 'refused' }
-      })
-
-      expect(subgraphHandle.inputs.reorder(['second', 'first'])).toBe(false)
-      expect(names(subgraphNode.subgraph.inputs)).toEqual(['first', 'second'])
-      expect(sourceFeeding()).toEqual(fedBySources)
-    })
-
-    it.fails('moves the floating links of its inputs with their inputs, once the host does (#23466, PR #24205)', () => {
-      const intoSecond = graph.addFloatingLink(
-        new LLink(
-          toLinkId(-1),
-          'INT',
-          UNASSIGNED_NODE_ID,
-          -1,
-          subgraphNode.id,
-          1
-        )
-      )
-      assert(intoSecond)
-
-      expect(subgraphHandle.inputs.reorder(['second', 'first'])).toBe(true)
-
-      expect(intoSecond.target_slot).toBe(0)
-    })
-
-    it('refuses to add, remove, change or reorder outputs of its slots', () => {
+    it('refuses to add, remove, change or reorder its slots, inputs included, however often its subgraph is placed', () => {
       const first = subgraphHandle.inputs.byName('first')
       assert(first)
 
@@ -467,6 +371,11 @@ describe('edits and what a load keeps of them', () => {
         () => subgraphHandle.outputs.reorder([subgraphNode.outputs[0].name]),
         'reorder'
       )
+      expectRefusal(
+        () => subgraphHandle.inputs.reorder(['second', 'first']),
+        'reorder'
+      )
+      expect(names(subgraphNode.subgraph.inputs)).toEqual(['first', 'second'])
       expect(names(subgraphNode.inputs)).toEqual(
         names(subgraphNode.subgraph.inputs)
       )
