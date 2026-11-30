@@ -8,7 +8,7 @@ const zWorkflowJsonSchemaHeader = z.object({
   $id: z.string().regex(new RegExp(`^${ID_PREFIX}:v\\d+$`))
 })
 
-export type WorkflowJsonSchema = z.infer<typeof zWorkflowJsonSchemaHeader> &
+type WorkflowJsonSchema = z.infer<typeof zWorkflowJsonSchemaHeader> &
   Record<string, unknown>
 
 function embeddedSchema(schema: z.ZodType, id: string) {
@@ -47,11 +47,12 @@ export function workflowJsonSchemaVersion(schema: WorkflowJsonSchema): number {
   return Number(schema.$id.slice(`${ID_PREFIX}:v`.length))
 }
 
-/** The export to commit: the committed one when the schema is unchanged, else the next version. */
+/** The export to commit: the committed one when unchanged, else the next version. Throws on a broken export. */
 export function nextWorkflowJsonSchema(committed: unknown): WorkflowJsonSchema {
-  const parsed = zWorkflowJsonSchemaHeader.safeParse(committed)
-  if (!parsed.success) return buildWorkflowJsonSchema(1)
-  const version = workflowJsonSchemaVersion(parsed.data)
+  if (committed === undefined) return buildWorkflowJsonSchema(1)
+  const version = workflowJsonSchemaVersion(
+    zWorkflowJsonSchemaHeader.parse(committed)
+  )
   const rebuilt = buildWorkflowJsonSchema(version)
   return JSON.stringify(rebuilt) === JSON.stringify(committed)
     ? rebuilt

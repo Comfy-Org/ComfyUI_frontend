@@ -12,8 +12,8 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.declarations.json",
-    "export:workflow-schema": "tsx scripts/exportWorkflowJsonSchema.ts",
-    "typecheck": "tsc --noEmit",
+    "export:workflow-schema": "tsx scripts/exportWorkflowJsonSchema.ts && oxfmt --write src/workflowJsonSchema.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json",
     "format": "oxfmt --write",
     "format:check": "oxfmt --check"
   },

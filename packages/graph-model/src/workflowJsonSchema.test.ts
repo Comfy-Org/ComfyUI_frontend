@@ -17,7 +17,6 @@ describe('workflow JSON Schema export', () => {
 
   it.for([
     { committed: undefined, version: 1 },
-    { committed: { title: 'not an export' }, version: 1 },
     { committed: buildWorkflowJsonSchema(3), version: 3 },
     { committed: { ...buildWorkflowJsonSchema(3), $defs: {} }, version: 4 }
   ])(
@@ -28,4 +27,8 @@ describe('workflow JSON Schema export', () => {
       )
     }
   )
+
+  it('refuses an export without a versioned $id', () => {
+    expect(() => nextWorkflowJsonSchema({ title: 'not an export' })).toThrow()
+  })
 })
