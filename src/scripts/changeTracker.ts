@@ -137,12 +137,14 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
 }
 
 function withoutSubgraphIdCounters(
-  definitions: ComfyWorkflowJSON['definitions']
+  definitions:
+    | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
+    | undefined
 ) {
   return (
     definitions && {
       ...definitions,
-      subgraphs: definitions.subgraphs.map((subgraph) =>
+      subgraphs: definitions.subgraphs?.map((subgraph) =>
         _.omit(subgraph, ['state'])
       )
     }
