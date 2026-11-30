@@ -435,17 +435,16 @@ describe('OAuthConsentView', () => {
     'comfy-cloud:user:read',
     'comfy-cloud:workspace-token:mint'
   ]
-  const EVERY_WORKSPACE_NOTICE =
-    "Comfy Desktop will be able to use every workspace you're a member of. You can switch between them in Comfy Desktop."
 
-  it('says a workspace-token mint grant covers every workspace instead of offering a picker', () => {
+  it('shows the usual workspace picker for a workspace-token mint grant, with a readable label for the scope', () => {
     renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES })
 
-    expect(screen.getByText(EVERY_WORKSPACE_NOTICE)).toBeVisible()
+    expect(
+      screen.getByRole('radiogroup', { name: 'Your Workspaces' })
+    ).toBeVisible()
     expect(
       screen.getByText("Use every workspace you're a member of")
     ).toBeVisible()
-    expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 
   it.for([
@@ -463,7 +462,7 @@ describe('OAuthConsentView', () => {
       expected: 'team-workspace'
     }
   ] as const)(
-    'anchors a workspace-token mint grant to $case',
+    'preselects $case for a workspace-token mint grant so Continue works at once',
     async ({ workspaces, expected }) => {
       const user = userEvent.setup()
       renderWithEnglishCatalog({
@@ -479,22 +478,24 @@ describe('OAuthConsentView', () => {
     }
   )
 
-  it('keeps the workspace picker as the grant itself when the grant cannot mint', () => {
-    renderWithEnglishCatalog({ scopes: ['comfy-cloud:user:read'] })
+  it('submits another workspace picked for a workspace-token mint grant', async () => {
+    const user = userEvent.setup()
+    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES })
 
-    expect(
-      screen.getByRole('radiogroup', { name: 'Your Workspaces' })
-    ).toBeVisible()
-    expect(screen.queryByTestId('every-workspace-notice')).toBeNull()
+    await user.click(screen.getByRole('radio', { name: /Team/ }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decision: 'allow',
+        workspaceId: 'team-workspace'
+      })
+    )
   })
 
-  it('explains a mint grant with no eligible workspace instead of promising every workspace', () => {
-    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES, workspaces: [] })
+  it('preselects nothing for a grant that cannot mint, so the user chooses', () => {
+    renderWithEnglishCatalog({ scopes: ['comfy-cloud:user:read'] })
 
-    expect(
-      screen.getByText('No eligible workspaces are available for this request.')
-    ).toBeVisible()
-    expect(screen.queryByText(EVERY_WORKSPACE_NOTICE)).toBeNull()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 

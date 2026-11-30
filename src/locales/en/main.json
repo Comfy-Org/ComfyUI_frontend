@@ -2819,7 +2819,6 @@
       "subtitle": "Sign in to {resource} to continue",
       "resourceFallback": "this app",
       "workspaceLabel": "Your Workspaces",
-      "everyWorkspaceNotice": "{client} will be able to use every workspace you're a member of. You can switch between them in {client}.",
       "detailsHeader": "Details",
       "permissionsHeader": "Permissions",
       "redirectNotice": "You'll be redirected to",

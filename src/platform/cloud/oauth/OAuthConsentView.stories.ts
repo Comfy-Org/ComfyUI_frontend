@@ -44,7 +44,7 @@ export const TwoWorkspaces: Story = {
   args: { initialChallenge: baseChallenge }
 }
 
-export const DesktopEveryWorkspace: Story = {
+export const DesktopSignIn: Story = {
   args: {
     initialChallenge: {
       ...baseChallenge,
