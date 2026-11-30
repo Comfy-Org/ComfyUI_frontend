@@ -34,7 +34,6 @@
     </div>
     <Slider
       :model-value="[slider ? slider.value : modelValue]"
-      class="flex-1"
       :min="slider ? slider.min : min"
       :max="slider ? slider.max : max"
       :step="slider ? slider.step : step"
