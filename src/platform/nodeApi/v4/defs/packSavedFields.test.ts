@@ -27,9 +27,9 @@ const ALPHA: ServedPack = {
   version: '2.1.0'
 }
 const BETA: ServedPack = { segment: 'Beta_Folder', id: 'beta', version: null }
-const GAMMA: ServedPack = {
-  segment: 'Gamma_Pack',
-  id: 'gamma_pack',
+const OUTLINE: ServedPack = {
+  segment: 'Outline',
+  id: 'outline',
   version: null
 }
 
@@ -154,55 +154,6 @@ describe('a pack’s saved fields and identity', () => {
       expect(onlyNode(reloaded(reloaded())).resizable).toBe(false)
     })
 
-    it('finds fields saved without verification under its folder, named as its id, and moves them to the id on save', () => {
-      const [gamma] = served(GAMMA)
-      const received: unknown[] = []
-      onTestFinished(
-        api.comfy.defs.extend(gamma, HOST_TYPE, (builder) => {
-          builder.onConfigured((_, data) => {
-            received.push(data)
-          })
-          builder.onSerialize(() => ({ state: 'now' }))
-        })
-      )
-      const node = added(HOST_TYPE)
-
-      node.configure({
-        ...node.serialize(),
-        extensions: { 'folder:Gamma_Pack': { state: 'saved by folder' } }
-      })
-
-      expect(received).toEqual([
-        expect.objectContaining({ type: HOST_TYPE, state: 'saved by folder' })
-      ])
-      expect(node.serialize().extensions).toEqual({
-        gamma_pack: { state: 'now' }
-      })
-    })
-
-    it('moves a folder entry it read to the id when a save writes nothing new, and the reopened workflow reads it there', () => {
-      const [gamma] = served(GAMMA)
-      const received: unknown[] = []
-      onTestFinished(
-        api.comfy.defs.extend(gamma, HOST_TYPE, (builder) =>
-          builder.onConfigured((_, data) => received.push(data.state))
-        )
-      )
-      const node = added(HOST_TYPE)
-      node.configure({
-        ...node.serialize(),
-        extensions: { 'folder:Gamma_Pack': { state: 'saved by folder' } }
-      })
-
-      const saved = JSON.parse(JSON.stringify(node.serialize()))
-      added(HOST_TYPE).configure(saved)
-
-      expect(saved.extensions).toEqual({
-        gamma_pack: { state: 'saved by folder' }
-      })
-      expect(received).toEqual(['saved by folder', 'saved by folder'])
-    })
-
     it.for([
       {
         name: 'a pack that is not installed, named like this pack’s folder',
@@ -218,9 +169,9 @@ describe('a pack’s saved fields and identity', () => {
         extensions: { 'folder:Beta_Folder': { owner: 'that folder’s pack' } }
       },
       {
-        name: 'the folder in another case',
-        pack: GAMMA,
-        extensions: { 'folder:gamma_PACK': { owner: 'another folder' } }
+        name: 'a pack served from a folder of the same name by a backend that did not verify, though the folder names this pack’s id',
+        pack: OUTLINE,
+        extensions: { 'folder:Outline': { owner: 'an unrelated pack' } }
       }
     ])(
       'neither reads nor moves the entry of $name',
@@ -288,27 +239,6 @@ describe('a pack’s saved fields and identity', () => {
       })
 
       expect(received).toEqual(['its own'])
-    })
-
-    it('prefers the entry under the id to the one under the folder', () => {
-      const [gamma] = served(GAMMA)
-      const received: unknown[] = []
-      onTestFinished(
-        api.comfy.defs.extend(gamma, HOST_TYPE, (builder) =>
-          builder.onConfigured((_, data) => received.push(data))
-        )
-      )
-      const node = added(HOST_TYPE)
-
-      node.configure({
-        ...node.serialize(),
-        extensions: {
-          'folder:Gamma_Pack': { from: 'folder' },
-          gamma_pack: { from: 'id' }
-        }
-      })
-
-      expect(received).toEqual([expect.objectContaining({ from: 'id' })])
     })
 
     it('gives a pack converted from V1 what its V1 version saved on the node, and saves its own under its id', () => {

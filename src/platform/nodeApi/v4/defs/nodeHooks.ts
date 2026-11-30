@@ -17,10 +17,8 @@ import { checkedMenuItem } from './nodeMenu'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import type { CheckedMenuItem } from './nodeMenu'
 
-/** A frozen copy of the saved node's own fields with a pack's saved entry, and no other pack's. */
-export type SavedViewOf = (
-  pack: IssuedPack
-) => Readonly<Record<string, unknown>>
+/** A frozen copy of the saved node's own fields with the saved entry of the pack with id `packId`, and no other pack's. */
+export type SavedViewOf = (packId: string) => Readonly<Record<string, unknown>>
 
 interface PackFields {
   readonly pack: string
@@ -134,7 +132,7 @@ export function createNodeDefBuilder(
       'onConfigured',
       (callback: Parameters<NodeDefBuilder['onConfigured']>[0]) => {
         const configured = checkedHook('onConfigured', callback)
-        return (node, savedFor) => configured(node, savedFor(pack))
+        return (node, savedFor) => configured(node, savedFor(pack.packId.id))
       }
     ),
     onRemoved: hook('onRemoved'),
