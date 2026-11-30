@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
@@ -14,24 +14,49 @@ import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/t
 import '@/scripts/changeTracker'
 import type { NodeError } from '@comfyorg/api-client/types'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
+import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+
 import ErrorOverlay from './ErrorOverlay.vue'
+
+const distribution = vi.hoisted(() => ({
+  DISTRIBUTION: 'localhost' as const,
+  isDesktop: false,
+  isCloud: false,
+  isNightly: false
+}))
+vi.mock(import('@/platform/distribution/types'), () => distribution)
+
+vi.mock(import('@/platform/workspace/composables/useIssuesToastBuildOffer'))
+
+type BuildOffer = ReturnType<typeof useIssuesToastBuildOffer>['offer']['value']
+
+const buildOffer = ref<BuildOffer>(null)
+const openBuildOffer = vi.fn()
+
+const CLOUD_MISSING_NODES_MESSAGE =
+  "Required custom nodes aren't supported on Cloud. Replace them with supported nodes."
 
 const askAgentMock = {
   canAskAgent: ref(true),
   askAgentAboutIssues: vi.fn<AskAgentPort['askAgentAboutIssues']>()
 }
 
-const mockErrorGroups = vi.hoisted(() => ({
-  allErrorGroups: { value: [] as ErrorGroup[] },
-  missingPackGroups: { value: [] as MissingPackGroup[] },
-  missingModelGroups: { value: [] as MissingModelGroup[] },
-  missingMediaGroups: { value: [] as MissingMediaGroup[] },
-  swapNodeGroups: { value: [] as SwapNodeGroup[] }
-}))
+const mockErrorGroups = await vi.hoisted(async () => {
+  const { ref } = await import('vue')
+  return {
+    allErrorGroups: ref<ErrorGroup[]>([]),
+    missingPackGroups: ref<MissingPackGroup[]>([]),
+    missingModelGroups: ref<MissingModelGroup[]>([]),
+    missingMediaGroups: ref<MissingMediaGroup[]>([]),
+    swapNodeGroups: ref<SwapNodeGroup[]>([])
+  }
+})
 
 const mockAllErrorGroups = mockErrorGroups.allErrorGroups
 
@@ -47,6 +72,10 @@ vi.mock(import('@/composables/graph/useNodeErrorFlagSync'), () => ({
 }))
 
 vi.mock(import('@/scripts/app'))
+
+vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
+  spy: true
+})
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
   executionIdToNodeLocatorId: vi.fn((id: string) => id),
@@ -72,7 +101,17 @@ function createTestI18n() {
           multipleIssuesMessage:
             'Resolve these issues before running the workflow.',
           viewDetails: 'View details',
-          askAgent: 'Ask agent'
+          askAgent: 'Ask agent',
+          switchBuild: 'Switch build',
+          switchBuildTo: 'Switch to {build}',
+          createCustomBuild: 'Create Custom Build',
+          missingNodesOnCloud:
+            "Required custom nodes aren't supported on Cloud."
+        },
+        errorCatalog: {
+          missingErrors: {
+            missing_node: { displayMessageCloud: CLOUD_MISSING_NODES_MESSAGE }
+          }
         },
         agent: {
           errorContext: {
@@ -82,6 +121,11 @@ function createTestI18n() {
         linearMode: {
           error: {
             goto: 'Show errors in graph'
+          }
+        },
+        rightSidePanel: {
+          missingModels: {
+            downloadAll: 'Download all'
           }
         }
       }
@@ -119,6 +163,12 @@ describe('ErrorOverlay', () => {
     mockErrorGroups.missingMediaGroups.value = []
     mockErrorGroups.swapNodeGroups.value = []
     askAgentMock.canAskAgent.value = true
+    distribution.isCloud = false
+    buildOffer.value = null
+    vi.mocked(useIssuesToastBuildOffer).mockReturnValue({
+      offer: computed(() => buildOffer.value),
+      open: openBuildOffer
+    })
   })
 
   it.for([
@@ -159,6 +209,116 @@ describe('ErrorOverlay', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('2 issues found')
     expect(screen.getByRole('status')).toContainElement(screen.getByText(label))
+  })
+
+  function missingModelErrorGroup(count: number): ErrorGroup {
+    return {
+      type: 'missing_model',
+      severity: 'missing',
+      groupKey: 'missing_model',
+      displayTitle: 'Missing models',
+      count,
+      priority: 0,
+      blockedLastRun: false
+    }
+  }
+
+  function downloadableMissingModelGroup(names: string[]): MissingModelGroup {
+    return {
+      directory: 'checkpoints',
+      isAssetSupported: false,
+      models: names.map((name) => ({
+        name,
+        referencingNodes: [],
+        representative: {
+          name,
+          nodeType: 'CheckpointLoaderSimple',
+          widgetName: 'ckpt_name',
+          isAssetSupported: false,
+          isMissing: true,
+          directory: 'checkpoints',
+          url: `https://huggingface.co/comfy/test/resolve/main/${name}`
+        }
+      }))
+    }
+  }
+
+  const modelUrl =
+    'https://huggingface.co/comfy/test/resolve/main/a.safetensors'
+
+  function renderMissingModelOnlyOverlay(names: string[] = ['a.safetensors']) {
+    mockAllErrorGroups.value = [missingModelErrorGroup(names.length)]
+    mockErrorGroups.missingModelGroups.value = [
+      downloadableMissingModelGroup(names)
+    ]
+    useExecutionErrorStore().showErrorOverlay()
+    return renderOverlay()
+  }
+
+  it('downloads every missing model from the toast and opens its errors', async () => {
+    vi.mocked(downloadModel).mockImplementation(() => {})
+    const { emitted } = renderMissingModelOnlyOverlay([
+      'a.safetensors',
+      'b.safetensors'
+    ])
+
+    await userEvent.click(
+      screen.getByTestId('error-overlay-download-all-models')
+    )
+
+    expect(downloadModel).toHaveBeenCalledTimes(2)
+    expect(emitted('viewErrors')).toEqual([[['missing_model']]])
+  })
+
+  it('offers no download from the toast when other issues accompany missing models', () => {
+    mockAllErrorGroups.value = [
+      missingModelErrorGroup(1),
+      {
+        type: 'missing_media',
+        severity: 'missing',
+        groupKey: 'missing_media',
+        displayTitle: 'Missing media',
+        count: 1,
+        priority: 0,
+        blockedLastRun: false
+      }
+    ]
+    mockErrorGroups.missingModelGroups.value = [
+      downloadableMissingModelGroup(['a.safetensors'])
+    ]
+    useExecutionErrorStore().showErrorOverlay()
+    renderOverlay()
+
+    expect(screen.getByRole('status')).toBeVisible()
+    expect(
+      screen.queryByTestId('error-overlay-download-all-models')
+    ).not.toBeInTheDocument()
+  })
+
+  it('withdraws the toast download once a missing model is known to be gated', async () => {
+    renderMissingModelOnlyOverlay()
+    expect(
+      screen.getByTestId('error-overlay-download-all-models')
+    ).toBeVisible()
+
+    useMissingModelStore().gatedRepoUrls[modelUrl] =
+      'https://huggingface.co/comfy/test'
+    await nextTick()
+
+    expect(
+      screen.queryByTestId('error-overlay-download-all-models')
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the toast label free of the download size', async () => {
+    renderMissingModelOnlyOverlay()
+
+    useMissingModelStore().fileSizes[modelUrl] = 2 * 1024 * 1024
+    await nextTick()
+
+    expect(
+      screen.getByTestId('error-overlay-download-all-models')
+    ).toHaveTextContent(/^Download all$/)
   })
 
   it('renders a single overlay message without list markup', async () => {
@@ -390,5 +550,96 @@ describe('ErrorOverlay', () => {
     expect(emitted('viewErrors')).toEqual([
       [['execution:missing_connection', 'missing_node']]
     ])
+  })
+
+  describe('Custom Build offer', () => {
+    beforeEach(() => {
+      distribution.isCloud = true
+    })
+
+    async function showMissingNodesToast(props: { appMode?: boolean } = {}) {
+      mockAllErrorGroups.value = [
+        {
+          type: 'missing_node',
+          severity: 'missing',
+          groupKey: 'missing_node',
+          displayTitle: 'Unsupported Node Packs',
+          displayMessage: CLOUD_MISSING_NODES_MESSAGE,
+          count: 1,
+          priority: 1,
+          blockedLastRun: false
+        }
+      ]
+      renderOverlay(props)
+      useExecutionErrorStore().showErrorOverlay()
+      await nextTick()
+    }
+
+    it('offers no Custom Build and keeps the full message without an offer', async () => {
+      await showMissingNodesToast()
+
+      expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent(
+        CLOUD_MISSING_NODES_MESSAGE
+      )
+    })
+
+    it('offers to switch to the build that runs the workflow, last in the footer', async () => {
+      buildOffer.value = { kind: 'switch', buildName: 'Portrait Studio' }
+      await showMissingNodesToast()
+
+      const button = screen.getByTestId('error-overlay-custom-build')
+      expect(button).toHaveTextContent('Switch build')
+      expect(button).toHaveAttribute('title', 'Switch to Portrait Studio')
+      expect(screen.getAllByRole('button').at(-2)).toBe(button)
+      expect(screen.getByRole('status')).not.toHaveTextContent(
+        'Replace them with supported nodes.'
+      )
+    })
+
+    it('offers to create a Custom Build and opens the offer on click', async () => {
+      buildOffer.value = { kind: 'create' }
+      await showMissingNodesToast()
+
+      await userEvent
+        .setup()
+        .click(screen.getByRole('button', { name: 'Create Custom Build' }))
+
+      expect(openBuildOffer).toHaveBeenCalledOnce()
+      expect(
+        screen.getByTestId('error-overlay-custom-build')
+      ).not.toHaveAttribute('title')
+    })
+
+    it('offers no Custom Build on a toast that shows no missing nodes', async () => {
+      buildOffer.value = { kind: 'create' }
+      mockAllErrorGroups.value = [
+        {
+          type: 'missing_model',
+          severity: 'missing',
+          groupKey: 'missing_model',
+          displayTitle: 'Missing models',
+          displayMessage: 'A required model is missing.',
+          count: 1,
+          priority: 1,
+          blockedLastRun: false
+        }
+      ]
+      renderOverlay()
+      useExecutionErrorStore().showErrorOverlay()
+      await nextTick()
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'A required model is missing.'
+      )
+      expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
+    })
+
+    it('offers no Custom Build in app mode', async () => {
+      buildOffer.value = { kind: 'create' }
+      await showMissingNodesToast({ appMode: true })
+
+      expect(screen.queryByTestId('error-overlay-custom-build')).toBeNull()
+    })
   })
 })

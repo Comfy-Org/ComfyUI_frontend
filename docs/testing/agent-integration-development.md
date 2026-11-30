@@ -12,8 +12,8 @@ and deletes the temporary agent database.
 └───────────┬──────────────────┘
             ├──▶ Vite :6207 ─────▶ frontend + workspace package HMR
             │       │
-            │       ├── /api, /ws ─────▶ ComfyUI :8188
-            │       └── /api/agent ────▶ standalone agent :6286
+            │       ├── /api, /ws ─────────────────────▶ ComfyUI :8188
+            │       └── /api/workflows, /api/agent (ws) ▶ standalone agent :6286
             │
             └──▶ Air ── rebuild/restart ──▶ Comfy-Org/cloud/services/agent
 ```

@@ -21,8 +21,8 @@ import { isCloud } from '@/platform/distribution/types'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/telemetry/utils/billingPortalTelemetry'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
 import { api } from '@/scripts/api'
 import { useAuthStore } from '@/stores/authStore'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
@@ -1481,8 +1481,6 @@ export function useSubscriptionCheckout(
     }
   }
 
-  // The SDK rail's subscribe resolves only once the operation settles, which a
-  // checkout parked on the customer does not do until they act on it.
   function releaseSubmitOnceParked(mutationToken: number): () => void {
     if (!subscriptionRail) return () => {}
     const stop = watch(
@@ -1490,6 +1488,8 @@ export function useSubscriptionCheckout(
       (operation) => {
         if (!operation) return
         stop()
+        if (checkoutMutationOwner !== mutationToken) return
+        activeCheckoutOperationId.value = operation.opId
         releaseSubmit(mutationToken)
       }
     )
