@@ -120,7 +120,7 @@ test.describe(
         .toBeCloseTo(initial.text2 + 45, 0)
     })
 
-    test('panel and host node widget heights stay independent and both survive save and reload', async ({
+    test('panel and host node share a widget height that survives save and reload', async ({
       comfyPage,
       comfyMouse
     }) => {
@@ -138,43 +138,41 @@ test.describe(
       await comfyPage.subgraph.exitViaBreadcrumb()
       await expect(hostText()).toBeVisible()
       const hostInitial = await comfyPage.canvasOps.graphHeightOf(hostText())
-      let hostResized = hostInitial
-      let panelResized = panelInitial
+      let growth = 0
 
-      await test.step('Resizing on the host node leaves the panel alone', async () => {
+      await test.step('Resizing on the host node resizes the panel widget', async () => {
         await comfyMouse.dragElementBy(
           hostText().getByTestId('growable-region-handle'),
           { y: 60 }
         )
-        hostResized = hostInitial + 60 / (await comfyPage.canvasOps.getScale())
+        growth = 60 / (await comfyPage.canvasOps.getScale())
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(hostText()))
-          .toBeCloseTo(hostResized, -1)
+          .toBeCloseTo(hostInitial + growth, -1)
 
         await enterHost()
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(panelText))
-          .toBeCloseTo(panelInitial, 0)
+          .toBeCloseTo(panelInitial + growth, -1)
       })
 
-      await test.step('Resizing in the panel leaves the host node alone', async () => {
+      await test.step('Resizing in the panel resizes the host node widget', async () => {
         await comfyMouse.dragElementBy(
           panelText.getByTestId('growable-region-handle'),
           { y: 80 }
         )
-        panelResized =
-          panelInitial + 80 / (await comfyPage.canvasOps.getScale())
+        growth += 80 / (await comfyPage.canvasOps.getScale())
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(panelText))
-          .toBeCloseTo(panelResized, -1)
+          .toBeCloseTo(panelInitial + growth, -1)
 
         await comfyPage.subgraph.exitViaBreadcrumb()
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(hostText()))
-          .toBeCloseTo(hostResized, -1)
+          .toBeCloseTo(hostInitial + growth, -1)
       })
 
-      await test.step('Both heights survive saving and reopening the workflow', async () => {
+      await test.step('The shared height survives saving and reopening the workflow', async () => {
         const workflow = await comfyPage.workflow.getExportedWorkflow()
         await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
         await comfyPage.workflow.loadGraphData(workflow)
@@ -182,11 +180,11 @@ test.describe(
         await fitToViewInstant(comfyPage)
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(hostText()))
-          .toBeCloseTo(hostResized, -1)
+          .toBeCloseTo(hostInitial + growth, -1)
         await enterHost()
         await expect
           .poll(() => comfyPage.canvasOps.graphHeightOf(panelText))
-          .toBeCloseTo(panelResized, -1)
+          .toBeCloseTo(panelInitial + growth, -1)
       })
     })
   }
