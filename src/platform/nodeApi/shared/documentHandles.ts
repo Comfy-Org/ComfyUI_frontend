@@ -73,8 +73,6 @@ export interface DocumentHandles {
   createCache<THandle extends object, TLive>(
     options?: CacheOptions<TLive>
   ): HandleCache<THandle, TLive>
-  /** How many documents began or ended, and restores finished, so far; it only grows. */
-  rebuilds(): number
 }
 
 /** `shownRoot` is the root graph of the document on screen; a handle made in another document is retired as it is made. */
@@ -82,7 +80,6 @@ export function createDocumentHandles(
   shownRoot: () => LGraph | undefined = () => undefined
 ): DocumentHandles {
   let documentNumber = 0
-  let rebuildCount = 0
   let ending: Ending | undefined
   let restoring: Restoring | undefined
   const caches = new Set<Retirable>()
@@ -120,7 +117,6 @@ export function createDocumentHandles(
   }
 
   function retireAllHandles() {
-    rebuildCount++
     documentNumber++
     for (const cache of caches) cache.clear()
   }
@@ -151,7 +147,6 @@ export function createDocumentHandles(
       for (const cache of caches) cache.setAsideAbsent(nodesByGraph)
     },
     afterHistoryRestore() {
-      rebuildCount++
       restoring = undefined
       for (const cache of caches) cache.retireGone()
     },
@@ -287,8 +282,7 @@ export function createDocumentHandles(
             ? locators.get(value)
             : undefined
       }
-    },
-    rebuilds: () => rebuildCount
+    }
   }
 }
 

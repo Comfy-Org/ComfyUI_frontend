@@ -128,8 +128,8 @@ scope.
    `undefined` and is reported once. Identity (`id`, `graphId`, `isDeleted`, `type`) is a property; a
    node's and a widget's live state is read through a method (`getTitle()`,
    `isPinned()`). The fields of slots, graph scopes and documents that V2
-   exposed as properties (`slot.name`, `scope.name`, `graph.version`) stay
-   properties, so about 380 stored reads keep their spelling; a read that
+   exposed as properties (`slot.name`, `scope.name`) stay properties, so
+   about 380 stored reads keep their spelling; a read that
    copies or computes (`snapshot()`, `links()`) is a method. Reading never
    changes the node: `getBounds()` measures where the node is now, as the
    canvas draws it, and for a collapsed node under Vue nodes that has not

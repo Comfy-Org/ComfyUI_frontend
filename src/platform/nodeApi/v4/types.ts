@@ -45,12 +45,6 @@ export interface GraphHandle {
   /** Every subgraph definition in the open document. */
   subgraphs(): readonly GraphScopeHandle[]
   /**
-   * Grows when the open document changed since the last reading, whichever of its graphs is on screen: on every edit a
-   * handle applies, every undo, redo and load, and some of the editor's own changes. It stays the same while none of
-   * these happens, and never goes back to a value it has left.
-   */
-  readonly version: number | undefined
-  /**
    * Adds a node of a registered type to the graph on screen, placed before it joins.
    * `undefined` before there is a graph, or if no such type is registered.
    */

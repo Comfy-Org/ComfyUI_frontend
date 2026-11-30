@@ -213,12 +213,16 @@ flowchart TD
       graph-level calls compares `comfy.graph.id`, or reaches a particular
       graph through `root()` and `subgraphs()`.
     - `GraphScopeHandle` has no `add`, `batch` or `version`: no stored pack
-      adds to an off-screen graph or batches per graph, and the two stored
-      packs that read `version` want the document's count, which
-      `comfy.graph.version` gives. Adding any of them is a patch.
+      adds to an off-screen graph or batches per graph. Adding any of them
+      is a patch.
 13. `comfy.graph.links()` lists the links of the graph on screen as frozen
-    `LinkInfo` records sorted by link id. `comfy.graph.version` counts the
-    changes to the open document:
+    `LinkInfo` records sorted by link id. `comfy.graph.version` is deferred
+    from 4.0: two converted packs read it (comfyui-workflow-snapshot-manager,
+    3 sites, and comfyui-multi-bool-panel, 1), as a cache key that
+    `comfy.onNodeChanged`, `onWorkflowLoaded` and their own edits can
+    replace, and which host changes it counts is the host's to change. The
+    converter lists their sites for a person. The design below is kept for
+    when a pack needs it:
     - Each reading compares the document's change marks with the last
       reading's: the version counters (`LGraph._version`) of its root graph
       and of each subgraph definition, with their ids, and the number of
@@ -729,11 +733,8 @@ ADR-EXTENSIONS-NODE-API-0070.
   saved as it was loaded, with only its mode and position taken from the
   node, so any other edit to it applies on screen, answers `true` and is not
   saved, as an edit the editor makes to such a node.
-- Every edit advances its graph's version, including edits LiteGraph does
-  not count (a title, a color); `comfy.graph.version` reads the counters of
-  the document's graphs, so it sees an edit in any of them, and it does not see changes
-  made outside the API that LiteGraph does not count. Each reading walks the
-  document's subgraph definitions once.
+- Every edit advances its graph's version (`LGraph._version`), including
+  edits LiteGraph does not count (a title, a color).
 - The node handle carries the edit methods through the `membersFor`
   parameter of `createNodeHandles`, which builds each handle with the
   members another module supplies and then freezes it. `NodeHandles` gains
