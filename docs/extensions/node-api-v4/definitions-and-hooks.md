@@ -87,9 +87,12 @@ stop()
   `onCreated`, and `onRemoved` is called for every node they replace, not only
   for a node the user deleted. Opening another document, `workflow.open` and a
   new blank workflow included, replaces no node: each open tab keeps its own
-  graph (#21571), so the nodes of the document shown before stay in its tab,
-  and `onRemoved` is called for them when that tab closes. The handle it gets
-  then is already retired, as every handle in a tab not on screen is, but
+  graph (#21571), so the nodes of the document shown before stay in its tab.
+  `onRemoved` is tied to a node leaving that graph, not to the tab: it is
+  called for them when the tab closes, and also when a workflow sync drops the
+  graph of a clean tab not on screen whose file changed on disk (the tab stays
+  open and loads the file again when shown). The handle it gets then is
+  already retired, as every handle in a tab not on screen is, but
   still gives `id` and `graphId`. Two open tabs can each hold a live node with
   the same id, so keep per-node state by handle, or by `graphId` and `id`, never
   by `id` alone.
