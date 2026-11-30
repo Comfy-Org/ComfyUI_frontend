@@ -66,7 +66,14 @@ function writeInitStub(pack: PinnedPack, directory: string) {
 
 function installPythonModules(python: string, overlay: string) {
   const modules = extraPythonModules(packData.packs)
+  const installedList = join(overlay, 'installed.txt')
+  const wanted = modules.join(' ')
   if (modules.length === 0) return
+  if (
+    existsSync(installedList) &&
+    readFileSync(installedList, 'utf8') === wanted
+  )
+    return
   mkdirSync(overlay, { recursive: true })
   execFileSync(
     python,
@@ -76,12 +83,14 @@ function installPythonModules(python: string, overlay: string) {
       'install',
       '--quiet',
       '--no-deps',
+      '--upgrade',
       '--target',
       overlay,
       ...modules
     ],
     { stdio: 'inherit' }
   )
+  writeFileSync(installedList, wanted)
 }
 
 function setUp(backend: string, python: string) {

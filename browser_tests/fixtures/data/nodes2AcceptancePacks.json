@@ -110,7 +110,7 @@
           "from .images_compare import FourImageViewer",
           "",
           "NODE_CLASS_MAPPINGS = {\"Bjornulf_FourImageViewer\": FourImageViewer}",
-          "NODE_DISPLAY_NAME_MAPPINGS = {\"Bjornulf_FourImageViewer\": \"\ud83d\uddbc\ud83d\udc41 Preview 1-4 images (compare)\"}",
+          "NODE_DISPLAY_NAME_MAPPINGS = {\"Bjornulf_FourImageViewer\": \"🖼👁 Preview 1-4 images (compare)\"}",
           "WEB_DIRECTORY = \"./web\"",
           "__all__ = [\"NODE_CLASS_MAPPINGS\", \"NODE_DISPLAY_NAME_MAPPINGS\", \"WEB_DIRECTORY\"]"
         ]
@@ -344,6 +344,125 @@
         "efficiency.seedcontrol",
         "efficiency.gif_preview"
       ]
+    },
+    {
+      "directory": "ComfyUI_essentials",
+      "repo": "https://github.com/cubiq/ComfyUI_essentials",
+      "commit": "9d9f4bedfc9f0321c19faf71855e228c93bd0dc9",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [
+        "CLIPTextEncodeSDXL+",
+        "ConditioningCombineMultiple+"
+      ],
+      "frontendNodeTypes": [],
+      "extensions": ["essentials.DisplayAny"]
+    },
+    {
+      "directory": "comfyui_controlnet_aux",
+      "repo": "https://github.com/Fannovel16/comfyui_controlnet_aux",
+      "commit": "c2655d2970d810d8a3d71deed204cdf416b66132",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": ["TilePreprocessor", "TTPlanet_TileGF_Preprocessor"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-SeedVR2_VideoUpscaler",
+      "repo": "https://github.com/numz/ComfyUI-SeedVR2_VideoUpscaler",
+      "commit": "f7362118d67db1045f4374428a0f5c814c7d0b7a",
+      "extraPythonModules": ["rotary_embedding_torch", "sageattention"],
+      "initStub": null,
+      "serverNodeTypes": ["SeedVR2VideoUpscaler", "SeedVR2LoadDiTModel"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_LayerStyle",
+      "repo": "https://github.com/chflame163/ComfyUI_LayerStyle",
+      "commit": "653b30c06af3804e30010560d67bf78deadf4786",
+      "extraPythonModules": ["blend_modes"],
+      "initStub": null,
+      "serverNodeTypes": ["LayerFilter: Film", "LayerUtility: ExtendCanvasV2"],
+      "frontendNodeTypes": [],
+      "extensions": ["ColorOverlay"]
+    },
+    {
+      "directory": "ComfyUI-WanVideoWrapper",
+      "repo": "https://github.com/kijai/ComfyUI-WanVideoWrapper",
+      "commit": "a7439db30bed0c5b5fa437d77ae8a7bb220dfd00",
+      "extraPythonModules": ["accelerate", "ftfy", "wcwidth", "sageattention"],
+      "initStub": null,
+      "serverNodeTypes": ["WanVideoDecode", "WanVideoTextEncode"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "was-node-suite-comfyui",
+      "repo": "https://github.com/WASasquatch/was-node-suite-comfyui",
+      "commit": "77fb11d9fb217ee7be62a6cbce86e853a125cbae",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": ["BLIP Analyze Image", "CLIPSeg Batch Masking"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_IPAdapter_plus",
+      "repo": "https://github.com/cubiq/ComfyUI_IPAdapter_plus",
+      "commit": "a0f451a5113cf9becb0847b92884cb10cbdec0ef",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": ["IPAdapter", "IPAdapterAdvanced"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Impact-Subpack",
+      "repo": "https://github.com/ltdrdata/ComfyUI-Impact-Subpack",
+      "commit": "b4bf952cde06df01eb3deff27d6dc6a9fc9d464a",
+      "extraPythonModules": ["ultralytics"],
+      "initStub": null,
+      "serverNodeTypes": ["UltralyticsDetectorProvider"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_UltimateSDUpscale",
+      "repo": "https://github.com/ssitu/ComfyUI_UltimateSDUpscale",
+      "commit": "a5547db9e1d07d3318bb21e9e9c474f4c1e9c8df",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": ["UltimateSDUpscale", "UltimateSDUpscaleNoUpscale"],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Image-Saver",
+      "repo": "https://github.com/alexopus/ComfyUI-Image-Saver",
+      "commit": "8d54809d37aa0eca308b763eebb57cb52c04461f",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [
+        "Checkpoint Loader with Name (Image Saver)",
+        "UNet loader with Name (Image Saver)"
+      ],
+      "frontendNodeTypes": [],
+      "extensions": [
+        "ComfyUI-Image-Saver",
+        "ComfyUI-Image-Saver.LoadImageWithMetadata"
+      ]
+    },
+    {
+      "directory": "ComfyUI-GGUF",
+      "repo": "https://github.com/city96/ComfyUI-GGUF",
+      "commit": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": ["UnetLoaderGGUF", "CLIPLoaderGGUF"],
+      "frontendNodeTypes": [],
+      "extensions": []
     }
   ]
 }

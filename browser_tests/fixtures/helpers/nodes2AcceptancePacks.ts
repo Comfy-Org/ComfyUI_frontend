@@ -11,6 +11,7 @@ import {
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
+import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 
 export interface ClientRect {
   x: number
@@ -317,22 +318,39 @@ export const inputImage = (filename: string) => ({
   type: 'input'
 })
 
-/** Delivers a node output the way the server's `executed` message does. */
+const runningJobs = new WeakMap<ComfyPage, string>()
+
+async function runningJob(comfyPage: ComfyPage) {
+  const existing = runningJobs.get(comfyPage)
+  if (existing) return existing
+  const jobId = await new ExecutionHelper(comfyPage).run({ start: false })
+  await comfyPage.page.evaluate((jobId) => {
+    window.app!.api.dispatchCustomEvent('execution_start', {
+      prompt_id: jobId,
+      timestamp: Date.now()
+    })
+  }, jobId)
+  runningJobs.set(comfyPage, jobId)
+  return jobId
+}
+
+/** Delivers a node output the way the server's `executed` message does, from a job this page queued and is running. */
 export async function dispatchExecuted(
   comfyPage: ComfyPage,
   nodeId: NodeId,
   output: Record<string, unknown>
 ) {
+  const jobId = await runningJob(comfyPage)
   await comfyPage.page.evaluate(
-    ({ nodeId, output }) => {
+    ({ nodeId, output, jobId }) => {
       window.app!.api.dispatchCustomEvent('executed', {
         node: nodeId,
         display_node: nodeId,
-        prompt_id: '',
+        prompt_id: jobId,
         output
       })
     },
-    { nodeId, output }
+    { nodeId, output, jobId }
   )
   await comfyPage.nextFrame()
 }
