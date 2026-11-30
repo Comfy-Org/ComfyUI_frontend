@@ -102,19 +102,28 @@ describe('MaskEditor extension session contract', () => {
   })
 
   it.for([
-    { width: 2, height: 3, data: new Uint8Array(6) },
-    { width: 3, height: 2, data: new Uint8Array(5) }
-  ])('rejects a mismatched mask without changing the document', (invalid) => {
-    const { runtime, mask, document } = setup()
-    expect(
-      runtime.context.commitMask(invalid, { expectedRevision: 1 })
-    ).toEqual({
-      ok: false,
-      reason: 'invalid-mask'
-    })
-    expect(mask().data).toEqual(new Uint8Array(6))
-    expect(document.getRevision()).toBe(1)
-  })
+    {
+      name: 'dimensions',
+      invalid: { width: 2, height: 3, data: new Uint8Array(6) }
+    },
+    {
+      name: 'buffer length',
+      invalid: { width: 3, height: 2, data: new Uint8Array(5) }
+    }
+  ])(
+    'rejects mismatched mask $name without changing the document',
+    ({ invalid }) => {
+      const { runtime, mask, document } = setup()
+      expect(
+        runtime.context.commitMask(invalid, { expectedRevision: 1 })
+      ).toEqual({
+        ok: false,
+        reason: 'invalid-mask'
+      })
+      expect(mask().data).toEqual(new Uint8Array(6))
+      expect(document.getRevision()).toBe(1)
+    }
+  )
 
   it('cancels old work on document changes and notifies the active tool', () => {
     const onDocumentChange = vi.fn()
@@ -211,28 +220,28 @@ describe('MaskEditor extension session contract', () => {
     }
   )
 
-  it.for([undefined, null])(
-    'refuses a missing JavaScript mask: %s',
-    (invalid) => {
-      const { runtime, mask, document } = setup()
-      expect(
-        Reflect.apply(runtime.context.commitMask, runtime.context, [
-          invalid,
-          { expectedRevision: 1 }
-        ])
-      ).toEqual({ ok: false, reason: 'invalid-mask' })
-      expect(mask().data).toEqual(new Uint8Array(6))
-      expect(document.getRevision()).toBe(1)
-    }
-  )
+  it.for([
+    { name: 'undefined', invalid: undefined },
+    { name: 'null', invalid: null }
+  ])('refuses a missing JavaScript mask: $name', ({ invalid }) => {
+    const { runtime, mask, document } = setup()
+    expect(
+      Reflect.apply(runtime.context.commitMask, runtime.context, [
+        invalid,
+        { expectedRevision: 1 }
+      ])
+    ).toEqual({ ok: false, reason: 'invalid-mask' })
+    expect(mask().data).toEqual(new Uint8Array(6))
+    expect(document.getRevision()).toBe(1)
+  })
 
   it.for([
-    undefined,
-    null,
-    {},
-    { expectedRevision: '1' },
-    { expectedRevision: NaN }
-  ])('refuses invalid JavaScript commit options: %j', (invalid) => {
+    { name: 'undefined', invalid: undefined },
+    { name: 'null', invalid: null },
+    { name: 'missing revision', invalid: {} },
+    { name: 'string revision', invalid: { expectedRevision: '1' } },
+    { name: 'NaN revision', invalid: { expectedRevision: NaN } }
+  ])('refuses invalid JavaScript commit options: $name', ({ invalid }) => {
     const { runtime, mask, document } = setup()
     expect(
       Reflect.apply(runtime.context.commitMask, runtime.context, [
