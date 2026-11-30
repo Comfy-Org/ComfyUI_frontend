@@ -22,7 +22,11 @@
                   'min-h-[min(12rem,calc(100dvh-3rem))]',
                   'max-w-180'
                 ]
-              : 'inset-6 m-auto size-auto max-h-256 max-w-280 translate-none'
+              : [
+                  'inset-6 m-auto size-auto max-w-280 translate-none',
+                  // fallow-ignore-next-line css-token-drift
+                  'max-h-[min(64rem,calc(100dvh-3rem))]'
+                ]
           )
         "
         :style="fittedHeight"
@@ -114,9 +118,9 @@ const isPreinstall = computed(
   () => session.value?.request.step === 'preinstall' && !session.value.shownStep
 )
 const fittedHeight = computed(() =>
-  isPreinstall.value && contentHeight.value !== null
-    ? { height: `${contentHeight.value}px` }
-    : undefined
+  contentHeight.value === null
+    ? undefined
+    : { height: `${contentHeight.value}px` }
 )
 const title = computed(() =>
   isPreinstall.value

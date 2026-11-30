@@ -501,6 +501,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
       return
     session.value = { ...current, shownStep: step }
+    contentHeight.value = null
   }
 
   function attach(frame: Window) {
