@@ -312,12 +312,16 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     reads it, except in a tab not on screen, where the handle is retired as
     it is made (ADR-EXTENSIONS-NODE-API-0070 decision 10). A load, undo or
     redo of the node's document removes every node and adds it again, so the
-    hook does not mean the user deleted the node. Opening another document
-    removes no node: each open workflow keeps its own graph (#21571), and the
-    nodes of the document shown before leave, and hear `onRemoved`, when its
-    tab closes. The hook rides the node's own `onRemoved`, so it fires exactly
-    when a V1 extension's does; it neither adds removals the host does not
-    make nor drops ones it makes.
+    hook does not mean the user deleted the node. The hook is tied to the
+    node leaving the graph its workflow owns, not to the life of a tab.
+    Opening another document removes no node: each open workflow keeps its
+    own graph (#21571). A node leaves when that graph is released: its tab
+    closes, or a workflow sync drops the graph of a clean tab not on screen
+    whose file changed on disk, while the tab stays open and loads the file
+    again when shown. V4 dispatches this hook from the node's own `onRemoved`
+    callback, after any existing callback returns (one that throws stops
+    it), so it fires when a V1 extension's does; it adds no removal the host
+    does not make.
 21. `onExecuted` gives an `ExecutionResult`: the string `text` entries and
     the object `images` of the server's output, and a frozen JSON copy of all
     of it as `raw`, built only when a hook receives it.

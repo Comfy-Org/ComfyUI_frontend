@@ -3292,8 +3292,21 @@ describe('ComfyApp', () => {
       }
     )
 
-    async function twoLiveTabs() {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+    async function twoLiveTabs(
+      extendProbe?: Parameters<Comfy['defs']['extend']>[2]
+    ) {
+      const { comfy, packId } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      if (extendProbe) {
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        onTestFinished(comfy.defs.extend(packId, 'HandleProbe', extendProbe))
+      }
       onTestFinished(attachLegacyUI(app))
       vi.mocked(mockCanvas.setGraph).mockImplementation((graph) => {
         mockCanvas.graph = graph
@@ -3338,6 +3351,51 @@ describe('ComfyApp', () => {
       expect(inA.isDeleted).toBe(false)
       expect(inA.setTitle('Edited on screen')).toBe(true)
       expect(graphA.getNodeById(toNodeId(1))?.title).toBe('Edited on screen')
+    })
+
+    it('calls onRemoved for no node of a tab a switch leaves, and for each node of a tab that closes, leaving the tab on screen intact', async () => {
+      const removed: string[] = []
+      const { workflowService, tabA, graphA, tabB, graphB } = await twoLiveTabs(
+        (builder) => builder.onRemoved((node) => removed.push(node.graphId))
+      )
+
+      await workflowService.openWorkflow(tabA)
+      await workflowService.openWorkflow(tabB)
+      expect(app.rootGraph).toBe(graphB)
+      expect(removed).toEqual([])
+      const idOfA = graphA.id
+
+      await expect(
+        workflowService.closeWorkflow(tabA, { warnIfUnsaved: false })
+      ).resolves.toBe(true)
+
+      expect(removed).toEqual([idOfA])
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
+    it('calls onRemoved for each node of a saved tab not on screen whose file a sync finds changed, which stays open', async () => {
+      const removed: string[] = []
+      const { tabA, graphA, graphB } = await twoLiveTabs((builder) =>
+        builder.onRemoved((node) => removed.push(node.graphId))
+      )
+      tabA.size = 1
+      tabA.isModified = false
+      const idOfA = graphA.id
+      vi.spyOn(api, 'listUserDataFullInfo').mockResolvedValue([
+        {
+          path: tabA.path.replace('workflows/', ''),
+          modified: tabA.lastModified + 1,
+          size: 2
+        }
+      ])
+
+      await useWorkflowStore().syncWorkflows()
+
+      expect(removed).toEqual([idOfA])
+      expect(useWorkflowStore().openWorkflows).toContain(tabA)
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
     })
 
     it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, and keeps that tab’s saved baseline', async () => {
@@ -4092,6 +4150,32 @@ describe('ComfyApp', () => {
           )
           await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
           expect(saves).toHaveBeenCalledOnce()
+        })
+
+        it('keeps what a load hook changes in the loaded draft and the saved file as the baseline, so undoing the next edit leaves the draft modified', async () => {
+          const { comfy, service, workflow, tracker } = await recoveredDraft()
+          let hookRunsLeft = 1
+          afterLoadGraphHook(() => {
+            const node = app.rootGraph.nodes.at(0)
+            if (node && hookRunsLeft--) node.color = '#123456'
+          })
+
+          await service.openWorkflow(workflow)
+          expect(tracker.undoQueue).toHaveLength(0)
+          expect(comfy.graph.node('1')?.setTitle('Edited by the user')).toBe(
+            true
+          )
+          expect(tracker.undoQueue).toHaveLength(1)
+          await tracker.undo()
+
+          const node = app.rootGraph.getNodeById(toNodeId(1))
+          expect([node?.title, node?.color]).toEqual([
+            'Edited in the draft',
+            '#123456'
+          ])
+          expect(tracker.initialState.nodes[0]?.title).toBeUndefined()
+          expect(tracker.initialState.nodes[0]?.color).toBeUndefined()
+          expect(workflow.isModified).toBe(true)
         })
       })
     })

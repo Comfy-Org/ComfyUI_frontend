@@ -484,8 +484,8 @@ export interface NodeDefBuilder {
     ) => void
   ): void
   /**
-   * A node is leaving its graph: removed, rebuilt by a load, undo or redo of its document, or its tab closed; its handle still reads it unless its tab is not on screen.
-   * Opening another document leaves the nodes of the one before in its tab: they hear this when that tab closes.
+   * A node is leaving the graph its workflow owns: removed, rebuilt by a load, undo or redo, or the graph released (its tab closed,
+   * or a sync reloading a clean tab not on screen). Opening another document removes none. Its handle reads it unless its tab is not on screen.
    */
   onRemoved(callback: (node: NodeHandle) => void): void
   /** The server finished running a node. */
