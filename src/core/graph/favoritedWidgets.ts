@@ -1,4 +1,4 @@
-import { uniq } from 'es-toolkit'
+import { sortBy, uniq } from 'es-toolkit'
 import { z } from 'zod'
 
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
@@ -14,13 +14,21 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
 interface FavoritedWidget {
   nodeLocatorId: NodeLocatorId
   widgetName: string
+}
+
+type RankedFavorite = readonly [WidgetId, { readonly rank: number }]
+
+/** The `graph.extra.favoritedWidgets` shape that frontends before widget favorite components read. */
+interface LegacyFavoritedWidgets {
+  favorites: FavoritedWidget[]
 }
 
 const HOST_SCOPED_VERSION = 2
@@ -126,15 +134,71 @@ function savedFavorites(graph: LGraph, stored: unknown): FavoritedWidget[] {
     : migrateUnversioned(graph, favorites)
 }
 
+/** Favorites in display order: by rank, then by `WidgetId` so equal ranks sort the same way every time. */
+export function rankFavorites<T extends RankedFavorite>(
+  favorites: readonly T[]
+): T[] {
+  return sortBy(favorites, [([, { rank }]) => rank, ([id]) => id])
+}
+
+function legacySourceOf(
+  host: SubgraphNode,
+  inputName: string
+): FavoritedWidget[] {
+  const input = host.inputs.find(({ name }) => name === inputName)
+  if (!input?.widgetId) return [hostFavorite(host, inputName)]
+  const slot = host.subgraph.inputNode.slots.find(
+    ({ name }) => name === inputName
+  )
+  const source = promotedInputSource(host, input)
+  return source && slot?.linkIds.length === 1
+    ? [
+        {
+          nodeLocatorId: createNodeLocatorId(host.subgraph.id, source.nodeId),
+          widgetName: source.widgetName
+        }
+      ]
+    : []
+}
+
+function hostFavorite(node: LGraphNode, widgetName: string): FavoritedWidget {
+  return { nodeLocatorId: nodeLocatorIdOf(node), widgetName }
+}
+
 /**
- * Moves a configured root graph's `extra.favoritedWidgets`, in any saved
- * format, into widget favorite components ranked in saved order.
+ * The `extra.favoritedWidgets` value that older frontends read, derived from
+ * a root graph's favorite components. A promoted input maps back to its
+ * single interior source; one without exactly one source is left out.
+ */
+export function legacyFavoritedWidgets(
+  graph: LGraph,
+  favorites: readonly RankedFavorite[]
+): LegacyFavoritedWidgets | undefined {
+  const nodesById = new Map(
+    collectAllNodes(graph).map((node) => [String(node.id), node])
+  )
+  const legacy = rankFavorites(favorites).flatMap(([id]) => {
+    const { nodeId, name } = parseWidgetId(id)
+    const node = nodesById.get(String(nodeId))
+    if (!node) return []
+    return node.isSubgraphNode()
+      ? legacySourceOf(node, name)
+      : [hostFavorite(node, name)]
+  })
+  return legacy.length ? { favorites: legacy } : undefined
+}
+
+/**
+ * Converts a configured root graph's `extra.favoritedWidgets`, in any saved
+ * format, into widget favorite components ranked in saved order, unless the
+ * workflow already has favorite components. Removes it from `extra` either way.
  */
 export function adoptSavedFavoritedWidgets(graph: LGraph): void {
   const stored = graph.extra.favoritedWidgets
   if (stored === undefined) return
   delete graph.extra.favoritedWidgets
   const favorites = useWidgetFavoriteStore()
+  if (favorites.entries(graph.id).length) return
   const ids = uniq(
     savedFavorites(graph, stored).flatMap(({ nodeLocatorId, widgetName }) => {
       const parsed = parseNodeLocatorId(nodeLocatorId)

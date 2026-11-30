@@ -3,7 +3,11 @@ import { toString } from 'es-toolkit/compat'
 import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
-import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
+import {
+  adoptSavedFavoritedWidgets,
+  legacyFavoritedWidgets
+} from '@/core/graph/favoritedWidgets'
+import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { adoptPromotedWidgetValue } from '@/core/graph/subgraph/adoptPromotedWidgetValue'
 import { toSelectableKey } from '@/core/selection/selectionState'
 import {
@@ -2918,6 +2922,14 @@ export class LGraph
     const extra = { ...this.extra }
     if (LiteGraph.saveViewportWithGraph) extra.ds = this._getDragAndScale()
     if (!extra.ds) delete extra.ds
+    if (this.isRootGraph) {
+      const favoritedWidgets = legacyFavoritedWidgets(
+        this,
+        useWidgetFavoriteStore().entries(this.id)
+      )
+      if (favoritedWidgets) extra.favoritedWidgets = favoritedWidgets
+      else delete extra.favoritedWidgets
+    }
 
     const data: ReturnType<typeof this.asSerialisable> = {
       id,

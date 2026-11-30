@@ -1,7 +1,7 @@
-import { sortBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
+import { rankFavorites } from '@/core/graph/favoritedWidgets'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
@@ -21,10 +21,7 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   const validFavoritedWidgets = computed((): NodeWidgetsList => {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return []
-    const ranked = sortBy(favorites.entries(graph.id), [
-      ([, { rank }]) => rank,
-      ([id]) => id
-    ])
+    const ranked = rankFavorites(favorites.entries(graph.id))
     const live = new Map<WidgetId, NodeWidgetsList[number]>(
       collectAllNodes(graph).flatMap((node) =>
         (node.widgets ?? []).flatMap(
