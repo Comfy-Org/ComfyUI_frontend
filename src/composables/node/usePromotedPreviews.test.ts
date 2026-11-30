@@ -53,9 +53,9 @@ function seedOutputs(
   const store = useNodeOutputStore()
   for (const nodeId of nodeIds) {
     const locatorId = createNodeLocatorId(subgraphId, toNodeId(nodeId))
-    store.nodeOutputs[locatorId] = {
+    store.setOutputsByLocatorId(locatorId, {
       images: [{ filename }]
-    }
+    })
   }
 }
 
@@ -70,7 +70,7 @@ function seedPreviewImages(
   const store = useNodeOutputStore()
   for (const { nodeId, urls } of entries) {
     const locatorId = createNodeLocatorId(subgraphId, toNodeId(nodeId))
-    store.nodePreviewImages[locatorId] = urls
+    store.setNodePreviewsByLocatorId(locatorId, urls)
   }
 }
 
@@ -172,11 +172,10 @@ describe(usePromotedPreviews, () => {
       const setup = createSetup()
       addInteriorNode(setup)
       exposePreview(setup, '10')
-      useNodeOutputStore().nodeOutputs[
-        createNodeLocatorId(setup.subgraph.id, toNodeId(10))
-      ] = {
-        [bucket]: [{ filename }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(setup.subgraph.id, toNodeId(10)),
+        { [bucket]: [{ filename }] }
+      )
 
       const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
 

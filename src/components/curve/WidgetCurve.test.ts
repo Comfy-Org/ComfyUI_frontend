@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { SimplifiedWidget } from '@/types/simplifiedWidget'
@@ -119,7 +118,6 @@ function renderWidget(
 describe('WidgetCurve', () => {
   beforeEach(() => {
     upstreamHolder.ref = null
-    useNodeOutputStore().nodeOutputs = {}
   })
 
   describe('Point forwarding', () => {

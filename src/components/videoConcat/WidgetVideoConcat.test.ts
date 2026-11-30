@@ -2,6 +2,7 @@ import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IWidgetVideoConcatOptions,
@@ -62,9 +63,12 @@ function buildConcat(files: string[]) {
     const loader = new LGraphNode('LoadVideo')
     loader.addOutput('VIDEO', 'VIDEO')
     graph.add(loader)
-    useNodeOutputStore().nodeOutputs[String(loader.id)] = {
-      images: [{ filename, type: 'input' }]
-    }
+    useNodeOutputStore().setOutputsByLocatorId(
+      createNodeLocatorId(null, loader.id),
+      {
+        images: [{ filename, type: 'input' }]
+      }
+    )
     loader.connect(0, concat, slot)
   }
   return concat

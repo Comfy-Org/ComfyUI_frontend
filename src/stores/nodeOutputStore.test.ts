@@ -964,7 +964,9 @@ describe('nodeOutputStore image url cache busting', () => {
         url,
         previewUrl: 'blob:preview-image'
       }
-      store.nodeOutputs['7'] = { images: [image] }
+      store.setOutputsByLocatorId(createNodeLocatorId(null, '7'), {
+        images: [image]
+      })
 
       expect(store.getNodeOutputItems(node)).toEqual([
         expect.objectContaining({ url, previewUrl: 'blob:preview-image' })
@@ -984,7 +986,9 @@ describe('nodeOutputStore image url cache busting', () => {
     ({ bucket, filename, url }) => {
       const store = useNodeOutputStore()
       const node = createMockNode({ id: 7 })
-      store.nodeOutputs['7'] = { [bucket]: [{ filename, url }] }
+      store.setOutputsByLocatorId(createNodeLocatorId(null, '7'), {
+        [bucket]: [{ filename, url }]
+      })
 
       expect(store.getNodeOutputItems(node)).toEqual([
         expect.objectContaining({ url, previewUrl: url })
@@ -1116,7 +1120,9 @@ describe('nodeOutputStore setNodeOutputs (widget path)', () => {
       const store = useNodeOutputStore()
       const node = createMockNode({ id: 5 })
       const resolved = { ...preview, preview_id: 'preview-1' }
-      store.nodeOutputs['5'] = { images: [resolved] }
+      store.setOutputsByLocatorId(createNodeLocatorId(null, '5'), {
+        images: [resolved]
+      })
 
       store.setNodeOutputs(node, value)
 
@@ -1128,11 +1134,11 @@ describe('nodeOutputStore setNodeOutputs (widget path)', () => {
   it('replaces a resolved preview when the widget path writes another value', () => {
     const store = useNodeOutputStore()
     const node = createMockNode({ id: 5 })
-    store.nodeOutputs['5'] = {
+    store.setOutputsByLocatorId(createNodeLocatorId(null, '5'), {
       images: [
         { filename: 'sky.exr', subfolder: '', type: 'output', preview_id: 'p' }
       ]
-    }
+    })
 
     store.setNodeOutputs(node, 'other.exr [output]')
 

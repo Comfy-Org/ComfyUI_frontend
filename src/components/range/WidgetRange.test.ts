@@ -105,7 +105,6 @@ function renderWidget(
 describe('WidgetRange', () => {
   beforeEach(() => {
     upstreamHolder.ref = null
-    useNodeOutputStore().nodeOutputs = {}
   })
 
   describe('Value pass-through', () => {
@@ -228,9 +227,10 @@ describe('WidgetRange', () => {
     })
 
     it('passes a histogram when node output has a matching histogram entry', () => {
-      useNodeOutputStore().nodeOutputs = {
-        loc1: { histogram_range_w: [1, 2, 3, 4] }
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, toNodeId('loc1')),
+        { histogram_range_w: [1, 2, 3, 4] }
+      )
       renderWidget(
         makeWidget(
           {},
@@ -243,9 +243,10 @@ describe('WidgetRange', () => {
     })
 
     it('treats an empty histogram array as null', () => {
-      useNodeOutputStore().nodeOutputs = {
-        loc1: { histogram_range_w: [] }
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, toNodeId('loc1')),
+        { histogram_range_w: [] }
+      )
       renderWidget(
         makeWidget(
           {},

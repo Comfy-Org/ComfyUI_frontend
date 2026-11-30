@@ -211,7 +211,9 @@ function renderLGraphNode(props: ComponentProps<typeof LGraphNode>) {
 }
 function seedNodeOutputs(images: ResultItem[]) {
   const outputs = useNodeOutputStore()
-  outputs.nodeOutputs['test-node-123'] = { images }
+  outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
+    images
+  })
   vi.mocked(outputs.getNodeOutputs).mockImplementation(
     () => outputs.nodeOutputs['test-node-123']
   )
@@ -271,7 +273,6 @@ describe('LGraphNode', () => {
     canvasStore.selectedNodeIds.clear()
     canvasStore.currentGraph = null
     const settingStore = useSettingStore()
-    useNodeOutputStore().nodeOutputs = {}
     useWidgetValueStore().clearGraph('graph-test')
     vi.mocked(settingStore.get).mockImplementation((key) => {
       if (key === 'Comfy.RightSidePanel.ShowErrorsTab') return true
@@ -458,15 +459,15 @@ describe('LGraphNode', () => {
       expect.objectContaining({ position: { x: 10, y: 20 } })
     )
 
-    delete outputs.nodeOutputs['test-node-123']
+    outputs.removeNodeOutputs(toNodeId('test-node-123'))
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
       '130px'
     )
 
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       images: [{ filename: 'output.png', type: 'output' }]
-    }
+    })
     await nextTick()
     expect(getNodeRoot(container).style.getPropertyValue('--node-height')).toBe(
       '362px'
@@ -558,10 +559,10 @@ describe('LGraphNode', () => {
     const outputs = seedNodeOutputs([
       { filename: 'output.png', type: 'output' }
     ])
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       images: [{ filename: 'output.png', type: 'output' }],
       video: [{ filename: 'output.webm', type: 'output' }]
-    }
+    })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
@@ -591,11 +592,11 @@ describe('LGraphNode', () => {
 
   it('keeps legacy video files without adding text outputs to the preview', () => {
     const outputs = seedNodeOutputs([])
-    outputs.nodeOutputs['test-node-123'] = {
+    outputs.setOutputsByLocatorId(createNodeLocatorId(null, 'test-node-123'), {
       text: ['Video saved'],
       images: [{ filename: 'output.mp4', type: 'output' }],
       animated: [true]
-    }
+    })
 
     renderLGraphNode({ nodeData: mockNodeData })
 
@@ -648,9 +649,12 @@ describe('LGraphNode', () => {
         id: nodeId,
         graph: fakeRootGraph
       }
-      useNodeOutputStore().nodeOutputs[createNodeLocatorId(null, nodeId)] = {
-        images: [{ filename: 'output.png', type: 'output' }]
-      }
+      useNodeOutputStore().setOutputsByLocatorId(
+        createNodeLocatorId(null, nodeId),
+        {
+          images: [{ filename: 'output.png', type: 'output' }]
+        }
+      )
 
       renderLGraphNode({
         nodeData: { ...mockNodeData, id: nodeId, graphId: 'graph-test' }

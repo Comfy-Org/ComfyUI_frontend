@@ -39,10 +39,13 @@ function setSavedImages(
   before: string[],
   after: string[]
 ) {
-  useNodeOutputStore().nodeOutputs[String(compare.id)] = {
-    a_images: savedItems(before),
-    b_images: savedItems(after)
-  }
+  useNodeOutputStore().setOutputsByLocatorId(
+    createNodeLocatorId(null, compare.id),
+    {
+      a_images: savedItems(before),
+      b_images: savedItems(after)
+    }
+  )
 }
 
 const i18n = createI18n({

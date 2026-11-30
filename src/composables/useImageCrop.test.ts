@@ -273,7 +273,7 @@ describe('useImageCrop', () => {
     )
   })
 
-  const SOURCE_LOCATOR = 'source'
+  const SOURCE_LOCATOR = createNodeLocatorId(null, 'source')
 
   /**
    * The real `getNodeImageUrls` reads the output store, so these stand-ins do
@@ -287,7 +287,7 @@ describe('useImageCrop', () => {
   }
 
   function setSourcePreview(url: string) {
-    outputStore.nodePreviewImages[SOURCE_LOCATOR] = [url]
+    outputStore.setNodePreviewsByLocatorId(SOURCE_LOCATOR, [url])
   }
 
   function useSourceOutputs() {
@@ -301,9 +301,12 @@ describe('useImageCrop', () => {
   }
 
   function setSourceOutput(url: string) {
-    outputStore.nodeOutputs[SOURCE_LOCATOR] = fromPartial({
-      images: [{ filename: url }]
-    })
+    outputStore.setOutputsByLocatorId(
+      SOURCE_LOCATOR,
+      fromPartial({
+        images: [{ filename: url }]
+      })
+    )
   }
 
   function useLinkedCropNode(inputs = [{ name: 'image', type: 'IMAGE' }]) {

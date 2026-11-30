@@ -1,7 +1,7 @@
 import { useTimeoutFn } from '@vueuse/core'
 import { isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { onScopeDispose, ref, toRaw } from 'vue'
+import { computed, onScopeDispose, ref, shallowReadonly, toRaw } from 'vue'
 
 import type {
   LGraph,
@@ -958,8 +958,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     restoreJobOutputs,
     resetAllOutputsAndPreviews,
 
-    nodeOutputs,
-    nodePreviewImages,
+    nodeOutputs: computed(() => shallowReadonly(nodeOutputs.value)),
+    nodePreviewImages: computed(() => shallowReadonly(nodePreviewImages.value)),
     latestPreview
   }
 })

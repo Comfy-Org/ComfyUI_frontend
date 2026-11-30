@@ -3,6 +3,7 @@ import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, watch } from 'vue'
 
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -51,12 +52,6 @@ describe('useVideoSourceUrl', () => {
     vi.mocked(api.apiURL).mockImplementation((path) => `/api${path}`)
     outputStore = useNodeOutputStore()
     widgetStore = useWidgetValueStore()
-    for (const key of Object.keys(outputStore.nodeOutputs)) {
-      delete outputStore.nodeOutputs[key]
-    }
-    for (const key of Object.keys(outputStore.nodePreviewImages)) {
-      delete outputStore.nodePreviewImages[key]
-    }
   })
 
   it('restores the previous onConnectionsChange on unmount', () => {
@@ -91,7 +86,9 @@ describe('useVideoSourceUrl', () => {
     expect(videoUrl.value).toBeUndefined()
 
     connected = true
-    outputStore.nodeOutputs['upstream'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'upstream'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     const fireConnectionsChange =
       node.onConnectionsChange as unknown as () => void
     fireConnectionsChange()
@@ -120,7 +117,9 @@ describe('useVideoSourceUrl', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       '/api/view?filename=out.mp4&type=temp'
     ])
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     await nextTick()
 
     expect(videoUrl.value).toBe('/api/view?filename=out.mp4&type=temp')
@@ -170,7 +169,9 @@ describe('useVideoSourceUrl', () => {
   })
 
   it('resets the retry budget when the source node re-executes with a new filename', async () => {
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       '/api/view?filename=out.mp4&type=temp&rand=0.123'
     ])
@@ -190,7 +191,9 @@ describe('useVideoSourceUrl', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       '/api/view?filename=new.mp4&type=temp&rand=0.456'
     ])
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'new.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'new.mp4' }]
+    })
     await nextTick()
 
     expect(videoUrl.value).toBe('/api/view?filename=new.mp4&type=temp')
@@ -199,7 +202,9 @@ describe('useVideoSourceUrl', () => {
 
   it('re-arms, reloads and resets the budget when a re-execution resolves the identical url', async () => {
     const url = '/api/view?filename=out.mp4&type=temp'
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       `${url}&rand=0.123`
     ])
@@ -222,7 +227,9 @@ describe('useVideoSourceUrl', () => {
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       `${url}&rand=0.456`
     ])
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     await nextTick()
     await nextTick()
 
@@ -238,7 +245,9 @@ describe('useVideoSourceUrl', () => {
 
   it('does not reload when an unrelated connection change resolves the same url', async () => {
     const url = '/api/view?filename=out.mp4&type=temp'
-    outputStore.nodeOutputs['up'] = { images: [{ filename: 'out.mp4' }] }
+    outputStore.setOutputsByLocatorId(createNodeLocatorId(null, 'up'), {
+      images: [{ filename: 'out.mp4' }]
+    })
     vi.mocked(outputStore.getNodeImageUrls).mockReturnValue([
       `${url}&rand=0.123`
     ])
