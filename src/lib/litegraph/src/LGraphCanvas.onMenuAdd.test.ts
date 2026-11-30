@@ -1,7 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { provideCoreNodeTypeCheck } from '@/lib/litegraph/src/canvas/coreNodeTypeAccess'
 import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
@@ -59,13 +58,11 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
   const registeredTypes: string[] = []
   let originalContextMenu: typeof LiteGraph.ContextMenu
   const capturedEntries: MenuEntry[][] = []
-  const coreTypes = new Set<string>()
 
   beforeEach(() => {
     graph = new LGraph()
     canvas = createCanvas(graph)
     LGraphCanvas.active_canvas = canvas
-    provideCoreNodeTypeCheck((type) => coreTypes.has(type))
 
     capturedEntries.length = 0
     originalContextMenu = LiteGraph.ContextMenu
@@ -84,14 +81,13 @@ describe('LGraphCanvas.onMenuAdd category sorting', () => {
       delete LiteGraph.registered_node_types[type]
     }
     registeredTypes.length = 0
-    coreTypes.clear()
-    provideCoreNodeTypeCheck(() => false)
   })
 
   function register(type: string, title: string, isCoreNode?: boolean) {
-    LiteGraph.registerNodeType(type, makeNodeClass(title))
+    const nodeType = makeNodeClass(title)
+    nodeType.nodeData = { isCoreNode }
+    LiteGraph.registerNodeType(type, nodeType)
     registeredTypes.push(type)
-    if (isCoreNode) coreTypes.add(type)
   }
 
   function openTopLevelMenu() {

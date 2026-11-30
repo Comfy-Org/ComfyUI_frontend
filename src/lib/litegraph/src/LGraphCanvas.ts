@@ -26,7 +26,6 @@ import {
   onCanvasFrame,
   runCanvasFramePhase
 } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { isCoreNodeType } from '@/lib/litegraph/src/canvas/coreNodeTypeAccess'
 import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import {
   findAutogrowGroupDropRow,
@@ -1596,7 +1595,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )
     const [coreTypes, customTypes] = partition(
       listedTypes,
-      (type) => !!type.type && isCoreNodeType(type.type)
+      (type) => type.nodeData?.isCoreNode === true
     )
     const coreEntries = buildEntries('', coreTypes)
     const customEntries = buildEntries('', customTypes)
