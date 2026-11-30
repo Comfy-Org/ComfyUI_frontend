@@ -79,307 +79,315 @@
 </template>
 
 <script setup lang="ts">
-import { cn } from '@comfyorg/tailwind-utils'
-import { useEventListener, useIntervalFn } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
+import { cn } from "@comfyorg/tailwind-utils";
+import { useEventListener, useIntervalFn } from "@vueuse/core";
+import { storeToRefs } from "pinia";
 import {
   computed,
   onMounted,
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
-} from 'vue'
-import { useI18n } from 'vue-i18n'
+  watch,
+} from "vue";
+import { useI18n } from "vue-i18n";
 
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import Button from "@comfyorg/design-system/button/Button";
+import Menu from "@comfyorg/design-system/menu/Menu";
+import { useToast } from "@/components/ui/toast/toastStore";
+import { useFeatureFlags } from "@/composables/useFeatureFlags";
+import { useSettingStore } from "@/platform/settings/settingStore";
+import { reportError } from "@comfyorg/telemetry/reportError";
 import {
   DEPLOYMENT_LISTING_FOCUS_RETRY_MS,
-  DEPLOYMENT_START_POLL_MS
-} from '@/platform/workspace/api/deploymentListingTimeouts'
-import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
-import DeploymentSwitcherList from '@/platform/workspace/components/DeploymentSwitcherList.vue'
+  DEPLOYMENT_START_POLL_MS,
+} from "@/platform/workspace/api/deploymentListingTimeouts";
+import DeploymentStatusIcon from "@/platform/workspace/components/DeploymentStatusIcon.vue";
+import DeploymentSwitcherList from "@/platform/workspace/components/DeploymentSwitcherList.vue";
 import {
   switcherMenuMotionClass,
-  switcherMenuWidthClass
-} from '@/platform/workspace/components/deploymentSwitcherStyles'
+  switcherMenuWidthClass,
+} from "@/platform/workspace/components/deploymentSwitcherStyles";
 import {
   COMFY_CLOUD_ROW,
-  useDeploymentLabels
-} from '@/platform/workspace/composables/useDeploymentLabels'
-import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymentRows'
-import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
-import { useDeploymentVersionWatch } from '@/platform/workspace/composables/useDeploymentVersionWatch'
+  useDeploymentLabels,
+} from "@/platform/workspace/composables/useDeploymentLabels";
+import { useDeploymentRows } from "@/platform/workspace/composables/useDeploymentRows";
+import { useDeploymentSwitchGuard } from "@/platform/workspace/composables/useDeploymentSwitchGuard";
+import { useDeploymentVersionWatch } from "@/platform/workspace/composables/useDeploymentVersionWatch";
 import {
   confirmUnsavedWorkBeforeSwitch,
-  unsavedWorkflows
-} from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
-import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
-import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
-import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
-import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+  unsavedWorkflows,
+} from "@/platform/workspace/confirmUnsavedWorkBeforeSwitch";
+import type { UnsavedWorkPrompt } from "@/platform/workspace/confirmUnsavedWorkBeforeSwitch";
+import { openCreateCustomDeploymentDialog } from "@/platform/workspace/openCustomDeploymentDialog";
+import { buildingName } from "@/platform/workspace/platformFrame/platformFrameBuild";
+import type { BuildStage } from "@/platform/workspace/platformFrame/platformFrameBuild";
+import { usePlatformFrameStore } from "@/platform/workspace/platformFrame/platformFrameStore";
+import { NEW_DEPLOYMENT_FROM_NODES } from "@/platform/workspace/platformFrame/platformFrameWaysIn";
+import { useDeploymentSwitcherOffered } from "@/platform/workspace/composables/useDeploymentSwitcherOffered";
+import { useDeploymentPickStore } from "@/platform/workspace/stores/deploymentPickStore";
 
 const { onTeamPlan = false } = defineProps<{
-  onTeamPlan?: boolean
-}>()
+  onTeamPlan?: boolean;
+}>();
 
-const { t } = useI18n()
-const store = useDeploymentPickStore()
+const { t } = useI18n();
+const store = useDeploymentPickStore();
 const {
   pickedDeployment,
   isVisible,
   isSwitching,
   listingRefused,
-  switcherOpenAsks
-} = storeToRefs(store)
-const settingStore = useSettingStore()
-const isOffered = useDeploymentSwitcherOffered()
-const { currentLabel } = useDeploymentLabels()
+  switcherOpenAsks,
+} = storeToRefs(store);
+const settingStore = useSettingStore();
+const isOffered = useDeploymentSwitcherOffered();
+const { currentLabel } = useDeploymentLabels();
 const { targetLabel, withoutLeavePrompt, reloadOntoCurrent } =
-  useDeploymentSwitchGuard()
-const { pickedRow, isAnyStarting } = useDeploymentRows()
-const { flags } = useFeatureFlags()
+  useDeploymentSwitchGuard();
+const { pickedRow, isAnyStarting } = useDeploymentRows();
+const { flags } = useFeatureFlags();
 const isWatchingVersion = useDeploymentVersionWatch({
   active: () =>
     isOffered.value && isVisible.value && flags.customDeploymentsEditorEnabled,
-  reload
-})
-const frames = usePlatformFrameStore()
-const { build } = storeToRefs(frames)
+  reload,
+});
+const frames = usePlatformFrameStore();
+const { build } = storeToRefs(frames);
 
-const isOpen = ref(false)
-const switchingTo = ref<string | null>(null)
+const isOpen = ref(false);
+const switchingTo = ref<string | null>(null);
 
-const menuMounts = ref(0)
+const menuMounts = ref(0);
 
 function openOnFreshMenu() {
-  if (!isOpen.value) menuMounts.value++
-  isOpen.value = true
+  if (!isOpen.value) menuMounts.value++;
+  isOpen.value = true;
 }
 
 watch(switcherOpenAsks, () => {
-  if (!isOffered.value || !isVisible.value) return
-  openOnFreshMenu()
-})
+  if (!isOffered.value || !isVisible.value) return;
+  openOnFreshMenu();
+});
 
-let pendingRetry: Promise<void> | undefined
-let lastFocusRetryAt = -Infinity
+let pendingRetry: Promise<void> | undefined;
+let lastFocusRetryAt = -Infinity;
 
 onMounted(() => {
-  store.switcherMounts++
-})
+  store.switcherMounts++;
+});
 onUnmounted(() => {
-  store.switcherMounts--
-})
+  store.switcherMounts--;
+});
 
 onMounted(() => {
-  if (!isOffered.value) return
+  if (!isOffered.value) return;
   pendingRetry = store.loadOnce().finally(() => {
-    pendingRetry = undefined
-  })
-})
+    pendingRetry = undefined;
+  });
+});
 
-useEventListener(window, 'focus', () => {
-  if (pendingRetry || !isOffered.value) return
-  if (listingRefused.value || isWatchingVersion.value) return
-  if (Date.now() - lastFocusRetryAt < DEPLOYMENT_LISTING_FOCUS_RETRY_MS) return
-  lastFocusRetryAt = Date.now()
+useEventListener(window, "focus", () => {
+  if (pendingRetry || !isOffered.value) return;
+  if (listingRefused.value || isWatchingVersion.value) return;
+  if (Date.now() - lastFocusRetryAt < DEPLOYMENT_LISTING_FOCUS_RETRY_MS) return;
+  lastFocusRetryAt = Date.now();
   pendingRetry = store.load().finally(() => {
-    pendingRetry = undefined
-  })
-})
+    pendingRetry = undefined;
+  });
+});
 
-const markedUntilClose = ref(false)
+const markedUntilClose = ref(false);
 const isNew = computed(
   () =>
-    markedUntilClose.value || !settingStore.get('Comfy.DeploymentSwitcher.Seen')
-)
+    markedUntilClose.value ||
+    !settingStore.get("Comfy.DeploymentSwitcher.Seen"),
+);
 
 function rememberSeen() {
-  markedUntilClose.value = true
+  markedUntilClose.value = true;
   settingStore
-    .set('Comfy.DeploymentSwitcher.Seen', true)
+    .set("Comfy.DeploymentSwitcher.Seen", true)
     .catch((error: unknown) =>
       reportError(error, {
-        errorType: 'error_saving_deployment_switcher_seen',
-        surface: 'platform'
-      })
-    )
+        errorType: "error_saving_deployment_switcher_seen",
+        surface: "platform",
+      }),
+    );
 }
 
 watch(isOpen, (open) => {
   if (!open) {
-    markedUntilClose.value = false
-    return
+    markedUntilClose.value = false;
+    return;
   }
-  void store.load()
-  if (!settingStore.get('Comfy.DeploymentSwitcher.Seen')) rememberSeen()
-})
+  void store.load();
+  if (!settingStore.get("Comfy.DeploymentSwitcher.Seen")) rememberSeen();
+});
 
-let pendingPoll: Promise<void> | undefined
+let pendingPoll: Promise<void> | undefined;
 const startPoll = useIntervalFn(
   () => {
-    if (pendingPoll) return
+    if (pendingPoll) return;
     pendingPoll = store.load().finally(() => {
-      pendingPoll = undefined
-    })
+      pendingPoll = undefined;
+    });
   },
   DEPLOYMENT_START_POLL_MS,
-  { immediate: false }
-)
+  { immediate: false },
+);
 watch(
   () =>
     (isOpen.value && isAnyStarting.value) ||
-    pickedRow.value?.tone === 'pending',
+    pickedRow.value?.tone === "pending",
   (polling) => (polling ? startPoll.resume() : startPoll.pause()),
-  { immediate: true }
-)
+  { immediate: true },
+);
 
-const currentTone = computed(() => pickedRow.value?.tone)
+const currentTone = computed(() => pickedRow.value?.tone);
 const isReady = computed(
-  () => currentTone.value === undefined || currentTone.value === 'ready'
-)
+  () => currentTone.value === undefined || currentTone.value === "ready",
+);
 const statusLabel = computed(() =>
   isReady.value
     ? t(
-        'deploymentSwitcher.triggerLabel',
+        "deploymentSwitcher.triggerLabel",
         { deployment: currentLabel.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
     : t(
-        'deploymentSwitcher.triggerLabelNotReady',
+        "deploymentSwitcher.triggerLabelNotReady",
         { status: hoverTooltip.value },
-        { escapeParameter: false }
-      )
-)
+        { escapeParameter: false },
+      ),
+);
 const triggerLabel = computed(() =>
   isNew.value
     ? t(
-        'deploymentSwitcher.triggerLabelNew',
+        "deploymentSwitcher.triggerLabelNew",
         { label: statusLabel.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
-    : statusLabel.value
-)
+    : statusLabel.value,
+);
 function tooltipKey(): string {
-  if (isReady.value) return 'deploymentSwitcher.currentTooltip'
-  const action = pickedRow.value?.action
-  if (action === 'start' || action === 'retry') {
-    return currentTone.value === 'failed'
-      ? 'deploymentSwitcher.failedStartTooltip'
-      : 'deploymentSwitcher.stoppedStartTooltip'
+  if (isReady.value) return "deploymentSwitcher.currentTooltip";
+  const action = pickedRow.value?.action;
+  if (action === "start" || action === "retry") {
+    return currentTone.value === "failed"
+      ? "deploymentSwitcher.failedStartTooltip"
+      : "deploymentSwitcher.stoppedStartTooltip";
   }
-  return currentTone.value === 'stopped' &&
-    pickedDeployment.value?.status === 'stopped'
-    ? 'deploymentSwitcher.stoppedTooltip'
-    : 'deploymentSwitcher.notReadyTooltip'
+  return currentTone.value === "stopped" &&
+    pickedDeployment.value?.status === "stopped"
+    ? "deploymentSwitcher.stoppedTooltip"
+    : "deploymentSwitcher.notReadyTooltip";
 }
 const hoverTooltip = computed(() =>
   t(
     tooltipKey(),
     { deployment: currentLabel.value },
-    { escapeParameter: false }
-  )
-)
+    { escapeParameter: false },
+  ),
+);
 
 function report(summary: string, refusal: string | null) {
-  if (refusal === null) return
-  switchingTo.value = null
-  isOpen.value = false
-  useToast().error(summary, { description: refusal, duration: 8000 })
+  if (refusal === null) return;
+  switchingTo.value = null;
+  isOpen.value = false;
+  useToast().error(summary, { description: refusal, duration: 8000 });
 }
 
 async function confirmSwitchTo(
   deployment: string,
-  prompt?: UnsavedWorkPrompt
+  prompt?: UnsavedWorkPrompt,
 ): Promise<boolean> {
-  if (unsavedWorkflows().length > 0) isOpen.value = false
-  return confirmUnsavedWorkBeforeSwitch(deployment, prompt)
+  if (unsavedWorkflows().length > 0) isOpen.value = false;
+  return confirmUnsavedWorkBeforeSwitch(deployment, prompt);
 }
 
 async function choose(deploymentId: string | null) {
-  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return
-  switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW
+  if (!(await confirmSwitchTo(targetLabel(deploymentId)))) return;
+  switchingTo.value = deploymentId ?? COMFY_CLOUD_ROW;
   report(
-    t('deploymentSwitcher.failedToSwitch'),
-    await withoutLeavePrompt(() => store.pick(deploymentId))
-  )
+    t("deploymentSwitcher.failedToSwitch"),
+    await withoutLeavePrompt(() => store.pick(deploymentId)),
+  );
 }
 
 async function follow(deploymentId: string) {
-  const reloads = deploymentId !== pickedDeployment.value?.deployment_id
-  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
-  switchingTo.value = deploymentId
+  const reloads = deploymentId !== pickedDeployment.value?.deployment_id;
+  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return;
+  switchingTo.value = deploymentId;
   report(
-    t('deploymentSwitcher.failedToSwitch'),
-    await withoutLeavePrompt(() => store.followWorkspace())
-  )
+    t("deploymentSwitcher.failedToSwitch"),
+    await withoutLeavePrompt(() => store.followWorkspace()),
+  );
 }
 
 async function changeDefault(deploymentId: string | null) {
-  const reloads = store.defaultMovesThisBrowser(deploymentId)
-  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
-  switchingTo.value = null
+  const reloads = store.defaultMovesThisBrowser(deploymentId);
+  if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return;
+  switchingTo.value = null;
   report(
-    t('deploymentSwitcher.failedToSetDefault'),
-    await withoutLeavePrompt(() => store.setDefault(deploymentId))
-  )
+    t("deploymentSwitcher.failedToSetDefault"),
+    await withoutLeavePrompt(() => store.setDefault(deploymentId)),
+  );
 }
 
-const SHOWN_STAGES: ReadonlySet<BuildStage> = new Set(['building', 'deploying'])
+const SHOWN_STAGES: ReadonlySet<BuildStage> = new Set([
+  "building",
+  "deploying",
+]);
 
 const buildStatus = computed(() => {
-  const current = build.value
-  if (!current || !SHOWN_STAGES.has(current.stage)) return null
+  const current = build.value;
+  if (!current || !SHOWN_STAGES.has(current.stage)) return null;
   const stage =
-    current.stage === 'building'
+    current.stage === "building"
       ? t(
-          'platformFrame.buildingBuild',
-          { build: buildingName(current) },
-          { escapeParameter: false }
+          "platformFrame.buildingBuild",
+          {
+            build:
+              buildingName(current) ||
+              t("deploymentSwitcher.newDeploymentName"),
+          },
+          { escapeParameter: false },
         )
       : t(
-          'platformFrame.deploying',
+          "platformFrame.deploying",
           { deployment: current.deploymentName },
-          { escapeParameter: false }
-        )
-  const progress = current.stage === 'building' ? current.progress : null
-  const step = progress ? t('platformFrame.buildStep', progress) : null
-  return { stage, step, text: step ? `${stage} ${step}` : stage }
-})
+          { escapeParameter: false },
+        );
+  const progress = current.stage === "building" ? current.progress : null;
+  const step = progress ? t("platformFrame.buildStep", progress) : null;
+  return { stage, step, text: step ? `${stage} ${step}` : stage };
+});
 
 const triggerBuildName = computed(() =>
-  buildStatus.value ? null : pickedDeployment.value?.build_name
-)
+  buildStatus.value ? null : pickedDeployment.value?.build_name,
+);
 
-const switcher = useTemplateRef<HTMLElement>('switcher')
+const switcher = useTemplateRef<HTMLElement>("switcher");
 
 function focusTrigger() {
-  switcher.value?.querySelector('button')?.focus()
+  switcher.value?.querySelector("button")?.focus();
 }
 
 function createCustomDeployment() {
-  if (frames.isAvailable()) focusTrigger()
-  if (frames.open(NEW_DEPLOYMENT_FROM_NODES, 'run_on_row')) return
-  void openCreateCustomDeploymentDialog()
+  if (frames.isAvailable()) focusTrigger();
+  if (frames.open(NEW_DEPLOYMENT_FROM_NODES, "run_on_row")) return;
+  void openCreateCustomDeploymentDialog();
 }
 
 function updateDeployment(deploymentId: string) {
-  focusTrigger()
-  isOpen.value = false
-  frames.open({ step: 'update', deploymentId }, 'pencil')
+  focusTrigger();
+  isOpen.value = false;
+  frames.open({ step: "update", deploymentId }, "pencil");
 }
 
 function reload() {
-  return reloadOntoCurrent(confirmSwitchTo)
+  return reloadOntoCurrent(confirmSwitchTo);
 }
 </script>
