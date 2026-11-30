@@ -214,7 +214,6 @@ export interface BadgeDef {
   /** The text color. */
   readonly color?: string
   readonly bgColor?: string
-  onClick?(): void
 }
 
 export interface NodeInit {

@@ -380,11 +380,14 @@ flowchart TD
     and make no undo step. It pushes an `LGraphBadge` onto `node.badges` and
     returns a disposer that removes that entry only and is safe to call
     twice. An object badge is read once. A function badge is one
-    `LGraphBadge` whose text, colors and click handler the function sets each
-    time the canvas draws it, so a click finds the badge drawn; a function
-    that throws or returns something that is not a badge is reported once
-    and hides the badge from then on. A click handler runs through the
-    listener isolation. Rebuilding the node removes the badge, and a gone
+    `LGraphBadge` whose text and colors the function sets each time the
+    canvas draws it; a function that throws or returns something that is
+    not a badge is reported once and hides the badge from then on. A
+    badge's `onClick` is deferred from 4.0: three converted packs give one,
+    two of them for a "?" help badge that a menu item can carry; `addBadge`
+    refuses it as an unknown field, and the converter drops it and lists the
+    site for a person. The host's clickable badges stay as they are.
+    Rebuilding the node removes the badge, and a gone
     node gets a disposer that does nothing. Under Vue nodes a badge added or
     removed after the node is first drawn shows or goes only when the
     node's badges are next recomputed
@@ -706,7 +709,7 @@ ADR-EXTENSIONS-NODE-API-0070.
   the snapshot keeps the reverse table, and a write passes the name to the
   node's setter, which uses LiteGraph's table.
 - **The isolated call** (`callIsolated` in `shared/listeners.ts`), exported
-  so a badge function and a click handler report as listeners do.
+  so a badge function reports as listeners do.
 - **Undo grouping.** `batch` is the change tracker's own counting
   transaction, not a second one.
 - **Slot ids** (`edit/slotIds.ts`). The host keys a slot by node, side and

@@ -1,15 +1,11 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphBadge, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas
-} from '@/utils/__tests__/canvasTestUtils'
-import type { Comfy, BadgeDef } from '@/platform/nodeApi/v4/types'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+import type { Comfy } from '@/platform/nodeApi/v4/types'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 function drawn(node: LGraphNode): LGraphBadge[] {
@@ -53,8 +49,7 @@ describe('node badges', () => {
 
     expect(drawn(node)[0]).toMatchObject({
       fgColor: defaults.fgColor,
-      bgColor: defaults.bgColor,
-      onClick: undefined
+      bgColor: defaults.bgColor
     })
   })
 
@@ -99,24 +94,6 @@ describe('node badges', () => {
     expect(redraw).toHaveBeenCalledTimes(2)
   })
 
-  it('calls the pack when its badge is clicked, and reports a click handler that throws', () => {
-    const { node, handle } = add()
-    const failure = new Error('click failed')
-    const onClick = vi.fn(() => {
-      throw failure
-    })
-    handle.addBadge({ text: 'go', onClick })
-
-    drawn(node)[0].onClick?.(new MouseEvent('click'))
-
-    expect(onClick).toHaveBeenCalledOnce()
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
-      errorType: 'node_api_listener_failure',
-      surface: 'platform',
-      tags: { event: 'addBadge' }
-    })
-  })
-
   it('hides a badge whose function throws, and reports it once', () => {
     const { node, handle } = add()
     const define = vi.fn(() => {
@@ -149,7 +126,10 @@ describe('node badges', () => {
     ['text that is a number', { text: 5 }],
     ['a color that is not text', { text: 'x', color: 1 }],
     ['a background that is not text', { text: 'x', bgColor: {} }],
-    ['a click handler that is not a function', { text: 'x', onClick: 'go' }],
+    [
+      'a click handler, deferred from 4.0',
+      { text: 'x', onClick: () => undefined }
+    ],
     ['a field badges do not have', { text: 'x', icon: 'star' }]
   ])('refuses %s before touching the node', ([, badge]) => {
     const { node, handle } = add()
@@ -190,51 +170,6 @@ describe('node badges', () => {
   })
 
   describe('on the canvas', () => {
-    function canvasShowing(node: LGraphNode): LGraphCanvas {
-      const canvas = createTestCanvas(
-        graph,
-        createMockCanvasRenderingContext2D()
-      )
-      canvas.visible_nodes = [node]
-      return canvas
-    }
-
-    function pointer(type: string, [clientX, clientY]: readonly number[]) {
-      return new PointerEvent(type, {
-        clientX,
-        clientY,
-        isPrimary: true,
-        button: 0,
-        buttons: type === 'pointerdown' ? 1 : 0
-      })
-    }
-
-    function drawnCenter(node: LGraphNode) {
-      node.drawBadges(createMockCanvasRenderingContext2D())
-      const [badge] = drawn(node)
-      const [x, y, width, height] = badge.boundingRect
-      expect(width).toBeGreaterThan(0)
-      return [node.pos[0] + x + width / 2, node.pos[1] + y + height / 2]
-    }
-
-    it.for([
-      { name: 'an object', given: (badge: BadgeDef) => badge },
-      { name: 'a function', given: (badge: BadgeDef) => () => badge }
-    ])('clicks $name badge where it was drawn', ({ given }) => {
-      const { node, handle } = add()
-      node.pos = [100, 100]
-      node.size = [200, 100]
-      const onClick = vi.fn()
-      handle.addBadge(given({ text: 'Go', onClick }))
-      const canvas = canvasShowing(node)
-      const center = drawnCenter(node)
-
-      canvas.processMouseDown(pointer('pointerdown', center))
-      canvas.processMouseUp(pointer('pointerup', center))
-
-      expect(onClick).toHaveBeenCalledOnce()
-    })
-
     it('draws a badge added after the node was first drawn, and leaves out one removed since, on the next draw', () => {
       const { node, handle } = add()
       const remove = handle.addBadge({ text: 'Gone' })
