@@ -2,7 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { createSharedComposable, until, useStorage } from '@vueuse/core'
 import { compare, valid } from 'semver'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
@@ -33,9 +33,22 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 const mockGetAuthHeader = vi.hoisted(() =>
   vi.fn<() => Promise<Record<string, string> | null>>()
 )
-vi.mock(import('@/stores/authStore'), () => ({
-  useAuthStore: () => ({ getAuthHeader: mockGetAuthHeader })
+const mockAuthUser = vi.hoisted(() => ({
+  state: null as { userId: string | undefined } | null
 }))
+vi.mock(import('@/stores/authStore'), async () => {
+  const { reactive } = await import('vue')
+  const state = reactive({ userId: undefined as string | undefined })
+  mockAuthUser.state = state
+  return {
+    useAuthStore: () => ({
+      getAuthHeader: mockGetAuthHeader,
+      get userId() {
+        return state.userId
+      }
+    })
+  }
+})
 
 vi.mock(import('@/platform/updates/common/releaseService'), () => {
   const getReleases = vi.fn()
@@ -55,6 +68,7 @@ vi.mocked(useStorage).mockReturnValue(ref({}))
 vi.mocked(createSharedComposable).mockImplementation((fn) => fn)
 
 beforeEach(() => {
+  if (mockAuthUser.state) mockAuthUser.state.userId = undefined
   const get = vi.fn((key: string) => {
     if (key === 'Comfy.Notification.ShowVersionUpdates') return true
     return null
@@ -705,6 +719,104 @@ describe('useReleaseStore', () => {
         expect.objectContaining({ project: 'cloud' }),
         { deployEnvironment: undefined }
       )
+    })
+
+    describe('when the signed-in user changes', () => {
+      const userARelease = { ...mockRelease, id: 10, content: 'For user A' }
+      const userBRelease = { ...mockRelease, id: 11, content: 'For user B' }
+
+      beforeEach(() => {
+        mockAuthUser.state!.userId = 'user-a'
+      })
+
+      it("drops the previous user's notes and refetches on account switch", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userARelease
+        ])
+        await store.initialize()
+        expect(store.releases).toEqual([userARelease])
+
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userBRelease
+        ])
+        mockAuthUser.state!.userId = 'user-b'
+        await nextTick()
+        expect(store.releases).not.toContainEqual(userARelease)
+
+        await vi.waitFor(() => expect(store.releases).toEqual([userBRelease]))
+        expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+      })
+
+      it("clears the previous user's notes on logout", async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
+          userARelease
+        ])
+        await store.initialize()
+
+        vi.mocked(releaseService.getReleases).mockResolvedValueOnce([])
+        mockAuthUser.state!.userId = undefined
+        await nextTick()
+
+        expect(store.releases).toEqual([])
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+        )
+        expect(store.releases).toEqual([])
+      })
+
+      it('discards a response that was requested for the previous user', async () => {
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        let resolveUserA: (value: ReleaseNote[] | null) => void = () => {}
+        vi.mocked(releaseService.getReleases)
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              resolveUserA = resolve
+            })
+          )
+          .mockResolvedValueOnce([userBRelease])
+
+        const userAFetch = store.fetchReleases()
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+        )
+
+        mockAuthUser.state!.userId = 'user-b'
+        await nextTick()
+        await vi.waitFor(() => expect(store.releases).toEqual([userBRelease]))
+
+        resolveUserA([userARelease])
+        await userAFetch
+
+        expect(store.releases).toEqual([userBRelease])
+        expect(store.isLoading).toBe(false)
+      })
+
+      it('refetches once sign-in completes after the first fetch', async () => {
+        mockAuthUser.state!.userId = undefined
+        const store = useReleaseStore()
+        const releaseService = useReleaseService()
+        vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+        await store.initialize()
+
+        mockGetAuthHeader.mockResolvedValue({ Authorization: 'Bearer token' })
+        mockAuthUser.state!.userId = 'user-a'
+        await nextTick()
+
+        await vi.waitFor(() =>
+          expect(releaseService.getReleases).toHaveBeenLastCalledWith(
+            expect.objectContaining({ project: 'cloud' }),
+            {
+              deployEnvironment: undefined,
+              authHeader: { Authorization: 'Bearer token' }
+            }
+          )
+        )
+      })
     })
 
     it('should use comfyui_version, not cloud_version, as the current version', async () => {

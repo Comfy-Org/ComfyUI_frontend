@@ -1,7 +1,7 @@
 import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { compare, valid } from 'semver'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
@@ -256,11 +256,16 @@ export const useReleaseStore = defineStore('release', () => {
       .catch(() => null)
   }
 
+  // Bumped when the signed-in Cloud user changes, so a response fetched for
+  // the previous user is discarded instead of shown to the next one.
+  let fetchGeneration = 0
+
   // Fetch releases from API
   async function fetchReleases(): Promise<void> {
     if (isLoading.value) {
       return
     }
+    const generation = fetchGeneration
 
     if (!isCloud && !showVersionUpdates.value) {
       return
@@ -297,17 +302,36 @@ export const useReleaseStore = defineStore('release', () => {
         }
       )
 
+      if (generation !== fetchGeneration) return
+
       if (fetchedReleases !== null) {
         releases.value = fetchedReleases
       } else if (releaseService.error.value) {
         error.value = releaseService.error.value
       }
     } catch (err) {
+      if (generation !== fetchGeneration) return
       error.value =
         err instanceof Error ? err.message : 'Unknown error occurred'
     } finally {
-      isLoading.value = false
+      if (generation === fetchGeneration) isLoading.value = false
     }
+  }
+
+  // Release notes on Cloud can be targeted to the signed-in user, so a
+  // logout or account switch must not keep showing the previous user's notes.
+  if (isCloud) {
+    watch(
+      () => useAuthStore().userId,
+      (next, prev) => {
+        if (next === prev) return
+        fetchGeneration++
+        releases.value = []
+        error.value = null
+        isLoading.value = false
+        void fetchReleases()
+      }
+    )
   }
 
   // Initialize store
