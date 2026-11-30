@@ -2858,9 +2858,6 @@
       },
       "comfy-router:models:invoke": {
         "label": "Run partner models through Comfy Router, using your credits"
-      },
-      "comfy-cloud:workspace-token:mint": {
-        "label": "Use every workspace you're a member of"
       }
     },
     "workspace": {

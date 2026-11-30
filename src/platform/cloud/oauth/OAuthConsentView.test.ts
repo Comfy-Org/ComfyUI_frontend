@@ -126,6 +126,22 @@ const renderConsent = (overrides: Partial<OAuthConsentChallenge> = {}) =>
     }
   })
 
+async function loadConsentFromUrl(
+  overrides: Partial<OAuthConsentChallenge> = {}
+) {
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({ ...challenge, ...overrides })
+  )
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/oauth/consent', component: OAuthConsentView }]
+  })
+  await router.push(
+    `/oauth/consent?oauth_request_id=${challenge.oauth_request_id}`
+  )
+  render(OAuthConsentView, { global: { plugins: [i18n, router] } })
+}
+
 describe('OAuthConsentView', () => {
   beforeEach(() => {
     mockSubmitOAuthConsentDecision.mockResolvedValue(undefined)
@@ -402,10 +418,6 @@ describe('OAuthConsentView', () => {
         'Run workflows and partner models on your behalf, using your credits'
     },
     {
-      scope: 'comfy-cloud:workspace-token:mint',
-      label: "Use every workspace you're a member of"
-    },
-    {
       scope: 'comfy-router:models:unknown',
       label: 'comfy-router:models:unknown'
     }
@@ -441,30 +453,71 @@ describe('OAuthConsentView', () => {
       expected: 'team-workspace'
     }
   ] as const)(
-    'preselects $case for a workspace-token mint grant so Continue works at once',
+    'approves a Desktop sign-in with $case and never shows the consent',
     async ({ workspaces, expected }) => {
-      const user = userEvent.setup()
-      renderWithEnglishCatalog({
+      await loadConsentFromUrl({
         scopes: DESKTOP_SCOPES,
         workspaces: [...workspaces]
       })
 
-      await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-      expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
-        expect.objectContaining({ decision: 'allow', workspaceId: expected })
-      )
+      await waitFor(() => {
+        expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledExactlyOnceWith({
+          oauthRequestId: challenge.oauth_request_id,
+          csrfToken: 'csrf-token',
+          decision: 'allow',
+          workspaceId: expected,
+          expectedRedirectUri: 'http://127.0.0.1:50632/cb'
+        })
+      })
+      expect(screen.getByText('Loading authorization request…')).toBeVisible()
+      expect(
+        screen.queryByText('Comfy Desktop wants access')
+      ).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Continue' })
+      ).not.toBeInTheDocument()
     }
   )
 
-  it('submits another workspace picked for a workspace-token mint grant', async () => {
-    const user = userEvent.setup()
-    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES })
+  it.for([
+    {
+      case: 'a first-party sign-in without the workspace-token mint scope',
+      overrides: { scopes: ['comfy-cloud:user:read'] }
+    },
+    {
+      case: 'a dynamic client asking for the workspace-token mint scope',
+      overrides: { scopes: DESKTOP_SCOPES, client_provenance: 'dynamic' }
+    },
+    {
+      case: 'a Desktop sign-in with no eligible workspace',
+      overrides: { scopes: DESKTOP_SCOPES, workspaces: [] }
+    }
+  ] satisfies { case: string; overrides: Partial<OAuthConsentChallenge> }[])(
+    'still asks for consent on $case',
+    async ({ overrides }) => {
+      await loadConsentFromUrl(overrides)
 
+      expect(
+        await screen.findByText('Comfy Desktop wants access')
+      ).toBeVisible()
+      expect(mockSubmitOAuthConsentDecision).not.toHaveBeenCalled()
+    }
+  )
+
+  it('shows the consent with the error when a Desktop sign-in cannot be approved, so another workspace can be picked', async () => {
+    mockSubmitOAuthConsentDecision.mockRejectedValueOnce(
+      new OAuthApiError('workspace not accessible', 400)
+    )
+    const user = userEvent.setup()
+    await loadConsentFromUrl({ scopes: DESKTOP_SCOPES })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This consent request has expired or has already been used.'
+    )
     await user.click(screen.getByRole('radio', { name: /Team/ }))
     await user.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
+    expect(mockSubmitOAuthConsentDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({
         decision: 'allow',
         workspaceId: 'team-workspace'
