@@ -507,7 +507,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.activeState = clone(graph.serialize() as ComfyWorkflowJSON)
     if (this._restoringState) return
     if (loadedWasSaved) this.initialState = clone(this.activeState)
-    else this.updateModified()
+    else this.updateModifiedFlag()
   }
 
   private adopt(state?: ComfyWorkflowJSON) {
@@ -611,25 +611,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   updateModified(previousState?: ComfyWorkflowJSON) {
-    const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
-    if (workflow) {
-      // Declared non-null, but a tracker can still lack it at runtime.
-      const initialState = this.initialState as ComfyWorkflowJSON | null
-      if (initialState) {
-        workflow.isModified = !ChangeTracker.graphEqual(
-          initialState,
-          this.activeState
-        )
-      } else {
-        reportWorkflowStateAnomaly(
-          'ChangeTracker has no initial state',
-          'ChangeTracker.updateModified',
-          workflow,
-          { isActive: isActiveTracker(this) }
-        )
-      }
-    }
-
+    this.updateModifiedFlag()
     if (!isActiveTracker(this)) return
 
     const autoQueueGraphChanged =
@@ -643,6 +625,26 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.dispatchCustomEvent('graphChanged', this.activeState)
     if (autoQueueGraphChanged) {
       api.dispatchCustomEvent('autoQueueGraphChanged')
+    }
+  }
+
+  private updateModifiedFlag() {
+    const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
+    if (!workflow) return
+    // Declared non-null, but a tracker can still lack it at runtime.
+    const initialState = this.initialState as ComfyWorkflowJSON | null
+    if (initialState) {
+      workflow.isModified = !ChangeTracker.graphEqual(
+        initialState,
+        this.activeState
+      )
+    } else {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker has no initial state',
+        'ChangeTracker.updateModified',
+        workflow,
+        { isActive: isActiveTracker(this) }
+      )
     }
   }
 

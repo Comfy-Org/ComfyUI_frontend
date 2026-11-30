@@ -510,7 +510,9 @@ Host changes outside the folder:
   it back. It moves the saved state with it only when the saved state was the
   loaded one: a saved workflow opened from a restored draft keeps the saved
   file as its saved state (#23795), so undoing back to the draft leaves it
-  unsaved. The user's first pointer press, key press, wheel turn or drop
+  unsaved. Taking the loaded state updates the workflow's modified mark but
+  sends no `graphChanged`: a load is not an edit, so opening a draft
+  schedules no autosave, and the next edit does. The user's first pointer press, key press, wheel turn or drop
   while the hooks run ends that: the graph as it is then is the loaded
   state, and what changes after it, a user edit made while a slow `async`
   hook awaits included, is an undo step that marks the workflow modified

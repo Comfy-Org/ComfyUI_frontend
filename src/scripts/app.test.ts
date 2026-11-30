@@ -26,7 +26,8 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { render } from '@testing-library/vue'
+import { defineComponent, effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -60,6 +61,7 @@ import {
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -184,7 +186,9 @@ const {
     beforeLoadNewGraph: vi.fn<WorkflowService['beforeLoadNewGraph']>(),
     afterLoadNewGraph: vi.fn<WorkflowService['afterLoadNewGraph']>(),
     showPendingWarnings: vi.fn<WorkflowService['showPendingWarnings']>(),
-    restoreRetainedWorkflow: vi.fn<WorkflowService['restoreRetainedWorkflow']>()
+    restoreRetainedWorkflow:
+      vi.fn<WorkflowService['restoreRetainedWorkflow']>(),
+    saveWorkflow: vi.fn<WorkflowService['saveWorkflow']>()
   },
   mockValidateWorkflow: vi.fn<WorkflowValidation['validateWorkflow']>()
 }))
@@ -3929,6 +3933,79 @@ describe('ComfyApp', () => {
         expect(next).not.toBe(kept)
         expect(kept.isDeleted).toBe(true)
         expect(tracker.redoQueue).toHaveLength(0)
+      })
+
+      describe('a saved workflow opened with a recovered draft', () => {
+        const AUTOSAVE_DELAY = 1000
+
+        async function recoveredDraft() {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          onTestFinished(attachLegacyUI(app))
+          const service = await useRealWorkflowService()
+          const workflowStore = useRealWorkflowLifecycle()
+          Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+          const saved = workflowWithFixedIdAndOneNode()
+          const draft = workflowWithFixedIdAndOneNode()
+          draft.nodes[0].title = 'Edited in the draft'
+          const workflow = new ComfyWorkflow({
+            path: 'workflows/draft.json',
+            modified: 0,
+            size: 0
+          })
+          workflow.originalContent = JSON.stringify(saved)
+          workflow.content = JSON.stringify(draft)
+          const tracker = markRaw(new ChangeTracker(workflow, saved))
+          tracker.activeState = draft
+          workflow.changeTracker = tracker
+          workflow.isModified = true
+          workflowStore.attachWorkflow(workflow)
+          return { comfy, service, workflow, tracker }
+        }
+
+        function afterLoadGraphHook(change: () => void = () => {}) {
+          mockExtensionService.invokeExtensionsAsync.mockImplementation(
+            async (hook) => {
+              if (hook !== 'afterLoadGraph') return []
+              change()
+              return [undefined]
+            }
+          )
+        }
+
+        function autoSaveAfterDelay() {
+          useSettingStore().settingValues['Comfy.Workflow.AutoSave'] =
+            'after delay'
+          useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] =
+            AUTOSAVE_DELAY
+          mockWorkflowService.saveWorkflow.mockResolvedValue(true)
+          const { unmount } = render(
+            defineComponent({
+              setup() {
+                useWorkflowAutoSave()
+                return () => null
+              }
+            })
+          )
+          onTestFinished(unmount)
+          return mockWorkflowService.saveWorkflow
+        }
+
+        it('schedules no save when it opens, though a load hook ran, and one save for the next edit', async () => {
+          const { comfy, service, workflow } = await recoveredDraft()
+          afterLoadGraphHook()
+          const saves = autoSaveAfterDelay()
+
+          await expect(service.openWorkflow(workflow)).resolves.toBe(true)
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+
+          expect(workflow.isModified).toBe(true)
+          expect(saves).not.toHaveBeenCalled()
+          expect(comfy.graph.node('1')?.setTitle('Edited after opening')).toBe(
+            true
+          )
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+          expect(saves).toHaveBeenCalledOnce()
+        })
       })
     })
 
