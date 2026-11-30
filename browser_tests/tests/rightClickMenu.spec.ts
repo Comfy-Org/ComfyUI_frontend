@@ -158,6 +158,78 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
   })
 })
 
+test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
+  test.use({ viewport: { width: 650, height: 900 } })
+
+  test.beforeEach(async ({ comfyPage }) => {
+    await comfyPage.workflow.newBlankWorkflow()
+    await comfyPage.canvasOps.rightClick(400, 320)
+    await comfyPage.contextMenu.clickLitegraphMenuItem('Add Node')
+  })
+
+  test('Keeps nested menus separate when the left edge is exhausted', async ({
+    comfyPage
+  }) => {
+    const { page, contextMenu } = comfyPage
+    await page.getByRole('menuitem', { name: 'model >', exact: true }).hover()
+    await page
+      .getByRole('menuitem', { name: 'sampling >', exact: true })
+      .hover()
+    await page
+      .getByRole('menuitem', { name: 'schedulers >', exact: true })
+      .hover()
+
+    const parentMenu = contextMenu.litegraphMenuContaining('schedulers >')
+    const childMenu = contextMenu.litegraphMenuContaining('BasicScheduler')
+    await expect(childMenu).toBeVisible()
+    const parent = await parentMenu.evaluate((menu) => {
+      const { left, right } = menu.getBoundingClientRect()
+      return { left, right }
+    })
+    const child = await childMenu.evaluate((menu) => {
+      const { left, right, width } = menu.getBoundingClientRect()
+      return { left, right, width }
+    })
+
+    expect(
+      parent.right + child.width,
+      'The child fits to the right'
+    ).toBeLessThanOrEqual(650)
+    expect(
+      Math.max(
+        0,
+        Math.min(parent.right, child.right) - Math.max(parent.left, child.left)
+      ),
+      'The child must not cover its parent when another side has room'
+    ).toBe(0)
+  })
+
+  test('Closing all menus cancels a pending hover submenu', async ({
+    comfyPage
+  }) => {
+    const { page, contextMenu } = comfyPage
+    const category = page.getByRole('menuitem', {
+      name: 'model >',
+      exact: true
+    })
+    const target = (await category.boundingBox())!
+    const clockStart = new Date('2026-11-30T00:00:00Z')
+    await page.clock.install({ time: clockStart })
+    await page.clock.pauseAt(clockStart)
+    await page.mouse.move(
+      target.x + target.width / 2,
+      target.y + target.height / 2
+    )
+    await expect(contextMenu.litegraphContextMenu).toHaveCount(2)
+
+    await page.evaluate(() => window.LiteGraph!.closeAllContextMenus())
+    await expect(contextMenu.litegraphContextMenu).toHaveCount(0)
+    await page.clock.runFor(1_000)
+
+    await expect(contextMenu.litegraphContextMenu).toHaveCount(0)
+  })
+})
+
 test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
   test('Can open properties panel', async ({ comfyPage }) => {
     await comfyPage.canvas.click({
