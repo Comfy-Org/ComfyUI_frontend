@@ -3311,7 +3311,16 @@ describe('ComfyApp', () => {
       const tabA = workflowStore.activeWorkflow
       assert(tabA?.graph && tabA.changeTracker)
       await app.loadApiJson(probe, 'tab-b')
-      return { comfy, workflowService, tabA, graphA: tabA.graph }
+      const tabB = workflowStore.activeWorkflow
+      assert(tabB?.graph && tabB.changeTracker)
+      return {
+        comfy,
+        workflowService,
+        tabA,
+        graphA: tabA.graph,
+        tabB,
+        graphB: tabB.graph
+      }
     }
 
     it('retires the handles of the open workflow when a tab switch shows the live graph of another, and gives working ones there', async () => {
@@ -3352,6 +3361,32 @@ describe('ComfyApp', () => {
       expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
       expect(tracker.initialState).toEqual(baseline)
       expect(tabA.isModified).toBe(true)
+    })
+
+    it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, after an undo made there while it was not shown', async () => {
+      const { comfy, workflowService, tabA, tabB, graphB } = await twoLiveTabs()
+      const tracker = tabB.changeTracker
+      comfy.graph.node('1')?.setTitle('Edited in B')
+      await workflowService.openWorkflow(tabA)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
+      let hookRunsLeft = 1
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          const node = graphB.getNodeById(toNodeId(1))
+          if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
+          node.title = 'Set on the switch'
+          return [undefined]
+        }
+      )
+
+      await workflowService.openWorkflow(tabB)
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
+      expect(tracker.undoQueue).toHaveLength(1)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
     })
 
     it.for([

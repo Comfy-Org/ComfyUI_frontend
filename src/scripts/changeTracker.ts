@@ -355,7 +355,7 @@ function getExecutionGraphState(value: unknown): unknown {
   return executionGraph
 }
 
-/** How long after an undo or redo, at most, what packs change joins the restored state instead of being an undo step. */
+/** How long after an undo or redo, at most, what packs change joins the restored state instead of being an undo step; showing the tab ends it sooner. */
 export const RESTORE_SETTLING_MS = 1000
 
 const reportedInactiveCalls = new Set<string>()
@@ -578,6 +578,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   restore() {
+    this.endSettling()
     const app = useApp()
     if (this.ds) {
       app.canvas.ds.scale = this.ds.scale

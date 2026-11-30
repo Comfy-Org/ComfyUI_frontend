@@ -522,7 +522,8 @@ Host changes outside the folder:
   hook awaits included, is an undo step that marks the workflow modified
   (`beginLoadHooks()`, `endLoadHooks()`); during an undo or redo it also
   ends the window below. After an undo or redo, until the user's next action
-  (a pointer press, key press, wheel turn or drop), the next undo or redo, or
+  (a pointer press, key press, wheel turn or drop), the next undo or redo, a
+  switch that shows its tab (`restore()`, before the switch's hooks run), or
   one second after the restore (`RESTORE_SETTLING_MS`), whichever comes
   first, it takes a change into the restored state instead of recording it,
   so a pack reacting to the restore keeps redo
