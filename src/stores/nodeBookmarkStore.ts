@@ -2,6 +2,7 @@ import { clone } from 'es-toolkit/compat'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 
+import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { BookmarkCustomization } from '@comfyorg/settings-core/types'
 import type { TreeNode } from '@/types/treeExplorerTypes'
@@ -35,20 +36,22 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
 
   let pendingBookmarkEdit: Promise<unknown> = Promise.resolve()
   let queuedBookmarkEdits = 0
-  const refusedFolderRenames = new Map<string, string>()
 
   const afterPendingBookmarkEdit = <T>(edit: () => Promise<T>): Promise<T> => {
     queuedBookmarkEdits++
     const next = pendingBookmarkEdit.then(edit).finally(() => {
       queuedBookmarkEdits--
-      if (queuedBookmarkEdits === 0) refusedFolderRenames.clear()
     })
     pendingBookmarkEdit = next.catch(() => undefined)
     return next
   }
 
-  const currentFolderPath = (nodePath: string) =>
-    refusedFolderRenames.get(nodePath) ?? nodePath
+  const unlessBookmarksSaving = <T>(edit: () => Promise<T>): Promise<T> =>
+    queuedBookmarkEdits > 0
+      ? Promise.reject(
+          new Error(t('sideToolbar.nodeLibraryTab.bookmarksStillSaving'))
+        )
+      : afterPendingBookmarkEdit(edit)
 
   const toggleBookmark = (node: ComfyNodeDefImpl) =>
     afterPendingBookmarkEdit(async () => {
@@ -93,8 +96,8 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     parent: ComfyNodeDefImpl | undefined,
     folderName: string
   ) =>
-    afterPendingBookmarkEdit(async () => {
-      const parentPath = parent ? currentFolderPath(parent.nodePath) : ''
+    unlessBookmarksSaving(async () => {
+      const parentPath = parent?.nodePath ?? ''
       const newFolderPath = parentPath + folderName + '/'
       await writeBookmarkAdded(newFolderPath)
       return newFolderPath
@@ -103,7 +106,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
   const renameBookmarkFolder = (
     folderNode: ComfyNodeDefImpl,
     newName: string
-  ) => afterPendingBookmarkEdit(() => renameFolder(folderNode, newName))
+  ) => unlessBookmarksSaving(() => renameFolder(folderNode, newName))
 
   const renameFolder = async (
     folderNode: ComfyNodeDefImpl,
@@ -117,7 +120,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
       throw new Error('Folder name cannot contain "/"')
     }
 
-    const folderPath = currentFolderPath(folderNode.nodePath)
+    const folderPath = folderNode.nodePath
     const newNodePath =
       folderPath.split('/').slice(0, -2).concat(newName).join('/') + '/'
 
@@ -135,21 +138,18 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
         b.startsWith(folderPath) ? b.replace(folderPath, newNodePath) : b
       )
     )
-    if (outcome.status === 'refused') {
-      refusedFolderRenames.set(newNodePath, folderPath)
-      return
-    }
+    if (outcome.status === 'refused') return
     await renameBookmarkCustomization(folderPath, newNodePath)
   }
 
   const deleteBookmarkFolder = (folderNode: ComfyNodeDefImpl) =>
-    afterPendingBookmarkEdit(() => deleteFolder(folderNode))
+    unlessBookmarksSaving(() => deleteFolder(folderNode))
 
   const deleteFolder = async (folderNode: ComfyNodeDefImpl) => {
     if (!folderNode.isDummyFolder) {
       throw new Error('Cannot delete non-folder node')
     }
-    const folderPath = currentFolderPath(folderNode.nodePath)
+    const folderPath = folderNode.nodePath
     const outcome = await settingStore.set(
       BOOKMARK_SETTING_ID,
       bookmarks.value.filter(
