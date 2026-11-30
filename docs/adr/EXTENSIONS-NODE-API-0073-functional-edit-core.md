@@ -276,11 +276,15 @@ flowchart TD
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
     type, colors, shape, position and direction, and an input's `widget`.
     - The canvas renderer draws the colors and the shape; under Vue nodes the
-      dot keeps its type's color and draws `'directional'` as a circle
+      dot keeps its type's color and is round
       ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
-      while `direction` shapes the links in both renderers. The slot visuals
-      stay in 4.0: rgthree-comfy, comfyui-kjnodes, cg-use-everywhere and
-      comfyui-mxtoolkit set them, and the canvas renderer is the default.
+      while `direction` shapes the links in both renderers. The slot colors
+      and shapes stay in 4.0: rgthree-comfy, comfyui-kjnodes,
+      cg-use-everywhere and comfyui-mxtoolkit set them, and the canvas
+      renderer is the default. The `'directional'` shape, an arrow, is
+      deferred: only rgthree's relay uses it (1 pack), and Vue nodes draw it
+      as a circle, so it waits for #24161. A host slot drawn as an arrow
+      snapshots as `'default'`, as any shape with no name here does.
     - A name another slot on the same side has is refused, so slots stay
       addressable by name. The empty name is allowed on any number of slots,
       as V2 allowed it and the host's own `Reroute` uses it; `byName('')`
@@ -636,7 +640,8 @@ ADR-EXTENSIONS-NODE-API-0070.
   changing a host object's field. Slot visuals
   ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)):
   `SlotConnectionDot.vue` colors a dot by its type only and draws
-  `RenderShape.ARROW` as a circle. Double click
+  `RenderShape.ARROW` as a circle, which is why `'directional'` is
+  deferred. Double click
   ([#24162](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24162),
   ADR-EXTENSIONS-NODE-API-0071 decision 28).
 - **Unpinning makes a node resizable** (decision 8,

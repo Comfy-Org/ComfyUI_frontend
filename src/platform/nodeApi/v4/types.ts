@@ -266,7 +266,8 @@ export type SlotSide = 'input' | 'output'
 /** A slot id, else a slot name, else a position on the node. */
 export type SlotRef = string | { readonly index: number }
 
-export type SlotShape = 'default' | 'optional' | 'list' | 'directional'
+/** `'default'` is the host's own choice, and how a shape with no name here reads. */
+export type SlotShape = 'default' | 'optional' | 'list'
 
 export type SlotDirection = 'none' | 'up' | 'down' | 'left' | 'right' | 'center'
 
@@ -288,7 +289,7 @@ export interface SlotPatch {
   readonly color?: string | null
   /** The dot's color when the slot is not connected; as for `color` (#24161). */
   readonly colorWhenUnconnected?: string | null
-  /** The canvas renderer draws each shape; Vue nodes draw `'directional'` as a circle until #24161 lands. */
+  /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
   readonly shape?: SlotShape | null
   /** The slot's center relative to the node's body; not for a widget's socket. */
   readonly position?: Point | null

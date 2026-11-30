@@ -227,11 +227,14 @@ describe('slot handles', () => {
       expect(Object.isFrozen(snapshot?.position)).toBe(true)
     })
 
-    it('snapshot a shape slots do not name as the default', () => {
-      source.outputs[0].shape = RenderShape.BOX
+    it.for([RenderShape.BOX, RenderShape.ARROW])(
+      'snapshot a shape slots do not name (%s) as the default',
+      (shape) => {
+        source.outputs[0].shape = shape
 
-      expect(sourceHandle.outputs.at(0)?.snapshot()?.shape).toBe('default')
-    })
+        expect(sourceHandle.outputs.at(0)?.snapshot()?.shape).toBe('default')
+      }
+    )
 
     it('read the subgraph input a link inside a subgraph comes from', () => {
       const subgraph = createTestSubgraph({

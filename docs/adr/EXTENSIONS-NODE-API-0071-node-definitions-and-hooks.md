@@ -158,9 +158,12 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     - An output's `shape` is given to `addOutput` as the host's `RenderShape`,
       through the name table `updateSlot` uses (`edit/slotVocabulary.ts`), so
       the host draws and saves it and a load keeps it; `'default'` leaves the
-      host's choice. `'directional'` draws an arrow in the canvas renderer;
-      Vue nodes draw a round dot for it (#24161). Inputs take no shape, as in
-      V2. rgthree declares its relay's output `'directional'`.
+      host's choice. Inputs take no shape, as in V2. The `'directional'`
+      arrow is deferred from 4.0: one converted pack declares it (rgthree,
+      for its relay's output), and Vue nodes draw it as a round dot
+      ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
+      so it waits for the slot visuals of both renderers; the converter
+      lists rgthree's site for a person.
     - `presentation` uses the three fields the host already owns in both
       renderers, set on the class, so a node a load, paste or undo rebuilds
       gets them again. `title: 'hidden'` is the class's `title_mode`
@@ -189,8 +192,8 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     of exactly a text `name` and a `type`
     that slot edits accept (ADR-EXTENSIONS-NODE-API-0073 decision 16: the
     host's slot-type registry fails to make a node otherwise); for an output
-    an optional `shape` of `'default'`, `'optional'`, `'list'` or
-    `'directional'`; and a presentation of `title` (`'default'` or `'hidden'`), `resizable` and
+    an optional `shape` of `'default'`, `'optional'` or `'list'`; and a
+    presentation of `title` (`'default'` or `'hidden'`), `resizable` and
     `collapsible` (booleans) only. A slot name may be empty, because a stored
     pack declares one. Whether the type name is taken is checked last, after
     every read of the definition and just before the class registers,

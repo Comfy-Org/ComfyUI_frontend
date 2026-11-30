@@ -255,6 +255,11 @@ describe('slot edits', () => {
       },
       { name: 'an unknown shape', on: anInput, patch: { shape: 'star' } },
       {
+        name: 'the directional shape, deferred from 4.0',
+        on: anOutput,
+        patch: { shape: 'directional' }
+      },
+      {
         name: 'an unknown direction',
         on: anInput,
         patch: { direction: 'sideways' }

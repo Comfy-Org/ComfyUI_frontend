@@ -610,6 +610,13 @@ describe('node definitions', () => {
         definition: { type: 'T', outputs: [{ name: 'o', type: '*', shape: 7 }] }
       },
       {
+        name: 'a directional output, deferred from 4.0',
+        definition: {
+          type: 'T',
+          outputs: [{ name: 'o', type: '*', shape: 'directional' }]
+        }
+      },
+      {
         name: 'an output shape that is null',
         definition: {
           type: 'T',
@@ -642,7 +649,7 @@ describe('node definitions', () => {
           { type: 'T', outputs: [{ name: 'o', type: '*', shape: 'star' }] }
         ])
       ).toThrow(
-        /^define needs outputs\[0\].shape of default, optional, list, directional, not 'star'/
+        /^define needs outputs\[0\].shape of default, optional, list, not 'star'/
       )
     })
 

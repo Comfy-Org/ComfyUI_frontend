@@ -268,7 +268,7 @@ describe('edits and what a load keeps of them', () => {
         comfy.defs.define(packId, {
           type,
           outputs: [
-            { name: 'REPEATER', type: '_NODE_REPEATER_', shape: 'directional' },
+            { name: 'maybe', type: 'INT', shape: 'optional' },
             { name: 'many', type: 'INT', shape: 'list' },
             { name: 'own', type: 'INT', shape: 'default' },
             { name: 'plain', type: 'INT' }
@@ -282,16 +282,16 @@ describe('edits and what a load keeps of them', () => {
         defined.outputs.all()?.map((slot) => slot.snapshot()?.shape)
 
       expect(node?.outputs.map(({ shape }) => shape)).toEqual([
-        RenderShape.ARROW,
+        RenderShape.HollowCircle,
         RenderShape.GRID,
         undefined,
         undefined
       ])
-      expect(shapes()).toEqual(['directional', 'list', 'default', 'default'])
+      expect(shapes()).toEqual(['optional', 'list', 'default', 'default'])
 
       graph.configure(JSON.parse(JSON.stringify(graph.serialize())))
 
-      expect(shapes()).toEqual(['directional', 'list', 'default', 'default'])
+      expect(shapes()).toEqual(['optional', 'list', 'default', 'default'])
     })
   })
 
