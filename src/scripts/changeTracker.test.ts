@@ -36,10 +36,15 @@ import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionStore } from '@/stores/executionStore'
 import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import {
+  createNodeExecutionId,
+  createNodeLocatorId
+} from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 const mockAssert = vi.hoisted(() => vi.fn())
@@ -2559,6 +2564,59 @@ describe('ChangeTracker', () => {
 
       expect(restoredNavigation).toEqual([])
       expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph)
+    })
+
+    it('shows each subgraph instance its own output from a job that finished in a background tab', () => {
+      const rootGraph = createTestRootGraph()
+      const subgraph = rootGraph.createSubgraph(createTestSubgraphData())
+      const interior = new LGraphNode('InteriorNode')
+      interior.id = toNodeId(10)
+      subgraph.add(interior)
+      const [first, second] = [5, 6].map((id) => {
+        const host = createTestSubgraphNode(subgraph, { id })
+        rootGraph.add(host)
+        return host
+      })
+      Object.assign(app, { rootGraph })
+      const background = createTracker()
+      background.workflow.changeTracker = background
+      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const executionStore = useExecutionStore()
+      executionStore.queuedJobs = {
+        'job-a': fromPartial({ workflow: background.workflow })
+      }
+      vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
+      vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
+      vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
+      ChangeTracker.init()
+      const imageFor = (filename: string) => ({
+        images: [{ filename, subfolder: '', type: 'output' as const }]
+      })
+      for (const [node, filename] of [
+        ['5:10', 'five.png'],
+        ['6:10', 'six.png']
+      ])
+        api.dispatchCustomEvent('executed', {
+          prompt_id: 'job-a',
+          node,
+          display_node: node,
+          output: imageFor(filename)
+        })
+
+      useWorkflowStore().activeWorkflow = fromPartial({
+        changeTracker: background
+      })
+      background.restore()
+
+      const locator = createNodeLocatorId(subgraph.id, interior.id)
+      const store = useNodeOutputStore()
+      const outputsOf = (host: LGraphNode) =>
+        store.getInstanceOutputs(
+          locator,
+          createNodeExecutionId([host.id, interior.id])
+        ).outputs
+      expect(outputsOf(first)).toEqual(imageFor('five.png'))
+      expect(outputsOf(second)).toEqual(imageFor('six.png'))
     })
   })
 
