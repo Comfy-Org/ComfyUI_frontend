@@ -25,7 +25,9 @@
               : [
                   'inset-6 m-auto size-auto max-w-280 translate-none',
                   // fallow-ignore-next-line css-token-drift
-                  'max-h-[min(64rem,calc(100dvh-3rem))]'
+                  'max-h-[min(64rem,calc(100dvh-3rem))]',
+                  // fallow-ignore-next-line css-token-drift
+                  'min-h-[min(12rem,calc(100dvh-3rem))]'
                 ]
           )
         "
@@ -117,10 +119,13 @@ const { t } = useI18n()
 const isPreinstall = computed(
   () => session.value?.request.step === 'preinstall' && !session.value.shownStep
 )
+const fitsContentHeight = computed(
+  () => isPreinstall.value || session.value?.request.step === 'update'
+)
 const fittedHeight = computed(() =>
-  contentHeight.value === null
-    ? undefined
-    : { height: `${contentHeight.value}px` }
+  fitsContentHeight.value && contentHeight.value !== null
+    ? { height: `${contentHeight.value}px` }
+    : undefined
 )
 const title = computed(() =>
   isPreinstall.value

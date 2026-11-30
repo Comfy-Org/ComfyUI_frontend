@@ -287,6 +287,35 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
   })
 
+  it('keeps the full frame for steps that do not fit their content', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame once pre-install moves to the models step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'step-shown', step: 'models' },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
   it('keeps the full frame when Platform asks for no height', async () => {
     renderHost()
     const store = usePlatformFrameStore()

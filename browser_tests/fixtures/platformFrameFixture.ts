@@ -81,7 +81,13 @@ async function openFrame(
 }
 
 async function askForHeight(page: Page, height: number | null) {
-  const platformPage = page.frame({ url: /^https:\/\/platform\.e2e\.test\// })
+  const platformUrl = /^https:\/\/platform\.e2e\.test\//
+  await expect
+    .poll(() => page.frame({ url: platformUrl }) !== null, {
+      message: 'The Platform frame loads its page'
+    })
+    .toBe(true)
+  const platformPage = page.frame({ url: platformUrl })
   if (!platformPage) throw new Error('The Platform frame is not loaded')
   await platformPage.evaluate(
     (asked) =>
