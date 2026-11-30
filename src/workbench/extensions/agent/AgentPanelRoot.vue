@@ -3242,6 +3242,17 @@ watch(
   { immediate: true }
 )
 
+// DES-1383 prototype: the blank canvas prompt sends its query as the first
+// message. A prompt set before the panel mounts waits until it has mounted.
+function sendPendingPrompt(): void {
+  const prompt = agentPanelStore.pendingSendPrompt
+  if (!prompt) return
+  agentPanelStore.pendingSendPrompt = null
+  handleComposerSend(prompt, [])
+}
+watch(() => agentPanelStore.pendingSendPrompt, sendPendingPrompt)
+onMounted(() => void nextTick(sendPendingPrompt))
+
 watch(() => canvasStore.currentGraph, canvasStore.stopNodePicking, {
   flush: 'sync'
 })
