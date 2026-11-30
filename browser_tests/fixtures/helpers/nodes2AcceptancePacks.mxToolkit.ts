@@ -16,6 +16,14 @@ export const test = comfyPageFixture.extend<{
   mxWorkflow: async ({ comfyPage }, use) => {
     await use(async (type) => {
       await comfyPage.workflow.loadWorkflow(`nodes2Acceptance/${type}`)
+      await comfyPage.page.evaluate(() => {
+        const canvas = window.app!.canvas
+        canvas.ds.scale = 1
+        canvas.ds.offset[0] = 0
+        canvas.ds.offset[1] = 0
+        canvas.setDirty(true, true)
+      })
+      await comfyPage.nextFrame()
       return toNodeId('1')
     })
   }
