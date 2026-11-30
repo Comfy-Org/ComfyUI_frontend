@@ -742,6 +742,36 @@ describe('TopUpCreditsDialogContentWorkspace', () => {
     }
   }
 
+  it.for([
+    { maxTopupCents: 2000, pay: 'Pay $20.00' },
+    { maxTopupCents: 500, pay: 'Pay $5.00' }
+  ])(
+    'adopts $pay when a lowered max arrives without a suggestion',
+    async ({ maxTopupCents, pay }) => {
+      const balance = ref<BalanceInfo | null>(null)
+      Object.assign(mockBillingContext(), { balance })
+      renderDialog()
+
+      balance.value = {
+        amountMicros: 10_000,
+        currency: 'usd',
+        effectiveBalanceMicros: 10_000,
+        effectiveBalanceAuthoritative: true,
+        suggestedTopupAmountCents: null,
+        maxTopupCents,
+        maxTopupCredits: usdToCredits(maxTopupCents / 100)
+      }
+      await nextTick()
+
+      expect(screen.getByRole('button', { name: '$25' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '$50' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: '$100' })).toBeDisabled()
+      await clickAddCredits()
+
+      expect(screen.getByRole('button', { name: pay })).toBeEnabled()
+    }
+  )
+
   it('adopts a suggestion that arrives after the dialog opens', async () => {
     const balanceArrives = renderBeforeBalanceArrives()
 
