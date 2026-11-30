@@ -13,6 +13,11 @@ import { useWidgetValueStore } from './widgetValueStore'
 import { widgetComponentStores } from './widgetComponents'
 
 const samples = {
+  widgetFavorite: {
+    wireKey: 'favoritedWidgets',
+    wire: 3,
+    component: { rank: 3 }
+  },
   widgetFolderLock: {
     wireKey: 'widget_folder_locks',
     wire: ['MOSS', 'image'],

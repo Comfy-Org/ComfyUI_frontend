@@ -1,111 +1,69 @@
+import { sortBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 
-import {
-  nodeLocatorIdOf,
-  normalizeFavoritedWidgets
-} from '@/core/graph/favoritedWidgets'
-import type {
-  FavoritedWidget,
-  StoredFavoritedWidgets
-} from '@/core/graph/favoritedWidgets'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
+import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
 
-function toRuntimeWidgetId(
-  rootGraphId: string,
-  { nodeLocatorId, widgetName }: FavoritedWidget
-): WidgetId[] {
-  const parsed = parseNodeLocatorId(nodeLocatorId)
-  return parsed ? [widgetId(rootGraphId, parsed.localNodeId, widgetName)] : []
-}
-
-/** Widgets starred for the properties panel, persisted per workflow in `graph.extra.favoritedWidgets`. */
+/** Widgets starred for the properties panel, ranked by their widget favorite components. */
 export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
-  const workflowStore = useWorkflowStore()
+  const favorites = useWidgetFavoriteStore()
   const canvasStore = useCanvasStore()
-
-  const favorites = ref<FavoritedWidget[]>([])
-
-  function toFavorite(node: LGraphNode, widget: IBaseWidget): FavoritedWidget {
-    return { nodeLocatorId: nodeLocatorIdOf(node), widgetName: widget.name }
-  }
-
-  function loadFromWorkflow() {
-    const graph = useApp().rootGraphOrUndefined
-    if (!graph) return
-    favorites.value =
-      normalizeFavoritedWidgets(graph, graph.extra.favoritedWidgets)
-        ?.favorites ?? []
-  }
-
-  function saveToWorkflow() {
-    const graph = useApp().rootGraphOrUndefined
-    if (!graph) return
-    const stored: StoredFavoritedWidgets = {
-      version: 2,
-      favorites: favorites.value
-    }
-    graph.extra.favoritedWidgets = stored
-    canvasStore.canvas?.setDirty(true, true)
-  }
-
-  const favoritedWidgetIds = computed(() => {
-    const graph = useApp().rootGraphOrUndefined
-    if (!graph) return new Set<WidgetId>()
-    return new Set(
-      favorites.value.flatMap((favorite) =>
-        toRuntimeWidgetId(graph.id, favorite)
-      )
-    )
-  })
 
   const validFavoritedWidgets = computed((): NodeWidgetsList => {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return []
-    return favorites.value.flatMap(({ nodeLocatorId, widgetName }) => {
-      const node = getNodeByLocatorId(graph, nodeLocatorId)
-      const widget = node?.widgets?.find((w) => w.name === widgetName)
-      return node && widget ? [{ node, widget }] : []
-    })
+    const ranked = sortBy(favorites.entries(graph.id), [
+      ([, { rank }]) => rank,
+      ([id]) => id
+    ])
+    const live = new Map<WidgetId, NodeWidgetsList[number]>(
+      collectAllNodes(graph).flatMap((node) =>
+        (node.widgets ?? []).flatMap(
+          (widget): [WidgetId, NodeWidgetsList[number]][] => {
+            const id = getWidgetIdForNode(node, widget)
+            return id ? [[id, { node, widget }]] : []
+          }
+        )
+      )
+    )
+    return ranked.flatMap(([id]) => live.get(id) ?? [])
   })
 
   function isFavorited(node: LGraphNode, widget: IBaseWidget): boolean {
     const id = getWidgetIdForNode(node, widget)
-    return id !== undefined && favoritedWidgetIds.value.has(id)
+    return id !== undefined && favorites.get(id) !== undefined
+  }
+
+  function nextRank(id: WidgetId): number {
+    const ranks = favorites
+      .entries(parseWidgetId(id).graphId)
+      .map(([, { rank }]) => rank)
+    return Math.max(-1, ...ranks) + 1
   }
 
   function toggleFavorite(node: LGraphNode, widget: IBaseWidget) {
-    const graph = useApp().rootGraphOrUndefined
     const id = getWidgetIdForNode(node, widget)
-    if (!graph || !id) return
-    favorites.value = favoritedWidgetIds.value.has(id)
-      ? favorites.value.filter(
-          (favorite) => !toRuntimeWidgetId(graph.id, favorite).includes(id)
-        )
-      : [...favorites.value, toFavorite(node, widget)]
-    saveToWorkflow()
+    if (!id) return
+    favorites.set(id, favorites.get(id) ? undefined : { rank: nextRank(id) })
+    canvasStore.canvas?.setDirty(true, true)
   }
 
   function reorderFavorites(reordered: NodeWidgetsList) {
-    favorites.value = reordered.map(({ node, widget }) =>
-      toFavorite(node, widget)
-    )
-    saveToWorkflow()
+    reordered.forEach(({ node, widget }, rank) => {
+      const id = getWidgetIdForNode(node, widget)
+      if (id) favorites.set(id, { rank })
+    })
+    canvasStore.canvas?.setDirty(true, true)
   }
-
-  watch(() => workflowStore.activeWorkflow?.path, loadFromWorkflow, {
-    immediate: true
-  })
 
   return {
     validFavoritedWidgets,

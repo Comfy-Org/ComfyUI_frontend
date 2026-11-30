@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from 'vitest'
 
+import { adoptSavedFavoritedWidgets } from '@/core/graph/favoritedWidgets'
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
@@ -52,77 +53,65 @@ function addHost(subgraph: Subgraph, id: number) {
   return host
 }
 
+function loadWithSavedFavorites(favoritedWidgets: unknown) {
+  const saved = app.rootGraph.serialize()
+  app.rootGraph.configure({
+    ...saved,
+    extra: { ...saved.extra, favoritedWidgets }
+  })
+}
+
+function adoptIntoLiveGraph(favoritedWidgets: unknown) {
+  app.rootGraph.extra.favoritedWidgets = favoritedWidgets
+  adoptSavedFavoritedWidgets(app.rootGraph)
+}
+
+function savedFavorites() {
+  const saved = app.rootGraph.serialize()
+  return {
+    extra: saved.extra?.favoritedWidgets,
+    nodes: Object.fromEntries(
+      saved.nodes.flatMap((node) => {
+        const favorites = node.properties?.favoritedWidgets
+        return favorites === undefined ? [] : [[node.id, favorites]]
+      })
+    )
+  }
+}
+
 function favoriteNames(store: ReturnType<typeof useFavoritedWidgetsStore>) {
   return store.validFavoritedWidgets.map(({ widget }) => widget.name)
 }
 
 describe('useFavoritedWidgetsStore', () => {
-  it('persists favorites to workflow.extra in display order', () => {
+  it('saves favorites as ranked components on their nodes', () => {
     const sampler = addNode(3, 'KSampler', ['seed', 'steps'])
     const store = useFavoritedWidgetsStore()
 
     store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
     store.toggleFavorite(sampler, widgetOf(sampler, 'seed'))
 
-    expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-      version: 2,
-      favorites: [
-        { nodeLocatorId: '3', widgetName: 'steps' },
-        { nodeLocatorId: '3', widgetName: 'seed' }
-      ]
-    })
     expect(favoriteNames(store)).toEqual(['steps', 'seed'])
+    expect(savedFavorites()).toEqual({
+      extra: undefined,
+      nodes: { 3: { steps: 0, seed: 1 } }
+    })
   })
 
-  it('skips malformed stored entries and keeps the valid ones', () => {
-    const loader = addNode(2, 'Loader', ['ckpt_name'])
-    app.rootGraph.extra.favoritedWidgets = {
-      version: 2,
-      favorites: [
-        { nodeLocatorId: 'not a locator', widgetName: 'seed' },
-        { nodeLocatorId: '2', widgetName: '' },
-        { nodeId: 2, widgetName: 'ckpt_name' },
-        'garbage',
-        { nodeLocatorId: '2', widgetName: 'ckpt_name' }
-      ]
-    }
-
-    const store = useFavoritedWidgetsStore()
-
-    expect(store.isFavorited(loader, widgetOf(loader, 'ckpt_name'))).toBe(true)
-    expect(favoriteNames(store)).toEqual(['ckpt_name'])
-  })
-
-  it('leaves favorites of deleted nodes out of the valid list', () => {
-    addNode(2, 'Loader', ['ckpt_name'])
-    app.rootGraph.extra.favoritedWidgets = {
-      version: 2,
-      favorites: [
-        { nodeLocatorId: '9', widgetName: 'seed' },
-        { nodeLocatorId: '2', widgetName: 'ckpt_name' }
-      ]
-    }
-
-    const store = useFavoritedWidgetsStore()
-
-    expect(favoriteNames(store)).toEqual(['ckpt_name'])
-  })
-
-  it('persists a reordered list', () => {
+  it('rewrites ranks when favorites are reordered', () => {
     const sampler = addNode(3, 'KSampler', ['seed', 'steps'])
+    const loader = addNode(2, 'Loader', ['ckpt_name'])
     const store = useFavoritedWidgetsStore()
     store.toggleFavorite(sampler, widgetOf(sampler, 'seed'))
+    store.toggleFavorite(loader, widgetOf(loader, 'ckpt_name'))
     store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
 
     store.reorderFavorites([...store.validFavoritedWidgets].reverse())
 
-    expect(favoriteNames(store)).toEqual(['steps', 'seed'])
-    expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-      version: 2,
-      favorites: [
-        { nodeLocatorId: '3', widgetName: 'steps' },
-        { nodeLocatorId: '3', widgetName: 'seed' }
-      ]
+    expect(favoriteNames(store)).toEqual(['steps', 'ckpt_name', 'seed'])
+    expect(savedFavorites().nodes).toEqual({
+      2: { ckpt_name: 1 },
+      3: { steps: 0, seed: 2 }
     })
   })
 
@@ -134,10 +123,23 @@ describe('useFavoritedWidgetsStore', () => {
     store.toggleFavorite(sampler, widgetOf(sampler, 'seed'))
 
     expect(store.isFavorited(sampler, widgetOf(sampler, 'seed'))).toBe(false)
-    expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-      version: 2,
-      favorites: []
-    })
+    expect(savedFavorites().nodes).toEqual({})
+  })
+
+  it('lists a pasted copy as a second favorite, ordered deterministically on equal ranks', () => {
+    const sampler = addNode(3, 'KSampler', ['seed'])
+    const store = useFavoritedWidgetsStore()
+    store.toggleFavorite(sampler, widgetOf(sampler, 'seed'))
+    const copy = new LGraphNode('KSampler copy')
+    copy.addWidget('number', 'seed', 0, () => {})
+    copy.graph = app.rootGraph
+    copy.configure({ ...sampler.serialize(), id: 12 })
+    app.rootGraph.add(copy)
+
+    expect(store.validFavoritedWidgets).toEqual([
+      { node: copy, widget: widgetOf(copy, 'seed') },
+      { node: sampler, widget: widgetOf(sampler, 'seed') }
+    ])
   })
 
   it('favorites a promoted widget by its host identity on every surface', () => {
@@ -147,65 +149,79 @@ describe('useFavoritedWidgetsStore', () => {
 
     store.toggleFavorite(host, widgetOf(host, 'Prompt'))
 
-    expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-      version: 2,
-      favorites: [{ nodeLocatorId: '5', widgetName: 'Prompt' }]
-    })
+    expect(savedFavorites().nodes).toEqual({ 5: { Prompt: 0 } })
     expect(store.isFavorited(host, promotedInputWidgets(host)[0])).toBe(true)
     expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(false)
   })
 
-  describe('migrating favorites saved before version 2', () => {
-    it('leaves a loaded legacy workflow unmodified and saves it as version 2', () => {
-      const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
-      const legacy = { favorites: [{ nodeId: 7, widgetName: 'cfg' }] }
-      app.rootGraph.extra.favoritedWidgets = legacy
-
-      const store = useFavoritedWidgetsStore()
-
-      expect(store.isFavorited(sampler, widgetOf(sampler, 'cfg'))).toBe(true)
-      expect(app.rootGraph.extra.favoritedWidgets).toBe(legacy)
-
-      const saved = app.rootGraph.serialize()
-
-      expect(saved.extra?.favoritedWidgets).toEqual({
-        version: 2,
-        favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
-      })
-      expect(app.rootGraph.extra.favoritedWidgets).toBe(legacy)
-      expect(legacy).toEqual({ favorites: [{ nodeId: 7, widgetName: 'cfg' }] })
-    })
-
-    it('writes version 2 when a favorite changes on a legacy workflow', () => {
-      const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
-      app.rootGraph.extra.favoritedWidgets = {
-        favorites: [{ nodeId: 7, widgetName: 'cfg' }]
+  describe('loading favorites saved in graph.extra', () => {
+    it.for([
+      {
+        format: 'unversioned nodeId',
+        stored: { favorites: [{ nodeId: 7, widgetName: 'cfg' }] }
+      },
+      {
+        format: 'unversioned nodeLocatorId',
+        stored: { favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }] }
+      },
+      {
+        format: 'version 2',
+        stored: {
+          version: 2,
+          favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
+        }
       }
-      const store = useFavoritedWidgetsStore()
+    ])(
+      'saves $format favorites as components on their nodes after loading',
+      ({ stored }) => {
+        addNode(7, 'KSampler', ['cfg', 'steps'])
 
-      store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
+        loadWithSavedFavorites(stored)
 
-      expect(app.rootGraph.extra.favoritedWidgets).toEqual({
+        expect(app.rootGraph.extra).not.toHaveProperty('favoritedWidgets')
+        expect(savedFavorites()).toEqual({
+          extra: undefined,
+          nodes: { 7: { cfg: 0 } }
+        })
+      }
+    )
+
+    it('keeps saved order as rank and skips malformed entries', () => {
+      addNode(2, 'Loader', ['ckpt_name'])
+      addNode(3, 'KSampler', ['seed', 'steps'])
+
+      adoptIntoLiveGraph({
         version: 2,
         favorites: [
-          { nodeLocatorId: '7', widgetName: 'cfg' },
-          { nodeLocatorId: '7', widgetName: 'steps' }
+          { nodeLocatorId: 'not a locator', widgetName: 'seed' },
+          { nodeLocatorId: '3', widgetName: 'steps' },
+          { nodeLocatorId: '2', widgetName: '' },
+          'garbage',
+          { nodeLocatorId: '9', widgetName: 'gone' },
+          { nodeLocatorId: '2', widgetName: 'ckpt_name' },
+          { nodeLocatorId: '3', widgetName: 'seed' }
         ]
       })
+
+      expect(favoriteNames(useFavoritedWidgetsStore())).toEqual([
+        'steps',
+        'ckpt_name',
+        'seed'
+      ])
     })
 
-    it('moves a favorite on a promoted interior source to its host input', () => {
+    it('moves an unversioned favorite on a promoted interior source to its host input', () => {
       const { subgraph, interior } = createPromotingSubgraph()
       const host = addHost(subgraph, 5)
-      app.rootGraph.extra.favoritedWidgets = {
+
+      adoptIntoLiveGraph({
         favorites: [
           { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' },
           { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' }
         ]
-      }
+      })
 
       const store = useFavoritedWidgetsStore()
-
       expect(store.validFavoritedWidgets).toEqual([
         { node: host, widget: widgetOf(host, 'Prompt') },
         { node: interior, widget: widgetOf(interior, 'strength') }
@@ -213,40 +229,39 @@ describe('useFavoritedWidgetsStore', () => {
       expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(
         false
       )
-      expect(app.rootGraph.serialize().extra?.favoritedWidgets).toEqual({
-        version: 2,
-        favorites: [
-          { nodeLocatorId: '5', widgetName: 'Prompt' },
-          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' }
-        ]
-      })
     })
 
-    it('drops a favorite whose source is promoted on several hosts', () => {
+    it('drops an unversioned favorite whose source is promoted on several hosts', () => {
       const { subgraph } = createPromotingSubgraph()
       addHost(subgraph, 5)
       addHost(subgraph, 6)
-      app.rootGraph.extra.favoritedWidgets = {
+
+      adoptIntoLiveGraph({
         favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
-      }
+      })
 
-      const store = useFavoritedWidgetsStore()
-
-      expect(favoriteNames(store)).toEqual([])
-      expect(console.warn).toHaveBeenCalledOnce()
+      expect(favoriteNames(useFavoritedWidgetsStore())).toEqual([])
+      expect(console.warn).toHaveBeenCalledWith(
+        expect.stringContaining('[favoritedWidgets]'),
+        expect.anything()
+      )
     })
 
     it('keeps a version 2 favorite on an interior widget in place', () => {
       const { subgraph, interior } = createPromotingSubgraph()
       addHost(subgraph, 5)
-      app.rootGraph.extra.favoritedWidgets = {
+
+      adoptIntoLiveGraph({
         version: 2,
         favorites: [{ nodeLocatorId: `${subgraph.id}:40`, widgetName: 'text' }]
-      }
+      })
 
-      const store = useFavoritedWidgetsStore()
-
-      expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(true)
+      expect(
+        useFavoritedWidgetsStore().isFavorited(
+          interior,
+          widgetOf(interior, 'text')
+        )
+      ).toBe(true)
     })
   })
 })

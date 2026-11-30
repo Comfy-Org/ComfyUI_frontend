@@ -1,4 +1,4 @@
-import { uniqBy } from 'es-toolkit'
+import { uniq } from 'es-toolkit'
 import { z } from 'zod'
 
 import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
@@ -14,21 +14,16 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 
-/** One favorited widget: its node's locator and the widget name on that node. */
-export interface FavoritedWidget {
+interface FavoritedWidget {
   nodeLocatorId: NodeLocatorId
   widgetName: string
 }
 
-/** The persisted form of `graph.extra.favoritedWidgets`. */
-export interface StoredFavoritedWidgets {
-  version: typeof FAVORITES_VERSION
-  favorites: FavoritedWidget[]
-}
-
-const FAVORITES_VERSION = 2
+const HOST_SCOPED_VERSION = 2
 
 const favoriteSchema = z.object({
   nodeLocatorId: z.custom<NodeLocatorId>(isNodeLocatorId),
@@ -44,8 +39,6 @@ const storedFavoritesSchema = z.object({
   version: z.number().optional(),
   favorites: z.array(z.unknown())
 })
-
-const warnedLegacyPayloads = new WeakSet<object>()
 
 function parseFavorite(value: unknown): FavoritedWidget[] {
   const parsed = favoriteSchema.safeParse(value)
@@ -65,12 +58,7 @@ function parseLegacyFavorite(value: unknown): FavoritedWidget[] {
   ]
 }
 
-function favoriteKey({ nodeLocatorId, widgetName }: FavoritedWidget) {
-  return JSON.stringify([nodeLocatorId, widgetName])
-}
-
-/** The locator of a node: its local ID, scoped by its subgraph definition when it has one. */
-export function nodeLocatorIdOf(node: LGraphNode): NodeLocatorId {
+function nodeLocatorIdOf(node: LGraphNode): NodeLocatorId {
   const graph = node.graph
   return createNodeLocatorId(
     graph && !graph.isRootGraph ? graph.id : null,
@@ -92,11 +80,10 @@ function hostScopedFavorites(
   })
 }
 
-function migrateLegacyFavorite(
+function moveToPromotingHost(
   graph: LGraph,
-  favorite: FavoritedWidget,
-  onAmbiguous: () => void
-): FavoritedWidget[] {
+  favorite: FavoritedWidget
+): FavoritedWidget[] | 'ambiguous' {
   const parsed = parseNodeLocatorId(favorite.nodeLocatorId)
   const subgraphUuid = parsed?.subgraphUuid
   if (!parsed || !subgraphUuid) return [favorite]
@@ -105,46 +92,54 @@ function migrateLegacyFavorite(
       ? hostScopedFavorites(node, favorite, parsed.localNodeId)
       : []
   )
-  if (promotions.length === 0) return [favorite]
-  if (promotions.length === 1) return promotions
-  onAmbiguous()
-  return []
+  if (promotions.length > 1) return 'ambiguous'
+  return promotions.length === 1 ? promotions : [favorite]
+}
+
+function migrateUnversioned(
+  graph: LGraph,
+  favorites: unknown[]
+): FavoritedWidget[] {
+  const ambiguous: FavoritedWidget[] = []
+  const migrated = favorites
+    .flatMap(parseLegacyFavorite)
+    .flatMap((favorite) => {
+      const moved = moveToPromotingHost(graph, favorite)
+      if (moved !== 'ambiguous') return moved
+      ambiguous.push(favorite)
+      return []
+    })
+  if (ambiguous.length)
+    console.warn(
+      '[favoritedWidgets] dropping legacy favorites promoted on several subgraph hosts',
+      ambiguous
+    )
+  return migrated
+}
+
+function savedFavorites(graph: LGraph, stored: unknown): FavoritedWidget[] {
+  const parsed = storedFavoritesSchema.safeParse(stored)
+  if (!parsed.success) return []
+  const { version, favorites } = parsed.data
+  return version === HOST_SCOPED_VERSION
+    ? favorites.flatMap(parseFavorite)
+    : migrateUnversioned(graph, favorites)
 }
 
 /**
- * Reads `graph.extra.favoritedWidgets` in any saved format and returns it in
- * the current format, or `undefined` when nothing is stored.
+ * Moves a configured root graph's `extra.favoritedWidgets`, in any saved
+ * format, into widget favorite components ranked in saved order.
  */
-export function normalizeFavoritedWidgets(
-  graph: LGraph,
-  stored: unknown
-): StoredFavoritedWidgets | undefined {
-  if (stored === undefined) return undefined
-  const parsed = storedFavoritesSchema.safeParse(stored)
-  if (!parsed.success) return { version: FAVORITES_VERSION, favorites: [] }
-  if (parsed.data.version === FAVORITES_VERSION)
-    return {
-      version: FAVORITES_VERSION,
-      favorites: parsed.data.favorites.flatMap(parseFavorite)
-    }
-  const warnOnce = (favorite: FavoritedWidget) => () => {
-    if (typeof stored !== 'object' || stored === null) return
-    if (warnedLegacyPayloads.has(stored)) return
-    warnedLegacyPayloads.add(stored)
-    console.warn(
-      '[favoritedWidgets] dropping legacy favorite promoted on several subgraph hosts',
-      favorite
-    )
-  }
-  return {
-    version: FAVORITES_VERSION,
-    favorites: uniqBy(
-      parsed.data.favorites
-        .flatMap(parseLegacyFavorite)
-        .flatMap((favorite) =>
-          migrateLegacyFavorite(graph, favorite, warnOnce(favorite))
-        ),
-      favoriteKey
-    )
-  }
+export function adoptSavedFavoritedWidgets(graph: LGraph): void {
+  const stored = graph.extra.favoritedWidgets
+  if (stored === undefined) return
+  delete graph.extra.favoritedWidgets
+  const favorites = useWidgetFavoriteStore()
+  const ids = uniq(
+    savedFavorites(graph, stored).flatMap(({ nodeLocatorId, widgetName }) => {
+      const parsed = parseNodeLocatorId(nodeLocatorId)
+      return parsed ? [widgetId(graph.id, parsed.localNodeId, widgetName)] : []
+    })
+  )
+  ids.forEach((id, rank) => favorites.set(id, { rank }))
 }
