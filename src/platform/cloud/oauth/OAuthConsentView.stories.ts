@@ -44,6 +44,21 @@ export const TwoWorkspaces: Story = {
   args: { initialChallenge: baseChallenge }
 }
 
+export const DesktopEveryWorkspace: Story = {
+  args: {
+    initialChallenge: {
+      ...baseChallenge,
+      scopes: [
+        'comfy-cloud:user:read',
+        'comfy-cloud:jobs:write',
+        'comfy-cloud:workspace-token:mint',
+        'comfy-cloud:billing:write',
+        'comfy-cloud:web-session:mint'
+      ]
+    }
+  }
+}
+
 export const SingleWorkspace: Story = {
   args: {
     initialChallenge: {
