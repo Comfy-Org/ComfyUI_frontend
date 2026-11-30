@@ -46,8 +46,8 @@ modelTest.describe(
         '**/api/view?filename=checkpoint-preview.png*',
         (route) =>
           route.fulfill({
-            path: assetPath('test_upload_image.png'),
-            contentType: 'image/png'
+            path: assetPath('image64x64.webp'),
+            contentType: 'image/webp'
           })
       )
     })
