@@ -247,9 +247,12 @@ export function createFakeBillingClient(
       can_manage_partner_node_access: false,
       can_view_pending_invites: false,
       can_view_team_usage: false,
+      can_view_workspace_usage: false,
       can_reactivate: false,
       can_revert_scheduled_change: false,
       can_run_workflows: false,
+      can_set_budgets: false,
+      can_set_hard_caps: false,
       can_subscribe_self_serve: false,
       can_top_up: false,
       can_upgrade: false,
@@ -350,7 +353,9 @@ export function createFakeBillingClient(
       createInteractiveTopup,
       createHostedTopupCheckout: unusedByHostedSurfaces(
         'topup.createHostedTopupCheckout'
-      )
+      ),
+      createTopupPurchase: unusedByHostedSurfaces('topup.createTopupPurchase'),
+      readTopupPurchase: unusedByHostedSurfaces('topup.readTopupPurchase')
     },
     commands: {
       subscribe,
