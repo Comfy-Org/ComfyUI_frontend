@@ -4483,6 +4483,7 @@
     "openOnPlatform": "Open on Platform",
     "updateDeployment": "Update {deployment}",
     "building": "Building {deployment}",
+    "buildingBuild": "Building {build}",
     "deploying": "Deploying {deployment}",
     "buildStep": "Step {step} of {of}",
     "buildTakesMinutes": "This takes a few minutes. You can keep working.",
