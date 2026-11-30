@@ -2432,6 +2432,16 @@ describe('ChangeTracker', () => {
 
       expect(mockAssert).not.toHaveBeenCalled()
     })
+
+    it('ignores the id counters a subgraph definition carries, as it ignores the root ones', async () => {
+      const state = await createSubgraphState()
+      const raised = structuredClone(state)
+      const { state: counters } = getSubgraphDefinition(raised)
+      counters.lastNodeId += 10
+      counters.lastLinkId += 10
+
+      expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
+    })
   })
 
   describe('updateModified', () => {
