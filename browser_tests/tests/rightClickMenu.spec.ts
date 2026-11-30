@@ -171,7 +171,10 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
     comfyPage
   }) => {
     const { page, contextMenu } = comfyPage
-    await page.getByRole('menuitem', { name: 'model >', exact: true }).hover()
+    await page
+      .getByRole('menuitem', { name: 'model >', exact: true })
+      .first()
+      .hover()
     await page
       .getByRole('menuitem', { name: 'sampling >', exact: true })
       .hover()

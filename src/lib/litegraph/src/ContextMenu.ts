@@ -195,8 +195,9 @@ export class ContextMenu<TValue = unknown> {
       if (parent) {
         const rect = parent.root.getBoundingClientRect()
         const { width } = root.getBoundingClientRect()
-        this.opensLeft =
-          parent.opensLeft || rect.right + width > window.innerWidth
+        const fitsRight = rect.right + width <= window.innerWidth
+        const fitsLeft = rect.left - width >= 0
+        this.opensLeft = !fitsRight || (parent.opensLeft && fitsLeft)
         left = this.opensLeft ? Math.max(0, rect.left - width) : rect.right
       }
 
