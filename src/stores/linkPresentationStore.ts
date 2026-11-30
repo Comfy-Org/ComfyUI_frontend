@@ -19,10 +19,11 @@ function isDefaultLinkPresentation(
   return !hidden && label === undefined
 }
 
-function compactLinkPresentation(
-  hidden: boolean | undefined,
-  label: string | undefined
-): LinkPresentation | undefined {
+/** The stored form of a presentation, or undefined when it is the default. */
+export function compactLinkPresentation({
+  hidden,
+  label
+}: LinkPresentation): LinkPresentation | undefined {
   if (isDefaultLinkPresentation(hidden, label)) return undefined
   return {
     ...(hidden && { hidden: true }),
@@ -106,7 +107,7 @@ export const useLinkPresentationStore = defineStore('linkPresentation', () => {
       'hidden' in partial ? partial.hidden : incumbent?.presentation.hidden
     const label =
       'label' in partial ? partial.label : incumbent?.presentation.label
-    const compacted = compactLinkPresentation(hidden, label)
+    const compacted = compactLinkPresentation({ hidden, label })
     if (!compacted) {
       if (bucket && incumbent) {
         displace(scope.rootGraphId, bucket, linkId, incumbent.graphId)
