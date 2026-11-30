@@ -262,11 +262,11 @@ describe('edits and what a load keeps of them', () => {
       assert(defined)
 
       expect(defined.inputs.remove('a')).toBe(true)
-      expect(defined.inputs.names()).toEqual(['b'])
+      expect(defined.inputs.all()?.map((slot) => slot.name)).toEqual(['b'])
 
       graph.configure(JSON.parse(JSON.stringify(graph.serialize())))
 
-      expect(defined.inputs.names()).toEqual(['b', 'b'])
+      expect(defined.inputs.all()?.map((slot) => slot.name)).toEqual(['b', 'b'])
     })
   })
 

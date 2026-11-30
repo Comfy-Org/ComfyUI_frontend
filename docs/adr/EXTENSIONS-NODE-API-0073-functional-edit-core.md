@@ -563,7 +563,10 @@ tracker records nothing.
 ## What is left out
 
 Counts are stored packs and call sites from the member census of the earlier
-contract. A member no stored pack calls is cut.
+contract. A member no stored pack calls is cut. A row marked withdrawn or
+deferred was part of the 4.0 proposal and left it in the scope review of
+#23786; its counts are converted V4 packs, and the V2-to-V4 converter
+rewrites each site as the row says or lists it for a person.
 
 | Member                                                                                                                                                      |               Packs, sites | Why                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------: | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -578,6 +581,7 @@ contract. A member no stored pack calls is cut.
 | `GraphHandle.replace`, `duplicate`                                                                                                                          |                       3, 1 | The host has no owner for rebuilding a node as another type with its state and links (`useNodeReplacement` serves missing backend types and its planning is private); building one here would be a second mutation path |
 | `InputSlotHandle.widgetConfig`, `mergeWidgetConfig`; `InputSlotPatch.widgetConfig`; `SlotOptions.widgetConfig`                                              |                 3, 2; 5; 4 | They rebuild a connected Primitive node's widget from an input spec, which is the widget owner's work                                                                                                                   |
 | `NodeHandle.widgets`                                                                                                                                        |                        101 | The widget collection is its own feature, ADR-EXTENSIONS-NODE-API-0072                                                                                                                                                  |
+| `SlotCollection.names()`                                                                                                                                    |                      4, 18 | Withdrawn: `all()?.map((slot) => slot.name)` gives the same list                                                                                                                                                        |
 
 Nothing in this feature existed only for the sandbox the earlier API was
 built for. Its closed proxies are replaced by frozen objects, as in

@@ -144,7 +144,7 @@ describe('edits on a graph bound to a shared document', () => {
 
     expect(target.inputs.reorder(['b', 'a'])).toBe(true)
 
-    expect(target.inputs.names()).toEqual(['b', 'a'])
+    expect(target.inputs.all()?.map((slot) => slot.name)).toEqual(['b', 'a'])
     expect(Array.from(root.links.values(), (link) => link.target_slot)).toEqual(
       [1]
     )

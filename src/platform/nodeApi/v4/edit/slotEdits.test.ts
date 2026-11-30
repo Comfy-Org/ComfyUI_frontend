@@ -539,7 +539,11 @@ describe('slot edits', () => {
 
         expect(edit.reorderSlots(node(), side, names)).toBe(true)
 
-        expect(slots().names()).toEqual(names)
+        expect(
+          slots()
+            .all()
+            ?.map((slot) => slot.name)
+        ).toEqual(names)
         expect(JSON.stringify(graph.serialize().links)).toBe(saved)
         expect(steps).toEqual([])
         expect(graph._version).toBe(version)

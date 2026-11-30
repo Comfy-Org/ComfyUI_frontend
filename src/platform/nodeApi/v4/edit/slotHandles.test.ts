@@ -44,12 +44,16 @@ describe('slot handles', () => {
       assert(pixels)
 
       expect(inputs.length).toBe(2)
-      expect(inputs.names()).toEqual(['pixels', 'mask'])
+      expect(inputs.all()?.map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect(inputs.all()?.map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect([...inputs].map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect(inputs.byName('mask')?.index).toBe(1)
       expect(inputs.byId(pixels.id)).toBe(pixels)
-      expect(sourceHandle.outputs.names()).toEqual(['image', 'mask'])
+      expect(sourceHandle.outputs.all()?.map((slot) => slot.name)).toEqual([
+        'image',
+        'mask'
+      ])
+      expect(inputs).not.toHaveProperty('names')
     })
 
     it('give one handle per slot however it is reached', () => {
@@ -110,7 +114,6 @@ describe('slot handles', () => {
 
       expect(inputs.length).toBeUndefined()
       expect(inputs.all()).toBeUndefined()
-      expect(inputs.names()).toBeUndefined()
       expect(inputs.at(0)).toBeUndefined()
       expect(inputs.byName('mask')).toBeUndefined()
       expect([...inputs]).toEqual([])
@@ -121,7 +124,6 @@ describe('slot handles', () => {
 
       expect(Object.isFrozen(inputs)).toBe(true)
       expect(Object.isFrozen(inputs.all())).toBe(true)
-      expect(Object.isFrozen(inputs.names())).toBe(true)
     })
   })
 

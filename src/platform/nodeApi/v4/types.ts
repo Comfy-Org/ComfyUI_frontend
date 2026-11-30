@@ -392,7 +392,6 @@ export interface SlotCollection<THandle> {
   /** `undefined` too when more than one slot has the name. */
   byName(name: string): THandle | undefined
   byId(id: string): THandle | undefined
-  names(): readonly string[] | undefined
   [Symbol.iterator](): Iterator<THandle>
   /** Adds a slot after the others; not to a subgraph node. `undefined` if the node is gone or its document is shared. */
   add(name: string, type: SlotType, options?: SlotOptions): THandle | undefined
