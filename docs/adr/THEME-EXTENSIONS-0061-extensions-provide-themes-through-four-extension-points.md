@@ -71,6 +71,9 @@ core is the first consumer of the API.
    `themes` with the same id, and the user's selection keeps working. When
    the stored selection names a theme an extension provides, core applies it
    on registration, even if the saved palette with that id is already active.
+   An extension that still supports older frontends keeps calling
+   `addCustomColorPalette` with an id it also provides. Core skips that call
+   without an error and leaves the active theme unchanged.
 
 2. **Stylesheet by URL.** The URL sits beside the preset, in the
    `stylesheetUrl` of the extension's `themes` entry. The preset's
