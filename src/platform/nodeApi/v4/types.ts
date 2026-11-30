@@ -363,11 +363,6 @@ export interface OutputSlotHandle extends SlotHandle {
   connectTo(targetNodeId: string, input: SlotRef): LinkInfo | undefined
   /** Removes this output's links to the node with this id in this slot's graph, or all its links. */
   disconnect(targetNodeId?: string): boolean
-  /**
-   * Moves every link of this output to the output `target` names on this node, keeping the links' ids, and gives
-   * the links moved. Their types are not checked again. `undefined` while the document is shared with other participants.
-   */
-  moveLinksTo(target: SlotRef): readonly LinkInfo[] | undefined
 }
 
 /** A node's inputs or outputs. Reads are `undefined` once the node is gone. */

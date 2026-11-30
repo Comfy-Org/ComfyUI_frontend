@@ -272,7 +272,7 @@ flowchart TD
     number, a slot handle and a class instance are refused, so a position is
     visible at the call site. A name two slots share finds nothing in
     `byName`, and is refused where a pack asked for one slot (`remove`,
-    `connectTo`, `moveLinksTo`).
+    `connectTo`).
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
     type, colors, shape, position and direction, and an input's `widget`.
     - The canvas renderer draws the colors and the shape; under Vue nodes the
@@ -340,10 +340,14 @@ flowchart TD
     the same step: an output that feeds two inputs of the target loses both
     links. A selected link a connection callback of an earlier removal took
     away or moved is left alone, and a link a callback made is not removed.
-    `moveLinks(from, to)` re-points every link of one output to another output
-    of the same node through `updateEndpoints`, keeping the link ids, and
-    does not check types again, so a pack can move links before retyping the
-    output.
+    `moveLinks(from, to)` and `OutputSlotHandle.moveLinksTo(target)` are
+    deferred from 4.0: one converted site uses them (rgthree's Power Prompt,
+    when it upgrades an old node), and nearly all of the 56 V1 packs that
+    write `origin_slot` re-index links the way a slot reorder or removal now
+    does. The design, kept for when a pack needs it: re-point every link of
+    one output to another output of the same node through
+    `updateEndpoints`, keeping the link ids, with no second type check, so a
+    pack can move links before retyping the output.
 20. `output.connectTo(nodeId, input)` and `output.disconnect(nodeId)` look the
     id up in the output's own graph, never the graph on screen. A node or
     slot that is not there answers `undefined` or `false`; a node id that is
@@ -463,16 +467,15 @@ leaves the graph feeding execution the wrong data.
     a group's `bounds` two `setGroupBounds` layout operations. The other node
     fields, slot fields, `addInput`, `addOutput` and the input reorder
     announce nothing, as the same edits by the editor's own code do not.
-    `moveLinks` and the output reorder re-point links in the link store,
-    which raises no intent, and no intent kind describes them.
+    The output reorder re-points links in the link store, which raises no
+    intent, and no intent kind describes it.
     - In a session bound to a shared document, those slot and link edits
       would reach no other participant, and the documents would drift apart
       until the next full load: the shared document holds each node's slots
       and each link's ends, so a later operation the others receive would
       name another slot. So on such a document `updateSlot`, `addInput`,
-      `addOutput`, `removeSlot`, `reorderSlots` and `moveLinks` change
-      nothing and make no step: they answer `false`, or `undefined` where
-      they give a handle or links. `updateSlot` is refused whatever its patch
+      `addOutput`, `removeSlot` and `reorderSlots` change nothing and make no
+      step: they answer `false`, or `undefined` where they give a handle. `updateSlot` is refused whatever its patch
       names, because no slot field raises an intent. A node's own color,
       shape or property is not refused: it is no slot or link, so it leaves
       what later operations name as it is, though other participants do not
@@ -553,14 +556,12 @@ document is no longer open.
 | `reorderSlots`                           | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node                | One step; `false` if the link store refuses, slots and links unchanged | `false`                                |
 | `connect`                                | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent           | One step; `undefined` if the host refuses                              | `undefined`                            |
 | `disconnect`                             | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent              | One step; `false` and no step for a slot with no link                  | `false`                                |
-| `moveLinks`                              | The link store's `updateEndpoints`, all links validated before any moves                                          | One step; `undefined` if the store refuses, links unchanged            | `undefined`                            |
 | `batch`                                  | The change tracker's transaction around the pack's function                                                       | One step for all edits inside                                          | Each edit inside answers for itself    |
 | `updateGroup` `bounds`                   | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28)       | One step                                                               | `false`                                |
 | `addBadge` (registration)                | `LGraphNode.badges`                                                                                               | No step: not saved                                                     | No badge, a disposer that does nothing |
 
 In a document bound to a shared document, `updateSlot`, `addInput`,
-`addOutput`, `removeSlot`, `reorderSlots` and `moveLinks` answer as in the
-"Gone" column and make no step (decision 27).
+`addOutput`, `removeSlot` and `reorderSlots` answer as in the "Gone" column and make no step (decision 27).
 
 A step is captured only if the serialized graph changed, so an edit that
 changes nothing a workflow saves (a title set to itself) adds no entry. An

@@ -50,16 +50,7 @@ const EDITS_WITHOUT_INTENT: readonly [
   ['inputs.remove', ({ target }) => target.inputs.remove('b'), false],
   ['outputs.remove', ({ source }) => source.outputs.remove('b'), false],
   ['inputs.reorder', ({ target }) => target.inputs.reorder(['b', 'a']), false],
-  [
-    'outputs.reorder',
-    ({ source }) => source.outputs.reorder(['b', 'a']),
-    false
-  ],
-  [
-    'moveLinksTo',
-    ({ source }) => source.outputs.at(0)?.moveLinksTo('b'),
-    undefined
-  ]
+  ['outputs.reorder', ({ source }) => source.outputs.reorder(['b', 'a']), false]
 ]
 
 describe('edits on a graph bound to a shared document', () => {

@@ -134,21 +134,6 @@ export function outputSlotHandle(
       const live = locate()
       const target = live && nodes.find(live.graph, nodeId)
       return target !== undefined && edits().disconnect(handle, target)
-    },
-
-    moveLinksTo(target: SlotRef) {
-      const ref = checkedSlotRef('moveLinksTo', target)
-      const live = locate()
-      if (!live) return undefined
-      const { outputs } = live.node
-      const index = slotIndexOf('moveLinksTo', outputs, ref)
-      if (index === -1) return undefined
-      const targetHandle = slots.outputHandle(
-        live.graph,
-        live.node,
-        outputs[index]
-      )
-      return edits().moveLinks(handle, targetHandle)
     }
   })
   return handle
