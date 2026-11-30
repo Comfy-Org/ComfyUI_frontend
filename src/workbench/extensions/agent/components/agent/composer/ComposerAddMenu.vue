@@ -32,7 +32,8 @@ const {
   skillsStatus,
   skillsStatusMessage,
   comfySkills = [],
-  comfySkillsStatus
+  comfySkillsStatus,
+  comfySkillsStatusMessage
 } = defineProps<{
   canAttach: boolean
   canOpenAssets: boolean
@@ -46,6 +47,7 @@ const {
   skillsStatusMessage?: string
   comfySkills?: SkillReferenceMetadata[]
   comfySkillsStatus?: BuiltinSkillCatalogStatus
+  comfySkillsStatusMessage?: string
 }>()
 const emit = defineEmits<{
   selectNodes: [event: Event]
@@ -176,6 +178,7 @@ function onCloseAutoFocus(event: Event): void {
         :status-message="skillsStatusMessage"
         :comfy-skills
         :comfy-status="comfySkillsStatus"
+        :comfy-status-message="comfySkillsStatusMessage"
         @opened="emit('requestSkills')"
         @pick="pickSkill"
         @retry="emit('retrySkills')"

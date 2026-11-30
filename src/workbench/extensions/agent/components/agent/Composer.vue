@@ -434,6 +434,11 @@ const skillsMenuStatus = useSkillCatalogStatus()
 const skillsMenuStatusMessage = computed(() =>
   skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
 )
+const comfySkillsMenuStatusMessage = computed(() =>
+  comfySkillsMenuStatus.value === 'refused'
+    ? builtinSkills.loadFailureReason
+    : undefined
+)
 const userSkillMentionStatus = computed(() => {
   if (mentionSection.value !== 'skills') return undefined
   if (skills.packs.length === 0 && skills.loading) {
@@ -451,6 +456,12 @@ const comfySkillMentionStatus = computed(() => {
   if (mentionSection.value !== 'skills') return undefined
   if (comfySkillsMenuStatus.value === 'loading') {
     return { label: t('agent.comfySkillsLoading'), retryable: false }
+  }
+  if (comfySkillsMenuStatus.value === 'refused') {
+    return {
+      label: builtinSkills.loadFailureReason ?? t('agent.comfySkillsLoadError'),
+      retryable: false
+    }
   }
   if (comfySkillsMenuStatus.value === 'failed') {
     return { label: t('agent.comfySkillsLoadError'), retryable: true }
@@ -857,6 +868,7 @@ defineExpose({
               :skills-status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"
               :comfy-skills-status="comfySkillsMenuStatus"
+              :comfy-skills-status-message="comfySkillsMenuStatusMessage"
               @select-nodes="onSelectNodes"
               @attach="emit('attach')"
               @open-assets="emit('openAssets')"

@@ -188,6 +188,53 @@ describe('builtinSkillsStore', () => {
     })
   })
 
+  it('captures loadFailureReason and loopbackRefused on 403 agent_loopback_only without Sentry and resets on recovery', async () => {
+    const skillPacks = useSkillPacksStore()
+    skillPacks.flagsEnabled = true
+    const store = useBuiltinSkillsStore()
+    const refused = new SkillPacksApiError(
+      '  Open http://127.0.0.1:8188 in a browser on this computer.  ',
+      403,
+      'agent_loopback_only'
+    )
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: refused
+    })
+
+    await store.ensureSkills()
+
+    expect(store.loadFailed).toBe(true)
+    expect(store.loopbackRefused).toBe(true)
+    expect(store.loadFailureReason).toBe(
+      'Open http://127.0.0.1:8188 in a browser on this computer.'
+    )
+    expect(mocks.reportError).toHaveBeenCalledWith(refused, {
+      errorType: 'error_fetching_agent_builtin_skills',
+      surface: 'agent',
+      sentryMode: 'never'
+    })
+
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError('   ', 403, 'agent_loopback_only')
+    })
+    await store.refreshSkills()
+
+    expect(store.loopbackRefused).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'ok',
+      skills: [makeSkill()]
+    })
+    await store.refreshSkills()
+
+    expect(store.loadFailed).toBe(false)
+    expect(store.loopbackRefused).toBe(false)
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
   it('retains loaded skills and reports once when concurrent refreshSkills calls fail', async () => {
     const skillPacks = useSkillPacksStore()
     skillPacks.flagsEnabled = true

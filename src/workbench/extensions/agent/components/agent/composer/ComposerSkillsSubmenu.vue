@@ -20,13 +20,15 @@ const {
   status,
   statusMessage,
   comfySkills = [],
-  comfyStatus
+  comfyStatus,
+  comfyStatusMessage
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
   statusMessage?: string
   comfySkills?: SkillReferenceMetadata[]
   comfyStatus?: BuiltinSkillCatalogStatus
+  comfyStatusMessage?: string
 }>()
 const emit = defineEmits<{
   opened: []
@@ -107,6 +109,7 @@ watch(open, (isOpen) => {
         <ComposerBuiltinSkillsGroup
           :skills="comfySkills"
           :status="comfyStatus"
+          :status-message="comfyStatusMessage"
           @pick="emit('pick', $event)"
           @retry="emit('retryComfy')"
         />

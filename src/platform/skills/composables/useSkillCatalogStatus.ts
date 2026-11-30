@@ -4,7 +4,7 @@ import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsSto
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
 export type SkillCatalogStatus = 'loading' | 'empty' | 'failed' | 'unavailable'
-export type BuiltinSkillCatalogStatus = 'loading' | 'failed'
+export type BuiltinSkillCatalogStatus = 'loading' | 'failed' | 'refused'
 
 export const SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.skillsLoading',
@@ -15,7 +15,8 @@ export const SKILL_CATALOG_STATUS_LABELS = {
 
 export const BUILTIN_SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.comfySkillsLoading',
-  failed: 'agent.comfySkillsLoadError'
+  failed: 'agent.comfySkillsLoadError',
+  refused: 'agent.comfySkillsLoadError'
 } as const satisfies Record<BuiltinSkillCatalogStatus, string>
 
 export function useSkillCatalogStatus() {
@@ -31,6 +32,7 @@ export function useSkillCatalogStatus() {
 }
 
 export function useBuiltinSkillCatalogStatus() {
+  const skillPacks = useSkillPacksStore()
   const builtinSkills = useBuiltinSkillsStore()
 
   return computed<BuiltinSkillCatalogStatus | undefined>(() => {
@@ -39,7 +41,14 @@ export function useBuiltinSkillCatalogStatus() {
     if (builtinSkills.loading) {
       return builtinSkills.catalogConfirmed ? undefined : 'loading'
     }
-    if (builtinSkills.loadFailed) return 'failed'
+    if (builtinSkills.loadFailed) {
+      if (builtinSkills.loopbackRefused) {
+        return skillPacks.loadFailed && skillPacks.loadFailureReason
+          ? undefined
+          : 'refused'
+      }
+      return 'failed'
+    }
     if (builtinSkills.catalogConfirmed) return undefined
     return builtinSkills.catalogRequested ? 'loading' : undefined
   })

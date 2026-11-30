@@ -450,4 +450,58 @@ describe('Composer skills submenu groups', () => {
     expect(userRowAfter).toBe(userRowBefore)
     expect(userRowAfter).toHaveFocus()
   })
+
+  it('shows the host loopback refusal once with no Comfy group when both catalogs return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValue(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    vi.mocked(listBuiltinSkills).mockResolvedValue({
+      status: 'error',
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    })
+    const { skills, builtinStore } = mountComposer({
+      userPacks: [],
+      comfySkills: []
+    })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await openSkillsSubmenu()
+
+    await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(1))
+    expect(screen.getByRole('status')).toHaveTextContent(hostReason)
+    expect(screen.queryByRole('group', { name: 'Comfy skills' })).toBeNull()
+  })
+
+  it('shows the host loopback refusal without a Retry item when only Comfy skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    })
+    const { builtinStore } = mountComposer({ comfySkills: [] })
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await openSkillsSubmenu()
+
+    const comfyGroup = await screen.findByRole('group', {
+      name: 'Comfy skills'
+    })
+    await waitFor(() =>
+      expect(within(comfyGroup).getByRole('status')).toHaveTextContent(
+        hostReason
+      )
+    )
+    expect(
+      within(comfyGroup).queryByRole('menuitem', { name: 'Retry' })
+    ).toBeNull()
+  })
 })

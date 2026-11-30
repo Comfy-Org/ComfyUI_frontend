@@ -5,7 +5,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
-import { listBuiltinSkills } from '@/platform/skills/api/skillsApi'
+import {
+  isLoopbackOnlyRefusal,
+  listBuiltinSkills
+} from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill } from '@/platform/skills/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -18,6 +21,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
   const hasLoaded = ref(false)
   const catalogConfirmed = ref(false)
   const loadFailed = ref(false)
+  const loadFailureReason = ref<string>()
+  const loopbackRefused = ref(false)
   const routesAvailable = ref(true)
   const catalogRequested = ref(false)
 
@@ -51,6 +56,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     hasLoaded.value = false
     catalogConfirmed.value = false
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    loopbackRefused.value = false
     routesAvailable.value = true
   }
 
@@ -62,6 +69,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     hasLoaded.value = false
     catalogConfirmed.value = false
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    loopbackRefused.value = false
     skills.value = []
   }
 
@@ -122,6 +131,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     catalogConfirmed.value = true
     routesAvailable.value = true
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    loopbackRefused.value = false
   }
 
   async function fetchSkillsOnce(): Promise<boolean> {
@@ -129,6 +140,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     const requestScope = scope.value
     loading.value = true
     loadFailed.value = false
+    loadFailureReason.value = undefined
+    loopbackRefused.value = false
     try {
       const result = await listBuiltinSkills()
       if (isSuperseded(generation, requestScope)) return false
@@ -138,6 +151,10 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
       }
       if (result.status === 'error') {
         loadFailed.value = true
+        if (isLoopbackOnlyRefusal(result.error)) {
+          loopbackRefused.value = true
+          loadFailureReason.value = result.error.message.trim() || undefined
+        }
         reportFetchFailure(result.error)
         return false
       }
@@ -189,6 +206,8 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     hasLoaded,
     catalogConfirmed,
     loadFailed,
+    loadFailureReason,
+    loopbackRefused,
     routesAvailable,
     catalogRequested,
     scope,

@@ -92,11 +92,34 @@ describe('useBuiltinSkillCatalogStatus', () => {
       when: 'the listing failed',
       state: { loadFailed: true },
       status: 'failed'
+    },
+    {
+      when: 'the listing was refused by the loopback-only fence',
+      state: { loadFailed: true, loopbackRefused: true },
+      status: 'refused'
     }
   ] as const)('is $status when $when', ({ state, status }) => {
     Object.assign(useBuiltinSkillsStore(), state)
 
     expect(useBuiltinSkillCatalogStatus().value).toBe(status)
+  })
+
+  it('omits Comfy refusal status when user skills already surface the loopback refusal, but keeps generic failures', () => {
+    Object.assign(useSkillPacksStore(), {
+      loadFailed: true,
+      loadFailureReason: 'Open 127.0.0.1'
+    })
+    const builtinSkills = useBuiltinSkillsStore()
+    builtinSkills.loadFailed = true
+    builtinSkills.loopbackRefused = true
+    builtinSkills.loadFailureReason = 'Open 127.0.0.1'
+
+    expect(useBuiltinSkillCatalogStatus().value).toBeUndefined()
+
+    builtinSkills.loopbackRefused = false
+    builtinSkills.loadFailureReason = undefined
+
+    expect(useBuiltinSkillCatalogStatus().value).toBe('failed')
   })
 
   it('has no status when visible built-in skills exist or all built-in skills are shadowed', () => {

@@ -407,4 +407,57 @@ describe('Composer slash skill picker groups', () => {
     ).toBeVisible()
     expect(within(menu).queryByRole('status')).toBeNull()
   })
+
+  it('shows the loopback refusal once in the slash picker when both catalogs return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValue(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    vi.mocked(listBuiltinSkills).mockResolvedValue({
+      status: 'error',
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    })
+    const { skills, builtinStore } = mountComposer({
+      userPacks: [],
+      comfySkills: []
+    })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await typeInComposer('/')
+
+    const menu = screen.getByRole('menu', { name: 'Skills' })
+    await vi.waitFor(() =>
+      expect(within(menu).getAllByRole('status')).toHaveLength(1)
+    )
+    expect(within(menu).getByRole('status')).toHaveTextContent(hostReason)
+  })
+
+  it('shows the host loopback refusal without Retry in the slash picker when only Comfy skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    })
+    const { builtinStore } = mountComposer({ comfySkills: [] })
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await typeInComposer('/')
+
+    const menu = screen.getByRole('menu', { name: 'Skills' })
+    expect(
+      within(menu).getByRole('menuitem', { name: 'portrait' })
+    ).toBeVisible()
+    expect(await within(menu).findByRole('status')).toHaveTextContent(
+      hostReason
+    )
+    expect(within(menu).queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
 })
