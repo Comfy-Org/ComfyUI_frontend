@@ -1,5 +1,7 @@
 <template>
-  <component :is="currentPanelComponent" />
+  <slot>
+    <component :is="currentPanelComponent" />
+  </slot>
 </template>
 
 <script setup lang="ts">

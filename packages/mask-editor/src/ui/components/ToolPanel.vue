@@ -8,11 +8,13 @@
         data-testid="tool-button"
         :data-tool="tool"
         :aria-label="tooltips[tool]"
-        :aria-pressed="currentTool === tool"
+        :aria-pressed="!extensionActive && currentTool === tool"
         :class="
           cn(
             'maskEditor_toolPanelContainer',
-            currentTool === tool && 'maskEditor_toolPanelContainerSelected'
+            !extensionActive &&
+              currentTool === tool &&
+              'maskEditor_toolPanelContainerSelected'
           )
         "
         @click="onToolSelect(tool)"
@@ -21,6 +23,7 @@
           <MaskEditorToolIcon :tool="tool" />
         </span>
       </button>
+      <slot />
     </div>
 
     <div class="mt-auto flex flex-col items-center">
@@ -69,7 +72,8 @@ import type { Tools as ToolName } from '#/types'
 import { Tools, allTools } from '#/types'
 import { useMaskEditorStore } from '#/maskEditorStore'
 
-const { toolManager } = defineProps<{
+const { toolManager, extensionActive = false } = defineProps<{
+  extensionActive?: boolean
   toolManager: ReturnType<typeof useToolManager>
 }>()
 
