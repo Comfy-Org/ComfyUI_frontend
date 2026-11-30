@@ -415,6 +415,61 @@ describe('OAuthConsentView', () => {
     }
   )
 
+  const renderWithEnglishCatalog = (scopes: string[]) =>
+    render(OAuthConsentView, {
+      global: {
+        plugins: [
+          createI18n({
+            legacy: false,
+            locale: 'en',
+            messages: { en: enMessages }
+          })
+        ]
+      },
+      props: { initialChallenge: { ...challenge, scopes } }
+    })
+
+  it('says a workspace-token mint grant covers every workspace and asks where it starts', () => {
+    renderWithEnglishCatalog([
+      'comfy-cloud:user:read',
+      'comfy-cloud:workspace-token:mint'
+    ])
+
+    expect(screen.getByRole('radiogroup', { name: 'Start in' })).toBeVisible()
+    expect(
+      screen.getByText(
+        "Comfy Desktop can use every workspace you're a member of. Pick the one it starts in."
+      )
+    ).toBeVisible()
+    expect(
+      screen.getByText("Use every workspace you're a member of")
+    ).toBeVisible()
+  })
+
+  it('keeps the workspace picker as the grant itself when the grant cannot mint', () => {
+    renderWithEnglishCatalog(['comfy-cloud:user:read'])
+
+    expect(
+      screen.getByRole('radiogroup', { name: 'Your Workspaces' })
+    ).toBeVisible()
+    expect(screen.queryByTestId('every-workspace-notice')).toBeNull()
+  })
+
+  it('submits the workspace picked as the starting one for a workspace-token mint grant', async () => {
+    const user = userEvent.setup()
+    renderWithEnglishCatalog(['comfy-cloud:workspace-token:mint'])
+
+    await user.click(screen.getByRole('radio', { name: /Team/ }))
+    await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+    expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decision: 'allow',
+        workspaceId: 'team-workspace'
+      })
+    )
+  })
+
   it('falls back to the English credit-spending label for an untranslated locale', () => {
     render(OAuthConsentView, {
       global: {

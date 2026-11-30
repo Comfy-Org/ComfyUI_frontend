@@ -2819,6 +2819,8 @@
       "subtitle": "Sign in to {resource} to continue",
       "resourceFallback": "this app",
       "workspaceLabel": "Your Workspaces",
+      "startWorkspaceLabel": "Start in",
+      "everyWorkspaceNotice": "{client} can use every workspace you're a member of. Pick the one it starts in.",
       "detailsHeader": "Details",
       "permissionsHeader": "Permissions",
       "redirectNotice": "You'll be redirected to",
@@ -2858,6 +2860,9 @@
       },
       "comfy-router:models:invoke": {
         "label": "Run partner models through Comfy Router, using your credits"
+      },
+      "comfy-cloud:workspace-token:mint": {
+        "label": "Use every workspace you're a member of"
       }
     },
     "workspace": {

@@ -116,7 +116,18 @@
 
       <section class="flex flex-col gap-2">
         <p class="m-0 text-sm font-medium">
-          {{ t('oauth.consent.workspaceLabel') }}
+          {{ workspaceLabel }}
+        </p>
+        <p
+          v-if="coversEveryWorkspace"
+          class="m-0 text-xs text-muted-foreground"
+          data-testid="every-workspace-notice"
+        >
+          {{
+            t('oauth.consent.everyWorkspaceNotice', {
+              client: challenge.client_display_name
+            })
+          }}
         </p>
         <div
           v-if="challenge.workspaces.length === 0"
@@ -127,7 +138,7 @@
         <RadioGroupRoot
           v-else
           v-model="selectedWorkspaceId"
-          :aria-label="t('oauth.consent.workspaceLabel')"
+          :aria-label="workspaceLabel"
           class="m-0 flex scrollbar-custom max-h-72 list-none flex-col divide-y divide-white/10 overflow-hidden overflow-y-auto rounded-lg bg-ink-400 p-0"
         >
           <RadioGroupItem
@@ -279,6 +290,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   OAuthApiError,
   fetchOAuthConsentChallenge,
+  grantsEveryWorkspace,
   isFirstPartyClient,
   redirectHost,
   submitOAuthConsentDecision,
@@ -355,6 +367,16 @@ const verifiedIconClass = computed(() => {
   const icon = verified.value && verifiedClientIcon(verified.value.platform)
   return cn(icon || 'hidden', 'shrink-0')
 })
+
+const coversEveryWorkspace = computed(() =>
+  challenge.value ? grantsEveryWorkspace(challenge.value) : false
+)
+
+const workspaceLabel = computed(() =>
+  coversEveryWorkspace.value
+    ? t('oauth.consent.startWorkspaceLabel')
+    : t('oauth.consent.workspaceLabel')
+)
 
 const selectedWorkspaceIsValid = computed(() =>
   Boolean(

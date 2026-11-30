@@ -53,6 +53,18 @@ export function isFirstPartyClient(
   return challenge.client_provenance === 'first_party'
 }
 
+/**
+ * A grant holding this scope can mint a token for any workspace the user is a
+ * member of, not just the one picked on the consent screen.
+ */
+const WORKSPACE_TOKEN_MINT_SCOPE = 'comfy-cloud:workspace-token:mint'
+
+export function grantsEveryWorkspace(
+  challenge: Pick<OAuthConsentChallenge, 'scopes'>
+): boolean {
+  return challenge.scopes.includes(WORKSPACE_TOKEN_MINT_SCOPE)
+}
+
 const verifiedClientIcons: Partial<
   Record<OAuthConsentVerifiedClient['platform'], string>
 > = {
