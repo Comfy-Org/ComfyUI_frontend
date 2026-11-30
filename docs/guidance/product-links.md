@@ -101,3 +101,11 @@ origins, so the rule leaves them alone: wrap a cross-product link to them in
 When a link is built from a base URL (a docs path helper, a locale prefix),
 the helper that builds it takes the campaign and calls `productLink` once at
 the end.
+
+In ComfyUI_frontend, docs links go through `buildDocsUrl`, which requires the
+campaign:
+
+```ts
+const { buildDocsUrl } = useExternalLink()
+buildDocsUrl('/changelog', { campaign: 'help_center', includeLocale: true })
+```

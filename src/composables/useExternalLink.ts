@@ -5,15 +5,7 @@ import { productLink } from '@/platform/links/productLink'
 import { electronAPI } from '@/utils/envUtil'
 import { i18n } from '@/i18n'
 
-/**
- * Builds docs.comfy.org URLs with locale, platform and the product's UTM parameters.
- *
- * @example
- * ```ts
- * const { buildDocsUrl } = useExternalLink()
- * buildDocsUrl('/changelog', { campaign: 'help_center', includeLocale: true })
- * ```
- */
+/** Builds docs.comfy.org URLs with locale, platform and the product's UTM parameters. */
 export function useExternalLink() {
   const locale = computed(() => i18n.global.locale.value)
 
