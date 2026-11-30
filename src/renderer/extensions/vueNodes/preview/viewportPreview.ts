@@ -6,6 +6,7 @@ const MAJORITY = 2 / 3
 interface PreviewNode {
   id: NodeId
   bounds: RectEdges
+  collapsed?: boolean
 }
 
 function intersect(a: RectEdges, b: RectEdges): RectEdges | undefined {
@@ -53,11 +54,11 @@ export function findViewportPreviewNode(
   let soleVisible: NodeId | undefined
   let multipleVisible = false
 
-  for (const { id, bounds } of frontToBack) {
+  for (const { id, bounds, collapsed } of frontToBack) {
     const clipped = intersect(bounds, viewport)
     if (!clipped) continue
 
-    if (multipleVisible && area(clipped) < majorityArea) {
+    if (collapsed || (multipleVisible && area(clipped) < majorityArea)) {
       covers.push(clipped)
       continue
     }

@@ -125,12 +125,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import {
-  refDebounced,
-  until,
-  useElementSize,
-  useEventListener
-} from '@vueuse/core'
+import { until, useEventListener, watchDebounced } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -150,6 +145,10 @@ import {
   isMiddlePointerInput
 } from '@/base/pointerUtils'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
+import {
+  observeCanvasViewport,
+  visibleCanvasViewport
+} from '@/composables/canvas/visibleCanvasViewport'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
@@ -205,6 +204,10 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import {
+  mountedNodeSizeRevision,
+  readMountedNodeSize
+} from '@/renderer/core/layout/store/mountedNodeSizes'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { findViewportPreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
@@ -385,34 +388,65 @@ const allNodes = computed((): NodeState[] => {
 })
 
 const { camera } = useTransformState()
-const { width: viewportWidth, height: viewportHeight } =
-  useElementSize(canvasRef)
-const settledViewport = refDebounced(
-  computed(() => ({
-    left: -camera.x,
-    top: -camera.y,
-    right: viewportWidth.value / camera.z - camera.x,
-    bottom: viewportHeight.value / camera.z - camera.y
-  })),
-  150
+const downscalePreviews = computed(
+  () =>
+    shouldRenderVueNodes.value &&
+    settingStore.get('Comfy.Node.DownscaleImagePreviews')
 )
-const expandedNodesFrontToBack = computed(() => {
-  const { rootGraphId } = canvasStore
-  if (!rootGraphId) return []
+const viewportRevision = ref(0)
+const layoutRevision = layoutStore.getVersion()
+const previewNodeFlags = computed(() =>
+  allNodes.value.map(({ id, flags }) => [id, flags.collapsed, flags.ghost])
+)
+const viewportPreview = shallowRef<{
+  graph: typeof canvasStore.currentGraph
+  id: ReturnType<typeof findViewportPreviewNode>
+}>()
+const viewportPreviewNode = computed(() =>
+  downscalePreviews.value &&
+  viewportPreview.value?.graph === canvasStore.currentGraph
+    ? viewportPreview.value?.id
+    : undefined
+)
+watch(
+  () => (downscalePreviews.value ? canvasRef.value : null),
+  (element, _, cleanup) => {
+    if (element)
+      cleanup(observeCanvasViewport(element, () => viewportRevision.value++))
+  },
+  { flush: 'post' }
+)
 
-  return allNodes.value
+function updateViewportPreview() {
+  const { rootGraphId, currentGraph: graph, canvas } = canvasStore
+  if (!downscalePreviews.value || !rootGraphId || !graph || !canvas) {
+    viewportPreview.value = undefined
+    return
+  }
+  const [left, top, width, height] = visibleCanvasViewport(canvas)
+  const viewport = {
+    left: left / camera.z - camera.x,
+    top: top / camera.z - camera.y,
+    right: (left + width) / camera.z - camera.x,
+    bottom: (top + height) / camera.z - camera.y
+  }
+  const frontToBack = allNodes.value
     .flatMap(({ id, flags }) => {
-      if (flags.collapsed || flags.ghost) return []
-      const layout = layoutStore.getNodeLayoutRef(rootGraphId, id).value
+      if (flags.ghost) return []
+      const collapsed = !!flags.collapsed
+      const layout = layoutStore.getNodeLayout(rootGraphId, id)
       if (!layout) return []
       const {
         position: { x, y },
-        size: { width, height },
         zIndex
       } = layout
+      const measured = readMountedNodeSize(graph, id, { collapsed })
+      if (collapsed && !measured) return []
+      const { width, height } = measured ?? layout.size
       return [
         {
           id,
+          collapsed,
           zIndex,
           bounds: {
             left: x,
@@ -425,9 +459,27 @@ const expandedNodesFrontToBack = computed(() => {
     })
     .reverse()
     .sort((a, b) => b.zIndex - a.zIndex)
-})
-const viewportPreviewNode = computed(() =>
-  findViewportPreviewNode(expandedNodesFrontToBack.value, settledViewport.value)
+  viewportPreview.value = {
+    graph,
+    id: findViewportPreviewNode(frontToBack, viewport)
+  }
+}
+
+watchDebounced(
+  () =>
+    downscalePreviews.value && [
+      canvasStore.currentGraph,
+      canvasStore.canvas,
+      previewNodeFlags.value,
+      layoutRevision.value,
+      mountedNodeSizeRevision(),
+      viewportRevision.value,
+      camera.x,
+      camera.y,
+      camera.z
+    ],
+  updateViewportPreview,
+  { debounce: 150, maxWait: 300, immediate: true }
 )
 
 function onLinkOverlayReady(el: HTMLCanvasElement) {

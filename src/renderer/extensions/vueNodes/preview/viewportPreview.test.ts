@@ -32,17 +32,26 @@ it.for([
     expected: undefined
   },
   {
-    name: 'picks a dominant node behind smaller visible nodes',
+    name: 'a collapsed header hides the last exposed strip without qualifying itself',
     nodes: [
-      node(1, 10, 0, 25, 40),
-      node(2, 111, 60, 118, 80),
-      node(3, -60, 0, 98, 80)
+      { ...node(1, 50, 15, 55, 45), collapsed: true },
+      node(2, 0, 10, 50, 50),
+      node(3, -40, 15, 55, 45)
+    ],
+    expected: toNodeId(2)
+  },
+  {
+    name: 'picks a node with exactly two-thirds exposed behind overlapping covers',
+    nodes: [
+      node(1, 10, 0, 30, 20),
+      node(2, 20, 0, 40, 20),
+      node(3, -60, 0, 87.5, 80)
     ],
     expected: toNodeId(3)
   },
   {
-    name: 'does not count off-screen or covered area toward the majority',
-    nodes: [node(1, 4, 7, 36, 49), node(2, -80, -60, 92, 80)],
+    name: 'rejects a node one pixel short of two-thirds after clipping and occlusion',
+    nodes: [node(1, 4, 7, 5, 8), node(2, -80, -60, 80, 80)],
     expected: undefined
   }
 ])('$name', ({ nodes, expected }) => {

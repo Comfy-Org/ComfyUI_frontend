@@ -56,25 +56,42 @@ test.describe(
       })
       const node = comfyPage.vueNodes.getNodeByTitle('Load Image')
       const image = node.getByTestId(TestIds.node.mainImage)
+      const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      await comfyPage.canvasOps.setScale(1)
 
       await test.step('Shows the downscaled display copy with two expanded nodes in view', async () => {
+        await expect(sampler.header).toBeInViewport()
         await expect
           .poll(() => shownImage(image), { timeout: 15_000 })
           .toEqual(displayCopy)
         expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(false)
       })
 
+      await test.step('Zooming in until the other node leaves view shows the original without saving a pin', async () => {
+        await comfyPage.canvasOps.setScale(3)
+        await expect(sampler.header).not.toBeInViewport()
+        await expect.poll(() => shownImage(image)).toEqual(original)
+        const workflow = await comfyPage.workflow.getExportedWorkflow()
+        expect(
+          workflow.nodes.find(({ id }) => id === 1)?.flags
+        ).not.toHaveProperty('fullResolutionPreview')
+        await comfyPage.canvasOps.setScale(1)
+        await expect(sampler.header).toBeInViewport()
+        await expect.poll(() => shownImage(image)).toEqual(displayCopy)
+      })
+
       await test.step('Automatically shows the original when the other visible node is collapsed', async () => {
-        const sampler = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
         await sampler.toggleCollapse()
         await expect.poll(() => shownImage(image)).toEqual(original)
         await sampler.toggleCollapse()
         await expect.poll(() => shownImage(image)).toEqual(displayCopy)
       })
 
-      await test.step('Show Full Resolution renders the original', async () => {
+      await test.step('Always Show Full Resolution pins the original', async () => {
         await comfyPage.contextMenu.openForVueNode(node)
-        await comfyPage.contextMenu.clickMenuItemExact('Show Full Resolution')
+        await comfyPage.contextMenu.clickMenuItemExact(
+          'Always Show Full Resolution'
+        )
         await expect.poll(() => shownImage(image)).toEqual(original)
         expect(await comfyPage.workflow.isCurrentWorkflowModified()).toBe(true)
       })
@@ -99,7 +116,7 @@ test.describe(
         await expect.poll(() => shownImage(image)).toEqual(original)
         await comfyPage.contextMenu.openForVueNode(node)
         await expect(
-          comfyPage.contextMenu.menuItem('Show Full Resolution')
+          comfyPage.contextMenu.menuItem('Always Show Full Resolution')
         ).toBeHidden()
       })
     })

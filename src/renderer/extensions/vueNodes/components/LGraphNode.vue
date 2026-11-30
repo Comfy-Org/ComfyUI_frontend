@@ -376,10 +376,6 @@ const { nodeData, autoFullResolution = false } = defineProps<{
   autoFullResolution?: boolean
 }>()
 
-const fullResolution = computed(
-  () => nodeData.flags.fullResolutionPreview || autoFullResolution
-)
-
 const { t } = useI18n()
 
 const { isSelectMode, isSelectOutputsMode } = useAppMode()
@@ -650,6 +646,17 @@ const mediaRegions = computed(() => [
     growsIntoLeftover: false
   }))
 ])
+
+const fullResolution = computed(
+  () =>
+    nodeData.flags.fullResolutionPreview ||
+    (autoFullResolution &&
+      mediaRegions.value.reduce(
+        (count, { media }) =>
+          count + (media.type === 'image' ? media.items.length : 0),
+        0
+      ) === 1)
+)
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,

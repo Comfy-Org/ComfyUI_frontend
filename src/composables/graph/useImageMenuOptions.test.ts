@@ -30,7 +30,7 @@ const i18n = createI18n({
         'Paste Image': 'Paste Image',
         'Save Image': 'Save Image',
         'Download Images': 'Download Images',
-        'Show Full Resolution': 'Show Full Resolution',
+        'Show Full Resolution': 'Always Show Full Resolution',
         'Use Automatic Preview': 'Use Automatic Preview'
       }
     }
@@ -330,7 +330,7 @@ describe('useImageMenuOptions', () => {
         vueNodes: true,
         images: 1,
         flags: {},
-        label: 'Show Full Resolution'
+        label: 'Always Show Full Resolution'
       },
       {
         name: 'offers automatic previews once full resolution is pinned',
