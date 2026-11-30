@@ -143,7 +143,6 @@ export interface NodeHandle {
   setProperty(name: string, value: unknown): boolean
   /** Not saved: a load gives the type's own. `serialize` must be a boolean; `false` throws a `TypeError` on a node whose type says its widget values are the user's content. */
   setSerializeWidgets(serialize: boolean): boolean
-  isSerializingWidgets(): boolean | undefined
   /** The top-left corner of the node's body, in graph space. Pass `{ x, y }`: a `Bounds` is refused for its extra fields. */
   setPosition(position: Point): boolean
   /** The size of the node's body, title bar excluded. */

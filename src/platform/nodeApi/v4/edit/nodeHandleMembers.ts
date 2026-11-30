@@ -57,10 +57,6 @@ export function nodeHandleMembers(
       reorder: (names) => edits.reorderSlots(handle, 'output', names, 'reorder')
     }),
 
-    isSerializingWidgets() {
-      const node = live()
-      return node && Boolean(node.serialize_widgets)
-    },
     snapshot() {
       const node = live()
       return node && snapshotOf(node)

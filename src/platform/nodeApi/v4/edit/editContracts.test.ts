@@ -350,7 +350,7 @@ describe('edit contracts', () => {
       handle.setSerializeWidgets(true)
       handle.setSerializeWidgets(false)
 
-      expect(handle.isSerializingWidgets()).toBe(false)
+      expect(node.serialize_widgets).toBe(false)
     })
 
     it.for([

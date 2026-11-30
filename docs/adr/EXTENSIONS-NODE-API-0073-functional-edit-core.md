@@ -357,8 +357,11 @@ flowchart TD
     now, measured as `getBounds` measures a node; the group's own cached
     list, which `recomputeInsideNodes` rewrites, is neither read nor
     changed. The one group edit is its bounds (decision 28).
-22. `isSerializingWidgets()` and `snapshot()` read the live node and return
-    `undefined` once it is gone. The snapshot is a frozen copy of the node's
+22. `snapshot()` reads the live node and returns `undefined` once it is
+    gone. `isSerializingWidgets()` is withdrawn: one converted site read it
+    (Crystools), against 28 sites in 13 packs that only set it with
+    `setSerializeWidgets`, which stays; a widget's `isSerialized()` still
+    says whether its own value is saved. The snapshot is a frozen copy of the node's
     identity, title, mode, flags, colors, shape, position and size; a shape
     with no name here reads as `'default'`, and a mode with no name as
     `undefined`, in `getMode()` too. The names are a `Map`, so a mode stored
