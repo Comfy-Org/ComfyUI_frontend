@@ -49,4 +49,34 @@ describe('useNodeBookmarkStore', () => {
       expect(settingStore.get(CUSTOMIZATION)).toEqual(customization)
     }
   )
+
+  it('keeps the folder icon and color with the folder when a refused rename overlaps a later rename', async () => {
+    const settingStore = useSettingStore()
+    const customization = { icon: 'pi-star', color: '#ff0000' }
+    settingStore.settingValues[BOOKMARKS] = ['Folder/']
+    settingStore.settingValues[CUSTOMIZATION] = { 'Folder/': customization }
+    const refuseLongName: Array<(response: Response) => void> = []
+    vi.spyOn(api, 'storeSetting').mockImplementation((key, value) =>
+      key === BOOKMARKS && JSON.stringify(value).includes('LongName/')
+        ? new Promise((resolve) => refuseLongName.push(resolve))
+        : Promise.resolve(new Response(null, { status: 200 }))
+    )
+    const store = useNodeBookmarkStore()
+
+    const first = store.renameBookmarkFolder(
+      createDummyFolderNodeDef('Folder/'),
+      'LongName'
+    )
+    await vi.waitFor(() => expect(refuseLongName).toHaveLength(1))
+    const second = store.renameBookmarkFolder(
+      createDummyFolderNodeDef('LongName/'),
+      'Final'
+    )
+    refuseLongName[0](new Response(null, { status: 413 }))
+    await Promise.all([first, second])
+
+    const [folder] = settingStore.get(BOOKMARKS)
+    expect(settingStore.get(BOOKMARKS)).toHaveLength(1)
+    expect(settingStore.get(CUSTOMIZATION)).toEqual({ [folder]: customization })
+  })
 })
