@@ -371,10 +371,10 @@ flowchart TD
     gone. `isSerializingWidgets()` is withdrawn: one converted site read it
     (Crystools), against 28 sites in 13 packs that only set it with
     `setSerializeWidgets`, which stays; a widget's `isSerialized()` still
-    says whether its own value is saved. The snapshot is a frozen copy of the node's
-    identity, title, mode, flags, colors, shape, position and size; a shape
-    with no name here reads as `'default'`, and a mode with no name as
-    `undefined`, in `getMode()` too. The names are a `Map`, so a mode stored
+    says whether its own value is saved. The snapshot is a frozen copy of
+    the node's identity, title, mode, flags, colors, shape, position and
+    size; a shape with no name here reads as `'default'`, and a mode with no
+    name as `undefined`, in `getMode()` too. The names are a `Map`, so a mode stored
     as `'toString'` or `'__proto__'` finds no inherited member.
 23. `addBadge(badge)` is a registration, not an edit: badges are not saved
     and make no undo step. It pushes an `LGraphBadge` onto `node.badges` and
