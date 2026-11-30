@@ -11,7 +11,7 @@
     :data-tool="tool.id"
     :class="
       cn(
-        'maskEditor_toolPanelContainer rounded-none',
+        'maskEditor_toolPanelContainer',
         extensionTools.active.value?.tool.id === tool.id &&
           'maskEditor_toolPanelContainerSelected'
       )
@@ -19,10 +19,9 @@
     @click="extensionTools.activate(tool.id)"
   >
     <i
-      :class="cn('size-6', tool.icon ?? 'icon-[lucide--puzzle]')"
+      :class="cn('relative z-1 size-6', tool.icon ?? 'icon-[lucide--puzzle]')"
       aria-hidden="true"
     />
-    <span class="maskEditor_toolPanelIndicator" />
   </Button>
 </template>
 
