@@ -279,7 +279,9 @@ export function createAgentEventTransport(
 
   function dispose(): void {
     settled = true
-    flushPendingCanvasSync()
+    const toolDraftRemoved = dropToolDrafts()
+    if (hasPendingCanvasSync()) flushPendingCanvasSync()
+    else if (toolDraftRemoved) emit(snapshotMessage(message))
   }
 
   function canvasConfirmationFor(

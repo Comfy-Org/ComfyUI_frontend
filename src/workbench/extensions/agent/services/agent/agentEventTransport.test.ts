@@ -2290,6 +2290,40 @@ describe('agentEventTransport canvas-sync gate (PM-1575)', () => {
     expect(emit.mock.calls.length).toBe(callsAfterDispose)
   })
 
+  it('dispose removes a provisional tool row from the last snapshot', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(toolCallDraft('add_node', 'draft-1'))
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toHaveLength(1)
+
+    transport.dispose()
+
+    expect(toolParts(message)).toEqual([])
+    expect(toolParts(emit.mock.calls.at(-1)![0])).toEqual([])
+  })
+
+  it('dispose drops a provisional tool row while flushing a held part', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit, () => 'awaiting')
+
+    transport.ingest(activeTab(WORKFLOW_ID))
+    transport.ingest(toolCall('add_node', 'success'))
+    transport.ingest(toolCallDraft('run', 'draft-1'))
+    expect(toolParts(message)).toHaveLength(2)
+    const callsBeforeDispose = emit.mock.calls.length
+
+    transport.dispose()
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeDispose + 1)
+    const flushed = toolParts(emit.mock.calls.at(-1)![0])
+    expect(flushed).toHaveLength(1)
+    expect(flushed[0]).toMatchObject({ name: 'add_node', state: 'done' })
+    expect(toolParts(message)).toHaveLength(1)
+  })
+
   it('settles a never-resolved tool call without inventing an outcome', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()
