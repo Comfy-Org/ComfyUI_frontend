@@ -397,7 +397,16 @@ flowchart TD
     there.
 26. `onBeforeConnect` is asked before a link is made to an input
     (`onConnectInput`) or from an output (`onConnectOutput`) of the node,
-    with the side and index of the node's own slot and no peer details. If
+    with the side and index of the node's own slot and the other end:
+    `peerNodeId` and `peerIndex`, `undefined` for a subgraph's own input or
+    output as in decision 25, and `peerType`, the type of the slot at the
+    other end as the host passes it, read as a slot handle reads a type.
+    Of the 38 V1 packs whose connection hooks answer a literal `false`, 22
+    read the peer (cg-use-everywhere among them), so a veto without it could
+    not be ported; the tests port two stored V1 vetoes that read it:
+    cg-use-everywhere's Combo Clone, which links only to a `COMBO` input or
+    an Everywhere node, and pixaroma's Text Pixaroma, which takes a link
+    only from its subgraph's own input (`connectionHooks.test.ts`). If
     the type's own method refuses, the hooks are not asked; otherwise any
     hook returning `false` refuses. A hook that throws is reported and does
     not refuse. LiteGraph makes the link at the slot indices it read before
@@ -521,7 +530,6 @@ flowchart TD
 38. Members of the old contract that no stored pack calls are not built:
     `NodeDefBuilder.setTitle`, `setCategory` and `setExecution`;
     `NodeDef.source`; `PropertyChangeEvent.previous`;
-    `BeforeConnectEvent.peerNodeId`, `peerIndex` and `peerType`;
     `NodeDefinition.supply`, `onExecuted`, `onDragOver`, `onDrop` and
     `onPromptSerialize`. `NodeDefBuilder.onDrop` was counted with them, but
     rgthree calls it beside `onDragOver`, so it is built (decision 28).

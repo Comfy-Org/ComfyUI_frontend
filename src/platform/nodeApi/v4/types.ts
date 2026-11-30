@@ -560,6 +560,11 @@ export interface BeforeConnectEvent {
   /** Which of the node's own slots the link would use. */
   readonly side: SlotSide
   readonly index: number
+  /** The node at the other end; `undefined` for a subgraph's own input or output, which is no node. */
+  readonly peerNodeId: string | undefined
+  readonly peerIndex: number | undefined
+  /** The type of the slot at the other end, as a slot handle's `type` reads it. */
+  readonly peerType: string
 }
 
 export interface PropertyChangeEvent {
