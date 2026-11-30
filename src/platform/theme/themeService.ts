@@ -144,6 +144,7 @@ export const useThemeService = () => {
 
   async function addCustomThemePreset(data: unknown) {
     if (!validateThemePreset(data)) return
+    if (themeStore.isProvidedTheme(data.id)) return
     if (!themeStore.addCustomPreset(data)) {
       toastErrorHandler(new Error(`Palette with id ${data.id} already exists`))
       return

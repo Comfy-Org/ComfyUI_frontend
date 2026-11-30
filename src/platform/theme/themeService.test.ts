@@ -446,6 +446,26 @@ describe('useThemeService', () => {
     })
   })
 
+  it('skips a legacy palette save for an id an extension provides, without a toast or a theme switch', async () => {
+    const themeStore = useThemeStore()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
+    ])
+
+    await service.addCustomThemePreset({
+      id: 'chalk',
+      name: 'Legacy chalk',
+      colors: EMPTY_COLORS
+    })
+
+    expect({
+      saved: Object.keys(themeStore.customPresets),
+      active: themeStore.activePresetId,
+      toasts: useToast().toasts
+    }).toEqual({ saved: [], active: 'dark', toasts: [] })
+  })
+
   it('keeps the first provider of an id and rejects built-in ids with one warning each', async () => {
     const service = useThemeService()
 

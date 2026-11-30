@@ -65,7 +65,7 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function isCustomPreset(id: string) {
-    return id in customPresets.value && !(id in providedThemes.value)
+    return id in customPresets.value && !isProvidedTheme(id)
   }
 
   function addProvidedTheme(source: string, theme: ProvidedTheme) {
@@ -76,6 +76,10 @@ export const useThemeStore = defineStore('theme', () => {
     if (owner) return { added: false as const, owner }
     providedThemes.value[id] = { ...theme, source }
     return { added: true as const }
+  }
+
+  function isProvidedTheme(id: string) {
+    return id in providedThemes.value
   }
 
   function stylesheetUrlFor(id: string) {
@@ -92,6 +96,7 @@ export const useThemeStore = defineStore('theme', () => {
     toNodeColor,
     isCustomPreset,
     addProvidedTheme,
+    isProvidedTheme,
     stylesheetUrlFor,
     addCustomPreset,
     deleteCustomPreset
