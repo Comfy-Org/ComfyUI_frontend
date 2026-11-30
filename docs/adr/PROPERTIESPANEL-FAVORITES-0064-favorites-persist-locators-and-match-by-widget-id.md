@@ -32,13 +32,16 @@ them share one `WidgetId`.
    `toggleFavorite` take the node and the widget and compare
    `getWidgetIdForNode(node, widget)` with the IDs derived from the saved
    entries.
-3. Treat a missing or older `version` as legacy input, and migrate it once on
-   load. Read a `{ nodeId, widgetName }` entry as a root node. An entry on an
+3. Treat a missing or older `version` as legacy input and migrate it in memory
+   on load. Read a `{ nodeId, widgetName }` entry as a root node. An entry on an
    interior widget that one host promotes becomes that host's entry. An entry
    on an interior widget that no host promotes stays as it is. An entry on a
    widget that several hosts promote is dropped with `console.warn`, as
-   app-mode selections are. The migrated list is written back with the version
-   marker, so the next load does not repeat the migration.
+   app-mode selections are.
+4. Loading never writes `graph.extra.favoritedWidgets`. The next favorite
+   change writes the migrated list with the version marker. Until then the
+   legacy data stays on disk and each load migrates it again, with the same
+   result.
 
 ## Considered options
 
@@ -57,14 +60,20 @@ definition and needs no root ID.
 Rejected. Once favoriting an interior widget directly is valid, an interior
 entry is ambiguous: it may be a legacy favorite on a promoted source or a
 current favorite on the interior widget. The version marker separates the two,
-so the migration runs once and never rewrites a current favorite.
+so the migration applies only to legacy data and never rewrites a current
+favorite.
+
+### Write the migrated list back on load
+
+Rejected. Opening a workflow would change its data and mark it modified when
+the user changed nothing.
 
 ## Consequences
 
 - Every surface that shows the same widget shows the same favorite state,
   because they compare one `WidgetId`.
-- Opening a legacy workflow rewrites `graph.extra.favoritedWidgets`, so the
-  workflow can show as modified.
+- Opening a legacy workflow leaves it unmodified. Its favorites keep the
+  legacy format on disk until a favorite changes.
 - Runtime matching relies on node IDs being unique across a workflow and its
   subgraph definitions, the same assumption `nodeDataStore` and
   `widgetValueStore` make.

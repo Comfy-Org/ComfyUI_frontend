@@ -129,13 +129,6 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
     return []
   }
 
-  function writeFavorites(graph: LGraph) {
-    graph.extra.favoritedWidgets = {
-      version: FAVORITES_VERSION,
-      favorites: favorites.value
-    }
-  }
-
   function loadFromWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
@@ -154,13 +147,15 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
         .flatMap((favorite) => migrateLegacyFavorite(graph, favorite)),
       favoriteKey
     )
-    writeFavorites(graph)
   }
 
   function saveToWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
-    writeFavorites(graph)
+    graph.extra.favoritedWidgets = {
+      version: FAVORITES_VERSION,
+      favorites: favorites.value
+    }
     canvasStore.canvas?.setDirty(true, true)
   }
 

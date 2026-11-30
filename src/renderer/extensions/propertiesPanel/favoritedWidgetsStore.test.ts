@@ -33,6 +33,7 @@ function createPromotingSubgraph() {
     rootGraph: app.rootGraph,
     inputs: [{ name: 'Prompt', type: 'STRING' }]
   })
+  app.rootGraph.subgraphs.set(subgraph.id, subgraph)
   const interior = new LGraphNode('Interior')
   interior.id = toNodeId(40)
   const interiorInput = interior.addInput('Prompt', 'STRING')
@@ -155,23 +156,30 @@ describe('useFavoritedWidgetsStore', () => {
   })
 
   describe('migrating favorites saved before version 2', () => {
-    it('rewrites the legacy nodeId format as root locators', () => {
-      const sampler = addNode(7, 'KSampler', ['cfg'])
-      app.rootGraph.extra.favoritedWidgets = {
-        favorites: [{ nodeId: 7, widgetName: 'cfg' }]
-      }
+    it('leaves a loaded legacy workflow unmodified until the next save', () => {
+      const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
+      const legacy = { favorites: [{ nodeId: 7, widgetName: 'cfg' }] }
+      app.rootGraph.extra.favoritedWidgets = legacy
 
       const store = useFavoritedWidgetsStore()
 
       expect(store.isFavorited(sampler, widgetOf(sampler, 'cfg'))).toBe(true)
+      expect(app.rootGraph.extra.favoritedWidgets).toBe(legacy)
+      expect(legacy).toEqual({ favorites: [{ nodeId: 7, widgetName: 'cfg' }] })
+
+      store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
+
       expect(app.rootGraph.extra.favoritedWidgets).toEqual({
         version: 2,
-        favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
+        favorites: [
+          { nodeLocatorId: '7', widgetName: 'cfg' },
+          { nodeLocatorId: '7', widgetName: 'steps' }
+        ]
       })
     })
 
     it('moves a favorite on a promoted interior source to its host input', () => {
-      const { subgraph } = createPromotingSubgraph()
+      const { subgraph, interior } = createPromotingSubgraph()
       const host = addHost(subgraph, 5)
       app.rootGraph.extra.favoritedWidgets = {
         favorites: [
@@ -182,14 +190,13 @@ describe('useFavoritedWidgetsStore', () => {
 
       const store = useFavoritedWidgetsStore()
 
-      expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-        version: 2,
-        favorites: [
-          { nodeLocatorId: '5', widgetName: 'Prompt' },
-          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' }
-        ]
-      })
-      expect(store.isFavorited(host, widgetOf(host, 'Prompt'))).toBe(true)
+      expect(store.validFavoritedWidgets).toEqual([
+        { node: host, widget: widgetOf(host, 'Prompt') },
+        { node: interior, widget: widgetOf(interior, 'strength') }
+      ])
+      expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(
+        false
+      )
     })
 
     it('drops a favorite whose source is promoted on several hosts', () => {
@@ -203,10 +210,6 @@ describe('useFavoritedWidgetsStore', () => {
       const store = useFavoritedWidgetsStore()
 
       expect(favoriteNames(store)).toEqual([])
-      expect(app.rootGraph.extra.favoritedWidgets).toEqual({
-        version: 2,
-        favorites: []
-      })
       expect(console.warn).toHaveBeenCalledOnce()
     })
 
