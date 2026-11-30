@@ -124,12 +124,18 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener } from '@vueuse/core'
+import {
+  refDebounced,
+  until,
+  useElementSize,
+  useEventListener
+} from '@vueuse/core'
 import {
   computed,
   nextTick,
   onMounted,
   onUnmounted,
+  provide,
   ref,
   shallowRef,
   useTemplateRef,
@@ -199,6 +205,11 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
+import {
+  findViewportPreviewNode,
+  viewportPreviewKey
+} from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
@@ -375,6 +386,59 @@ const allNodes = computed((): NodeState[] => {
   if (!rootGraphId || graphId === undefined) return []
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
+
+const { camera } = useTransformState()
+const { width: viewportWidth, height: viewportHeight } =
+  useElementSize(canvasRef)
+const settledViewport = refDebounced(
+  computed(() => ({
+    left: -camera.x,
+    top: -camera.y,
+    right: viewportWidth.value / camera.z - camera.x,
+    bottom: viewportHeight.value / camera.z - camera.y
+  })),
+  150
+)
+const expandedNodesFrontToBack = computed(() => {
+  const { rootGraphId } = canvasStore
+  if (!rootGraphId) return []
+
+  return allNodes.value
+    .flatMap(({ id, flags }) => {
+      if (flags.collapsed || flags.ghost) return []
+      const layout = layoutStore.getNodeLayoutRef(rootGraphId, id).value
+      if (!layout) return []
+      const {
+        position: { x, y },
+        size: { width, height },
+        zIndex
+      } = layout
+      return [
+        {
+          id,
+          zIndex,
+          bounds: {
+            left: x,
+            top: y - LiteGraph.NODE_TITLE_HEIGHT,
+            right: x + width,
+            bottom: y + height
+          }
+        }
+      ]
+    })
+    .reverse()
+    .sort((a, b) => b.zIndex - a.zIndex)
+})
+provide(
+  viewportPreviewKey,
+  computed(() =>
+    findViewportPreviewNode(
+      expandedNodesFrontToBack.value,
+      settledViewport.value
+    )
+  )
+)
+
 function onLinkOverlayReady(el: HTMLCanvasElement) {
   if (!canvasStore.canvas) return
   canvasStore.canvas.overlayCanvas = el
