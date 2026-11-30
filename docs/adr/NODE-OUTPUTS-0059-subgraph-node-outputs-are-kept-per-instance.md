@@ -66,7 +66,9 @@ Reading by execution ID:
 - a root ID reads the locator entry;
 - an interior ID reads the locator entry while the locator has no instance
   group, and its own instance entry once the group exists. An instance with no
-  entry in an existing group shows nothing; it never shows a sibling's result.
+  entry in an existing group shows the locator entry's uploaded input preview
+  if it has one, since that belongs to the definition, and otherwise nothing;
+  it never shows a sibling's result.
 
 The group's lifetime carries the rule. A write from execution creates the
 group. A write from the node itself, or removing the node's outputs, deletes
@@ -86,14 +88,17 @@ writer for interior nodes.
   emits it for every graph after the node has left the graph, so the pruning
   does not depend on a renderer.
 - Removing a node's outputs, unpacking a subgraph, resetting, and stashing or
-  restoring previews on a workflow switch cover both maps.
+  restoring previews on a workflow switch cover both maps. A restore decides
+  per locator: a locator written from the node itself while the workflow was
+  off the canvas keeps that write, and its stashed instance frames are
+  released. A restore then prunes instances that no longer resolve, as a
+  removal does.
 - `snapshotOutputs` returns the two maps as separate fields, `shared` and
   `instances`. The change tracker's `executed` listener writes later runs into
   both with the same rule as the store, so `restoreOutputs` copies the fields
   back without resolving keys or depending on their order. A locator and an
   execution ID can be the same string when a root node's ID equals a
-  definition UUID, so the two never share a map, including the pending preview
-  releases.
+  definition UUID, so the two never share a map.
 
 ### Extension compatibility
 

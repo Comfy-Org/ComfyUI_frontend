@@ -347,4 +347,49 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
       store.snapshotOutputs().instances[locator]?.[leafRun]
     ).toBeUndefined()
   })
+
+  it('shows no live preview on an instance removed while its previews were stashed and then brought back', () => {
+    const { rootGraph, second, secondRun } = arrangeTwoInstances()
+    Object.assign(useWorkflowStore(), { openWorkflows: [{ path: 'a.json' }] })
+    const store = useNodeOutputStore()
+    store.setNodeOutputsByExecutionId(secondRun, images('hostB.png'))
+    store.setNodePreviewsByExecutionId(secondRun, ['blob:stashedB'])
+
+    const snapshot = store.snapshotOutputs()
+    store.stashPreviewsForWorkflow('a.json')
+    rootGraph.remove(second)
+    store.restoreOutputs(snapshot)
+    store.restorePreviewsForWorkflow('a.json')
+    rootGraph.add(second)
+
+    expect(store.getNodePreviewImagesByExecutionId(secondRun)).toBeUndefined()
+  })
+
+  it('shows a preview set from the shared widget while the workflow was off the canvas on every instance', () => {
+    const { locator, firstRun, secondRun } = arrangeTwoInstances()
+    Object.assign(useWorkflowStore(), { openWorkflows: [{ path: 'a.json' }] })
+    const store = useNodeOutputStore()
+    store.setNodePreviewsByExecutionId(firstRun, ['blob:stashedA'])
+
+    store.stashPreviewsForWorkflow('a.json')
+    store.setNodePreviewsByLocatorId(locator, ['blob:glsl'])
+    store.restorePreviewsForWorkflow('a.json')
+
+    expect({
+      first: store.getNodePreviewImagesByExecutionId(firstRun),
+      second: store.getNodePreviewImagesByExecutionId(secondRun)
+    }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
+  })
+
+  it('keeps the uploaded input preview on an instance that has not run after another instance runs', () => {
+    const { interior, firstRun, secondRun } = arrangeTwoInstances()
+    const store = useNodeOutputStore()
+    store.setNodeOutputs(interior, 'upload.png')
+
+    store.setNodeOutputsByExecutionId(firstRun, { text: ['done'] })
+
+    expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
+      'upload.png'
+    ])
+  })
 })
