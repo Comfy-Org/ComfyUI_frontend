@@ -20,6 +20,7 @@ import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
@@ -445,6 +446,27 @@ describe('GraphCanvas legacy settings bridge', () => {
     await useSettingStore().set('Comfy.Locale', 'zh')
 
     expect(app.ui.settings.dispatchChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('GraphCanvas palette setting', () => {
+  it('keeps an unknown stored palette id when the default renders in its place, and saves explicit picks', async () => {
+    vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
+    await mountGraphCanvas()
+    const themeStore = useThemeStore()
+    themeStore.activePresetId = 'nord'
+    await nextTick()
+    await useSettingStore().set('Comfy.ColorPalette', 'chalk')
+
+    themeStore.activePresetId = 'dark'
+    await vi.waitFor(() => expect(themeStore.activePresetId).toBe('dark'))
+    const afterFallback = useSettingStore().get('Comfy.ColorPalette')
+    themeStore.activePresetId = 'light'
+    await vi.waitFor(() =>
+      expect(useSettingStore().get('Comfy.ColorPalette')).toBe('light')
+    )
+
+    expect(afterFallback).toBe('chalk')
   })
 })
 

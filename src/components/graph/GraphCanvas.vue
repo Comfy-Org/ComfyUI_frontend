@@ -471,6 +471,11 @@ watch(
 watch(
   () => themeStore.activePresetId,
   async (newValue) => {
+    const storedId = settingStore.get('Comfy.ColorPalette')
+    const renderedDefaultForUnknownId =
+      newValue === DEFAULT_THEME_PRESET.id &&
+      !Object.hasOwn(themeStore.presetsLookup, storedId)
+    if (renderedDefaultForUnknownId) return
     await settingStore.set('Comfy.ColorPalette', newValue)
   }
 )
