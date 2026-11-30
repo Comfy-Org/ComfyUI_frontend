@@ -60,7 +60,8 @@
           "src/platform/assets/utils/assetPreviewUtil.ts",
           "src/platform/assets/utils/assetUrlUtil.ts",
           "src/platform/assets/utils/categoryLabel.ts",
-          "src/platform/assets/utils/mediaIconUtil.ts"
+          "src/platform/assets/utils/mediaIconUtil.ts",
+          "src/platform/assets/utils/mediaPreviewUtil.ts"
         ]
       },
       {

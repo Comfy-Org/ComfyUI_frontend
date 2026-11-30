@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, within } from 'storybook/test'
 import { computed, provide, ref, watch } from 'vue'
 
-import { assetThumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 
 import FormDropdown from './FormDropdown.vue'
+import FormDropdownMenuItem from './FormDropdownMenuItem.vue'
 import { AssetKindKey } from './types'
 import type { FormDropdownItem } from './types'
 
@@ -14,7 +15,7 @@ const images: FormDropdownItem[] = Array.from({ length: 24 }, (_, index) => {
   return {
     id: name,
     name,
-    thumbnail: assetThumbnail({
+    preview: assetPreview({
       name,
       preview_url: '/assets/images/fennec-daisies.png'
     })
@@ -25,7 +26,7 @@ const videos: FormDropdownItem[] = [
   {
     id: 'wide',
     name: 'wide.webm',
-    thumbnail: assetThumbnail({
+    preview: assetPreview({
       name: 'wide.webm',
       preview_url: new URL(
         '../../../../../../../../browser_tests/assets/video/video-preview-wide.webm',
@@ -36,7 +37,7 @@ const videos: FormDropdownItem[] = [
   {
     id: 'portrait',
     name: 'portrait.webm',
-    thumbnail: assetThumbnail({
+    preview: assetPreview({
       name: 'portrait.webm',
       preview_url: new URL(
         '../../../../../../../../browser_tests/assets/video/video-preview-portrait.webm',
@@ -91,6 +92,33 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+
+export const UnavailablePreviews: Story = {
+  render: () => ({
+    components: { FormDropdownMenuItem },
+    setup() {
+      const items = [
+        { name: 'studio-light.exr', thumbnail_url: '/studio-light.exr' },
+        { name: 'checkpoint.safetensors' },
+        { name: 'expired-image.png', preview_url: '/unavailable/image.png' },
+        { name: 'expired-video.mp4', preview_url: '/unavailable/video.mp4' }
+      ].map((asset) => ({ name: asset.name, preview: assetPreview(asset) }))
+      return { items }
+    },
+    template: `
+      <div class="grid w-2xl grid-cols-4 gap-4 rounded-lg bg-node p-4">
+        <FormDropdownMenuItem
+          v-for="(item, index) in items"
+          :key="item.name"
+          v-bind="item"
+          :index="index"
+          :selected="false"
+          layout="grid"
+        />
+      </div>
+    `
+  })
+}
 
 export const BrowseMedia: Story = {
   play: async ({ args, canvas, canvasElement, userEvent }) => {

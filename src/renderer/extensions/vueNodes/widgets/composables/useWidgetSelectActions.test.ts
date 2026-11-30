@@ -23,7 +23,7 @@ function createItems(...names: string[]): FormDropdownItem[] {
     id: `input-${i}`,
     name,
     label: name,
-    thumbnail: { icon: '', isVideo: false }
+    preview: { icon: '', mediaType: 'image' }
   }))
 }
 

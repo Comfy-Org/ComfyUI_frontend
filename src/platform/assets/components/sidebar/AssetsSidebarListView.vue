@@ -2,7 +2,7 @@
   <div class="flex h-full flex-col">
     <VirtualGrid
       class="flex-1"
-      :items="pagedItems(assetItems)"
+      :items="previewItems"
       :grid-style="listGridStyle"
       :max-columns="1"
       :default-item-height="48"
@@ -23,7 +23,7 @@
             :aria-label="
               t('assetBrowser.ariaLabel.assetCard', {
                 name: getAssetDisplayName(item.asset),
-                type: getMediaTypeFromFilename(item.asset.name)
+                type: item.preview.mediaType
               })
             "
             :class="
@@ -32,10 +32,10 @@
                 item.isChild && 'pl-6'
               )
             "
-            :preview-url="assetThumbnail(item.asset).src"
+            :preview-url="item.preview.src"
             :preview-alt="getAssetDisplayName(item.asset)"
-            :icon-name="assetThumbnail(item.asset).icon"
-            :is-video-preview="assetThumbnail(item.asset).isVideo"
+            :icon-name="item.preview.icon"
+            :is-video-preview="item.preview.mediaType === 'video'"
             :primary-text="getAssetPrimaryText(item.asset)"
             :secondary-text="getAssetSecondaryText(item.asset)"
             :stack-count="getStackCount(item.asset)"
@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, toValue } from 'vue'
+import { computed, ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
@@ -81,12 +81,12 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { assetThumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
+import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
   formatSize,
-  getMediaTypeFromFilename,
   truncateFilename
 } from '@/utils/formatUtil'
 import { isPaged, pagedItems } from '@/utils/pagedList'
@@ -117,6 +117,22 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const hoveredAssetId = ref<string | null>(null)
+const previewItems = computed(() =>
+  pagedItems(assetItems).map((item) => {
+    const preview = assetPreview(item.asset)
+    return {
+      ...item,
+      preview: {
+        ...preview,
+        src:
+          preview.src ??
+          (preview.mediaType === 'video'
+            ? getAssetInlineMediaUrl(item.asset)
+            : undefined)
+      }
+    }
+  })
+)
 
 function loadMore() {
   return isPaged(assetItems) ? assetItems.loadMore() : undefined

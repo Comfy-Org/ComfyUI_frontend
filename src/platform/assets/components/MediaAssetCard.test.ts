@@ -260,17 +260,33 @@ describe('MediaAssetCard', () => {
     expect(emitted().zoom).toEqual([[asset]])
   })
 
-  it('previews an exr asset from its preview_url', async () => {
-    const previewUrl = '/api/assets/exr-preview/content'
-    renderCard({
-      loading: false,
-      asset: { ...asset, name: 'render.exr', preview_url: previewUrl }
-    })
+  it.for([
+    {
+      source: 'safe preview URL',
+      preview: { preview_url: '/api/assets/exr-preview/content' },
+      expected: '/api/assets/exr-preview/content'
+    },
+    {
+      source: 'stored preview instead of raw HDR',
+      preview: {
+        preview_id: 'hdr-poster',
+        preview_url: '/api/view?filename=render.exr&type=output'
+      },
+      expected: '/api/assets/hdr-poster/content?disposition=inline'
+    }
+  ])(
+    'previews an exr asset from its $source',
+    async ({ preview, expected }) => {
+      renderCard({
+        loading: false,
+        asset: { ...asset, name: 'render.exr', ...preview }
+      })
 
-    expect(
-      await screen.findByRole('img', { name: 'render.exr' })
-    ).toHaveAttribute('src', previewUrl)
-  })
+      expect(
+        await screen.findByRole('img', { name: 'render.exr' })
+      ).toHaveAttribute('src', expected)
+    }
+  )
 
   it('inspects an HDR asset on double click', async () => {
     const user = userEvent.setup()

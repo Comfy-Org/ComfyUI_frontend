@@ -6,7 +6,7 @@ import type { FormDropdownItem } from './types'
 function createItem(name: string, label?: string): FormDropdownItem {
   return {
     id: name,
-    thumbnail: { icon: '', isVideo: false },
+    preview: { icon: '', mediaType: 'image' },
     name,
     label
   }

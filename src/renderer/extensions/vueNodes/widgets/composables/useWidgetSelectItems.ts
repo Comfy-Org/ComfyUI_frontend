@@ -18,7 +18,8 @@ import {
   getAssetFilename,
   getOutputSubfolder
 } from '@comfyorg/assets-core/metadata'
-import { assetThumbnail } from '@/platform/assets/utils/assetThumbnailUtil'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
+import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import type {
   FilterOption,
   OwnershipOption
@@ -33,7 +34,6 @@ import {
   parseAnnotatedPath
 } from '@/utils/createAnnotatedPath'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
 import { pagedItems, WrappedList } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
@@ -47,16 +47,6 @@ function getDisplayLabel(value: string, getLabel?: (v: string) => string) {
   }
 }
 
-function getMediaUrl(
-  filename: string,
-  type: string,
-  subfolder?: string
-): string {
-  const params = new URLSearchParams({ filename, type })
-  if (subfolder) params.set('subfolder', subfolder)
-  appendCloudResParam(params, filename)
-  return `/api/view?${params}`
-}
 function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
   if (isGeneratedTempOutput(asset)) return 'temp'
   for (const testTag of ['input', 'output', 'temp'] as const) {
@@ -64,17 +54,20 @@ function assetRoot(asset: AssetItem): 'input' | 'output' | 'temp' | undefined {
   }
 }
 
-function getAnnotatedValueMediaUrl(value: string): string {
+function getAnnotatedValueMedia(value: string) {
   const { filepath } = parseAnnotatedPath(value)
+  const { filename, subfolder, type } = parseImageWidgetValue(value)
   if (
     /^[^\\/]:/.test(filepath) ||
     filepath
       .split(/[\\/]/)
       .some((part) => part === '' || part === '.' || part === '..')
   )
-    return ''
-  const { filename, subfolder, type } = parseImageWidgetValue(value)
-  return getMediaUrl(filename, type, subfolder)
+    return { filename, url: '' }
+  const params = new URLSearchParams({ filename, type })
+  if (subfolder) params.set('subfolder', subfolder)
+  appendCloudResParam(params, filename)
+  return { filename, url: `/api/view?${params}` }
 }
 
 export interface UseWidgetSelectItemsOptions {
@@ -141,14 +134,13 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (availableItems.value.some((item) => item.name === currentValue))
       return undefined
 
+    const media = getAnnotatedValueMedia(currentValue)
     return {
       id: `missing-${currentValue}`,
-      thumbnail: assetThumbnail({
-        name: parseImageWidgetValue(currentValue).filename,
+      preview: assetPreview({
+        name: media.filename,
         preview_url:
-          toValue(options.isAssetMode) && assetData
-            ? undefined
-            : getAnnotatedValueMediaUrl(currentValue)
+          toValue(options.isAssetMode) && assetData ? undefined : media.url
       }),
       name: currentValue,
       label: getDisplayLabel(currentValue, labelFn)
@@ -171,11 +163,20 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   }
 
   function assetToForm(asset: AssetItem): FormDropdownItem {
+    const name = itemNameFor(asset)
+    const preview = assetPreview({
+      ...asset,
+      preview_url: asset.preview_url || getAnnotatedValueMedia(name).url
+    })
+    const modelPreview =
+      toValue(options.isAssetMode) && preview.mediaType === 'other'
+        ? resolveMediaSrc(asset.preview_url) || undefined
+        : undefined
     return {
       id: asset.id,
-      name: itemNameFor(asset),
+      name,
       label: getAssetDisplayName(asset),
-      thumbnail: assetThumbnail(asset),
+      preview: { ...preview, src: preview.src ?? modelPreview },
       is_immutable: asset.is_immutable,
       base_models: getAssetBaseModels(asset)
     }
@@ -205,7 +206,6 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     const targetMediaType = targetKind === 'mesh' ? '3D' : targetKind
     const kindFilter = (asset: AssetItem) =>
       asset.metadata?.kind === targetKind ||
-      (targetKind === 'image' && isHdrImageFilename(asset.name)) ||
       getMediaTypeFromFilename(asset.name) === targetMediaType
 
     return pagedItems(baseAssets.value)

@@ -57,6 +57,7 @@ const AssetsListItemStub = defineComponent({
     class="assets-list-item-stub"
     :data-preview-url="previewUrl"
     :data-is-video-preview="isVideoPreview"
+    :data-icon-name="iconName"
     data-testid="assets-list-item"
   ><button data-testid="preview-click-trigger" @click="$emit('preview-click')" /><slot /><slot name="actions" /></div>`
 })
@@ -97,6 +98,25 @@ function renderListView(
 }
 
 describe('AssetsSidebarListView', () => {
+  it('shows the stored HDR preview instead of the raw file, matching the grid card', () => {
+    renderListView([
+      buildOutputItem({
+        ...buildAsset('hdr-asset', 'render.exr'),
+        preview_id: 'hdr-poster',
+        preview_url: '/api/view?filename=render.exr&type=output'
+      })
+    ])
+
+    expect(screen.getByTestId('assets-list-item')).toHaveAttribute(
+      'data-preview-url',
+      '/api/assets/hdr-poster/content?disposition=inline'
+    )
+    expect(screen.getByTestId('assets-list-item')).toHaveAttribute(
+      'data-is-video-preview',
+      'false'
+    )
+  })
+
   it('marks mp4 assets as video previews', () => {
     const videoAsset = {
       ...buildAsset('video-asset', 'clip.mp4'),
@@ -124,15 +144,16 @@ describe('AssetsSidebarListView', () => {
       user_metadata: {}
     } satisfies AssetItem
 
-    const { container } = renderListView([buildOutputItem(textAsset)])
+    renderListView([buildOutputItem(textAsset)])
 
-    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
-    const stubs = container.querySelectorAll('[data-testid="assets-list-item"]')
-    const assetListItem = stubs[stubs.length - 1]
+    const assetListItem = screen.getByTestId('assets-list-item')
 
-    expect(assetListItem).toBeDefined()
     expect(assetListItem.getAttribute('data-preview-url')).toBe('')
     expect(assetListItem.getAttribute('data-is-video-preview')).toBe('false')
+    expect(assetListItem).toHaveAttribute(
+      'data-icon-name',
+      'icon-[lucide--text]'
+    )
   })
 
   it('emits preview-asset when item preview is clicked', async () => {

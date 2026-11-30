@@ -13,7 +13,7 @@ export function iconForMediaType(mediaType: MediaKind): string {
     case 'text':
       return 'icon-[lucide--text]'
     case 'other':
-      return 'icon-[lucide--check-check]'
+      return 'icon-[lucide--file]'
     default:
       return 'icon-[lucide--image]'
   }

@@ -22,7 +22,7 @@ beforeEach(() => {
 function createItem(id: string, name: string): FormDropdownItem {
   return {
     id,
-    thumbnail: { icon: '', isVideo: false },
+    preview: { icon: '', mediaType: 'image' },
     name,
     label: name
   }

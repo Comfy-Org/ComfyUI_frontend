@@ -175,9 +175,9 @@ import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import {
   getAssetInlineMediaUrl,
-  getAssetUrl,
-  resolveMediaSrc
+  getAssetUrl
 } from '@/platform/assets/utils/assetUrlUtil'
+import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
@@ -269,7 +269,6 @@ const fileName = computed(() => {
   return getFilenameDetails(asset ? getAssetDisplayName(asset) : '').filename
 })
 
-// Adapt AssetItem to legacy AssetMeta format for existing components
 const adaptedAsset = computed(() => {
   if (!asset) return undefined
   return {
@@ -280,7 +279,7 @@ const adaptedAsset = computed(() => {
     src:
       fileKind.value === '3D'
         ? getAssetUrl(asset)
-        : resolveMediaSrc(asset.thumbnail_url || asset.preview_url) ||
+        : assetPreview(asset).src ||
           (fileKind.value === 'video' || fileKind.value === 'audio'
             ? getAssetInlineMediaUrl(asset)
             : ''),

@@ -2,8 +2,10 @@ import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import * as VueUse from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import type { MediaPreview } from '@/platform/assets/utils/mediaPreviewUtil'
 
 import FormDropdownMenuItem from './FormDropdownMenuItem.vue'
 import type { FormDropdownMenuItemProps } from './types'
@@ -49,10 +51,10 @@ const i18n = createI18n({
   messages: { en: { g: { selected: selectedLabel } } }
 })
 
-const imageThumbnail = (src?: string) => ({
+const imagePreview = (src?: string): MediaPreview => ({
   src,
   icon: 'icon-[lucide--image]',
-  isVideo: false
+  mediaType: 'image'
 })
 
 function renderItem(
@@ -64,7 +66,7 @@ function renderItem(
     props: {
       index: 0,
       selected: false,
-      thumbnail: imageThumbnail(),
+      preview: imagePreview(),
       name: 'item_name',
       layout: 'list',
       ...props
@@ -77,10 +79,6 @@ function fireIntersection(isIntersecting = true) {
   for (const cb of intersectionCallbacks) {
     cb([{ isIntersecting }])
   }
-}
-
-async function flushPromises() {
-  await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 describe('FormDropdownMenuItem', () => {
@@ -103,18 +101,88 @@ describe('FormDropdownMenuItem', () => {
   })
 
   describe('Media rendering', () => {
+    it.for([
+      {
+        mediaType: 'image',
+        icon: 'icon-[lucide--image]',
+        getMedia: () => screen.getByRole('img', { name: 'item_name' })
+      },
+      {
+        mediaType: 'video',
+        icon: 'icon-[lucide--video]',
+        getMedia: () => screen.getByLabelText('item_name')
+      }
+    ] satisfies {
+      mediaType: MediaPreview['mediaType']
+      icon: string
+      getMedia: () => HTMLElement
+    }[])(
+      'replaces failed $mediaType with its icon and recovers for a new src',
+      async ({ mediaType, icon, getMedia }) => {
+        const preview = { src: '/broken', mediaType, icon }
+        const { rerender } = renderItem({ preview })
+
+        await fireEvent.error(getMedia())
+
+        expect(
+          screen.getByTestId('dropdown-item-media-placeholder')
+        ).toContainHTML(`<i class="${icon} size-8 text-muted-foreground"></i>`)
+
+        await rerender({ preview: { ...preview, src: '/replacement' } })
+
+        expect(getMedia()).toHaveAttribute('src', '/replacement')
+        expect(
+          screen.queryByTestId('dropdown-item-media-placeholder')
+        ).not.toBeInTheDocument()
+      }
+    )
+
+    it.for([
+      {
+        scenario: 'original image',
+        dimensions: undefined,
+        expected: '512 x 512'
+      },
+      { scenario: 'separate thumbnail', dimensions: 'unknown', expected: null },
+      {
+        scenario: 'metadata overrides thumbnail size',
+        dimensions: { width: 2048, height: 1536 },
+        expected: '2048 x 1536'
+      }
+    ] satisfies {
+      scenario: string
+      dimensions: MediaPreview['dimensions']
+      expected: string | null
+    }[])(
+      'shows original dimensions for $scenario',
+      async ({ dimensions, expected }) => {
+        renderItem({ preview: { ...imagePreview('/thumb.png'), dimensions } })
+        const image = screen.getByRole('img', { name: 'item_name' })
+        Object.defineProperties(image, {
+          naturalWidth: { value: 512 },
+          naturalHeight: { value: 512 }
+        })
+
+        await fireEvent.load(image)
+
+        expect(screen.queryByText(/\d+ x \d+/)?.textContent ?? null).toBe(
+          expected
+        )
+      }
+    )
+
     it('renders an img tag for an image thumbnail', () => {
-      renderItem({ thumbnail: imageThumbnail('/p.png'), name: 'pic' })
+      renderItem({ preview: imagePreview('/p.png'), name: 'pic' })
       const img = screen.getByRole('img', { name: 'pic' })
       expect(img).toHaveAttribute('src', '/p.png')
     })
 
     it('renders a video tag for a video thumbnail', () => {
       renderItem({
-        thumbnail: {
+        preview: {
           src: '/v.mp4',
           icon: 'icon-[lucide--video]',
-          isVideo: true
+          mediaType: 'video'
         },
         name: 'clip'
       })
@@ -124,78 +192,76 @@ describe('FormDropdownMenuItem', () => {
     })
 
     it('renders the placeholder instead of media when there is no src', () => {
-      renderItem({ thumbnail: imageThumbnail() })
+      renderItem({ preview: imagePreview() })
       expect(screen.queryByRole('img', { name: 'item_name' })).toBeNull()
-      expect(screen.getByTestId('dropdown-item-media-placeholder')).toBeTruthy()
+      expect(
+        screen.getByTestId('dropdown-item-media-placeholder')
+      ).toBeInTheDocument()
     })
 
     it('omits media area entirely for list-small layout', () => {
-      renderItem({ thumbnail: imageThumbnail('/p.png'), layout: 'list-small' })
+      renderItem({ preview: imagePreview('/p.png'), layout: 'list-small' })
       expect(screen.queryByRole('img', { name: 'item_name' })).toBeNull()
     })
 
     it('does not look up mesh preview for a non-mesh item', async () => {
-      renderItem({ thumbnail: imageThumbnail('/preview.png'), name: 'pic.png' })
+      renderItem({ preview: imagePreview('/preview.png'), name: 'pic.png' })
       fireIntersection(true)
-      await flushPromises()
+      await nextTick()
       expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
     })
   })
 
   describe('Mesh thumbnail resolution', () => {
-    it('shows the placeholder icon when mesh preview is unresolved', () => {
-      renderItem({ name: '3d/model.glb' })
-      expect(screen.getByTestId('dropdown-item-media-placeholder')).toBeTruthy()
-    })
-
-    it('looks up preview with basename after intersection fires', async () => {
-      mockFindServerPreviewUrl.mockResolvedValue('/api/view?preview=1')
-      renderItem({ name: '3d/sub/model.glb' })
-      fireIntersection(true)
-      await flushPromises()
-      expect(mockFindServerPreviewUrl).toHaveBeenCalledWith('model.glb')
-    })
-
-    it('strips [output] suffix before taking basename', async () => {
-      mockFindServerPreviewUrl.mockResolvedValue(null)
-      renderItem({ name: 'mesh/scene.glb [output]' })
-      fireIntersection(true)
-      await flushPromises()
-      expect(mockFindServerPreviewUrl).toHaveBeenCalledWith('scene.glb')
-    })
-
-    it('renders resolved URL in img once findServerPreviewUrl returns', async () => {
-      mockFindServerPreviewUrl.mockResolvedValue('/api/preview/resolved.png')
-      renderItem({ name: '3d/model.glb' })
-      fireIntersection(true)
-      const img = (await screen.findByAltText(
-        '3d/model.glb'
-      )) as HTMLImageElement
-      expect(img.getAttribute('src')).toBe('/api/preview/resolved.png')
-    })
+    it.for(['3d/sub/model.glb', 'mesh/model.glb [output]'])(
+      'renders the basename preview for %s after intersection',
+      async (name) => {
+        mockFindServerPreviewUrl.mockImplementation(async (filename: string) =>
+          filename === 'model.glb' ? '/api/preview/resolved.png' : null
+        )
+        renderItem({
+          name,
+          preview: { icon: 'icon-[lucide--box]', mediaType: '3D' }
+        })
+        fireIntersection(true)
+        expect(await screen.findByAltText(name)).toHaveAttribute(
+          'src',
+          '/api/preview/resolved.png'
+        )
+      }
+    )
 
     it('skips lookup when asset preview is unsupported', async () => {
       mockIsAssetPreviewSupported.mockReturnValue(false)
-      renderItem({ name: '3d/model.glb' })
+      renderItem({
+        name: '3d/model.glb',
+        preview: { icon: 'icon-[lucide--box]', mediaType: '3D' }
+      })
       fireIntersection(true)
-      await flushPromises()
+      await nextTick()
       expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
     })
 
     it('only looks up once for repeated intersection events', async () => {
       mockFindServerPreviewUrl.mockResolvedValue(null)
-      renderItem({ name: '3d/model.glb' })
+      renderItem({
+        name: '3d/model.glb',
+        preview: { icon: 'icon-[lucide--box]', mediaType: '3D' }
+      })
       fireIntersection(true)
       fireIntersection(true)
       fireIntersection(true)
-      await flushPromises()
+      await nextTick()
       expect(mockFindServerPreviewUrl).toHaveBeenCalledTimes(1)
     })
 
     it('does not look up when not yet intersecting', async () => {
-      renderItem({ name: '3d/model.glb' })
+      renderItem({
+        name: '3d/model.glb',
+        preview: { icon: 'icon-[lucide--box]', mediaType: '3D' }
+      })
       fireIntersection(false)
-      await flushPromises()
+      await nextTick()
       expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
     })
   })
@@ -212,7 +278,7 @@ describe('FormDropdownMenuItem', () => {
     it('emits mediaLoad when the image finishes loading', async () => {
       const onMediaLoad = vi.fn()
       renderItem(
-        { thumbnail: imageThumbnail('/p.png'), name: 'pic' },
+        { preview: imagePreview('/p.png'), name: 'pic' },
         { onMediaLoad }
       )
       await fireEvent.load(screen.getByRole('img', { name: 'pic' }))
