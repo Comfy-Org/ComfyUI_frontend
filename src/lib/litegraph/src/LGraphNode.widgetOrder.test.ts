@@ -146,6 +146,29 @@ describe('LGraphNode widget ordering', () => {
       ])
     })
 
+    it('reads compact values when a non-serializable slot holds a value', () => {
+      node.addWidget('number', 'steps', 0, null, {})
+      node.addWidget('button', 'action', 'Click', null, {}).serialize = false
+      node.addWidget('number', 'seed', 0, null, {})
+
+      node.configure({
+        id: 1,
+        type: 'TestNode',
+        pos: [0, 0],
+        size: [200, 100],
+        flags: {},
+        order: 0,
+        mode: 0,
+        widgets_values: [20, 12345, 99]
+      })
+
+      expect(node.widgets!.map((widget) => widget.value)).toEqual([
+        20,
+        'Click',
+        12345
+      ])
+    })
+
     it('does not retain positional restoration after configure', () => {
       node.configure({
         id: 1,

@@ -22,10 +22,7 @@ export function computeLegacyWidgetShadow(
   const shadow: LegacyWidgetShadowEntry[] = []
   if (!widgetsValues) return shadow
 
-  const fullIndexed = isLegacyFullIndexedWidgetValues(
-    widgets,
-    widgetsValues.length
-  )
+  const fullIndexed = isLegacyFullIndexedWidgetValues(widgets, widgetsValues)
   let i = 0
   for (const [widgetIndex, widget] of widgets.entries()) {
     if (widget.serialize === false) continue

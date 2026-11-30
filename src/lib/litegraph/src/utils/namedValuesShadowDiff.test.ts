@@ -51,6 +51,19 @@ describe('computeLegacyWidgetShadow', () => {
     ])
   })
 
+  it('reads compact values when a non-serializable slot holds a value', () => {
+    const widgets = [
+      makeWidget('steps'),
+      makeWidget('action', false),
+      makeWidget('seed')
+    ]
+    const shadow = computeLegacyWidgetShadow(widgets, [30, 12345, 99])
+    expect(shadow).toEqual([
+      { widgetIndex: 0, name: 'steps', value: 30 },
+      { widgetIndex: 2, name: 'seed', value: 12345 }
+    ])
+  })
+
   it('stops once widgetsValues is exhausted', () => {
     const widgets = [makeWidget('steps'), makeWidget('seed')]
     const shadow = computeLegacyWidgetShadow(widgets, [30])

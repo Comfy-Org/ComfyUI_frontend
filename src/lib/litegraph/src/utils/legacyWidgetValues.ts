@@ -2,15 +2,20 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 /**
  * Detects `widgets_values` saved before serialisation skipped non-serialising
- * widgets, where each value sits at its widget's full-array index.
- * Length-based heuristic: there is no format tag to distinguish the two.
+ * widgets, where each value sits at its widget's full-array index and every
+ * skipped widget's slot is a nullish hole.
+ * Heuristic: there is no format tag to distinguish the two layouts.
  */
 export function isLegacyFullIndexedWidgetValues(
   widgets: readonly IBaseWidget[],
-  savedValueCount: number
+  savedValues: readonly unknown[]
 ): boolean {
-  const serialisingCount = widgets.filter((w) => w.serialize !== false).length
+  if (savedValues.length !== widgets.length) return false
+  const skippedIndices = widgets.flatMap((widget, index) =>
+    widget.serialize === false ? [index] : []
+  )
   return (
-    savedValueCount === widgets.length && serialisingCount !== widgets.length
+    skippedIndices.length > 0 &&
+    skippedIndices.every((index) => savedValues[index] == null)
   )
 }

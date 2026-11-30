@@ -1387,7 +1387,7 @@ export class LGraphNode
 
         const fullIndexed = isLegacyFullIndexedWidgetValues(
           this.widgets,
-          restoration.positional.length
+          restoration.positional
         )
         let positionalIndex = 0
         for (let index = 0; index < this.widgets.length; index++) {
