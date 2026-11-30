@@ -37,8 +37,8 @@ for (const node of comfy.graph.selection()) {
 
 Each edit is one undo step and returns `false` when its node is gone. After
 an undo or redo, until the user's next action (a pointer or key press, a wheel
-turn or a drop), the next undo or redo, or one second after the restore,
-whichever comes first, an edit becomes part of the restored state instead: no
+turn or a drop), the next undo or redo, a switch to its tab, or one second
+after the restore, whichever comes first, an edit becomes part of the restored state instead: no
 undo step, and redo is kept. That covers what a pack does as a rebuilt node
 mounts again, such as fitting its widgets from a `ResizeObserver`. An edit
 after that is one undo step again, so do not wait longer than that to settle
