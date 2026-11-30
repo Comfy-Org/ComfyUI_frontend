@@ -253,6 +253,19 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       : undefined
   }
 
+  /** Live previews of the nodes inside the instance at `executionId`, ordered by execution ID. */
+  function getPreviewImagesInside(
+    executionId: NodeExecutionId
+  ): Array<{ executionId: string; urls: string[] }> {
+    const prefix = `${executionId}:`
+    return Object.values(previewLayers.value.instances)
+      .flatMap((instances) => Object.entries(instances ?? {}))
+      .flatMap(([id, urls]) =>
+        id.startsWith(prefix) && urls?.length ? [{ executionId: id, urls }] : []
+      )
+      .sort((a, b) => a.executionId.localeCompare(b.executionId))
+  }
+
   /** A node's outputs and previews as one instance sees them; the shared entries when `executionId` does not run this node. */
   function getInstanceOutputs(
     nodeLocatorId: NodeLocatorId,
@@ -720,6 +733,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     getInstanceOutputs,
     getNodePreviewImagesByExecutionId,
     getNodePreviews,
+    getPreviewImagesInside,
     getPreviewParam,
 
     setNodeOutputs,

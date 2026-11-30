@@ -10,8 +10,8 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
 } from '@/stores/previewExposureStore'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isAudioResult, isVideoResult } from '@/utils/resultItem'
+import { nodePreviewOf, previewDisplay } from '@/systems/nodePreviewSystem'
+import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   appendNodeExecutionId,
@@ -19,28 +19,11 @@ import {
 } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
-type PromotedOutput = {
-  type: 'image' | 'video' | 'audio'
-  items: AugmentedResultItem[]
-}
-type PromotedLivePreview = { type: 'preview'; url: string }
-type PromotedContent = PromotedOutput | PromotedLivePreview
-
-type PromotedPreview = PromotedContent & {
+type PromotedPreview = {
   name: string
   sourceNodeId: NodeId
   sourceWidgetName: string
-}
-
-function getPreviewMediaType(
-  node: LGraphNode,
-  items: AugmentedResultItem[]
-): PromotedOutput['type'] {
-  const media = node.previewMediaType
-  if (media === 'image' || media === 'video' || media === 'audio') return media
-  if (items.some(isVideoResult)) return 'video'
-  if (items.some(isAudioResult)) return 'audio'
-  return 'image'
+  parts: NodePreviewPart[]
 }
 
 export function usePromotedPreviews(
@@ -49,36 +32,34 @@ export function usePromotedPreviews(
   const previewExposureStore = usePreviewExposureStore()
   const nodeOutputStore = useNodeOutputStore()
 
-  function toPromotedContent(
+  function toPromotedParts(
     node: LGraphNode,
-    previews: string[] | undefined,
+    source: NodeExecutionId,
+    liveUrls: string[] | undefined,
     outputs: NodeExecutionOutput | undefined
-  ): PromotedContent | undefined {
-    const url = previews?.at(-1)
-    if (url) return { type: 'preview', url }
-    if (!outputs) return undefined
-    const items = nodeOutputStore.getNodeOutputItems(node, outputs)
-    if (items.length) return { type: getPreviewMediaType(node, items), items }
-    return undefined
+  ): NodePreviewPart[] {
+    const parts = nodePreviewOf(node, { source, outputs, liveUrls })
+    const live = parts.filter((part) => part.kind === 'live')
+    return live.length ? live : parts
   }
 
-  function readPromotedContent(
+  function readPromotedParts(
     leafHost: SubgraphNode,
     sourceNodeId: NodeId,
     executionId: NodeExecutionId,
     interiorNode: LGraphNode
-  ): PromotedContent | undefined {
+  ): NodePreviewPart[] {
     const { previews, outputs } = nodeOutputStore.getInstanceOutputs(
       createNodeLocatorId(leafHost.subgraph.id, sourceNodeId),
       executionId
     )
-    return toPromotedContent(interiorNode, previews, outputs)
+    return toPromotedParts(interiorNode, executionId, previews, outputs)
   }
 
   const promotedPreviews = computed((): PromotedPreview[] => {
     const node = toValue(lgraphNode)
     if (!(node instanceof SubgraphNode)) return []
-    if (node.isDetached) return []
+    if (node.isDetached || previewDisplay(node) === 'hidden') return []
 
     const rootGraphId = node.rootGraph.id
     const hostLocator = getPreviewExposureHostLocator(node)
@@ -118,6 +99,7 @@ export function usePromotedPreviews(
     }
 
     return exposures.flatMap((exposure): PromotedPreview[] => {
+      if (previewDisplay(node, exposure.name) === 'hidden') return []
       const resolved = previewExposureStore.resolveChain(
         rootGraphId,
         hostLocator,
@@ -142,20 +124,20 @@ export function usePromotedPreviews(
       )
       if (!leafExecutionId) return []
 
-      const content = readPromotedContent(
+      const parts = readPromotedParts(
         leafHost,
         leaf.sourceNodeId,
         leafExecutionId,
         interiorNode
       )
-      if (!content) return []
+      if (!parts.length) return []
 
       return [
         {
-          ...content,
           name: exposure.name,
           sourceNodeId: leaf.sourceNodeId,
-          sourceWidgetName: leaf.sourcePreviewName
+          sourceWidgetName: leaf.sourcePreviewName,
+          parts
         }
       ]
     })

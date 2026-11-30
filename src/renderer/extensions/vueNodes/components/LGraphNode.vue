@@ -169,51 +169,93 @@
             />
 
             <div
-              v-for="(region, index) in mediaRegions"
-              :key="region.name"
-              :data-media-region="region.name"
-              :data-media-fills-node="
-                mediaRegions.length === 1 && region.fills && !hasExpandingWidget
-                  ? ''
-                  : undefined
-              "
               :class="
                 cn(
-                  'relative flex min-h-0 flex-col',
-                  region.height !== undefined
-                    ? 'grid shrink-0'
-                    : region.fills
-                      ? 'flex-1'
-                      : 'shrink-0',
-                  region.height === undefined &&
-                    region.growsIntoLeftover &&
-                    'grow'
+                  'flex flex-col',
+                  fittedActivityParts.length
+                    ? 'relative min-h-0 flex-1'
+                    : 'contents'
                 )
               "
-              :style="
-                region.height === undefined
-                  ? undefined
-                  : { gridTemplateRows: userHeightTrack(region.height) }
-              "
             >
-              <div class="flex min-h-0 flex-1 flex-col">
-                <LivePreview
-                  v-if="region.media.type === 'preview'"
-                  :image-url="region.media.url"
-                />
-                <NodeContent v-else :node-data :media="region.media" />
-              </div>
-              <GrowableRegionHandle
-                :name="region.name"
-                :label="
-                  mediaRegions.length > 1
-                    ? t('g.resizeNumberedPreviewHeight', { index: index + 1 })
-                    : t('g.resizePreviewHeight')
+              <div
+                :class="
+                  cn(
+                    'flex flex-col',
+                    fittedActivityParts.length ? 'absolute inset-0' : 'contents'
+                  )
                 "
-              />
+                :style="{ rowGap: `${NODE_CONTENT_GAP}px` }"
+              >
+                <div
+                  v-for="(region, index) in mediaRegions"
+                  :key="region.name"
+                  data-testid="node-preview-region"
+                  :data-media-region="region.name"
+                  :data-media-fills-node="
+                    mediaRegions.length === 1 &&
+                    region.fills &&
+                    !hasExpandingWidget
+                      ? ''
+                      : undefined
+                  "
+                  :class="
+                    cn(
+                      'relative flex min-h-0 flex-col',
+                      !region.parts.length &&
+                        'rounded-sm outline-1 -outline-offset-1 outline-node-border outline-dashed',
+                      region.height !== undefined
+                        ? 'grid shrink-0'
+                        : region.fills
+                          ? 'flex-1'
+                          : 'shrink-0',
+                      region.height === undefined &&
+                        region.growsIntoLeftover &&
+                        'grow'
+                    )
+                  "
+                  :style="
+                    region.height === undefined
+                      ? undefined
+                      : { gridTemplateRows: userHeightTrack(region.height) }
+                  "
+                >
+                  <NodePreviewParts
+                    :parts="region.parts"
+                    :node-data
+                    :fits-container="
+                      fittedActivityParts.length > 0 || region.fitsContainer
+                    "
+                  />
+                  <GrowableRegionHandle
+                    :name="region.name"
+                    :label="
+                      mediaRegions.length > 1
+                        ? t('g.resizeNumberedPreviewHeight', {
+                            index: index + 1
+                          })
+                        : t('g.resizePreviewHeight')
+                    "
+                  />
+                </div>
+                <div
+                  v-if="fittedActivityParts.length"
+                  class="flex min-h-0 flex-1 flex-col"
+                  data-testid="subgraph-activity-preview"
+                >
+                  <NodePreviewParts
+                    :parts="fittedActivityParts"
+                    fits-container
+                  />
+                </div>
+              </div>
             </div>
             <LivePreview
-              v-if="shouldShowPreviewImg && !lgraphNode?.isSubgraphNode()"
+              v-if="
+                shouldShowPreviewImg &&
+                display === 'auto' &&
+                !lgraphNode?.isSubgraphNode()
+              "
               :image-url="latestPreviewUrl"
             />
           </div>
@@ -316,7 +358,6 @@ import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@/utils/resultItem'
 import {
   stripGraphPrefix,
   useWidgetValueStore
@@ -326,7 +367,15 @@ import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { isVideoOutput } from '@/utils/litegraphUtil'
+import {
+  activityInside,
+  nodePreview,
+  previewDisplay
+} from '@/systems/nodePreviewSystem'
+import type {
+  NodeMediaPart,
+  NodePreviewPart
+} from '@/systems/nodePreviewSystem'
 import {
   getNodeByLocatorId,
   locatorIdFromState
@@ -341,7 +390,7 @@ import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resi
 import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
 import LivePreview from './LivePreview.vue'
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
-import NodeContent from './NodeContent.vue'
+import NodePreviewParts from './NodePreviewParts.vue'
 import NodeHeader from './NodeHeader.vue'
 import NodeFooter from './NodeFooter.vue'
 import NodeResizeHandle from './NodeResizeHandle.vue'
@@ -350,7 +399,8 @@ import NodeSlots from './NodeSlots.vue'
 import NodeWidgets from './NodeWidgets.vue'
 import {
   IMAGE_PREVIEW_HEIGHT_RESERVE,
-  NODE_CONTENT_GAP
+  NODE_CONTENT_GAP,
+  PREVIEW_ZONE_DEFAULT_HEIGHT
 } from './imagePreviewLayout'
 
 const { nodeData } = defineProps<{
@@ -444,6 +494,14 @@ onErrorCaptured((error) => {
 
 const { position, size, zIndex } = useNodeLayout(() => nodeData.id)
 
+function previewRegionId(name: string) {
+  const graphId = canvasStore.rootGraphId
+  const bareNodeId = stripGraphPrefix(nodeData.id)
+  if (!graphId || !bareNodeId) return
+  const id = widgetId(graphId, bareNodeId, name)
+  return isWidgetId(id) ? id : undefined
+}
+
 const nodeRef = useTemplateRef<HTMLElement>('nodeRef')
 useMountedNodeSize(
   nodeRef,
@@ -465,13 +523,8 @@ watch(layoutStore.isDraggingVueNodes, (isDragging) => {
 })
 
 const growable = useGrowableRegions({
-  regionId: (name) => {
-    const graphId = canvasStore.rootGraphId
-    const bareNodeId = stripGraphPrefix(nodeData.id)
-    if (!graphId || !bareNodeId || name === soleGrowableWidget.value) return
-    const id = widgetId(graphId, bareNodeId, name)
-    return isWidgetId(id) ? id : undefined
-  },
+  regionId: (name) =>
+    name === soleGrowableWidget.value ? undefined : previewRegionId(name),
   resizeNode: resizeNodeTo,
   onCommit: () =>
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
@@ -481,7 +534,10 @@ const mediaUserHeight = computed(() =>
 )
 
 const imageSharesNodeWithWidgets = computed(
-  () => nodeMedia.value?.type === 'image' && hasExpandingWidget.value
+  () =>
+    (previewZoneShown.value ||
+      nodeMediaParts.value.some((part) => part.type === 'image')) &&
+    hasExpandingWidget.value
 )
 
 const imagePreviewGrowth = computed(() => {
@@ -575,25 +631,47 @@ const handleResizePointerDown = (
   if (element) startResize(event, corner, { element, position: position.value })
 }
 
+const ownPreviewParts = computed((): NodePreviewPart[] =>
+  previewZoneShown.value
+    ? [
+        ...(shouldShowPreviewImg.value && !lgraphNode.value?.isSubgraphNode()
+          ? [
+              {
+                kind: 'live' as const,
+                source: String(nodeData.id),
+                url: latestPreviewUrl.value
+              }
+            ]
+          : []),
+        ...nodeMediaParts.value,
+        ...activityParts.value
+      ]
+    : nodeMediaParts.value
+)
+
 const mediaRegions = computed(() => [
-  ...(nodeMedia.value?.items.length
+  ...promotedPreviews.value.map((preview) => ({
+    name: preview.name,
+    parts: preview.parts,
+    height: growable.heightOf(preview.name),
+    fills: true,
+    growsIntoLeftover: false,
+    fitsContainer: false
+  })),
+  ...(ownPreviewParts.value.length || previewZoneShown.value
     ? [
         {
           name: CANVAS_IMAGE_PREVIEW_WIDGET,
-          media: nodeMedia.value,
-          height: mediaUserHeight.value,
+          parts: ownPreviewParts.value,
+          height: previewZoneShown.value
+            ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
+            : mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
-          growsIntoLeftover: !widgetTakesSpareHeight.value
+          growsIntoLeftover: !widgetTakesSpareHeight.value,
+          fitsContainer: previewZoneShown.value
         }
       ]
-    : []),
-  ...promotedPreviews.value.map((media) => ({
-    name: media.name,
-    media,
-    height: growable.heightOf(media.name),
-    fills: true,
-    growsIntoLeftover: false
-  }))
+    : [])
 ])
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
@@ -736,6 +814,30 @@ const lgraphNode = computed(() => resolveLGraphNode())
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
 const { promotedPreviews } = usePromotedPreviews(lgraphNode)
+const display = computed(() =>
+  lgraphNode.value
+    ? previewDisplay(
+        lgraphNode.value,
+        CANVAS_IMAGE_PREVIEW_WIDGET,
+        previewRegionId(CANVAS_IMAGE_PREVIEW_WIDGET)
+      )
+    : 'auto'
+)
+const previewZoneShown = computed(() => display.value === 'shown')
+
+const activityParts = computed(() => {
+  const node = lgraphNode.value
+  if (!node?.isSubgraphNode() || display.value === 'hidden') return []
+  const exposedSources = new Set(
+    promotedPreviews.value.flatMap(({ parts }) =>
+      parts.flatMap((part) => (part.kind === 'live' ? [part.source] : []))
+    )
+  )
+  return activityInside(node, exposedSources)
+})
+const fittedActivityParts = computed(() =>
+  previewZoneShown.value ? [] : activityParts.value
+)
 
 const { hideExecutedOutput } = useGLSLPreview(lgraphNode)
 
@@ -806,7 +908,8 @@ const hasExpandingWidget = computed(() =>
 )
 
 const soleGrowableWidget = computed(() => {
-  if (nodeMedia.value?.items.length || promotedPreviews.value.length) return
+  if (ownPreviewParts.value.length || previewZoneShown.value) return
+  if (promotedPreviews.value.length) return
   const visible = processedWidgets.value.filter(({ visible }) => visible)
   const [widget] = visible
   return visible.length === 1 &&
@@ -845,10 +948,6 @@ const showAdvancedInputsButton = computed(() => {
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
 
-const hasVideoInput = computed(() =>
-  nodeData.inputs.some((input) => input.type === 'VIDEO')
-)
-
 const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])
 
 const hasVideoPreviewWidget = computed(() =>
@@ -857,34 +956,27 @@ const hasVideoPreviewWidget = computed(() =>
   )
 )
 
-const nodeMedia = computed(() => {
+const nodeMediaParts = computed((): NodeMediaPart[] => {
   const node = lgraphNode.value
-  if (!node || node.hideOutputImages !== false || hideExecutedOutput.value)
-    return undefined
-  if (node instanceof SubgraphNode) return undefined
+  if (
+    !node ||
+    display.value === 'hidden' ||
+    (display.value === 'auto' && node.hideOutputImages !== false) ||
+    hideExecutedOutput.value
+  )
+    return []
+  if (node instanceof SubgraphNode) return []
 
   const outputs = nodeOutputs.getNodeOutputs(node)
-  if (!outputs?.images?.length) return undefined
+  if (!outputs?.images?.length) return []
 
-  if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return undefined
+  if (shouldHideLinkedCoreMediaInputPreview(node, outputs)) return []
 
-  const type =
-    isVideoOutput(outputs) ||
-    node.previewMediaType === 'video' ||
-    (!node.previewMediaType && hasVideoInput.value)
-      ? 'video'
-      : 'image'
-
-  if (type === 'video' && hasVideoPreviewWidget.value) return undefined
-
-  const items = nodeOutputs
-    .getNodeOutputItems(node, outputs)
-    .filter((item) =>
-      type === 'video' ? isVideoResult(item) : item.mediaType === 'images'
-    )
-  if (!items.length) return undefined
-
-  return { type, items } as const
+  return nodePreview(node).filter(
+    (part): part is NodeMediaPart =>
+      part.kind === 'media' &&
+      !(part.type === 'video' && hasVideoPreviewWidget.value)
+  )
 })
 
 // Drag and drop support
