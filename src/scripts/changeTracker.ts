@@ -136,6 +136,19 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   observeRerouteId(state, issued.lastRerouteId)
 }
 
+function withoutSubgraphIdCounters(
+  definitions: ComfyWorkflowJSON['definitions']
+) {
+  return (
+    definitions && {
+      ...definitions,
+      subgraphs: definitions.subgraphs.map((subgraph) =>
+        _.omit(subgraph, ['state'])
+      )
+    }
+  )
+}
+
 function forgetRemovedNodeHistories(
   rootGraph: LGraph | null,
   widgets = rootGraph && collectNodeHistoryWidgets(rootGraph)
@@ -975,13 +988,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return false
 
-    // Compare other properties normally
     for (const key of [
       'links',
       'floatingLinks',
       'reroutes',
       'groups',
-      'definitions',
       'subgraphs'
     ]) {
       if (!_.isEqual(a[key], b[key])) {
@@ -989,6 +1000,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
     }
 
-    return true
+    return _.isEqual(
+      withoutSubgraphIdCounters(a.definitions),
+      withoutSubgraphIdCounters(b.definitions)
+    )
   }
 }
