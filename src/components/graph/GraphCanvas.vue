@@ -448,7 +448,7 @@ watch(
     if (!canvas) return
 
     await themeService.setActiveTheme(
-      currentPaletteId in themeStore.presetsLookup
+      Object.hasOwn(themeStore.presetsLookup, currentPaletteId)
         ? currentPaletteId
         : DEFAULT_THEME_PRESET.id
     )
