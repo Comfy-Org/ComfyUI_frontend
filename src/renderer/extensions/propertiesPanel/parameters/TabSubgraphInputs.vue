@@ -33,7 +33,6 @@ const canvasStore = useCanvasStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const widgetValueStore = useWidgetValueStore()
 const { focusedSection } = storeToRefs(propertiesPanelStore)
-const searchQuery = ref('')
 
 const advancedInputsCollapsed = ref(true)
 const firstSectionCollapsed = ref(false)
@@ -59,14 +58,10 @@ watch(
       propertiesPanelStore.clearFocusedSection()
 
       await nextTick()
-
-      await new Promise((resolve) => setTimeout(resolve, 300))
-
-      const sectionComponent = advancedInputsSectionRef.value
-      const sectionElement = sectionComponent?.rootElement
-      if (sectionElement) {
-        sectionElement.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }
+      advancedInputsSectionRef.value?.rootElement?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      })
     }
   },
   { immediate: true }
@@ -137,7 +132,7 @@ const label = computed(() => {
 </script>
 
 <template>
-  <PanelSearchHeader v-model="searchQuery" :searcher :update-key="widgetsList">
+  <PanelSearchHeader :searcher :update-key="widgetsList">
     <CollapseToggleButton
       v-model="isAllCollapsed"
       :expand-label="$t('g.expandAll')"
@@ -172,7 +167,7 @@ const label = computed(() => {
     v-if="advancedInputsWidgets.length > 0"
     ref="advancedInputsSectionRef"
     v-model:collapse="advancedInputsCollapsed"
-    :label="t('rightSidePanel.advancedInputs')"
+    :label="t('rightSidePanel.otherInputs')"
     :host="node"
     :widgets="advancedInputsWidgets"
     show-node-name

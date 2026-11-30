@@ -62,7 +62,6 @@ const sidebarLocation = computed<'left' | 'right'>(() =>
   settingStore.get('Comfy.Sidebar.Location')
 )
 
-// Panel is on the left when sidebar is on the right, and vice versa
 const panelIcon = computed(() =>
   sidebarLocation.value === 'right'
     ? 'icon-[lucide--panel-left]'
@@ -72,15 +71,14 @@ const panelIcon = computed(() =>
 const { flattedItems, selectedNodes, selectedGroups, nodeToParentGroup } =
   useFlatAndCategorizeSelectedItems(directlySelectedItems)
 
-const shouldShowGroupNames = computed(() => {
-  return !(
+const isSingleTitledItem = computed(
+  () =>
     directlySelectedItems.value.length === 1 &&
     (selectedGroups.value.length === 1 || selectedNodes.value.length === 1)
-  )
-})
+)
 
 provide(GetNodeParentGroupKey, (node: LGraphNode) => {
-  if (!shouldShowGroupNames.value) return null
+  if (isSingleTitledItem.value) return null
   return (
     nodeToParentGroup.value.get(node) ??
     findParentGroup(canvasStore.canvas?.graph?.groups ?? [], node)
@@ -265,13 +263,6 @@ watchEffect(() => (panelTitle.value = resolveTitle()))
 
 const isEditing = ref(false)
 
-const allowTitleEdit = computed(() => {
-  return (
-    directlySelectedItems.value.length === 1 &&
-    (selectedGroups.value.length === 1 || selectedNodes.value.length === 1)
-  )
-})
-
 function handleTitleEdit(newTitle: string) {
   isEditing.value = false
 
@@ -286,11 +277,10 @@ function handleTitleCancel() {
 
 <template>
   <div data-testid="properties-panel" :class="panelClass">
-    <!-- Panel Header -->
     <section class="pt-1">
       <div class="flex items-center justify-between pr-3 pl-4">
         <h3 class="my-3.5 line-clamp-2 cursor-default text-sm font-semibold">
-          <template v-if="allowTitleEdit">
+          <template v-if="isSingleTitledItem">
             <EditableText
               :model-value="panelTitle"
               :is-editing="isEditing"
@@ -366,7 +356,6 @@ function handleTitleCancel() {
       </nav>
     </section>
 
-    <!-- Panel Content -->
     <div class="flex-1 scrollbar-thin overflow-y-auto">
       <TabErrors
         v-if="activeTab === 'errors'"
