@@ -223,7 +223,7 @@ describe('WidgetActions', () => {
     })
     expect(
       useFavoritedWidgetsStore().toggleFavorite
-    ).toHaveBeenCalledExactlyOnceWith(node, 'test_widget')
+    ).toHaveBeenCalledExactlyOnceWith(node, widget)
   })
 
   it('tracks widget favorite toggled with is_favorited false when unfavoriting', async () => {
@@ -299,7 +299,7 @@ describe('WidgetActions', () => {
 
     expect(useFavoritedWidgetsStore().toggleFavorite).toHaveBeenCalledWith(
       node,
-      'test_widget'
+      widget
     )
   })
 })

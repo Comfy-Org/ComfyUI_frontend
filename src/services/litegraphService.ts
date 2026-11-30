@@ -121,13 +121,13 @@ export function getExtraOptionsForWidget(
   }
 
   const favoritedWidgetsStore = useFavoritedWidgetsStore()
-  const isFavorited = favoritedWidgetsStore.isFavorited(node, widget.name)
+  const isFavorited = favoritedWidgetsStore.isFavorited(node, widget)
   options.unshift({
     content: isFavorited
       ? `${t('contextMenu.UnfavoriteWidget')}: ${widget.label ?? widget.name}`
       : `${t('contextMenu.FavoriteWidget')}: ${widget.label ?? widget.name}`,
     callback: markNodeMenuCallback(() => {
-      favoritedWidgetsStore.toggleFavorite(node, widget.name)
+      favoritedWidgetsStore.toggleFavorite(node, widget)
     }, `widget:${node.graph?.id}:${node.id}:${widget.name}:favorite`)
   })
 

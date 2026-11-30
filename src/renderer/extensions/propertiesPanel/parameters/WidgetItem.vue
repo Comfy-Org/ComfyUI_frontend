@@ -113,7 +113,7 @@ function commitLabel(rawLabel: string) {
     <div
       v-if="
         !hiddenFavoriteIndicator &&
-        favoritedWidgetsStore.isFavorited(node, widget.name)
+        favoritedWidgetsStore.isFavorited(node, widget)
       "
       class="pointer-events-none relative z-2"
     >
