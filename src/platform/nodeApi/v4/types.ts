@@ -358,9 +358,6 @@ export interface InputSlotHandle extends SlotHandle {
 
 export interface OutputSlotHandle extends SlotHandle {
   links(): readonly LinkInfo[] | undefined
-  targets():
-    | readonly { readonly nodeId: string; readonly inputIndex: number }[]
-    | undefined
   /**
    * Changes the fields `patch` names; not a subgraph node's. A taken name throws first.
    * `false`, changing nothing, while the document is shared with other participants.

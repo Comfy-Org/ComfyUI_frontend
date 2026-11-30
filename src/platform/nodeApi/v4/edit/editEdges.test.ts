@@ -180,10 +180,10 @@ describe('edit edges', () => {
     expect(handle.inputs.byName('third')).not.toBe(third)
   })
 
-  it('freezes the targets it lists', () => {
+  it('freezes the links it lists', () => {
     node.connect(0, connectedTarget(), 0)
 
-    expect(Object.isFrozen(handle.outputs.at(0)?.targets())).toBe(true)
+    expect(Object.isFrozen(handle.outputs.at(0)?.links()?.[0])).toBe(true)
   })
 
   it('gives a link’s type as text whatever the host stores', () => {

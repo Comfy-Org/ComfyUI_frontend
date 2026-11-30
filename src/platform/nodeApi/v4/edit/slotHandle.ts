@@ -101,7 +101,6 @@ export function outputSlotHandle(
       read((live) =>
         Object.freeze(links(live).map((link) => linkInfoOf(live.graph, link)))
       ),
-    targets: () => read((live) => Object.freeze(links(live).map(targetOf))),
     snapshot: () => read(slotSnapshotOf),
     modify: (patch: SlotPatch) => edits().updateSlot(handle, patch, 'modify'),
 
@@ -168,11 +167,4 @@ function typeOfLink(link: LLink | undefined): string | undefined {
 
 function linkInfoIn(graph: LGraph, link: LLink | undefined) {
   return link && linkInfoOf(graph, link)
-}
-
-function targetOf(link: LLink) {
-  return Object.freeze({
-    nodeId: String(link.target_id),
-    inputIndex: link.target_slot
-  })
 }

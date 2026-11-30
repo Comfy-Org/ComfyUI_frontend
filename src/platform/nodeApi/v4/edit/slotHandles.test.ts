@@ -176,11 +176,9 @@ describe('slot handles', () => {
         isDeleted: false
       })
       expect(output.links()).toEqual([input.link()])
-      expect(output.targets()).toEqual([
-        { nodeId: String(target.id), inputIndex: 0 }
-      ])
+      expect(output).not.toHaveProperty('targets')
       expect(Object.isFrozen(output.links())).toBe(true)
-      expect(Object.isFrozen(output.targets()?.[0])).toBe(true)
+      expect(Object.isFrozen(output.links()?.[0])).toBe(true)
       expect(Object.isFrozen(input.link())).toBe(true)
     })
 
@@ -360,7 +358,6 @@ describe('slot handles', () => {
       const image = imageOutputOfRemovedNode()
 
       expect(image.links()).toBeUndefined()
-      expect(image.targets()).toBeUndefined()
     })
 
     it('does not outlive an undo, which rebuilds the slots', () => {

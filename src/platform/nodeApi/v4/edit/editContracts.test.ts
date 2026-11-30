@@ -413,7 +413,7 @@ describe('edit contracts', () => {
       expect(handle.outputs.at(0)?.snapshot()?.direction).toBe('right')
     })
 
-    it('snapshots a connected slot as connected, and gives each target its input index', () => {
+    it('snapshots a connected slot as connected, and gives each link its input index', () => {
       const target = new LGraphNode('Target')
       target.addInput('x', 'INT')
       target.addInput('y', 'INT')
@@ -421,8 +421,8 @@ describe('edit contracts', () => {
       node.connect(1, target, 0)
 
       expect(handle.outputs.at(1)?.snapshot()?.isConnected).toBe(true)
-      expect(handle.outputs.at(1)?.targets()).toEqual([
-        { nodeId: String(target.id), inputIndex: 0 }
+      expect(handle.outputs.at(1)?.links()).toMatchObject([
+        { targetNodeId: String(target.id), targetIndex: 0 }
       ])
     })
 
