@@ -38,7 +38,28 @@ describe('restoring values onto a node that refused a widget', () => {
       }
     }
 
+    class PinnedAfterButton extends LGraphNode {
+      constructor(title?: string) {
+        super(title ?? 'PinnedAfterButton')
+        this.serialize_widgets = true
+        this.addWidget('button', 'action', 'Click', () => {}).serialize = false
+        this.addWidget('number', 'a', 0, () => {})
+        const duplicate = this.addWidget('number', 'a', 0, () => {})
+        Object.defineProperty(duplicate, 'name', {
+          value: 'a',
+          writable: false,
+          configurable: false,
+          enumerable: true
+        })
+        this.addWidget('number', 'b', 0, () => {})
+      }
+    }
+
     LiteGraph.registerNodeType('test/pinned-duplicate', Pinned)
+    LiteGraph.registerNodeType(
+      'test/pinned-duplicate-after-button',
+      PinnedAfterButton
+    )
     LiteGraph.registerNodeType('test/renamable-duplicate', Renamable)
   })
 
@@ -46,7 +67,11 @@ describe('restoring values onto a node that refused a widget', () => {
     LiteGraph.namedValuesRestore = namedValuesRestore
   })
 
-  function load(type: string, named?: Record<string, number>) {
+  function load(
+    type: string,
+    named?: Record<string, number>,
+    widgetsValues: (number | null)[] = [1, 2, 3]
+  ) {
     const graph = new LGraph()
     graph.configure({
       ...graph.asSerialisable(),
@@ -59,7 +84,7 @@ describe('restoring values onto a node that refused a widget', () => {
           flags: {},
           order: 0,
           mode: 0,
-          widgets_values: [1, 2, 3],
+          widgets_values: widgetsValues,
           ...(named ? { widgets_values_named: named } : {})
         }
       ]
@@ -111,6 +136,20 @@ describe('restoring values onto a node that refused a widget', () => {
     expect({ names, values }).toEqual({
       names: ['a', 'b'],
       values: [1, 3]
+    })
+  })
+
+  it('reads compacted values by the pre-refusal layout, not as legacy holes', () => {
+    LiteGraph.namedValuesRestore = false
+    const { names, values } = load(
+      'test/pinned-duplicate-after-button',
+      undefined,
+      [null, 2, 3]
+    )
+
+    expect({ names, values }).toEqual({
+      names: ['action', 'a', 'b'],
+      values: ['Click', null, 3]
     })
   })
 

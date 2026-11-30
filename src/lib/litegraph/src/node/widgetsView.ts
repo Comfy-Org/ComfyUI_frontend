@@ -39,6 +39,7 @@ const restorationSlots = new WeakMap<
   {
     slots: ReadonlyMap<IBaseWidget, number>
     count: number
+    serializes: readonly boolean[]
     refusalChangedOrder: boolean
   }
 >()
@@ -159,8 +160,19 @@ export function captureWidgetRestorationSlots(node: LGraphNode): void {
   restorationSlots.set(node, {
     slots,
     count: position,
+    serializes: getWidgetSerializes(node),
     refusalChangedOrder: false
   })
+}
+
+function getWidgetSerializes(node: LGraphNode): boolean[] {
+  return (node.widgets ?? []).map((widget) => widget.serialize !== false)
+}
+
+export function getRestorationWidgetSerializes(
+  node: LGraphNode
+): readonly boolean[] {
+  return restorationSlots.get(node)?.serializes ?? getWidgetSerializes(node)
 }
 
 export function getWidgetRestorationSlot(

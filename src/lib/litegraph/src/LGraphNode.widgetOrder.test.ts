@@ -341,6 +341,23 @@ describe('LGraphNode widget ordering', () => {
       expect(node.widgets!.map((w) => w.value)).toStrictEqual([5, 20])
     })
 
+    it('pairs fallback names with legacy full-indexed values', () => {
+      node.addWidget('number', 'steps', 0, null, {})
+      node.addWidget('button', 'action', 'Click', null, {}).serialize = false
+      node.addWidget('number', 'seed', 0, null, {})
+      const nodeData = fromPartial({
+        fallbackWidgetsValuesNames: ['steps', 'seed']
+      })
+      node.constructor = Object.assign({}, node.constructor, { nodeData })
+      node.configure(mockNode([20, null, 12345]))
+
+      expect(node.widgets!.map((w) => w.value)).toStrictEqual([
+        20,
+        'Click',
+        12345
+      ])
+    })
+
     it('supports fallback names for non-iterable array-like values', () => {
       node.addWidget('number', 'steps', 0, null, {})
       node.addWidget('number', 'seed', 0, null, {})

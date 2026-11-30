@@ -2,8 +2,6 @@ import { isEqual } from 'es-toolkit'
 
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
-import { isLegacyFullIndexedWidgetValues } from './legacyWidgetValues'
-
 export interface NamedValuesShadowDiffResult {
   mismatchWidgetCount: number
   checkedWidgetCount: number
@@ -22,17 +20,11 @@ export function computeLegacyWidgetShadow(
   const shadow: LegacyWidgetShadowEntry[] = []
   if (!widgetsValues) return shadow
 
-  const fullIndexed = isLegacyFullIndexedWidgetValues(widgets, widgetsValues)
   let i = 0
   for (const [widgetIndex, widget] of widgets.entries()) {
     if (widget.serialize === false) continue
-    const valueIndex = fullIndexed ? widgetIndex : i++
-    if (valueIndex >= widgetsValues.length) break
-    shadow.push({
-      widgetIndex,
-      name: widget.name,
-      value: widgetsValues[valueIndex]
-    })
+    if (i >= widgetsValues.length) break
+    shadow.push({ widgetIndex, name: widget.name, value: widgetsValues[i++] })
   }
   return shadow
 }

@@ -109,6 +109,7 @@ import {
 } from './node/slotDescriptorView'
 import {
   clearWidgetRestorationSlots,
+  getRestorationWidgetSerializes,
   getWidgetRestorationSlot,
   initializeWidgetsView
 } from './node/widgetsView'
@@ -190,7 +191,7 @@ import {
   provideGraphNodeGuard
 } from './utils/collections'
 import { warnDeprecated } from './utils/feedback'
-import { isLegacyFullIndexedWidgetValues } from './utils/legacyWidgetValues'
+import { compactLegacyWidgetValues } from './utils/legacyWidgetValues'
 import {
   computeLegacyWidgetShadow,
   diffNamedValuesShadow
@@ -1354,7 +1355,15 @@ export class LGraphNode
     realignGroupWidgetChildLinks(this, info)
 
     const restoration = createWidgetRestorationState(
-      info,
+      {
+        widgets_values:
+          info.widgets_values &&
+          compactLegacyWidgetValues(
+            getRestorationWidgetSerializes(this),
+            info.widgets_values
+          ),
+        widgets_values_named: info.widgets_values_named
+      },
       this.constructor.nodeData?.fallbackWidgetsValuesNames
     )
     const namedValues = restoration.named
@@ -1385,27 +1394,20 @@ export class LGraphNode
             )
         }
 
-        const fullIndexed = isLegacyFullIndexedWidgetValues(
-          this.widgets,
-          restoration.positional
-        )
         let positionalIndex = 0
         for (let index = 0; index < this.widgets.length; index++) {
           const widget = this.widgets[index]
           if (widget.serialize === false) continue
-          const compactIndex = positionalIndex++
           const restored = useWidgetValueStore().getRestoredWidgetValue(
             graphId,
             this.id,
             widget,
-            fullIndexed
-              ? index
-              : getWidgetRestorationSlot(
-                  this,
-                  widget,
-                  compactIndex,
-                  restoration.positional.length
-                )
+            getWidgetRestorationSlot(
+              this,
+              widget,
+              positionalIndex++,
+              restoration.positional.length
+            )
           )
           if (restored) widget.value = restored.value
         }
@@ -1424,7 +1426,7 @@ export class LGraphNode
       if (this.widgets && namedValues) {
         const legacyShadow = computeLegacyWidgetShadow(
           this.widgets,
-          info.widgets_values
+          restoration.positional
         )
         reportNamedValuesShadowDiff(
           this,
