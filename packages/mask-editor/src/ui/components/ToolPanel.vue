@@ -41,7 +41,7 @@
       <Button
         variant="textonly"
         size="unset"
-        class="mb-2 flex size-12 flex-col items-center justify-center gap-0 rounded-md border-none font-normal whitespace-normal text-muted-foreground transition-colors duration-200"
+        class="mb-2 flex size-12 flex-col gap-0 font-normal whitespace-normal text-muted-foreground duration-200"
         @click="onResetZoom"
       >
         <span class="sr-only">{{ t('maskEditor.clickToResetZoom') }}</span>
