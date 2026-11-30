@@ -84,7 +84,20 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     return newFolderPath
   }
 
-  const renameBookmarkFolder = async (
+  let pendingFolderEdit: Promise<unknown> = Promise.resolve()
+
+  const afterPendingFolderEdit = <T>(edit: () => Promise<T>): Promise<T> => {
+    const next = pendingFolderEdit.then(edit)
+    pendingFolderEdit = next.catch(() => undefined)
+    return next
+  }
+
+  const renameBookmarkFolder = (
+    folderNode: ComfyNodeDefImpl,
+    newName: string
+  ) => afterPendingFolderEdit(() => renameFolder(folderNode, newName))
+
+  const renameFolder = async (
     folderNode: ComfyNodeDefImpl,
     newName: string
   ) => {
@@ -120,7 +133,10 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     await renameBookmarkCustomization(folderNode.nodePath, newNodePath)
   }
 
-  const deleteBookmarkFolder = async (folderNode: ComfyNodeDefImpl) => {
+  const deleteBookmarkFolder = (folderNode: ComfyNodeDefImpl) =>
+    afterPendingFolderEdit(() => deleteFolder(folderNode))
+
+  const deleteFolder = async (folderNode: ComfyNodeDefImpl) => {
     if (!folderNode.isDummyFolder) {
       throw new Error('Cannot delete non-folder node')
     }
