@@ -9,7 +9,10 @@ import type {
   Vector2
 } from '@/lib/litegraph/src/litegraph'
 import type { MissingModelPipelineResult } from '@/platform/workflowErrors/missingModel/types'
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
+import type {
+  MissingNodeType,
+  WorkflowOpening
+} from '@/platform/workflowErrors/nodeReplacement/types'
 import type { SettingParams } from '@comfyorg/settings-core/types'
 import type {
   ComfyApiWorkflow,
@@ -83,6 +86,7 @@ export interface LoadGraphDataOptions {
   openSource?: WorkflowOpenSource
   shareId?: string
   deferWarnings?: boolean
+  opening?: WorkflowOpening
   skipAssetScans?: boolean
   silentAssetErrors?: boolean
   workflowNavigationId?: number
@@ -96,6 +100,7 @@ export interface LoadGraphDataOptions {
    * sizes and API handles. Extensions must not set it.
    */
   restoreHistory?: boolean
+  initiator?: 'user'
 }
 
 /**
@@ -216,6 +221,7 @@ export interface ComfyApp {
     options?: {
       deferWarnings?: boolean
       onNodeCreated?: (node: LGraphNode) => void
+      initiator?: 'user'
     }
   ): Promise<void | false>
   handleFileList(fileList: File[]): Promise<void>
@@ -227,7 +233,7 @@ export interface ComfyApp {
   loadApiJson(
     apiData: ComfyApiWorkflow,
     fileName?: string,
-    options?: { deferWarnings?: boolean }
+    options?: { deferWarnings?: boolean; initiator?: 'user' }
   ): Promise<void | false>
   registerExtension(extension: ComfyExtension): void
   collectCanvasMenuItems(canvas: LGraphCanvas): IContextMenuValue[]
