@@ -190,6 +190,7 @@ import {
   provideGraphNodeGuard
 } from './utils/collections'
 import { warnDeprecated } from './utils/feedback'
+import { isLegacyFullIndexedWidgetValues } from './utils/legacyWidgetValues'
 import {
   computeLegacyWidgetShadow,
   diffNamedValuesShadow
@@ -1384,20 +1385,27 @@ export class LGraphNode
             )
         }
 
+        const fullIndexed = isLegacyFullIndexedWidgetValues(
+          this.widgets,
+          restoration.positional.length
+        )
         let positionalIndex = 0
         for (let index = 0; index < this.widgets.length; index++) {
           const widget = this.widgets[index]
           if (widget.serialize === false) continue
+          const compactIndex = positionalIndex++
           const restored = useWidgetValueStore().getRestoredWidgetValue(
             graphId,
             this.id,
             widget,
-            getWidgetRestorationSlot(
-              this,
-              widget,
-              positionalIndex++,
-              restoration.positional.length
-            )
+            fullIndexed
+              ? index
+              : getWidgetRestorationSlot(
+                  this,
+                  widget,
+                  compactIndex,
+                  restoration.positional.length
+                )
           )
           if (restored) widget.value = restored.value
         }

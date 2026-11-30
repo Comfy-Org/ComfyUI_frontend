@@ -21,6 +21,7 @@ These correspond to the two data formats in `ComfyMetadata` embedded in output f
 
 - `addWidget('combo', name, value, cb, { serialize: false })` puts `serialize` into `widget.options`, **not** onto `widget` directly. These are different properties consumed by different systems.
 - `LGraphNode.serialize()` checks `widget.serialize === false` (in `serialiseWidgetValues()`). It does **not** check `widget.options.serialize`. A widget with `options.serialize = false` is still included in `widgets_values`.
+- `widgets_values` is compacted: it holds one entry per `widget.serialize !== false` widget, with no hole for skipped widgets. Older workflows indexed it by full widget position, with `null` holes at skipped slots. `configure()` reads an array whose length equals the full widget count (and differs from the serializable count) as that legacy layout — see `isLegacyFullIndexedWidgetValues()`. This is a length heuristic, not a format tag.
 - `LGraphNode.serialize()` only writes `widgets_values` if `this.widgets` is truthy. Nodes that create widgets dynamically (like `PrimitiveNode`) will have no `widgets_values` in serialized output if serialized before widget creation — even if `this.widgets_values` exists on the instance from a prior `configure()` call.
 - `widget.options.serialize` is typed as `IWidgetOptions.serialize` — both properties share the name `serialize` but live at different levels of the widget object.
 

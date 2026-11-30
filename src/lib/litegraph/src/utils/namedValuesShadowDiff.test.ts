@@ -38,6 +38,19 @@ describe('computeLegacyWidgetShadow', () => {
     ])
   })
 
+  it('reads legacy full-indexed values at their widget index', () => {
+    const widgets = [
+      makeWidget('steps'),
+      makeWidget('action', false),
+      makeWidget('seed')
+    ]
+    const shadow = computeLegacyWidgetShadow(widgets, [30, null, 12345])
+    expect(shadow).toEqual([
+      { widgetIndex: 0, name: 'steps', value: 30 },
+      { widgetIndex: 2, name: 'seed', value: 12345 }
+    ])
+  })
+
   it('stops once widgetsValues is exhausted', () => {
     const widgets = [makeWidget('steps'), makeWidget('seed')]
     const shadow = computeLegacyWidgetShadow(widgets, [30])
