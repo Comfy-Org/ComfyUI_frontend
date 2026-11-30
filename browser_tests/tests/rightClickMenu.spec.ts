@@ -73,6 +73,43 @@ test.describe(
 )
 
 test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
+  test('Lists frontend-only core nodes above the custom section', async ({
+    comfyPage
+  }) => {
+    const { page, contextMenu } = comfyPage
+    await comfyPage.canvasOps.mouseClickAt(DefaultGraphPositions.emptySpace, {
+      button: 'right'
+    })
+    await contextMenu.clickLitegraphMenuItem('Add Node')
+    const addNodeMenu = contextMenu.litegraphMenuContaining('model >')
+    const utilities = addNodeMenu
+      .getByRole('menuitem', { name: 'utilities >', exact: true })
+      .first()
+    const separator = addNodeMenu.locator('.separator')
+    await expect(utilities).toBeVisible()
+    await expect(separator).toBeVisible()
+    const utilitiesBounds = await utilities.boundingBox()
+    const separatorBounds = await separator.boundingBox()
+    expect(utilitiesBounds!.y).toBeLessThan(separatorBounds!.y)
+
+    await utilities.hover()
+    await expect(
+      page.getByRole('menuitem', { name: 'Note', exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitem', { name: 'Markdown Note', exact: true })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitem', { name: 'Reroute', exact: true })
+    ).toBeVisible()
+    await page
+      .getByRole('menuitem', { name: 'primitive >', exact: true })
+      .hover()
+    await expect(
+      page.getByRole('menuitem', { name: 'Primitive', exact: true })
+    ).toBeVisible()
+  })
+
   test('Opens category submenus on hover', async ({ comfyPage }) => {
     const { contextMenu } = comfyPage
     const canvasMenu = contextMenu.litegraphMenuContaining('Add Node >')

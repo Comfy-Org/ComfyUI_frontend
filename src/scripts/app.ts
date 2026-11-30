@@ -1284,8 +1284,11 @@ export class ComfyApp implements IComfyApp {
     for (const [name, nodeType] of Object.entries(
       LiteGraph.registered_node_types
     )) {
-      if (name in SYSTEM_NODE_DEFS)
-        nodeType.nodeData ??= nodeDefStore.nodeDefsByName[name]
+      if (name in SYSTEM_NODE_DEFS) {
+        const nodeDef = nodeDefStore.nodeDefsByName[name]
+        nodeType.nodeData ??= nodeDef
+        nodeType.nodeData.isCoreNode ??= nodeDef.isCoreNode
+      }
     }
     useModelToNodeStore().registerDefaults()
   }
