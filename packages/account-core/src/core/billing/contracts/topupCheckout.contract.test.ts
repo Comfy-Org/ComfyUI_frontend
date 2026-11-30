@@ -13,7 +13,8 @@ type CheckoutResponseBody = z.input<typeof zCreateTopupCheckoutResponse>
 type CheckoutResponse = z.infer<typeof zCreateTopupCheckoutResponse>
 
 const MINIMUM_AMOUNT_CENTS = 500
-const MAXIMUM_AMOUNT_CENTS = 250_000
+const FORMER_FIXED_MAXIMUM_CENTS = 250_000
+const ABOVE_INT64_MAXIMUM = '9223372036854775808'
 const RETURN_URL = 'https://app.comfy.org/billing/return'
 
 function checkoutRequest(): CheckoutRequestBody {
@@ -43,9 +44,9 @@ const INVALID_REQUESTS = [
     body: { amount_cents: MINIMUM_AMOUNT_CENTS - 1, return_url: RETURN_URL }
   },
   {
-    rejected: 'an amount above the maximum',
+    rejected: 'an amount above the int64 maximum',
     field: 'amount_cents',
-    body: { amount_cents: MAXIMUM_AMOUNT_CENTS + 1, return_url: RETURN_URL }
+    body: { amount_cents: ABOVE_INT64_MAXIMUM, return_url: RETURN_URL }
   },
   {
     rejected: 'a return url that is not a url',
@@ -74,10 +75,21 @@ describe('hosted topup checkout contract', () => {
     ).toMatchObject({ success: true })
     expect(
       zCreateTopupCheckoutRequest.safeParse({
-        amount_cents: MAXIMUM_AMOUNT_CENTS,
+        amount_cents: 5000,
         return_url: RETURN_URL
       })
     ).toMatchObject({ success: true })
+  })
+
+  it('accepts an amount above the former fixed maximum, since the server enforces the workspace maximum', () => {
+    const parsed = zCreateTopupCheckoutRequest.safeParse({
+      amount_cents: FORMER_FIXED_MAXIMUM_CENTS + 1,
+      return_url: RETURN_URL
+    })
+
+    expect(parsed.success && parsed.data.amount_cents).toBe(
+      BigInt(FORMER_FIXED_MAXIMUM_CENTS + 1)
+    )
   })
 
   it('coerces the JSON amount to an int64 the transport never serializes', () => {
