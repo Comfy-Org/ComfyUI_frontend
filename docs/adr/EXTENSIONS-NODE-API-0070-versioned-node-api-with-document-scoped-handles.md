@@ -406,10 +406,6 @@ scope.
 
 ## What this API replaces or duplicates, and why
 
-- **Version parsing.** A strict regex in `apiVersion.ts`, not the `semver`
-  package the app already depends on. `semver` accepts ranges, prerelease
-  tags and loose spellings, and the Python API accepts exactly
-  `v?(\d+)\.(\d+)\.(\d+)`.
 - **Listeners.** `shared/listeners.ts`, not VueUse's `createEventHook`. That
   keeps listeners in a `Set`, so a function registered twice is one
   registration that either disposer removes; a listener that throws stops
