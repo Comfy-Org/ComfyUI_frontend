@@ -108,7 +108,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
       throw new Error(`Folder name "${newNodePath}" already exists`)
     }
 
-    await settingStore.set(
+    const outcome = await settingStore.set(
       BOOKMARK_SETTING_ID,
       bookmarks.value.map((b: string) =>
         b.startsWith(folderNode.nodePath)
@@ -116,6 +116,7 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
           : b
       )
     )
+    if (outcome.status === 'refused') return
     await renameBookmarkCustomization(folderNode.nodePath, newNodePath)
   }
 
@@ -123,13 +124,14 @@ export const useNodeBookmarkStore = defineStore('nodeBookmark', () => {
     if (!folderNode.isDummyFolder) {
       throw new Error('Cannot delete non-folder node')
     }
-    await settingStore.set(
+    const outcome = await settingStore.set(
       BOOKMARK_SETTING_ID,
       bookmarks.value.filter(
         (b: string) =>
           b !== folderNode.nodePath && !b.startsWith(folderNode.nodePath)
       )
     )
+    if (outcome.status === 'refused') return
     await deleteBookmarkCustomization(folderNode.nodePath)
   }
 
