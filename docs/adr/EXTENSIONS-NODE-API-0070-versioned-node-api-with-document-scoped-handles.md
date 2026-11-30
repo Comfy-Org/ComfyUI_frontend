@@ -252,9 +252,10 @@ look in a particular graph, use `comfy.graph.root()` or
 
 11. There is one handle object per entity for as long as it stays valid,
     however a pack reaches it, so a handle is a stable `Map` or `WeakMap`
-    key. For node, group, slot, widget and graph-scope handles
-    `comfy.sameEntity(a, b)` and `a === b` agree; `sameEntity` answers
-    `false` for `comfy.graph`, a document handle and any other value.
+    key, and `a === b` tells whether two handles name one entity.
+    `comfy.sameEntity(a, b)` is withdrawn: it gave the same answer as `===`
+    for every handle, and the 25 calls of 8 converted packs are rewritten as
+    `a === b`.
 12. Once an entity is gone its handle still gives its identity and reports
     `isDeleted`. Every other read, a list included, returns `undefined`, and
     the types say so. A node an undo or redo restores is the same handle
@@ -552,8 +553,8 @@ Adding a version adds wiring beside this one: an import map entry in
 the name of its node-type extension in the extension store's list of
 extensions that are always enabled (ADR-EXTENSIONS-NODE-API-0071). No host
 file that calls the API changes. Each version is its own API, with its own
-handle caches, so a v4 handle and a v5 handle to one node are two objects and
-`sameEntity` of the two is `false`. A pack that moves to a new version one
+handle caches, so a v4 handle and a v5 handle to one node are two objects
+that `===` tells apart. A pack that moves to a new version one
 file at a time compares the handles each file takes from one version.
 
 `knip.config.ts` lists `publishedModule.ts` as an entry, because nothing in

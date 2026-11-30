@@ -54,29 +54,15 @@ describe('the node API root', () => {
 })
 
 describe('comparing handles', () => {
-  it('says whether two handles are the same entity', () => {
+  it('gives one handle per entity, so a pack compares handles with ===', () => {
     const graph = new LGraph()
     graph.add(new LGraphNode('first'))
     graph.add(new LGraphNode('second'))
     const { comfy } = createComfyApi({ getGraph: () => graph })
     const [first, second] = comfy.graph.nodes()
 
-    expect(comfy.sameEntity(first, comfy.graph.node(first.id))).toBe(true)
-    expect(comfy.sameEntity(first, second)).toBe(false)
-  })
-
-  it('says no for anything that is not one of its handles', () => {
-    const graph = new LGraph()
-    graph.add(new LGraphNode('node'))
-    const { comfy } = createComfyApi({ getGraph: () => graph })
-    const other = createComfyApi({ getGraph: () => graph }).comfy
-    const lookalike = { id: '1', graphId: graph.id }
-
-    expect(comfy.sameEntity(lookalike, lookalike)).toBe(false)
-    expect(comfy.sameEntity('1', '1')).toBe(false)
-    expect(comfy.sameEntity(undefined, undefined)).toBe(false)
-    expect(
-      comfy.sameEntity(other.graph.nodes()[0], other.graph.nodes()[0])
-    ).toBe(false)
+    expect(comfy.graph.node(first.id)).toBe(first)
+    expect(second).not.toBe(first)
+    expect(comfy).not.toHaveProperty('sameEntity')
   })
 })

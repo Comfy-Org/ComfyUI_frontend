@@ -410,10 +410,8 @@ describe('one handle per graph', () => {
     const rootScope = comfy.graph.root()
     const [subgraphScope] = comfy.graph.subgraphs()
 
-    expect(comfy.sameEntity(rootScope, comfy.graph.root())).toBe(true)
-    expect(comfy.sameEntity(subgraphScope, comfy.graph.subgraphs()[0])).toBe(
-      true
-    )
+    expect(comfy.graph.root()).toBe(rootScope)
+    expect(comfy.graph.subgraphs()[0]).toBe(subgraphScope)
 
     host.beginDocument()
 

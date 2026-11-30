@@ -85,8 +85,7 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       services.getGraph,
       handles.rebuilds,
       (visible) => graphHandleMembers(visible, scopes.scopeFor, edit, groupsOf)
-    ),
-    sameEntity: (a: unknown, b: unknown) => a === b && handles.owns(a)
+    )
   } satisfies Comfy)
 
   return {

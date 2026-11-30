@@ -258,8 +258,8 @@ flowchart TD
     handle does not survive them, unlike a node handle;
     `afterHistoryRestore()` retires the handles whose slot is no longer on
     its node, and a pack reads `node.inputs` or `node.outputs` again. Slot
-    handles use the same per-document caches as node handles, so
-    `sameEntity` works on them. A slot's `id` is a string the API gives the
+    handles use the same per-document caches as node handles, so one slot
+    has one handle and `===` compares them. A slot's `id` is a string the API gives the
     slot object in a `WeakMap`, so nothing is written to the slot or the
     workflow. A command interface needs persistent slot identity.
 15. `node.inputs` and `node.outputs` are collections over the live slots. A

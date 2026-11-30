@@ -57,7 +57,7 @@ describe('slot handles', () => {
 
       expect(inputs.at(1)).toBe(inputs.byName('mask'))
       expect(inputs.all()?.[1]).toBe(inputs.at(1))
-      expect(comfy.sameEntity(inputs.at(0), inputs.byName('pixels'))).toBe(true)
+      expect(inputs.at(0)).toBe(inputs.byName('pixels'))
     })
 
     it('find nothing past the end, for a name no slot has, or an unknown id', () => {

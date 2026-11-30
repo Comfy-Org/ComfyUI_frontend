@@ -33,11 +33,6 @@ export interface Comfy {
    * a handle it gives edits the handle's own graph wherever the user goes.
    */
   readonly graph: GraphHandle
-  /**
-   * True if `a` and `b` are the same node, group, slot or graph-scope handle; `false` for anything else.
-   * There is one such handle per entity, so `a === b` gives the same answer for two of them.
-   */
-  sameEntity(a: unknown, b: unknown): boolean
   readonly defs: DefRegistry
 }
 
