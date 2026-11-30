@@ -12,6 +12,7 @@ export type FrameMessage =
       version: number
       deploymentId: string
       deploymentName: string
+      buildName?: string
     }
   | {
       type: 'build-progress'
@@ -63,6 +64,10 @@ function readReady(data: Fields): FrameMessage | null {
   return { type: 'ready', signedIn: true, userId }
 }
 
+function namedBuild(buildName: unknown): { buildName?: string } {
+  return typeof buildName === 'string' && buildName.trim() ? { buildName } : {}
+}
+
 function readBuildStarted(data: Fields): FrameMessage | null {
   const kind = data.kind
   if (kind !== 'new' && kind !== 'update') return null
@@ -78,7 +83,8 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     version: Number(data.version),
     deploymentId: String(data.deploymentId),
-    deploymentName: String(data.deploymentName)
+    deploymentName: String(data.deploymentName),
+    ...namedBuild(data.buildName)
   }
 }
 

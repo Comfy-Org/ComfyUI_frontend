@@ -2722,9 +2722,14 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     )
   })
 
-  function following(stage: BuildStage, progress: FollowedBuild['progress']) {
+  function following(
+    stage: BuildStage,
+    progress: FollowedBuild['progress'],
+    named: Pick<FollowedBuild, 'buildName'> = {}
+  ) {
     Object.assign(usePlatformFrameStore(), {
       build: {
+        ...named,
         kind: 'update',
         buildId: 'b-1',
         accountId: 'uid-ana',
@@ -2780,6 +2785,25 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
         within(trigger).getByTestId('deployment-switcher-building')
       ).toBeInTheDocument()
       await user.hover(trigger)
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(text)
+    }
+  )
+
+  it.for([
+    {
+      stage: 'building',
+      progress: { step: 6, of: 7 },
+      text: 'Building Flux Studio Step 6 of 7'
+    },
+    { stage: 'deploying', progress: null, text: 'Deploying production' }
+  ] as const)(
+    'names the Build while building and the deployment while deploying: $text',
+    async ({ stage, progress, text }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+      following(stage, progress, { buildName: 'Flux Studio' })
+      const user = renderSwitcher()
+      await user.hover(await screen.findByTestId('deployment-switcher-trigger'))
+
       expect(await screen.findByRole('tooltip')).toHaveTextContent(text)
     }
   )

@@ -89,6 +89,12 @@ describe('build notices', () => {
     })
   })
 
+  it('names the Build, not the deployment, when Platform sends one', () => {
+    noticeBuildStarted(followed({ buildName: 'Flux Studio' }), createToastId())
+
+    expect(onlyToast().title).toBe('Building Flux Studio')
+  })
+
   it('replaces the earlier notice for the same build', () => {
     const id = createToastId()
     noticeBuildStarted(followed(), id)

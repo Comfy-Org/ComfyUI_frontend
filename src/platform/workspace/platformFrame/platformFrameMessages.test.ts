@@ -40,6 +40,39 @@ describe('readFrameMessage', () => {
     expect(readFrameMessage(message)).toEqual(message)
   })
 
+  it('keeps the Build name Platform sends with build-started', () => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName: 'Flux Studio'
+      })
+    ).toMatchObject({ deploymentName: 'test1', buildName: 'Flux Studio' })
+  })
+
+  it.for([
+    { label: 'blank', buildName: '  ' },
+    { label: 'not a string', buildName: 7 }
+  ])('drops a Build name that is $label', ({ buildName }) => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName
+      })
+    ).not.toHaveProperty('buildName')
+  })
+
   it.for([
     { label: 'a string', data: 'ready' },
     { label: 'null', data: null },
