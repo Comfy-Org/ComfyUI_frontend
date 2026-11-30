@@ -202,9 +202,9 @@ describe('the node API under Vue nodes, through LGraphNode.vue', () => {
 
         const [fixed, shared] = within(root).getAllByTestId('node-widget')
 
-        expect(fixed.style.minHeight).toBe('150px')
-        expect(fixed.className).toContain('flex-none')
-        expect(shared.className).toContain('grow')
+        expect(fixed.style.height).toBe('150px')
+        expect(shared.style.height).toMatch(/^\d+(\.\d+)?px$/)
+        expect(shared.style.height).not.toBe('150px')
       }
     )
   })
