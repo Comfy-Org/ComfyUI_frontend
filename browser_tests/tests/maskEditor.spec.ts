@@ -211,7 +211,7 @@ test.describe('Mask Editor', { tag: '@vue-nodes' }, () => {
       .poll(() => maskEditor.pollMaskPixelCount())
       .toBeGreaterThan(firstStrokePixels)
 
-    await dialog.locator('button[title="Undo"]').click()
+    await dialog.getByRole('button', { name: 'Undo' }).click()
 
     await expect
       .poll(() => maskEditor.pollMaskPixelCount())
