@@ -25,7 +25,7 @@ for (const node of comfy.graph.selection()) {
   console.info(node.type, node.getTitle(), node.getMode(), position, size)
   console.info(node.getProperty('Node name for S&R'))
   for (const input of node.inputs) {
-    console.info(input.name, input.type, input.isConnected, input.source())
+    console.info(input.name, input.type, input.link()?.sourceNodeId)
   }
 }
 ```
@@ -107,20 +107,21 @@ if (source && target) {
 }
 ```
 
-A slot's `color`, `colorWhenUnconnected` and `'directional'` shape show in
-the canvas renderer; under Vue nodes the dot keeps its type's color and is a
-circle until the Nodes 2.0 fix (#24161), while `direction` shapes the links in
-both renderers.
+A slot's `color`, `colorWhenUnconnected` and shape show in the canvas
+renderer; under Vue nodes the dot keeps its type's color and is a circle until
+the Nodes 2.0 fix (#24161), while `direction` shapes the links in both
+renderers. A slot's position and the `'directional'` arrow are not in 4.0, so
+`modify` refuses them.
 
 A load, undo or redo rebuilds the slots a node's type makes. For a backend
 type, their type, shape, translated name, widget and place come back from the
 type, a removed one comes back, and a renamed input comes back under its own
 name beside the renamed one. For any other type, such as one `define` makes,
 the saved slots are merged into the type's by position, and a removed one
-comes back after the others. Labels, colors, positions, directions and every
-edit of a slot the pack added are kept. A subgraph
-node's slots follow its subgraph, so only `inputs.reorder` works on them, and
-only while the subgraph is placed once. A reorder of inputs leaves floating
+comes back after the others. Labels, colors, directions and every edit of a
+slot the pack added are kept. A subgraph node's slots follow its subgraph, so
+they take no edit: edit the subgraph's inputs and outputs inside it. A
+reorder of inputs leaves floating
 links (links detached onto a reroute) at their slot index, as the host does,
 so such a link then names the input that moved there (core issue #23466,
 fixed by PR #24205 once it lands). Removing an input removes its floating
@@ -128,8 +129,8 @@ links.
 
 While the workflow is shared with other participants, as the editor's agent
 shares it in its collaborative mode, the slot edits (`modify`, `add`,
-`remove`, `reorder`) and `moveLinksTo` change nothing and answer `false`, or
-`undefined` where they give a slot or links: the editor cannot yet send these
+`remove`, `reorder`) change nothing and answer `false`, or `undefined` where
+they give a slot: the editor cannot yet send these
 edits to the others (core issue #23382). Titles, modes, connections and the
 other edits work as usual.
 
@@ -153,4 +154,6 @@ if (node) {
 
 `select` and `centerOn` act on the graph on screen and return `false` for a
 node that is gone or not on screen. Under Vue nodes, a badge added or removed after the node is
-first drawn shows or goes when its badges are next recomputed (#24163).
+first drawn shows or goes when its badges are next recomputed (#24163). A
+badge has text and colors; a click handler is not in 4.0, so `addBadge`
+refuses an `onClick`.

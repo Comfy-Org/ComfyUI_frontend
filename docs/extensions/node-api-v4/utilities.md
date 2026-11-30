@@ -81,7 +81,7 @@ console.info(loras?.length ?? 'the server did not list them')
 ```
 
 V4 has two versions, one for each half. The frontend's is the module you
-import: `comfy.getApiVersion()` and `comfy.isApiVersionAtLeast`. The
+import: `comfy.getApiVersion()`. The
 backend's is what `comfy.backend.getApiVersion()` resolves, once the server
 has sent its feature flags: a version such as `4.0.0`, or `undefined` when
 the ComfyUI it runs on has no V4. Check it before relying on V4 Python nodes:

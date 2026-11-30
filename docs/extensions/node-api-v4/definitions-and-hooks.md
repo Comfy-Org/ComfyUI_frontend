@@ -72,10 +72,16 @@ stop()
   class already had, in the order the extensions were made, and can change
   the outcome only where their contract says: `onBeforeConnect` returns
   `false` to refuse, `onSerialize` returns fields to save, a property event's
-  `setValue` and `reject`, and `onDragOver` and `onDrop` return `true` to
-  take a drop. A load never rewrites saved data: `onPropertyChanged` hears
-  each property a workflow restores, but its `setValue` and `reject` leave
-  the restored value as it was saved.
+  `setValue` replaces the value, and `onDragOver` and `onDrop` return `true`
+  to take a drop. `onPropertyChanged` cannot refuse a change: check a value
+  before setting it. A load never rewrites saved data: `onPropertyChanged`
+  hears each property a workflow restores, but its `setValue` leaves the
+  restored value as it was saved.
+- `onBeforeConnect` is told the node's own slot (`side`, `index`) and the
+  other end: `peerNodeId` and `peerIndex`, which are `undefined` for a
+  subgraph's own input or output, and `peerType`, the type of the slot there.
+- A menu item has either `run` or `items`, a function of the node that gives
+  the submenu each time the menu opens.
 - A hook reaches a node that joined a graph after the `extend` call, from the
   moment it joins. **A late `extend` reaches only nodes that join afterwards**:
   it never reaches a node already in a graph, and `onCreated` is not replayed
@@ -142,37 +148,46 @@ comfy.defs.extend(packId, /^MyPack\./, (builder) => {
   })
   builder.onPropertyChanged((node, event) => {
     if (event.name === 'scale' && typeof event.value !== 'number')
-      event.reject()
+      event.setValue(1)
   })
 })
 ```
 
 ## Defining a type
 
-`define(packId, definition)` registers a type the pack owns, and stamps each
-of its nodes with the pack's `cnr_id` and `ver` as it is made; a workflow
-that saved any of them keeps its own set when it loads, and a node it saved
-with none gains the stamp. Its `execution` defaults to
-`'frontend'`: the node is left out of the prompt. A type the backend runs
-needs `execution: 'backend'`. Its `widgets` are saved with a node only while
-`node.isSerializingWidgets()` is true, and that flag is not saved, so a type
-whose widget values should be kept calls `node.setSerializeWidgets(true)` as
-each node is made. `presentation.resizable: false` lasts until the user unpins
-a node, as in the editor, and a load or undo sets it again.
+`define(packId, definition, apply)` registers a type the pack owns, and stamps
+each of its nodes with the pack's `cnr_id` and `ver` as it is made; a
+workflow that saved any of them keeps its own set when it loads, and a node it
+saved with none gains the stamp. A defined type runs in the frontend: its
+nodes are left out of the prompt, and a type the backend runs is the
+backend's to declare. `apply`, which is optional, gets the type's builder, as
+`extend`'s does, and adds the type's own hooks: they run before every other
+extension's hooks on the type, an all-type `extend` made earlier included,
+and `undefine()` removes them with the type. Its `widgets` are saved with a
+node only once `node.setSerializeWidgets(true)` is called, and that choice is
+not saved, so a type whose widget values should be kept calls it as each node
+is made. `presentation.resizable: false` lasts until the user unpins a node,
+as in the editor, and a load or undo sets it again.
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
 
 const packId = comfy.registerPack(import.meta)
-const undefine = comfy.defs.define(packId, {
-  type: 'MyPack.Note',
-  title: 'Pack note',
-  category: 'MyPack',
-  widgets: [{ type: 'text', name: 'text', value: '' }],
-  onCreated(node) {
-    node.setSize({ width: 300, height: 120 })
+const undefine = comfy.defs.define(
+  packId,
+  {
+    type: 'MyPack.Note',
+    title: 'Pack note',
+    category: 'MyPack',
+    widgets: [{ type: 'text', name: 'text', value: '' }]
+  },
+  (builder) => {
+    builder.onCreated((node, event) => {
+      node.setSerializeWidgets(true)
+      if (!event.loading) node.setSize({ width: 300, height: 120 })
+    })
   }
-})
+)
 console.info(comfy.defs.has('MyPack.Note'), typeof undefine)
 ```
 
@@ -194,3 +209,6 @@ const stopColor = comfy.defs.setTypeColor('MYPACK_MASKS', '#c80')
 comfy.defs.onRefreshed(() => console.info(comfy.defs.all().length, 'types'))
 stopColor()
 ```
+
+`setTypeColor` gives a type one color: a type the palette colors, or one that
+another call colors until it is unsubscribed, throws a `TypeError`.

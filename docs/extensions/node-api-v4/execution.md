@@ -7,7 +7,7 @@ wrongly is reported, and the prompt is built as if it were not there.
 
 ## Resolve
 
-A type defined with `execution: 'frontend'` may have `resolve`. It answers,
+A type a pack defines runs in the frontend, and may have `resolve`. It answers,
 by output index or name, what each output stands for: whatever feeds one of
 the node's inputs (`forwardTo`), a value (`literal`), or nothing (`omit`). An
 output the answer does not name is handled as if the node had no resolver.

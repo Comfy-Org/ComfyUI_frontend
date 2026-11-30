@@ -16,7 +16,7 @@ and `reorder` and `move` on `node.widgets`) returns `true` when it applied and
 ```ts
 import { comfy } from '/comfy/api/v4.js'
 
-const sampler = comfy.graph.nodesOfType('KSampler')[0]
+const sampler = comfy.graph.queryNodes({ type: 'KSampler' })[0]
 const steps = sampler?.widgets.get('steps')
 if (steps) {
   const current = steps.getValue()
@@ -32,7 +32,9 @@ sampler?.widgets.get('denoise')?.setHidden(true)
 ```ts
 import { comfy } from '/comfy/api/v4.js'
 
-const seed = comfy.graph.nodesOfType('KSampler')[0]?.widgets.get('seed')
+const seed = comfy.graph
+  .queryNodes({ type: 'KSampler' })[0]
+  ?.widgets.get('seed')
 const stopChange = seed?.on('change', (value, previous) => {
   console.info('seed', previous, '->', value)
 })

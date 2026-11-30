@@ -6,10 +6,8 @@ A pack holds a node, slot, widget, group or graph through a handle: a frozen
 object that names the entity and reads it live each time it is asked.
 
 - There is one handle per entity, so two handles to one node are the same
-  object. A handle is a stable `Map` or `WeakMap` key, and
-  `comfy.sameEntity(a, b)` gives the same answer as `a === b` for node,
-  group, slot, widget and graph-scope handles. It is `false` for anything
-  else, `comfy.graph` and a document handle included.
+  object. A handle is a stable `Map` or `WeakMap` key, and `a === b` tells
+  whether two handles name one entity.
 - A handle belongs to the document it came from and to its own graph, and
   stops resolving whenever a workflow loads or another tab is shown: another
   document, a return to this document's tab, or a reload of it. It stops as
@@ -45,7 +43,7 @@ import { comfy } from '/comfy/api/v4.js'
 const lastSeed = new WeakMap<v4.NodeHandle, number>()
 
 comfy.onWorkflowLoaded(() => {
-  for (const node of comfy.graph.nodesOfType('KSampler')) {
+  for (const node of comfy.graph.queryNodes({ type: 'KSampler' })) {
     const seed = node.widgets.get('seed')?.getValue()
     if (typeof seed === 'number') lastSeed.set(node, seed)
   }
@@ -83,27 +81,11 @@ const subgraphNames = comfy.graph.subgraphs().map((graph) => graph.name)
 console.info(everySampler.length, subgraphNames)
 ```
 
-`comfy.graph.version` counts the changes to the whole open document, so it
-reads the same whichever of its graphs is on screen. It grows when the
-document changed since the last reading: on every edit through a handle, in
-any graph of the document, `workflow.setExtra` included, on every undo, redo
-and load, so an undo and the redo after it read differently, and on some of
-the editor's own changes, but not all: a move or a color does not count. It
-stays the same while none of these happens, and never goes back to a value it
-has left.
-
-```ts
-import { comfy } from '/comfy/api/v4.js'
-
-let seen = comfy.graph.version
-
-setInterval(() => {
-  const version = comfy.graph.version
-  if (version === seen) return
-  seen = version
-  console.info('the open document changed')
-}, 1000)
-```
+`queryNodes` is the one way to find nodes by type. Without a scope it reads
+the graph on screen; give `scope: 'root-and-subgraphs'` for the nodes inside
+subgraphs too. A count of the document's changes (`comfy.graph.version`) is
+not in 4.0: a pack that caches what it read re-reads it in
+`onWorkflowLoaded`, in `onNodeChanged`, or after its own edits.
 
 ## Documents
 

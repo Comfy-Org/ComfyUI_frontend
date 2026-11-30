@@ -84,9 +84,9 @@ stays `/comfy/api/v4.js`, and a pack that needs a later patch checks for it.
 ```ts
 import { comfy } from '/comfy/api/v4.js'
 
-if (comfy.isApiVersionAtLeast('v4.0.0')) {
-  const [major, minor, patch] = comfy.getApiVersion()
-  console.info(`node API ${major}.${minor}.${patch}`)
+const [major, minor, patch] = comfy.getApiVersion()
+if (major === 4 && (minor > 0 || patch >= 1)) {
+  console.info(`node API ${major}.${minor}.${patch} has the 4.0.1 additions`)
 }
 ```
 

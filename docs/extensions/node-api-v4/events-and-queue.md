@@ -89,7 +89,7 @@ comfy.queue.onAfterRun((event) => console.info('queued', event.promptIds))
 comfy.queue.onRejected(() => console.info('the backend refused a prompt'))
 comfy.queue.onPendingChanged((pending) => console.info(pending, 'pending'))
 
-const outputs = comfy.graph.nodesOfType('SaveImage')
+const outputs = comfy.graph.queryNodes({ type: 'SaveImage' })
 if (outputs.length > 0) {
   const queued = await comfy.queue.run({ nodes: outputs })
   if (!queued) console.info('not queued')
