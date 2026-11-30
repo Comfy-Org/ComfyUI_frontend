@@ -201,7 +201,12 @@
               >
                 <LivePreview :image-url="region.media.url" />
               </div>
-              <NodeContent v-else :node-data :media="region.media" />
+              <NodeContent
+                v-else
+                :node-id
+                :media="region.media"
+                :full-resolution
+              />
               <GrowableRegionHandle
                 :name="region.name"
                 :label="
@@ -366,9 +371,14 @@ import {
   NODE_CONTENT_GAP
 } from './imagePreviewLayout'
 
-const { nodeData } = defineProps<{
+const { nodeData, autoFullResolution = false } = defineProps<{
   nodeData: NodeState
+  autoFullResolution?: boolean
 }>()
+
+const fullResolution = computed(
+  () => nodeData.flags.fullResolutionPreview || autoFullResolution
+)
 
 const { t } = useI18n()
 

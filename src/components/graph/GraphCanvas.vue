@@ -22,6 +22,7 @@
         :key="nodeData.id"
         :node-data
         :data-node-id="nodeData.id"
+        :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
     <LinkOverlayCanvas
@@ -135,7 +136,6 @@ import {
   nextTick,
   onMounted,
   onUnmounted,
-  provide,
   ref,
   shallowRef,
   useTemplateRef,
@@ -206,10 +206,7 @@ import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrange
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import {
-  findViewportPreviewNode,
-  viewportPreviewKey
-} from '@/renderer/extensions/vueNodes/preview/viewportPreview'
+import { findViewportPreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
@@ -429,14 +426,8 @@ const expandedNodesFrontToBack = computed(() => {
     .reverse()
     .sort((a, b) => b.zIndex - a.zIndex)
 })
-provide(
-  viewportPreviewKey,
-  computed(() =>
-    findViewportPreviewNode(
-      expandedNodesFrontToBack.value,
-      settledViewport.value
-    )
-  )
+const viewportPreviewNode = computed(() =>
+  findViewportPreviewNode(expandedNodesFrontToBack.value, settledViewport.value)
 )
 
 function onLinkOverlayReady(el: HTMLCanvasElement) {

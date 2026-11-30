@@ -147,7 +147,7 @@ function renderCanvasHost(graph: LGraph) {
               { key: nodeData.id, 'data-testid': `node-${nodeData.id}` },
               [
                 h(NodeContent, {
-                  nodeData,
+                  nodeId: nodeData.id,
                   media: { type: 'video', items: [videoItemFor(nodeData.id)] }
                 })
               ]

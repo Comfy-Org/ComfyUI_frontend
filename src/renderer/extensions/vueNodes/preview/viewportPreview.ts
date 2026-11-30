@@ -1,9 +1,5 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
-import type { ComputedRef, InjectionKey } from 'vue'
-
-export const viewportPreviewKey: InjectionKey<ComputedRef<NodeId | undefined>> =
-  Symbol('viewportPreview')
 
 const MAJORITY = 2 / 3
 
