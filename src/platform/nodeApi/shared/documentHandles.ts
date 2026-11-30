@@ -73,10 +73,6 @@ export interface DocumentHandles {
   createCache<THandle extends object, TLive>(
     options?: CacheOptions<TLive>
   ): HandleCache<THandle, TLive>
-  /** True if `value` is a handle made here. */
-  owns(value: unknown): boolean
-  /** How many documents began or ended, and restores finished, so far; it only grows. */
-  rebuilds(): number
 }
 
 /** `shownRoot` is the root graph of the document on screen; a handle made in another document is retired as it is made. */
@@ -84,10 +80,8 @@ export function createDocumentHandles(
   shownRoot: () => LGraph | undefined = () => undefined
 ): DocumentHandles {
   let documentNumber = 0
-  let rebuildCount = 0
   let ending: Ending | undefined
   let restoring: Restoring | undefined
-  const handlesMade = new WeakSet<object>()
   const caches = new Set<Retirable>()
 
   function isOffScreen(graph: LGraph): boolean {
@@ -123,7 +117,6 @@ export function createDocumentHandles(
   }
 
   function retireAllHandles() {
-    rebuildCount++
     documentNumber++
     for (const cache of caches) cache.clear()
   }
@@ -154,7 +147,6 @@ export function createDocumentHandles(
       for (const cache of caches) cache.setAsideAbsent(nodesByGraph)
     },
     afterHistoryRestore() {
-      rebuildCount++
       restoring = undefined
       for (const cache of caches) cache.retireGone()
     },
@@ -268,7 +260,6 @@ export function createDocumentHandles(
               : undefined
           }
           const handle = make(locate, resolveGraph)
-          handlesMade.add(handle)
           locators.set(handle, locate)
           if (ended) return handle
           const entry: Entry<THandle, TLive> = {
@@ -291,10 +282,7 @@ export function createDocumentHandles(
             ? locators.get(value)
             : undefined
       }
-    },
-    owns: (value) =>
-      typeof value === 'object' && value !== null && handlesMade.has(value),
-    rebuilds: () => rebuildCount
+    }
   }
 }
 

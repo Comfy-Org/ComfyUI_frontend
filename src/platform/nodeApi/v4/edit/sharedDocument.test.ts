@@ -50,16 +50,7 @@ const EDITS_WITHOUT_INTENT: readonly [
   ['inputs.remove', ({ target }) => target.inputs.remove('b'), false],
   ['outputs.remove', ({ source }) => source.outputs.remove('b'), false],
   ['inputs.reorder', ({ target }) => target.inputs.reorder(['b', 'a']), false],
-  [
-    'outputs.reorder',
-    ({ source }) => source.outputs.reorder(['b', 'a']),
-    false
-  ],
-  [
-    'moveLinksTo',
-    ({ source }) => source.outputs.at(0)?.moveLinksTo('b'),
-    undefined
-  ]
+  ['outputs.reorder', ({ source }) => source.outputs.reorder(['b', 'a']), false]
 ]
 
 describe('edits on a graph bound to a shared document', () => {
@@ -144,14 +135,14 @@ describe('edits on a graph bound to a shared document', () => {
 
     expect(target.inputs.reorder(['b', 'a'])).toBe(true)
 
-    expect(target.inputs.names()).toEqual(['b', 'a'])
+    expect(target.inputs.all()?.map((slot) => slot.name)).toEqual(['b', 'a'])
     expect(Array.from(root.links.values(), (link) => link.target_slot)).toEqual(
       [1]
     )
     expect(steps).toEqual(['before', 'after'])
   })
 
-  it("refuses reordering a subgraph node's inputs", () => {
+  it("refuses reordering a subgraph node's inputs, shared or not", () => {
     onTestFinished(enableSubgraphNodeCreation(root))
     const inner = new LGraphNode('Inner')
     inner.addInput('a', 'INT')
@@ -167,7 +158,7 @@ describe('edits on a graph bound to a shared document', () => {
     const handle = comfy.graph.node(String(node.id))
     boundRootGraphId = root.id
 
-    expect(handle?.inputs.reorder(['b', 'a'])).toBe(false)
+    expectRefusal(() => handle?.inputs.reorder(['b', 'a']), 'reorder')
     expect(node.subgraph.inputs.map(({ name }) => name)).toEqual(['a', 'b'])
     expect(steps).toEqual([])
   })

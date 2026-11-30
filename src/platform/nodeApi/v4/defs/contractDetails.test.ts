@@ -384,7 +384,10 @@ describe('contract details', () => {
       const type = hostType()
       onTestFinished(
         defs.extend(packId, type, (builder) =>
-          builder.addMenuItem({ label: 'Sub', items: [{ label: 'a', run }] })
+          builder.addMenuItem({
+            label: 'Sub',
+            items: () => [{ label: 'a', run }]
+          })
         )
       )
       const node = added(type)

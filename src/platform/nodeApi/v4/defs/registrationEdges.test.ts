@@ -188,17 +188,15 @@ describe('registering node types and extensions at the edges', () => {
 
     it('runs a definition’s hooks only for the nodes of its own registration', () => {
       const heard: string[] = []
-      const first = defs.define(packId, {
-        type: 'Redefined',
-        onRemoved: () => heard.push('first')
-      })
+      const first = defs.define(packId, { type: 'Redefined' }, (builder) =>
+        builder.onRemoved(() => heard.push('first'))
+      )
       const earlier = addedNode('Redefined')
       first()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Redefined',
-          onRemoved: () => heard.push('second')
-        })
+        defs.define(packId, { type: 'Redefined' }, (builder) =>
+          builder.onRemoved(() => heard.push('second'))
+        )
       )
       const later = addedNode('Redefined')
 
@@ -210,17 +208,15 @@ describe('registering node types and extensions at the edges', () => {
 
     it('runs no hook of a later definition for a node of an earlier one that joins again', () => {
       const heard: string[] = []
-      const first = defs.define(packId, {
-        type: 'Redefined',
-        onRemoved: () => heard.push('first')
-      })
+      const first = defs.define(packId, { type: 'Redefined' }, (builder) =>
+        builder.onRemoved(() => heard.push('first'))
+      )
       const earlier = addedNode('Redefined')
       first()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Redefined',
-          onRemoved: () => heard.push('second')
-        })
+        defs.define(packId, { type: 'Redefined' }, (builder) =>
+          builder.onRemoved(() => heard.push('second'))
+        )
       )
       graph.remove(earlier)
       graph.add(earlier)
@@ -320,23 +316,66 @@ describe('registering node types and extensions at the edges', () => {
       expect(order).toEqual(['outer', 'inner'])
     })
 
-    it('runs a definition’s own hooks before an extension made earlier', () => {
+    it('runs a definition’s own hooks before an all-type extension made earlier', () => {
       const order: string[] = []
       onTestFinished(
-        defs.extend(packId, 'Defined', (builder) =>
+        defs.extend(packId, /.*/, (builder) => {
+          builder.onCreated(() => order.push('extension created'))
+          builder.onRemoved(() => order.push('extension removed'))
+        })
+      )
+      onTestFinished(
+        defs.define(packId, { type: 'Defined' }, (builder) => {
+          builder.onCreated(() => order.push('own created'))
+          builder.onRemoved(() => order.push('own removed'))
+        })
+      )
+
+      graph.remove(addedNode('Defined'))
+
+      expect(order).toEqual([
+        'own created',
+        'extension created',
+        'own removed',
+        'extension removed'
+      ])
+    })
+
+    it('disposes a definition’s own hooks with its type, while an all-type extension made earlier stays and runs after the next definition’s own', () => {
+      const order: string[] = []
+      onTestFinished(
+        defs.extend(packId, /.*/, (builder) =>
           builder.onCreated(() => order.push('extension'))
         )
       )
+      defs.define(packId, { type: 'Defined' }, (builder) =>
+        builder.onCreated(() => order.push('first own'))
+      )()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Defined',
-          onCreated: () => order.push('own')
+        defs.define(packId, { type: 'Defined' }, (builder) =>
+          builder.onCreated(() => order.push('second own'))
+        )
+      )
+
+      addedNode('Defined')
+
+      expect(order).toEqual(['second own', 'extension'])
+    })
+
+    it('reports an apply that throws, and registers the type without its hooks, as extend does', () => {
+      const created = vi.fn()
+      onTestFinished(
+        defs.define(packId, { type: 'Defined' }, (builder) => {
+          builder.onCreated(created)
+          throw new Error('apply failed')
         })
       )
 
       addedNode('Defined')
 
-      expect(order).toEqual(['own', 'extension'])
+      expect(defs.has('Defined')).toBe(true)
+      expect(reportError).toHaveBeenCalledOnce()
+      expect(created).not.toHaveBeenCalled()
     })
   })
 
@@ -444,7 +483,11 @@ describe('registering node types and extensions at the edges', () => {
   describe('a definition and a host type of the same name', () => {
     it('runs the definition’s hooks only for the type it defined', () => {
       const onCreated = vi.fn()
-      onTestFinished(defs.define(packId, { type: 'Shared', onCreated }))
+      onTestFinished(
+        defs.define(packId, { type: 'Shared' }, (builder) =>
+          builder.onCreated(onCreated)
+        )
+      )
       registerHost('Shared')
 
       addedNode('Shared')

@@ -77,7 +77,6 @@ describe('slot edits', () => {
         color: '#1',
         colorWhenUnconnected: '#2',
         shape: 'list',
-        position: { x: 5, y: 6 },
         direction: 'down'
       })
 
@@ -90,7 +89,6 @@ describe('slot edits', () => {
         color_on: '#1',
         color_off: '#2',
         shape: RenderShape.GRID,
-        pos: [5, 6],
         dir: LinkDirection.DOWN
       })
       expect(steps).toEqual(['before', 'after'])
@@ -115,7 +113,6 @@ describe('slot edits', () => {
         color: null,
         colorWhenUnconnected: undefined,
         shape: 'default',
-        position: null,
         direction: undefined
       })
 
@@ -125,7 +122,7 @@ describe('slot edits', () => {
         color_on: undefined,
         color_off: undefined,
         shape: undefined,
-        pos: undefined,
+        pos: [1, 1],
         dir: undefined
       })
     })
@@ -175,16 +172,8 @@ describe('slot edits', () => {
         expect(target.serialize().inputs?.[0].pos).toBeUndefined()
       })
 
-      it('takes a position the same patch gives', () => {
-        laidOutSocket()
-
-        input('x').modify({ widget: null, position: { x: 4, y: 6 } })
-
-        expect(target.inputs[0].pos).toEqual([4, 6])
-      })
-
-      it('keeps the position of a plain input that had no widget', () => {
-        input('y').modify({ position: { x: 4, y: 6 } })
+      it('keeps the position the host gave a plain input that had no widget', () => {
+        target.inputs[1].pos = [4, 6]
 
         input('y').modify({ widget: null })
 
@@ -255,14 +244,24 @@ describe('slot edits', () => {
       },
       { name: 'an unknown shape', on: anInput, patch: { shape: 'star' } },
       {
+        name: 'the directional shape, deferred from 4.0',
+        on: anOutput,
+        patch: { shape: 'directional' }
+      },
+      {
         name: 'an unknown direction',
         on: anInput,
         patch: { direction: 'sideways' }
       },
       {
-        name: 'a NaN position',
+        name: 'a position, deferred from 4.0',
         on: anInput,
-        patch: { position: { x: Number.NaN, y: 0 } }
+        patch: { position: { x: 1, y: 2 } }
+      },
+      {
+        name: 'a position for an output',
+        on: anOutput,
+        patch: { position: null }
       },
       { name: 'a color that is not text', on: anOutput, patch: { color: 1 } },
       {
@@ -509,9 +508,9 @@ describe('slot edits', () => {
           .links()
           ?.map(({ id, sourceIndex }) => [id, sourceIndex])
       ).toEqual([[String(fromA?.id), 2]])
-      expect(input('x').source()).toEqual({
-        nodeId: String(source.id),
-        outputIndex: 2
+      expect(input('x').link()).toMatchObject({
+        sourceNodeId: String(source.id),
+        sourceIndex: 2
       })
     })
 
@@ -539,7 +538,11 @@ describe('slot edits', () => {
 
         expect(edit.reorderSlots(node(), side, names)).toBe(true)
 
-        expect(slots().names()).toEqual(names)
+        expect(
+          slots()
+            .all()
+            ?.map((slot) => slot.name)
+        ).toEqual(names)
         expect(JSON.stringify(graph.serialize().links)).toBe(saved)
         expect(steps).toEqual([])
         expect(graph._version).toBe(version)

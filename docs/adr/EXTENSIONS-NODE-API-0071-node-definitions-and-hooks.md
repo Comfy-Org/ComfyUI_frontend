@@ -38,10 +38,11 @@ to it:
 import { comfy } from '/comfy/api/v4.js'
 
 const packId = comfy.registerPack(import.meta)
-const unregister = comfy.defs.define(packId, {
-  type: 'ExampleLabel',
-  title: 'Label'
-})
+const unregister = comfy.defs.define(
+  packId,
+  { type: 'ExampleLabel', title: 'Label' },
+  (builder) => builder.onCreated((node) => node.setColor('#335'))
+)
 const stop = comfy.defs.extend(packId, 'ExampleLabel', (builder) => {
   builder.addMenuItem({
     label: 'Reset title',
@@ -51,7 +52,8 @@ const stop = comfy.defs.extend(packId, 'ExampleLabel', (builder) => {
 ```
 
 Both calls return disposers. `stop()` removes the menu item and prevents
-future applications; `unregister()` unregisters the type.
+future applications; `unregister()` unregisters the type and the hooks its
+`define` added.
 
 ### Registration and lookup
 
@@ -144,22 +146,27 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
 
 ### Pack-owned types and refresh
 
-10. `define(packId, definition)` registers a node type the pack owns through
-    `LiteGraph.registerNodeType`, as packs register frontend types today. The
-    class is the API's own subclass of `LGraphNode`: it adds the declared
+10. `define(packId, definition, apply?)` registers a node type the pack
+    owns through `LiteGraph.registerNodeType`, as packs register frontend
+    types today, and `apply` adds its own hooks (decision 24). The class is
+    the API's own subclass of `LGraphNode`: it adds the declared
     inputs and outputs and takes the title, category and description. The
     type joins the index and every extension that picks it applies.
-    - `execution: 'frontend'`, the default, makes its nodes virtual, so the
-      prompt leaves them out. With `'backend'`, its nodes carry the type as
-      their `comfyClass`, so the prompt sends that `class_type`, which the
-      server must know. Every stored pack that defines a type passes
-      `'frontend'` (17 sites in 9 packs).
+    - Its nodes are virtual, so the prompt leaves them out: a type the
+      backend runs is the backend's to declare. The `execution` field of the
+      4.0 proposal, `'frontend'` by default or `'backend'` to send the type as
+      its `class_type`, is withdrawn and refused as an unknown field. Every
+      converted pack that defines a type passed `'frontend'` (17 defines in 9
+      packs), so the converter drops the field.
     - An output's `shape` is given to `addOutput` as the host's `RenderShape`,
       through the name table `updateSlot` uses (`edit/slotVocabulary.ts`), so
       the host draws and saves it and a load keeps it; `'default'` leaves the
-      host's choice. `'directional'` draws an arrow in the canvas renderer;
-      Vue nodes draw a round dot for it (#24161). Inputs take no shape, as in
-      V2. rgthree declares its relay's output `'directional'`.
+      host's choice. Inputs take no shape, as in V2. The `'directional'`
+      arrow is deferred from 4.0: one converted pack declares it (rgthree,
+      for its relay's output), and Vue nodes draw it as a round dot
+      ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
+      so it waits for the slot visuals of both renderers; the converter
+      lists rgthree's site for a person.
     - `presentation` uses the three fields the host already owns in both
       renderers, set on the class, so a node a load, paste or undo rebuilds
       gets them again. `title: 'hidden'` is the class's `title_mode`
@@ -188,8 +195,7 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     of exactly a text `name` and a `type`
     that slot edits accept (ADR-EXTENSIONS-NODE-API-0073 decision 16: the
     host's slot-type registry fails to make a node otherwise); for an output
-    an optional `shape` of `'default'`, `'optional'`, `'list'` or
-    `'directional'`; an `execution` of `'backend'` or `'frontend'`; and a
+    an optional `shape` of `'default'`, `'optional'` or `'list'`; and a
     presentation of `title` (`'default'` or `'hidden'`), `resizable` and
     `collapsible` (booleans) only. A slot name may be empty, because a stored
     pack declares one. Whether the type name is taken is checked last, after
@@ -261,8 +267,8 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       that added it, not by the function, so a function two extensions share
       is still called for the one that stays. A hook sees a frozen copy and changes the
       outcome only where its contract says (`onBeforeConnect` refuses with
-      `false`, `onSerialize` returns fields, the property event's `setValue`
-      and `reject`, `onDragOver` and `onDrop` answer `true`); with several
+      `false`, `onSerialize` returns fields, the property event's `setValue`,
+      `onDragOver` and `onDrop` answer `true`); with several
       extensions any `false` refuses, returned fields merge in order, and the
       last `setValue` wins.
     - A dispatcher delivers only for a node whose type is the one it was made
@@ -342,14 +348,26 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     `{ ...namespaced, ...legacy }`; that is the host's merge order, left as
     it is.
 23. `onResized` gives the node's new size, frozen.
-24. A `define` definition may declare `onCreated`, `onConfigured`,
-    `onRemoved` and `onSerialize`. They are applied as an extension of that
-    registration only, run before any other extension's hooks on the type,
-    and are removed by its disposer; a type registered later under the same
-    name does not get them. They reach only nodes made from that
-    registration's class, or a class that extends it: a node of an earlier
-    definition of the name that joins a graph again after the type was
-    defined anew does not hear the new definition's hooks.
+24. `define`'s optional third argument, `apply`, is given the type's
+    builder, as `extend`'s is, and adds the type's own hooks. They are
+    applied as an extension of that registration only, before the type is
+    announced, so they run before any other extension's hooks on the type,
+    an all-type `extend` made earlier included, and they are removed by the
+    definition's disposer; a type registered later under the same name does
+    not get them. They reach only nodes made from that registration's class,
+    or a class that extends it: a node of an earlier definition of the name
+    that joins a graph again after the type was defined anew does not hear
+    the new definition's hooks. An `apply` that throws is reported and the
+    type registers without its hooks, as for `extend`.
+    - The 4.0 proposal took six hook fields on the definition itself
+      (`onCreated`, `onConfigured`, `onRemoved`, `onSerialize`,
+      `onConnectionsChanged`, `onPropertyChanged`). They duplicated the
+      builder's hooks under a second spelling and are withdrawn: `define`
+      refuses them as unknown fields. Every converted define (17 in 9 packs)
+      used them, always with `onCreated`; the converter moves them into
+      `apply`. A plain `extend` of the type would not do: it runs after the
+      25 all-type `extend` calls of 14 converted packs and outlives the
+      type.
 
 Both join paths deliver `onCreated` before `onConfigured`, although
 `LGraphNode.configure` can run before or after `LGraph.add`:
@@ -379,7 +397,16 @@ flowchart TD
     there.
 26. `onBeforeConnect` is asked before a link is made to an input
     (`onConnectInput`) or from an output (`onConnectOutput`) of the node,
-    with the side and index of the node's own slot and no peer details. If
+    with the side and index of the node's own slot and the other end:
+    `peerNodeId` and `peerIndex`, `undefined` for a subgraph's own input or
+    output as in decision 25, and `peerType`, the type of the slot at the
+    other end as the host passes it, read as a slot handle reads a type.
+    Of the 38 V1 packs whose connection hooks answer a literal `false`, 22
+    read the peer (cg-use-everywhere among them), so a veto without it could
+    not be ported; the tests port two stored V1 vetoes that read it:
+    cg-use-everywhere's Combo Clone, which links only to a `COMBO` input or
+    an Everywhere node, and pixaroma's Text Pixaroma, which takes a link
+    only from its subgraph's own input (`connectionHooks.test.ts`). If
     the type's own method refuses, the hooks are not asked; otherwise any
     hook returning `false` refuses. A hook that throws is reported and does
     not refuse. LiteGraph makes the link at the slot indices it read before
@@ -400,18 +427,19 @@ flowchart TD
     unsaveable value and the pack properties of decision 45 throw a
     `TypeError`, since `setValue` replaces a value and does not delete one. A
     deletion through `setProperty(name, undefined)` is heard with `value`
-    `undefined`, and a hook that rejects it or gives a value keeps the
-    property. `setValue` and `reject` work only while the hook that received
-    the event runs, and the last answer wins. `reject()` makes `setProperty`
-    put the earlier value back. A load never rewrites saved data:
-    `configure` ignores both `reject()` and `setValue` for a value it
+    `undefined`, and a hook that gives a value keeps the property. `setValue`
+    works only while the hook that received the event runs, and the last
+    answer wins. `reject()` is withdrawn: one converted pack called it
+    (comfy-join-prompt, 2 sites; 2 V1 packs did the same), and a pack checks
+    a value before it sets it. A refusal by the type's own method still stands. A load never
+    rewrites saved data: `configure` ignores `setValue` for a value it
     restores, which the API knows by a dispatcher on the class's `configure`
     that holds the saved node while it runs. A property a pack sets during
     the load (from `onConfigured`, say) is not a restored value, and an
     explicit `setProperty` from a hook is an edit like any other. A refusal
     by the type's own method stands and the hooks are not told. A bound
-    widget can still show the original edit after a hook replaces or rejects
-    it, because the host updates the widget after the hooks run.
+    widget can still show the original edit after a hook replaces it,
+    because the host updates the widget after the hooks run.
 28. `onHover` is delivered from the node's `onMouseEnter` and
     `onMouseLeave`, which both renderers call (Vue nodes from
     `useNodeMouseCallbacks`). `onDoubleClick` is delivered from `onDblClick`,
@@ -455,14 +483,20 @@ flowchart TD
     nodes through the host extension's `getNodeMenuItems` hook, which both
     renderers' menus collect. The item is checked whole and copied when it is
     added: a plain object of `label` (text or a function), `when`, `run`,
-    `items` and `order` only, with `run`, `items` or both. Submenus are one
-    level deep, as every stored pack uses them.
+    `items` and `order` only, with exactly one of `run` (a command) and
+    `items` (a submenu, given as a function of the node). Submenus are one
+    level deep, as every stored pack uses them. Two forms of the 4.0 proposal
+    are withdrawn and refused: a static `items` array (7 sites in 4
+    converted packs, rewritten as `items: () => [...]`), which duplicated the
+    function, and an item with both `run` and `items` that ran when its
+    submenu was empty (1 site, custom-scripts, rewritten as two entries
+    whose `when` tests are each other's opposite).
 31. Each time a node's menu opens, an item with `when` shows only if it
     returns `true`; a label and a submenu function are asked then, with the
     node's handle, inside the listener isolation. An item whose function
     throws or gives something unusable is left out for that open and
-    reported the first time only. An empty submenu needs `run` to stay
-    visible. Entries sort by `order` (default 0), ties in insertion order. A
+    reported the first time only. An empty submenu is not shown. Entries
+    sort by `order` (default 0), ties in insertion order. A
     `run`, in a submenu too, does nothing for a node removed since the menu
     opened, or once the extension that added the item is disposed: the entry
     the menu holds checks at the click that the item is still one of the
@@ -471,12 +505,15 @@ flowchart TD
     (`LGraphCanvas.link_type_colors`); a missing or empty entry gives
     `undefined`, not the default link color.
 33. `setTypeColor(type, color)` colors a type the palette leaves uncolored,
-    such as one the pack introduced. The newest live pack color for a type
-    shows, across documents. Each disposer removes only its own color; the
-    next newest then shows, or, when it was the last, the entry the table
-    held before the first, unless a palette has colored the type since. A
-    type the palette colors and an `Object.prototype` name are refused with a
-    `TypeError`.
+    such as one the pack introduced, across documents. A type has one owner:
+    a second call for a type a live call colors is refused with a
+    `TypeError`, as are a type the palette colors (a host type) and an
+    `Object.prototype` name. The disposer gives back the entry the table
+    held before, unless a palette has colored the type since. The 4.0
+    proposal let a later call stack its color over an earlier one, the
+    newest winning; that stack is withdrawn, since one converted pack calls
+    `setTypeColor` (comfyui-easy-use, 1 site) and two packs coloring one type
+    is a conflict to surface, not to order.
 34. Applying a palette writes an empty color for every type it has no color
     for. The theme service then calls `reapplyTypeColors()`, which puts back
     each pack color the palette cleared and leaves a color the palette set.
@@ -494,7 +531,6 @@ flowchart TD
 38. Members of the old contract that no stored pack calls are not built:
     `NodeDefBuilder.setTitle`, `setCategory` and `setExecution`;
     `NodeDef.source`; `PropertyChangeEvent.previous`;
-    `BeforeConnectEvent.peerNodeId`, `peerIndex` and `peerType`;
     `NodeDefinition.supply`, `onExecuted`, `onDragOver`, `onDrop` and
     `onPromptSerialize`. `NodeDefBuilder.onDrop` was counted with them, but
     rgthree calls it beside `onDragOver`, so it is built (decision 28).

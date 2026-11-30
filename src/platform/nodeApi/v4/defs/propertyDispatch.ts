@@ -13,10 +13,9 @@ import type { DispatchContext, MethodInstaller } from './dispatchContext'
 
 type Settlement =
   | { readonly kind: 'kept' }
-  | { readonly kind: 'rejected' }
   | { readonly kind: 'replaced'; readonly value: NodeProperty }
 
-/** Delivers a property change, and settles it as the packs asked: kept, rejected or replaced; a load's restored value is kept. */
+/** Delivers a property change, and settles it as the packs asked: kept or replaced; a load's restored value is kept. */
 export function propertyInstallers({
   deliver,
   copyOfSaved
@@ -76,9 +75,6 @@ export function propertyInstallers({
                 kind: 'replaced',
                 value: savableValue('setValue', replacement)
               })
-            },
-            reject() {
-              settle('reject', { kind: 'rejected' })
             }
           })
         )
@@ -87,7 +83,6 @@ export function propertyInstallers({
         )
         outcome.open = false
         const { settlement } = outcome
-        if (settlement.kind === 'rejected') return false
         if (settlement.kind === 'replaced' && !isRestored(this, name, value)) {
           this.properties[name] = settlement.value
         }

@@ -5357,7 +5357,6 @@ describe('ComfyApp', () => {
       onTestFinished(
         window.comfy_v4.defs.define(packId, {
           type: 'Pack/Constant',
-          execution: 'frontend',
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: () => ({ 0: { literal: 'answered' } })
         })

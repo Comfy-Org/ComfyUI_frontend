@@ -79,8 +79,8 @@ describe('a node’s widgets', () => {
       expect(seed).toBeDefined()
       expect(widgets.at(0)).toBe(seed)
       expect(widgets.all()?.[0]).toBe(seed)
-      expect(comfy.sameEntity(seed, widgets.get('seed'))).toBe(true)
-      expect(comfy.sameEntity(seed, widgets.get('steps'))).toBe(false)
+      expect(widgets.get('seed')).toBe(seed)
+      expect(widgets.get('steps')).not.toBe(seed)
     })
 
     it('counts back from the end for a negative index, and has nothing past either end', () => {

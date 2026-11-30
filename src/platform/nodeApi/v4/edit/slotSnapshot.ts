@@ -35,7 +35,6 @@ export function slotSnapshotOf(live: LiveSlot): SlotSnapshot {
     type: slotTypeOf(slot),
     label: slot.label,
     localizedName: slot.localized_name,
-    position: slot.pos && Object.freeze({ x: slot.pos[0], y: slot.pos[1] }),
     direction: slotDirectionName(slot.dir),
     shape: slotShapeName(slot.shape),
     isConnected: isSlotConnected(live)

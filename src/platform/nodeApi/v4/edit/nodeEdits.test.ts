@@ -655,16 +655,13 @@ describe('node handle edit methods', () => {
     expect(Reflect.get(node.properties, 'polluted')).toBeUndefined()
   })
 
-  it('reports whether the node saves its widget values', () => {
+  it('sets whether the node saves its widget values, and has no getter for it', () => {
     const { node, handle } = add()
 
-    expect(handle.isSerializingWidgets()).toBe(false)
+    expect(handle.setSerializeWidgets(true)).toBe(true)
 
-    handle.setSerializeWidgets(true)
-
-    expect(handle.isSerializingWidgets()).toBe(true)
-    graph.remove(node)
-    expect(handle.isSerializingWidgets()).toBeUndefined()
+    expect(node.serialize_widgets).toBe(true)
+    expect(handle).not.toHaveProperty('isSerializingWidgets')
   })
 
   describe('snapshot', () => {

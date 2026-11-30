@@ -31,18 +31,6 @@ import { checkedWidgetDef } from '@/platform/nodeApi/v4/widgets/widgetDef'
 import { checkedPresentation } from './nodePresentation'
 import type { CheckedPresentation } from './nodePresentation'
 
-type DefinitionHooks = Partial<
-  Pick<
-    NodeDefinition,
-    | 'onCreated'
-    | 'onConfigured'
-    | 'onRemoved'
-    | 'onSerialize'
-    | 'onConnectionsChanged'
-    | 'onPropertyChanged'
-  >
->
-
 interface CheckedSlot {
   readonly name: string
   readonly type: string
@@ -57,10 +45,8 @@ export interface CheckedDefinition {
   readonly description: string
   readonly inputs: readonly CheckedSlot[]
   readonly outputs: readonly CheckedSlot[]
-  readonly execution: 'backend' | 'frontend'
   readonly presentation: CheckedPresentation
   readonly widgets: readonly WidgetDef[]
-  readonly hooks: DefinitionHooks
   readonly resolve: Resolver | undefined
 }
 
@@ -71,19 +57,10 @@ const DEFINITION_FIELDS = {
   description: true,
   inputs: true,
   outputs: true,
-  execution: true,
   presentation: true,
   widgets: true,
-  onCreated: true,
-  onConfigured: true,
-  onRemoved: true,
-  onSerialize: true,
-  onConnectionsChanged: true,
-  onPropertyChanged: true,
   resolve: true
 } satisfies Record<keyof NodeDefinition, true>
-
-const EXECUTIONS = ['backend', 'frontend'] as const
 
 /** Refuses a definition an untyped caller got wrong, before anything is registered. */
 export function checkedDefinition(given: unknown): CheckedDefinition {
@@ -94,7 +71,6 @@ export function checkedDefinition(given: unknown): CheckedDefinition {
     DEFINITION_FIELDS
   )
   const type = checkedTypeName(definition.type)
-  const execution = checkedExecution(definition.execution)
   return {
     type,
     title: optionalText('title', definition.title) || type,
@@ -102,52 +78,27 @@ export function checkedDefinition(given: unknown): CheckedDefinition {
     description: optionalText('description', definition.description) ?? '',
     inputs: checkedSlots('inputs', definition.inputs),
     outputs: checkedSlots('outputs', definition.outputs),
-    execution,
     presentation: checkedPresentation(definition.presentation),
     widgets: checkedWidgets(definition.widgets),
-    hooks: {
-      onCreated: optionalHook('onCreated', definition.onCreated),
-      onConfigured: optionalHook('onConfigured', definition.onConfigured),
-      onRemoved: optionalHook('onRemoved', definition.onRemoved),
-      onSerialize: optionalHook('onSerialize', definition.onSerialize),
-      onConnectionsChanged: optionalHook(
-        'onConnectionsChanged',
-        definition.onConnectionsChanged
-      ),
-      onPropertyChanged: optionalHook(
-        'onPropertyChanged',
-        definition.onPropertyChanged
-      )
-    },
-    resolve: checkedResolver(
-      optionalHook('resolve', definition.resolve),
-      execution
-    )
+    resolve: optionalCallback('define', 'resolve', definition.resolve) as
+      | Resolver
+      | undefined
   }
 }
 
-/** Adds the hooks a definition declares, as an extension of its own type. */
-export function addDefinitionHooks(
+/** Adds the widgets a definition declares, as an extension of its own type, before the type's own hooks. */
+export function addDefinitionWidgets(
   builder: NodeDefBuilder,
-  { hooks, widgets }: CheckedDefinition
+  { widgets }: CheckedDefinition
 ): void {
   for (const widget of widgets) builder.addWidget(widget)
-  if (hooks.onCreated) builder.onCreated(hooks.onCreated)
-  if (hooks.onConfigured) builder.onConfigured(hooks.onConfigured)
-  if (hooks.onRemoved) builder.onRemoved(hooks.onRemoved)
-  if (hooks.onSerialize) builder.onSerialize(hooks.onSerialize)
-  if (hooks.onConnectionsChanged) {
-    builder.onConnectionsChanged(hooks.onConnectionsChanged)
-  }
-  if (hooks.onPropertyChanged)
-    builder.onPropertyChanged(hooks.onPropertyChanged)
 }
 
 export function registerDefinedType(
   definition: CheckedDefinition,
   { packId, verified }: IssuedPack
 ): typeof LGraphNode {
-  const { title, inputs, outputs, execution, presentation } = definition
+  const { title, inputs, outputs, presentation } = definition
   const stamp = verified ? packStamp(packId) : {}
   class DefinedNode extends LGraphNode {
     static override title = title
@@ -162,8 +113,7 @@ export function registerDefinedType(
       for (const { name, type, shape } of outputs) {
         this.addOutput(name, type, shape === undefined ? {} : { shape })
       }
-      if (execution === 'frontend') this.isVirtualNode = true
-      else this.comfyClass = definition.type
+      this.isVirtualNode = true
     }
 
     override configure(info: ISerialisedNode): void {
@@ -223,29 +173,6 @@ function checkedTypeName(type: unknown): string {
   return type
 }
 
-type DefinitionCallbacks = DefinitionHooks & { readonly resolve?: Resolver }
-
-function optionalHook<K extends keyof DefinitionCallbacks>(
-  name: K,
-  hook: unknown
-): DefinitionCallbacks[K] {
-  return optionalCallback('define', name, hook) as DefinitionCallbacks[K]
-}
-
-function checkedResolver(
-  resolver: Resolver | undefined,
-  execution: CheckedDefinition['execution']
-): Resolver | undefined {
-  if (resolver && execution !== 'frontend') {
-    throw invalidArgument(
-      'define',
-      "a resolve only with execution: 'frontend'",
-      execution
-    )
-  }
-  return resolver
-}
-
 function optionalText(field: string, value: unknown): string | undefined {
   if (value === undefined || typeof value === 'string') return value
   throw invalidArgument('define', `a ${field} that is text`, value)
@@ -300,17 +227,4 @@ function checkedWidgets(widgets: unknown): readonly WidgetDef[] {
   return Array.from(widgets, (widget: unknown) =>
     checkedWidgetDef(widget, 'define')
   )
-}
-
-function checkedExecution(execution: unknown): CheckedDefinition['execution'] {
-  if (execution === undefined) return 'frontend'
-  const known = EXECUTIONS.find((name) => name === execution)
-  if (known === undefined) {
-    throw invalidArgument(
-      'define',
-      `an execution of ${EXECUTIONS.join(' or ')}`,
-      execution
-    )
-  }
-  return known
 }

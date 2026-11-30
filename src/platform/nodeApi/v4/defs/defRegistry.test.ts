@@ -538,9 +538,7 @@ describe('node definitions', () => {
     })
 
     it('keeps a frontend node frontend when an extension of it is disposed', () => {
-      onTestFinished(
-        defs.define(packId, { type: 'Frontend', execution: 'frontend' })
-      )
+      onTestFinished(defs.define(packId, { type: 'Frontend' }))
       const stop = defs.extend(packId, 'Frontend', () => {})
 
       stop()
@@ -562,11 +560,7 @@ describe('node definitions', () => {
       },
       {
         name: 'a resolve that is not a function',
-        definition: { type: 'T', execution: 'frontend', resolve: {} }
-      },
-      {
-        name: 'a resolve on a backend type',
-        definition: { type: 'T', execution: 'backend', resolve: () => ({}) }
+        definition: { type: 'T', resolve: {} }
       },
       { name: 'a title that is not text', definition: { type: 'T', title: 5 } },
       {
@@ -620,6 +614,13 @@ describe('node definitions', () => {
         definition: { type: 'T', outputs: [{ name: 'o', type: '*', shape: 7 }] }
       },
       {
+        name: 'a directional output, deferred from 4.0',
+        definition: {
+          type: 'T',
+          outputs: [{ name: 'o', type: '*', shape: 'directional' }]
+        }
+      },
+      {
         name: 'an output shape that is null',
         definition: {
           type: 'T',
@@ -627,8 +628,12 @@ describe('node definitions', () => {
         }
       },
       {
-        name: 'an unknown execution',
-        definition: { type: 'T', execution: 'worker' }
+        name: 'an execution, which a defined type no longer takes',
+        definition: { type: 'T', execution: 'frontend' }
+      },
+      {
+        name: 'a backend execution',
+        definition: { type: 'T', execution: 'backend' }
       }
     ])('refuses $name and registers nothing', ({ definition }) => {
       const before = Object.keys(LiteGraph.registered_node_types)
@@ -648,7 +653,7 @@ describe('node definitions', () => {
           { type: 'T', outputs: [{ name: 'o', type: '*', shape: 'star' }] }
         ])
       ).toThrow(
-        /^define needs outputs\[0\].shape of default, optional, list, directional, not 'star'/
+        /^define needs outputs\[0\].shape of default, optional, list, not 'star'/
       )
     })
 
