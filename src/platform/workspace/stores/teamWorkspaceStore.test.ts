@@ -226,7 +226,6 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.personalWorkspace).toBeNull()
       expect(store.isInPersonalWorkspace).toBe(false)
       expect(store.sharedWorkspaces).toEqual([])
-      expect(store.ownedWorkspacesCount).toBe(0)
       expect(store.canCreateWorkspace).toBe(true)
       expect(store.members).toEqual([])
       expect(store.pendingInvites).toEqual([])
@@ -397,6 +396,22 @@ describe('useTeamWorkspaceStore', () => {
       await initialized
 
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(2)
+      expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
+    })
+
+    it('ignores a switch target it cannot clear', async () => {
+      mockLocalStorage.getItem.mockReturnValue(mockTeamWorkspace.id)
+      sessionStorage.setItem(
+        WORKSPACE_STORAGE_KEYS.SWITCH_TARGET_ID,
+        mockPersonalWorkspace.id
+      )
+      vi.spyOn(sessionStorage, 'removeItem').mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError')
+      })
+
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+
       expect(store.activeWorkspaceId).toBe(mockTeamWorkspace.id)
     })
 
@@ -903,10 +918,15 @@ describe('useTeamWorkspaceStore', () => {
       )
 
       const firstSwitch = store.switchWorkspace(mockTeamWorkspace.id)
-      await store.switchWorkspace(mockMemberWorkspace.id)
+      const refused = await store.switchWorkspace(mockMemberWorkspace.id)
+      const refusedActive = await store.switchWorkspace(
+        mockPersonalWorkspace.id
+      )
       finishSwitch()
-      await firstSwitch
 
+      expect(refused).toBe(false)
+      expect(refusedActive).toBe(false)
+      expect(await firstSwitch).toBe(true)
       expect(console.error).toHaveBeenCalledWith(
         'Workspace switch already in progress'
       )
@@ -969,6 +989,26 @@ describe('useTeamWorkspaceStore', () => {
 
       finishSwitch()
       await previousIdentitySwitch
+    })
+
+    it('reports a workspace switch cancelled by an identity change as failed', async () => {
+      mockDistributionTypes.isCloud = false
+      const store = useTeamWorkspaceStore()
+      await store.initialize()
+
+      let finishSwitch: () => void = () => {}
+      vi.mocked(useWorkspaceAuthStore().switchWorkspace).mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishSwitch = resolve
+          })
+      )
+
+      const cancelledSwitch = store.switchWorkspace(mockTeamWorkspace.id)
+      store.resetForIdentityChange()
+      finishSwitch()
+
+      expect(await cancelledSwitch).toBe(false)
     })
 
     it('propagates a failed local workspace switch to waiters', async () => {
@@ -1477,21 +1517,6 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.sharedWorkspaces[0].id).toBe(mockTeamWorkspace.id)
     })
 
-    it('ownedWorkspacesCount counts owned workspaces', async () => {
-      mockWorkspaceApi.list.mockResolvedValue({
-        workspaces: [
-          mockPersonalWorkspace,
-          mockTeamWorkspace,
-          mockMemberWorkspace
-        ]
-      })
-
-      const store = useTeamWorkspaceStore()
-      await store.initialize()
-
-      expect(store.ownedWorkspacesCount).toBe(2)
-    })
-
     it.for([
       { canCreate: false, expected: false },
       { canCreate: true, expected: true },
@@ -1521,33 +1546,45 @@ describe('useTeamWorkspaceStore', () => {
 
     it.for([
       {
-        reason: 'organization',
+        reason: 'organization_managed',
         response: {
-          workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
-          default_workspace_id: mockTeamWorkspace.id,
-          can_create_workspace: false
+          workspaces: [mockTeamWorkspace],
+          can_create_workspace: false,
+          max_owned_workspaces: 10,
+          denied_reasons: { can_create_workspace: 'organization_managed' }
+        }
+      },
+      {
+        reason: 'owned_workspace_limit',
+        response: {
+          workspaces: [mockPersonalWorkspace],
+          can_create_workspace: false,
+          max_owned_workspaces: 25,
+          denied_reasons: { can_create_workspace: 'owned_workspace_limit' }
         }
       },
       {
         reason: 'unknown',
         response: {
-          workspaces: [mockPersonalWorkspace, ...ownedTeams(9)],
-          can_create_workspace: false
+          workspaces: [mockPersonalWorkspace, mockTeamWorkspace],
+          default_workspace_id: mockTeamWorkspace.id,
+          can_create_workspace: false,
+          max_owned_workspaces: 10
         }
       },
       {
         reason: 'unknown',
         response: {
           workspaces: [mockPersonalWorkspace],
-          can_create_workspace: false
+          can_create_workspace: false,
+          max_owned_workspaces: 10,
+          denied_reasons: {
+            can_create_workspace: 'a_reason_this_build_predates'
+          }
         }
-      },
-      {
-        reason: 'limit',
-        response: { workspaces: [mockPersonalWorkspace, ...ownedTeams(9)] }
       }
-    ])(
-      'names the $reason refusal from the workspace list',
+    ] as const)(
+      'names the served $reason refusal for denied reason $response.denied_reasons.can_create_workspace',
       async ({ reason, response }) => {
         mockWorkspaceApi.list.mockResolvedValue(response)
 
@@ -1556,29 +1593,40 @@ describe('useTeamWorkspaceStore', () => {
 
         expect(store.canCreateWorkspace).toBe(false)
         expect(store.createWorkspaceRefusal).toBe(reason)
+        expect(store.maxOwnedWorkspaces).toBe(response.max_owned_workspaces)
       }
     )
 
-    it('canCreateWorkspace respects limit', async () => {
-      const manyWorkspaces = Array.from({ length: 10 }, (_, i) => ({
-        id: `ws-owned-${i}`,
-        name: `Owned ${i}`,
-        type: 'team' as const,
-        role: 'owner' as const,
-        created_at: `2026-${String(i + 1).padStart(2, '0')}-01T00:00:00Z`,
-        joined_at: `2026-${String(i + 1).padStart(2, '0')}-01T00:00:00Z`
-      }))
+    it.for([
+      {
+        name: 'a denial reason beside can_create_workspace true',
+        response: {
+          workspaces: [mockPersonalWorkspace],
+          can_create_workspace: true,
+          max_owned_workspaces: 10,
+          denied_reasons: { can_create_workspace: 'owned_workspace_limit' }
+        }
+      },
+      {
+        name: 'an owned count past the served limit',
+        response: {
+          workspaces: [mockPersonalWorkspace, ...ownedTeams(11)],
+          can_create_workspace: true,
+          max_owned_workspaces: 10
+        }
+      }
+    ] as const)(
+      'offers creation when the server allows it despite $name',
+      async ({ response }) => {
+        mockWorkspaceApi.list.mockResolvedValue(response)
 
-      mockWorkspaceApi.list.mockResolvedValue({
-        workspaces: [mockPersonalWorkspace, ...manyWorkspaces]
-      })
+        const store = useTeamWorkspaceStore()
+        await store.initialize()
 
-      const store = useTeamWorkspaceStore()
-      await store.initialize()
-
-      expect(store.ownedWorkspacesCount).toBe(11)
-      expect(store.canCreateWorkspace).toBe(false)
-    })
+        expect(store.canCreateWorkspace).toBe(true)
+        expect(store.createWorkspaceRefusal).toBeNull()
+      }
+    )
   })
 
   describe('overlapping member and invite reads', () => {

@@ -31,7 +31,15 @@ type RefusalCopy =
   | 'sales_managed'
   | 'unfinished'
   | 'change_unnamed'
+  | 'purchase_ended'
   | 'unknown'
+
+const ENDED_PURCHASE_CODES: ReadonlySet<string> = new Set([
+  'PURCHASE_SUPERSEDED',
+  'PURCHASE_EXPIRED',
+  'PURCHASE_NOT_FOUND',
+  'PURCHASE_NOT_PAYABLE_HERE'
+])
 
 const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
   not_workspace_owner: 'owner',
@@ -56,8 +64,10 @@ const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
   membership_managed_by_directory: 'unknown',
   personal_workspace_creator: 'unknown',
   workspace_creator: 'unknown',
+  workspace_owner: 'unknown',
   only_owner: 'unknown',
   billing_state_unknown: 'unknown',
+  topup_purchases_paused: 'unknown',
   free_tier_exhausted: 'unknown',
   invite_capacity_reached: 'unknown',
   manual_block: 'unknown',
@@ -66,6 +76,7 @@ const REFUSAL_COPY: Readonly<Record<CapabilityDenialReason, RefusalCopy>> = {
   no_upgrade_available: 'unknown',
   partner_governance_not_entitled: 'unknown',
   plan_ending: 'unknown',
+  plan_not_enterprise: 'unknown',
   project_cap_exceeded: 'unknown',
   rollout_disabled: 'unknown',
   sales_managed: 'sales_managed',
@@ -133,6 +144,7 @@ export type EndingScreen =
   | { readonly kind: 'plan_unavailable'; readonly code: string }
   /** A top-up link with no amount to quote: there is no plan to offer instead. */
   | { readonly kind: 'link_invalid'; readonly code: string }
+  | { readonly kind: 'amount_above_limit'; readonly code: string }
   | {
       readonly kind: 'load_failed'
       readonly cause: LoadFailure
@@ -173,11 +185,16 @@ function refusedEnding(
   page: Extract<CheckoutPage, { kind: 'refused' }>
 ): EndingScreen {
   if ('server' in page) {
+    if (
+      page.server.code === 'INVALID_AMOUNT' &&
+      page.server.details?.reason === 'above_max'
+    )
+      return { kind: 'amount_above_limit', code: page.server.code }
     const { code, message } = page.server
     return {
       kind: 'refused',
       code,
-      copy: 'unknown',
+      copy: ENDED_PURCHASE_CODES.has(code) ? 'purchase_ended' : 'unknown',
       ...(message === undefined ? {} : { serverMessage: message })
     }
   }
