@@ -26,6 +26,7 @@ import type {
   PackId,
   PropertyChangeEvent
 } from '@/platform/nodeApi/v4/types'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
@@ -168,7 +169,7 @@ describe('connection, property and pointer hooks', () => {
   })
 
   describe('onBeforeConnect', () => {
-    it('refuses a link when a hook returns false, and says which slot', () => {
+    it('refuses a link when a hook returns false, and says which slot and what is at the other end', () => {
       const events: BeforeConnectEvent[] = []
       extend((builder) =>
         builder.onBeforeConnect((_, event) => {
@@ -177,11 +178,21 @@ describe('connection, property and pointer hooks', () => {
         })
       )
       const target = probe({ inputs: ['a', 'b'] })
+      const from = source()
 
-      const link = source().connect(0, target, 1)
+      const link = from.connect(0, target, 1)
 
       expect(link).toBeNull()
-      expect(events).toEqual([{ side: 'input', index: 1 }])
+      expect(events).toEqual([
+        {
+          side: 'input',
+          index: 1,
+          peerNodeId: String(from.id),
+          peerIndex: 0,
+          peerType: '*'
+        }
+      ])
+      expect(Object.isFrozen(events[0])).toBe(true)
     })
 
     it('asks about the output side too', () => {
@@ -199,7 +210,135 @@ describe('connection, property and pointer hooks', () => {
       const link = from.connect(0, target, 0)
 
       expect(link).not.toBeNull()
-      expect(events).toEqual([{ side: 'output', index: 0 }])
+      expect(events).toEqual([
+        {
+          side: 'output',
+          index: 0,
+          peerNodeId: String(target.id),
+          peerIndex: 0,
+          peerType: '*'
+        }
+      ])
+    })
+
+    it("names no peer node for a subgraph's own input, which is no node", () => {
+      const events: BeforeConnectEvent[] = []
+      extend((builder) =>
+        builder.onBeforeConnect((_, event) => {
+          events.push(event)
+        })
+      )
+      const subgraph = createTestSubgraph({
+        rootGraph: graph,
+        inputs: [{ name: 'text', type: 'STRING' }]
+      })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const node = LiteGraph.createNode(TYPE)
+      assert(node)
+      node.addInput('text', 'STRING')
+      subgraph.add(node)
+
+      subgraph.inputs[0].connect(node.inputs[0], node)
+
+      expect(events).toEqual([
+        {
+          side: 'input',
+          index: 0,
+          peerNodeId: undefined,
+          peerIndex: undefined,
+          peerType: 'STRING'
+        }
+      ])
+    })
+
+    describe('ports of V1 vetoes that read the peer', () => {
+      function scopeOf(graphId: string) {
+        return [comfy.graph.root(), ...comfy.graph.subgraphs()].find(
+          (scope) => scope?.id === graphId
+        )
+      }
+
+      function backendNode(comfyClass: string, inputType: string) {
+        const node = new LGraphNode(comfyClass)
+        node.comfyClass = comfyClass
+        node.addInput('value', inputType)
+        graph.add(node)
+        return node
+      }
+
+      it("cg-use-everywhere's Combo Clone links only to a COMBO input or an Everywhere node", () => {
+        const isEverywhereNode = (comfyClass: string | undefined) =>
+          !!comfyClass &&
+          (comfyClass.startsWith('Anything Everywhere') ||
+            comfyClass === 'Seed Everywhere' ||
+            comfyClass === 'Prompts Everywhere')
+        registerHostType(host.nodeTypeHooks, hostNodeDef('Combo Clone'))
+        onTestFinished(
+          defs.extend(packId, 'Combo Clone', (builder) =>
+            builder.onBeforeConnect((node, event) => {
+              if (event.side !== 'output') return
+              const peer =
+                event.peerNodeId === undefined
+                  ? undefined
+                  : scopeOf(node.graphId)?.node(event.peerNodeId)
+              if (
+                !(
+                  event.peerType === 'COMBO' ||
+                  isEverywhereNode(peer?.comfyClass)
+                )
+              )
+                return false
+            })
+          )
+        )
+        const clone = LiteGraph.createNode('Combo Clone')
+        assert(clone)
+        clone.addOutput('combo', '*')
+        graph.add(clone)
+
+        const toCombo = clone.connect(0, backendNode('Sampler', 'COMBO'), 0)
+        const toInt = clone.connect(0, backendNode('Sampler', 'INT'), 0)
+        const toEverywhere = clone.connect(
+          0,
+          backendNode('Anything Everywhere3', '*'),
+          0
+        )
+
+        expect(toCombo).not.toBeNull()
+        expect(toInt).toBeNull()
+        expect(toEverywhere).not.toBeNull()
+      })
+
+      it("pixaroma's Text Pixaroma takes a link only from its subgraph's own input", () => {
+        const warned = vi.fn()
+        extend((builder) =>
+          builder.onBeforeConnect((_, event) => {
+            if (event.side !== 'input' || event.peerNodeId === undefined) return
+            warned()
+            return false
+          })
+        )
+        const subgraph = createTestSubgraph({
+          rootGraph: graph,
+          inputs: [{ name: 'text', type: 'STRING' }]
+        })
+        graph.subgraphs.set(subgraph.id, subgraph)
+        const text = LiteGraph.createNode(TYPE)
+        assert(text)
+        text.addInput('text', 'STRING')
+        text.addInput('suffix', 'STRING')
+        subgraph.add(text)
+        const typed = new LGraphNode('Typed')
+        typed.addOutput('text', 'STRING')
+        subgraph.add(typed)
+
+        const fromSubgraph = subgraph.inputs[0].connect(text.inputs[0], text)
+        const fromNode = typed.connect(0, text, 1)
+
+        expect(fromSubgraph).toBeDefined()
+        expect(fromNode).toBeNull()
+        expect(warned).toHaveBeenCalledOnce()
+      })
     })
 
     describe('when a hook moves an end of the link it was asked about', () => {
@@ -382,14 +521,14 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.max).toBe(10)
     })
 
-    it('keeps the earlier value when a hook rejects the change', () => {
-      changes((event) => event.reject())
+    it('gives a hook no way to reject the change: it notifies, and setValue replaces', () => {
+      const events = changes()
       const node = probe()
-      node.properties.max = 5
 
       node.setProperty('max', 50)
 
-      expect(node.properties.max).toBe(5)
+      expect(events[0]).not.toHaveProperty('reject')
+      expect(node.properties.max).toBe(50)
     })
 
     it('hears a property deleted through the API, with no value', () => {
@@ -406,18 +545,6 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.hasOwn(node.properties, 'max')).toBe(false)
     })
 
-    it('keeps the earlier value of a property a hook will not let the API delete', () => {
-      changes((event) => event.reject())
-      const node = probe()
-      node.properties.max = 5
-      const handle = comfy.graph.node(String(node.id))
-      assert(handle)
-
-      expect(handle.setProperty('max', undefined)).toBe(false)
-
-      expect(node.properties.max).toBe(5)
-    })
-
     it('keeps the value a hook gives instead of a deletion', () => {
       changes((event) => event.setValue(1))
       const node = probe()
@@ -428,15 +555,6 @@ describe('connection, property and pointer hooks', () => {
       expect(handle.setProperty('max', undefined)).toBe(false)
 
       expect(node.properties.max).toBe(1)
-    })
-
-    it('keeps a value restored from a saved workflow that a hook rejects', () => {
-      changes((event) => event.reject())
-      const node = probe()
-
-      node.configure({ ...node.serialize(), properties: { max: 50 } })
-
-      expect(node.properties.max).toBe(50)
     })
 
     it('keeps a value a workflow load restores when a hook gives another, so the next save writes the saved one', () => {
@@ -480,7 +598,7 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it('lets the last pack that answers win', () => {
-      changes((event) => event.reject())
+      changes((event) => event.setValue(3))
       changes((event) => event.setValue(7))
       const node = probe()
 
@@ -535,7 +653,6 @@ describe('connection, property and pointer hooks', () => {
       const event = kept
 
       expect(() => event.setValue(1)).toThrow(/^setValue can only be called/)
-      expect(() => event.reject()).toThrow(/^reject can only be called/)
       expect(node.properties.max).toBe(50)
     })
 
@@ -903,16 +1020,18 @@ describe('connection, property and pointer hooks', () => {
   })
 
   describe('a defined type', () => {
-    it('runs the connection and property hooks its definition declares', () => {
+    it('runs the connection and property hooks its definition adds', () => {
       const onConnectionsChanged = vi.fn()
       const onPropertyChanged = vi.fn()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Defined',
-          inputs: [{ name: 'in', type: '*' }],
-          onConnectionsChanged,
-          onPropertyChanged
-        })
+        defs.define(
+          packId,
+          { type: 'Defined', inputs: [{ name: 'in', type: '*' }] },
+          (builder) => {
+            builder.onConnectionsChanged(onConnectionsChanged)
+            builder.onPropertyChanged(onPropertyChanged)
+          }
+        )
       )
       const node = LiteGraph.createNode('Defined')
       assert(node)

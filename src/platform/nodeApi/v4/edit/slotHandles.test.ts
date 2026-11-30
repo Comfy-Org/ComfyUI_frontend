@@ -44,12 +44,16 @@ describe('slot handles', () => {
       assert(pixels)
 
       expect(inputs.length).toBe(2)
-      expect(inputs.names()).toEqual(['pixels', 'mask'])
+      expect(inputs.all()?.map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect(inputs.all()?.map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect([...inputs].map((slot) => slot.name)).toEqual(['pixels', 'mask'])
       expect(inputs.byName('mask')?.index).toBe(1)
       expect(inputs.byId(pixels.id)).toBe(pixels)
-      expect(sourceHandle.outputs.names()).toEqual(['image', 'mask'])
+      expect(sourceHandle.outputs.all()?.map((slot) => slot.name)).toEqual([
+        'image',
+        'mask'
+      ])
+      expect(inputs).not.toHaveProperty('names')
     })
 
     it('give one handle per slot however it is reached', () => {
@@ -57,7 +61,7 @@ describe('slot handles', () => {
 
       expect(inputs.at(1)).toBe(inputs.byName('mask'))
       expect(inputs.all()?.[1]).toBe(inputs.at(1))
-      expect(comfy.sameEntity(inputs.at(0), inputs.byName('pixels'))).toBe(true)
+      expect(inputs.at(0)).toBe(inputs.byName('pixels'))
     })
 
     it('find nothing past the end, for a name no slot has, or an unknown id', () => {
@@ -110,7 +114,6 @@ describe('slot handles', () => {
 
       expect(inputs.length).toBeUndefined()
       expect(inputs.all()).toBeUndefined()
-      expect(inputs.names()).toBeUndefined()
       expect(inputs.at(0)).toBeUndefined()
       expect(inputs.byName('mask')).toBeUndefined()
       expect([...inputs]).toEqual([])
@@ -121,7 +124,6 @@ describe('slot handles', () => {
 
       expect(Object.isFrozen(inputs)).toBe(true)
       expect(Object.isFrozen(inputs.all())).toBe(true)
-      expect(Object.isFrozen(inputs.names())).toBe(true)
     })
   })
 
@@ -142,7 +144,7 @@ describe('slot handles', () => {
         isDeleted: false
       })
       expect(input.link()).toBeUndefined()
-      expect(input.source()).toBeUndefined()
+      expect(input).not.toHaveProperty('source')
     })
 
     it('read a link into an input and the links out of an output', () => {
@@ -154,10 +156,6 @@ describe('slot handles', () => {
 
       expect(input.isConnected).toBe(true)
       expect(input.connectedType).toBe('IMAGE')
-      expect(input.source()).toEqual({
-        nodeId: String(source.id),
-        outputIndex: 0
-      })
       expect(input.link()).toEqual({
         id: String(link.id),
         sourceNodeId: String(source.id),
@@ -178,12 +176,10 @@ describe('slot handles', () => {
         isDeleted: false
       })
       expect(output.links()).toEqual([input.link()])
-      expect(output.targets()).toEqual([
-        { nodeId: String(target.id), inputIndex: 0 }
-      ])
+      expect(output).not.toHaveProperty('targets')
       expect(Object.isFrozen(output.links())).toBe(true)
-      expect(Object.isFrozen(output.targets()?.[0])).toBe(true)
-      expect(Object.isFrozen(input.source())).toBe(true)
+      expect(Object.isFrozen(output.links()?.[0])).toBe(true)
+      expect(Object.isFrozen(input.link())).toBe(true)
     })
 
     it('read the type of the link into an input', () => {
@@ -222,20 +218,22 @@ describe('slot handles', () => {
         type: 'MASK',
         label: 'Alpha',
         localizedName: 'Maske',
-        position: { x: 3, y: 4 },
         direction: 'left',
         shape: 'optional',
         isConnected: false
       })
       expect(Object.isFrozen(snapshot)).toBe(true)
-      expect(Object.isFrozen(snapshot?.position)).toBe(true)
+      expect(snapshot).not.toHaveProperty('position')
     })
 
-    it('snapshot a shape slots do not name as the default', () => {
-      source.outputs[0].shape = RenderShape.BOX
+    it.for([RenderShape.BOX, RenderShape.ARROW])(
+      'snapshot a shape slots do not name (%s) as the default',
+      (shape) => {
+        source.outputs[0].shape = shape
 
-      expect(sourceHandle.outputs.at(0)?.snapshot()?.shape).toBe('default')
-    })
+        expect(sourceHandle.outputs.at(0)?.snapshot()?.shape).toBe('default')
+      }
+    )
 
     it('read the subgraph input a link inside a subgraph comes from', () => {
       const subgraph = createTestSubgraph({
@@ -289,7 +287,6 @@ describe('slot handles', () => {
 
     it('snapshot the host’s defaults as defaults', () => {
       expect(sourceHandle.outputs.at(0)?.snapshot()).toMatchObject({
-        position: undefined,
         direction: undefined,
         shape: 'default',
         isConnected: false
@@ -362,7 +359,6 @@ describe('slot handles', () => {
       const image = imageOutputOfRemovedNode()
 
       expect(image.links()).toBeUndefined()
-      expect(image.targets()).toBeUndefined()
     })
 
     it('does not outlive an undo, which rebuilds the slots', () => {

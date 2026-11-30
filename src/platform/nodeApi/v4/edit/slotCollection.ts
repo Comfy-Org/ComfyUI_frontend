@@ -71,12 +71,6 @@ export function slotCollection<
       })
     },
     all,
-    names() {
-      const found = live()
-      return (
-        found && Object.freeze(side.slotsOf(found.node).map(({ name }) => name))
-      )
-    },
     byName(name: string) {
       if (typeof name !== 'string') {
         throw invalidArgument('byName', 'a slot name', name)

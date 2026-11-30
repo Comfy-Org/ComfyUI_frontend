@@ -128,7 +128,7 @@ describe('node menus and colors', () => {
 
     it('opens a submenu whose entries run with the node', () => {
       const run = vi.fn()
-      withItems({ label: 'Pick', items: [{ label: 'First', run }] })
+      withItems({ label: 'Pick', items: () => [{ label: 'First', run }] })
       const node = added()
 
       const [entry] = menuOf(node)
@@ -148,17 +148,13 @@ describe('node menus and colors', () => {
       const run = vi.fn()
       withItems(
         { label: 'Empty', items: () => [] },
-        { label: 'Empty with run', items: () => [], run },
         { label: 'Filled', items: (node) => [{ label: node.type ?? '', run }] }
       )
 
       const entries = menuOf(added())
 
-      expect(entries.map((entry) => entry.content)).toEqual([
-        'Empty with run',
-        'Filled'
-      ])
-      expect(entries[1].submenu?.options).toEqual([
+      expect(entries.map((entry) => entry.content)).toEqual(['Filled'])
+      expect(entries[0].submenu?.options).toEqual([
         expect.objectContaining({ content: TYPE })
       ])
     })
@@ -271,7 +267,7 @@ describe('node menus and colors', () => {
         name: 'a submenu entry',
         item: (run: () => void) => ({
           label: 'Pick',
-          items: [{ label: 'First', run }]
+          items: () => [{ label: 'First', run }]
         }),
         entryOf: (menu: IContextMenuValue[]) =>
           (menu[0]?.submenu?.options ?? []).find(
@@ -293,13 +289,15 @@ describe('node menus and colors', () => {
       }
     )
 
-    it('keeps the submenu it was given, whatever the pack changes later', () => {
+    it('asks for the submenu each time the menu opens', () => {
       const items = [{ label: 'First', run: () => {} }]
-      withItems({ label: 'Pick', items })
+      withItems({ label: 'Pick', items: () => items })
+      const node = added()
 
+      expect(menuOf(node)[0].submenu?.options).toHaveLength(1)
       items.push({ label: 'Second', run: () => {} })
 
-      expect(menuOf(added())[0].submenu?.options).toHaveLength(1)
+      expect(menuOf(node)[0].submenu?.options).toHaveLength(2)
     })
 
     it('removes its entries when the extension is unsubscribed', () => {
@@ -322,6 +320,14 @@ describe('node menus and colors', () => {
       { name: 'a run that is not a function', item: { label: 'x', run: 'go' } },
       { name: 'neither run nor items', item: { label: 'x' } },
       {
+        name: 'both run and items, the combined form',
+        item: { label: 'x', run() {}, items: () => [] }
+      },
+      {
+        name: 'a static items list',
+        item: { label: 'x', items: [{ label: 'y', run() {} }] }
+      },
+      {
         name: 'an order that is not finite',
         item: { label: 'x', order: Number.NaN, run() {} }
       },
@@ -329,19 +335,7 @@ describe('node menus and colors', () => {
         name: 'an order that is text',
         item: { label: 'x', order: '1', run() {} }
       },
-      { name: 'items that are not a list', item: { label: 'x', items: {} } },
-      {
-        name: 'a submenu entry without run',
-        item: { label: 'x', items: [{ label: 'y' }] }
-      },
-      {
-        name: 'a submenu entry with more fields',
-        item: { label: 'x', items: [{ label: 'y', run() {}, order: 1 }] }
-      },
-      {
-        name: 'a submenu entry that is not an object',
-        item: { label: 'x', items: ['y'] }
-      }
+      { name: 'items that are an object', item: { label: 'x', items: {} } }
     ])('refuses $name and adds nothing', ({ item }) => {
       let refusal: unknown
       extend((builder) => {
@@ -426,28 +420,23 @@ describe('node menus and colors', () => {
       expect(defs.typeColor('IMAGE')).toBe('#64B5F6')
     })
 
-    it('lets a type a pack colored be colored again, the newest winning', () => {
+    it('gives a type one owner: a second color is refused until the first is unsubscribed', () => {
       const stopFirst = defs.setTypeColor('PACK_TYPE', '#a00')
-      const stopSecond = defs.setTypeColor('PACK_TYPE', '#0a0')
 
-      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
-
-      stopSecond()
-
+      expectRefusal(
+        () => defs.setTypeColor('PACK_TYPE', '#0a0'),
+        'setTypeColor'
+      )
       expect(defs.typeColor('PACK_TYPE')).toBe('#a00')
 
       stopFirst()
-
-      expect(defs.typeColor('PACK_TYPE')).toBeUndefined()
-    })
-
-    it('keeps the newest color when an older one is unsubscribed', () => {
-      const stopFirst = defs.setTypeColor('PACK_TYPE', '#a00')
-      defs.setTypeColor('PACK_TYPE', '#0a0')
-
-      stopFirst()
+      const stopSecond = defs.setTypeColor('PACK_TYPE', '#0a0')
 
       expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
+      stopFirst()
+      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
+      stopSecond()
+      expect(defs.typeColor('PACK_TYPE')).toBeUndefined()
     })
 
     it('puts a pack color back after a palette clears it, and leaves a palette color', () => {

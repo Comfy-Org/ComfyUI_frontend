@@ -180,10 +180,10 @@ describe('edit edges', () => {
     expect(handle.inputs.byName('third')).not.toBe(third)
   })
 
-  it('freezes the targets it lists', () => {
+  it('freezes the links it lists', () => {
     node.connect(0, connectedTarget(), 0)
 
-    expect(Object.isFrozen(handle.outputs.at(0)?.targets())).toBe(true)
+    expect(Object.isFrozen(handle.outputs.at(0)?.links()?.[0])).toBe(true)
   })
 
   it('gives a link’s type as text whatever the host stores', () => {
@@ -207,7 +207,7 @@ describe('edit edges', () => {
         ?.map((link) => link.sourceIndex)
     ).toEqual([0])
     expect(
-      comfy.graph.node(String(target.id))?.inputs.at(0)?.source()?.outputIndex
+      comfy.graph.node(String(target.id))?.inputs.at(0)?.link()?.sourceIndex
     ).toBe(0)
   })
 
@@ -234,24 +234,12 @@ describe('edit edges', () => {
     expectRefusal(() => edit.disconnect(output, innerHandle), 'disconnect')
   })
 
-  it('goes on counting through a reload the API is not told of, so a later reading never repeats an earlier one', () => {
-    const saved = graph.serialize()
-    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) {
-      handle.setTitle(title)
-    }
-    const edited = comfy.graph.version
-    assert(edited !== undefined)
-
-    graph.configure(saved)
-
-    expect(comfy.graph.version).toBeGreaterThan(edited)
-  })
-
-  it('leaves version alone for a disconnect with nothing to disconnect', () => {
-    const before = comfy.graph.version
+  it('changes nothing for a disconnect with nothing to disconnect', () => {
+    const before = graph._version
 
     expect(handle.inputs.at(0)?.disconnect()).toBe(false)
 
-    expect(comfy.graph.version).toBe(before)
+    expect(graph._version).toBe(before)
+    expect(comfy.graph).not.toHaveProperty('version')
   })
 })

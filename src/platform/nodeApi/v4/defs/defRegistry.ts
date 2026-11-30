@@ -8,12 +8,14 @@ import type {
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
+import { optionalCallback } from '@/platform/nodeApi/v4/checkedFields'
 import { createListeners } from '@/platform/nodeApi/shared/listeners'
 import { savedCopier, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
 import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import type {
   DefRegistry,
+  NodeDefBuilder,
   Resolver,
   Unsubscribe
 } from '@/platform/nodeApi/v4/types'
@@ -21,7 +23,7 @@ import type { NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
 import type { Packs } from '@/platform/nodeApi/v4/packs'
 import type { WidgetTypes } from '@/platform/nodeApi/v4/widgets/widgetTypes'
 import {
-  addDefinitionHooks,
+  addDefinitionWidgets,
   checkedDefinition,
   nodeDefFromDefinition,
   registerDefinedType
@@ -113,7 +115,11 @@ export function createDefRegistry(
     )
   }
 
-  function define(packId: unknown, definition: unknown): Unsubscribe {
+  function define(
+    packId: unknown,
+    definition: unknown,
+    apply?: unknown
+  ): Unsubscribe {
     const owner = packs.checked('define', packId)
     const checked = checkedReadable(
       'define',
@@ -121,6 +127,9 @@ export function createDefRegistry(
       definition,
       checkedDefinition
     )
+    const applyOwn = optionalCallback('define', 'apply', apply) as
+      | ((builder: NodeDefBuilder) => unknown)
+      | undefined
     if (isTypeTaken(checked.type)) {
       throw invalidArgument(
         'define',
@@ -135,9 +144,10 @@ export function createDefRegistry(
       nodeClass,
       def: () => nodeDefFromDefinition(checked)
     }
-    const stopHooks = extensions.extendOwnType(nodeType, owner, (builder) =>
-      addDefinitionHooks(builder, checked)
-    )
+    const stopHooks = extensions.extendOwnType(nodeType, owner, (builder) => {
+      addDefinitionWidgets(builder, checked)
+      return applyOwn?.(builder)
+    })
     extensions.typeRegistered(nodeType)
     const resolver = checked.resolve && { resolve: checked.resolve, nodeClass }
     if (resolver) resolving.set(checked.type, resolver)

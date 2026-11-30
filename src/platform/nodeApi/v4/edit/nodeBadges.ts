@@ -4,10 +4,7 @@ import { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 import { callIsolated } from '@/platform/nodeApi/shared/listeners'
-import {
-  checkedFields,
-  optionalCallback
-} from '@/platform/nodeApi/v4/checkedFields'
+import { checkedFields } from '@/platform/nodeApi/v4/checkedFields'
 import type { BadgeDef, Unsubscribe } from '@/platform/nodeApi/v4/types'
 import { checkedOptionalString, checkedString } from './checkedArguments'
 
@@ -16,8 +13,7 @@ const MEMBER = 'addBadge'
 const BADGE_FIELDS = {
   text: true,
   color: true,
-  bgColor: true,
-  onClick: true
+  bgColor: true
 } satisfies Record<keyof BadgeDef, true>
 
 type BadgeEntry = LGraphNode['badges'][number]
@@ -65,11 +61,10 @@ function computedBadge(define: () => unknown): () => LGraphBadge {
 
 const DEFAULT_COLORS = new LGraphBadge({ text: '' })
 
-type BadgeFields = Pick<LGraphBadge, 'text' | 'fgColor' | 'bgColor' | 'onClick'>
+type BadgeFields = Pick<LGraphBadge, 'text' | 'fgColor' | 'bgColor'>
 
 function badgeFields(value: unknown): BadgeFields {
   const fields = checkedFields(MEMBER, 'a badge', value, BADGE_FIELDS)
-  const onClick = optionalCallback(MEMBER, 'onClick', fields.onClick)
   return {
     text: checkedString(MEMBER, 'text', fields.text),
     fgColor:
@@ -77,9 +72,6 @@ function badgeFields(value: unknown): BadgeFields {
       DEFAULT_COLORS.fgColor,
     bgColor:
       checkedOptionalString(MEMBER, 'bgColor', fields.bgColor) ??
-      DEFAULT_COLORS.bgColor,
-    onClick:
-      onClick &&
-      (() => callIsolated(MEMBER, () => Reflect.apply(onClick, undefined, [])))
+      DEFAULT_COLORS.bgColor
   }
 }

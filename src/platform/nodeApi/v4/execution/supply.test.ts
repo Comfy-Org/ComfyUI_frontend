@@ -206,7 +206,6 @@ describe('a supplier', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/Constant',
-          execution: 'frontend',
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: () => ({ 0: { literal: 'constant' } })
         })
@@ -590,7 +589,6 @@ describe('a supplier', () => {
         onTestFinished(
           comfy.defs.define(packId, {
             type: 'Pack/Frontend',
-            execution: 'frontend',
             inputs: [{ name: 'f', type: 'STRING' }]
           })
         )
@@ -724,7 +722,6 @@ describe('a supplier', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/Wire',
-          execution: 'frontend',
           inputs: [{ name: 'in', type: 'STRING' }],
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: ({ self }) => ({
@@ -756,7 +753,6 @@ describe('a supplier', () => {
         onTestFinished(
           comfy.defs.define(packId, {
             type: 'Pack/Answer',
-            execution: 'frontend',
             outputs: [{ name: 'out', type: 'STRING' }],
             resolve: () => ({ 0: answer })
           })
@@ -777,7 +773,6 @@ describe('a supplier', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/Answer',
-          execution: 'frontend',
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: () => ({ 0: { omit: true } })
         })
@@ -810,7 +805,6 @@ describe('a supplier', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/Wire',
-          execution: 'frontend',
           inputs: [{ name: 'in', type: 'STRING' }],
           outputs: [{ name: 'out', type: 'STRING' }],
           resolve: ({ self }) => ({

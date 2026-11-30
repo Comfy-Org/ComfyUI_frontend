@@ -68,7 +68,11 @@ export function connectionInstallers(
           previous?.call(this, index, peerType, slot, peer, peerIndex) === false
         )
           return false
-        return mayConnect(type, this, Object.freeze({ side: 'input', index }))
+        return mayConnect(
+          type,
+          this,
+          beforeConnectEvent('input', index, peerType, peer, peerIndex)
+        )
       }
     },
     onConnectOutput(target, type) {
@@ -84,24 +88,54 @@ export function connectionInstallers(
           previous?.call(this, index, peerType, slot, peer, peerIndex) === false
         )
           return false
-        return mayConnect(type, this, Object.freeze({ side: 'output', index }))
+        return mayConnect(
+          type,
+          this,
+          beforeConnectEvent('output', index, peerType, peer, peerIndex)
+        )
       }
     }
   }
 }
 
-const NO_PEER = Object.freeze({ peerNodeId: undefined, peerIndex: undefined })
+type Peer = Pick<ConnectionChangeEvent, 'peerNodeId' | 'peerIndex'>
+
+const NO_PEER: Peer = Object.freeze({
+  peerNodeId: undefined,
+  peerIndex: undefined
+})
 
 function peerOf(
   link: LLink | undefined,
   side: ConnectionChangeEvent['side']
-): Pick<ConnectionChangeEvent, 'peerNodeId' | 'peerIndex'> {
+): Peer {
   if (!link) return NO_PEER
-  const [nodeId, peerIndex] =
-    side === 'input'
-      ? [link.origin_id, link.origin_slot]
-      : [link.target_id, link.target_slot]
+  return side === 'input'
+    ? peerAt(link.origin_id, link.origin_slot)
+    : peerAt(link.target_id, link.target_slot)
+}
+
+function peerAt(nodeId: unknown, peerIndex: number): Peer {
   return nodeId === SUBGRAPH_INPUT_ID || nodeId === SUBGRAPH_OUTPUT_ID
     ? NO_PEER
     : { peerNodeId: String(nodeId), peerIndex }
+}
+
+function beforeConnectEvent(
+  side: BeforeConnectEvent['side'],
+  index: number,
+  peerType: unknown,
+  peer: unknown,
+  peerIndex: number
+): BeforeConnectEvent {
+  const peerNodeId =
+    typeof peer === 'object' && peer !== null && 'id' in peer
+      ? peer.id
+      : undefined
+  return Object.freeze({
+    side,
+    index,
+    ...(peerNodeId === undefined ? NO_PEER : peerAt(peerNodeId, peerIndex)),
+    peerType: String(peerType)
+  })
 }

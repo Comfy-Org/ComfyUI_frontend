@@ -7,8 +7,7 @@ export const SLOT_SHAPES: Readonly<Record<SlotShape, RenderShape | undefined>> =
   {
     default: undefined,
     optional: RenderShape.HollowCircle,
-    list: RenderShape.GRID,
-    directional: RenderShape.ARROW
+    list: RenderShape.GRID
   }
 
 export const SLOT_DIRECTIONS: Readonly<Record<SlotDirection, LinkDirection>> = {
