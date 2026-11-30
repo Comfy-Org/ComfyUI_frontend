@@ -21,7 +21,7 @@ export function widget(overrides: Partial<WidgetMeasure> = {}): WidgetMeasure {
   }
 }
 
-export function measure(overrides: Partial<NodeMeasure> = {}): NodeMeasure {
+function measure(overrides: Partial<NodeMeasure> = {}): NodeMeasure {
   return {
     rendered: true,
     rect: { x: 0, y: 0, width: 200, height: 100 },

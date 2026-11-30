@@ -3,7 +3,7 @@ import path from 'node:path'
 
 import cloudUsage from '@e2e/fixtures/data/nodes2CloudNodeUsage.json' with { type: 'json' }
 
-export type SelectionReason =
+type SelectionReason =
   | 'frontend-only'
   | 'named in pack scripts'
   | 'most used on Cloud'
