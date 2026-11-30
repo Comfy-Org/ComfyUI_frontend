@@ -73,11 +73,15 @@ test.describe(
       expect(await maskEditor.getCanvasSnapshot(0)).toBe(originalImage)
       expect(await maskEditor.getCanvasSnapshot(1)).toBe(originalPaint)
       const appliedMask = await maskEditor.getCanvasSnapshot(2)
-      await maskEditor.dialog.getByTitle('Undo', { exact: true }).click()
+      await maskEditor.dialog
+        .getByRole('button', { name: 'Undo', exact: true })
+        .click()
       await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(0)
       expect(await maskEditor.getCanvasSnapshot(0)).toBe(originalImage)
       expect(await maskEditor.getCanvasSnapshot(1)).toBe(originalPaint)
-      await maskEditor.dialog.getByTitle('Redo', { exact: true }).click()
+      await maskEditor.dialog
+        .getByRole('button', { name: 'Redo', exact: true })
+        .click()
       await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(1024)
       expect(await maskEditor.getCanvasSnapshot(2)).toBe(appliedMask)
       expect(await maskEditor.getCanvasSnapshot(0)).toBe(originalImage)

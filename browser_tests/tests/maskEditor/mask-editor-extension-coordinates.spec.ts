@@ -70,7 +70,10 @@ test.describe(
 
       await test.step('Rotate the portrait without stretching and align overlay points', async () => {
         await maskEditor.dialog
-          .getByTitle('Rotate Right', { exact: true })
+          .getByRole('button', { name: 'Image', exact: true })
+          .click()
+        await comfyPage.page
+          .getByRole('menuitem', { name: 'Rotate Right', exact: true })
           .click()
         await comfyPage.nextFrame()
         const bounds = await extensionTool.maskCanvas.boundingBox()
@@ -89,7 +92,10 @@ test.describe(
 
       await test.step('Mirror the rotated document in its current image coordinates', async () => {
         await maskEditor.dialog
-          .getByTitle('Mirror Horizontal', { exact: true })
+          .getByRole('button', { name: 'Image', exact: true })
+          .click()
+        await comfyPage.page
+          .getByRole('menuitem', { name: 'Mirror Horizontal', exact: true })
           .click()
         await comfyPage.nextFrame()
         await extensionTool.clickRenderedLandmark()
@@ -110,7 +116,9 @@ test.describe(
       await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(1152)
       await extensionTool.delayedApply.click()
       await expect(extensionTool.status).toHaveText('Waiting for mask')
-      await maskEditor.dialog.getByTitle('Undo', { exact: true }).click()
+      await maskEditor.dialog
+        .getByRole('button', { name: 'Undo', exact: true })
+        .click()
       await expect.poll(() => maskEditor.pollMaskPixelCount()).toBe(0)
       await extensionTool.releaseDelayedResult()
       await expect
