@@ -415,7 +415,9 @@ describe('OAuthConsentView', () => {
     }
   )
 
-  const renderWithEnglishCatalog = (scopes: string[]) =>
+  const renderWithEnglishCatalog = (
+    overrides: Partial<OAuthConsentChallenge>
+  ) =>
     render(OAuthConsentView, {
       global: {
         plugins: [
@@ -426,28 +428,59 @@ describe('OAuthConsentView', () => {
           })
         ]
       },
-      props: { initialChallenge: { ...challenge, scopes } }
+      props: { initialChallenge: { ...challenge, ...overrides } }
     })
 
-  it('says a workspace-token mint grant covers every workspace and asks where it starts', () => {
-    renderWithEnglishCatalog([
-      'comfy-cloud:user:read',
-      'comfy-cloud:workspace-token:mint'
-    ])
+  const DESKTOP_SCOPES = [
+    'comfy-cloud:user:read',
+    'comfy-cloud:workspace-token:mint'
+  ]
+  const EVERY_WORKSPACE_NOTICE =
+    "Comfy Desktop will be able to use every workspace you're a member of. You can switch between them in Comfy Desktop."
 
-    expect(screen.getByRole('radiogroup', { name: 'Start in' })).toBeVisible()
-    expect(
-      screen.getByText(
-        "Comfy Desktop can use every workspace you're a member of. Pick the one it starts in."
-      )
-    ).toBeVisible()
+  it('says a workspace-token mint grant covers every workspace instead of offering a picker', () => {
+    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES })
+
+    expect(screen.getByText(EVERY_WORKSPACE_NOTICE)).toBeVisible()
     expect(
       screen.getByText("Use every workspace you're a member of")
     ).toBeVisible()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
   })
 
+  it.for([
+    {
+      case: 'the personal workspace',
+      workspaces: [challenge.workspaces[1], challenge.workspaces[0]],
+      expected: 'personal-workspace'
+    },
+    {
+      case: 'the first workspace when there is no personal one',
+      workspaces: [
+        challenge.workspaces[1],
+        { id: 'studio', name: 'Studio', type: 'team', role: 'owner' }
+      ],
+      expected: 'team-workspace'
+    }
+  ] as const)(
+    'anchors a workspace-token mint grant to $case',
+    async ({ workspaces, expected }) => {
+      const user = userEvent.setup()
+      renderWithEnglishCatalog({
+        scopes: DESKTOP_SCOPES,
+        workspaces: [...workspaces]
+      })
+
+      await user.click(screen.getByRole('button', { name: 'Continue' }))
+
+      expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
+        expect.objectContaining({ decision: 'allow', workspaceId: expected })
+      )
+    }
+  )
+
   it('keeps the workspace picker as the grant itself when the grant cannot mint', () => {
-    renderWithEnglishCatalog(['comfy-cloud:user:read'])
+    renderWithEnglishCatalog({ scopes: ['comfy-cloud:user:read'] })
 
     expect(
       screen.getByRole('radiogroup', { name: 'Your Workspaces' })
@@ -455,19 +488,14 @@ describe('OAuthConsentView', () => {
     expect(screen.queryByTestId('every-workspace-notice')).toBeNull()
   })
 
-  it('submits the workspace picked as the starting one for a workspace-token mint grant', async () => {
-    const user = userEvent.setup()
-    renderWithEnglishCatalog(['comfy-cloud:workspace-token:mint'])
+  it('explains a mint grant with no eligible workspace instead of promising every workspace', () => {
+    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES, workspaces: [] })
 
-    await user.click(screen.getByRole('radio', { name: /Team/ }))
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
-
-    expect(mockSubmitOAuthConsentDecision).toHaveBeenCalledWith(
-      expect.objectContaining({
-        decision: 'allow',
-        workspaceId: 'team-workspace'
-      })
-    )
+    expect(
+      screen.getByText('No eligible workspaces are available for this request.')
+    ).toBeVisible()
+    expect(screen.queryByText(EVERY_WORKSPACE_NOTICE)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
   it('falls back to the English credit-spending label for an untranslated locale', () => {

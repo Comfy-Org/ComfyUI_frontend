@@ -117,7 +117,7 @@
       <OAuthConsentWorkspacePicker
         v-model="selectedWorkspaceId"
         :workspaces="challenge.workspaces"
-        :label="workspaceLabel"
+        :label="t('oauth.consent.workspaceLabel')"
         :notice="everyWorkspaceNotice"
       />
 
@@ -262,7 +262,14 @@ const { userEmail, userPhotoUrl } = useCurrentUser()
 function getDefaultWorkspaceId(
   source: OAuthConsentChallenge | undefined
 ): string | undefined {
-  return source?.workspaces.length === 1 ? source.workspaces[0].id : undefined
+  if (!source) return undefined
+  if (grantsEveryWorkspace(source)) {
+    const personal = source.workspaces.find(
+      (workspace) => workspace.type === 'personal'
+    )
+    return (personal ?? source.workspaces[0])?.id
+  }
+  return source.workspaces.length === 1 ? source.workspaces[0].id : undefined
 }
 
 const challenge = ref<OAuthConsentChallenge | null>(initialChallenge ?? null)
@@ -310,22 +317,14 @@ const verifiedIconClass = computed(() => {
   return cn(icon || 'hidden', 'shrink-0')
 })
 
-const coversEveryWorkspace = computed(() =>
-  challenge.value ? grantsEveryWorkspace(challenge.value) : false
-)
-
 const everyWorkspaceNotice = computed(() =>
-  coversEveryWorkspace.value && challenge.value
+  challenge.value &&
+  challenge.value.workspaces.length > 0 &&
+  grantsEveryWorkspace(challenge.value)
     ? t('oauth.consent.everyWorkspaceNotice', {
         client: challenge.value.client_display_name
       })
     : undefined
-)
-
-const workspaceLabel = computed(() =>
-  coversEveryWorkspace.value
-    ? t('oauth.consent.startWorkspaceLabel')
-    : t('oauth.consent.workspaceLabel')
 )
 
 const selectedWorkspaceIsValid = computed(() =>
