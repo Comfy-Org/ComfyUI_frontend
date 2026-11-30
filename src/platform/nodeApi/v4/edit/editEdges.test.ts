@@ -207,7 +207,7 @@ describe('edit edges', () => {
         ?.map((link) => link.sourceIndex)
     ).toEqual([0])
     expect(
-      comfy.graph.node(String(target.id))?.inputs.at(0)?.source()?.outputIndex
+      comfy.graph.node(String(target.id))?.inputs.at(0)?.link()?.sourceIndex
     ).toBe(0)
   })
 

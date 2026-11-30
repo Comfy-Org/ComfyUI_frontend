@@ -509,9 +509,9 @@ describe('slot edits', () => {
           .links()
           ?.map(({ id, sourceIndex }) => [id, sourceIndex])
       ).toEqual([[String(fromA?.id), 2]])
-      expect(input('x').source()).toEqual({
-        nodeId: String(source.id),
-        outputIndex: 2
+      expect(input('x').link()).toMatchObject({
+        sourceNodeId: String(source.id),
+        sourceIndex: 2
       })
     })
 

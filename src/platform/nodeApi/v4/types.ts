@@ -348,9 +348,6 @@ export interface InputSlotHandle extends SlotHandle {
   readonly connectedType: string | undefined
   readonly isWidgetInput: boolean | undefined
   link(): LinkInfo | undefined
-  source():
-    | { readonly nodeId: string; readonly outputIndex: number }
-    | undefined
   /**
    * Changes the fields `patch` names; not a subgraph node's. A taken name or a missing widget throws first.
    * `false`, changing nothing, while the document is shared with other participants.

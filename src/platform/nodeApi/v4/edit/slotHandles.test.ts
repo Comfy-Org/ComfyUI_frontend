@@ -144,7 +144,7 @@ describe('slot handles', () => {
         isDeleted: false
       })
       expect(input.link()).toBeUndefined()
-      expect(input.source()).toBeUndefined()
+      expect(input).not.toHaveProperty('source')
     })
 
     it('read a link into an input and the links out of an output', () => {
@@ -156,10 +156,6 @@ describe('slot handles', () => {
 
       expect(input.isConnected).toBe(true)
       expect(input.connectedType).toBe('IMAGE')
-      expect(input.source()).toEqual({
-        nodeId: String(source.id),
-        outputIndex: 0
-      })
       expect(input.link()).toEqual({
         id: String(link.id),
         sourceNodeId: String(source.id),
@@ -185,7 +181,7 @@ describe('slot handles', () => {
       ])
       expect(Object.isFrozen(output.links())).toBe(true)
       expect(Object.isFrozen(output.targets()?.[0])).toBe(true)
-      expect(Object.isFrozen(input.source())).toBe(true)
+      expect(Object.isFrozen(input.link())).toBe(true)
     })
 
     it('read the type of the link into an input', () => {
