@@ -256,6 +256,7 @@ export const useReleaseStore = defineStore('release', () => {
       .catch(() => null)
   }
 
+  // Fetch releases from API
   async function fetchReleases(): Promise<void> {
     if (isLoading.value) {
       return
@@ -265,6 +266,7 @@ export const useReleaseStore = defineStore('release', () => {
       return
     }
 
+    // Skip fetching if API nodes are disabled via argv
     if (
       systemStatsStore.systemStats?.system.argv?.includes('--disable-api-nodes')
     ) {
@@ -274,6 +276,7 @@ export const useReleaseStore = defineStore('release', () => {
     error.value = null
 
     try {
+      // Ensure system stats are loaded
       if (!systemStatsStore.systemStats) {
         await until(systemStatsStore.isInitialized)
       }
