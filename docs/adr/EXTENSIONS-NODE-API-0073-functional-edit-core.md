@@ -164,7 +164,13 @@ flowchart TD
    be outside the limits. A later resize, by the user or a pack, is not held
    to them either. Each limit must be finite and zero or more,
    and a minimum may not exceed its maximum. Holding a node to limits needs a
-   host owner both renderers honor (see "Known gaps in the host").
+   host owner both renderers honor (see "Known gaps in the host"). Every
+   field stays in 4.0 because the converted packs use each one: of 86
+   calls in 50 packs, `autoHeight` is in 59 calls (33 packs), `minWidth` in
+   49 (36), `minHeight` in 38 (29), `maxWidth` in 6 (3) and `maxHeight` in
+   6 (3). The maximums fix a node to one size (mxToolkit's sliders,
+   radar-weight-node, a pose editor) or cap a viewer's height; with no
+   field unused, none is dropped.
 8. `resizable` sets the node's flag to the pack's choice unless the node is
    pinned, as the host keeps a pinned node unresizable. The API keeps no
    copy of the choice: LiteGraph's `pin()` sets the flag to `!pinned`, so
