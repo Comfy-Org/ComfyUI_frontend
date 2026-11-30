@@ -2,21 +2,34 @@
 
 These tests check Nodes 2.0 against the [Acceptance Tests for Nodes 2.0](https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8) criteria. Every test runs twice with the same steps: on Litegraph (classic), as the control, and on Nodes 2.0. The required value is Litegraph's. If the Litegraph run fails, the result is TEST FAILED, not a Nodes 2.0 pass or fail.
 
-| Project                    | What it tests                                                                                                                     | Backend                  | Time    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- |
-| `nodes2-acceptance`        | Core node inputs: layout, values, events, states, menus                                                                           | Core nodes, test build   | ~3 min  |
-| `nodes2-acceptance-packs`  | Features of 17 popular custom node packs                                                                                          | Pinned packs, prod build | ~9 min  |
-| `nodes2-acceptance-layout` | Every node type in the pinned packs: size, hidden or covered controls, clipped or missing drawing, clicks that behave differently | Pinned packs, prod build | ~25 min |
-| `nodes2-acceptance-perf`   | Load, heap, typing and idle as ratios to Litegraph, and frame times while panning, dragging and zooming                           | Core nodes, prod build   | ~9 min  |
+| Project                    | What it tests                                                                                                                                     | Backend                  | Time    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------- |
+| `nodes2-acceptance`        | Core node inputs: layout, values, events, states, menus                                                                                           | Core nodes, test build   | ~3 min  |
+| `nodes2-acceptance-packs`  | Features of popular custom node packs that are known to break                                                                                     | Pinned packs, prod build | ~9 min  |
+| `nodes2-acceptance-layout` | The nodes most likely to break in the popular packs: size, hidden or covered controls, clipped or missing drawing, clicks that behave differently | Pinned packs, prod build | ~30 min |
+| `nodes2-acceptance-perf`   | Load, heap, typing and idle as ratios to Litegraph, and frame times while panning, dragging and zooming                                           | Core nodes, prod build   | ~9 min  |
 
 All four run on the Classic theme, the closest match to Litegraph's metrics. None of them runs in the gating `chromium` project or in CI.
+
+## Which packs and nodes are tested
+
+The pinned packs (`browser_tests/fixtures/data/nodes2AcceptancePacks.json`) are the popular packs that ship frontend code, chosen by registry downloads (the top 100) and by use on Comfy Cloud (from Datadog execution logs, `browser_tests/fixtures/data/nodes2CloudNodeUsage.json`). Python-only packs are left out: their nodes use the standard widgets the `nodes2-acceptance` project already covers. A few popular Python-only packs are pinned so their most-used nodes are surveyed too.
+
+In each pack, the layout survey picks:
+
+1. the pack's frontend-only node types;
+2. node types the pack's own scripts name, because that is how a pack's frontend code targets a node;
+3. the pack's 10 most-used node types on Cloud;
+4. 5 node types as a sample, when a pack's scripts name none of its nodes.
+
+At most 60 node types per pack. Set `NODES2_LAYOUT_ALL_TYPES=1` to survey every node type instead.
 
 ## Requirements
 
 - A local [ComfyUI](https://github.com/comfyanonymous/ComfyUI) checkout with its Python environment. Last run with ComfyUI `v0.28.0-12-gb08e6cf35`.
 - `pnpm install` in this checkout.
 - `git` and `curl`, and network access to clone the pinned packs from GitHub.
-- Ports 18461, 18462 and 18463 free. Change them with the variables below.
+- Ports 18461, 18462, 18463, 18472 and 18482 free. Change them with the variables below; a backend will not start on a port another server already uses.
 
 The scripts never write into the ComfyUI checkout or its Python environment. Each backend gets its own folder under `temp/nodes2-acceptance/`. The packs' extra Python modules are installed into `temp/nodes2-acceptance/packs/python-overlay` with `pip install --target`. Packs whose `__init__.py` installs software or imports hundreds of heavy nodes are replaced or patched as listed in `browser_tests/fixtures/data/nodes2AcceptancePacks.json`.
 
@@ -29,7 +42,7 @@ COMFYUI_DIR=~/ComfyUI scripts/nodes2-acceptance/run.sh
 This takes about 45 minutes. The script:
 
 1. Builds the test bundle (`pnpm build:test`) and a production bundle. Pack frontends import the legacy `/scripts/app.js` shims, which only the production bundle has.
-2. Clones the 17 pinned packs at their pinned commits into `temp/nodes2-acceptance/packs/custom_nodes`. A re-run reuses them.
+2. Clones the pinned packs at their pinned commits into `temp/nodes2-acceptance/packs/custom_nodes`. A re-run reuses them.
 3. Starts one ComfyUI backend for the inputs tests and one with the packs.
 4. Runs the inputs project alongside the packs project, then the layout survey.
 5. Stops those backends and runs the performance project on its own, so other work doesn't skew the timings.
@@ -53,6 +66,7 @@ NODES2_ACCEPTANCE_PROJECTS=layout NODES2_ACCEPTANCE_GREP=rgthree COMFYUI_DIR=~/C
 | `NODES2_ACCEPTANCE_BUILD`                                                                      | this checkout's commit          | Label for the frontend under test, shown in the report                    |
 | `NODES2_ACCEPTANCE_TEST_BUILD`, `NODES2_ACCEPTANCE_PROD_BUILD`                                 | build from this checkout        | Use existing builds instead, such as another checkout's                   |
 | `NODES2_ACCEPTANCE_INPUTS_PORT`, `NODES2_ACCEPTANCE_PACKS_PORT`, `NODES2_ACCEPTANCE_PERF_PORT` | 18461, 18462, 18463             | Backend ports                                                             |
+| `NODES2_ACCEPTANCE_LAYOUT_SHARDS`                                                              | 3                               | Layout survey backends run side by side, on the packs port plus 10, 20…   |
 | `NODES2_ACCEPTANCE_WORK_DIR`                                                                   | `temp/nodes2-acceptance`        | Builds, backends and packs                                                |
 
 ## Compare two frontends
@@ -114,7 +128,14 @@ In `report.html`:
 - **TEST FAILED**: the Litegraph control failed, the test timed out, or repeated runs disagreed. The test needs fixing; the row says nothing about Nodes 2.0.
 - **NOT TESTED**: there is no reliable test for the requirement yet; the row says why.
 
-In `layout.html`, each flag is a measurement against Litegraph. Use the screenshots to confirm it:
+`layout.html` opens with the share of Comfy Cloud use of the surveyed nodes, weighted by distinct users, that behaves the same on Nodes 2.0 as on Litegraph. Each problem is then compared with the triaged baseline in `browser_tests/fixtures/data/nodes2LayoutBaseline.json`:
+
+- **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`.
+- **Still broken**: a known breakage; the ticket is shown.
+- **Fixed since the baseline**: a known breakage that no longer shows. Check it, then remove the entry.
+- **By design**: a difference accepted as intended; not counted as a problem.
+
+Each flag is a measurement against Litegraph:
 
 - **Too big, Too small**: the node's size on screen differs from Litegraph's by more than half, or shrinks by more than a fifth.
 - **Control hidden, Control covered**: a control Litegraph shows is missing, or another node element covers it.
@@ -127,4 +148,5 @@ In `layout.html`, each flag is a measurement against Litegraph. Use the screensh
 
 - Requirements and their tests are matched in `browser_tests/reporters/nodes2Acceptance/requirements.ts`; a requirement with no test is listed as NOT TESTED.
 - To pin a pack at a new commit, change it in `nodes2AcceptancePacks.json` and run `setupPacks.ts` again.
+- To add a pack, add its entry, then run `setupPacks.ts` with `--resolve-deps --comfyui <ComfyUI dir>`. It loads the packs with ComfyUI's start-up check, installs each missing Python module into the overlay folder, and records it in the pack's `extraPythonModules`. Read a new pack's `__init__.py` first: anything that pip-installs or writes outside the pack folder at import needs an `initStub`. Every backend also runs pip as a dry run, so a pack cannot install into ComfyUI's Python environment.
 - Performance numbers depend on the machine. The ratio checks compare Nodes 2.0 with Litegraph in the same session, so they hold up across machines better than the frame-time limits do.

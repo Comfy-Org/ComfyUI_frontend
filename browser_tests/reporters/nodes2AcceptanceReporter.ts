@@ -15,7 +15,9 @@ import type {
   Renderer
 } from '@e2e/reporters/nodes2Acceptance/report'
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
-import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layout'
+import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
+import { readBaseline } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   isAcceptanceProject,
   orderedSections,
@@ -92,7 +94,7 @@ function writeLayoutGallery() {
   if (layout.length === 0) return false
   fs.writeFileSync(
     path.join(OUTPUT_DIR, 'layout.html'),
-    renderLayoutGallery(layout)
+    renderLayoutGallery(layout, readBaseline(layoutBaseline))
   )
   return true
 }

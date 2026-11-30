@@ -1,84 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import type {
-  HookDrawing,
   LayoutFinding,
   NodeMeasure,
-  ProbeOutcome,
-  SurveyedNode,
-  WidgetMeasure
+  SurveyedNode
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   NODE_BODY,
-  layoutFindings,
-  renderLayoutGallery
+  layoutFindings
 } from '@e2e/reporters/nodes2Acceptance/layout'
-
-function widget(overrides: Partial<WidgetMeasure> = {}): WidgetMeasure {
-  return {
-    name: 'slider',
-    type: 'custom',
-    custom: true,
-    shownInOwner: false,
-    coveredBy: null,
-    visible: true,
-    reachable: true,
-    rect: { x: 0, y: 40, width: 200, height: 20 },
-    clippedPixels: 0,
-    ...overrides
-  }
-}
-
-function measure(overrides: Partial<NodeMeasure> = {}): NodeMeasure {
-  return {
-    rendered: true,
-    rect: { x: 0, y: 0, width: 200, height: 100 },
-    widgets: [widget()],
-    overflow: 0,
-    drawing: null,
-    drawingFound: null,
-    drawCalls: null,
-    bodyInteractive: false,
-    errors: [],
-    image: 'layout/img/pack/0.classic.png',
-    ...overrides
-  }
-}
-
-function hookDrawingOf(distinctPixels: number): HookDrawing {
-  return {
-    pixels: Math.max(distinctPixels, 500),
-    distinctPixels,
-    colours: [0xf00],
-    box: { x: 180, y: -24, width: 16, height: 16 },
-    nodeSize: { width: 200, height: 100 }
-  }
-}
-
-function probe(overrides: Partial<ProbeOutcome> = {}): ProbeOutcome {
-  return {
-    target: 'slider',
-    x: 0.5,
-    y: 0.5,
-    changed: [],
-    popup: false,
-    pixels: 0,
-    ...overrides
-  }
-}
-
-function surveyed(
-  classic: Partial<NodeMeasure> = {},
-  nodes2: Partial<NodeMeasure> = {},
-  probes: Partial<SurveyedNode['probes']> = {}
-): SurveyedNode {
-  return {
-    type: 'Pack Node',
-    classic: measure(classic),
-    nodes2: measure({ image: 'layout/img/pack/0.nodes2.png', ...nodes2 }),
-    probes: { classic: [], nodes2: [], ...probes }
-  }
-}
+import {
+  hookDrawingOf,
+  probe,
+  surveyed,
+  widget
+} from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 
 const kinds = (node: SurveyedNode) =>
   layoutFindings(node).map((finding) => finding.kind)
@@ -229,22 +165,5 @@ describe('layoutFindings', () => {
       'detail',
       expect.stringContaining('20% across, 25% down')
     )
-  })
-})
-
-describe('renderLayoutGallery', () => {
-  it('lists flagged nodes with both screenshots and the flagged count', () => {
-    const html = renderLayoutGallery([
-      {
-        pack: 'some-pack',
-        commit: 'main abc',
-        finishedAt: '2026-11-23T00:00:00Z',
-        nodes: [surveyed(), surveyed({}, { rendered: false })]
-      }
-    ])
-
-    expect(html).toContain('1 of 2 node types flagged')
-    expect(html).toContain('src="layout/img/pack/0.classic.png"')
-    expect(html).toContain('Not rendered')
   })
 })

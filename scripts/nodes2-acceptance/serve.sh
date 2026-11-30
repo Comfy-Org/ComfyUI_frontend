@@ -21,12 +21,19 @@ if [[ -f $backend/server.pid ]]; then
   sleep 2
 fi
 
+if curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/"; then
+  echo "Port $port is already in use by another server; choose another port" >&2
+  exit 1
+fi
+
+printf '[install]\ndry-run = true\n' >"$backend/pip-dry-run.conf"
 overlay=""
 [[ -d $backend/python-overlay ]] && overlay="$backend/python-overlay"
+[[ -n ${COMFYUI_OVERLAY:-} && -d $COMFYUI_OVERLAY ]] && overlay="${overlay:+$overlay:}$COMFYUI_OVERLAY"
 
 (
   cd "$COMFYUI_DIR"
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$overlay" nohup "$python" main.py \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$overlay" PIP_CONFIG_FILE="$backend/pip-dry-run.conf" nohup "$python" main.py \
     --cpu --multi-user --disable-auto-launch --disable-api-nodes \
     --disable-all-custom-nodes --whitelist-custom-nodes ComfyUI_devtools "$@" \
     --listen 127.0.0.1 --port "$port" \

@@ -463,6 +463,342 @@
       "serverNodeTypes": ["UnetLoaderGGUF", "CLIPLoaderGGUF"],
       "frontendNodeTypes": [],
       "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Crystools",
+      "repo": "https://github.com/crystian/ComfyUI-Crystools",
+      "commit": "2f18256c5b5063937106f29a8e0a7db3ae3869b7",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Inspire-Pack",
+      "repo": "https://github.com/ltdrdata/ComfyUI-Inspire-Pack",
+      "commit": "2f36f941076d29155b3b73b1b4f2b97a1aae61b1",
+      "extraPythonModules": ["webcolors"],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Inpaint-CropAndStitch",
+      "repo": "https://github.com/lquesada/ComfyUI-Inpaint-CropAndStitch",
+      "commit": "6005efc02f7745649118edd89cdd084c2b9bd3ae",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Lora-Manager",
+      "repo": "https://github.com/willmiao/ComfyUI-Lora-Manager",
+      "commit": "11a728659149121ee20c953d7db21b9175f049eb",
+      "extraPythonModules": [
+        "aiohttp-socks",
+        "olefile",
+        "toml",
+        "natsort",
+        "aiosqlite",
+        "beautifulsoup4",
+        "brotli"
+      ],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "comfyui-art-venture",
+      "repo": "https://github.com/sipherxyz/comfyui-art-venture",
+      "commit": "210dc072b1f103f91be18a33bdeb13ab315aaae5",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-Detail-Daemon",
+      "repo": "https://github.com/Jonseed/ComfyUI-Detail-Daemon",
+      "commit": "3394e44afea04ed0188fb37b21f0d9952469766b",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "Derfuu_ComfyUI_ModdedNodes",
+      "repo": "https://github.com/Derfuu/Derfuu_ComfyUI_ModdedNodes",
+      "commit": "d0905bed31249f2bd0814c67585cf4fe3c77c015",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ControlAltAI-Nodes",
+      "repo": "https://github.com/gseth/ControlAltAI-Nodes",
+      "commit": "721492b66c9cede8ae23ae10615462ad80cfd061",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_tinyterraNodes",
+      "repo": "https://github.com/TinyTerra/ComfyUI_tinyterraNodes",
+      "commit": "15411635b1d49794372e730091654521e3155dce",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-WD14-Tagger",
+      "repo": "https://github.com/pythongosssss/ComfyUI-WD14-Tagger",
+      "commit": "9e0a6e700299182fc05c58b62e7ad9f72182a78b",
+      "extraPythonModules": [],
+      "initStub": {
+        "reason": "install_js() creates and can delete folders under the ComfyUI install's web/extensions.",
+        "file": "pysssss.py",
+        "replace": {
+          "from": "\n    install_js()\n",
+          "to": "\n    pass\n"
+        }
+      },
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "comfyui-ollama",
+      "repo": "https://github.com/stavsap/comfyui-ollama",
+      "commit": "6db7560576e5a59488708e6be13e07b5aba2432a",
+      "extraPythonModules": ["ollama"],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "Comfyui_TTP_Toolset",
+      "repo": "https://github.com/TTPlanetPig/Comfyui_TTP_Toolset",
+      "commit": "c8889e40e90e293226cc6810c7d27b9c17300da6",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-JakeUpgrade",
+      "repo": "https://github.com/jakechai/ComfyUI-JakeUpgrade",
+      "commit": "a3bd9e260cae465464c57c8b6d6a9a50ceb3856b",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "Comfyui-Resolution-Master",
+      "repo": "https://github.com/Azornes/Comfyui-Resolution-Master",
+      "commit": "7ee97387c39c8c99d0c9aea27ce81dd51cd4db7c",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-basic_data_handling",
+      "repo": "https://github.com/StableLlama/ComfyUI-basic_data_handling",
+      "commit": "c82cde0ff1ac5dca1d7ad5474aca83342d6be9c1",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-outputlists-combiner",
+      "repo": "https://github.com/geroldmeisinger/ComfyUI-outputlists-combiner",
+      "commit": "ce49261274d85f2f70a0f13cbd09342735782af3",
+      "extraPythonModules": [
+        "skia-python",
+        "nums-from-string",
+        "fastnumbers",
+        "jsonpath-ng",
+        "chardet",
+        "PyExifTool"
+      ],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "LanPaint",
+      "repo": "https://github.com/scraed/LanPaint",
+      "commit": "2d7912f9a5efe5ece8de334c7ca18317b8288c39",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_LayerStyle_Advance",
+      "repo": "https://github.com/chflame163/ComfyUI_LayerStyle_Advance",
+      "commit": "51ee6a999bb0f3bb0ab488f5a37dbbd28d3c60b1",
+      "extraPythonModules": ["wget"],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "comfyui-tooling-nodes",
+      "repo": "https://github.com/Acly/comfyui-tooling-nodes",
+      "commit": "77f0952c49ab7e907de46f7d9d05cdce03fdc750",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "cg-image-filter",
+      "repo": "https://github.com/chrisgoringe/cg-image-filter",
+      "commit": "51d00ab95624c1fcfe772be5920bdd41942c6732",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-ppm",
+      "repo": "https://github.com/pamparamm/ComfyUI-ppm",
+      "commit": "b273ad410a8f259f2b316d2a021303fc013f8b79",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "comfyui-get-meta",
+      "repo": "https://github.com/shinich39/comfyui-get-meta",
+      "commit": "7cf912d2804d037c9f2a6a679a8b16a6e6d9f845",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "COMFYUI_PROMPTMODELS",
+      "repo": "https://github.com/cdanielp/COMFYUI_PROMPTMODELS",
+      "commit": "71d20a40556bb969abd1a13c39d8cc9cac8a84ce",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "TTS-Audio-Suite",
+      "repo": "https://github.com/diodiogod/TTS-Audio-Suite",
+      "commit": "30c0130da6dc51c9bdd53a3e482910b2bbfb197c",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-iTools",
+      "repo": "https://github.com/MohammadAboulEla/ComfyUI-iTools",
+      "commit": "a8f2fef227ca5b0cb9321c39ac7b874a906b1a5b",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI-QwenVL",
+      "repo": "https://github.com/1038lab/ComfyUI-QwenVL",
+      "commit": "1b67b443918801f571714bab636edc1845b7002a",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_AudioTools",
+      "repo": "https://github.com/billwuhao/ComfyUI_AudioTools",
+      "commit": "41463715b476aa1d44de617119a68d8841aa04bd",
+      "extraPythonModules": [
+        "sox",
+        "silentcipher",
+        "pydub",
+        "audioop-lts",
+        "sounddevice",
+        "easydict",
+        "decorator",
+        "msgpack",
+        "torch-complex",
+        "typeguard",
+        "pytorch-lightning",
+        "lightning-utilities",
+        "torchmetrics"
+      ],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "ComfyUI_Fill-ChatterBox",
+      "repo": "https://github.com/filliptm/ComfyUI_Fill-ChatterBox",
+      "commit": "f7d7a16187430abcaf91a3039b9c83aa9960816a",
+      "extraPythonModules": ["librosa", "s3tokenizer", "conformer"],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "radiance",
+      "repo": "https://github.com/fxtd-studios/radiance",
+      "commit": "5d080072195280261a65df50adbe6d619625ce70",
+      "extraPythonModules": [],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
+    },
+    {
+      "directory": "RES4LYF",
+      "repo": "https://github.com/ClownsharkBatwing/RES4LYF",
+      "commit": "cb2c312d979b3ab4aaca97a3b70f892f4be554f4",
+      "extraPythonModules": ["PyWavelets"],
+      "initStub": null,
+      "serverNodeTypes": [],
+      "frontendNodeTypes": [],
+      "extensions": []
     }
   ]
 }

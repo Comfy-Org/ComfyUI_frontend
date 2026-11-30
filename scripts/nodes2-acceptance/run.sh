@@ -6,10 +6,12 @@ here="$repo_root/scripts/nodes2-acceptance"
 : "${COMFYUI_DIR:?Set COMFYUI_DIR to a ComfyUI checkout}"
 python="${COMFYUI_PYTHON:-$COMFYUI_DIR/.venv/bin/python}"
 work="${NODES2_ACCEPTANCE_WORK_DIR:-$repo_root/temp/nodes2-acceptance}"
+export COMFYUI_OVERLAY="$work/comfyui-overlay"
 projects="${NODES2_ACCEPTANCE_PROJECTS:-inputs packs layout perf}"
 inputs_port="${NODES2_ACCEPTANCE_INPUTS_PORT:-18461}"
 packs_port="${NODES2_ACCEPTANCE_PACKS_PORT:-18462}"
 perf_port="${NODES2_ACCEPTANCE_PERF_PORT:-18463}"
+layout_shards="${NODES2_ACCEPTANCE_LAYOUT_SHARDS:-3}"
 test_build="${NODES2_ACCEPTANCE_TEST_BUILD:-}"
 prod_build="${NODES2_ACCEPTANCE_PROD_BUILD:-}"
 grep_args=()
@@ -44,7 +46,8 @@ serve() {
 run_project() {
   local project=$1 port=$2 backend=$3
   shift 3
-  echo "$(date +%T) $project started"
+  local log_name="${LOG_NAME:-$project}"
+  echo "$(date +%T) $log_name started"
   local status=0
   (
     cd "$repo_root"
@@ -53,9 +56,40 @@ run_project() {
       TEST_COMFYUI_DIR="$backend" \
       pnpm exec playwright test --project="$project" --retries=0 --workers=1 \
       --reporter=line,./browser_tests/reporters/nodes2AcceptanceReporter.ts \
-      --output="test-results/$NODES2_ACCEPTANCE_RUN/$project" ${grep_args[@]+"${grep_args[@]}"} "$@"
-  ) >"$logs/$project.log" 2>&1 || status=$?
-  echo "$(date +%T) $project finished (exit $status): $(grep -E '^ +[0-9]+ (passed|failed|flaky|skipped)' "$logs/$project.log" | tr -s ' ' | tr '\n' ' ')"
+      --output="test-results/$NODES2_ACCEPTANCE_RUN/$log_name" ${grep_args[@]+"${grep_args[@]}"} "$@"
+  ) >"$logs/$log_name.log" 2>&1 || status=$?
+  echo "$(date +%T) $log_name finished (exit $status): $(grep -E '^ +[0-9]+ (passed|failed|flaky|skipped)' "$logs/$log_name.log" | tr -s ' ' | tr '\n' ' ')"
+}
+
+shard_backend() {
+  local shard=$1
+  if [[ $shard == 1 ]]; then
+    echo "$work/packs"
+    return
+  fi
+  local backend="$work/packs-shard-$shard"
+  mkdir -p "$backend/custom_nodes"
+  for pack in "${packs[@]}"; do
+    ln -sfn "$work/packs/custom_nodes/$pack" "$backend/custom_nodes/$pack"
+  done
+  ln -sfn "$work/packs/python-overlay" "$backend/python-overlay"
+  cp "$work/packs/packs.txt" "$backend/packs.txt"
+  echo "$backend"
+}
+
+run_layout_shards() {
+  local shard
+  for shard in $(seq 1 "$layout_shards"); do
+    local port=$((packs_port + (shard - 1) * 10))
+    local backend
+    backend="$(shard_backend "$shard")"
+    [[ $shard == 1 ]] || serve "$port" "$backend" "$prod_build" "${packs[@]}"
+    LOG_NAME="nodes2-acceptance-layout-$shard" run_project nodes2-acceptance-layout "$port" "$backend" --shard="$shard/$layout_shards" &
+  done
+  wait
+  (cd "$repo_root" && pnpm exec playwright test --project=nodes2-acceptance-layout \
+    --grep 'no test has this title' --pass-with-no-tests \
+    --reporter=./browser_tests/reporters/nodes2AcceptanceReporter.ts >/dev/null 2>&1) || true
 }
 
 cd "$repo_root"
@@ -70,10 +104,8 @@ if { wants packs || wants layout || wants perf; } && [[ -z $prod_build ]]; then
     --outDir "$work/dist-prod" --emptyOutDir >"$logs/build-prod.log" 2>&1
   prod_build="$work/dist-prod"
 fi
-if wants packs || wants layout; then
-  echo "Installing the pinned packs"
-  pnpm exec tsx "$here/setupPacks.ts" --backend "$work/packs" --python "$python"
-fi
+echo "Installing the pinned packs and ComfyUI's newer requirements"
+pnpm exec tsx "$here/setupPacks.ts" --backend "$work/packs" --python "$python" --comfyui "$COMFYUI_DIR"
 
 if wants inputs; then
   serve "$inputs_port" "$work/inputs" "$test_build"
@@ -83,7 +115,7 @@ if wants packs || wants layout; then
   read -r -a packs <"$work/packs/packs.txt" || true
   serve "$packs_port" "$work/packs" "$prod_build" "${packs[@]}"
   if wants packs; then run_project nodes2-acceptance-packs "$packs_port" "$work/packs"; fi
-  if wants layout; then run_project nodes2-acceptance-layout "$packs_port" "$work/packs"; fi
+  if wants layout; then run_layout_shards; fi
 fi
 wait
 

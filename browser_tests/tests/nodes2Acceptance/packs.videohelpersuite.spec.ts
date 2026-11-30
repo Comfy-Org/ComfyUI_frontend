@@ -163,7 +163,7 @@ for (const renderer of PACK_RENDERERS) {
         const id = await addPackNode(
           comfyPage,
           LOAD_VIDEO,
-          [100, 100],
+          [100, 250],
           [340, 300]
         )
         const point = await comfyPage.page.evaluate((nodeId) => {

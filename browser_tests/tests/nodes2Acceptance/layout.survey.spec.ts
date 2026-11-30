@@ -18,6 +18,12 @@ import {
   probeNode,
   probeTargets
 } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
+import {
+  cloudUsersByType,
+  packScriptStrings,
+  selectSurveyTypes
+} from '@e2e/fixtures/helpers/nodes2SurveySelection'
+import type { SelectedType } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import type {
   LayoutData,
   NodeMeasure,
@@ -103,6 +109,27 @@ function writeLayoutData(data: LayoutData) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2))
 }
 
+function typesToSurvey(
+  directory: string,
+  types: string[],
+  frontendOnly: readonly string[]
+): SelectedType[] {
+  if (process.env.NODES2_LAYOUT_ALL_TYPES === '1')
+    return types.map((type) => ({
+      type,
+      reasons: ['sample'],
+      cloudUsers: cloudUsersByType.get(type) ?? 0
+    }))
+  const { strings, hasScripts } = packScriptStrings(directory)
+  return selectSurveyTypes({
+    types,
+    frontendOnly,
+    scriptStrings: strings,
+    cloudUsers: cloudUsersByType,
+    hasScripts
+  })
+}
+
 const surveyedPacks = packData.packs.filter(
   (pack) => pack.directory !== 'ComfyUI_devtools'
 )
@@ -117,15 +144,21 @@ test.describe(
       }) => {
         await keepMixlabOffNodeDrawHooks(comfyPage)
         await answerOutsideRequestsLocally(comfyPage)
-        const types = await packNodeTypes(
+        const allTypes = await packNodeTypes(
           comfyPage,
           pack.directory,
           pack.frontendNodeTypes
         )
         expect(
-          types,
+          allTypes,
           `${pack.directory} has node types LiteGraph can create`
         ).not.toHaveLength(0)
+        const selected = typesToSurvey(
+          pack.directory,
+          allTypes,
+          pack.frontendNodeTypes
+        )
+        const types = selected.map((entry) => entry.type)
         const classic = await surveyRenderer(
           comfyPage,
           pack.directory,
@@ -147,8 +180,11 @@ test.describe(
           pack: pack.directory,
           commit: process.env.NODES2_ACCEPTANCE_BUILD ?? 'unknown',
           finishedAt: new Date().toISOString(),
-          nodes: types.map((type, index) => ({
+          typeCount: allTypes.length,
+          nodes: selected.map(({ type, reasons, cloudUsers }, index) => ({
             type,
+            reasons,
+            cloudUsers,
             classic: classic[index].measure,
             nodes2: nodes2[index].measure,
             probes: {

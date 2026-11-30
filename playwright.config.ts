@@ -155,7 +155,7 @@ export default defineConfig<{ initialSettings: Record<string, unknown> }>({
             },
             timeout: 3_600_000,
             grep: /@acceptance-layout/,
-            fullyParallel: false
+            fullyParallel: true
           },
 
           {

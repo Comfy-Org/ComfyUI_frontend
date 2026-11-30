@@ -54,6 +54,8 @@ export interface ProbeOutcome extends ProbeTarget {
 
 export interface SurveyedNode {
   type: string
+  reasons?: string[]
+  cloudUsers?: number
   classic: NodeMeasure
   nodes2: NodeMeasure
   probes: { classic: ProbeOutcome[]; nodes2: ProbeOutcome[] }
@@ -63,6 +65,7 @@ export interface LayoutData {
   pack: string
   commit: string
   finishedAt: string
+  typeCount?: number
   nodes: SurveyedNode[]
 }
 
@@ -206,6 +209,23 @@ function drawingFindings(
     : []
 }
 
+/** Whether this survey of the node could have shown a finding of this kind, so that its absence means the problem is gone. */
+export function couldDetect(
+  kind: LayoutFinding['kind'],
+  node: SurveyedNode
+): boolean {
+  if (!node.classic.rendered || !node.classic.rect) return false
+  switch (kind) {
+    case 'drawingMissing':
+      return (node.classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS
+    case 'noResponse':
+    case 'differentResponse':
+      return node.probes.classic.length > 0
+    default:
+      return true
+  }
+}
+
 /** Differences on Nodes 2.0 that can hide, clip, mis-size or break a node, judged against classic. */
 export function layoutFindings(node: SurveyedNode): LayoutFinding[] {
   const { classic, nodes2 } = node
@@ -240,7 +260,8 @@ const FINDING_LABELS: Record<LayoutFinding['kind'], string> = {
   differentResponse: 'Control behaves differently'
 }
 
-function findingText(finding: LayoutFinding) {
+/** A finding described for a person reading the report. */
+export function findingText(finding: LayoutFinding) {
   const label = FINDING_LABELS[finding.kind]
   switch (finding.kind) {
     case 'notRendered':
@@ -264,47 +285,4 @@ function findingText(finding: LayoutFinding) {
     case 'differentResponse':
       return `${label}: ${finding.widget}, ${finding.detail}`
   }
-}
-
-const escapeHtml = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-
-function imageCell(image: string | null) {
-  return image
-    ? `<td><img src="${escapeHtml(image)}" alt=""></td>`
-    : '<td>no image</td>'
-}
-
-function nodeRow(node: SurveyedNode, findings: LayoutFinding[]) {
-  const list = findings
-    .map((finding) => `<li>${escapeHtml(findingText(finding))}</li>`)
-    .join('')
-  return `<tr><td><b>${escapeHtml(node.type)}</b><ul>${list}</ul></td>${imageCell(node.classic.image)}${imageCell(node.nodes2.image)}</tr>`
-}
-
-function packSection(data: LayoutData) {
-  const flagged = data.nodes
-    .map((node) => ({ node, findings: layoutFindings(node) }))
-    .filter(({ findings }) => findings.length > 0)
-  const rows = flagged.map(({ node, findings }) => nodeRow(node, findings))
-  const table = rows.length
-    ? `<table><tr><th>Node and differences</th><th>Litegraph</th><th>Nodes 2.0</th></tr>${rows.join('')}</table>`
-    : ''
-  return `<h2>${escapeHtml(data.pack)}</h2><p>${flagged.length} of ${data.nodes.length} node types flagged · commit ${escapeHtml(data.commit)}</p>${table}`
-}
-
-/** Renders the A/B layout gallery: every flagged node with its differences and both screenshots. */
-export function renderLayoutGallery(packs: LayoutData[]) {
-  const sorted = packs.toSorted((a, b) => a.pack.localeCompare(b.pack))
-  const flaggedTotal = sorted.reduce(
-    (sum, data) =>
-      sum + data.nodes.filter((node) => layoutFindings(node).length).length,
-    0
-  )
-  const nodeTotal = sorted.reduce((sum, data) => sum + data.nodes.length, 0)
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Nodes 2.0 layout survey</title><style>body{font:12pt sans-serif;margin:24px}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:left}img{max-width:520px}</style></head><body><h1>Nodes 2.0 layout survey</h1><p>Every node type in each pinned pack, added on Litegraph and on Nodes 2.0 at zoom 1. ${flaggedTotal} of ${nodeTotal} node types are flagged. Each flag is a measurement; the screenshots are there to confirm it.</p>${sorted.map(packSection).join('')}</body></html>`
 }
