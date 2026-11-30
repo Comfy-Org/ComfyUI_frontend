@@ -450,12 +450,11 @@ describe('useThemeService', () => {
 
   it('skips a legacy palette save for an id an extension provides, without a toast or a theme switch', async () => {
     const themeStore = useThemeStore()
-    const service = useThemeService()
-    await service.registerProvidedThemes('Chalk.Extension', [
+    await useThemeService().registerProvidedThemes('Chalk.Extension', [
       { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
     ])
 
-    await service.addCustomThemePreset({
+    await useLegacyColorPaletteService().addCustomColorPalette({
       id: 'chalk',
       name: 'Legacy chalk',
       colors: EMPTY_COLORS
@@ -466,6 +465,32 @@ describe('useThemeService', () => {
       active: themeStore.activePresetId,
       toasts: useToast().toasts
     }).toEqual({ saved: [], active: 'dark', toasts: [] })
+  })
+
+  it('refuses an explicit palette save for an id an extension provides with an error toast', async () => {
+    const service = useThemeService()
+    await service.registerProvidedThemes('Chalk.Extension', [
+      { preset: { id: 'chalk', name: 'Provided chalk', colors: EMPTY_COLORS } }
+    ])
+
+    await service.addCustomThemePreset({
+      id: 'chalk',
+      name: 'Imported chalk',
+      colors: EMPTY_COLORS
+    })
+
+    expect({
+      saved: Object.keys(useThemeStore().customPresets),
+      toasts: useToast().toasts
+    }).toEqual({
+      saved: [],
+      toasts: [
+        expect.objectContaining({
+          kind: 'error',
+          description: 'Palette with id chalk already exists'
+        })
+      ]
+    })
   })
 
   it('keeps the first provider of an id and rejects built-in ids with one warning each', async () => {

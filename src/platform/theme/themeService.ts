@@ -148,7 +148,6 @@ export const useThemeService = () => {
 
   async function addCustomThemePreset(data: unknown) {
     if (!validateThemePreset(data)) return
-    if (themeStore.isProvidedTheme(data.id)) return
     if (!themeStore.addCustomPreset(data)) {
       toastErrorHandler(new Error(`Palette with id ${data.id} already exists`))
       return
@@ -267,9 +266,17 @@ export const useThemeService = () => {
 
 export function useLegacyColorPaletteService() {
   const service = useThemeService()
+  const themeStore = useThemeStore()
+
+  async function addCustomColorPalette(data: unknown) {
+    const parsed = themePresetSchema.safeParse(data)
+    if (parsed.success && themeStore.isProvidedTheme(parsed.data.id)) return
+    return service.addCustomThemePreset(data)
+  }
+
   return {
     getActiveColorPalette: () => service.getActiveTheme().preset,
-    addCustomColorPalette: service.addCustomThemePreset,
+    addCustomColorPalette,
     deleteCustomColorPalette: service.deleteCustomThemePreset,
     loadColorPalette: service.setActiveTheme,
     exportColorPalette: service.exportThemePreset,
