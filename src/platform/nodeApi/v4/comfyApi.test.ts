@@ -6,13 +6,12 @@ import { API_VERSION } from './apiVersion'
 import { createComfyApi } from './comfyApi'
 
 describe('the node API root', () => {
-  it('reports its version and compares against one', () => {
+  it('reports its version as three numbers a pack compares itself', () => {
     const { comfy } = createComfyApi({ getGraph: () => null })
     const [major, minor, patch] = API_VERSION
 
     expect(comfy.getApiVersion()).toEqual([major, minor, patch])
-    expect(comfy.isApiVersionAtLeast(`v${major}.${minor}.${patch}`)).toBe(true)
-    expect(comfy.isApiVersionAtLeast(`v${major + 1}.0.0`)).toBe(false)
+    expect(comfy).not.toHaveProperty('isApiVersionAtLeast')
   })
 
   it('tells a pack when the host says the app is ready', () => {
@@ -35,10 +34,8 @@ describe('the node API root', () => {
   it('shares no mutable object between packs through its members', () => {
     const { comfy } = createComfyApi({ getGraph: () => null })
 
-    expect(Reflect.get(comfy.isApiVersionAtLeast, 'prototype')).toBeUndefined()
-    expect(() =>
-      Reflect.construct(comfy.isApiVersionAtLeast, ['v4.0.0'])
-    ).toThrow(TypeError)
+    expect(Reflect.get(comfy.getApiVersion, 'prototype')).toBeUndefined()
+    expect(() => Reflect.construct(comfy.getApiVersion, [])).toThrow(TypeError)
   })
 
   it('gives each instance its own readiness', () => {

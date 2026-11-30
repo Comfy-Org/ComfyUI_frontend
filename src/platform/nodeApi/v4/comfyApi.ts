@@ -3,7 +3,7 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import { createDocumentHandles } from '@/platform/nodeApi/shared/documentHandles'
 import type { VersionHost } from '@/platform/nodeApi/shared/versionHost'
 
-import { API_VERSION, isApiVersionAtLeast } from './apiVersion'
+import { API_VERSION } from './apiVersion'
 import { createAppLifecycle } from './appLifecycle'
 import type { EditHistory } from './edit/editRunner'
 import { createEdits } from './edit/edits'
@@ -74,7 +74,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
 
   const comfy = Object.freeze({
     getApiVersion: () => API_VERSION,
-    isApiVersionAtLeast,
     registerPack: packs.registerPack,
     onReady: lifecycle.onReady,
     defs: definitions.defs,

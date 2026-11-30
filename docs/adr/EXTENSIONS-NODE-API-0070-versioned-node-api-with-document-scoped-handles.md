@@ -42,12 +42,11 @@ look in a particular graph, use `comfy.graph.root()` or
    import and only adds: no feature of an earlier version changes. A call
    that needs different inputs, results or behavior is added beside the old
    one as `<name>_v2()`. A bug fix is generally not a patch.
-2. A pack checks for a patch with `comfy.isApiVersionAtLeast('v4.0.0')`, or
-   reads the frozen `[major, minor, patch]` from `comfy.getApiVersion()`. The
-   check takes exactly three numbers with an optional `v` and throws a
-   `TypeError` for anything else, because a looser spelling compares
-   differently from what its author meant. A pack that must also run on an
-   editor without V4 detects it before importing (decision 7).
+2. A pack checks for a patch by reading the frozen `[major, minor, patch]`
+   from `comfy.getApiVersion()`. `comfy.isApiVersionAtLeast(version)` is
+   withdrawn: no converted pack calls it, and comparing three numbers needs
+   no parser of version spellings. A pack that must also run on an editor
+   without V4 detects it before importing (decision 7).
 3. A new module does not move a pack to a new version. A pack keeps working
    on the module it imports until the host removes that module.
 4. A new version starts as a copy of the previous contract and

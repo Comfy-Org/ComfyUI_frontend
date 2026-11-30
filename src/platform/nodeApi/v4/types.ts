@@ -18,11 +18,6 @@ export interface Comfy {
    * Throws `TypeError` for an invalid module URL, an unrecognized pack when verification is available, or an id naming a node field. */
   registerPack(meta: { readonly url: string }): PackId
   /**
-   * True if this API is `version` or newer. `version` is written `v4.0.0`:
-   * three numbers, with the `v` optional. Anything else throws a `TypeError`.
-   */
-  isApiVersionAtLeast(version: string): boolean
-  /**
    * Runs `listener` once the app is set up, before the first workflow loads;
    * on the next microtask if it already is.
    */
