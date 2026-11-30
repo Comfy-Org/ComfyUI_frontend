@@ -31,7 +31,6 @@ import {
 } from '@/scripts/clipspace'
 import type { Clipspace } from '@/scripts/clipspace'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-import { provideCoreNodeTypeCheck } from '@/lib/litegraph/src/canvas/coreNodeTypeAccess'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { createMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
 import {
@@ -1224,10 +1223,6 @@ export class ComfyApp implements IComfyApp {
     )
 
     await this.registerNodes()
-    const nodeDefStore = useNodeDefStore()
-    provideCoreNodeTypeCheck(
-      (type) => nodeDefStore.nodeDefsByName[type]?.isCoreNode
-    )
 
     this.addDropHandler()
 
@@ -1252,15 +1247,10 @@ export class ComfyApp implements IComfyApp {
   }
 
   private updateVueAppNodeDefs(defs: Record<string, ComfyNodeDefV1>) {
-    // Frontend only nodes registered by custom nodes.
-    // Example: https://github.com/rgthree/rgthree-comfy/blob/dd534e5384be8cf0c0fa35865afe2126ba75ac55/src_web/comfyui/fast_groups_bypasser.ts#L10
-
-    // Only create frontend_only definitions for nodes that don't have backend definitions
     const frontendOnlyDefs: Record<string, ComfyNodeDefV1> = {}
     for (const [name, node] of Object.entries(
       LiteGraph.registered_node_types
     )) {
-      // Skip if we already have a backend definition or system definition
       if (name in defs || name in SYSTEM_NODE_DEFS || node.skip_list) {
         continue
       }
@@ -1292,6 +1282,12 @@ export class ComfyApp implements IComfyApp {
       nodeDefArray
     )
     nodeDefStore.updateNodeDefs(nodeDefArray)
+    for (const [name, nodeType] of Object.entries(
+      LiteGraph.registered_node_types
+    )) {
+      if (name in SYSTEM_NODE_DEFS)
+        nodeType.nodeData ??= nodeDefStore.nodeDefsByName[name]
+    }
     useModelToNodeStore().registerDefaults()
   }
 
