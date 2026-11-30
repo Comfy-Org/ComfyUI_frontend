@@ -32,8 +32,8 @@ function menuCallback<K extends keyof MenuCallbacks>(
 export interface CheckedMenuItem {
   readonly label: NodeMenuItem['label']
   readonly when: ((node: NodeHandle) => unknown) | undefined
-  readonly run: NodeMenuItem['run']
-  readonly items: NodeMenuItem['items']
+  readonly run: MenuCallbacks['run'] | undefined
+  readonly items: MenuCallbacks['items'] | undefined
   readonly order: number
 }
 
@@ -60,10 +60,7 @@ export function checkedMenuItem(item: unknown): CheckedMenuItem {
       : menuCallback('label', fields.label)
   const when = menuCallback('when', fields.when)
   const run = menuCallback('run', fields.run)
-  const items =
-    typeof fields.items === 'function'
-      ? menuCallback('items', fields.items)
-      : checkedSubMenu(fields.items)
+  const items = menuCallback('items', fields.items)
   if (label === undefined) {
     throw invalidArgument(
       'addMenuItem',
@@ -71,8 +68,12 @@ export function checkedMenuItem(item: unknown): CheckedMenuItem {
       label
     )
   }
-  if (run === undefined && items === undefined) {
-    throw invalidArgument('addMenuItem', 'a run function or items', item)
+  if ((run === undefined) === (items === undefined)) {
+    throw invalidArgument(
+      'addMenuItem',
+      'either a run or an items function',
+      item
+    )
   }
   if (typeof order !== 'number' || !Number.isFinite(order)) {
     throw invalidArgument(
@@ -97,25 +98,20 @@ export function menuEntry(
   if (typeof label !== 'string') {
     throw invalidArgument('label', 'to give text', label)
   }
-  const items =
-    typeof item.items === 'function'
-      ? checkedSubMenu(asked(item.items(node)))
-      : item.items
-  if (items?.length) {
-    return {
-      content: label,
-      has_submenu: true,
-      submenu: {
-        options: items.map((child) => ({
-          content: child.label,
-          callback: () => runOn(child.run, node, isLive)
-        }))
-      }
+  const { run } = item
+  if (run) return { content: label, callback: () => runOn(run, node, isLive) }
+  const items = item.items && checkedSubMenu(asked(item.items(node)))
+  if (!items?.length) return undefined
+  return {
+    content: label,
+    has_submenu: true,
+    submenu: {
+      options: items.map((child) => ({
+        content: child.label,
+        callback: () => runOn(child.run, node, isLive)
+      }))
     }
   }
-  const { run } = item
-  if (!run) return undefined
-  return { content: label, callback: () => runOn(run, node, isLive) }
 }
 
 function runOn(
@@ -127,16 +123,9 @@ function runOn(
   callListener('addMenuItem', () => run(node))
 }
 
-function checkedSubMenu(
-  items: unknown
-): readonly NodeSubMenuItem[] | undefined {
-  if (items === undefined) return undefined
+function checkedSubMenu(items: unknown): readonly NodeSubMenuItem[] {
   if (!Array.isArray(items)) {
-    throw invalidArgument(
-      'addMenuItem',
-      'items that are a list or a function',
-      items
-    )
+    throw invalidArgument('items', 'to give a list', items)
   }
   return Object.freeze(items.map(checkedSubMenuItem))
 }

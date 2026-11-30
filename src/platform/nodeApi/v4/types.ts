@@ -509,18 +509,26 @@ export interface NodeDefBuilder {
   addMenuItem(item: NodeMenuItem): void
 }
 
-/** An entry of a node's context menu. It needs `run`, `items`, or both. */
-export interface NodeMenuItem {
+/** An entry of a node's context menu: `run` makes it a command and `items` a submenu; it takes one of the two. */
+export type NodeMenuItem = NodeMenuCommand | NodeMenuSubmenu
+
+interface NodeMenuEntry {
   readonly label: string | ((node: NodeHandle) => string)
   /** Shown only when this returns `true`. */
   when?(node: NodeHandle): boolean
-  run?(node: NodeHandle): void
-  /** A submenu, or a function of the node that gives one. An empty one is not shown. */
-  readonly items?:
-    | readonly NodeSubMenuItem[]
-    | ((node: NodeHandle) => readonly NodeSubMenuItem[])
   /** Lower comes first; none counts as 0. Ties keep the order they were added in. */
   readonly order?: number
+}
+
+interface NodeMenuCommand extends NodeMenuEntry {
+  run(node: NodeHandle): void
+  readonly items?: undefined
+}
+
+interface NodeMenuSubmenu extends NodeMenuEntry {
+  /** Gives the submenu for the node each time the menu opens. An empty one is not shown. */
+  items(node: NodeHandle): readonly NodeSubMenuItem[]
+  readonly run?: undefined
 }
 
 export interface NodeSubMenuItem {

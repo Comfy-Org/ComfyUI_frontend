@@ -454,14 +454,20 @@ flowchart TD
     nodes through the host extension's `getNodeMenuItems` hook, which both
     renderers' menus collect. The item is checked whole and copied when it is
     added: a plain object of `label` (text or a function), `when`, `run`,
-    `items` and `order` only, with `run`, `items` or both. Submenus are one
-    level deep, as every stored pack uses them.
+    `items` and `order` only, with exactly one of `run` (a command) and
+    `items` (a submenu, given as a function of the node). Submenus are one
+    level deep, as every stored pack uses them. Two forms of the 4.0 proposal
+    are withdrawn and refused: a static `items` array (7 sites in 4
+    converted packs, rewritten as `items: () => [...]`), which duplicated the
+    function, and an item with both `run` and `items` that ran when its
+    submenu was empty (1 site, custom-scripts, rewritten as two entries
+    whose `when` tests are each other's opposite).
 31. Each time a node's menu opens, an item with `when` shows only if it
     returns `true`; a label and a submenu function are asked then, with the
     node's handle, inside the listener isolation. An item whose function
     throws or gives something unusable is left out for that open and
-    reported the first time only. An empty submenu needs `run` to stay
-    visible. Entries sort by `order` (default 0), ties in insertion order. A
+    reported the first time only. An empty submenu is not shown. Entries
+    sort by `order` (default 0), ties in insertion order. A
     `run`, in a submenu too, does nothing for a node removed since the menu
     opened, or once the extension that added the item is disposed: the entry
     the menu holds checks at the click that the item is still one of the
