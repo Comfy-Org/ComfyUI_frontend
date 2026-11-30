@@ -1,11 +1,11 @@
 <template>
   <Button
-    variant="secondary"
+    variant="textonly"
     size="unset"
     :class="
       cn(
-        'h-auto w-full justify-start gap-3 rounded-xl p-3 text-left whitespace-normal hover:bg-secondary/80',
-        active && 'ring-1 ring-ring'
+        'h-auto w-full justify-start gap-3 rounded-xl p-3 text-left whitespace-normal hover:bg-secondary/50',
+        active && 'bg-secondary/50 ring-1 ring-ring'
       )
     "
     :disabled
@@ -13,7 +13,7 @@
     @click="emit('ask')"
   >
     <span
-      class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-background"
+      class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary"
       aria-hidden="true"
     >
       <i class="icon-[lucide--astroid]" />

@@ -59,7 +59,7 @@
           :is-searching="isSearching"
           :can-ask-agent="canAskAgent"
           :is-opening-agent="isOpeningAgent"
-          :active-target="activeTarget"
+          :active-target="enterTarget"
           :loading-template-id="loadingTemplateId"
           @ask="act({ kind: 'agent' })"
           @open="openTemplate"
