@@ -54,7 +54,6 @@ export interface CheckedDefinition {
   readonly description: string
   readonly inputs: readonly CheckedSlot[]
   readonly outputs: readonly CheckedSlot[]
-  readonly execution: 'backend' | 'frontend'
   readonly presentation: CheckedPresentation
   readonly hooks: DefinitionHooks
 }
@@ -66,7 +65,6 @@ const DEFINITION_FIELDS = {
   description: true,
   inputs: true,
   outputs: true,
-  execution: true,
   presentation: true,
   onCreated: true,
   onConfigured: true,
@@ -75,8 +73,6 @@ const DEFINITION_FIELDS = {
   onConnectionsChanged: true,
   onPropertyChanged: true
 } satisfies Record<keyof NodeDefinition, true>
-
-const EXECUTIONS = ['backend', 'frontend'] as const
 
 /** Refuses a definition an untyped caller got wrong, before anything is registered. */
 export function checkedDefinition(given: unknown): CheckedDefinition {
@@ -94,7 +90,6 @@ export function checkedDefinition(given: unknown): CheckedDefinition {
     description: optionalText('description', definition.description) ?? '',
     inputs: checkedSlots('inputs', definition.inputs),
     outputs: checkedSlots('outputs', definition.outputs),
-    execution: checkedExecution(definition.execution),
     presentation: checkedPresentation(definition.presentation),
     hooks: {
       onCreated: optionalHook('onCreated', definition.onCreated),
@@ -133,7 +128,7 @@ export function registerDefinedType(
   definition: CheckedDefinition,
   { packId, verified }: IssuedPack
 ): typeof LGraphNode {
-  const { title, inputs, outputs, execution, presentation } = definition
+  const { title, inputs, outputs, presentation } = definition
   const stamp = verified ? packStamp(packId) : {}
   class DefinedNode extends LGraphNode {
     static override title = title
@@ -148,8 +143,7 @@ export function registerDefinedType(
       for (const { name, type, shape } of outputs) {
         this.addOutput(name, type, shape === undefined ? {} : { shape })
       }
-      if (execution === 'frontend') this.isVirtualNode = true
-      else this.comfyClass = definition.type
+      this.isVirtualNode = true
     }
 
     override configure(info: ISerialisedNode): void {
@@ -260,17 +254,4 @@ function checkedSlots(
       shape
     })
   })
-}
-
-function checkedExecution(execution: unknown): CheckedDefinition['execution'] {
-  if (execution === undefined) return 'frontend'
-  const known = EXECUTIONS.find((name) => name === execution)
-  if (known === undefined) {
-    throw invalidArgument(
-      'define',
-      `an execution of ${EXECUTIONS.join(' or ')}`,
-      execution
-    )
-  }
-  return known
 }

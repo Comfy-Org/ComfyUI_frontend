@@ -615,8 +615,6 @@ export interface NodeDefinition {
   readonly description?: string
   readonly inputs?: readonly NodeDefinitionSlot[]
   readonly outputs?: readonly NodeDefinitionOutput[]
-  /** `'frontend'`, the default, leaves the node out of the prompt; `'backend'` sends it as its type. */
-  readonly execution?: 'backend' | 'frontend'
   readonly presentation?: NodePresentation
   onCreated?(node: NodeHandle, event: NodeCreatedEvent): void
   /** `data` is the saved node with this pack's own fields, as `NodeDefBuilder.onConfigured` gives it. */

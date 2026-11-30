@@ -311,21 +311,19 @@ describe('node hooks on the host paths', () => {
   })
 
   describe('a defined type in the prompt', () => {
-    it('sends a backend node to the server as its type, and leaves a frontend one out', async () => {
-      onTestFinished(
-        defs.define(packId, { type: 'Pack/Backend', execution: 'backend' })
-      )
+    it('leaves a defined node out of the prompt, as frontend is the only way a pack defines a type', async () => {
       onTestFinished(defs.define(packId, { type: 'Pack/Frontend' }))
-      for (const type of ['Pack/Backend', 'Pack/Frontend']) {
-        const node = LiteGraph.createNode(type)
-        assert(node)
-        graph.add(node)
-      }
+      const node = LiteGraph.createNode('Pack/Frontend')
+      assert(node)
+      graph.add(node)
+      const backend = new LGraphNode('Backend')
+      backend.comfyClass = 'Backend'
+      graph.add(backend)
 
       const { output } = await graphToPrompt(graph)
 
       expect(Object.values(output).map((entry) => entry.class_type)).toEqual([
-        'Pack/Backend'
+        'Backend'
       ])
     })
   })

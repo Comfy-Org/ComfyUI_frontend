@@ -538,9 +538,7 @@ describe('node definitions', () => {
     })
 
     it('keeps a frontend node frontend when an extension of it is disposed', () => {
-      onTestFinished(
-        defs.define(packId, { type: 'Frontend', execution: 'frontend' })
-      )
+      onTestFinished(defs.define(packId, { type: 'Frontend' }))
       const stop = defs.extend(packId, 'Frontend', () => {})
 
       stop()
@@ -619,8 +617,12 @@ describe('node definitions', () => {
         }
       },
       {
-        name: 'an unknown execution',
-        definition: { type: 'T', execution: 'worker' }
+        name: 'an execution, which a defined type no longer takes',
+        definition: { type: 'T', execution: 'frontend' }
+      },
+      {
+        name: 'a backend execution',
+        definition: { type: 'T', execution: 'backend' }
       }
     ])('refuses $name and registers nothing', ({ definition }) => {
       const before = Object.keys(LiteGraph.registered_node_types)

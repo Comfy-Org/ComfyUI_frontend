@@ -149,11 +149,12 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     class is the API's own subclass of `LGraphNode`: it adds the declared
     inputs and outputs and takes the title, category and description. The
     type joins the index and every extension that picks it applies.
-    - `execution: 'frontend'`, the default, makes its nodes virtual, so the
-      prompt leaves them out. With `'backend'`, its nodes carry the type as
-      their `comfyClass`, so the prompt sends that `class_type`, which the
-      server must know. Every stored pack that defines a type passes
-      `'frontend'` (17 sites in 9 packs).
+    - Its nodes are virtual, so the prompt leaves them out: a type the
+      backend runs is the backend's to declare. The `execution` field of the
+      4.0 proposal, `'frontend'` by default or `'backend'` to send the type as
+      its `class_type`, is withdrawn and refused as an unknown field. Every
+      converted pack that defines a type passed `'frontend'` (17 defines in 9
+      packs), so the converter drops the field.
     - An output's `shape` is given to `addOutput` as the host's `RenderShape`,
       through the name table `updateSlot` uses (`edit/slotVocabulary.ts`), so
       the host draws and saves it and a load keeps it; `'default'` leaves the
@@ -189,8 +190,7 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     that slot edits accept (ADR-EXTENSIONS-NODE-API-0073 decision 16: the
     host's slot-type registry fails to make a node otherwise); for an output
     an optional `shape` of `'default'`, `'optional'`, `'list'` or
-    `'directional'`; an `execution` of `'backend'` or `'frontend'`; and a
-    presentation of `title` (`'default'` or `'hidden'`), `resizable` and
+    `'directional'`; and a presentation of `title` (`'default'` or `'hidden'`), `resizable` and
     `collapsible` (booleans) only. A slot name may be empty, because a stored
     pack declares one. Whether the type name is taken is checked last, after
     every read of the definition and just before the class registers,
