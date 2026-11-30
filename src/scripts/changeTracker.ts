@@ -492,9 +492,9 @@ export class ChangeTracker implements WorkflowChangeTracker {
    *
    * @internal Not part of the public extension API.
    */
-  adoptLoadedGraph() {
-    if (!this.loadHooks?.userActed) this.takeLoadedGraph()
-    else this.captureCanvasState()
+  adoptLoadedGraph(hooksRan: boolean) {
+    if (this.loadHooks?.userActed) this.captureCanvasState()
+    else if (hooksRan) this.takeLoadedGraph()
   }
 
   private takeLoadedGraph() {

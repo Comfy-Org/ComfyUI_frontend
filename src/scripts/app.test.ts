@@ -491,7 +491,7 @@ describe('ComfyApp', () => {
       useTeamWorkspaceStore().waitForWorkspaceSwitch
     ).mockResolvedValue()
     mockExtensionService.invokeExtensions.mockReturnValue([])
-    mockExtensionService.invokeExtensionsAsync.mockResolvedValue(undefined)
+    mockExtensionService.invokeExtensionsAsync.mockResolvedValue([])
     vi.mocked(extractFilesFromDragEvent).mockResolvedValue([])
     mockImportA1111.mockResolvedValue('imported')
     mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
@@ -1095,6 +1095,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'afterConfigureGraph') owned.extra.normalized = true
+          return []
         }
       )
 
@@ -1424,6 +1425,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === releaseHook) workflow.releaseGraph()
+            return []
           }
         )
 
@@ -2036,11 +2038,12 @@ describe('ComfyApp', () => {
       })
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           const steps = app.rootGraph
             .findNodesByType('KSampler')[0]
             ?.widgets?.find((widget) => widget.name === 'steps')
           if (steps) steps.value = 47
+          return []
         }
       )
 
@@ -2276,6 +2279,7 @@ describe('ComfyApp', () => {
                 reachedPause = true
                 await pause
               }
+              return []
             }
           )
         }
@@ -2382,6 +2386,7 @@ describe('ComfyApp', () => {
               reachedPause = true
               await pause
             }
+            return []
           }
         )
 
@@ -2473,6 +2478,7 @@ describe('ComfyApp', () => {
             reachedPause = true
             await pause
           }
+          return []
         }
       )
 
@@ -2515,6 +2521,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'beforeConfigureGraph') tracker.captureCanvasState()
+          return []
         }
       )
 
@@ -2981,11 +2988,12 @@ describe('ComfyApp', () => {
         })
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
-            if (hook !== 'afterConfigureGraph') return
+            if (hook !== 'afterConfigureGraph') return []
             const steps = app.rootGraph
               .findNodesByType('KSampler')[0]
               ?.widgets?.find((widget) => widget.name === 'steps')
             if (steps) steps.value = 47
+            return []
           }
         )
 
@@ -3097,6 +3105,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === 'afterConfigureGraph') tracker.captureCanvasState()
+            return []
           }
         )
 
@@ -3157,6 +3166,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'beforeLoadGraph')
               graph.nodes[0].title = 'edited-during-preparation'
+            return []
           }
         )
 
@@ -3331,6 +3341,7 @@ describe('ComfyApp', () => {
           const node = graphA.getNodeById(toNodeId(1))
           if (hook === 'afterLoadGraph' && node)
             node.title = 'Set on the switch'
+          return []
         }
       )
 
@@ -3487,7 +3498,7 @@ describe('ComfyApp', () => {
             change?.()
             started()
             await resumed
-            return []
+            return [undefined]
           }
         )
         return { started: hasStarted, resume: () => resume() }
@@ -3719,7 +3730,7 @@ describe('ComfyApp', () => {
               if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--)
                 return []
               node.title = 'Set by a hook'
-              return []
+              return [undefined]
             }
           )
           await load()
@@ -3813,7 +3824,7 @@ describe('ComfyApp', () => {
             async (hook) => {
               if (hook !== 'afterLoadGraph' || !hookRunsLeft--) return []
               edits.push(comfy.graph.node('1')?.setTitle('Set by a hook'))
-              return []
+              return [undefined]
             }
           )
           await reload(tracker)
@@ -3844,7 +3855,7 @@ describe('ComfyApp', () => {
             const node = app.rootGraph.nodes.at(0)
             if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
             node.color = '#123456'
-            return []
+            return [undefined]
           }
         )
         await app.loadGraphData(structuredClone(tracker.activeState), false)
@@ -3933,6 +3944,47 @@ describe('ComfyApp', () => {
         expect(next).not.toBe(kept)
         expect(kept.isDeleted).toBe(true)
         expect(tracker.redoQueue).toHaveLength(0)
+      })
+
+      it('runs the serializers of a loaded graph once when no load hook ran, and again to take what one changed', async () => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        let serialized = 0
+        class CountsItsSerializations extends LGraphNode {
+          override onSerialize() {
+            serialized++
+          }
+        }
+        LiteGraph.registerNodeType(
+          'CountsItsSerializations',
+          CountsItsSerializations
+        )
+        const saved = workflowWithFixedIdAndOneNode()
+        const counted = {
+          ...saved,
+          nodes: saved.nodes.map((node) => ({
+            ...node,
+            type: 'CountsItsSerializations'
+          }))
+        }
+        await app.loadGraphData(structuredClone(counted), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+        const withoutHooks = serialized
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'afterLoadGraph') return []
+            const node = app.rootGraph.nodes.at(0)
+            if (node) node.title = 'Set by a hook'
+            return [undefined]
+          }
+        )
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+
+        expect([withoutHooks, serialized]).toEqual([1, 2])
+        expect(tracker.activeState.nodes[0]?.title).toBe('Set by a hook')
       })
 
       describe('a saved workflow opened with a recovered draft', () => {
@@ -4811,9 +4863,10 @@ describe('ComfyApp', () => {
       let hookReached = false
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook: string) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           hookReached = true
           await hookHeld
+          return []
         }
       )
       let load: Promise<unknown> | undefined
@@ -7260,6 +7313,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'afterLoadGraph')
             loadedMarkers.push(app.rootGraph.extra.marker)
+          return []
         }
       )
 
@@ -7323,6 +7377,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'afterLoadGraph')
               loadedMarkers.push(app.rootGraph.extra.marker)
+            return []
           }
         )
 
@@ -7405,6 +7460,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'beforeConfigureGraph')
             nodesDuringPreparation = app.rootGraph.nodes.length
+          return []
         }
       )
 
@@ -8454,6 +8510,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (method: string, defs: Record<string, ComfyNodeDef>) => {
           if (method === 'addCustomNodeDefs') defs.Custom = custom
+          return []
         }
       )
       useExtensionStore().oweNodeDefHooks()

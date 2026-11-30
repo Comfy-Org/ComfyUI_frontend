@@ -4751,7 +4751,7 @@ describe('useWorkflowService', () => {
           draft,
           app.rootGraph
         )
-        tracker.adoptLoadedGraph()
+        tracker.adoptLoadedGraph(true)
 
         expect(tracker.initialState).toBe(saved)
         expect(existingWorkflow.isModified).toBe(true)

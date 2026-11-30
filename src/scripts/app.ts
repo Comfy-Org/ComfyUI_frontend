@@ -1445,10 +1445,11 @@ export class ComfyApp implements IComfyApp {
     const tracker = useWorkflowStore().activeWorkflow?.changeTracker
     tracker?.beginLoadHooks()
     try {
-      await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
+      const hooks =
+        await useExtensionService().invokeExtensionsAsync('afterLoadGraph')
       const workflow = useWorkflowStore().activeWorkflow ?? undefined
       stopLoading()
-      workflow?.changeTracker.adoptLoadedGraph()
+      workflow?.changeTracker.adoptLoadedGraph(hooks.length > 0)
       return workflow
     } finally {
       tracker?.endLoadHooks()
