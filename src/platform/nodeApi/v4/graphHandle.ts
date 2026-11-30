@@ -4,7 +4,7 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 
 import type { GraphScopeFor } from './graphScopeHandle'
 import type { NodeHandles } from './nodeHandle'
-import { checkedNodeQuery, graphsIn, nodeOfExactType } from './nodeQuery'
+import { checkedNodeQuery, graphsIn } from './nodeQuery'
 import type { GraphHandle, NodeQuery } from './types'
 
 type GraphHandleReads =
@@ -12,7 +12,6 @@ type GraphHandleReads =
   | 'version'
   | 'node'
   | 'nodes'
-  | 'nodesOfType'
   | 'queryNodes'
   | 'root'
   | 'subgraphs'
@@ -40,8 +39,6 @@ export function createGraphHandle(
 
     node: (id: string) => nodes.find(visible(), id),
     nodes: () => nodes.list(graphsIn('visible', visible())),
-    nodesOfType: (type: string) =>
-      nodes.list(graphsIn('visible', visible()), nodeOfExactType(type)),
     queryNodes(query: NodeQuery = {}) {
       const { scope, selects } = checkedNodeQuery(query)
       return nodes.list(graphsIn(scope, visible()), selects)

@@ -29,16 +29,8 @@ export function checkedNodeQuery(query: NodeQuery): CheckedNodeQuery {
   }
 }
 
-/** True for a node whose type is exactly `type`. Refuses anything but a name. */
-export function nodeOfExactType(type: unknown): (node: LGraphNode) => boolean {
-  if (typeof type !== 'string') {
-    throw invalidArgument('nodesOfType', 'a type name', type)
-  }
-  return (node) => node.type === type
-}
-
 function nodeOfType(type: unknown): (node: LGraphNode) => boolean {
-  if (typeof type === 'string') return nodeOfExactType(type)
+  if (typeof type === 'string') return (node) => node.type === type
   if (Array.isArray(type)) {
     const unusable = type.findIndex((name) => typeof name !== 'string')
     if (unusable !== -1) {

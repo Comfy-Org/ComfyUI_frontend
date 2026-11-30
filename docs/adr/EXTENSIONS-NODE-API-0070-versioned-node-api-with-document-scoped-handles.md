@@ -34,7 +34,12 @@ const title = node?.getTitle()
 graph and document it was taken from: opening a subgraph changes where
 `comfy.graph.node()` looks, but does not retarget a handle already held. To
 look in a particular graph, use `comfy.graph.root()` or
-`comfy.graph.subgraphs()`.
+`comfy.graph.subgraphs()`. `comfy.graph.queryNodes({ type, scope })` is the
+one way to find nodes by type. `nodesOfType(type)` is withdrawn: it was the
+same query limited to the graph on screen, and a converted pack that used it
+missed the nodes inside subgraphs; its 21 sites in 9 converted packs become
+`queryNodes({ type })`, which keeps that limit until a person widens the
+scope.
 
 1. The module path carries the major and minor version. A new major is a new
    module, `v<major>.js`, at minor zero (the `_0` is dropped). A new minor,

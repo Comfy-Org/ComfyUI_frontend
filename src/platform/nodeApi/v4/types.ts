@@ -38,7 +38,6 @@ export interface GraphHandle {
   node(id: string): NodeHandle | undefined
   /** Every node in the graph on screen, in the graph's own order. */
   nodes(): readonly NodeHandle[]
-  nodesOfType(type: string): readonly NodeHandle[]
   /** The nodes a query selects: the root graph's first, then each subgraph's. */
   queryNodes(query?: NodeQuery): readonly NodeHandle[]
   /** The root graph of the open document. */
