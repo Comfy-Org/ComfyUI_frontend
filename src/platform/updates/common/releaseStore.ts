@@ -8,6 +8,7 @@ import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverl
 import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { stringToLocale } from '@/utils/formatUtil'
 
@@ -248,7 +249,13 @@ export const useReleaseStore = defineStore('release', () => {
     })
   }
 
-  // Fetch releases from API
+  async function cohortTargetingAuthHeader() {
+    if (!isCloud) return null
+    return useAuthStore()
+      .getAuthHeader()
+      .catch(() => null)
+  }
+
   async function fetchReleases(): Promise<void> {
     if (isLoading.value) {
       return
@@ -258,7 +265,6 @@ export const useReleaseStore = defineStore('release', () => {
       return
     }
 
-    // Skip fetching if API nodes are disabled via argv
     if (
       systemStatsStore.systemStats?.system.argv?.includes('--disable-api-nodes')
     ) {
@@ -268,10 +274,11 @@ export const useReleaseStore = defineStore('release', () => {
     error.value = null
 
     try {
-      // Ensure system stats are loaded
       if (!systemStatsStore.systemStats) {
         await until(systemStatsStore.isInitialized)
       }
+
+      const authHeader = await cohortTargetingAuthHeader()
 
       const fetchedReleases = await releaseService.getReleases(
         {
@@ -282,7 +289,8 @@ export const useReleaseStore = defineStore('release', () => {
         },
         {
           deployEnvironment:
-            systemStatsStore.systemStats?.system.deploy_environment
+            systemStatsStore.systemStats?.system.deploy_environment,
+          ...(authHeader && { authHeader })
         }
       )
 

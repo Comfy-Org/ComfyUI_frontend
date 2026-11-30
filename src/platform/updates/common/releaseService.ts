@@ -83,9 +83,17 @@ export const useReleaseService = () => {
 
   const getReleases = async (
     params: GetReleasesParams,
-    options: { signal?: AbortSignal; deployEnvironment?: string } = {}
+    options: {
+      signal?: AbortSignal
+      deployEnvironment?: string
+      authHeader?: Record<string, string> | null
+    } = {}
   ): Promise<ReleaseNote[] | null> => {
-    const { signal, deployEnvironment } = options
+    const { signal, deployEnvironment, authHeader } = options
+    const headers = {
+      ...(deployEnvironment && { 'Comfy-Env': deployEnvironment }),
+      ...authHeader
+    }
     const endpoint = '/releases'
     const errorContext = 'Failed to get releases'
     const routeSpecificErrors = {
@@ -98,9 +106,7 @@ export const useReleaseService = () => {
           baseURL: getComfyApiBaseUrl(),
           params,
           signal,
-          headers: deployEnvironment
-            ? { 'Comfy-Env': deployEnvironment }
-            : undefined
+          headers: Object.keys(headers).length > 0 ? headers : undefined
         }),
       errorContext,
       routeSpecificErrors

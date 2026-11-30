@@ -30,6 +30,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   }
 }))
 
+const mockGetAuthHeader = vi.hoisted(() =>
+  vi.fn<() => Promise<Record<string, string> | null>>()
+)
+vi.mock(import('@/stores/authStore'), () => ({
+  useAuthStore: () => ({ getAuthHeader: mockGetAuthHeader })
+}))
+
 vi.mock(import('@/platform/updates/common/releaseService'), () => {
   const getReleases = vi.fn()
   const isLoading = ref(false)
@@ -666,6 +673,38 @@ describe('useReleaseStore', () => {
   describe('isCloud environment (FE-1237)', () => {
     beforeEach(() => {
       mockData.isCloud = true
+      mockGetAuthHeader.mockResolvedValue(null)
+    })
+
+    it('sends the auth header so the server can target cohorts', async () => {
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
+      mockGetAuthHeader.mockResolvedValue({ Authorization: 'Bearer token' })
+      vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+
+      await store.initialize()
+
+      expect(releaseService.getReleases).toHaveBeenCalledWith(
+        expect.objectContaining({ project: 'cloud' }),
+        {
+          deployEnvironment: undefined,
+          authHeader: { Authorization: 'Bearer token' }
+        }
+      )
+    })
+
+    it('still fetches untargeted release notes when auth fails', async () => {
+      const store = useReleaseStore()
+      const releaseService = useReleaseService()
+      mockGetAuthHeader.mockRejectedValue(new Error('not signed in'))
+      vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
+
+      await store.initialize()
+
+      expect(releaseService.getReleases).toHaveBeenCalledWith(
+        expect.objectContaining({ project: 'cloud' }),
+        { deployEnvironment: undefined }
+      )
     })
 
     it('should use comfyui_version, not cloud_version, as the current version', async () => {
