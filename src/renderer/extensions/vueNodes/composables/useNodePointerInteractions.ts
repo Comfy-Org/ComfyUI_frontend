@@ -54,6 +54,16 @@ export function useNodePointerInteractions(
   let press: Press | null = null
   const isDragging = ref(false)
 
+  function allowsInteraction() {
+    const { canvas } = canvasStore
+    const node = canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id)
+    return !!(canvas?.allow_interaction || node?.flags.allow_interaction)
+  }
+
+  function handlesPress() {
+    return shouldHandleNodePointerEvents.value && allowsInteraction()
+  }
+
   function canDrag() {
     return !toValue(nodeStateRef).flags.pinned
   }
@@ -163,7 +173,7 @@ export function useNodePointerInteractions(
   function onPointerdown(event: PointerEvent) {
     if (forwardMiddlePointerIfNeeded(event, isMiddlePointerInput)) return
 
-    if (!shouldHandleNodePointerEvents.value) {
+    if (!handlesPress()) {
       forwardEventToCanvas(event)
       return
     }
@@ -229,7 +239,7 @@ export function useNodePointerInteractions(
 
   function onPointerup(event: PointerEvent) {
     if (forwardMiddlePointerIfNeeded(event, isMiddleButtonEvent)) return
-    if (!shouldHandleNodePointerEvents.value) {
+    if (!handlesPress()) {
       forwardEventToCanvas(event)
       if (!isPressPointer(event)) return
       if (press?.movingNode) dispatchUp(event)
