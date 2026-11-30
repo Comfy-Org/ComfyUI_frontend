@@ -156,7 +156,7 @@ describe('useFavoritedWidgetsStore', () => {
   })
 
   describe('migrating favorites saved before version 2', () => {
-    it('leaves a loaded legacy workflow unmodified until the next save', () => {
+    it('leaves a loaded legacy workflow unmodified and saves it as version 2', () => {
       const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
       const legacy = { favorites: [{ nodeId: 7, widgetName: 'cfg' }] }
       app.rootGraph.extra.favoritedWidgets = legacy
@@ -165,7 +165,23 @@ describe('useFavoritedWidgetsStore', () => {
 
       expect(store.isFavorited(sampler, widgetOf(sampler, 'cfg'))).toBe(true)
       expect(app.rootGraph.extra.favoritedWidgets).toBe(legacy)
+
+      const saved = app.rootGraph.serialize()
+
+      expect(saved.extra?.favoritedWidgets).toEqual({
+        version: 2,
+        favorites: [{ nodeLocatorId: '7', widgetName: 'cfg' }]
+      })
+      expect(app.rootGraph.extra.favoritedWidgets).toBe(legacy)
       expect(legacy).toEqual({ favorites: [{ nodeId: 7, widgetName: 'cfg' }] })
+    })
+
+    it('writes version 2 when a favorite changes on a legacy workflow', () => {
+      const sampler = addNode(7, 'KSampler', ['cfg', 'steps'])
+      app.rootGraph.extra.favoritedWidgets = {
+        favorites: [{ nodeId: 7, widgetName: 'cfg' }]
+      }
+      const store = useFavoritedWidgetsStore()
 
       store.toggleFavorite(sampler, widgetOf(sampler, 'steps'))
 
@@ -197,6 +213,13 @@ describe('useFavoritedWidgetsStore', () => {
       expect(store.isFavorited(interior, widgetOf(interior, 'text'))).toBe(
         false
       )
+      expect(app.rootGraph.serialize().extra?.favoritedWidgets).toEqual({
+        version: 2,
+        favorites: [
+          { nodeLocatorId: '5', widgetName: 'Prompt' },
+          { nodeLocatorId: `${subgraph.id}:40`, widgetName: 'strength' }
+        ]
+      })
     })
 
     it('drops a favorite whose source is promoted on several hosts', () => {

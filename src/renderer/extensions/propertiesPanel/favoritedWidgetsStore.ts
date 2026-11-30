@@ -1,71 +1,25 @@
-import { uniqBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { z } from 'zod'
 
-import { promotedInputSource } from '@/core/graph/subgraph/promotedInputWidget'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import {
+  nodeLocatorIdOf,
+  normalizeFavoritedWidgets
+} from '@/core/graph/favoritedWidgets'
+import type {
+  FavoritedWidget,
+  StoredFavoritedWidgets
+} from '@/core/graph/favoritedWidgets'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  createNodeLocatorId,
-  isNodeLocatorId,
-  parseNodeLocatorId
-} from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { collectAllNodes, getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeWidgetsList } from '@/renderer/extensions/propertiesPanel/parameters/widgetSections'
-
-interface FavoritedWidget {
-  nodeLocatorId: NodeLocatorId
-  widgetName: string
-}
-
-const FAVORITES_VERSION = 2
-
-const favoriteSchema = z.object({
-  nodeLocatorId: z.custom<NodeLocatorId>(isNodeLocatorId),
-  widgetName: z.string().min(1)
-})
-
-const legacyNodeIdFavoriteSchema = z.object({
-  nodeId: z.union([z.string(), z.number()]),
-  widgetName: z.string().min(1)
-})
-
-const storedFavoritesSchema = z.object({
-  version: z.number().optional(),
-  favorites: z.array(z.unknown())
-})
-
-function parseFavorite(value: unknown): FavoritedWidget[] {
-  const parsed = favoriteSchema.safeParse(value)
-  return parsed.success ? [parsed.data] : []
-}
-
-function parseLegacyFavorite(value: unknown): FavoritedWidget[] {
-  const legacy = legacyNodeIdFavoriteSchema.safeParse(value)
-  if (!legacy.success) return parseFavorite(value)
-  const nodeId = parseNodeId(legacy.data.nodeId)
-  if (nodeId === null) return []
-  return [
-    {
-      nodeLocatorId: createNodeLocatorId(null, nodeId),
-      widgetName: legacy.data.widgetName
-    }
-  ]
-}
-
-function favoriteKey({ nodeLocatorId, widgetName }: FavoritedWidget) {
-  return JSON.stringify([nodeLocatorId, widgetName])
-}
 
 function toRuntimeWidgetId(
   rootGraphId: string,
@@ -83,79 +37,25 @@ export const useFavoritedWidgetsStore = defineStore('favoritedWidgets', () => {
   const favorites = ref<FavoritedWidget[]>([])
 
   function toFavorite(node: LGraphNode, widget: IBaseWidget): FavoritedWidget {
-    return {
-      nodeLocatorId: workflowStore.nodeToNodeLocatorId(node),
-      widgetName: widget.name
-    }
-  }
-
-  function hostScopedFavorites(
-    host: SubgraphNode,
-    source: FavoritedWidget,
-    sourceNodeId: string
-  ): FavoritedWidget[] {
-    return host.inputs.flatMap((input) => {
-      const promoted = promotedInputSource(host, input)
-      return promoted?.nodeId === sourceNodeId &&
-        promoted.widgetName === source.widgetName
-        ? [
-            {
-              nodeLocatorId: workflowStore.nodeToNodeLocatorId(host),
-              widgetName: input.name
-            }
-          ]
-        : []
-    })
-  }
-
-  function migrateLegacyFavorite(
-    graph: LGraph,
-    favorite: FavoritedWidget
-  ): FavoritedWidget[] {
-    const parsed = parseNodeLocatorId(favorite.nodeLocatorId)
-    const subgraphUuid = parsed?.subgraphUuid
-    if (!parsed || !subgraphUuid) return [favorite]
-    const promotions = collectAllNodes(graph).flatMap((node) =>
-      node.isSubgraphNode() && node.subgraph.id === subgraphUuid
-        ? hostScopedFavorites(node, favorite, parsed.localNodeId)
-        : []
-    )
-    if (promotions.length === 0) return [favorite]
-    if (promotions.length === 1) return promotions
-    console.warn(
-      '[favoritedWidgetsStore] dropping legacy favorite promoted on several subgraph hosts',
-      favorite
-    )
-    return []
+    return { nodeLocatorId: nodeLocatorIdOf(node), widgetName: widget.name }
   }
 
   function loadFromWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
-    const stored = storedFavoritesSchema.safeParse(graph.extra.favoritedWidgets)
-    if (!stored.success) {
-      favorites.value = []
-      return
-    }
-    if (stored.data.version === FAVORITES_VERSION) {
-      favorites.value = stored.data.favorites.flatMap(parseFavorite)
-      return
-    }
-    favorites.value = uniqBy(
-      stored.data.favorites
-        .flatMap(parseLegacyFavorite)
-        .flatMap((favorite) => migrateLegacyFavorite(graph, favorite)),
-      favoriteKey
-    )
+    favorites.value =
+      normalizeFavoritedWidgets(graph, graph.extra.favoritedWidgets)
+        ?.favorites ?? []
   }
 
   function saveToWorkflow() {
     const graph = useApp().rootGraphOrUndefined
     if (!graph) return
-    graph.extra.favoritedWidgets = {
-      version: FAVORITES_VERSION,
+    const stored: StoredFavoritedWidgets = {
+      version: 2,
       favorites: favorites.value
     }
+    graph.extra.favoritedWidgets = stored
     canvasStore.canvas?.setDirty(true, true)
   }
 

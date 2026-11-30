@@ -32,16 +32,24 @@ them share one `WidgetId`.
    `toggleFavorite` take the node and the widget and compare
    `getWidgetIdForNode(node, widget)` with the IDs derived from the saved
    entries.
-3. Treat a missing or older `version` as legacy input and migrate it in memory
-   on load. Read a `{ nodeId, widgetName }` entry as a root node. An entry on an
-   interior widget that one host promotes becomes that host's entry. An entry
-   on an interior widget that no host promotes stays as it is. An entry on a
-   widget that several hosts promote is dropped with `console.warn`, as
-   app-mode selections are.
-4. Loading never writes `graph.extra.favoritedWidgets`. The next favorite
-   change writes the migrated list with the version marker. Until then the
-   legacy data stays on disk and each load migrates it again, with the same
-   result.
+3. Normalize forward. Every write of the workflow uses the newest format and
+   never writes a legacy form back. Reading accepts every saved format;
+   writing produces only version 2.
+4. Treat a missing or older `version` as legacy input and migrate it with one
+   pure function, `normalizeFavoritedWidgets`. Read a `{ nodeId, widgetName }`
+   entry as a root node. An entry on an interior widget that one host promotes
+   becomes that host's entry. An entry on an interior widget that no host
+   promotes stays as it is. An entry on a widget that several hosts promote is
+   dropped with one `console.warn` per payload, as app-mode selections are.
+5. The favorites store migrates in memory on load and writes version 2 to
+   `graph.extra.favoritedWidgets` when a favorite changes.
+6. `LGraph.asSerialisable` writes the normalized form into the serialized
+   `extra` copy and leaves `graph.extra` untouched, as `serialize()` writes link
+   presentation from its store. A plain save therefore writes version 2 even
+   when no favorite changed.
+7. Opening a workflow does not mark it modified. The change tracker's baseline
+   after load is itself a serialization, so it already holds version 2, and
+   later serializations compare equal to it.
 
 ## Considered options
 
@@ -68,12 +76,26 @@ favorite.
 Rejected. Opening a workflow would change its data and mark it modified when
 the user changed nothing.
 
+### Write version 2 only when a favorite changes
+
+Rejected. A workflow saved without touching favorites would keep the legacy
+form on disk indefinitely, against normalizing forward.
+
+### Serialize from the store's current list
+
+Rejected. The post-load serialization that becomes the change tracker's
+baseline runs before the active workflow switches, while the store still holds
+the previous workflow's favorites. Serialization derives version 2 from the
+graph being serialized instead, with the same function the store loads with.
+
 ## Consequences
 
 - Every surface that shows the same widget shows the same favorite state,
   because they compare one `WidgetId`.
-- Opening a legacy workflow leaves it unmodified. Its favorites keep the
-  legacy format on disk until a favorite changes.
+- Opening a legacy workflow leaves it unmodified. The next save, or the next
+  favorite change, writes version 2.
+- `LGraph` depends on `normalizeFavoritedWidgets`, a pure module in
+  `src/core/graph`, not on the favorites store.
 - Runtime matching relies on node IDs being unique across a workflow and its
   subgraph definitions, the same assumption `nodeDataStore` and
   `widgetValueStore` make.
