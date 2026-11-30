@@ -1,6 +1,7 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 import { useQueueStore } from '@/stores/queueStore'
@@ -31,7 +32,13 @@ function named(build: FollowedBuild) {
 
 export function noticeBuildStarted(build: FollowedBuild, id: ToastId) {
   useToast().info(
-    t('platformFrame.building', named(build), { escapeParameter: false }),
+    t(
+      'platformFrame.buildingBuild',
+      {
+        build: buildingName(build) || t('deploymentSwitcher.newDeploymentName')
+      },
+      { escapeParameter: false }
+    ),
     {
       id,
       description: t('platformFrame.buildTakesMinutes'),

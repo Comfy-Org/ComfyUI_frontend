@@ -104,7 +104,6 @@ const emit = defineEmits<{
   requestWorkflowReferences: []
   removeWorkflowReference: [id: string]
   openReferenceWorkflow: [workflowId: string, workflowName: string]
-  workflowTargetRequired: []
   manageSkills: []
 }>()
 const { t } = useI18n()
@@ -125,11 +124,7 @@ const queueRows = computed(() =>
 
 const composer = useComposer({
   onSend: (_text, attachments) => {
-    if (workflowSelecting || derivingWorkflow) return
-    if (!hasWorkflowTarget) {
-      emit('workflowTargetRequired')
-      return
-    }
+    if (!hasWorkflowTarget || workflowSelecting || derivingWorkflow) return
     const prepared = composerPromptForSubmission(composer.prompt.value)
     if (workflowReferences.value.length > 0) {
       const { text: draft, workflowReferences: references } = prepared
@@ -160,7 +155,11 @@ const showStop = computed(
   () =>
     running.value &&
     !editing.value &&
-    (!composer.canSend.value || derivingWorkflow || openingChat)
+    (!composer.canSend.value ||
+      !hasWorkflowTarget ||
+      workflowSelecting ||
+      derivingWorkflow ||
+      openingChat)
 )
 
 const editorRef =
@@ -201,7 +200,15 @@ const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
   workflows: () => availableWorkflows,
   editableWorkflowId: () => editableWorkflowId,
   selecting: () => workflowSelecting,
-  resolve: (workflow) => selectWorkflowReference(workflow)
+  resolve: (workflow) => selectWorkflowReference(workflow),
+  captureInsertion: (from, to) =>
+    composer.captureReferenceTarget(
+      from,
+      to,
+      editorRef.value?.insertionPoint()
+    ),
+  isInsertionLive: (target) => target.isLive(),
+  insertInBackground: (target, reference) => target.insert(reference)
 })
 
 function pickSkill(
@@ -410,21 +417,26 @@ const skillsRetryVisible = computed(
   () => mentionSection.value === 'skills' && skills.loadFailed
 )
 const skillsMenuStatus = useSkillCatalogStatus()
+const skillsMenuStatusMessage = computed(() =>
+  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
+)
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
-    ? t(
-        skills.loading
-          ? 'agent.skillsLoading'
-          : skills.loadFailed
-            ? 'agent.skillsLoadError'
-            : 'agent.noSkillsFound'
-      )
+    ? skillsEmptyLabel()
     : t(
         mentionSection.value === 'workflows'
           ? 'agent.noWorkflowsToReference'
           : 'agent.noNodesToReference'
       )
 )
+
+function skillsEmptyLabel(): string {
+  if (skills.loading) return t('agent.skillsLoading')
+  if (skills.loadFailed)
+    return skills.loadFailureReason ?? t('agent.skillsLoadError')
+  if (skills.catalogUnavailable) return t('agent.skillsUnavailable')
+  return t('agent.noSkillsFound')
+}
 
 function openReferenceMenu(): void {
   const editor = editorRef.value
@@ -440,8 +452,7 @@ function openReferenceMenu(): void {
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
-  if (running.value && !editing.value) return
-  if (editing.value && !composer.canSend.value) return
+  if (showStop.value || !composer.canSend.value) return
   composer.submit('keyboard')
 }
 
@@ -477,7 +488,10 @@ const primaryActionDisabled = computed(
     openingChat ||
     (!showStop.value &&
       !sendBlockedReason.value &&
-      (workflowSelecting || derivingWorkflow || !composer.canSend.value))
+      (!hasWorkflowTarget ||
+        workflowSelecting ||
+        derivingWorkflow ||
+        !composer.canSend.value))
 )
 const skillSearchHint = computed(() =>
   skillQueryEmpty.value ? t('agent.typeToSearch') : undefined
@@ -631,7 +645,7 @@ defineExpose({
         data-testid="agent-reference-menu"
         role="menu"
         :aria-label="mentionMenuLabel"
-        class="absolute inset-x-0 bottom-full z-1 -mb-8.75 max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-secondary p-1 font-inter shadow-md"
+        class="absolute inset-x-0 bottom-full z-1 mb-1 max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-secondary p-1 font-inter shadow-md"
         @mousedown.prevent
         @mouseleave="leaveDescription"
       >
@@ -785,6 +799,7 @@ defineExpose({
               :skills-enabled="skills.enabled"
               :skills="skills.packs"
               :skills-status="skillsMenuStatus"
+              :skills-status-message="skillsMenuStatusMessage"
               @select-nodes="onSelectNodes"
               @attach="emit('attach')"
               @open-assets="emit('openAssets')"

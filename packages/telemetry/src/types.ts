@@ -778,7 +778,16 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED
       readonly properties:
         | {
-            readonly reason: 'no_verdict' | 'empty_workflow'
+            readonly reason:
+              | 'no_verdict'
+              | 'empty_workflow'
+              | 'unreachable'
+              | 'busy'
+              | 'workspace'
+              | 'too_big'
+              | 'outdated'
+              | 'unreadable'
+              | 'switched_off'
           }
         | {
             readonly reason: 'unreadable_model_loader'
@@ -803,6 +812,7 @@ export type CustomDeploymentEntry =
   | 'model_library'
   | 'preinstall'
   | 'errors_panel'
+  | 'issues_toast'
 
 export type CustomDeploymentStep =
   | 'new'
@@ -1305,8 +1315,12 @@ export interface AgentMessageSentMetadata extends Record<string, unknown> {
   /** `click_id` of the `app:agent_starter_prompt_clicked` this send came from, `null` when typed. */
   starter_prompt_click_id: string | null
 }
+/** Where a node reference was added from: the `@` picker or the + menu's Nodes picking mode. */
+export type AgentNodeTagSource = 'mention_picker' | 'plus_menu'
 export interface AgentNodeTaggedMetadata extends Record<string, unknown> {
-  source: 'mention_picker'
+  source: AgentNodeTagSource
+  /** Nodes this one action referenced: always 1 from the `@` picker, can be more from a box select. */
+  node_count: number
 }
 export type AgentSkillSelectionSource = 'slash_picker' | 'add_menu'
 export interface AgentSkillSelectedMetadata extends Record<string, unknown> {
@@ -1389,11 +1403,7 @@ export interface AgentStopClickedMetadata extends Record<string, unknown> {
   turn_id: string
   turn_elapsed_ms: number | null
 }
-export type AgentWorkflowBindSource =
-  | 'active_tab'
-  | 'selector_chip'
-  | 'minted'
-  | 'restored'
+export type AgentWorkflowBindSource = 'active_tab' | 'minted' | 'restored'
 export interface AgentWorkflowBoundMetadata extends Record<string, unknown> {
   thread_id: string
   workflow_id: string
@@ -1416,6 +1426,7 @@ export interface AgentTargetUnavailableMetadata extends Record<
   startup_tab_restore_settled: boolean | null
 }
 export interface AgentRunApprovalShownMetadata extends Record<string, unknown> {
+  ask_id: string
   turn_id: string
   workflow_id: string | null
 }
@@ -1424,8 +1435,41 @@ export interface AgentRunApprovalResolvedMetadata extends Record<
   string,
   unknown
 > {
+  ask_id: string
+  turn_id: string
   decision: AgentRunApprovalDecision
   time_to_decide_ms: number
+}
+export interface AgentRunApprovalAnswerFailedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string | null
+}
+/** Why an approval ask needed recovery: a dropped socket frame, or a fresh hydrate racing the row write. */
+export type AgentRunApprovalRecoveryCause = 'reconnect' | 'hydrate'
+export interface AgentRunApprovalRecoveryAttemptedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+}
+export type AgentRunApprovalRecoveryOutcome =
+  | 'restored'
+  | 'superseded'
+  | 'not_found'
+  | 'retired'
+export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  outcome: AgentRunApprovalRecoveryOutcome
 }
 export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
   from: AgentRunMode['mode']
@@ -1515,6 +1559,28 @@ export interface WidgetFavoriteToggledMetadata {
   widget_type: string
   is_favorited: boolean
   source: 'right_side_panel'
+}
+
+/** PostHog variant keys of `$feature/prompt-editor-surface`. */
+export type PromptEditorSurfaceVariant = 'control' | 'panel'
+interface PromptEditorExperimentMetadata {
+  '$feature/prompt-editor-surface': PromptEditorSurfaceVariant
+}
+export interface PromptEditorExposureMetadata
+  extends Record<string, unknown>, PromptEditorExperimentMetadata {
+  variant: PromptEditorSurfaceVariant
+}
+/** An expanded text widget editor; `focus_view` is the full-screen dialog opened from the prompt panel. */
+export interface PromptEditorOpenedMetadata
+  extends Record<string, unknown>, Partial<PromptEditorExperimentMetadata> {
+  surface: 'dialog' | 'panel'
+  trigger: 'expand_button' | 'focus_view'
+}
+export interface PromptEditorClosedMetadata extends PromptEditorOpenedMetadata {
+  end_reason: 'close' | 'pagehide'
+  duration_ms: number
+  input_count: number
+  node_switch_count: number
 }
 
 /**
@@ -1966,6 +2032,15 @@ export interface TelemetryProvider {
   trackAgentRunApprovalResolved?(
     metadata: AgentRunApprovalResolvedMetadata
   ): void
+  trackAgentRunApprovalAnswerFailed?(
+    metadata: AgentRunApprovalAnswerFailedMetadata
+  ): void
+  trackAgentRunApprovalRecoveryAttempted?(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+  ): void
+  trackAgentRunApprovalRecoveryOutcome?(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
   trackAgentConsentNotOffered?(metadata: AgentConsentNotOfferedMetadata): void
@@ -1975,6 +2050,10 @@ export interface TelemetryProvider {
 
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
+
+  trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
+  trackPromptEditorOpened?(metadata: PromptEditorOpenedMetadata): void
+  trackPromptEditorClosed?(metadata: PromptEditorClosedMetadata): void
 
   // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
@@ -2160,6 +2239,11 @@ export const TelemetryEvents = {
   AGENT_TARGET_UNAVAILABLE: 'app:agent_target_unavailable',
   AGENT_RUN_APPROVAL_SHOWN: 'app:agent_run_approval_shown',
   AGENT_RUN_APPROVAL_RESOLVED: 'app:agent_run_approval_resolved',
+  AGENT_RUN_APPROVAL_ANSWER_FAILED: 'app:agent_run_approval_answer_failed',
+  AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED:
+    'app:agent_run_approval_recovery_attempted',
+  AGENT_RUN_APPROVAL_RECOVERY_OUTCOME:
+    'app:agent_run_approval_recovery_outcome',
   AGENT_RUN_MODE_CHANGED: 'app:agent_run_mode_changed',
   AGENT_THREAD_STARTED: 'app:agent_thread_started',
   AGENT_CONSENT_NOT_OFFERED: 'app:agent_consent_not_offered',
@@ -2169,6 +2253,10 @@ export const TelemetryEvents = {
 
   // Right Side Panel Widget Favorites
   WIDGET_FAVORITE_TOGGLED: 'app:widget_favorite_toggled',
+
+  PROMPT_EDITOR_EXPOSURE: 'app:prompt_editor_exposure',
+  PROMPT_EDITOR_OPENED: 'app:prompt_editor_opened',
+  PROMPT_EDITOR_CLOSED: 'app:prompt_editor_closed',
 
   // Named Values Shadow Diff (Comfy.Workflow.NamedValuesRestore diagnostics)
   NAMED_VALUES_SHADOW_DIFF_MISMATCH: 'app:named_values_shadow_diff_mismatch',
@@ -2285,6 +2373,9 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
+  | PromptEditorExposureMetadata
+  | PromptEditorOpenedMetadata
+  | PromptEditorClosedMetadata
   | NamedValuesShadowDiffMismatchMetadata
   | NamedValuesShadowDiffSummaryMetadata
   | LinkDedupDropMetadata

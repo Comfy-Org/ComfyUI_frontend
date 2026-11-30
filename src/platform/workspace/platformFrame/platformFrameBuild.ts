@@ -1,6 +1,7 @@
 import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 type BuildStarted = Extract<FrameMessage, { type: 'build-started' }>
@@ -17,6 +18,7 @@ export interface FollowedBuild extends BuildOwner {
   buildId: string
   deploymentId: string
   deploymentName: string
+  buildName?: string
   releaseId: string
   version: number
   previousReleaseId: string | null
@@ -46,6 +48,7 @@ export function startFollowing(
     buildId: message.buildId,
     deploymentId: message.deploymentId,
     deploymentName: message.deploymentName,
+    ...(message.buildName ? { buildName: message.buildName } : {}),
     releaseId: message.releaseId,
     version: message.version,
     previousReleaseId: running?.release_id ?? null,
@@ -54,6 +57,10 @@ export function startFollowing(
     progress: null,
     startedAt: Date.now()
   }
+}
+
+export function buildingName(build: FollowedBuild): string {
+  return build.buildName || build.deploymentName
 }
 
 export function isAbout(build: FollowedBuild, message: FrameMessage): boolean {
@@ -129,6 +136,7 @@ const zKeptBuild = z.object({
   workspaceId: z.string().nullable(),
   deploymentId: z.string(),
   deploymentName: z.string(),
+  buildName: z.string().optional(),
   releaseId: z.string(),
   version: z.number(),
   previousReleaseId: z.string().nullable(),
@@ -140,7 +148,7 @@ const zKeptBuild = z.object({
 
 export function keepBuild(build: FollowedBuild): void {
   try {
-    sessionStorage.setItem(
+    safeSessionStorage.setItem(
       KEPT_BUILD_KEY,
       JSON.stringify({ ...build, progress: null })
     )
@@ -150,17 +158,15 @@ export function keepBuild(build: FollowedBuild): void {
 }
 
 export function forgetBuild(): void {
-  try {
-    sessionStorage.removeItem(KEPT_BUILD_KEY)
-  } catch {
-    return
-  }
+  safeSessionStorage.removeItem(KEPT_BUILD_KEY)
 }
 
 export function readKeptBuild(): FollowedBuild | null {
+  const outcome = safeSessionStorage.read(KEPT_BUILD_KEY)
+  if (!outcome.ok) return null
   let kept: unknown
   try {
-    const raw = sessionStorage.getItem(KEPT_BUILD_KEY)
+    const raw = outcome.value
     kept = raw === null ? null : JSON.parse(raw)
   } catch {
     return null
