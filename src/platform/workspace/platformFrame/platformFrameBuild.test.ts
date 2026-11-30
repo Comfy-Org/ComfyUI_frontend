@@ -141,11 +141,34 @@ describe('keeping a build across a reload', () => {
     expect(readKeptBuild()).toEqual({ ...build, progress: null })
   })
 
+  it('reads back the Build name it kept', () => {
+    const build = startFollowing(
+      { ...started, buildName: 'Flux Studio' },
+      undefined,
+      { accountId: 'uid-ana', workspaceId: 'ws-1' }
+    )
+    keepBuild(build)
+
+    expect(readKeptBuild()?.buildName).toBe('Flux Studio')
+  })
+
   it('reads nothing once the build is forgotten', () => {
     keepBuild(following())
     forgetBuild()
 
     expect(readKeptBuild()).toBeNull()
+  })
+
+  it('preserves the kept build when storage cannot be read', () => {
+    const build = following()
+    keepBuild(build)
+    const read = vi.spyOn(sessionStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('Storage denied', 'SecurityError')
+    })
+
+    expect(readKeptBuild()).toBeNull()
+    read.mockRestore()
+    expect(readKeptBuild()).toEqual(build)
   })
 
   it('drops a build kept too long ago', () => {
