@@ -23,8 +23,8 @@ export interface Documents {
   ): Unsubscribe
   onDocumentActivated(listener: (document: DocumentHandle) => void): Unsubscribe
   onDocumentClosed(listener: (document: DocumentHandle) => void): Unsubscribe
-  /** Tells packs a workflow finished loading, or an undo or redo restored one. */
-  workflowLoaded(): void
+  /** Tells packs a workflow finished loading, or an undo or redo restored one; true if a pack listens. */
+  workflowLoaded(): boolean
 }
 
 /** Open documents, one per editing session: a workflow from open until close. */
@@ -87,7 +87,11 @@ export function createDocuments(): Documents {
           }
         })
     ),
-    workflowLoaded: () => loaded.notify(current())
+    workflowLoaded: () => {
+      const listened = !loaded.isEmpty()
+      loaded.notify(current())
+      return listened
+    }
   }
 }
 

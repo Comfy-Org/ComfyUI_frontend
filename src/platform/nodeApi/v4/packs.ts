@@ -11,8 +11,6 @@ export interface IssuedPack {
   readonly packId: PackId
   /** True if the backend verified the pack; a verified pack stamps its nodes. */
   readonly verified: boolean
-  /** The `folder:` entry a verified pack reads and moves to its id: its own folder's, when the folder names its id in any case. */
-  readonly adopts?: string
 }
 
 export interface Packs {
@@ -56,10 +54,6 @@ function usable(packId: PackId): PackId {
     )
   }
   return packId
-}
-
-function folderKeyOf(segment: string): string {
-  return `folder:${segment}`
 }
 
 export function createPacks(extensionsUrl: () => string): Packs {
@@ -130,17 +124,7 @@ export function createPacks(extensionsUrl: () => string): Packs {
   ): PackId {
     const known = verified.get(segment)
     if (known?.id === id && known.version === version) return known
-    const packId = issue(
-      {
-        verified: true,
-        adopts:
-          segment.toLowerCase() === id.toLowerCase()
-            ? folderKeyOf(segment)
-            : undefined
-      },
-      id,
-      version
-    )
+    const packId = issue({ verified: true }, id, version)
     verified.set(segment, packId)
     return packId
   }
@@ -196,7 +180,7 @@ export function createPacks(extensionsUrl: () => string): Packs {
       }
       return usable(packId)
     }
-    const folderKey = folderKeyOf(segment)
+    const folderKey = `folder:${segment}`
     const packId =
       unverified.get(folderKey) ?? issue({ verified: false }, folderKey)
     unverified.set(folderKey, packId)

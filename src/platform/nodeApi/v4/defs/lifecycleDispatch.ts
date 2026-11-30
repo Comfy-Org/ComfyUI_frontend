@@ -32,24 +32,19 @@ export function createLifecycleDispatch({
   isMadeFromKnownClass
 }: DispatchContext) {
   const configuredBeforeAdded = new WeakMap<LGraphNode, Configured>()
-  const folderEntriesRead = new WeakMap<LGraphNode, Map<string, string>>()
 
   function deliverConfigured(
     type: string,
     node: LGraphNode,
     configured: Configured
   ) {
-    const savedFor = savedViews(node, configured)
+    const savedFor = savedViews(configured)
     deliver(type, 'onConfigured', node, (callback, handle) =>
       callback(handle, savedFor)
     )
   }
 
-  function savedViews(
-    node: LGraphNode,
-    { data, legacy }: Configured
-  ): SavedViewOf {
-    folderEntriesRead.delete(node)
+  function savedViews({ data, legacy }: Configured): SavedViewOf {
     const frozenCopy = (fields: Record<string, unknown>) =>
       savedRecord(copyOfSaved('onConfigured', fields)) ?? NO_FIELDS
     const canonical = once(() =>
@@ -74,23 +69,14 @@ export function createLifecycleDispatch({
           : undefined
       return isPlainObject(entry) ? frozenCopy(entryFields(entry)) : undefined
     }
-    const fromFolder = (folderKey: string, id: string) => {
-      const entry = entryOf(folderKey)
-      if (!entry) return undefined
-      const read = folderEntriesRead.get(node) ?? new Map<string, string>()
-      folderEntriesRead.set(node, read.set(folderKey, id))
-      return entry
-    }
-    return ({ packId, adopts }) => {
-      const known = views.get(packId.id)
+    return (id) => {
+      const known = views.get(id)
       if (known) return known
-      const own =
-        entryOf(packId.id) ??
-        (adopts ? fromFolder(adopts, packId.id) : undefined)
+      const own = entryOf(id)
       const view = own
         ? Object.freeze({ ...legacyFields(), ...canonical(), ...own })
         : base()
-      views.set(packId.id, view)
+      views.set(id, view)
       return view
     }
   }
@@ -151,15 +137,9 @@ export function createLifecycleDispatch({
         for (const { pack, fields } of saved.flatMap((one) => one ?? [])) {
           if (fields) entries.set(pack, { ...entries.get(pack), ...fields })
         }
-        const moves = folderEntriesRead.get(this)
-        folderEntriesRead.delete(this)
-        if (entries.size === 0 && !moves) return
-        const bucket = isPlainObject(serialized.extensions)
-          ? serialized.extensions
-          : {}
-        if (moves) moveToIds(bucket, moves)
+        if (entries.size === 0) return
         serialized.extensions = Object.assign(
-          bucket,
+          isPlainObject(serialized.extensions) ? serialized.extensions : {},
           Object.fromEntries(entries)
         )
       }
@@ -199,17 +179,6 @@ export function createLifecycleDispatch({
   }
 
   return { installers, nodeAdded }
-}
-
-function moveToIds(
-  bucket: Record<string, unknown>,
-  moves: ReadonlyMap<string, string>
-): void {
-  for (const [folderKey, id] of moves) {
-    if (!Object.hasOwn(bucket, folderKey)) continue
-    if (!Object.hasOwn(bucket, id)) bucket[id] = bucket[folderKey]
-    delete bucket[folderKey]
-  }
 }
 
 function legacyOnly(fields: Record<string, unknown>): Record<string, unknown> {

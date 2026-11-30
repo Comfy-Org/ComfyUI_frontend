@@ -508,16 +508,23 @@ Host changes outside the folder:
   `afterLoadGraph` hooks left it as the loaded state
   (`adoptLoadedGraph()`), so an edit such a hook makes, through a handle or
   not, is part of what the load gives, and the user's next undo does not take
-  it back. It moves the saved state with it only when the saved state was the
+  it back. It serializes the graph again for that only when something could
+  have changed it: an `afterLoadGraph` hook ran, or, for an undo or redo, an
+  `onWorkflowLoaded` listener (`workflowLoaded()` says whether one listens).
+  Otherwise it keeps the state the activation serialized, so a load runs the
+  node serializers, legacy ones included, once. It moves the saved state with it only when the saved state was the
   loaded one: a saved workflow opened from a restored draft keeps the saved
   file as its saved state (#23795), so undoing back to the draft leaves it
-  unsaved. The user's first pointer press, key press, wheel turn or drop
+  unsaved. Taking the loaded state updates the workflow's modified mark but
+  sends no `graphChanged`: a load is not an edit, so opening a draft
+  schedules no autosave, and the next edit does. The user's first pointer press, key press, wheel turn or drop
   while the hooks run ends that: the graph as it is then is the loaded
   state, and what changes after it, a user edit made while a slow `async`
   hook awaits included, is an undo step that marks the workflow modified
   (`beginLoadHooks()`, `endLoadHooks()`); during an undo or redo it also
   ends the window below. After an undo or redo, until the user's next action
-  (a pointer press, key press, wheel turn or drop), the next undo or redo, or
+  (a pointer press, key press, wheel turn or drop), the next undo or redo, a
+  switch that shows its tab (`restore()`, before the switch's hooks run), or
   one second after the restore (`RESTORE_SETTLING_MS`), whichever comes
   first, it takes a change into the restored state instead of recording it,
   so a pack reacting to the restore keeps redo

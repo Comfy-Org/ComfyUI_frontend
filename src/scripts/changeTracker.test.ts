@@ -2162,7 +2162,7 @@ describe('ChangeTracker', () => {
       vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
         tracker.reset(restored)
         mockCanvasState(hooked)
-        tracker.adoptLoadedGraph()
+        tracker.adoptLoadedGraph(true)
         return true
       })
       const restores = recordRestores()
@@ -2188,7 +2188,7 @@ describe('ChangeTracker', () => {
         bindCanvasTracker(tracker)
         mockCanvasState(createState(3))
 
-        tracker.adoptLoadedGraph()
+        tracker.adoptLoadedGraph(true)
 
         expect(tracker.activeState.nodes).toEqual([])
         expect(tracker.initialState.nodes).toEqual([])
@@ -2217,7 +2217,7 @@ describe('ChangeTracker', () => {
             })
           mockCanvasState(createState(5))
 
-          tracker.adoptLoadedGraph()
+          tracker.adoptLoadedGraph(true)
 
           expect(tracker.activeState).toBe(edited)
           expect(tracker.initialState).toEqual(saved)

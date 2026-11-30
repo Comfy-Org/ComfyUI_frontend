@@ -26,7 +26,8 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { effectScope, markRaw, nextTick, ref } from 'vue'
+import { render } from '@testing-library/vue'
+import { defineComponent, effectScope, markRaw, nextTick, ref } from 'vue'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
@@ -60,6 +61,7 @@ import {
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { getDefaultWorkflow } from '@/platform/workflow/core/services/defaultWorkflowService'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowAutoSave } from '@/platform/workflow/persistence/composables/useWorkflowAutoSave'
 import type { useWorkflowValidation } from '@/platform/workflow/validation/composables/useWorkflowValidation'
 import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -192,7 +194,9 @@ const {
     beforeLoadNewGraph: vi.fn<WorkflowService['beforeLoadNewGraph']>(),
     afterLoadNewGraph: vi.fn<WorkflowService['afterLoadNewGraph']>(),
     showPendingWarnings: vi.fn<WorkflowService['showPendingWarnings']>(),
-    restoreRetainedWorkflow: vi.fn<WorkflowService['restoreRetainedWorkflow']>()
+    restoreRetainedWorkflow:
+      vi.fn<WorkflowService['restoreRetainedWorkflow']>(),
+    saveWorkflow: vi.fn<WorkflowService['saveWorkflow']>()
   },
   mockValidateWorkflow: vi.fn<WorkflowValidation['validateWorkflow']>()
 }))
@@ -495,7 +499,7 @@ describe('ComfyApp', () => {
       useTeamWorkspaceStore().waitForWorkspaceSwitch
     ).mockResolvedValue()
     mockExtensionService.invokeExtensions.mockReturnValue([])
-    mockExtensionService.invokeExtensionsAsync.mockResolvedValue(undefined)
+    mockExtensionService.invokeExtensionsAsync.mockResolvedValue([])
     vi.mocked(extractFilesFromDragEvent).mockResolvedValue([])
     mockImportA1111.mockResolvedValue('imported')
     mockWorkflowService.afterLoadNewGraph.mockResolvedValue()
@@ -1099,6 +1103,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'afterConfigureGraph') owned.extra.normalized = true
+          return []
         }
       )
 
@@ -1428,6 +1433,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === releaseHook) workflow.releaseGraph()
+            return []
           }
         )
 
@@ -2040,11 +2046,12 @@ describe('ComfyApp', () => {
       })
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           const steps = app.rootGraph
             .findNodesByType('KSampler')[0]
             ?.widgets?.find((widget) => widget.name === 'steps')
           if (steps) steps.value = 47
+          return []
         }
       )
 
@@ -2280,6 +2287,7 @@ describe('ComfyApp', () => {
                 reachedPause = true
                 await pause
               }
+              return []
             }
           )
         }
@@ -2386,6 +2394,7 @@ describe('ComfyApp', () => {
               reachedPause = true
               await pause
             }
+            return []
           }
         )
 
@@ -2477,6 +2486,7 @@ describe('ComfyApp', () => {
             reachedPause = true
             await pause
           }
+          return []
         }
       )
 
@@ -2519,6 +2529,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           if (hook === 'beforeConfigureGraph') tracker.captureCanvasState()
+          return []
         }
       )
 
@@ -2985,11 +2996,12 @@ describe('ComfyApp', () => {
         })
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
-            if (hook !== 'afterConfigureGraph') return
+            if (hook !== 'afterConfigureGraph') return []
             const steps = app.rootGraph
               .findNodesByType('KSampler')[0]
               ?.widgets?.find((widget) => widget.name === 'steps')
             if (steps) steps.value = 47
+            return []
           }
         )
 
@@ -3101,6 +3113,7 @@ describe('ComfyApp', () => {
         mockExtensionService.invokeExtensionsAsync.mockImplementation(
           async (hook) => {
             if (hook === 'afterConfigureGraph') tracker.captureCanvasState()
+            return []
           }
         )
 
@@ -3161,6 +3174,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'beforeLoadGraph')
               graph.nodes[0].title = 'edited-during-preparation'
+            return []
           }
         )
 
@@ -3286,8 +3300,21 @@ describe('ComfyApp', () => {
       }
     )
 
-    async function twoLiveTabs() {
-      const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+    async function twoLiveTabs(
+      extendProbe?: Parameters<Comfy['defs']['extend']>[2]
+    ) {
+      const { comfy, packId } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+      if (extendProbe) {
+        const [[nodeTypeHooks]] = vi.mocked(
+          mockExtensionService.registerExtension
+        ).mock.calls
+        nodeTypeHooks.beforeRegisterNodeDef?.(
+          LiteGraph.registered_node_types.HandleProbe,
+          hostNodeDef('HandleProbe'),
+          app
+        )
+        onTestFinished(comfy.defs.extend(packId, 'HandleProbe', extendProbe))
+      }
       onTestFinished(attachLegacyUI(app))
       vi.mocked(mockCanvas.setGraph).mockImplementation((graph) => {
         mockCanvas.graph = graph
@@ -3305,7 +3332,16 @@ describe('ComfyApp', () => {
       const tabA = workflowStore.activeWorkflow
       assert(tabA?.graph && tabA.changeTracker)
       await app.loadApiJson(probe, 'tab-b')
-      return { comfy, workflowService, tabA, graphA: tabA.graph }
+      const tabB = workflowStore.activeWorkflow
+      assert(tabB?.graph && tabB.changeTracker)
+      return {
+        comfy,
+        workflowService,
+        tabA,
+        graphA: tabA.graph,
+        tabB,
+        graphB: tabB.graph
+      }
     }
 
     it('retires the handles of the open workflow when a tab switch shows the live graph of another, and gives working ones there', async () => {
@@ -3325,12 +3361,58 @@ describe('ComfyApp', () => {
       expect(graphA.getNodeById(toNodeId(1))?.title).toBe('Edited on screen')
     })
 
+    it('calls onRemoved for no node of a tab a switch leaves, and for each node of a tab that closes, leaving the tab on screen intact', async () => {
+      const removed: string[] = []
+      const { workflowService, tabA, graphA, tabB, graphB } = await twoLiveTabs(
+        (builder) => builder.onRemoved((node) => removed.push(node.graphId))
+      )
+
+      await workflowService.openWorkflow(tabA)
+      await workflowService.openWorkflow(tabB)
+      expect(app.rootGraph).toBe(graphB)
+      expect(removed).toEqual([])
+      const idOfA = graphA.id
+
+      await expect(
+        workflowService.closeWorkflow(tabA, { warnIfUnsaved: false })
+      ).resolves.toBe(true)
+
+      expect(removed).toEqual([idOfA])
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
+    it('calls onRemoved for each node of a saved tab not on screen whose file a sync finds changed, which stays open', async () => {
+      const removed: string[] = []
+      const { tabA, graphA, graphB } = await twoLiveTabs((builder) =>
+        builder.onRemoved((node) => removed.push(node.graphId))
+      )
+      tabA.size = 1
+      tabA.isModified = false
+      const idOfA = graphA.id
+      vi.spyOn(api, 'listUserDataFullInfo').mockResolvedValue([
+        {
+          path: tabA.path.replace('workflows/', ''),
+          modified: tabA.lastModified + 1,
+          size: 2
+        }
+      ])
+
+      await useWorkflowStore().syncWorkflows()
+
+      expect(removed).toEqual([idOfA])
+      expect(useWorkflowStore().openWorkflows).toContain(tabA)
+      expect(app.rootGraph).toBe(graphB)
+      expect(graphB.nodes.map((node) => node.type)).toEqual(['HandleProbe'])
+    })
+
     it('tells onWorkflowLoaded listeners about the tab a switch shows from its live graph, after its afterLoadGraph hooks', async () => {
       const { comfy, workflowService, tabA } = await twoLiveTabs()
       const heard: string[] = []
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook) => {
           heard.push(hook)
+          return []
         }
       )
       onTestFinished(
@@ -3358,6 +3440,7 @@ describe('ComfyApp', () => {
           const node = graphA.getNodeById(toNodeId(1))
           if (hook === 'afterLoadGraph' && node)
             node.title = 'Set on the switch'
+          return []
         }
       )
 
@@ -3368,6 +3451,32 @@ describe('ComfyApp', () => {
       expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
       expect(tracker.initialState).toEqual(baseline)
       expect(tabA.isModified).toBe(true)
+    })
+
+    it('records what a legacy afterLoadGraph hook changes on a switch to a live tab as an undo step, after an undo made there while it was not shown', async () => {
+      const { comfy, workflowService, tabA, tabB, graphB } = await twoLiveTabs()
+      const tracker = tabB.changeTracker
+      comfy.graph.node('1')?.setTitle('Edited in B')
+      await workflowService.openWorkflow(tabA)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
+      let hookRunsLeft = 1
+      mockExtensionService.invokeExtensionsAsync.mockImplementation(
+        async (hook) => {
+          const node = graphB.getNodeById(toNodeId(1))
+          if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
+          node.title = 'Set on the switch'
+          return [undefined]
+        }
+      )
+
+      await workflowService.openWorkflow(tabB)
+      tracker.captureCanvasState()
+
+      expect(tracker.activeState.nodes[0]?.title).toBe('Set on the switch')
+      expect(tracker.undoQueue).toHaveLength(1)
+      await tracker.undo()
+      expect(graphB.getNodeById(toNodeId(1))?.title).toBe('HandleProbe')
     })
 
     it.for([
@@ -3514,7 +3623,7 @@ describe('ComfyApp', () => {
             change?.()
             started()
             await resumed
-            return []
+            return [undefined]
           }
         )
         return { started: hasStarted, resume: () => resume() }
@@ -4065,7 +4174,7 @@ describe('ComfyApp', () => {
               if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--)
                 return []
               node.title = 'Set by a hook'
-              return []
+              return [undefined]
             }
           )
           await load()
@@ -4159,7 +4268,7 @@ describe('ComfyApp', () => {
             async (hook) => {
               if (hook !== 'afterLoadGraph' || !hookRunsLeft--) return []
               edits.push(comfy.graph.node('1')?.setTitle('Set by a hook'))
-              return []
+              return [undefined]
             }
           )
           await reload(tracker)
@@ -4190,7 +4299,7 @@ describe('ComfyApp', () => {
             const node = app.rootGraph.nodes.at(0)
             if (hook !== 'afterLoadGraph' || !node || !hookRunsLeft--) return []
             node.color = '#123456'
-            return []
+            return [undefined]
           }
         )
         await app.loadGraphData(structuredClone(tracker.activeState), false)
@@ -4355,6 +4464,146 @@ describe('ComfyApp', () => {
         expect(next).not.toBe(kept)
         expect(kept.isDeleted).toBe(true)
         expect(tracker.redoQueue).toHaveLength(0)
+      })
+
+      it('runs the serializers of a loaded graph once when no load hook ran, and again to take what one changed', async () => {
+        nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        let serialized = 0
+        class CountsItsSerializations extends LGraphNode {
+          override onSerialize() {
+            serialized++
+          }
+        }
+        LiteGraph.registerNodeType(
+          'CountsItsSerializations',
+          CountsItsSerializations
+        )
+        const saved = workflowWithFixedIdAndOneNode()
+        const counted = {
+          ...saved,
+          nodes: saved.nodes.map((node) => ({
+            ...node,
+            type: 'CountsItsSerializations'
+          }))
+        }
+        await app.loadGraphData(structuredClone(counted), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+        const withoutHooks = serialized
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'afterLoadGraph') return []
+            const node = app.rootGraph.nodes.at(0)
+            if (node) node.title = 'Set by a hook'
+            return [undefined]
+          }
+        )
+        serialized = 0
+        await app.loadGraphData(structuredClone(counted), false)
+
+        expect([withoutHooks, serialized]).toEqual([1, 2])
+        expect(tracker.activeState.nodes[0]?.title).toBe('Set by a hook')
+      })
+
+      describe('a saved workflow opened with a recovered draft', () => {
+        const AUTOSAVE_DELAY = 1000
+
+        async function recoveredDraft() {
+          const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+          onTestFinished(attachLegacyUI(app))
+          const service = await useRealWorkflowService()
+          const workflowStore = useRealWorkflowLifecycle()
+          Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+          const saved = workflowWithFixedIdAndOneNode()
+          const draft = workflowWithFixedIdAndOneNode()
+          draft.nodes[0].title = 'Edited in the draft'
+          const workflow = new ComfyWorkflow({
+            path: 'workflows/draft.json',
+            modified: 0,
+            size: 0
+          })
+          workflow.originalContent = JSON.stringify(saved)
+          workflow.content = JSON.stringify(draft)
+          const tracker = markRaw(new ChangeTracker(workflow, saved))
+          tracker.activeState = draft
+          workflow.changeTracker = tracker
+          workflow.isModified = true
+          workflowStore.attachWorkflow(workflow)
+          return { comfy, service, workflow, tracker }
+        }
+
+        function afterLoadGraphHook(change: () => void = () => {}) {
+          mockExtensionService.invokeExtensionsAsync.mockImplementation(
+            async (hook) => {
+              if (hook !== 'afterLoadGraph') return []
+              change()
+              return [undefined]
+            }
+          )
+        }
+
+        function autoSaveAfterDelay() {
+          useSettingStore().settingValues['Comfy.Workflow.AutoSave'] =
+            'after delay'
+          useSettingStore().settingValues['Comfy.Workflow.AutoSaveDelay'] =
+            AUTOSAVE_DELAY
+          mockWorkflowService.saveWorkflow.mockResolvedValue(true)
+          const { unmount } = render(
+            defineComponent({
+              setup() {
+                useWorkflowAutoSave()
+                return () => null
+              }
+            })
+          )
+          onTestFinished(unmount)
+          return mockWorkflowService.saveWorkflow
+        }
+
+        it('schedules no save when it opens, though a load hook ran, and one save for the next edit', async () => {
+          const { comfy, service, workflow } = await recoveredDraft()
+          afterLoadGraphHook()
+          const saves = autoSaveAfterDelay()
+
+          await expect(service.openWorkflow(workflow)).resolves.toBe(true)
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+
+          expect(workflow.isModified).toBe(true)
+          expect(saves).not.toHaveBeenCalled()
+          expect(comfy.graph.node('1')?.setTitle('Edited after opening')).toBe(
+            true
+          )
+          await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY)
+          expect(saves).toHaveBeenCalledOnce()
+        })
+
+        it('keeps what a load hook changes in the loaded draft and the saved file as the baseline, so undoing the next edit leaves the draft modified', async () => {
+          const { comfy, service, workflow, tracker } = await recoveredDraft()
+          let hookRunsLeft = 1
+          afterLoadGraphHook(() => {
+            const node = app.rootGraph.nodes.at(0)
+            if (node && hookRunsLeft--) node.color = '#123456'
+          })
+
+          await service.openWorkflow(workflow)
+          expect(tracker.undoQueue).toHaveLength(0)
+          expect(comfy.graph.node('1')?.setTitle('Edited by the user')).toBe(
+            true
+          )
+          expect(tracker.undoQueue).toHaveLength(1)
+          await tracker.undo()
+
+          const node = app.rootGraph.getNodeById(toNodeId(1))
+          expect([node?.title, node?.color]).toEqual([
+            'Edited in the draft',
+            '#123456'
+          ])
+          expect(tracker.initialState.nodes[0]?.title).toBeUndefined()
+          expect(tracker.initialState.nodes[0]?.color).toBeUndefined()
+          expect(workflow.isModified).toBe(true)
+        })
       })
     })
 
@@ -5394,9 +5643,10 @@ describe('ComfyApp', () => {
       let hookReached = false
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (hook: string) => {
-          if (hook !== 'afterConfigureGraph') return
+          if (hook !== 'afterConfigureGraph') return []
           hookReached = true
           await hookHeld
+          return []
         }
       )
       let load: Promise<unknown> | undefined
@@ -8108,6 +8358,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'afterLoadGraph')
             loadedMarkers.push(app.rootGraph.extra.marker)
+          return []
         }
       )
 
@@ -8171,6 +8422,7 @@ describe('ComfyApp', () => {
           async (hook) => {
             if (hook === 'afterLoadGraph')
               loadedMarkers.push(app.rootGraph.extra.marker)
+            return []
           }
         )
 
@@ -8253,6 +8505,7 @@ describe('ComfyApp', () => {
         async (hook) => {
           if (hook === 'beforeConfigureGraph')
             nodesDuringPreparation = app.rootGraph.nodes.length
+          return []
         }
       )
 
@@ -9364,6 +9617,7 @@ describe('ComfyApp', () => {
       mockExtensionService.invokeExtensionsAsync.mockImplementation(
         async (method: string, defs: Record<string, ComfyNodeDef>) => {
           if (method === 'addCustomNodeDefs') defs.Custom = custom
+          return []
         }
       )
       useExtensionStore().oweNodeDefHooks()

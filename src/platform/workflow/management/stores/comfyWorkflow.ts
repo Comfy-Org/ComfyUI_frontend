@@ -77,7 +77,7 @@ export interface WorkflowChangeTracker {
   reset(state?: ComfyWorkflowJSON): void
   beginLoadHooks(): void
   endLoadHooks(): void
-  adoptLoadedGraph(): void
+  adoptLoadedGraph(hooksRan: boolean): void
   userActed(): void
   store(): void
   deactivate(): void
