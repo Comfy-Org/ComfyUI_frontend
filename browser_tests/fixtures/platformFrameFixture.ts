@@ -18,6 +18,7 @@ export const PLATFORM_FRAME_SIZE = {
 type PlatformFrameRequest =
   | { step: 'new'; handsOverWorkflow: true }
   | { step: 'preinstall'; deploymentId: string }
+  | { step: 'update'; deploymentId: string; handsOverWorkflow: true }
 
 interface DialogBox {
   x: number
@@ -29,6 +30,8 @@ interface DialogBox {
 interface PlatformFrame {
   openBuildWizard: () => Promise<void>
   openPreinstall: () => Promise<void>
+  openReviewAndUpdate: () => Promise<void>
+  askForHeight: (height: number | null) => Promise<void>
   dialogBox: () => Promise<DialogBox | null>
 }
 
@@ -77,6 +80,22 @@ async function openFrame(
   )
 }
 
+async function askForHeight(page: Page, height: number | null) {
+  const platformUrl = /^https:\/\/platform\.e2e\.test\//
+  await expect
+    .poll(() => page.frame({ url: platformUrl }) !== null, {
+      message: 'The Platform frame loads its page'
+    })
+    .toBe(true)
+  const platformPage = page.frame({ url: platformUrl })
+  if (!platformPage) throw new Error('The Platform frame is not loaded')
+  await platformPage.evaluate(
+    (asked) =>
+      window.parent.postMessage({ type: 'content-height', height: asked }, '*'),
+    height
+  )
+}
+
 async function roundedDialogBox(page: Page): Promise<DialogBox | null> {
   const box = await dialogOf(page).boundingBox()
   if (!box) return null
@@ -102,6 +121,13 @@ export const platformFrameTest = base.extend<{
           { step: 'preinstall', deploymentId: 'dep-1' },
           'preinstall'
         ),
+      openReviewAndUpdate: () =>
+        openFrame(
+          page,
+          { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
+          'errors_panel'
+        ),
+      askForHeight: (height) => askForHeight(page, height),
       dialogBox: () => roundedDialogBox(page)
     })
   }
