@@ -114,66 +114,12 @@
         </div>
       </section>
 
-      <section class="flex flex-col gap-2">
-        <p class="m-0 text-sm font-medium">
-          {{ workspaceLabel }}
-        </p>
-        <p
-          v-if="coversEveryWorkspace"
-          class="m-0 text-xs text-muted-foreground"
-          data-testid="every-workspace-notice"
-        >
-          {{
-            t('oauth.consent.everyWorkspaceNotice', {
-              client: challenge.client_display_name
-            })
-          }}
-        </p>
-        <div
-          v-if="challenge.workspaces.length === 0"
-          class="rounded-lg bg-ink-400 p-3 text-sm text-muted-foreground"
-        >
-          {{ t('oauth.consent.noWorkspaces') }}
-        </div>
-        <RadioGroupRoot
-          v-else
-          v-model="selectedWorkspaceId"
-          :aria-label="workspaceLabel"
-          class="m-0 flex scrollbar-custom max-h-72 list-none flex-col divide-y divide-white/10 overflow-hidden overflow-y-auto rounded-lg bg-ink-400 p-0"
-        >
-          <RadioGroupItem
-            v-for="workspace in challenge.workspaces"
-            :key="workspace.id"
-            :value="workspace.id"
-            :class="
-              cn(
-                'flex w-full cursor-pointer items-center gap-3 border-none bg-transparent p-3 text-left transition-colors',
-                'hover:bg-ink-300',
-                'focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
-                selectedWorkspaceId === workspace.id && 'bg-ink-200'
-              )
-            "
-          >
-            <WorkspaceProfilePic
-              class="size-8 shrink-0 text-sm"
-              :workspace-name="workspace.name"
-            />
-            <div class="flex min-w-0 flex-1 flex-col">
-              <span class="truncate text-sm text-foreground">
-                {{ workspace.name }}
-              </span>
-              <span class="text-xs text-muted-foreground">
-                {{ workspaceSecondaryLabel(workspace) }}
-              </span>
-            </div>
-            <i
-              v-if="selectedWorkspaceId === workspace.id"
-              class="icon-[lucide--check] text-foreground"
-              aria-hidden="true"
-            />
-          </RadioGroupItem>
-        </RadioGroupRoot>
-      </section>
+      <OAuthConsentWorkspacePicker
+        v-model="selectedWorkspaceId"
+        :workspaces="challenge.workspaces"
+        :label="workspaceLabel"
+        :notice="everyWorkspaceNotice"
+      />
 
       <section class="flex flex-col gap-3">
         <p class="m-0 text-sm font-medium">
@@ -276,7 +222,6 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -297,16 +242,13 @@ import {
   verifiedClient,
   verifiedClientIcon
 } from '@/platform/cloud/oauth/oauthApi'
-import type {
-  OAuthConsentChallenge,
-  OAuthWorkspace
-} from '@/platform/cloud/oauth/oauthApi'
+import type { OAuthConsentChallenge } from '@/platform/cloud/oauth/oauthApi'
+import OAuthConsentWorkspacePicker from '@/platform/cloud/oauth/OAuthConsentWorkspacePicker.vue'
 import {
   clearOAuthRequestId,
   getOAuthRequestId,
   isOAuthRequestId
 } from '@/platform/cloud/oauth/oauthState'
-import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 
 const { initialChallenge } = defineProps<{
   initialChallenge?: OAuthConsentChallenge
@@ -372,6 +314,14 @@ const coversEveryWorkspace = computed(() =>
   challenge.value ? grantsEveryWorkspace(challenge.value) : false
 )
 
+const everyWorkspaceNotice = computed(() =>
+  coversEveryWorkspace.value && challenge.value
+    ? t('oauth.consent.everyWorkspaceNotice', {
+        client: challenge.value.client_display_name
+      })
+    : undefined
+)
+
 const workspaceLabel = computed(() =>
   coversEveryWorkspace.value
     ? t('oauth.consent.startWorkspaceLabel')
@@ -390,15 +340,6 @@ const selectedWorkspaceIsValid = computed(() =>
 function scopeLabel(scope: string): string {
   const key = `oauth.scopes.${scope}.label`
   return te(key) ? t(key) : scope
-}
-
-// Row's secondary label: personal workspaces show "Personal" (role is
-// always implicit owner); team workspaces show the role ("Owner"/"Member").
-function workspaceSecondaryLabel(workspace: OAuthWorkspace): string {
-  if (workspace.type === 'personal') return t('oauth.workspace.personal')
-  return workspace.role === 'owner'
-    ? t('oauth.workspace.owner')
-    : t('oauth.workspace.member')
 }
 
 function requestIdFromRoute(): string | null {
