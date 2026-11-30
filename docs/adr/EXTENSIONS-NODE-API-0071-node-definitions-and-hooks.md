@@ -480,12 +480,15 @@ flowchart TD
     (`LGraphCanvas.link_type_colors`); a missing or empty entry gives
     `undefined`, not the default link color.
 33. `setTypeColor(type, color)` colors a type the palette leaves uncolored,
-    such as one the pack introduced. The newest live pack color for a type
-    shows, across documents. Each disposer removes only its own color; the
-    next newest then shows, or, when it was the last, the entry the table
-    held before the first, unless a palette has colored the type since. A
-    type the palette colors and an `Object.prototype` name are refused with a
-    `TypeError`.
+    such as one the pack introduced, across documents. A type has one owner:
+    a second call for a type a live call colors is refused with a
+    `TypeError`, as are a type the palette colors (a host type) and an
+    `Object.prototype` name. The disposer gives back the entry the table
+    held before, unless a palette has colored the type since. The 4.0
+    proposal let a later call stack its color over an earlier one, the
+    newest winning; that stack is withdrawn, since one converted pack calls
+    `setTypeColor` (comfyui-easy-use, 1 site) and two packs coloring one type
+    is a conflict to surface, not to order.
 34. Applying a palette writes an empty color for every type it has no color
     for. The theme service then calls `reapplyTypeColors()`, which puts back
     each pack color the palette cleared and leaves a color the palette set.

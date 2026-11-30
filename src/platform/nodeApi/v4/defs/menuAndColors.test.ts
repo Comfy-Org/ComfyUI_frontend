@@ -420,28 +420,23 @@ describe('node menus and colors', () => {
       expect(defs.typeColor('IMAGE')).toBe('#64B5F6')
     })
 
-    it('lets a type a pack colored be colored again, the newest winning', () => {
+    it('gives a type one owner: a second color is refused until the first is unsubscribed', () => {
       const stopFirst = defs.setTypeColor('PACK_TYPE', '#a00')
-      const stopSecond = defs.setTypeColor('PACK_TYPE', '#0a0')
 
-      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
-
-      stopSecond()
-
+      expectRefusal(
+        () => defs.setTypeColor('PACK_TYPE', '#0a0'),
+        'setTypeColor'
+      )
       expect(defs.typeColor('PACK_TYPE')).toBe('#a00')
 
       stopFirst()
-
-      expect(defs.typeColor('PACK_TYPE')).toBeUndefined()
-    })
-
-    it('keeps the newest color when an older one is unsubscribed', () => {
-      const stopFirst = defs.setTypeColor('PACK_TYPE', '#a00')
-      defs.setTypeColor('PACK_TYPE', '#0a0')
-
-      stopFirst()
+      const stopSecond = defs.setTypeColor('PACK_TYPE', '#0a0')
 
       expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
+      stopFirst()
+      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
+      stopSecond()
+      expect(defs.typeColor('PACK_TYPE')).toBeUndefined()
     })
 
     it('puts a pack color back after a palette clears it, and leaves a palette color', () => {
