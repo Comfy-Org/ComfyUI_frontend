@@ -3,14 +3,13 @@ import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
-import type { ValidFavoritedWidget } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 
+import type { NodeWidgetsList } from './widgetSections'
 import { searchWidgets } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
 
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
-const searchQuery = ref('')
 const { t } = useI18n()
 
 const isSearching = ref(false)
@@ -25,7 +24,7 @@ const label = computed(() =>
     : t('rightSidePanel.favorites')
 )
 
-const searchedFavoritedWidgets = shallowRef<ValidFavoritedWidget[]>(
+const searchedFavoritedWidgets = shallowRef<NodeWidgetsList>(
   favoritedWidgets.value
 )
 
@@ -34,29 +33,14 @@ async function searcher(query: string) {
   searchedFavoritedWidgets.value = searchWidgets(favoritedWidgets.value, query)
 }
 
-function handleReorder({
-  fromIndex,
-  toIndex
-}: {
-  fromIndex: number
-  toIndex: number
-}) {
-  const widgets = [...searchedFavoritedWidgets.value]
-  const [moved] = widgets.splice(fromIndex, 1)
-  if (!moved) return
-  widgets.splice(toIndex, 0, moved)
-
-  searchedFavoritedWidgets.value = widgets
-  favoritedWidgetsStore.reorderFavorites(widgets)
+function handleReorder(reordered: NodeWidgetsList) {
+  searchedFavoritedWidgets.value = reordered
+  favoritedWidgetsStore.reorderFavorites(reordered)
 }
 </script>
 
 <template>
-  <PanelSearchHeader
-    v-model="searchQuery"
-    :searcher
-    :update-key="favoritedWidgets"
-  />
+  <PanelSearchHeader :searcher :update-key="favoritedWidgets" />
   <SectionWidgets
     :label
     :widgets="searchedFavoritedWidgets"

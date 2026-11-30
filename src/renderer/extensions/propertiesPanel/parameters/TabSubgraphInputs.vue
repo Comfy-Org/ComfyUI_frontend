@@ -121,19 +121,11 @@ async function searcher(query: string) {
   searchedWidgetsList.value = searchWidgets(widgetsList.value, query)
 }
 
-function handleReorder({
-  fromIndex,
-  toIndex
-}: {
-  fromIndex: number
-  toIndex: number
-}) {
-  const widgets = searchedWidgetsList.value.map((row) => row.widget)
-  const [moved] = widgets.splice(fromIndex, 1)
-  if (!moved) return
-  widgets.splice(toIndex, 0, moved)
-
-  reorderSubgraphInputsByWidgetOrder(node, widgets)
+function handleReorder(reordered: NodeWidgetsList) {
+  reorderSubgraphInputsByWidgetOrder(
+    node,
+    reordered.map((row) => row.widget)
+  )
   canvasStore.canvas?.setDirty(true, true)
 }
 
