@@ -183,8 +183,15 @@ const sections = computed(() => {
 const rows = computed(() => {
   const editedWidgets = new Set<WidgetId>()
   const ports: Port[] = [...slots.value]
-  return sections.value.flatMap(({ ports: group, first, last }) =>
-    group.map((port) => ({
+  return sections.value.flatMap(({ ports: group, first, last }, sectionIndex) =>
+    group.map((port, index) => ({
+      labelCorners:
+        sectionIndex === 0
+          ? cn(
+              index === 0 && 'rounded-t-(--node-widget-radius)',
+              index === group.length - 1 && 'rounded-b-(--node-widget-radius)'
+            )
+          : 'rounded-(--node-widget-radius)',
       section: { first, last },
       slotIndex: ports.indexOf(port),
       ...portFieldsOf(port),
@@ -327,7 +334,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
   >
     <div
       data-testid="subgraph-input-body"
-      class="flex min-h-0 flex-1 flex-col gap-(--node-widget-gap) py-5"
+      class="flex min-h-0 flex-1 flex-col py-5"
       @contextmenu.prevent
       @focusout="captureEdits"
     >
@@ -347,7 +354,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
         <button
           v-if="row.upstream"
           type="button"
-          class="absolute top-1/2 right-full mr-0.5 flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent px-1 py-0.5 text-2xs whitespace-nowrap text-muted-foreground hover:text-foreground"
+          class="absolute top-1/2 right-full mr-0.5 flex -translate-y-1/2 cursor-pointer items-center gap-1 rounded-sm border-none bg-transparent px-1 text-2xs whitespace-nowrap text-muted-foreground hover:text-foreground"
           :title="row.sourceTitle"
           :aria-label="t('subgraphInputValues.locateSource')"
           @click="locate(row.upstream)"
@@ -361,7 +368,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
           <i
             v-if="row.shared"
             role="img"
-            class="icon-[lucide--link] size-3"
+            class="icon-[lucide--link] size-2"
             :aria-label="t('subgraphInputValues.sharedSource')"
           />
         </button>
@@ -374,18 +381,19 @@ function forwardUnlessOnButton(event: PointerEvent) {
             t('subgraphInputValues.reorderPort', { name: row.portLabel })
           "
           :title="t('subgraphInputValues.reorderHint')"
-          class="flex h-(--node-widget-height) w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground data-dragging:cursor-grabbing data-dragging:text-foreground"
+          class="flex h-5 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground data-dragging:cursor-grabbing data-dragging:text-foreground"
           @pointerdown="startDrag($event, index)"
           @keydown="stepHandle($event, index, row.port.id)"
         >
           <i aria-hidden="true" class="icon-[lucide--grip-vertical] size-3.5" />
         </button>
         <div
-          class="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
+          class="flex min-h-0 min-w-0 flex-1 flex-col self-stretch has-[.lg-node-widgets]:py-0.5"
           :inert="canvasStore.isReadOnly"
         >
           <SubgraphInputValue
             v-if="!row.isAddPort"
+            :class="row.labelCorners"
             :source="row.editable"
             :label="row.port.displayName"
             :status="row.status"
@@ -396,7 +404,7 @@ function forwardUnlessOnButton(event: PointerEvent) {
           :aria-label="row.portLabel"
           :class="
             cn(
-              'lg-slot flex h-(--node-widget-height) w-0 shrink-0 cursor-crosshair items-center justify-center',
+              'lg-slot flex h-5 w-0 shrink-0 cursor-crosshair items-center justify-center',
               isDimmed(row.port) && 'opacity-40'
             )
           "
