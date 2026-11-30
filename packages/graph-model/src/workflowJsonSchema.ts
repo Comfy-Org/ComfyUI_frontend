@@ -15,7 +15,8 @@ function embeddedSchema(schema: z.ZodType, id: string) {
   const { $schema: _, ...body } = z.toJSONSchema(schema, {
     io: 'input',
     unrepresentable: 'any',
-    target: 'draft-2020-12'
+    target: 'draft-2020-12',
+    reused: 'ref'
   })
   return { $id: id, ...body }
 }
