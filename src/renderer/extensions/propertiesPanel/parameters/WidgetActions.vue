@@ -37,7 +37,7 @@ const isLinked = computed(() => {
 })
 const canShowInput = computed(() => host != null && !isLinked.value)
 const isFavorited = computed(() =>
-  favoritedWidgetsStore.isFavorited(node, widget.name)
+  favoritedWidgetsStore.isFavorited(node, widget)
 )
 
 const inputSpec = computed(() =>
@@ -76,7 +76,7 @@ function handleToggleFavorite() {
     is_favorited: !isFavorited.value,
     source: 'right_side_panel'
   })
-  favoritedWidgetsStore.toggleFavorite(node, widget.name)
+  favoritedWidgetsStore.toggleFavorite(node, widget)
 }
 
 function handleResetToDefault() {
