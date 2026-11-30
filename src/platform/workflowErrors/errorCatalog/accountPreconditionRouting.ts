@@ -1,3 +1,5 @@
+import { isPlainObject } from 'es-toolkit'
+
 import {
   INSUFFICIENT_CREDITS_CATALOG_ID,
   PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
@@ -118,6 +120,21 @@ export function promptRefusalPrecondition(
 export function promptRefusalMessageKey(error: unknown): string | undefined {
   const refusal = servedRefusal(error)
   return refusal && 'messageKey' in refusal ? refusal.messageKey : undefined
+}
+
+/** The run refusal Cloud served; a hard cap names its cap in `denied_reason` once budget caps are read. */
+export function servedRunRefusal(
+  response: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): unknown {
+  if (!isPlainObject(response)) return undefined
+  const refusal = response.error
+  return readsBudgetCaps &&
+    response.error_type === 'budget_exceeded' &&
+    typeof response.denied_reason === 'string' &&
+    isPlainObject(refusal)
+    ? { ...refusal, reason: response.denied_reason }
+    : refusal
 }
 
 /** Carries the `reason` Cloud serves on a run refusal onto the prompt error. */

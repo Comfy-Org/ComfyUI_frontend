@@ -4,7 +4,9 @@ import {
   isAccountPreconditionCatalogId,
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
+  promptRefusalMessageKey,
   promptRefusalPrecondition,
+  servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
 } from './accountPreconditionRouting'
@@ -260,5 +262,69 @@ describe('withRefusalReason', () => {
     [undefined]
   ])('leaves the prompt error as it is for %o', ([served]) => {
     expect(withRefusalReason(promptError, served)).toEqual(promptError)
+  })
+})
+
+describe('servedRunRefusal', () => {
+  const capRefusal = (deniedReason: string) => ({
+    error_type: 'budget_exceeded',
+    denied_reason: deniedReason,
+    error: {
+      type: 'PAYMENT_REQUIRED',
+      reason: 'budget_exceeded',
+      message: 'A workspace budget has been reached.'
+    },
+    budget: {
+      scope_kind: 'workspace',
+      resets_at: '2026-12-01T00:00:00Z',
+      set_by: 'u1'
+    }
+  })
+
+  it.for([
+    ['workspace_cap_exceeded', 'subscription.plansLink.runRefusedWorkspaceCap'],
+    ['user_cap_exceeded', 'subscription.plansLink.runRefusedUserCap'],
+    ['api_key_cap_exceeded', undefined],
+    ['deployment_cap_exceeded', undefined]
+  ] as const)(
+    'reads the hard cap %s from denied_reason when budget caps are read',
+    ([deniedReason, messageKey]) => {
+      expect(
+        promptRefusalMessageKey(
+          servedRunRefusal(capRefusal(deniedReason), { readsBudgetCaps: true })
+        )
+      ).toBe(messageKey)
+    }
+  )
+
+  it('keeps the served error.reason when budget caps are not read', () => {
+    expect(
+      servedRunRefusal(capRefusal('workspace_cap_exceeded'), {
+        readsBudgetCaps: false
+      })
+    ).toEqual(capRefusal('workspace_cap_exceeded').error)
+  })
+
+  it('passes a refusal that is not a hard cap through unchanged', () => {
+    const noFunds = {
+      error: { type: 'PAYMENT_REQUIRED', reason: 'no_funds' }
+    }
+    expect(
+      promptRefusalPrecondition(
+        servedRunRefusal(noFunds, { readsBudgetCaps: true })
+      )
+    ).toBe('credits')
+  })
+
+  it.for([
+    [null],
+    ['a plain string body'],
+    [{ error_type: 'budget_exceeded' }]
+  ])('serves no refusal reason for %o', ([response]) => {
+    expect(
+      promptRefusalMessageKey(
+        servedRunRefusal(response, { readsBudgetCaps: true })
+      )
+    ).toBe(undefined)
   })
 })
