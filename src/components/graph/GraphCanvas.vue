@@ -115,6 +115,7 @@
         class="pointer-events-auto"
       />
       <NodeSelectionModeBanner />
+      <BlankCanvasPrompt v-if="comfyAppReady && blankCanvasAgentEnabled" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
 </template>
@@ -127,6 +128,7 @@ let activeStartup: symbol | undefined
 import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onMounted,
   onUnmounted,
@@ -270,6 +272,13 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
+// DES-1383 prototype: off by default; nothing loads unless the setting is on.
+const BlankCanvasPrompt = defineAsyncComponent(
+  () => import('@/renderer/extensions/blankCanvasAgent/BlankCanvasPrompt.vue')
+)
+const blankCanvasAgentEnabled = computed(() =>
+  settingStore.get('Comfy.Experimental.BlankCanvasAgent')
+)
 const executionStore = useExecutionStore()
 const executionErrorStore = useExecutionErrorStore()
 const toast = useToast()

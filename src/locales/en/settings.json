@@ -322,6 +322,18 @@
       "Hide built-in": "Hide built-in"
     }
   },
+  "Comfy_Experimental_BlankCanvasAgent": {
+    "name": "Blank canvas prompt (prototype)",
+    "tooltip": "Prototype for DES-1383. Shows a \"What do you want to make?\" prompt on an empty canvas that searches templates and hands off to the agent."
+  },
+  "Comfy_Experimental_BlankCanvasAgent_Look": {
+    "name": "Blank canvas prompt look (prototype)",
+    "tooltip": "V15 shows template cards and a Blank canvas card under the prompt. V16 shows a blank canvas link and a template band at the bottom.",
+    "options": {
+      "V15": "V15",
+      "V16": "V16"
+    }
+  },
   "Comfy_NodeBadge_ShowApiPricing": {
     "name": "Show API node pricing badge"
   },
