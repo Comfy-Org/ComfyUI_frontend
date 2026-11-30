@@ -67,45 +67,50 @@ describe('useNodeBookmarkStore', () => {
     }
   )
 
+  function holdFirstLongNameSave() {
+    const respondToLongName: Array<(response: Response) => void> = []
+    vi.spyOn(api, 'storeSetting').mockImplementation((key, value) =>
+      key === BOOKMARKS &&
+      respondToLongName.length === 0 &&
+      JSON.stringify(value).includes('LongName/')
+        ? new Promise((resolve) => respondToLongName.push(resolve))
+        : Promise.resolve(new Response(null, { status: 200 }))
+    )
+    return respondToLongName
+  }
+
   it.for([
     {
-      followUp: 'a rename',
+      action: 'rename another folder to the same name',
       run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
         store.renameBookmarkFolder(
+          createDummyFolderNodeDef('Other/'),
+          'LongName'
+        )
+    },
+    {
+      action: 'delete the renamed folder',
+      run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
+        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/'))
+    },
+    {
+      action: 'add a folder inside the renamed folder',
+      run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
+        store.addNewBookmarkFolder(
           createDummyFolderNodeDef('LongName/'),
-          'Final'
-        ),
-      bookmarks: ['Final/', 'KSampler'],
-      customization: { 'Final/': FOLDER_LOOK }
-    },
-    {
-      followUp: 'a folder deletion',
-      run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.deleteBookmarkFolder(createDummyFolderNodeDef('LongName/')),
-      bookmarks: ['KSampler'],
-      customization: {}
-    },
-    {
-      followUp: 'removing another bookmark',
-      run: (store: ReturnType<typeof useNodeBookmarkStore>) =>
-        store.toggleBookmark(nodeDefNamed('KSampler')),
-      bookmarks: ['Folder/'],
-      customization: { 'Folder/': FOLDER_LOOK }
+          'Child'
+        )
     }
   ])(
-    'applies $followUp queued behind a refused folder rename and keeps the folder icon and color with its folder',
-    async ({ run, bookmarks, customization }) => {
+    'refuses to $action while a folder rename is still saving',
+    async ({ run }) => {
       const settingStore = useSettingStore()
-      settingStore.settingValues[BOOKMARKS] = ['Folder/', 'KSampler']
-      settingStore.settingValues[CUSTOMIZATION] = { 'Folder/': FOLDER_LOOK }
-      const respondToLongName: Array<(response: Response) => void> = []
-      vi.spyOn(api, 'storeSetting').mockImplementation((key, value) =>
-        key === BOOKMARKS &&
-        respondToLongName.length === 0 &&
-        JSON.stringify(value).includes('LongName/')
-          ? new Promise((resolve) => respondToLongName.push(resolve))
-          : Promise.resolve(new Response(null, { status: 200 }))
-      )
+      settingStore.settingValues[BOOKMARKS] = ['Folder/', 'Other/', 'KSampler']
+      settingStore.settingValues[CUSTOMIZATION] = {
+        'Folder/': FOLDER_LOOK,
+        'Other/': FOLDER_LOOK
+      }
+      const respondToLongName = holdFirstLongNameSave()
       const store = useNodeBookmarkStore()
 
       const refusedRename = store.renameBookmarkFolder(
@@ -113,12 +118,40 @@ describe('useNodeBookmarkStore', () => {
         'LongName'
       )
       await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
-      const followUp = run(store)
+      const edit = run(store)
       respondToLongName[0](new Response(null, { status: 413 }))
-      await Promise.all([refusedRename, followUp])
+      await refusedRename
 
-      expect(settingStore.get(BOOKMARKS)).toEqual(bookmarks)
-      expect(settingStore.get(CUSTOMIZATION)).toEqual(customization)
+      await expect(edit).rejects.toThrow()
+      expect(settingStore.get(BOOKMARKS)).toEqual([
+        'Folder/',
+        'Other/',
+        'KSampler'
+      ])
+      expect(settingStore.get(CUSTOMIZATION)).toEqual({
+        'Folder/': FOLDER_LOOK,
+        'Other/': FOLDER_LOOK
+      })
     }
   )
+
+  it('removes a bookmark queued behind a refused folder rename and keeps the folder icon and color with its folder', async () => {
+    const settingStore = useSettingStore()
+    settingStore.settingValues[BOOKMARKS] = ['Folder/', 'KSampler']
+    settingStore.settingValues[CUSTOMIZATION] = { 'Folder/': FOLDER_LOOK }
+    const respondToLongName = holdFirstLongNameSave()
+    const store = useNodeBookmarkStore()
+
+    const refusedRename = store.renameBookmarkFolder(
+      createDummyFolderNodeDef('Folder/'),
+      'LongName'
+    )
+    await vi.waitFor(() => expect(respondToLongName).toHaveLength(1))
+    const removal = store.toggleBookmark(nodeDefNamed('KSampler'))
+    respondToLongName[0](new Response(null, { status: 413 }))
+    await Promise.all([refusedRename, removal])
+
+    expect(settingStore.get(BOOKMARKS)).toEqual(['Folder/'])
+    expect(settingStore.get(CUSTOMIZATION)).toEqual({ 'Folder/': FOLDER_LOOK })
+  })
 })
