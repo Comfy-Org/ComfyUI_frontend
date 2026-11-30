@@ -313,10 +313,6 @@ describe('executionStore workflow ownership', () => {
       images: [{ filename: 'late.png', subfolder: '', type: 'output' }]
     }
 
-    /**
-     * A run that starts, finishes and is forgotten with no owner named. Each
-     * case uses its own node id because node outputs outlive a single case.
-     */
     function unownedRunFinishes(jobId: string, nodeId: string) {
       fire('execution_start', { prompt_id: jobId, timestamp: 1 })
       fire('executed', {
@@ -339,6 +335,22 @@ describe('executionStore workflow ownership', () => {
       store.registerJobOwner('job-owned-late', workflowA)
 
       expect(useNodeOutputStore().nodeOutputs['1']).toEqual(output)
+    })
+
+    it('reaches the node of a still-running focused job once its owner is named', () => {
+      fire('execution_start', { prompt_id: 'job-running', timestamp: 1 })
+      fire('executed', {
+        prompt_id: 'job-running',
+        node: '3',
+        display_node: '3',
+        output
+      })
+      expect(store.activeJobId).toBe('job-running')
+      expect(useNodeOutputStore().nodeOutputs['3']).toBeUndefined()
+
+      store.registerJobOwner('job-running', workflowA)
+
+      expect(useNodeOutputStore().nodeOutputs['3']).toEqual(output)
     })
 
     it('does not reach a tab the job turns out not to belong to', () => {

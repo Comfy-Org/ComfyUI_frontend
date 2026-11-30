@@ -35,12 +35,6 @@ test.describe(
           nodeId: String(SOURCE_NODE_ID),
           filename: OUTPUT_FILENAME
         })
-        // Everything the canvas shows for a run is gated on ownership, so an
-        // unowned job's only visible surface is its queue row. Reading that row
-        // completed is therefore the one available proof that the `executed`
-        // and `execution_success` frames ahead of it on the same socket have
-        // already been handled — which is what makes the order under test
-        // deterministic rather than a hopeful interleaving of two sockets.
         await queuePanel.open()
         await expect(queuePanel.jobRow(JOB_ID)).toContainText(
           enMessages.queue.completedIn.split('{duration}')[0]
