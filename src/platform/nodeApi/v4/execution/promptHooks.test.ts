@@ -31,6 +31,10 @@ import type {
   PreviewFrame
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import {
+  hostNodeDef,
+  registerHostType
+} from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
 import { addNodeOfType } from './__fixtures__/promptGraphs'
 
 const STASH = 'Pack/Stash'
@@ -45,9 +49,7 @@ describe('prompt and preview hooks', () => {
     graph = new LGraph()
     ;({ comfy, host } = createComfyApi({ getGraph: () => graph }))
     packId = registerTestPack({ comfy, host })
-    onTestFinished(
-      comfy.defs.define(packId, { type: STASH, execution: 'backend' })
-    )
+    registerHostType(host.nodeTypeHooks, hostNodeDef(STASH))
   })
 
   function extend(apply: (builder: NodeDefBuilder) => void) {

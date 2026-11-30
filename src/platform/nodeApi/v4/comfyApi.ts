@@ -8,7 +8,7 @@ import { createDocumentHandles } from '@/platform/nodeApi/shared/documentHandles
 import type { GraphResolver } from '@/platform/nodeApi/shared/documentHandles'
 import type { VersionHost } from '@/platform/nodeApi/shared/versionHost'
 
-import { API_VERSION, isApiVersionAtLeast } from './apiVersion'
+import { API_VERSION } from './apiVersion'
 import { createAppLifecycle } from './appLifecycle'
 import { createEditRunner } from './edit/editRunner'
 import type { EditHistory } from './edit/editRunner'
@@ -142,7 +142,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
 
   const comfy = Object.freeze({
     getApiVersion: () => API_VERSION,
-    isApiVersionAtLeast,
     registerPack: packs.registerPack,
     onReady: lifecycle.onReady,
     onNodeChanged: createNodeChanges(nodes, visibleGraph),
@@ -170,7 +169,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       nodes,
       scopes.scopeFor,
       services.getGraph,
-      handles.rebuilds,
       (visible) => ({
         ...graphHandleMembers(visible, scopes.scopeFor, edit, groupsOf),
         ...createGraphView(nodes, visible, canvas),
@@ -185,8 +183,7 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
     models: createModelsHandle(),
     ui: chrome.ui,
     localization: createLocalizationHandle(),
-    system: createSystemHandle(),
-    sameEntity: (a: unknown, b: unknown) => a === b && handles.owns(a)
+    system: createSystemHandle()
   } satisfies Comfy)
 
   return {

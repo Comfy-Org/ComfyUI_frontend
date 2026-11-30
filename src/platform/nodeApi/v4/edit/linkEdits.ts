@@ -1,8 +1,5 @@
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-
 import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { outputLinks } from '@/lib/litegraph/src/node/slotLinks'
-import { useLinkStore } from '@/stores/linkStore'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { LiveNode, NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
@@ -11,7 +8,6 @@ import type { EditRunner } from './editRunner'
 import { linkInfoOf } from './linkInfo'
 import type { LiveSlot, SlotHandles } from './liveSlot'
 import { liveNodeOf } from './nodeEdits'
-import { isShared } from './sharedDocument'
 import { isAwaitingSavedState } from '@/lib/litegraph/src/awaitingSavedState'
 import { slotLocatorOf } from './slotEdits'
 import { isSlotConnected } from './slotSnapshot'
@@ -19,7 +15,6 @@ import { isSlotConnected } from './slotSnapshot'
 export interface LinkEdits {
   connect(output: unknown, input: unknown): LinkInfo | undefined
   disconnect(slot: unknown, target?: unknown): boolean
-  moveLinks(from: unknown, to: unknown): readonly LinkInfo[] | undefined
 }
 
 export function createLinkEdits(
@@ -79,20 +74,6 @@ export function createLinkEdits(
         if (!targetNode) return live.node.disconnectOutput(live.index)
         return disconnectEveryLinkTo(live, targetNode.node)
       })
-    },
-
-    moveLinks(from, to) {
-      const source = slotOn('moveLinks', 'output', from)
-      const destination = slotOn('moveLinks', 'output', to)
-      if (!source || !destination) return undefined
-      if (source.node !== destination.node) {
-        throw invalidArgument('moveLinks', 'two outputs of one node', to)
-      }
-      if (isShared(source.graph) || isAwaitingSavedState(source.node))
-        return undefined
-      return runner.apply(source.graph, () =>
-        moveOutputLinks(source, destination)
-      )
     }
   }
 }
@@ -117,22 +98,4 @@ function assertOneGraph(member: string, a: LiveSlot, b: LiveSlot): void {
   if (a.graph !== b.graph) {
     throw invalidArgument(member, 'two slots in one graph', b.graph.id)
   }
-}
-
-function moveOutputLinks(
-  source: LiveSlot,
-  destination: LiveSlot
-): readonly LinkInfo[] | undefined {
-  const { graph, node } = source
-  const links = outputLinks(graph, node.id, source.index)
-  const result = useLinkStore().updateEndpoints(
-    graphScopeOf(graph),
-    links.map((link) => ({
-      topology: link._state,
-      patch: { originSlot: destination.index }
-    }))
-  )
-  return result.ok
-    ? Object.freeze(links.map((link) => linkInfoOf(graph, link)))
-    : undefined
 }

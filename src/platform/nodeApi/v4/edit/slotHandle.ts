@@ -61,7 +61,6 @@ export function inputSlotHandle(
       return read((live) => typeOfLink(link(live)))
     },
     link: () => read((live) => linkInfoIn(live.graph, link(live))),
-    source: () => read((live) => sourceOf(link(live))),
     snapshot: () => read(slotSnapshotOf),
     modify: (patch: InputSlotPatch) =>
       edits().updateSlot(handle, patch, 'modify'),
@@ -102,7 +101,6 @@ export function outputSlotHandle(
       read((live) =>
         Object.freeze(links(live).map((link) => linkInfoOf(live.graph, link)))
       ),
-    targets: () => read((live) => Object.freeze(links(live).map(targetOf))),
     snapshot: () => read(slotSnapshotOf),
     modify: (patch: SlotPatch) => edits().updateSlot(handle, patch, 'modify'),
 
@@ -136,21 +134,6 @@ export function outputSlotHandle(
       const live = locate()
       const target = live && nodes.find(live.graph, nodeId)
       return target !== undefined && edits().disconnect(handle, target)
-    },
-
-    moveLinksTo(target: SlotRef) {
-      const ref = checkedSlotRef('moveLinksTo', target)
-      const live = locate()
-      if (!live) return undefined
-      const { outputs } = live.node
-      const index = slotIndexOf('moveLinksTo', outputs, ref)
-      if (index === -1) return undefined
-      const targetHandle = slots.outputHandle(
-        live.graph,
-        live.node,
-        outputs[index]
-      )
-      return edits().moveLinks(handle, targetHandle)
     }
   })
   return handle
@@ -169,21 +152,4 @@ function typeOfLink(link: LLink | undefined): string | undefined {
 
 function linkInfoIn(graph: LGraph, link: LLink | undefined) {
   return link && linkInfoOf(graph, link)
-}
-
-function sourceOf(link: LLink | undefined) {
-  return (
-    link &&
-    Object.freeze({
-      nodeId: String(link.origin_id),
-      outputIndex: link.origin_slot
-    })
-  )
-}
-
-function targetOf(link: LLink) {
-  return Object.freeze({
-    nodeId: String(link.target_id),
-    inputIndex: link.target_slot
-  })
 }

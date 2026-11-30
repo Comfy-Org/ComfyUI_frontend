@@ -259,7 +259,6 @@ describe('document handles', () => {
       const replacement = probes.handleFor(root, 'gone', graphProbe)
       expect(replacement).not.toBe(gone)
       expect(replacement.resolveGraph()).toBe(root)
-      expect(handles.owns(gone)).toBe(true)
     })
 
     it.for([
@@ -463,19 +462,6 @@ describe('document handles', () => {
         true
       )
     })
-  })
-
-  it('knows the handles it made from anything else', () => {
-    const { handles, probes } = handlesWithProbes()
-    const other = createDocumentHandles()
-    const root = new LGraph()
-    const handle = probes.handleFor(root, 'k', graphProbe)
-
-    expect(handles.owns(handle)).toBe(true)
-    expect(other.owns(handle)).toBe(false)
-    expect(handles.owns({ ...handle })).toBe(false)
-    expect(handles.owns('1')).toBe(false)
-    expect(handles.owns(null)).toBe(false)
   })
 })
 

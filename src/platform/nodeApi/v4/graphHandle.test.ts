@@ -71,7 +71,7 @@ describe('the graph on screen', () => {
     expect(graph.nodes()).toEqual([])
     expect(Object.isFrozen(graph.nodes())).toBe(true)
     expect(graph.node('1')).toBeUndefined()
-    expect(graph.nodesOfType('Mine/A')).toEqual([])
+    expect(graph.queryNodes({ type: 'Mine/A' })).toEqual([])
     expect(graph.queryNodes({ scope: 'root-and-subgraphs' })).toEqual([])
     expect(graph.root()).toBeUndefined()
     expect(graph.subgraphs()).toEqual([])
@@ -95,28 +95,28 @@ describe('the graph on screen', () => {
     expect(graph.node(`0${outer.id}`)).toBeUndefined()
   })
 
-  it('lists the nodes of one type', () => {
+  it('lists the nodes of one type through a query, its one type filter', () => {
     const { subgraph, graph, show } =
       rootWithOuterAndSubgraphWithInnerAndOther()
     show(subgraph)
 
-    expect(titles(graph.nodesOfType('Theirs'))).toEqual(['other'])
-    expect(graph.nodesOfType('Nothing')).toEqual([])
-    expect(graph.nodesOfType('Mine')).toEqual([])
+    expect(titles(graph.queryNodes({ type: 'Theirs' }))).toEqual(['other'])
+    expect(graph.queryNodes({ type: 'Nothing' })).toEqual([])
+    expect(graph.queryNodes({ type: 'Mine' })).toEqual([])
+    expect(graph).not.toHaveProperty('nodesOfType')
   })
 
-  it('lists only the nodes of a type in the graph on screen', () => {
+  it('lists only the nodes of a type in the graph on screen by default', () => {
     const { graph } = rootWithOuterAndSubgraphWithInnerAndOther()
 
-    expect(titles(graph.nodesOfType('Mine/A'))).toEqual(['outer'])
-    expect(graph.nodesOfType('Theirs')).toEqual([])
+    expect(titles(graph.queryNodes({ type: 'Mine/A' }))).toEqual(['outer'])
+    expect(graph.queryNodes({ type: 'Theirs' })).toEqual([])
   })
 
   it('gives lists a pack cannot change', () => {
     const { graph } = rootWithOuterAndSubgraphWithInnerAndOther()
 
     expect(Object.isFrozen(graph.nodes())).toBe(true)
-    expect(Object.isFrozen(graph.nodesOfType('Mine/A'))).toBe(true)
     expect(Object.isFrozen(graph.queryNodes())).toBe(true)
     expect(Object.isFrozen(graph.subgraphs())).toBe(true)
   })
@@ -180,7 +180,7 @@ describe('querying nodes', () => {
   })
 
   const refusals: {
-    member: 'queryNodes' | 'nodesOfType' | 'node'
+    member: 'queryNodes' | 'node'
     argument: unknown
     message: string
   }[] = [
@@ -294,16 +294,6 @@ describe('querying nodes', () => {
       member: 'node',
       argument: undefined,
       message: 'node needs a node id, not undefined.'
-    },
-    {
-      member: 'nodesOfType',
-      argument: undefined,
-      message: 'nodesOfType needs a type name, not undefined.'
-    },
-    {
-      member: 'nodesOfType',
-      argument: /Mine/,
-      message: 'nodesOfType needs a type name, not an instance of RegExp.'
     }
   ]
 
@@ -410,10 +400,8 @@ describe('one handle per graph', () => {
     const rootScope = comfy.graph.root()
     const [subgraphScope] = comfy.graph.subgraphs()
 
-    expect(comfy.sameEntity(rootScope, comfy.graph.root())).toBe(true)
-    expect(comfy.sameEntity(subgraphScope, comfy.graph.subgraphs()[0])).toBe(
-      true
-    )
+    expect(comfy.graph.root()).toBe(rootScope)
+    expect(comfy.graph.subgraphs()[0]).toBe(subgraphScope)
 
     host.beginDocument()
 

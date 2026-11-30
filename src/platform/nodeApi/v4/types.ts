@@ -18,11 +18,6 @@ export interface Comfy {
    * Throws `TypeError` for an invalid module URL, an unrecognized pack when verification is available, or an id naming a node field. */
   registerPack(meta: { readonly url: string }): PackId
   /**
-   * True if this API is `version` or newer. `version` is written `v4.0.0`:
-   * three numbers, with the `v` optional. Anything else throws a `TypeError`.
-   */
-  isApiVersionAtLeast(version: string): boolean
-  /**
    * Runs `listener` once the app is set up, before the first workflow loads;
    * on the next microtask if it already is.
    */
@@ -33,11 +28,6 @@ export interface Comfy {
    * a handle it gives edits the handle's own graph wherever the user goes.
    */
   readonly graph: GraphHandle
-  /**
-   * True if `a` and `b` are the same node, group, slot, widget or graph-scope handle; `false` for anything else.
-   * There is one such handle per entity, so `a === b` gives the same answer for two of them.
-   */
-  sameEntity(a: unknown, b: unknown): boolean
   readonly defs: DefRegistry
   /**
    * A node's title, mode or color was set by the user or a pack, in the graphs `options.scope` names. A load, undo or
@@ -116,19 +106,12 @@ export interface GraphHandle {
   node(id: string): NodeHandle | undefined
   /** Every node in the graph on screen, in the graph's own order. */
   nodes(): readonly NodeHandle[]
-  nodesOfType(type: string): readonly NodeHandle[]
   /** The nodes a query selects: the root graph's first, then each subgraph's. */
   queryNodes(query?: NodeQuery): readonly NodeHandle[]
   /** The root graph of the open document. */
   root(): GraphScopeHandle | undefined
   /** Every subgraph definition in the open document. */
   subgraphs(): readonly GraphScopeHandle[]
-  /**
-   * Grows when the open document changed since the last reading, whichever of its graphs is on screen: on every edit a
-   * handle applies, every undo, redo and load, and some of the editor's own changes. It stays the same while none of
-   * these happens, and never goes back to a value it has left.
-   */
-  readonly version: number | undefined
   /** The selected nodes of the graph on screen, in the graph's order. */
   selection(): readonly NodeHandle[]
   /** The selected groups of the graph on screen, in the graph's draw order. */
@@ -259,7 +242,6 @@ export interface NodeHandle {
   setProperty(name: string, value: unknown): boolean
   /** Not saved: a load gives the type's own. `serialize` must be a boolean; `false` throws a `TypeError` on a node whose type says its widget values are the user's content. */
   setSerializeWidgets(serialize: boolean): boolean
-  isSerializingWidgets(): boolean | undefined
   /** The top-left corner of the node's body, in graph space. Pass `{ x, y }`: a `Bounds` is refused for its extra fields. */
   setPosition(position: Point): boolean
   /** The size of the node's body, title bar excluded. */
@@ -331,7 +313,6 @@ export interface BadgeDef {
   /** The text color. */
   readonly color?: string
   readonly bgColor?: string
-  onClick?(): void
 }
 
 export interface NodeInit {
@@ -385,7 +366,8 @@ export type SlotSide = 'input' | 'output'
 /** A slot id, else a slot name, else a position on the node. */
 export type SlotRef = string | { readonly index: number }
 
-export type SlotShape = 'default' | 'optional' | 'list' | 'directional'
+/** `'default'` is the host's own choice, and how a shape with no name here reads. */
+export type SlotShape = 'default' | 'optional' | 'list'
 
 export type SlotDirection = 'none' | 'up' | 'down' | 'left' | 'right' | 'center'
 
@@ -407,10 +389,8 @@ export interface SlotPatch {
   readonly color?: string | null
   /** The dot's color when the slot is not connected; as for `color` (#24161). */
   readonly colorWhenUnconnected?: string | null
-  /** The canvas renderer draws each shape; Vue nodes draw `'directional'` as a circle until #24161 lands. */
+  /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
   readonly shape?: SlotShape | null
-  /** The slot's center relative to the node's body; not for a widget's socket. */
-  readonly position?: Point | null
   /** The direction links leave the slot in, in either renderer; only the canvas renderer moves the label for it. */
   readonly direction?: SlotDirection | null
 }
@@ -433,7 +413,6 @@ export interface SlotSnapshot {
   readonly type: string
   readonly label: string | undefined
   readonly localizedName: string | undefined
-  readonly position: Point | undefined
   readonly direction: SlotDirection | undefined
   readonly shape: SlotShape
   readonly isConnected: boolean
@@ -459,9 +438,6 @@ export interface InputSlotHandle extends SlotHandle {
   readonly connectedType: string | undefined
   readonly isWidgetInput: boolean | undefined
   link(): LinkInfo | undefined
-  source():
-    | { readonly nodeId: string; readonly outputIndex: number }
-    | undefined
   /**
    * Changes the fields `patch` names; not a subgraph node's. A taken name or a missing widget throws first.
    * `false`, changing nothing, while the document is shared with other participants.
@@ -472,9 +448,6 @@ export interface InputSlotHandle extends SlotHandle {
 
 export interface OutputSlotHandle extends SlotHandle {
   links(): readonly LinkInfo[] | undefined
-  targets():
-    | readonly { readonly nodeId: string; readonly inputIndex: number }[]
-    | undefined
   /**
    * Changes the fields `patch` names; not a subgraph node's. A taken name throws first.
    * `false`, changing nothing, while the document is shared with other participants.
@@ -487,11 +460,6 @@ export interface OutputSlotHandle extends SlotHandle {
   connectTo(targetNodeId: string, input: SlotRef): LinkInfo | undefined
   /** Removes this output's links to the node with this id in this slot's graph, or all its links. */
   disconnect(targetNodeId?: string): boolean
-  /**
-   * Moves every link of this output to the output `target` names on this node, keeping the links' ids, and gives
-   * the links moved. Their types are not checked again. `undefined` while the document is shared with other participants.
-   */
-  moveLinksTo(target: SlotRef): readonly LinkInfo[] | undefined
 }
 
 /** A node's inputs or outputs. Reads are `undefined` once the node is gone. */
@@ -503,7 +471,6 @@ export interface SlotCollection<THandle> {
   /** `undefined` too when more than one slot has the name. */
   byName(name: string): THandle | undefined
   byId(id: string): THandle | undefined
-  names(): readonly string[] | undefined
   [Symbol.iterator](): Iterator<THandle>
   /** Adds a slot after the others; not to a subgraph node. `undefined` if the node is gone or its document is shared. */
   add(name: string, type: SlotType, options?: SlotOptions): THandle | undefined
@@ -513,8 +480,8 @@ export interface SlotCollection<THandle> {
    */
   remove(ref: SlotRef): boolean
   /**
-   * Puts the slots in the order `names` gives, with their links; names each slot once. Refused on a subgraph node's
-   * outputs, and on its inputs while its subgraph is placed more than once; `false` in a shared document. A load restores a type's order.
+   * Puts the slots in the order `names` gives, with their links; names each slot once. Refused on a subgraph node;
+   * `false` in a shared document. A load restores a type's order.
    */
   reorder(names: readonly string[]): boolean
 }
@@ -528,10 +495,14 @@ export interface DefRegistry {
     apply: (builder: NodeDefBuilder) => void
   ): Unsubscribe
   /**
-   * Registers a node type the pack owns; its nodes are made with `properties.cnr_id` (and `ver`) of the pack, each
-   * when a workflow can save it, and a workflow that saved any of them keeps its own. Unsubscribing unregisters it.
+   * Registers a node type the pack owns, whose nodes carry the pack's `cnr_id` (and `ver`) where a workflow can save them and keep a saved one.
+   * `apply` adds the type's own hooks, which run before any extension's; unsubscribing unregisters the type and its hooks.
    */
-  define(packId: PackId, definition: NodeDefinition): Unsubscribe
+  define(
+    packId: PackId,
+    definition: NodeDefinition,
+    apply?: (builder: NodeDefBuilder) => void
+  ): Unsubscribe
   /** A copy of a node type's definition, or `undefined` if there is none. */
   get(type: string): NodeDef | undefined
   has(type: string): boolean
@@ -544,8 +515,8 @@ export interface DefRegistry {
   /** The color links of a data type are drawn in, or `undefined` if nothing colors the type. */
   typeColor(type: string): string | undefined
   /**
-   * Colors the links of a data type the palette leaves uncolored, such as one
-   * the pack introduces. A type's newest color wins until it is unsubscribed.
+   * Colors the links of a data type the palette leaves uncolored, such as one the pack introduces, until unsubscribed.
+   * A type the palette colors, or one another call colors, throws a `TypeError`.
    */
   setTypeColor(type: string, color: string): Unsubscribe
   /** The colors of an entry of the node color menu, such as `red`. */
@@ -657,18 +628,26 @@ export interface NodeDefBuilder {
   onPreview(callback: (node: NodeHandle, frame: PreviewFrame) => void): void
 }
 
-/** An entry of a node's context menu. It needs `run`, `items`, or both. */
-export interface NodeMenuItem {
+/** An entry of a node's context menu: `run` makes it a command and `items` a submenu; it takes one of the two. */
+export type NodeMenuItem = NodeMenuCommand | NodeMenuSubmenu
+
+interface NodeMenuEntry {
   readonly label: string | ((node: NodeHandle) => string)
   /** Shown only when this returns `true`. */
   when?(node: NodeHandle): boolean
-  run?(node: NodeHandle): void
-  /** A submenu, or a function of the node that gives one. An empty one is not shown. */
-  readonly items?:
-    | readonly NodeSubMenuItem[]
-    | ((node: NodeHandle) => readonly NodeSubMenuItem[])
   /** Lower comes first; none counts as 0. Ties keep the order they were added in. */
   readonly order?: number
+}
+
+interface NodeMenuCommand extends NodeMenuEntry {
+  run(node: NodeHandle): void
+  readonly items?: undefined
+}
+
+interface NodeMenuSubmenu extends NodeMenuEntry {
+  /** Gives the submenu for the node each time the menu opens. An empty one is not shown. */
+  items(node: NodeHandle): readonly NodeSubMenuItem[]
+  readonly run?: undefined
 }
 
 export interface NodeSubMenuItem {
@@ -705,6 +684,11 @@ export interface BeforeConnectEvent {
   /** Which of the node's own slots the link would use. */
   readonly side: SlotSide
   readonly index: number
+  /** The node at the other end; `undefined` for a subgraph's own input or output, which is no node. */
+  readonly peerNodeId: string | undefined
+  readonly peerIndex: number | undefined
+  /** The type of the slot at the other end, as a slot handle's `type` reads it. */
+  readonly peerType: string
 }
 
 export interface PropertyChangeEvent {
@@ -714,8 +698,6 @@ export interface PropertyChangeEvent {
   /** Stores a detached workflow-savable value; the last call wins, and a load keeps its restored value.
    * Throws `TypeError` for an unsavable value, a reserved pack property or a call after the hook returns. */
   setValue(value: unknown): void
-  /** Keeps the property's earlier value, or a restored one. Throws a `TypeError` once the hook has returned. */
-  reject(): void
 }
 
 export interface ExecutionResult {
@@ -763,21 +745,11 @@ export interface NodeDefinition {
   readonly description?: string
   readonly inputs?: readonly NodeDefinitionSlot[]
   readonly outputs?: readonly NodeDefinitionOutput[]
-  /** `'frontend'`, the default, leaves the node out of the prompt; `'backend'` sends it as its type. */
-  readonly execution?: 'backend' | 'frontend'
   readonly presentation?: NodePresentation
-  onCreated?(node: NodeHandle, event: NodeCreatedEvent): void
-  /** `data` is the saved node with this pack's own fields, as `NodeDefBuilder.onConfigured` gives it. */
-  onConfigured?(node: NodeHandle, data: Readonly<Record<string, unknown>>): void
-  onRemoved?(node: NodeHandle): void
-  /** Saves fields under the pack's entry, as `NodeDefBuilder.onSerialize` does. */
-  onSerialize?(node: NodeHandle): Readonly<Record<string, unknown>> | void
-  onConnectionsChanged?(node: NodeHandle, event: ConnectionChangeEvent): void
-  onPropertyChanged?(node: NodeHandle, event: PropertyChangeEvent): void
   /** Widgets each node of the type gets as it is made, after its inputs. Saved only with `setSerializeWidgets(true)`. */
   readonly widgets?: readonly WidgetDef[]
   /**
-   * With `execution: 'frontend'`, says what each output stands for when a prompt is built.
+   * Says what each output stands for when a prompt is built, which leaves the node itself out.
    * One that throws or answers wrongly is reported, and the node is built as if it had none.
    */
   readonly resolve?: Resolver
@@ -861,7 +833,7 @@ export interface WidgetHandle {
   setHidden(hidden: boolean): boolean
   isDisabled(): boolean | undefined
   setDisabled(disabled: boolean): boolean
-  /** False if the widget is kept out of its node's saved values; a node saves none unless `isSerializingWidgets()`. */
+  /** False if the widget is kept out of its node's saved values; a node saves none unless `setSerializeWidgets(true)` or its type says so. */
   isSerialized(): boolean | undefined
   /**
    * Fixes the height the widget takes on its node, in graph units (under Vue nodes, at least that), and grows the

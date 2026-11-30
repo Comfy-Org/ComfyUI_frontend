@@ -60,7 +60,6 @@ describe('a frontend node type with a resolver', () => {
   function defineWire(resolve: Resolver, type = WIRE) {
     const stop = comfy.defs.define(packId, {
       type,
-      execution: 'frontend',
       inputs: [
         { name: 'in', type: 'STRING' },
         { name: 'other', type: 'STRING' }
@@ -80,7 +79,6 @@ describe('a frontend node type with a resolver', () => {
       packId,
       {
         type: WIRE,
-        execution: 'frontend',
         inputs: [{ name: 'in', type: 'STRING' }],
         outputs: [{ name: 'out', type: 'STRING' }],
         resolve: (view: ResolveView) => answerFor(view.self.id)
@@ -159,7 +157,6 @@ describe('a frontend node type with a resolver', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/Setter',
-          execution: 'frontend',
           inputs: [{ name: 'value', type: 'STRING' }]
         })
       )
@@ -198,7 +195,6 @@ describe('a frontend node type with a resolver', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: 'Pack/AnyWire',
-          execution: 'frontend',
           inputs: [{ name: 'in', type: '*' }],
           outputs: [{ name: 'out', type: '*' }],
           resolve: ({ self }) => ({
@@ -288,7 +284,6 @@ describe('a frontend node type with a resolver', () => {
       onTestFinished(
         comfy.defs.define(packId, {
           type: WIRE,
-          execution: 'frontend',
           inputs: [{ name: 'in', type: 'STRING' }],
           outputs: [{ name: 'out', type: 'STRING' }]
         })
@@ -827,9 +822,7 @@ describe('a frontend node type with a resolver', () => {
   })
 
   it('leaves the executable nodes untouched when no type is resolved or supplied', () => {
-    onTestFinished(
-      comfy.defs.define(packId, { type: 'Pack/Plain', execution: 'frontend' })
-    )
+    onTestFinished(comfy.defs.define(packId, { type: 'Pack/Plain' }))
     const nodes = new Map<string, ExecutableLGraphNode>()
     const set = vi.spyOn(nodes, 'set')
     const read = vi.spyOn(nodes, Symbol.iterator)
@@ -883,7 +876,6 @@ describe('a frontend node type with a resolver', () => {
     onTestFinished(
       comfy.defs.define(packId, {
         type: 'Pack/Plain',
-        execution: 'frontend',
         inputs: [{ name: 'in', type: 'STRING' }],
         outputs: [{ name: 'out', type: 'STRING' }]
       })

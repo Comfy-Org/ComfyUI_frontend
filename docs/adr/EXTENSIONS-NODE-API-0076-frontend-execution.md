@@ -9,8 +9,8 @@ Proposed
 ## Context
 
 [ADR-EXTENSIONS-NODE-API-0071](EXTENSIONS-NODE-API-0071-node-definitions-and-hooks.md)
-lets a pack define a node type that runs in the frontend
-(`execution: 'frontend'`): the prompt builder leaves its nodes out. Many such
+lets a pack define a node type, which runs in the frontend: the prompt builder
+leaves its nodes out. Many such
 types are wires: a Get node stands for whatever feeds the Set node of the same
 name, a reroute stands for whatever feeds its input, a switch stands for one of
 its inputs or for a constant. Today a pack does this with LiteGraph's
@@ -46,11 +46,12 @@ input fed by a widget must produce the widget's value.
 
 ### Where a resolver comes from
 
-1. `define(definition)` takes `resolve`, a function, only on a frontend type
-   (`execution: 'frontend'`, which is `define`'s default). Anything else is
-   refused with a `TypeError` before the type is registered: a `resolve` that
-   is not a function, or a `resolve` with `execution: 'backend'`, whose nodes
-   would both reach the prompt and stand for something else. The definition registry keeps each defined
+1. `define(packId, definition)` takes `resolve`, a function; every defined
+   type runs in the frontend (ADR-EXTENSIONS-NODE-API-0071 decision 10). A
+   `resolve` that is not a function is refused with a `TypeError` before the
+   type is registered. The 4.0 proposal also refused a `resolve` with
+   `execution: 'backend'`, whose nodes would both reach the prompt and stand
+   for something else; that field is withdrawn. The definition registry keeps each defined
    type's resolver by type name, and gives it only for a node made from the
    class that definition registered, so a class a legacy pack registers over
    the type later is not resolved by it. The definition's disposer removes the

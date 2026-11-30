@@ -20,6 +20,10 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { graphToPrompt } from './executionUtil'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import {
+  hostNodeDef,
+  registerHostType
+} from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
 
 function addNode(
   graph: LGraph,
@@ -278,7 +282,6 @@ describe('graphToPrompt with the node API', () => {
         onTestFinished(
           comfy.defs.define(packId, {
             type: 'Pack/Plain',
-            execution: 'frontend',
             inputs: [{ name: 'in', type: 'STRING' }],
             outputs: [{ name: 'out', type: 'STRING' }]
           })
@@ -287,7 +290,6 @@ describe('graphToPrompt with the node API', () => {
           onTestFinished(
             comfy.defs.define(packId, {
               type: 'Pack/Unused',
-              execution: 'frontend',
               outputs: [{ name: 'out', type: 'STRING' }],
               resolve: () => ({ 0: { literal: 'unused' } })
             })
@@ -316,9 +318,7 @@ describe('graphToPrompt with the node API', () => {
   it('leaves out of a node the inputs its onPromptSerialize hooks name', async () => {
     const { comfy, host } = createComfyApi({ getGraph: () => null })
     const packId = registerTestPack({ comfy, host })
-    onTestFinished(
-      comfy.defs.define(packId, { type: 'Pack/Stash', execution: 'backend' })
-    )
+    registerHostType(host.nodeTypeHooks, hostNodeDef('Pack/Stash'))
     onTestFinished(
       comfy.defs.extend(packId, 'Pack/Stash', (builder) =>
         builder.onPromptSerialize(() => ({ omitInputs: ['text'] }))
@@ -342,7 +342,6 @@ describe('graphToPrompt with the node API', () => {
     onTestFinished(
       comfy.defs.define(packId, {
         type: 'Pack/Constant',
-        execution: 'frontend',
         outputs: [{ name: 'out', type: 'STRING' }],
         resolve: () => ({ 0: { literal: 'answered' } })
       })

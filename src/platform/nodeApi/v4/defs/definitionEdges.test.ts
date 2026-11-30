@@ -69,7 +69,7 @@ describe('selectors, definitions and colors at their edges', () => {
     expect(defs.all()).toEqual([])
   })
 
-  it('gives the table back as it found it when every claim on a type the palette cleared is released', () => {
+  it('gives the table back as it found it when the claim on a type the palette cleared is released', () => {
     const type = 'EDGES_CLEARED'
     LGraphCanvas.link_type_colors[type] = ''
     const first = defs.setTypeColor(type, '#111111')

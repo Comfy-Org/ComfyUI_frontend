@@ -4,13 +4,11 @@ import {
   describe,
   expect,
   it,
-  onTestFinished,
-  vi
+  onTestFinished
 } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { useLinkStore } from '@/stores/linkStore'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { EditCore } from '@/platform/nodeApi/v4/edit/edits'
@@ -343,84 +341,8 @@ describe('link edits', () => {
     })
   })
 
-  describe('moveLinks', () => {
-    it('moves every link of an output to another, keeping their ids, as one undo step', () => {
-      const first = source.connect(0, target, 0)
-      const second = source.connect(0, other, 0)
-      steps.length = 0
-
-      const moved = out('image').moveLinksTo('copy')
-
-      expect(moved?.map(({ id }) => id)).toEqual([
-        String(first?.id),
-        String(second?.id)
-      ])
-      expect(moved?.every(({ sourceIndex }) => sourceIndex === 1)).toBe(true)
-      expect(out('image').isConnected).toBe(false)
-      expect(
-        out('copy')
-          .links()
-          ?.map(({ id }) => id)
-      ).toEqual([String(first?.id), String(second?.id)])
-      expect(Object.isFrozen(moved)).toBe(true)
-      expect(steps).toEqual(['before', 'after'])
-    })
-
-    it('does not check the types again', () => {
-      source.connect(0, target, 0)
-
-      expect(out('image').moveLinksTo('mask')).toHaveLength(1)
-      expect(target.getInputLink(0)?.origin_slot).toBe(2)
-    })
-
-    it('gives nothing for a target output that is not there, or a slot that is gone', () => {
-      const image = out('image')
-
-      expect(image.moveLinksTo('missing')).toBeUndefined()
-      graph.remove(source)
-      expect(image.moveLinksTo('copy')).toBeUndefined()
-    })
-
-    it('gives nothing when the output to move to is gone', () => {
-      const copy = out('copy')
-      source.removeOutput(1)
-
-      expect(edit.moveLinks(out('image'), copy)).toBeUndefined()
-    })
-
-    it('gives nothing when the link store refuses', () => {
-      const link = source.connect(0, target, 0)
-      vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
-        ok: false,
-        error: { code: 'occupied-target', message: 'refused' }
-      })
-
-      expect(out('image').moveLinksTo('copy')).toBeUndefined()
-      expect(link?.origin_slot).toBe(0)
-    })
-
-    it('refuses outputs of two nodes, an input, or a reference it cannot use', () => {
-      const elsewhere = handleOf(other)
-      other.addOutput('o', 'IMAGE')
-      const otherOutput = elsewhere.outputs.at(0)
-      assert(otherOutput)
-
-      expectRefusal(
-        () => edit.moveLinks(out('image'), otherOutput),
-        'moveLinks'
-      )
-      expectRefusal(
-        () =>
-          Reflect.apply(edit.moveLinks, undefined, [
-            out('image'),
-            into(targetHandle, 'pixels')
-          ]),
-        'moveLinks'
-      )
-      expectRefusal(
-        () => Reflect.apply(out('image').moveLinksTo, undefined, [1]),
-        'moveLinksTo'
-      )
-    })
+  it('has no moveLinksTo, which is deferred from 4.0', () => {
+    expect(out('image')).not.toHaveProperty('moveLinksTo')
+    expect(edit).not.toHaveProperty('moveLinks')
   })
 })

@@ -17,29 +17,17 @@ interface TypeColors extends TypeColorMembers {
 
 interface Claim {
   readonly color: string
-}
-
-interface ClaimedType {
   readonly hostColor: string | undefined
-  readonly claims: Claim[]
 }
 
 export function createTypeColors(): TypeColors {
-  const claimed = new Map<string, ClaimedType>()
+  const claimed = new Map<string, Claim>()
 
-  function newestColor(type: string): string | undefined {
-    return claimed.get(type)?.claims.at(-1)?.color
-  }
-
-  function release(type: string, entry: ClaimedType, claim: Claim): void {
+  function release(type: string, claim: Claim): void {
+    claimed.delete(type)
     const linkColors = LGraphCanvas.link_type_colors
-    const wasShown = linkColors[type] === newestColor(type)
-    entry.claims.splice(entry.claims.indexOf(claim), 1)
-    const next = newestColor(type)
-    if (next === undefined) claimed.delete(type)
-    if (!wasShown) return
-    if (next !== undefined) linkColors[type] = next
-    else if (entry.hostColor !== undefined) linkColors[type] = entry.hostColor
+    if (linkColors[type] !== claim.color) return
+    if (claim.hostColor !== undefined) linkColors[type] = claim.hostColor
     else delete linkColors[type]
   }
 
@@ -55,20 +43,21 @@ export function createTypeColors(): TypeColors {
         throw invalidArgument('setTypeColor', 'a type name', type)
       }
       checkedText('setTypeColor', 'a color', color)
-      const shown = shownColor(type)
-      if (shown && shown !== newestColor(type)) {
+      if (claimed.has(type)) {
+        throw invalidArgument('setTypeColor', 'a type no pack colors', type)
+      }
+      const hostColor = shownColor(type)
+      if (hostColor) {
         throw invalidArgument(
           'setTypeColor',
           'a type the palette leaves uncolored',
           type
         )
       }
-      const entry = claimed.get(type) ?? { hostColor: shown, claims: [] }
-      claimed.set(type, entry)
-      const claim: Claim = { color }
-      entry.claims.push(claim)
+      const claim: Claim = { color, hostColor }
+      claimed.set(type, claim)
       LGraphCanvas.link_type_colors[type] = color
-      return once(() => release(type, entry, claim))
+      return once(() => release(type, claim))
     },
 
     nodeColor(name) {
@@ -85,11 +74,8 @@ export function createTypeColors(): TypeColors {
     },
 
     reapply() {
-      for (const type of claimed.keys()) {
-        const color = newestColor(type)
-        if (color !== undefined && !shownColor(type)) {
-          LGraphCanvas.link_type_colors[type] = color
-        }
+      for (const [type, { color }] of claimed) {
+        if (!shownColor(type)) LGraphCanvas.link_type_colors[type] = color
       }
     }
   }

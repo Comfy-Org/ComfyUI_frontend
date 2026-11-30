@@ -34,7 +34,12 @@ const title = node?.getTitle()
 graph and document it was taken from: opening a subgraph changes where
 `comfy.graph.node()` looks, but does not retarget a handle already held. To
 look in a particular graph, use `comfy.graph.root()` or
-`comfy.graph.subgraphs()`.
+`comfy.graph.subgraphs()`. `comfy.graph.queryNodes({ type, scope })` is the
+one way to find nodes by type. `nodesOfType(type)` is withdrawn: it was the
+same query limited to the graph on screen, and a converted pack that used it
+missed the nodes inside subgraphs; its 21 sites in 9 converted packs become
+`queryNodes({ type })`, which keeps that limit until a person widens the
+scope.
 
 1. The module path carries the major and minor version. A new major is a new
    module, `v<major>.js`, at minor zero (the `_0` is dropped). A new minor,
@@ -42,12 +47,11 @@ look in a particular graph, use `comfy.graph.root()` or
    import and only adds: no feature of an earlier version changes. A call
    that needs different inputs, results or behavior is added beside the old
    one as `<name>_v2()`. A bug fix is generally not a patch.
-2. A pack checks for a patch with `comfy.isApiVersionAtLeast('v4.0.0')`, or
-   reads the frozen `[major, minor, patch]` from `comfy.getApiVersion()`. The
-   check takes exactly three numbers with an optional `v` and throws a
-   `TypeError` for anything else, because a looser spelling compares
-   differently from what its author meant. A pack that must also run on an
-   editor without V4 detects it before importing (decision 7).
+2. A pack checks for a patch by reading the frozen `[major, minor, patch]`
+   from `comfy.getApiVersion()`. `comfy.isApiVersionAtLeast(version)` is
+   withdrawn: no converted pack calls it, and comparing three numbers needs
+   no parser of version spellings. A pack that must also run on an editor
+   without V4 detects it before importing (decision 7).
 3. A new module does not move a pack to a new version. A pack keeps working
    on the module it imports until the host removes that module.
 4. A new version starts as a copy of the previous contract and
@@ -124,8 +128,8 @@ look in a particular graph, use `comfy.graph.root()` or
    `undefined` and is reported once. Identity (`id`, `graphId`, `isDeleted`, `type`) is a property; a
    node's and a widget's live state is read through a method (`getTitle()`,
    `isPinned()`). The fields of slots, graph scopes and documents that V2
-   exposed as properties (`slot.name`, `scope.name`, `graph.version`) stay
-   properties, so about 380 stored reads keep their spelling; a read that
+   exposed as properties (`slot.name`, `scope.name`) stay properties, so
+   about 380 stored reads keep their spelling; a read that
    copies or computes (`snapshot()`, `links()`) is a method. Reading never
    changes the node: `getBounds()` measures where the node is now, as the
    canvas draws it, and for a collapsed node under Vue nodes that has not
@@ -253,9 +257,10 @@ look in a particular graph, use `comfy.graph.root()` or
 
 11. There is one handle object per entity for as long as it stays valid,
     however a pack reaches it, so a handle is a stable `Map` or `WeakMap`
-    key. For node, group, slot, widget and graph-scope handles
-    `comfy.sameEntity(a, b)` and `a === b` agree; `sameEntity` answers
-    `false` for `comfy.graph`, a document handle and any other value.
+    key, and `a === b` tells whether two handles name one entity.
+    `comfy.sameEntity(a, b)` is withdrawn: it gave the same answer as `===`
+    for every handle, and the 25 calls of 8 converted packs are rewritten as
+    `a === b`.
 12. Once an entity is gone its handle still gives its identity and reports
     `isDeleted`. Every other read, a list included, returns `undefined`, and
     the types say so. A node an undo or redo restores is the same handle
@@ -402,10 +407,6 @@ look in a particular graph, use `comfy.graph.root()` or
 
 ## What this API replaces or duplicates, and why
 
-- **Version parsing.** A strict regex in `apiVersion.ts`, not the `semver`
-  package the app already depends on. `semver` accepts ranges, prerelease
-  tags and loose spellings, and the Python API accepts exactly
-  `v?(\d+)\.(\d+)\.(\d+)`.
 - **Listeners.** `shared/listeners.ts`, not VueUse's `createEventHook`. That
   keeps listeners in a `Set`, so a function registered twice is one
   registration that either disposer removes; a listener that throws stops
@@ -553,8 +554,8 @@ Adding a version adds wiring beside this one: an import map entry in
 the name of its node-type extension in the extension store's list of
 extensions that are always enabled (ADR-EXTENSIONS-NODE-API-0071). No host
 file that calls the API changes. Each version is its own API, with its own
-handle caches, so a v4 handle and a v5 handle to one node are two objects and
-`sameEntity` of the two is `false`. A pack that moves to a new version one
+handle caches, so a v4 handle and a v5 handle to one node are two objects
+that `===` tells apart. A pack that moves to a new version one
 file at a time compares the handles each file takes from one version.
 
 `knip.config.ts` lists `publishedModule.ts` as an entry, because nothing in

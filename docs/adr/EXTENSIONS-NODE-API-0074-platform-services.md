@@ -239,10 +239,10 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
     `status` and the like), so a pack cannot pose as the host.
 
     `getApiVersion()` gives the other half of V4's version. The frontend API
-    version is the module a pack imports (`comfy.getApiVersion()`,
-    `comfy.isApiVersionAtLeast`); the backend's is the string the server sends
-    as the feature flag `node_api.v4` (`ComfyAPI_v4.VERSION`, such as
-    `4.0.0`), absent on a ComfyUI without V4. It waits for the client's
+    version is the module a pack imports (`comfy.getApiVersion()`); the
+    backend's is the string the server sends as the feature flag
+    `node_api.v4` (`ComfyAPI_v4.VERSION`, such as `4.0.0`), absent on a
+    ComfyUI without V4. It waits for the client's
     `serverFeatureFlagsSettled`, which turns true when the flags arrive, the
     socket closes, or after 5 s without them, and resolves `undefined` for an
     absent flag or one that is not three dot-separated numbers. A newer
