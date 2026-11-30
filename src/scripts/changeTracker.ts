@@ -485,13 +485,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.loadHooks = undefined
   }
 
-  /**
-   * Takes the graph as the end of a load leaves it, with what its `afterLoadGraph` hooks changed, as the loaded state:
-   * no undo step, and the saved state too unless the load kept another (a restored draft keeps the saved file).
-   * After a user input while the hooks ran, what changed since that input is an undo step instead.
-   *
-   * @internal Not part of the public extension API.
-   */
+  /** @internal */
   adoptLoadedGraph(hooksRan: boolean) {
     if (this.loadHooks?.userActed) this.captureCanvasState()
     else if (hooksRan) this.takeLoadedGraph()
