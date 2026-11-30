@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { computed, customRef, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import EditableText from '@comfyorg/design-system/common/EditableText'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { draggableItemClass } from '@/scripts/ui/draggableList'
 import WidgetControl from '@/renderer/extensions/vueNodes/components/WidgetControl.vue'
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { widgetLabel } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
-import { renameWidget } from '@/utils/widgetUtil'
+import { commitWidgetLabel } from '@/utils/widgetUtil'
 
 import WidgetActions from './WidgetActions.vue'
 
@@ -24,24 +24,19 @@ const {
   node,
   isDraggable = false,
   hiddenFavoriteIndicator = false,
-  hiddenWidgetActions = false,
   showNodeName = false,
-  parents = [],
-  isShownOnParents = false
+  host
 } = defineProps<{
   widget: IBaseWidget
   node: LGraphNode
   isDraggable?: boolean
   hiddenFavoriteIndicator?: boolean
-  hiddenWidgetActions?: boolean
   showNodeName?: boolean
-  parents?: SubgraphNode[]
-  isShownOnParents?: boolean
+  host?: SubgraphNode
 }>()
 
 const { t } = useI18n()
 
-const canvasStore = useCanvasStore()
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const isEditing = ref(false)
 
@@ -53,8 +48,7 @@ const { processedWidgets } = useProcessedWidgets(
 )
 const control = computed(() => processedWidgets.value[0])
 
-const displayNodeName = computed((): string | null => {
-  if (!node) return null
+const displayNodeName = computed(() => {
   const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
   return resolveNodeDisplayName(node, {
     emptyLabel: fallbackNodeTitle,
@@ -62,31 +56,17 @@ const displayNodeName = computed((): string | null => {
   })
 })
 
-const hasParents = computed(() => parents.length > 0)
-const favoriteNode = computed(() =>
-  isShownOnParents && hasParents.value ? parents[0] : node
+const displayLabel = computed(
+  () =>
+    (itemWidgetId.value && widgetLabel(itemWidgetId.value)) ||
+    widget.label ||
+    widget.name
 )
 
-const displayLabel = customRef((track, trigger) => {
-  return {
-    get() {
-      track()
-      return widget.label || widget.name
-    },
-    set(newValue: string) {
-      isEditing.value = false
-
-      const trimmedLabel = newValue.trim()
-
-      const success = renameWidget(widget, node, trimmedLabel)
-
-      if (success) {
-        canvasStore.canvas?.setDirty(true)
-        trigger()
-      }
-    }
-  }
-})
+function commitLabel(rawLabel: string) {
+  isEditing.value = false
+  commitWidgetLabel(widget, node, rawLabel)
+}
 </script>
 
 <template>
@@ -115,35 +95,25 @@ const displayLabel = customRef((track, trigger) => {
         :is-editing
         :input-attrs="{ placeholder: widget.name }"
         class="pointer-events-auto m-0 cursor-text truncate p-0 text-sm/8"
-        @edit="displayLabel = $event"
+        @edit="commitLabel"
         @cancel="isEditing = false"
         @click="isEditing = true"
       />
 
       <span
-        v-if="(showNodeName || hasParents) && displayNodeName"
+        v-if="showNodeName"
         class="mx-1 my-0 min-w-10 flex-1 truncate text-right text-xs text-muted-foreground"
       >
         {{ displayNodeName }}
       </span>
-      <div
-        v-if="!hiddenWidgetActions"
-        class="pointer-events-auto flex shrink-0 items-center gap-1"
-      >
-        <WidgetActions
-          v-model:label="displayLabel"
-          :widget
-          :node
-          :parents
-          :is-shown-on-parents
-          @reset-to-default="control?.updateHandler($event)"
-        />
+      <div class="pointer-events-auto flex shrink-0 items-center gap-1">
+        <WidgetActions :widget :node :host />
       </div>
     </div>
     <div
       v-if="
         !hiddenFavoriteIndicator &&
-        favoritedWidgetsStore.isFavorited(favoriteNode, widget.name)
+        favoritedWidgetsStore.isFavorited(node, widget.name)
       "
       class="pointer-events-none relative z-2"
     >
@@ -156,7 +126,7 @@ const displayLabel = customRef((track, trigger) => {
       :widget="control"
       :node-id="node.id"
       :node-type="node.type"
-      :node-title="displayNodeName ?? undefined"
+      :node-title="displayNodeName"
       :class="
         cn(
           'col-span-1 grid min-w-0 grid-cols-1 text-xs text-node-foreground',
