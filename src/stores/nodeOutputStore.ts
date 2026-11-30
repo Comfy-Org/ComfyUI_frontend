@@ -95,7 +95,6 @@ interface SetOutputOptions {
 type NodePreviewMap = Partial<Record<string, string[]>>
 type InstanceMap<T> = Partial<Record<string, Partial<Record<string, T>>>>
 type InstancePreviewMap = InstanceMap<string[]>
-type RevokeTimers = Partial<Record<string, { stop: () => void }>>
 interface PreviewStash {
   shared: NodePreviewMap
   instances: InstancePreviewMap
@@ -193,30 +192,12 @@ function forEachDetachedInstance<T>(
 export const useNodeOutputStore = defineStore('nodeOutput', () => {
   const workflowStore = useWorkflowStore()
   const { nodeIdToNodeLocatorId, nodeToNodeLocatorId } = workflowStore
-  const sharedRevokes: RevokeTimers = {}
-  const instanceRevokes: RevokeTimers = {}
   const latestPreview = ref<string[]>([])
   /**
    * Previews belonging to open-but-inactive workflows, keyed by workflow path.
    * The stash owns the object URL retain taken when the previews were set.
    */
   const stashedPreviews = new Map<string, PreviewStash>()
-
-  function scheduleRevoke(timers: RevokeTimers, key: string, cb: () => void) {
-    timers[key]?.stop()
-
-    const { stop } = useTimeoutFn(() => {
-      delete timers[key]
-      cb()
-    }, PREVIEW_REVOKE_DELAY_MS)
-
-    timers[key] = { stop }
-  }
-
-  function cancelRevoke(timers: RevokeTimers, key: string) {
-    timers[key]?.stop()
-    delete timers[key]
-  }
 
   const nodeOutputs = ref<Partial<Record<string, ExecutedWsMessage['output']>>>(
     {
@@ -347,11 +328,13 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   ): ExecutedWsMessage['output'] | undefined {
     const locatorId = resolveLocator(executionId)
     if (!locatorId) return undefined
-    return readInstanceEntry(
-      nodeOutputs.value,
-      instanceOutputs.value,
-      locatorId,
-      executionId
+    return (
+      readInstanceEntry(
+        nodeOutputs.value,
+        instanceOutputs.value,
+        locatorId,
+        executionId
+      ) ?? inputPreviewOf(nodeOutputs.value[locatorId])
     )
   }
 
@@ -543,7 +526,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (!nodeLocatorId) return
     writeSharedPreviews(nodeLocatorId, previewImages)
     if (isInteriorLocator(nodeLocatorId)) {
-      cancelRevoke(instanceRevokes, executionId)
       const instances = (instancePreviewImages.value[nodeLocatorId] ??= {})
       releaseUrls(instances[executionId])
       instances[executionId] = retainUrls(previewImages)
@@ -564,7 +546,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     nodeLocatorId: NodeLocatorId,
     previewImages: string[]
   ) {
-    cancelRevoke(sharedRevokes, nodeLocatorId)
     releaseUrls(nodePreviewImages.value[nodeLocatorId])
     nodePreviewImages.value[nodeLocatorId] = retainUrls(previewImages)
     useApp().nodePreviewImages[nodeLocatorId] = [...previewImages]
@@ -591,18 +572,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     const instanceFrame = instances?.[executionId]
 
     if (!instances || isEqual(sharedFrame, instanceFrame))
-      scheduleRevoke(sharedRevokes, nodeLocatorId, () => {
+      useTimeoutFn(() => {
         if (nodePreviewImages.value[nodeLocatorId] === sharedFrame)
           releaseSharedPreviews(nodeLocatorId)
-      })
+      }, PREVIEW_REVOKE_DELAY_MS)
     if (!instanceFrame) return
 
-    scheduleRevoke(instanceRevokes, executionId, () => {
+    useTimeoutFn(() => {
       const current = instancePreviewImages.value[nodeLocatorId]
       if (current?.[executionId] !== instanceFrame) return
       releaseUrls(instanceFrame)
       delete current[executionId]
-    })
+    }, PREVIEW_REVOKE_DELAY_MS)
   }
 
   function releaseSharedPreviews(nodeLocatorId: NodeLocatorId) {
@@ -629,13 +610,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function releasePreviewUrls(previews: NodePreviewMap) {
-    for (const urls of Object.values(previews)) {
-      if (!urls) continue
-
-      for (const url of urls) {
-        releaseSharedObjectUrl(url)
-      }
-    }
+    for (const urls of Object.values(previews)) releaseUrls(urls)
   }
 
   function releaseInstancePreviewUrls(instances: InstancePreviewMap) {
@@ -740,19 +715,25 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     }
 
     const live = nodePreviewImages.value
-    restoreInto(live, stashed.shared, (key) => key)
     const liveInstances = instancePreviewImages.value
-    for (const [nodeLocatorId, group] of Object.entries(stashed.instances)) {
-      restoreInto(
-        (liveInstances[nodeLocatorId] ??= {}),
-        group ?? {},
-        () => nodeLocatorId
-      )
+    for (const [nodeLocatorId, group = {}] of Object.entries(
+      stashed.instances
+    )) {
+      if (live[nodeLocatorId] && !liveInstances[nodeLocatorId])
+        for (const urls of Object.values(group)) releaseUrls(urls)
+      else
+        restoreInto(
+          (liveInstances[nodeLocatorId] ??= {}),
+          group,
+          () => nodeLocatorId
+        )
     }
+    restoreInto(live, stashed.shared, (key) => key)
     for (const urls of released) releaseUrls(urls)
     nodePreviewImages.value = { ...live }
     instancePreviewImages.value = { ...liveInstances }
     useApp().nodePreviewImages = clone(nodePreviewImages.value)
+    pruneDetachedInstances()
   }
 
   function pruneDetachedInstances() {
@@ -768,7 +749,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       rootGraph,
       instancePreviewImages.value,
       (group, executionId) => {
-        cancelRevoke(instanceRevokes, executionId)
         releaseUrls(group[executionId])
         delete group[executionId]
       }
@@ -816,17 +796,9 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   /** Both output layers, detached from the store. */
   function snapshotOutputs(): NodeOutputLayers {
     return clone({
-      shared: pickBy(
-        toRaw(nodeOutputs.value),
-        (_, locatorId) => !outlivedEveryInstance(locatorId)
-      ),
+      shared: toRaw(nodeOutputs.value),
       instances: toRaw(instanceOutputs.value)
     })
-  }
-
-  function outlivedEveryInstance(locatorId: string) {
-    const instances = instanceOutputs.value[locatorId]
-    return !!instances && Object.keys(instances).length === 0
   }
 
   function replaceOutputsFromLegacy(

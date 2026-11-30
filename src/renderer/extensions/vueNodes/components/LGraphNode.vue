@@ -724,14 +724,14 @@ const handleEnterSubgraph = () => {
 
 const nodeOutputs = useNodeOutputStore()
 
-function resolveLGraphNode(state: NodeState = nodeData) {
-  const locatorId = locatorIdFromState(state, canvasStore.rootGraphId)
+function resolveLGraphNode() {
+  const locatorId = locatorIdFromState(nodeData, canvasStore.rootGraphId)
   if (!locatorId) return null
 
   return getNodeByLocatorId(useApp().rootGraph, locatorId)
 }
 
-const lgraphNode = computed(() => resolveLGraphNode(nodeData))
+const lgraphNode = computed(() => resolveLGraphNode())
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
