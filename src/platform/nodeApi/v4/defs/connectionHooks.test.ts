@@ -382,14 +382,14 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.max).toBe(10)
     })
 
-    it('keeps the earlier value when a hook rejects the change', () => {
-      changes((event) => event.reject())
+    it('gives a hook no way to reject the change: it notifies, and setValue replaces', () => {
+      const events = changes()
       const node = probe()
-      node.properties.max = 5
 
       node.setProperty('max', 50)
 
-      expect(node.properties.max).toBe(5)
+      expect(events[0]).not.toHaveProperty('reject')
+      expect(node.properties.max).toBe(50)
     })
 
     it('hears a property deleted through the API, with no value', () => {
@@ -406,18 +406,6 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.hasOwn(node.properties, 'max')).toBe(false)
     })
 
-    it('keeps the earlier value of a property a hook will not let the API delete', () => {
-      changes((event) => event.reject())
-      const node = probe()
-      node.properties.max = 5
-      const handle = comfy.graph.node(String(node.id))
-      assert(handle)
-
-      expect(handle.setProperty('max', undefined)).toBe(false)
-
-      expect(node.properties.max).toBe(5)
-    })
-
     it('keeps the value a hook gives instead of a deletion', () => {
       changes((event) => event.setValue(1))
       const node = probe()
@@ -428,15 +416,6 @@ describe('connection, property and pointer hooks', () => {
       expect(handle.setProperty('max', undefined)).toBe(false)
 
       expect(node.properties.max).toBe(1)
-    })
-
-    it('keeps a value restored from a saved workflow that a hook rejects', () => {
-      changes((event) => event.reject())
-      const node = probe()
-
-      node.configure({ ...node.serialize(), properties: { max: 50 } })
-
-      expect(node.properties.max).toBe(50)
     })
 
     it('keeps a value a workflow load restores when a hook gives another, so the next save writes the saved one', () => {
@@ -480,7 +459,7 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it('lets the last pack that answers win', () => {
-      changes((event) => event.reject())
+      changes((event) => event.setValue(3))
       changes((event) => event.setValue(7))
       const node = probe()
 
@@ -535,7 +514,6 @@ describe('connection, property and pointer hooks', () => {
       const event = kept
 
       expect(() => event.setValue(1)).toThrow(/^setValue can only be called/)
-      expect(() => event.reject()).toThrow(/^reject can only be called/)
       expect(node.properties.max).toBe(50)
     })
 

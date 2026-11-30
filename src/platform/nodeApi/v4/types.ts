@@ -573,8 +573,6 @@ export interface PropertyChangeEvent {
   /** Stores a detached workflow-savable value; the last call wins, and a load keeps its restored value.
    * Throws `TypeError` for an unsavable value, a reserved pack property or a call after the hook returns. */
   setValue(value: unknown): void
-  /** Keeps the property's earlier value, or a restored one. Throws a `TypeError` once the hook has returned. */
-  reject(): void
 }
 
 export interface ExecutionResult {

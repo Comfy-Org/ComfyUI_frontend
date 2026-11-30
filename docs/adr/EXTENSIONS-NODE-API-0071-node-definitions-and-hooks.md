@@ -261,8 +261,8 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       that added it, not by the function, so a function two extensions share
       is still called for the one that stays. A hook sees a frozen copy and changes the
       outcome only where its contract says (`onBeforeConnect` refuses with
-      `false`, `onSerialize` returns fields, the property event's `setValue`
-      and `reject`, `onDragOver` and `onDrop` answer `true`); with several
+      `false`, `onSerialize` returns fields, the property event's `setValue`,
+      `onDragOver` and `onDrop` answer `true`); with several
       extensions any `false` refuses, returned fields merge in order, and the
       last `setValue` wins.
     - A dispatcher delivers only for a node whose type is the one it was made
@@ -400,18 +400,19 @@ flowchart TD
     unsaveable value and the pack properties of decision 45 throw a
     `TypeError`, since `setValue` replaces a value and does not delete one. A
     deletion through `setProperty(name, undefined)` is heard with `value`
-    `undefined`, and a hook that rejects it or gives a value keeps the
-    property. `setValue` and `reject` work only while the hook that received
-    the event runs, and the last answer wins. `reject()` makes `setProperty`
-    put the earlier value back. A load never rewrites saved data:
-    `configure` ignores both `reject()` and `setValue` for a value it
+    `undefined`, and a hook that gives a value keeps the property. `setValue`
+    works only while the hook that received the event runs, and the last
+    answer wins. `reject()` is withdrawn: one converted pack called it
+    (comfy-join-prompt, 2 sites; 2 V1 packs did the same), and a pack checks
+    a value before it sets it. A refusal by the type's own method still stands. A load never
+    rewrites saved data: `configure` ignores `setValue` for a value it
     restores, which the API knows by a dispatcher on the class's `configure`
     that holds the saved node while it runs. A property a pack sets during
     the load (from `onConfigured`, say) is not a restored value, and an
     explicit `setProperty` from a hook is an edit like any other. A refusal
     by the type's own method stands and the hooks are not told. A bound
-    widget can still show the original edit after a hook replaces or rejects
-    it, because the host updates the widget after the hooks run.
+    widget can still show the original edit after a hook replaces it,
+    because the host updates the widget after the hooks run.
 28. `onHover` is delivered from the node's `onMouseEnter` and
     `onMouseLeave`, which both renderers call (Vue nodes from
     `useNodeMouseCallbacks`). `onDoubleClick` is delivered from `onDblClick`,
