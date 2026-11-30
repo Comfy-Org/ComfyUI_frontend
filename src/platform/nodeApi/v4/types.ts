@@ -394,10 +394,14 @@ export interface DefRegistry {
     apply: (builder: NodeDefBuilder) => void
   ): Unsubscribe
   /**
-   * Registers a node type the pack owns; its nodes are made with `properties.cnr_id` (and `ver`) of the pack, each
-   * when a workflow can save it, and a workflow that saved any of them keeps its own. Unsubscribing unregisters it.
+   * Registers a node type the pack owns, whose nodes carry the pack's `cnr_id` (and `ver`) where a workflow can save them and keep a saved one.
+   * `apply` adds the type's own hooks, which run before any extension's; unsubscribing unregisters the type and its hooks.
    */
-  define(packId: PackId, definition: NodeDefinition): Unsubscribe
+  define(
+    packId: PackId,
+    definition: NodeDefinition,
+    apply?: (builder: NodeDefBuilder) => void
+  ): Unsubscribe
   /** A copy of a node type's definition, or `undefined` if there is none. */
   get(type: string): NodeDef | undefined
   has(type: string): boolean
@@ -613,14 +617,6 @@ export interface NodeDefinition {
   readonly inputs?: readonly NodeDefinitionSlot[]
   readonly outputs?: readonly NodeDefinitionOutput[]
   readonly presentation?: NodePresentation
-  onCreated?(node: NodeHandle, event: NodeCreatedEvent): void
-  /** `data` is the saved node with this pack's own fields, as `NodeDefBuilder.onConfigured` gives it. */
-  onConfigured?(node: NodeHandle, data: Readonly<Record<string, unknown>>): void
-  onRemoved?(node: NodeHandle): void
-  /** Saves fields under the pack's entry, as `NodeDefBuilder.onSerialize` does. */
-  onSerialize?(node: NodeHandle): Readonly<Record<string, unknown>> | void
-  onConnectionsChanged?(node: NodeHandle, event: ConnectionChangeEvent): void
-  onPropertyChanged?(node: NodeHandle, event: PropertyChangeEvent): void
 }
 
 export interface NodeDefinitionSlot {

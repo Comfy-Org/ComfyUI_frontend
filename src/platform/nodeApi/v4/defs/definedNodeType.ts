@@ -5,11 +5,7 @@ import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
-import {
-  checkedFields,
-  isStoreKey,
-  optionalCallback
-} from '@/platform/nodeApi/v4/checkedFields'
+import { checkedFields, isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
 import {
   checkedChoice,
   checkedString
@@ -19,7 +15,6 @@ import { checkedSlotType } from '@/platform/nodeApi/v4/edit/slotPatch'
 import { SLOT_SHAPES } from '@/platform/nodeApi/v4/edit/slotVocabulary'
 import type {
   NodeDef,
-  NodeDefBuilder,
   NodeDefinition,
   PackId
 } from '@/platform/nodeApi/v4/types'
@@ -27,18 +22,6 @@ import { PACK_PROPERTIES } from '@/platform/nodeApi/v4/packs'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedPresentation } from './nodePresentation'
 import type { CheckedPresentation } from './nodePresentation'
-
-type DefinitionHooks = Partial<
-  Pick<
-    NodeDefinition,
-    | 'onCreated'
-    | 'onConfigured'
-    | 'onRemoved'
-    | 'onSerialize'
-    | 'onConnectionsChanged'
-    | 'onPropertyChanged'
-  >
->
 
 interface CheckedSlot {
   readonly name: string
@@ -55,7 +38,6 @@ export interface CheckedDefinition {
   readonly inputs: readonly CheckedSlot[]
   readonly outputs: readonly CheckedSlot[]
   readonly presentation: CheckedPresentation
-  readonly hooks: DefinitionHooks
 }
 
 const DEFINITION_FIELDS = {
@@ -65,13 +47,7 @@ const DEFINITION_FIELDS = {
   description: true,
   inputs: true,
   outputs: true,
-  presentation: true,
-  onCreated: true,
-  onConfigured: true,
-  onRemoved: true,
-  onSerialize: true,
-  onConnectionsChanged: true,
-  onPropertyChanged: true
+  presentation: true
 } satisfies Record<keyof NodeDefinition, true>
 
 /** Refuses a definition an untyped caller got wrong, before anything is registered. */
@@ -90,38 +66,8 @@ export function checkedDefinition(given: unknown): CheckedDefinition {
     description: optionalText('description', definition.description) ?? '',
     inputs: checkedSlots('inputs', definition.inputs),
     outputs: checkedSlots('outputs', definition.outputs),
-    presentation: checkedPresentation(definition.presentation),
-    hooks: {
-      onCreated: optionalHook('onCreated', definition.onCreated),
-      onConfigured: optionalHook('onConfigured', definition.onConfigured),
-      onRemoved: optionalHook('onRemoved', definition.onRemoved),
-      onSerialize: optionalHook('onSerialize', definition.onSerialize),
-      onConnectionsChanged: optionalHook(
-        'onConnectionsChanged',
-        definition.onConnectionsChanged
-      ),
-      onPropertyChanged: optionalHook(
-        'onPropertyChanged',
-        definition.onPropertyChanged
-      )
-    }
+    presentation: checkedPresentation(definition.presentation)
   }
-}
-
-/** Adds the hooks a definition declares, as an extension of its own type. */
-export function addDefinitionHooks(
-  builder: NodeDefBuilder,
-  { hooks }: CheckedDefinition
-): void {
-  if (hooks.onCreated) builder.onCreated(hooks.onCreated)
-  if (hooks.onConfigured) builder.onConfigured(hooks.onConfigured)
-  if (hooks.onRemoved) builder.onRemoved(hooks.onRemoved)
-  if (hooks.onSerialize) builder.onSerialize(hooks.onSerialize)
-  if (hooks.onConnectionsChanged) {
-    builder.onConnectionsChanged(hooks.onConnectionsChanged)
-  }
-  if (hooks.onPropertyChanged)
-    builder.onPropertyChanged(hooks.onPropertyChanged)
 }
 
 export function registerDefinedType(
@@ -201,13 +147,6 @@ function checkedTypeName(type: unknown): string {
     throw invalidArgument('define', 'a type name', type)
   }
   return type
-}
-
-function optionalHook<K extends keyof DefinitionHooks>(
-  name: K,
-  hook: unknown
-): DefinitionHooks[K] {
-  return optionalCallback('define', name, hook) as DefinitionHooks[K]
 }
 
 function optionalText(field: string, value: unknown): string | undefined {

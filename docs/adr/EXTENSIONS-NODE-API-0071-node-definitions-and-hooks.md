@@ -38,10 +38,11 @@ to it:
 import { comfy } from '/comfy/api/v4.js'
 
 const packId = comfy.registerPack(import.meta)
-const unregister = comfy.defs.define(packId, {
-  type: 'ExampleLabel',
-  title: 'Label'
-})
+const unregister = comfy.defs.define(
+  packId,
+  { type: 'ExampleLabel', title: 'Label' },
+  (builder) => builder.onCreated((node) => node.setColor('#335'))
+)
 const stop = comfy.defs.extend(packId, 'ExampleLabel', (builder) => {
   builder.addMenuItem({
     label: 'Reset title',
@@ -51,7 +52,8 @@ const stop = comfy.defs.extend(packId, 'ExampleLabel', (builder) => {
 ```
 
 Both calls return disposers. `stop()` removes the menu item and prevents
-future applications; `unregister()` unregisters the type.
+future applications; `unregister()` unregisters the type and the hooks its
+`define` added.
 
 ### Registration and lookup
 
@@ -144,9 +146,10 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
 
 ### Pack-owned types and refresh
 
-10. `define(packId, definition)` registers a node type the pack owns through
-    `LiteGraph.registerNodeType`, as packs register frontend types today. The
-    class is the API's own subclass of `LGraphNode`: it adds the declared
+10. `define(packId, definition, apply?)` registers a node type the pack
+    owns through `LiteGraph.registerNodeType`, as packs register frontend
+    types today, and `apply` adds its own hooks (decision 24). The class is
+    the API's own subclass of `LGraphNode`: it adds the declared
     inputs and outputs and takes the title, category and description. The
     type joins the index and every extension that picks it applies.
     - Its nodes are virtual, so the prompt leaves them out: a type the
@@ -345,14 +348,26 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     `{ ...namespaced, ...legacy }`; that is the host's merge order, left as
     it is.
 23. `onResized` gives the node's new size, frozen.
-24. A `define` definition may declare `onCreated`, `onConfigured`,
-    `onRemoved` and `onSerialize`. They are applied as an extension of that
-    registration only, run before any other extension's hooks on the type,
-    and are removed by its disposer; a type registered later under the same
-    name does not get them. They reach only nodes made from that
-    registration's class, or a class that extends it: a node of an earlier
-    definition of the name that joins a graph again after the type was
-    defined anew does not hear the new definition's hooks.
+24. `define`'s optional third argument, `apply`, is given the type's
+    builder, as `extend`'s is, and adds the type's own hooks. They are
+    applied as an extension of that registration only, before the type is
+    announced, so they run before any other extension's hooks on the type,
+    an all-type `extend` made earlier included, and they are removed by the
+    definition's disposer; a type registered later under the same name does
+    not get them. They reach only nodes made from that registration's class,
+    or a class that extends it: a node of an earlier definition of the name
+    that joins a graph again after the type was defined anew does not hear
+    the new definition's hooks. An `apply` that throws is reported and the
+    type registers without its hooks, as for `extend`.
+    - The 4.0 proposal took six hook fields on the definition itself
+      (`onCreated`, `onConfigured`, `onRemoved`, `onSerialize`,
+      `onConnectionsChanged`, `onPropertyChanged`). They duplicated the
+      builder's hooks under a second spelling and are withdrawn: `define`
+      refuses them as unknown fields. Every converted define (17 in 9 packs)
+      used them, always with `onCreated`; the converter moves them into
+      `apply`. A plain `extend` of the type would not do: it runs after the
+      25 all-type `extend` calls of 14 converted packs and outlives the
+      type.
 
 Both join paths deliver `onCreated` before `onConfigured`, although
 `LGraphNode.configure` can run before or after `LGraph.add`:

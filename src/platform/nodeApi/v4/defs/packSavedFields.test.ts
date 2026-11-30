@@ -392,16 +392,15 @@ describe('a pack’s saved fields and identity', () => {
         const [alpha] = served(ALPHA)
         const read: unknown[] = []
         onTestFinished(
-          api.comfy.defs.define(alpha, {
-            type: 'Alpha/Stamped',
-            onPropertyChanged: (node, { name }) => {
+          api.comfy.defs.define(alpha, { type: 'Alpha/Stamped' }, (builder) =>
+            builder.onPropertyChanged((node, { name }) => {
               read.push({
                 name,
                 cnr_id: node.getProperty('cnr_id'),
                 ver: node.getProperty('ver')
               })
-            }
-          })
+            })
+          )
         )
         added('Alpha/Stamped')
         const saved = graph.serialize()
@@ -438,10 +437,9 @@ describe('a pack’s saved fields and identity', () => {
       const [alpha] = served(ALPHA)
       const read: unknown[] = []
       onTestFinished(
-        api.comfy.defs.define(alpha, {
-          type: 'Alpha/Stamped',
-          onConfigured: (node) => read.push(node.getProperties())
-        })
+        api.comfy.defs.define(alpha, { type: 'Alpha/Stamped' }, (builder) =>
+          builder.onConfigured((node) => read.push(node.getProperties()))
+        )
       )
       added('Alpha/Stamped')
       const saved = graph.serialize()
@@ -503,17 +501,16 @@ describe('a pack’s saved fields and identity', () => {
       const [alpha] = served(ALPHA)
       const refusals: unknown[] = []
       onTestFinished(
-        api.comfy.defs.define(alpha, {
-          type: 'Alpha/Guarded',
-          onPropertyChanged(_, event) {
+        api.comfy.defs.define(alpha, { type: 'Alpha/Guarded' }, (builder) =>
+          builder.onPropertyChanged((_, event) => {
             if (event.name !== 'cnr_id') return
             try {
               event.setValue('edited')
             } catch (error) {
               refusals.push(error)
             }
-          }
-        })
+          })
+        )
       )
       const node = added('Alpha/Guarded')
 

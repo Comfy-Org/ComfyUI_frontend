@@ -28,7 +28,6 @@ import type {
 } from '@/platform/nodeApi/v4/types'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
-import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 
 vi.mock(import('@/lib/litegraph/src/graphIntents'), { spy: true })
 
@@ -731,11 +730,14 @@ describe('node lifecycle hooks', () => {
   })
 
   describe('a defined type', () => {
-    it('runs the hooks its definition declares', () => {
+    it('runs the hooks its definition adds', () => {
       const onCreated = vi.fn()
       const onRemoved = vi.fn()
       onTestFinished(
-        defs.define(packId, { type: 'Defined', onCreated, onRemoved })
+        defs.define(packId, { type: 'Defined' }, (builder) => {
+          builder.onCreated(onCreated)
+          builder.onRemoved(onRemoved)
+        })
       )
       const node = LiteGraph.createNode('Defined')
       assert(node)
@@ -747,13 +749,12 @@ describe('node lifecycle hooks', () => {
       expect(onRemoved).toHaveBeenCalledOnce()
     })
 
-    it('runs the saving and loading hooks its definition declares', () => {
+    it('runs the saving and loading hooks its definition adds', () => {
       const onConfigured = vi.fn()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Defined',
-          onSerialize: () => ({ packState: 1 }),
-          onConfigured
+        defs.define(packId, { type: 'Defined' }, (builder) => {
+          builder.onSerialize(() => ({ packState: 1 }))
+          builder.onConfigured(onConfigured)
         })
       )
       const node = LiteGraph.createNode('Defined')
@@ -770,7 +771,9 @@ describe('node lifecycle hooks', () => {
 
     it('stops its hooks when unsubscribed', () => {
       const onCreated = vi.fn()
-      const stop = defs.define(packId, { type: 'Defined', onCreated })
+      const stop = defs.define(packId, { type: 'Defined' }, (builder) =>
+        builder.onCreated(onCreated)
+      )
       const node = LiteGraph.createNode('Defined')
       assert(node)
 
@@ -783,9 +786,13 @@ describe('node lifecycle hooks', () => {
     it('stops the hooks of a definition replaced by a later one of the same type', () => {
       const first = vi.fn()
       const second = vi.fn()
-      defs.define(packId, { type: 'Defined', onCreated: first })()
+      defs.define(packId, { type: 'Defined' }, (builder) =>
+        builder.onCreated(first)
+      )()
       onTestFinished(
-        defs.define(packId, { type: 'Defined', onCreated: second })
+        defs.define(packId, { type: 'Defined' }, (builder) =>
+          builder.onCreated(second)
+        )
       )
       const node = LiteGraph.createNode('Defined')
       assert(node)
@@ -798,7 +805,11 @@ describe('node lifecycle hooks', () => {
 
     it('runs its hooks only for its own type', () => {
       const onCreated = vi.fn()
-      onTestFinished(defs.define(packId, { type: 'Defined', onCreated }))
+      onTestFinished(
+        defs.define(packId, { type: 'Defined' }, (builder) =>
+          builder.onCreated(onCreated)
+        )
+      )
       registerHostType(host.nodeTypeHooks, hostNodeDef('Other'))
 
       graph.add(created())
@@ -809,15 +820,16 @@ describe('node lifecycle hooks', () => {
       expect(onCreated).not.toHaveBeenCalled()
     })
 
-    it('refuses a hook that is not a function', () => {
-      expectRefusal(
-        () =>
-          Reflect.apply(defs.define, defs, [
-            packId,
-            { type: 'Defined', onCreated: 5 }
-          ]),
-        'define'
-      )
+    it('refuses a hook given as a definition field, and an apply that is not a function', () => {
+      expect(() =>
+        Reflect.apply(defs.define, defs, [
+          packId,
+          { type: 'Defined', onCreated: () => undefined }
+        ])
+      ).toThrow(/^define needs a node definition of .* only, not 'onCreated'/)
+      expect(() =>
+        Reflect.apply(defs.define, defs, [packId, { type: 'Defined' }, 5])
+      ).toThrow(new TypeError('define needs apply as a function, not 5.'))
       expect(defs.has('Defined')).toBe(false)
     })
   })

@@ -881,16 +881,18 @@ describe('connection, property and pointer hooks', () => {
   })
 
   describe('a defined type', () => {
-    it('runs the connection and property hooks its definition declares', () => {
+    it('runs the connection and property hooks its definition adds', () => {
       const onConnectionsChanged = vi.fn()
       const onPropertyChanged = vi.fn()
       onTestFinished(
-        defs.define(packId, {
-          type: 'Defined',
-          inputs: [{ name: 'in', type: '*' }],
-          onConnectionsChanged,
-          onPropertyChanged
-        })
+        defs.define(
+          packId,
+          { type: 'Defined', inputs: [{ name: 'in', type: '*' }] },
+          (builder) => {
+            builder.onConnectionsChanged(onConnectionsChanged)
+            builder.onPropertyChanged(onPropertyChanged)
+          }
+        )
       )
       const node = LiteGraph.createNode('Defined')
       assert(node)
