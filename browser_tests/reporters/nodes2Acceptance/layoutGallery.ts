@@ -14,7 +14,8 @@ import {
 const STATUS_LABELS: Record<FindingStatus, string> = {
   new: 'New, needs triage',
   stillBroken: 'Still broken',
-  byDesign: 'By design'
+  byDesign: 'By design',
+  unavailable: 'Could not compare'
 }
 
 const escapeHtml = (text: string) =>
@@ -90,7 +91,6 @@ function packTable(packs: LayoutData[], triaged: TriagedNode[]) {
   return `<h2>Packs</h2><table><tr><th>Pack</th><th>Node types surveyed</th><th>With open problems</th><th>Cloud users of surveyed nodes</th></tr>${rows}</table>`
 }
 
-/** Renders the layout survey report: how much real use behaves the same, then new, still-broken and fixed problems with their screenshots. */
 export function renderLayoutGallery(
   packs: LayoutData[],
   baseline: readonly BaselineEntry[] = []
@@ -103,9 +103,9 @@ export function renderLayoutGallery(
     triaged.filter((entry) =>
       entry.findings.some((item) => item.status === status)
     )
-  const headline = `<p><b>${percent(totals.cloudUsersWithoutProblems, totals.cloudUsers)}</b> of Comfy Cloud use of the surveyed nodes (weighted by distinct users) behaves the same on Nodes 2.0 as on Litegraph.</p>`
-  const counts = `<p>${totals.surveyed} node types surveyed in ${totals.packs} packs (of ${totals.typeCount} node types in those packs). New problems: ${totals.newProblems} · still broken: ${totals.stillBroken} · fixed: ${totals.fixed} · not measured: ${totals.unmeasured} · by design: ${totals.byDesign}. Each problem is a measurement against Litegraph; the screenshots are there to confirm it.</p>`
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Nodes 2.0 pack survey</title><style>body{font:12pt sans-serif;margin:24px}table{border-collapse:collapse;margin-bottom:24px}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:left}img{max-width:420px}</style></head><body><h1>Nodes 2.0 pack survey</h1>${headline}${counts}${nodeTable('New problems, need triage', withStatus('new'))}${nodeTable('Still broken', withStatus('stillBroken'))}${baselineList(
+  const headline = `<p><b>${percent(totals.cloudUsersWithoutProblems, totals.cloudUsers)}</b> of Comfy Cloud use of the surveyed nodes Litegraph could render (weighted by distinct users) behaves the same on Nodes 2.0 as on Litegraph.</p>`
+  const counts = `<p>${totals.surveyed} node types surveyed in ${totals.packs} packs (of ${totals.typeCount} node types in those packs). New problems: ${totals.newProblems} · still broken: ${totals.stillBroken} · fixed: ${totals.fixed} · not measured: ${totals.unmeasured} · by design: ${totals.byDesign}. Measured pairs: ${totals.measuredPairs} · Classic controls unavailable: ${totals.classicUnavailable} · comparisons unavailable: ${totals.unavailableComparisons}. Each problem is a measurement against Litegraph; the screenshots are there to confirm it.</p>`
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Nodes 2.0 pack survey</title><style>body{font:12pt sans-serif;margin:24px}table{border-collapse:collapse;margin-bottom:24px}td,th{border:1px solid #ccc;padding:6px;vertical-align:top;text-align:left}img{max-width:420px}</style></head><body><h1>Nodes 2.0 pack survey</h1>${headline}${counts}${nodeTable('New problems, need triage', withStatus('new'))}${nodeTable('Still broken', withStatus('stillBroken'))}${nodeTable('Could not compare', withStatus('unavailable'))}${baselineList(
     'Fixed since the baseline',
     triaged.flatMap((entry) => entry.fixed)
   )}${baselineList(

@@ -21,6 +21,7 @@ export interface HookDrawing {
   pixels: number
   distinctPixels: number
   colours: number[]
+  samples?: { x: number; y: number; colour: number }[]
   box: ClientBox
   nodeSize: { width: number; height: number }
 }
@@ -48,6 +49,8 @@ export interface ProbeTarget {
 
 export interface ProbeOutcome extends ProbeTarget {
   changed: string[]
+  transitions?: Record<string, { before: string | null; after: string | null }>
+  unavailable?: string
   popup: boolean
   pixels: number
 }
@@ -71,6 +74,8 @@ export interface LayoutData {
 
 export type LayoutFinding =
   | { kind: 'notRendered' }
+  | { kind: 'classicUnavailable'; detail: string }
+  | { kind: 'comparisonUnavailable'; widget: string; detail: string }
   | { kind: 'tooBig' | 'tooSmall'; detail: string }
   | { kind: 'hidden'; widget: string }
   | { kind: 'covered'; widget: string; by: string | null }
@@ -146,7 +151,12 @@ function responded(outcome: ProbeOutcome) {
 
 function describeResponse(outcome: ProbeOutcome) {
   const parts = [
-    ...outcome.changed,
+    ...outcome.changed.map((key) => {
+      const transition = outcome.transitions?.[key]
+      return transition
+        ? `${key}: ${transition.before} → ${transition.after}`
+        : key
+    }),
     ...(outcome.popup ? ['opened a popup'] : []),
     ...(outcome.pixels >= MIN_VISUAL_RESPONSE_PIXELS
       ? [`${outcome.pixels} px repainted`]
@@ -165,6 +175,14 @@ function clickPosition(target: ProbeTarget) {
 
 function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
   return probes.classic.flatMap((classic): LayoutFinding[] => {
+    if (classic.unavailable)
+      return [
+        {
+          kind: 'comparisonUnavailable',
+          widget: classic.target,
+          detail: `classic: ${classic.unavailable}`
+        }
+      ]
     if (!responded(classic)) return []
     const nodes2 = probes.nodes2.find(
       (other) =>
@@ -173,7 +191,14 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
         other.y === classic.y
     )
     const where = clickPosition(classic)
-    if (!nodes2) return []
+    if (!nodes2 || nodes2.unavailable)
+      return [
+        {
+          kind: 'comparisonUnavailable',
+          widget: classic.target,
+          detail: `${where}: Nodes 2.0 ${nodes2?.unavailable ?? 'has no recorded probe'}`
+        }
+      ]
     if (!responded(nodes2))
       return [
         {
@@ -183,8 +208,16 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
         }
       ]
     const sameChanges =
-      classic.changed.join() === nodes2.changed.join() &&
-      classic.popup === nodes2.popup
+      JSON.stringify(
+        classic.changed
+          .toSorted()
+          .map((key) => [key, classic.transitions?.[key]])
+      ) ===
+        JSON.stringify(
+          nodes2.changed
+            .toSorted()
+            .map((key) => [key, nodes2.transitions?.[key]])
+        ) && classic.popup === nodes2.popup
     return sameChanges
       ? []
       : [
@@ -203,33 +236,51 @@ function drawingFindings(
 ): LayoutFinding[] {
   if (!drawing || drawing.distinctPixels < MIN_DRAWN_PIXELS) return []
   if (nodes2.drawCalls !== 0) return []
-  const found = nodes2.drawingFound ?? 0
+  if (nodes2.drawingFound === null)
+    return [
+      {
+        kind: 'comparisonUnavailable',
+        widget: '(node drawing)',
+        detail: 'Spatial drawing evidence unavailable; rerun collection'
+      }
+    ]
+  const found = nodes2.drawingFound
   return found < drawing.distinctPixels * MIN_FOUND_SHARE
     ? [{ kind: 'drawingMissing', pixels: drawing.distinctPixels, found }]
     : []
 }
 
-/** Whether this survey of the node could have shown a finding of this kind, so that its absence means the problem is gone. */
 export function couldDetect(
   kind: LayoutFinding['kind'],
   node: SurveyedNode
 ): boolean {
-  if (!node.classic.rendered || !node.classic.rect) return false
+  const { classic, nodes2, probes } = node
+  if (!classic.rendered || !classic.rect) return false
   switch (kind) {
     case 'drawingMissing':
-      return (node.classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS
+      return (
+        (classic.drawing?.distinctPixels ?? 0) >= MIN_DRAWN_PIXELS &&
+        (nodes2.drawCalls !== 0 || nodes2.drawingFound !== null)
+      )
     case 'noResponse':
     case 'differentResponse':
-      return node.probes.classic.length > 0
+      return probes.classic.some((outcome) => !outcome.unavailable)
     default:
       return true
   }
 }
 
-/** Differences on Nodes 2.0 that can hide, clip, mis-size or break a node, judged against classic. */
 export function layoutFindings(node: SurveyedNode): LayoutFinding[] {
   const { classic, nodes2 } = node
-  if (!classic.rendered || !classic.rect) return []
+  if (!classic.rendered || !classic.rect)
+    return [
+      {
+        kind: 'classicUnavailable',
+        detail:
+          classic.errors.join('; ') ||
+          'Classic did not render; no comparison was possible'
+      }
+    ]
   if (!nodes2.rendered || !nodes2.rect) return [{ kind: 'notRendered' }]
   const newErrors = nodes2.errors.filter(
     (message) => !classic.errors.includes(message)
@@ -248,6 +299,8 @@ export function layoutFindings(node: SurveyedNode): LayoutFinding[] {
 
 const FINDING_LABELS: Record<LayoutFinding['kind'], string> = {
   notRendered: 'Not rendered',
+  classicUnavailable: 'Classic control unavailable',
+  comparisonUnavailable: 'Comparison unavailable',
   tooBig: 'Too big',
   tooSmall: 'Too small',
   hidden: 'Control hidden',
@@ -260,7 +313,6 @@ const FINDING_LABELS: Record<LayoutFinding['kind'], string> = {
   differentResponse: 'Control behaves differently'
 }
 
-/** A finding described for a person reading the report. */
 export function findingText(finding: LayoutFinding) {
   const label = FINDING_LABELS[finding.kind]
   switch (finding.kind) {
@@ -268,6 +320,7 @@ export function findingText(finding: LayoutFinding) {
       return label
     case 'tooBig':
     case 'tooSmall':
+    case 'classicUnavailable':
       return `${label}: ${finding.detail}`
     case 'hidden':
       return `${label}: ${finding.widget}`
@@ -278,11 +331,12 @@ export function findingText(finding: LayoutFinding) {
     case 'overflow':
       return `${label}: ${finding.pixels} px`
     case 'drawingMissing':
-      return `${label}: on classic the pack's node draw hook adds ${finding.pixels} px in colours the node does not otherwise use; Nodes 2.0 does not call the hook and shows ${finding.found} px of those colours there`
+      return `${label}: on classic the pack's node draw hook adds ${finding.pixels} distinct-colour px; Nodes 2.0 does not call the hook and spatially matches ${finding.found} of those px`
     case 'error':
       return `${label}: ${finding.message}`
     case 'noResponse':
     case 'differentResponse':
+    case 'comparisonUnavailable':
       return `${label}: ${finding.widget}, ${finding.detail}`
   }
 }

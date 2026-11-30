@@ -39,6 +39,9 @@ export interface Row {
 export interface Section {
   title: string
   note: string
+  commit: string
+  finishedAt: string
+  historical: boolean
   rows: Row[]
 }
 
@@ -60,7 +63,6 @@ const SECTIONS: Record<string, { title: string; note: string }> = {
   }
 }
 
-/** Whether a Playwright project belongs to the Nodes 2.0 acceptance suite. */
 export const isAcceptanceProject = (project: string) => project in SECTIONS
 
 /** The assertion label and expected/received lines of a Playwright error. */
@@ -144,16 +146,14 @@ const statuses = (runs: RecordedTest[]) =>
   runs.map((run) => run.status).join(', ')
 
 function testedRuns(refs: TestRef[], tests: RecordedTest[]): RefRuns[] {
-  return refs
-    .map((ref) => {
-      const runs = tests.filter(matches(ref))
-      return {
-        ref,
-        classic: runs.filter((run) => run.renderer === 'classic'),
-        subject: runs.filter((run) => run.renderer !== 'classic')
-      }
-    })
-    .filter((entry) => entry.subject.length > 0)
+  return refs.map((ref) => {
+    const runs = tests.filter(matches(ref))
+    return {
+      ref,
+      classic: runs.filter((run) => run.renderer === 'classic'),
+      subject: runs.filter((run) => run.renderer !== 'classic')
+    }
+  })
 }
 
 function litegraphStatus(classicRuns: RecordedTest[]): LitegraphStatus {
@@ -184,10 +184,37 @@ function invalidResult(tested: RefRuns[]): string | undefined {
     .find((run) => run.status !== 'passed')
   if (classicFailure)
     return `Litegraph control failed, so the Nodes 2.0 result is not valid: ${classicFailure.error}`
+  const incompleteComparison = tested
+    .flatMap((entry) => entry.subject)
+    .find(
+      (run) =>
+        run.file === 'performance.ratios.spec.ts' &&
+        run.measurements.length === 0
+    )
+  if (incompleteComparison)
+    return `Comparison did not complete: ${incompleteComparison.error || incompleteComparison.status}`
   const unfinished = tested
     .flatMap((entry) => entry.subject)
     .find((run) => run.status !== 'passed' && run.status !== 'failed')
   if (unfinished) return `Test ${unfinished.status} before reaching a result`
+  const missing = tested.filter(
+    (entry) =>
+      entry.subject.length === 0 ||
+      (entry.classic.length === 0 &&
+        entry.subject.some((run) => run.renderer === 'nodes2'))
+  )
+  if (missing.length)
+    return missing
+      .map((entry) =>
+        labelled(
+          tested,
+          entry,
+          entry.subject.length === 0
+            ? 'Missing Nodes 2.0 result'
+            : 'Missing Litegraph control'
+        )
+      )
+      .join(' | ')
   return undefined
 }
 
@@ -198,34 +225,29 @@ function measuredResult(runs: RecordedTest[]) {
     .join(' | ')
 }
 
-function outcome(
-  tested: RefRuns[],
-  requiredTests: number
-): Pick<Row, 'nodes2' | 'result'> {
+function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
   const failed = tested.filter((entry) =>
     entry.subject.some((run) => run.status === 'failed')
   )
   const measured = measuredResult(tested.flatMap((entry) => entry.subject))
-  const partial =
-    tested.length < requiredTests
-      ? ` (${requiredTests - tested.length} of ${requiredTests} tests not run)`
-      : ''
   if (failed.length === 0)
     return {
       nodes2: 'pass',
-      result: (measured || 'Meets the requirement') + partial
+      result: measured || 'Meets the requirement'
     }
   const errors = failed
     .map((entry) => labelled(tested, entry, entry.subject.at(-1)!.error))
     .join(' | ')
-  return { nodes2: 'fail', result: (measured || errors) + partial }
+  return { nodes2: 'fail', result: measured || errors }
 }
 
 function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
   const base = { group: requirement.group, description: requirement.text }
   const refs = requirement.tests ?? []
   const tested = testedRuns(refs, tests)
-  if (tested.length === 0)
+  if (
+    tested.every((entry) => entry.classic.length + entry.subject.length === 0)
+  )
     return {
       ...base,
       litegraph: 'none',
@@ -238,7 +260,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
   const invalid = invalidResult(tested)
   if (invalid)
     return { ...base, litegraph, nodes2: 'testFailed', result: invalid }
-  return { ...base, litegraph, ...outcome(tested, refs.length) }
+  return { ...base, litegraph, ...outcome(tested) }
 }
 
 function unmappedRows(project: string, tests: RecordedTest[]): Row[] {
@@ -261,7 +283,14 @@ export function buildSection(data: ProjectData): Section {
     ),
     ...unmappedRows(data.project, data.tests)
   ]
-  return { title: config.title, note: config.note, rows }
+  return {
+    title: config.title,
+    note: config.note,
+    commit: data.commit,
+    finishedAt: data.finishedAt,
+    historical: false,
+    rows
+  }
 }
 
 export function totals(rows: Row[]) {
@@ -322,6 +351,7 @@ function sectionHtml(section: Section) {
     .join('\n')
   return `<h2>${escapeHtml(section.title)}</h2>
 <p>${escapeHtml(section.note)}</p>
+<p>${section.historical ? 'Historical evidence — excluded from current totals. ' : ''}${section.commit ? `Frontend ${escapeHtml(section.commit)} · finished ${escapeHtml(section.finishedAt)}` : 'No evidence collected.'}</p>
 <table>
 <tr><th>Requirement</th><th>Result</th><th>Litegraph</th><th>Nodes 2.0</th></tr>
 ${body}
@@ -333,13 +363,13 @@ function summaryRow(title: string, t: ReturnType<typeof totals>) {
   return `<tr><td>${escapeHtml(title)}</td><td>${t.total}</td><td class="pass">✅ ${t.passes}</td><td class="fail">❌ ${t.failures}</td><td class="warn">${t.testFailures ? `⚠️ ${t.testFailures}` : '0'}</td><td class="none">${t.notTested ? `⏭️ ${t.notTested}` : '0'}</td><td>✅ ${t.litegraphPasses} / ❌ ${t.litegraphFailures}</td></tr>`
 }
 
-/** The acceptance report as a standalone HTML page. */
 export function renderReport(
   sections: Section[],
   commits: string[],
   generatedAt: string
 ) {
-  const overall = totals(sections.flatMap((section) => section.rows))
+  const current = sections.filter((section) => !section.historical)
+  const overall = totals(current.flatMap((section) => section.rows))
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -367,7 +397,7 @@ ${sections.map(sectionHtml).join('\n')}
 <h2>Totals</h2>
 <table>
 <tr><th>Section</th><th>Requirements</th><th>Nodes 2.0 passed</th><th>Nodes 2.0 failed</th><th>Test failed</th><th>Not tested</th><th>Litegraph</th></tr>
-${sections.map((section) => summaryRow(section.title, totals(section.rows))).join('\n')}
+${current.map((section) => summaryRow(section.title, totals(section.rows))).join('\n')}
 ${summaryRow('Entire test', overall)}
 </table>
 </body>
@@ -376,15 +406,15 @@ ${summaryRow('Entire test', overall)}
 }
 
 /** Every section in suite order; a project with no data shows all its requirements as not tested. */
-export function orderedSections(data: ProjectData[]): Section[] {
-  return Object.keys(SECTIONS).map((project) =>
-    buildSection(
-      data.find((entry) => entry.project === project) ?? {
-        project,
-        commit: '',
-        finishedAt: '',
-        tests: []
-      }
-    )
-  )
+export function orderedSections(
+  data: ProjectData[],
+  currentCommit?: string
+): Section[] {
+  return Object.keys(SECTIONS).flatMap((project) => {
+    const entry = data.find((entry) => entry.project === project)
+    const empty = { project, commit: '', finishedAt: '', tests: [] }
+    if (entry && currentCommit && entry.commit !== currentCommit)
+      return [buildSection(empty), { ...buildSection(entry), historical: true }]
+    return [buildSection(entry ?? empty)]
+  })
 }

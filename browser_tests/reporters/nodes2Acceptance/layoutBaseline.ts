@@ -17,7 +17,12 @@ export interface BaselineEntry {
   ticket?: string | null
 }
 
-export type FindingStatus = 'new' | 'stillBroken' | 'byDesign'
+export type FindingStatus = 'new' | 'stillBroken' | 'byDesign' | 'unavailable'
+
+const UNAVAILABLE_KINDS: ReadonlySet<LayoutFinding['kind']> = new Set([
+  'classicUnavailable',
+  'comparisonUnavailable'
+])
 
 export interface TriagedNode {
   pack: string
@@ -58,7 +63,6 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
   )
 }
 
-/** The baseline's entries, failing on any entry that is not a valid triage record. */
 export function readBaseline(json: {
   entries: readonly unknown[]
 }): BaselineEntry[] {
@@ -71,7 +75,6 @@ export function readBaseline(json: {
 const matches = (entry: BaselineEntry, pack: string, type: string) =>
   entry.pack === pack && entry.type === type
 
-/** Each finding on one surveyed node, judged against the triaged baseline, plus the baseline breakages that no longer show and those this run could not measure. */
 export function triageNode(
   pack: string,
   node: SurveyedNode,
@@ -79,6 +82,8 @@ export function triageNode(
 ): TriagedNode {
   const entries = baseline.filter((entry) => matches(entry, pack, node.type))
   const findings = layoutFindings(node).map((finding) => {
+    if (UNAVAILABLE_KINDS.has(finding.kind))
+      return { finding, status: 'unavailable' as const }
     const entry = entries.find((candidate) => candidate.kind === finding.kind)
     const status: FindingStatus = !entry
       ? 'new'
@@ -100,11 +105,17 @@ export function triageNode(
   }
 }
 
-const isOpen = ({ status }: { status: FindingStatus }) => status !== 'byDesign'
+const isOpen = ({ status }: { status: FindingStatus }) =>
+  status === 'new' || status === 'stillBroken'
 
-/** Whether a triaged node still has a problem: a new finding, or a known breakage that shows or could not be measured. */
 export const hasOpenProblem = (triaged: TriagedNode) =>
   triaged.findings.some(isOpen) || triaged.unmeasured.length > 0
+
+const classicRendered = ({ classic }: SurveyedNode) =>
+  Boolean(classic.rendered && classic.rect)
+
+const isMeasuredPair = (node: SurveyedNode) =>
+  classicRendered(node) && Boolean(node.nodes2.rendered && node.nodes2.rect)
 
 export interface SurveyTotals {
   packs: number
@@ -115,11 +126,13 @@ export interface SurveyTotals {
   fixed: number
   unmeasured: number
   byDesign: number
+  measuredPairs: number
+  classicUnavailable: number
+  unavailableComparisons: number
   cloudUsers: number
   cloudUsersWithoutProblems: number
 }
 
-/** Survey totals, with each surveyed node weighted by how many Cloud users ran it. */
 export function surveyTotals(
   packs: readonly LayoutData[],
   triaged: readonly TriagedNode[]
@@ -132,6 +145,7 @@ export function surveyTotals(
     )
   const users = (entries: readonly TriagedNode[]) =>
     entries.reduce((sum, entry) => sum + (entry.node.cloudUsers ?? 0), 0)
+  const comparable = triaged.filter(({ node }) => classicRendered(node))
   return {
     packs: packs.length,
     surveyed: triaged.length,
@@ -147,9 +161,12 @@ export function surveyTotals(
       0
     ),
     byDesign: count('byDesign'),
-    cloudUsers: users(triaged),
+    measuredPairs: triaged.filter(({ node }) => isMeasuredPair(node)).length,
+    classicUnavailable: triaged.length - comparable.length,
+    unavailableComparisons: count('unavailable'),
+    cloudUsers: users(comparable),
     cloudUsersWithoutProblems: users(
-      triaged.filter((entry) => !hasOpenProblem(entry))
+      comparable.filter((entry) => !hasOpenProblem(entry))
     )
   }
 }

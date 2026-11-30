@@ -25,6 +25,12 @@ const hiddenOnNodes2 = (users: number): SurveyedNode => ({
   cloudUsers: users
 })
 
+const unavailableOnClassic = (users: number): SurveyedNode => ({
+  ...surveyed({ rendered: false, errors: ['Construction failed'] }),
+  type: 'Unavailable Classic',
+  cloudUsers: users
+})
+
 const healthy = (users: number): SurveyedNode => ({
   ...surveyed(),
   type: 'Healthy Node',
@@ -122,6 +128,20 @@ describe('surveyTotals', () => {
     })
   })
 
+  it('leaves nodes Litegraph could not render out of the usage share, and counts them', () => {
+    const packs = [data([unavailableOnClassic(900), healthy(100)])]
+    const triaged = packs[0].nodes.map((node) => triageNode(PACK, node, []))
+
+    expect(surveyTotals(packs, triaged)).toMatchObject({
+      newProblems: 0,
+      measuredPairs: 1,
+      classicUnavailable: 1,
+      unavailableComparisons: 1,
+      cloudUsers: 100,
+      cloudUsersWithoutProblems: 100
+    })
+  })
+
   it('does not count a by-design difference as a problem', () => {
     const packs = [data([hiddenOnNodes2(25)])]
     const triaged = packs[0].nodes.map((node) =>
@@ -140,6 +160,20 @@ describe('renderLayoutGallery', () => {
     expect(html).toContain('New problems, need triage (1)')
     expect(html).toContain('src="layout/img/pack/0.classic.png"')
     expect(html).toContain('Not rendered')
+  })
+
+  it('lists nodes it could not compare apart from the problems', () => {
+    const html = renderLayoutGallery([
+      data([unavailableOnClassic(5), healthy(5)])
+    ])
+
+    expect(html).toContain(
+      'Measured pairs: 1 · Classic controls unavailable: 1'
+    )
+    expect(html).not.toContain('New problems, need triage')
+    expect(html).toMatch(
+      /Could not compare \(1\)[\s\S]*?Classic control unavailable: Construction failed/
+    )
   })
 
   it('lists fixed breakages with their tickets', () => {

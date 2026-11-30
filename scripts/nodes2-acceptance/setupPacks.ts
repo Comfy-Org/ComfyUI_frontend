@@ -50,8 +50,6 @@ const PIP_NAMES: Record<string, string> = {
   pyaudioop: 'audioop-lts',
   exiftool: 'PyExifTool'
 }
-
-/** The file a stub rewrites, relative to the pack folder. */
 export const stubFile = (stub: InitStub) =>
   'replace' in stub && stub.file ? stub.file : '__init__.py'
 
@@ -66,12 +64,9 @@ export function applyInitStub(original: string, stub: InitStub): string {
   )
 }
 
-/** Python modules the pinned packs need that ComfyUI does not install, their dependencies included. */
-export const extraPythonModules = (packs: readonly PinnedPack[]) => [
-  ...new Set(packs.flatMap((pack) => pack.extraPythonModules))
-]
-
-/** The pip package that provides an importable module. */
+export const extraPythonModules = (
+  packs: readonly { extraPythonModules: readonly string[] }[]
+) => [...new Set(packs.flatMap((pack) => pack.extraPythonModules))]
 export const pipPackageFor = (module: string) =>
   PIP_NAMES[module] ?? module.replaceAll('_', '-')
 
@@ -81,8 +76,6 @@ const IMPORT_NAMES: Record<string, string> = Object.fromEntries(
     module
   ])
 )
-
-/** The pip package names a requirements.txt lists, without versions, extras, markers or comments. */
 export function requirementNames(text: string): string[] {
   return text
     .split('\n')
@@ -91,13 +84,9 @@ export function requirementNames(text: string): string[] {
     .map((line) => line.split(/[\s;<>=!~[]/)[0])
     .filter(Boolean)
 }
-
-/** The module a pip package is imported as. */
 export const importNameFor = (pipPackage: string) =>
   IMPORT_NAMES[pipPackage.toLowerCase()] ??
   pipPackage.toLowerCase().replaceAll('-', '_')
-
-/** Packs ComfyUI could not import for lack of a module, with that module, from a ComfyUI start-up log. */
 export function missingModulesByPack(log: string): Map<string, string> {
   const missing = new Map<string, string>()
   const pattern =
@@ -150,8 +139,6 @@ function installedInEnvironment(python: string, name: string) {
   )
   return result.status === 0
 }
-
-/** Names a pip install report says it would install. */
 export function reportedInstalls(report: string): string[] {
   const parsed = JSON.parse(report) as {
     install?: { metadata: { name: string } }[]
@@ -211,8 +198,6 @@ function pipInstall(python: string, overlay: string, packages: string[]) {
     { stdio: 'inherit' }
   )
 }
-
-/** The overlay folder holding ComfyUI's own newer requirements, beside the packs backend. */
 export const coreOverlayFor = (backend: string) =>
   join(backend, '..', 'comfyui-overlay')
 

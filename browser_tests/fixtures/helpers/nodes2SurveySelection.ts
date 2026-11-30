@@ -28,8 +28,6 @@ const SAMPLE_PER_PACK = 5
 const MAX_PER_PACK = 60
 const SCRIPT_EXTENSIONS = ['.js', '.mjs']
 const SKIPPED_FOLDERS = new Set(['node_modules', '.git', 'docs', 'tests'])
-
-/** The node types worth surveying in one pack: what its frontend touches, what Cloud users run most, and a sample when nothing else is picked. */
 export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
   const chosen = new Map<string, SelectedType>()
   const add = (type: string, reason: SelectionReason) => {
@@ -63,8 +61,6 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
       add(type, 'sample')
   return [...chosen.values()].slice(0, MAX_PER_PACK)
 }
-
-/** Every string literal in a script's source. */
 export function stringLiterals(source: string): string[] {
   return [...source.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g)].map(
     ([, , text]) => text
@@ -83,8 +79,6 @@ function scriptFiles(folder: string): string[] {
       : []
   })
 }
-
-/** String literals in the frontend scripts a pack ships, read from the test backend's custom_nodes folder. */
 export function packScriptStrings(directory: string): {
   strings: Set<string>
   hasScripts: boolean
@@ -98,8 +92,6 @@ export function packScriptStrings(directory: string): {
   )
   return { strings, hasScripts: files.length > 0 }
 }
-
-/** Distinct Comfy Cloud users who ran each custom node type, from Datadog execution logs. */
 export const cloudUsersByType = new Map(
   cloudUsage.nodeTypes.map((entry) => [entry.classType, entry.users])
 )

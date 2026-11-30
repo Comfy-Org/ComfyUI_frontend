@@ -107,7 +107,7 @@ describe('layoutFindings', () => {
     ).toEqual([])
   })
 
-  it('does not compare a click Nodes 2.0 had no matching target for', () => {
+  it('reports when a successful classic click has no Nodes 2.0 target', () => {
     expect(
       kinds(
         surveyed(
@@ -116,7 +116,59 @@ describe('layoutFindings', () => {
           { classic: [probe({ changed: ['widget slider'] })], nodes2: [] }
         )
       )
-    ).toEqual([])
+    ).toEqual(['comparisonUnavailable'])
+  })
+
+  it('compares changed values, not just changed keys', () => {
+    expect(
+      kinds(
+        surveyed(
+          {},
+          {},
+          {
+            classic: [
+              probe({
+                changed: ['widget slider'],
+                transitions: { 'widget slider': { before: '0', after: '1' } }
+              })
+            ],
+            nodes2: [
+              probe({
+                changed: ['widget slider'],
+                transitions: { 'widget slider': { before: '0', after: '2' } }
+              })
+            ]
+          }
+        )
+      )
+    ).toEqual(['differentResponse'])
+  })
+
+  it('reports an unsuccessful classic control as unavailable', () => {
+    expect(kinds(surveyed({ rendered: false }))).toEqual(['classicUnavailable'])
+  })
+
+  it('shows intentionally unperformed clicks as unavailable, not a broken control', () => {
+    const classic = probe({ changed: ['widget slider'] })
+    const nodes2 = probe({
+      unavailable:
+        'Body point is occupied by a widget; click intentionally skipped'
+    })
+
+    expect(
+      kinds(surveyed({}, {}, { classic: [classic], nodes2: [nodes2] }))
+    ).toEqual(['comparisonUnavailable'])
+  })
+
+  it('does not turn missing spatial evidence into a drawing failure', () => {
+    expect(
+      kinds(
+        surveyed(
+          { drawing: hookDrawingOf(900) },
+          { drawCalls: 0, drawingFound: null }
+        )
+      )
+    ).toEqual(['comparisonUnavailable'])
   })
 
   it.for([
