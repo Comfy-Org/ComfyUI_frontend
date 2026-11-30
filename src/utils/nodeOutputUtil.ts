@@ -7,12 +7,10 @@ type InputPreviewOutput = Pick<NodeExecutionOutput, 'images'> & {
   images: ResultItem[]
 }
 
-/** Outputs keyed by locator, plus each subgraph instance's own outputs grouped by locator and keyed by execution ID. */
-export interface NodeOutputLayers {
-  shared: Partial<Record<string, NodeExecutionOutput>>
-  instances: Partial<
-    Record<string, Partial<Record<string, NodeExecutionOutput>>>
-  >
+/** Values keyed by locator, plus each subgraph instance's own values grouped by locator and keyed by execution ID. */
+export interface NodeOutputLayers<T = NodeExecutionOutput> {
+  shared: Partial<Record<string, T>>
+  instances: Partial<Record<string, Partial<Record<string, T>>>>
 }
 
 export function isInputPreviewOutput(

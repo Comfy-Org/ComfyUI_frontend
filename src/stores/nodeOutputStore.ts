@@ -24,8 +24,7 @@ import { clone } from '@/scripts/utils'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createNodeLocatorId,
-  parseNodeLocatorId,
-  tryNormalizeNodeExecutionId
+  parseNodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import type {
   NodeExecutionId,
@@ -44,7 +43,21 @@ import {
   isVideoNode,
   resolveNode
 } from '@/utils/litegraphUtil'
-import { isInputPreviewOutput, mergeNodeOutput } from '@/utils/nodeOutputUtil'
+import {
+  layerValues,
+  mergeOutput,
+  moveLayersInto,
+  pruneInstances,
+  readExecutedOutput,
+  readLayer,
+  removeLocator,
+  resolveExecutionLocator,
+  restoreLayersInto,
+  writeExecutedOutput,
+  writeFromExecution,
+  writeFromNode
+} from '@/utils/nodeOutputLayers'
+import type { SetOutputOptions } from '@/utils/nodeOutputLayers'
 import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'
 import {
   releaseSharedObjectUrl,
@@ -88,17 +101,6 @@ const isResultItem = (
   image: ResultItem | null | undefined
 ): image is ResultItem => image != null
 
-interface SetOutputOptions {
-  merge?: boolean
-}
-
-type NodePreviewMap = Partial<Record<string, string[]>>
-type InstanceMap<T> = Partial<Record<string, Partial<Record<string, T>>>>
-type InstancePreviewMap = InstanceMap<string[]>
-interface PreviewStash {
-  shared: NodePreviewMap
-  instances: InstancePreviewMap
-}
 type RuntimeOutput = Pick<ExecutedWsMessage['output'], 'animated'> & {
   images?: (ResultItem | null)[]
 }
@@ -111,117 +113,33 @@ function locatesInGraph(
   return !subgraphUuid || !!rootGraph?.subgraphs.has(subgraphUuid)
 }
 
-function isInteriorLocator(nodeLocatorId: NodeLocatorId): boolean {
-  return !!parseNodeLocatorId(nodeLocatorId)?.subgraphUuid
-}
-
-function readInstanceEntry<T>(
-  shared: Partial<Record<string, T>>,
-  instances: InstanceMap<T>,
-  nodeLocatorId: NodeLocatorId,
-  executionId: NodeExecutionId
-): T | undefined {
-  const group = instances[nodeLocatorId]
-  return group && isInteriorLocator(nodeLocatorId)
-    ? group[executionId]
-    : shared[nodeLocatorId]
-}
-
-function preserveInputPreviewImages(
-  existingOutput: ExecutedWsMessage['output'] | undefined,
-  outputs: ExecutedWsMessage['output'] | ResultItem
-): ExecutedWsMessage['output'] {
-  const incomingImages = 'images' in outputs ? outputs.images : undefined
-  if (Array.isArray(incomingImages) && incomingImages.length > 0) return outputs
-  return isInputPreviewOutput(existingOutput)
-    ? { ...outputs, images: existingOutput.images }
-    : outputs
-}
-
-function inputPreviewOf(
-  output: ExecutedWsMessage['output'] | undefined
-): ExecutedWsMessage['output'] | undefined {
-  return isInputPreviewOutput(output) ? { images: output.images } : undefined
-}
-
-function mergeOutput(
-  existingOutput: ExecutedWsMessage['output'] | undefined,
-  outputs: ExecutedWsMessage['output'] | ResultItem,
-  { merge }: SetOutputOptions
-): ExecutedWsMessage['output'] {
-  const merged =
-    merge && existingOutput ? mergeNodeOutput(existingOutput, outputs) : outputs
-  return preserveInputPreviewImages(existingOutput, merged)
-}
-
-/** Writes one execution's output into both layers and returns the node's new shared output. */
-export function writeExecutedOutput(
-  layers: NodeOutputLayers,
-  nodeLocatorId: NodeLocatorId,
-  executionId: NodeExecutionId,
-  outputs: ExecutedWsMessage['output'] | ResultItem,
-  options: SetOutputOptions
-): ExecutedWsMessage['output'] {
-  const shared = layers.shared[nodeLocatorId]
-  const merged = mergeOutput(shared, outputs, options)
-  layers.shared[nodeLocatorId] = merged
-  if (isInteriorLocator(nodeLocatorId)) {
-    const instances = (layers.instances[nodeLocatorId] ??= {})
-    instances[executionId] = mergeOutput(
-      instances[executionId] ?? inputPreviewOf(shared),
-      outputs,
-      options
-    )
-  }
-  return merged
-}
-
-function forEachDetachedInstance<T>(
-  rootGraph: LGraph | undefined,
-  instances: InstanceMap<T>,
-  visit: (group: Partial<Record<string, T>>, executionId: string) => void
-) {
-  for (const [nodeLocatorId, group = {}] of Object.entries(instances)) {
-    for (const executionId of Object.keys(group)) {
-      if (executionIdToNodeLocatorId(rootGraph, executionId) !== nodeLocatorId)
-        visit(group, executionId)
-    }
-  }
-}
-
 export const useNodeOutputStore = defineStore('nodeOutput', () => {
   const workflowStore = useWorkflowStore()
   const { nodeIdToNodeLocatorId, nodeToNodeLocatorId } = workflowStore
   const latestPreview = ref<string[]>([])
-  /**
-   * Previews belonging to open-but-inactive workflows, keyed by workflow path.
-   * The stash owns the object URL retain taken when the previews were set.
-   */
-  const stashedPreviews = new Map<string, PreviewStash>()
+  const stashedPreviews = new Map<string, NodeOutputLayers<string[]>>()
 
-  const nodeOutputs = ref<Partial<Record<string, ExecutedWsMessage['output']>>>(
-    {
-      ...useApp().nodeOutputs
-    }
-  )
-  const nodePreviewImages = ref<NodePreviewMap>(
-    Object.fromEntries(
+  const outputLayers = ref<NodeOutputLayers>({
+    shared: { ...useApp().nodeOutputs },
+    instances: {}
+  })
+  const previewLayers = ref<NodeOutputLayers<string[]>>({
+    shared: Object.fromEntries(
       Object.entries(useApp().nodePreviewImages).flatMap(([id, urls]) =>
         urls ? [[id, [...urls]]] : []
       )
-    )
-  )
-  const instanceOutputs = ref<InstanceMap<ExecutedWsMessage['output']>>({})
-  const instancePreviewImages = ref<InstancePreviewMap>({})
+    ),
+    instances: {}
+  })
 
   function getNodeOutputs(
     node: LGraphNode
   ): ExecutedWsMessage['output'] | undefined {
-    return nodeOutputs.value[nodeToNodeLocatorId(node)]
+    return outputLayers.value.shared[nodeToNodeLocatorId(node)]
   }
 
   function getNodePreviews(node: LGraphNode): string[] | undefined {
-    return nodePreviewImages.value[nodeToNodeLocatorId(node)]
+    return previewLayers.value.shared[nodeToNodeLocatorId(node)]
   }
 
   const isImageOutputs = (
@@ -286,10 +204,11 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     })
   }
 
-  function buildImageUrls(
-    node: LGraphNode,
-    outputs: ExecutedWsMessage['output'] | undefined
-  ): string[] | undefined {
+  function getNodeImageUrls(node: LGraphNode): string[] | undefined {
+    const previews = getNodePreviews(node)
+    if (previews?.length) return previews
+
+    const outputs = getNodeOutputs(node)
     if (!outputs?.images?.length) return
 
     const rand = randParamFor(outputs)
@@ -307,13 +226,6 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     })
   }
 
-  function getNodeImageUrls(node: LGraphNode): string[] | undefined {
-    const previews = getNodePreviews(node)
-    if (previews?.length) return previews
-
-    return buildImageUrls(node, getNodeOutputs(node))
-  }
-
   function resolveLocator(
     executionId: NodeExecutionId
   ): NodeLocatorId | undefined {
@@ -327,46 +239,35 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     executionId: NodeExecutionId
   ): ExecutedWsMessage['output'] | undefined {
     const locatorId = resolveLocator(executionId)
-    if (!locatorId) return undefined
-    return (
-      readInstanceEntry(
-        nodeOutputs.value,
-        instanceOutputs.value,
-        locatorId,
-        executionId
-      ) ?? inputPreviewOf(nodeOutputs.value[locatorId])
-    )
+    return locatorId
+      ? readExecutedOutput(outputLayers.value, locatorId, executionId)
+      : undefined
   }
 
   function getNodePreviewImagesByExecutionId(
     executionId: NodeExecutionId
   ): string[] | undefined {
     const locatorId = resolveLocator(executionId)
-    if (!locatorId) return undefined
-    return readInstanceEntry(
-      nodePreviewImages.value,
-      instancePreviewImages.value,
-      locatorId,
-      executionId
-    )
+    return locatorId
+      ? readLayer(previewLayers.value, locatorId, executionId)
+      : undefined
   }
 
-  function getNodeImageUrlsByExecutionId(
-    executionId: NodeExecutionId,
-    node: LGraphNode
-  ): string[] | undefined {
-    const previews = getNodePreviewImagesByExecutionId(executionId)
-    if (previews?.length) return previews
-
-    return buildImageUrls(node, getNodeOutputByExecutionId(executionId))
-  }
-
-  function writeSharedOutputs(
+  /** A node's outputs and previews as one instance sees them; the shared entries when `executionId` does not run this node. */
+  function getInstanceOutputs(
     nodeLocatorId: NodeLocatorId,
-    outputs: ExecutedWsMessage['output']
+    executionId: NodeExecutionId
   ) {
-    nodeOutputs.value[nodeLocatorId] = outputs
-    useApp().nodeOutputs[nodeLocatorId] = clone(outputs)
+    const instanceId =
+      resolveLocator(executionId) === nodeLocatorId ? executionId : undefined
+    return {
+      outputs: readExecutedOutput(
+        outputLayers.value,
+        nodeLocatorId,
+        instanceId
+      ),
+      previews: readLayer(previewLayers.value, nodeLocatorId, instanceId)
+    }
   }
 
   /** Sets outputs that belong to the node rather than one execution, for every instance. */
@@ -377,11 +278,13 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   ) {
     if (outputs == null) return
 
-    delete instanceOutputs.value[nodeLocatorId]
-    writeSharedOutputs(
-      nodeLocatorId,
-      mergeOutput(nodeOutputs.value[nodeLocatorId], outputs, options)
+    const merged = mergeOutput(
+      outputLayers.value.shared[nodeLocatorId],
+      outputs,
+      options
     )
+    writeFromNode(outputLayers.value, nodeLocatorId, merged)
+    useApp().nodeOutputs[nodeLocatorId] = clone(merged)
   }
 
   function setNodeOutputs(
@@ -397,7 +300,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     const locatorId = nodeToNodeLocatorId(node)
     if (!locatorId) return
     if (typeof filenames === 'string') {
-      const existingOutput = nodeOutputs.value[locatorId]
+      const existingOutput = outputLayers.value.shared[locatorId]
       const outputs = createOutputs([filenames], folder, isAnimated)
       setOutputsByLocatorId(
         locatorId,
@@ -422,7 +325,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (!locatorId) return
 
     setOutputsByLocatorId(locatorId, {
-      ...nodeOutputs.value[locatorId],
+      ...outputLayers.value.shared[locatorId],
       images
     })
     node.images = images
@@ -454,12 +357,12 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     options: SetOutputOptions = {}
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
-    const nodeLocatorId = executionIdToNodeLocatorId(rootGraph, executionId)
+    const resolved = resolveExecutionLocator(rootGraph, executionId)
     const node =
-      rootGraph && nodeLocatorId
-        ? getNodeByLocatorId(rootGraph, nodeLocatorId)
+      rootGraph && resolved
+        ? getNodeByLocatorId(rootGraph, resolved.locatorId)
         : undefined
-    if (!nodeLocatorId || (rootGraph && !node)) {
+    if (!resolved || (rootGraph && !node)) {
       reportUnresolvedExecutionId(executionId, outputs)
       return
     }
@@ -467,8 +370,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       outputs == null &&
       (node?.comfyClass === 'PreviewAny' || node?.comfyClass === 'SaveText')
     writeExecutedOutputs(
-      nodeLocatorId,
-      executionId,
+      resolved.locatorId,
+      resolved.executionId,
       emptyTextOutput ? {} : outputs,
       emptyTextOutput ? {} : options
     )
@@ -483,7 +386,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (outputs == null) return
 
     const shared = writeExecutedOutput(
-      { shared: nodeOutputs.value, instances: instanceOutputs.value },
+      outputLayers.value,
       nodeLocatorId,
       executionId,
       outputs,
@@ -524,12 +427,14 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   ) {
     const nodeLocatorId = resolveLocator(executionId)
     if (!nodeLocatorId) return
-    writeSharedPreviews(nodeLocatorId, previewImages)
-    if (isInteriorLocator(nodeLocatorId)) {
-      const instances = (instancePreviewImages.value[nodeLocatorId] ??= {})
-      releaseUrls(instances[executionId])
-      instances[executionId] = retainUrls(previewImages)
-    }
+    writeFromExecution(
+      previewLayers.value,
+      nodeLocatorId,
+      executionId,
+      retainUrls(previewImages),
+      () => retainUrls(previewImages)
+    ).forEach(releaseUrls)
+    useApp().nodePreviewImages[nodeLocatorId] = [...previewImages]
     latestPreview.value = [...previewImages]
   }
 
@@ -538,17 +443,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     return [...urls]
   }
 
-  function releaseUrls(urls: string[] | undefined) {
-    for (const url of urls ?? []) releaseSharedObjectUrl(url)
-  }
-
-  function writeSharedPreviews(
-    nodeLocatorId: NodeLocatorId,
-    previewImages: string[]
-  ) {
-    releaseUrls(nodePreviewImages.value[nodeLocatorId])
-    nodePreviewImages.value[nodeLocatorId] = retainUrls(previewImages)
-    useApp().nodePreviewImages[nodeLocatorId] = [...previewImages]
+  function releaseUrls(urls: string[]) {
+    for (const url of urls) releaseSharedObjectUrl(url)
   }
 
   /** Sets previews that belong to the node rather than one execution, for every instance. */
@@ -556,8 +452,12 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     nodeLocatorId: NodeLocatorId,
     previewImages: string[]
   ) {
-    releaseInstancePreviews(nodeLocatorId)
-    writeSharedPreviews(nodeLocatorId, previewImages)
+    writeFromNode(
+      previewLayers.value,
+      nodeLocatorId,
+      retainUrls(previewImages)
+    ).forEach(releaseUrls)
+    useApp().nodePreviewImages[nodeLocatorId] = [...previewImages]
   }
 
   function setNodePreviewsByNodeId(nodeId: NodeId, previewImages: string[]) {
@@ -567,19 +467,19 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function revokePreviewsByExecutionId(executionId: NodeExecutionId) {
     const nodeLocatorId = resolveLocator(executionId)
     if (!nodeLocatorId) return
-    const sharedFrame = nodePreviewImages.value[nodeLocatorId]
-    const instances = instancePreviewImages.value[nodeLocatorId]
+    const sharedFrame = previewLayers.value.shared[nodeLocatorId]
+    const instances = previewLayers.value.instances[nodeLocatorId]
     const instanceFrame = instances?.[executionId]
 
     if (!instances || isEqual(sharedFrame, instanceFrame))
       useTimeoutFn(() => {
-        if (nodePreviewImages.value[nodeLocatorId] === sharedFrame)
+        if (previewLayers.value.shared[nodeLocatorId] === sharedFrame)
           releaseSharedPreviews(nodeLocatorId)
       }, PREVIEW_REVOKE_DELAY_MS)
     if (!instanceFrame) return
 
     useTimeoutFn(() => {
-      const current = instancePreviewImages.value[nodeLocatorId]
+      const current = previewLayers.value.instances[nodeLocatorId]
       if (current?.[executionId] !== instanceFrame) return
       releaseUrls(instanceFrame)
       delete current[executionId]
@@ -587,46 +487,28 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function releaseSharedPreviews(nodeLocatorId: NodeLocatorId) {
-    const previews = nodePreviewImages.value[nodeLocatorId]
+    const previews = previewLayers.value.shared[nodeLocatorId]
     if (!previews) return
 
     releaseUrls(previews)
-    delete nodePreviewImages.value[nodeLocatorId]
+    delete previewLayers.value.shared[nodeLocatorId]
     delete useApp().nodePreviewImages[nodeLocatorId]
-  }
-
-  function releaseInstancePreviews(nodeLocatorId: NodeLocatorId) {
-    const instances = instancePreviewImages.value[nodeLocatorId]
-    if (!instances) return
-
-    for (const urls of Object.values(instances)) releaseUrls(urls)
-    delete instancePreviewImages.value[nodeLocatorId]
   }
 
   /** Removes the node's previews from every instance. */
   function revokePreviewsByLocatorId(nodeLocatorId: NodeLocatorId) {
-    releaseInstancePreviews(nodeLocatorId)
-    releaseSharedPreviews(nodeLocatorId)
-  }
-
-  function releasePreviewUrls(previews: NodePreviewMap) {
-    for (const urls of Object.values(previews)) releaseUrls(urls)
-  }
-
-  function releaseInstancePreviewUrls(instances: InstancePreviewMap) {
-    for (const group of Object.values(instances))
-      releasePreviewUrls(group ?? {})
+    if (previewLayers.value.shared[nodeLocatorId])
+      delete useApp().nodePreviewImages[nodeLocatorId]
+    removeLocator(previewLayers.value, nodeLocatorId).forEach(releaseUrls)
   }
 
   function clearLivePreviews() {
-    nodePreviewImages.value = {}
-    instancePreviewImages.value = {}
+    previewLayers.value = { shared: {}, instances: {} }
     useApp().nodePreviewImages = {}
   }
 
   function revokeAllPreviews() {
-    releasePreviewUrls(nodePreviewImages.value)
-    releaseInstancePreviewUrls(instancePreviewImages.value)
+    layerValues(previewLayers.value).forEach(releaseUrls)
     clearLivePreviews()
   }
 
@@ -636,8 +518,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     if (!stashed) return
 
     stashedPreviews.delete(workflowPath)
-    releasePreviewUrls(stashed.shared)
-    releaseInstancePreviewUrls(stashed.instances)
+    layerValues(stashed).forEach(releaseUrls)
   }
 
   function discardClosedWorkflowPreviews() {
@@ -650,16 +531,10 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function stashPreviewsForWorkflow(workflowPath: string) {
     discardClosedWorkflowPreviews()
 
-    const stash: PreviewStash = {
-      shared: nodePreviewImages.value,
-      instances: instancePreviewImages.value
-    }
-    if (
-      Object.keys(stash.shared).length ||
-      Object.keys(stash.instances).length
-    ) {
+    const live = previewLayers.value
+    if (Object.keys(live.shared).length || Object.keys(live.instances).length) {
       discardPreviewsForWorkflow(workflowPath)
-      stashedPreviews.set(workflowPath, stash)
+      stashedPreviews.set(workflowPath, live)
     }
     clearLivePreviews()
   }
@@ -671,23 +546,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       return
     }
 
-    const superseded: string[][] = []
-    function moveInto(target: NodePreviewMap, live: NodePreviewMap) {
-      for (const [key, urls] of Object.entries(live)) {
-        if (!urls) continue
-
-        const replaced = target[key]
-        if (replaced) superseded.push(replaced)
-        target[key] = urls
-      }
-    }
-    moveInto(stashed.shared, nodePreviewImages.value)
-    for (const [nodeLocatorId, group] of Object.entries(
-      instancePreviewImages.value
-    )) {
-      moveInto((stashed.instances[nodeLocatorId] ??= {}), group ?? {})
-    }
-    for (const urls of superseded) releaseUrls(urls)
+    moveLayersInto(stashed, previewLayers.value).forEach(releaseUrls)
     clearLivePreviews()
   }
 
@@ -699,60 +558,20 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     stashedPreviews.delete(workflowPath)
 
     const rootGraph = useApp().rootGraphOrUndefined
-    const released: string[][] = []
-    function restoreInto(
-      live: NodePreviewMap,
-      stashedMap: NodePreviewMap,
-      nodeLocatorIdOf: (key: string) => string
-    ) {
-      for (const [key, urls] of Object.entries(stashedMap)) {
-        if (!urls) continue
-
-        if (live[key] || !locatesInGraph(rootGraph, nodeLocatorIdOf(key)))
-          released.push(urls)
-        else live[key] = urls
-      }
-    }
-
-    const live = nodePreviewImages.value
-    const liveInstances = instancePreviewImages.value
-    for (const [nodeLocatorId, group = {}] of Object.entries(
-      stashed.instances
-    )) {
-      if (live[nodeLocatorId] && !liveInstances[nodeLocatorId])
-        for (const urls of Object.values(group)) releaseUrls(urls)
-      else
-        restoreInto(
-          (liveInstances[nodeLocatorId] ??= {}),
-          group,
-          () => nodeLocatorId
-        )
-    }
-    restoreInto(live, stashed.shared, (key) => key)
-    for (const urls of released) releaseUrls(urls)
-    nodePreviewImages.value = { ...live }
-    instancePreviewImages.value = { ...liveInstances }
-    useApp().nodePreviewImages = clone(nodePreviewImages.value)
+    restoreLayersInto(previewLayers.value, stashed, (nodeLocatorId) =>
+      locatesInGraph(rootGraph, nodeLocatorId)
+    ).forEach(releaseUrls)
+    useApp().nodePreviewImages = clone(toRaw(previewLayers.value.shared))
     pruneDetachedInstances()
   }
 
   function pruneDetachedInstances() {
     const rootGraph = useApp().rootGraphOrUndefined
-    forEachDetachedInstance(
-      rootGraph,
-      instanceOutputs.value,
-      (group, executionId) => {
-        delete group[executionId]
-      }
-    )
-    forEachDetachedInstance(
-      rootGraph,
-      instancePreviewImages.value,
-      (group, executionId) => {
-        releaseUrls(group[executionId])
-        delete group[executionId]
-      }
-    )
+    function resolve(executionId: string) {
+      return executionIdToNodeLocatorId(rootGraph, executionId)
+    }
+    pruneInstances(outputLayers.value, resolve)
+    pruneInstances(previewLayers.value, resolve).forEach(releaseUrls)
   }
 
   onScopeDispose(
@@ -774,9 +593,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function removeOutputsByLocatorId(nodeLocatorId: NodeLocatorId) {
-    const hadOutputs = !!nodeOutputs.value[nodeLocatorId]
-    delete nodeOutputs.value[nodeLocatorId]
-    delete instanceOutputs.value[nodeLocatorId]
+    const hadOutputs = !!outputLayers.value.shared[nodeLocatorId]
+    removeLocator(outputLayers.value, nodeLocatorId)
     delete useApp().nodeOutputs[nodeLocatorId]
     revokePreviewsByLocatorId(nodeLocatorId)
 
@@ -795,10 +613,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   /** Both output layers, detached from the store. */
   function snapshotOutputs(): NodeOutputLayers {
-    return clone({
-      shared: toRaw(nodeOutputs.value),
-      instances: toRaw(instanceOutputs.value)
-    })
+    return clone(toRaw(outputLayers.value))
   }
 
   function replaceOutputsFromLegacy(
@@ -808,11 +623,13 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       outputs,
       (_, id) => executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id
     )
-    nodeOutputs.value = { ...parsedOutputs }
-    instanceOutputs.value = pickBy(
-      instanceOutputs.value,
-      (_, nodeLocatorId) => nodeLocatorId in parsedOutputs
-    )
+    outputLayers.value = {
+      shared: { ...parsedOutputs },
+      instances: pickBy(
+        outputLayers.value.instances,
+        (_, nodeLocatorId) => nodeLocatorId in parsedOutputs
+      )
+    }
   }
 
   function setOutputFromLegacy(
@@ -820,19 +637,17 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     output: ExecutedWsMessage['output']
   ): void {
     const locatorId = executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id
-    nodeOutputs.value[locatorId] = { ...output }
+    outputLayers.value.shared[locatorId] = { ...output }
   }
 
   function removeOutputFromLegacy(id: string): void {
     const locatorId = executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id
-    delete nodeOutputs.value[locatorId]
-    delete instanceOutputs.value[locatorId]
+    removeLocator(outputLayers.value, locatorId)
   }
 
   /** Restores a {@link snapshotOutputs} record, keeping each instance's outputs apart. */
   function restoreOutputs({ shared, instances }: NodeOutputLayers) {
-    nodeOutputs.value = clone(shared)
-    instanceOutputs.value = clone(instances)
+    outputLayers.value = { shared: clone(shared), instances: clone(instances) }
     pruneDetachedInstances()
     useApp().nodeOutputs = clone(shared)
   }
@@ -841,12 +656,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   function restoreJobOutputs(
     outputs: Partial<Record<string, ExecutedWsMessage['output']>>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
     const layers: NodeOutputLayers = { shared: {}, instances: {} }
     for (const [id, output] of Object.entries(outputs)) {
-      const executionId = tryNormalizeNodeExecutionId(id)
-      const nodeLocatorId = executionId && resolveLocator(executionId)
-      if (output && executionId && nodeLocatorId)
-        writeExecutedOutput(layers, nodeLocatorId, executionId, output, {})
+      const resolved = resolveExecutionLocator(rootGraph, id)
+      if (output && resolved)
+        writeExecutedOutput(
+          layers,
+          resolved.locatorId,
+          resolved.executionId,
+          output,
+          {}
+        )
     }
     restoreOutputs(layers)
   }
@@ -855,21 +676,21 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     const locatorId = nodeToNodeLocatorId(node)
     if (!locatorId) return
 
-    const outputs = nodeOutputs.value[locatorId]
+    const { shared, instances } = outputLayers.value
+    const outputs = shared[locatorId]
     if (!outputs) return
 
-    nodeOutputs.value[locatorId] = { ...outputs }
-    const instances = instanceOutputs.value[locatorId]
-    if (instances)
-      instanceOutputs.value[locatorId] = mapValues(
-        instances,
+    shared[locatorId] = { ...outputs }
+    const group = instances[locatorId]
+    if (group)
+      instances[locatorId] = mapValues(
+        group,
         (output) => output && { ...output }
       )
   }
 
   function resetAllOutputsAndPreviews() {
-    nodeOutputs.value = {}
-    instanceOutputs.value = {}
+    outputLayers.value = { shared: {}, instances: {} }
     useApp().nodeOutputs = {}
     revokeAllPreviews()
   }
@@ -895,8 +716,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     getNodeOutputs,
     getNodeOutputItems,
     getNodeImageUrls,
-    getNodeImageUrlsByExecutionId,
     getNodeOutputByExecutionId,
+    getInstanceOutputs,
     getNodePreviewImagesByExecutionId,
     getNodePreviews,
     getPreviewParam,
@@ -930,8 +751,10 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     restoreJobOutputs,
     resetAllOutputsAndPreviews,
 
-    nodeOutputs: computed(() => shallowReadonly(nodeOutputs.value)),
-    nodePreviewImages: computed(() => shallowReadonly(nodePreviewImages.value)),
+    nodeOutputs: computed(() => shallowReadonly(outputLayers.value.shared)),
+    nodePreviewImages: computed(() =>
+      shallowReadonly(previewLayers.value.shared)
+    ),
     latestPreview
   }
 })

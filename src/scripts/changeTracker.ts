@@ -26,19 +26,18 @@ import {
 } from '@/platform/workflow/core/canvasTrackerOwnership'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import {
-  useNodeOutputStore,
-  writeExecutedOutput
-} from '@/stores/nodeOutputStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
+import {
+  resolveExecutionLocator,
+  writeExecutedOutput
+} from '@/utils/nodeOutputLayers'
 import type { NodeOutputLayers } from '@/utils/nodeOutputUtil'
-import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import { api } from './api'
 import { emitGraphRestored } from './graphRestore'
@@ -883,16 +882,16 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
-      const executionId = tryNormalizeNodeExecutionId(detail.node)
-      const nodeLocatorId =
-        executionId &&
-        executionIdToNodeLocatorId(workflow.graph ?? undefined, executionId)
-      if (!executionId || !nodeLocatorId) return
+      const resolved = resolveExecutionLocator(
+        workflow.graph ?? undefined,
+        detail.node
+      )
+      if (!resolved) return
       changeTracker.nodeOutputs ??= { shared: {}, instances: {} }
       writeExecutedOutput(
         changeTracker.nodeOutputs,
-        nodeLocatorId,
-        executionId,
+        resolved.locatorId,
+        resolved.executionId,
         detail.output,
         { merge: detail.merge }
       )

@@ -10,7 +10,6 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
 } from '@/stores/previewExposureStore'
-import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import type { AugmentedResultItem } from '@/utils/resultItem'
 import { isAudioResult, isVideoResult } from '@/utils/resultItem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -69,20 +68,11 @@ export function usePromotedPreviews(
     executionId: NodeExecutionId,
     interiorNode: LGraphNode
   ): PromotedContent | undefined {
-    const locatorId = createNodeLocatorId(leafHost.subgraph.id, sourceNodeId)
-    if (
-      executionIdToNodeLocatorId(leafHost.rootGraph, executionId) !== locatorId
+    const { previews, outputs } = nodeOutputStore.getInstanceOutputs(
+      createNodeLocatorId(leafHost.subgraph.id, sourceNodeId),
+      executionId
     )
-      return toPromotedContent(
-        interiorNode,
-        nodeOutputStore.nodePreviewImages[locatorId],
-        nodeOutputStore.nodeOutputs[locatorId]
-      )
-    return toPromotedContent(
-      interiorNode,
-      nodeOutputStore.getNodePreviewImagesByExecutionId(executionId),
-      nodeOutputStore.getNodeOutputByExecutionId(executionId)
-    )
+    return toPromotedContent(interiorNode, previews, outputs)
   }
 
   const promotedPreviews = computed((): PromotedPreview[] => {

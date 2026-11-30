@@ -88,10 +88,10 @@ writer for interior nodes.
   emits it for every graph after the node has left the graph, so the pruning
   does not depend on a renderer.
 - Removing a node's outputs, unpacking a subgraph, resetting, and stashing or
-  restoring previews on a workflow switch cover both maps. A restore decides
-  per locator: a locator written from the node itself while the workflow was
-  off the canvas keeps that write, and its stashed instance frames are
-  released. A restore then prunes instances that no longer resolve, as a
+  restoring previews on a workflow switch cover both maps. Adding live
+  previews to a stash, and restoring it, decide per locator: a locator written
+  from the node itself while the workflow was off the canvas keeps that write,
+  and its stashed instance frames are released. A restore then prunes instances that no longer resolve, as a
   removal does.
 - `snapshotOutputs` returns the two maps as separate fields, `shared` and
   `instances`. The change tracker's `executed` listener writes later runs into

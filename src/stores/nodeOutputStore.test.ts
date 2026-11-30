@@ -86,7 +86,7 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     expect(store.nodeOutputs[String(node.id)]).toEqual(output)
     expect(app.nodeOutputs[String(node.id)]).toEqual(output)
 
-    const [url] = store.getNodeImageUrlsByExecutionId(executionId, node) ?? []
+    const [url] = store.getNodeImageUrls(node) ?? []
     const previewUrl = new URL(url, window.location.origin)
     expect(previewUrl.pathname).toBe('/api/view')
     expect(previewUrl.searchParams.get('filename')).toBe('execution-result.png')
@@ -121,7 +121,6 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     )
 
     expect(store.getNodeImageUrls(node)).toEqual([])
-    expect(store.getNodeImageUrlsByExecutionId(executionId, node)).toEqual([])
   })
 
   it('carries preview_id on the view URL', () => {

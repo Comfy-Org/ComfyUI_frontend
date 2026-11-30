@@ -9,10 +9,8 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { app } from '@/scripts/app'
-import {
-  useNodeOutputStore,
-  writeExecutedOutput
-} from '@/stores/nodeOutputStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
 import {
   createNodeExecutionId,
   createNodeLocatorId
@@ -373,6 +371,23 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
 
     store.stashPreviewsForWorkflow('a.json')
     store.setNodePreviewsByLocatorId(locator, ['blob:glsl'])
+    store.restorePreviewsForWorkflow('a.json')
+
+    expect({
+      first: store.getNodePreviewImagesByExecutionId(firstRun),
+      second: store.getNodePreviewImagesByExecutionId(secondRun)
+    }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
+  })
+
+  it('shows a preview set from the shared widget and added to the stash on every instance', () => {
+    const { locator, firstRun, secondRun } = arrangeTwoInstances()
+    Object.assign(useWorkflowStore(), { openWorkflows: [{ path: 'a.json' }] })
+    const store = useNodeOutputStore()
+    store.setNodePreviewsByExecutionId(firstRun, ['blob:stashedA'])
+
+    store.stashPreviewsForWorkflow('a.json')
+    store.setNodePreviewsByLocatorId(locator, ['blob:glsl'])
+    store.addLivePreviewsToStash('a.json')
     store.restorePreviewsForWorkflow('a.json')
 
     expect({
