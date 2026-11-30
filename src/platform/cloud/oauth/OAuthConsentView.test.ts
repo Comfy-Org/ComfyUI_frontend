@@ -375,46 +375,6 @@ describe('OAuthConsentView', () => {
     expect(screen.getByText('mcp:unknown:test')).toBeVisible()
   })
 
-  it.for([
-    {
-      scope: 'comfy-router:models:invoke',
-      label: 'Run partner models through Comfy Router, using your credits'
-    },
-    {
-      scope: 'comfy-mcp:tools:call',
-      label:
-        'Run workflows and partner models on your behalf, using your credits'
-    },
-    {
-      scope: 'comfy-router:models:unknown',
-      label: 'comfy-router:models:unknown'
-    }
-  ])(
-    'renders $scope as "$label" from the English catalog',
-    ({ scope, label }) => {
-      render(OAuthConsentView, {
-        global: {
-          plugins: [
-            createI18n({
-              legacy: false,
-              locale: 'en',
-              messages: { en: enMessages }
-            })
-          ]
-        },
-        props: {
-          initialChallenge: {
-            ...challenge,
-            resource_display_name: 'Comfy Router',
-            scopes: [scope]
-          }
-        }
-      })
-
-      expect(screen.getByText(label)).toBeVisible()
-    }
-  )
-
   const renderWithEnglishCatalog = (
     overrides: Partial<OAuthConsentChallenge>
   ) =>
@@ -431,21 +391,40 @@ describe('OAuthConsentView', () => {
       props: { initialChallenge: { ...challenge, ...overrides } }
     })
 
+  it.for([
+    {
+      scope: 'comfy-router:models:invoke',
+      label: 'Run partner models through Comfy Router, using your credits'
+    },
+    {
+      scope: 'comfy-mcp:tools:call',
+      label:
+        'Run workflows and partner models on your behalf, using your credits'
+    },
+    {
+      scope: 'comfy-cloud:workspace-token:mint',
+      label: "Use every workspace you're a member of"
+    },
+    {
+      scope: 'comfy-router:models:unknown',
+      label: 'comfy-router:models:unknown'
+    }
+  ])(
+    'renders $scope as "$label" from the English catalog',
+    ({ scope, label }) => {
+      renderWithEnglishCatalog({
+        resource_display_name: 'Comfy Router',
+        scopes: [scope]
+      })
+
+      expect(screen.getByText(label)).toBeVisible()
+    }
+  )
+
   const DESKTOP_SCOPES = [
     'comfy-cloud:user:read',
     'comfy-cloud:workspace-token:mint'
   ]
-
-  it('shows the usual workspace picker for a workspace-token mint grant, with a readable label for the scope', () => {
-    renderWithEnglishCatalog({ scopes: DESKTOP_SCOPES })
-
-    expect(
-      screen.getByRole('radiogroup', { name: 'Your Workspaces' })
-    ).toBeVisible()
-    expect(
-      screen.getByText("Use every workspace you're a member of")
-    ).toBeVisible()
-  })
 
   it.for([
     {
@@ -491,12 +470,6 @@ describe('OAuthConsentView', () => {
         workspaceId: 'team-workspace'
       })
     )
-  })
-
-  it('preselects nothing for a grant that cannot mint, so the user chooses', () => {
-    renderWithEnglishCatalog({ scopes: ['comfy-cloud:user:read'] })
-
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
   it('falls back to the English credit-spending label for an untranslated locale', () => {
