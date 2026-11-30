@@ -516,6 +516,50 @@ describe('useThemeService', () => {
     ])
   })
 
+  it('keeps the committed theme stylesheet until the next one loads, then replaces it', async () => {
+    clearRootThemeAfterTest()
+    const service = useThemeService()
+    await service.registerProvidedThemes('Board.Extension', [
+      {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+        stylesheetUrl: '/chalk.css'
+      },
+      {
+        preset: { id: 'slate', name: 'Slate', colors: EMPTY_COLORS },
+        stylesheetUrl: '/slate.css'
+      }
+    ])
+    const attachedSheets = () =>
+      Array.from(
+        document.querySelectorAll<HTMLStyleElement>(
+          'style[data-theme-stylesheet]'
+        ),
+        (sheet) => sheet.dataset.themeStylesheet
+      )
+
+    const toChalk = service.setActiveTheme('chalk')
+    document
+      .querySelector('style[data-theme-stylesheet="/chalk.css"]')
+      ?.dispatchEvent(new Event('load'))
+    await toChalk
+    const toSlate = service.setActiveTheme('slate')
+    const whileSlateLoads = attachedSheets()
+    document
+      .querySelector('style[data-theme-stylesheet="/slate.css"]')
+      ?.dispatchEvent(new Event('load'))
+    await toSlate
+
+    expect({
+      whileSlateLoads,
+      afterSlateLoads: attachedSheets(),
+      active: useThemeStore().activePresetId
+    }).toEqual({
+      whileSlateLoads: ['/chalk.css', '/slate.css'],
+      afterSlateLoads: ['/slate.css'],
+      active: 'slate'
+    })
+  })
+
   it('drops a pending theme stylesheet as soon as a newer theme switch starts', async () => {
     clearRootThemeAfterTest()
     const service = useThemeService()
