@@ -15,6 +15,7 @@ matching files before editing:
 - `storybook.md`: Storybook story patterns
 - `design-standards.md`: Figma design-standards references
 - `performance-incident-runbook.md`: staged evidence gathering; read it before investigating frame drops, input latency, long tasks, or unexpected redraws, whichever files are involved
+- `product-links.md`: UTM parameters on every comfy.org link in a product, through `productLink(url, campaign)`; the convention all Comfy product repositories share
 
 ## Project Structure
 

@@ -208,12 +208,9 @@
         })
       }}
       <span>{{ $t('credits.topUp.needMore') }}</span>
-      <a
-        href="https://comfy.org/cloud/enterprise/"
-        target="_blank"
-        class="ml-1 text-inherit"
-        >{{ $t('credits.topUp.contactUs') }}</a
-      >
+      <a :href="ENTERPRISE_URL" target="_blank" class="ml-1 text-inherit">{{
+        $t('credits.topUp.contactUs')
+      }}</a>
     </p>
 
     <div class="mt-auto flex flex-col gap-8 p-8">
@@ -387,8 +384,9 @@
 </template>
 
 <script setup lang="ts">
+import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
 import Card from '@comfyorg/design-system/card/Card'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import type {
   BillingOperationTerminal,
   TopupBalanceAfter
@@ -421,7 +419,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { isCloud } from '@/platform/distribution/types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -612,7 +610,10 @@ const step = ref<
 
 // Computed
 const pricingUrl = computed(() =>
-  buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true })
+  buildDocsUrl(docsPaths.partnerNodesPricing, {
+    campaign: 'top_up_dialog',
+    includeLocale: true
+  })
 )
 
 const creditsModel = computed({

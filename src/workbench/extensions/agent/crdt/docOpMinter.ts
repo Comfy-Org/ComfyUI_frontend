@@ -57,14 +57,16 @@ import {
 import { SUBSCRIBE_ACK_MAX_TIMEOUTS } from './agentCrdtDocLifecycle'
 import type { GraphOperation } from './graphOperations'
 import type { DocPromotedWidgets } from './agentSubgraphDefinitions'
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 import { SUBSCRIBE_ACK_TIMEOUT_MS } from './lifecycleTiming'
 import { promotedHostInputs } from './promotedHostInputs'
 import { reportLostEdit } from './reportLostEdit'
 import {
   isValueWidget,
   provenWidgetValuesForm,
-  valueWidgetsOnly
+  replicatedWidgetValues
 } from './widgetValuesForm'
+import { isReplicatedValueWidget } from './replicatedValueWidget'
 
 export interface DocOpMinterDeps {
   /** Slice 00's product gate. */
@@ -238,15 +240,6 @@ interface PendingWidgetValue {
   documentValueAtWrite: unknown
 }
 
-/**
- * Returns the node's save-format snapshot for a semantic add operation.
- *
- * Excludes only subgraph hosts, whose widget values are positional by design
- * (`applyHostWidgets` indexes them against the live promoted inputs). Every
- * other named-value node gets a declared `widgets_values_form` when one can
- * be proven (schema A24); otherwise it keeps the positional snapshot rather
- * than shipping an undeclared name-keyed record (KA-12).
- */
 export function wireNodeSnapshot(
   node: LGraphNode,
   onPositionalDropped?: (counts: { positional: number; named: number }) => void
@@ -257,8 +250,7 @@ export function wireNodeSnapshot(
   } catch {
     return null
   }
-  const wireSerialized = { ...serialized }
-  Reflect.deleteProperty(wireSerialized, '__incarnation')
+  const wireSerialized = omitDocumentBookkeeping(serialized)
   Reflect.deleteProperty(wireSerialized, 'widgets_values_form')
   const {
     widgets_values_named: named,
@@ -267,16 +259,27 @@ export function wireNodeSnapshot(
   } = wireSerialized
   const snapshot = { ...rest, flags } satisfies WorkflowNode
   if (!named || node.isSubgraphNode()) return snapshot
-  const values = valueWidgetsOnly(node, named)
+  const values = replicatedWidgetValues(node, named)
   const form = provenWidgetValuesForm(node, values, serialized)
   if (!form && node.isVirtualNode) return snapshot
   const positional = serialized.widgets_values
   const namedCount = Object.keys(named).length
   if (Array.isArray(positional) && positional.length > namedCount)
     onPositionalDropped?.({ positional: positional.length, named: namedCount })
+  const wireValues =
+    form && hasDynamicComboInput(node)
+      ? form.order.map((name) => values[name])
+      : values
   return form
-    ? { ...snapshot, widgets_values: values, widgets_values_form: form }
+    ? { ...snapshot, widgets_values: wireValues, widgets_values_form: form }
     : { ...snapshot, widgets_values: values }
+}
+
+function hasDynamicComboInput(node: LGraphNode): boolean {
+  const definition = useNodeDefStore().fromLGraphNode(node)
+  return Object.values(definition?.inputs ?? {}).some(
+    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3'
+  )
 }
 
 function nodeKey(graphId: string, nodeId: NodeId): string {
@@ -312,11 +315,6 @@ function reachableIntentGraph(
   return path ? traverseSubgraphPath(graph, path) : null
 }
 
-/**
- * Whether the live widget, or the store metadata the intent was keyed by when
- * the live widget is missing or omits a field, identifies a value the document
- * carries. Unknown widgets fail closed.
- */
 function isValueWidgetWrite(
   owner: LGraphNode | null,
   event: IntentOf<'set_widget'>
@@ -328,7 +326,8 @@ function isValueWidgetWrite(
   const widget = owner?.widgets?.find(
     (candidate) => candidate.name === event.name
   )
-  return isValueWidget(widget, stored)
+  if (owner?.isSubgraphNode()) return isValueWidget(widget, stored)
+  return isReplicatedValueWidget(widget, stored)
 }
 
 function promotedHostWrite(
@@ -774,10 +773,14 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       const definition: SubgraphDefinition = JSON.parse(
         JSON.stringify(subgraph.asSerialisable())
       )
-      for (const node of definition.nodes)
-        if (typeof node === 'object' && node !== null)
-          Reflect.deleteProperty(node, '__incarnation')
-      return definition
+      return {
+        ...definition,
+        nodes: definition.nodes.map((node) =>
+          typeof node === 'object' && node !== null
+            ? omitDocumentBookkeeping(node)
+            : node
+        )
+      }
     } catch (error) {
       reportError(error, {
         surface: 'agent',
