@@ -1462,6 +1462,93 @@ describe('legacy group lifecycle ownership', () => {
     expect(graph.getNodeById(replacement.id)).toBe(replacement)
   })
 
+  describe('external output cancellation', () => {
+    function groupWithTwoOutputs() {
+      const graph = createTestRootGraph()
+      const definitionData = createTestSubgraph({
+        id: crypto.randomUUID()
+      }).asSerialisable()
+      const definition = graph.createSubgraph(definitionData)
+      useSubgraphService().registerNewSubgraph(definition, definitionData)
+      class SourceMember extends LGraphNode {
+        constructor() {
+          super('Source member')
+          this.addOutput('result', 'MASK')
+        }
+      }
+      LiteGraph.registerNodeType('test/group-output-source', SourceMember)
+      const { group, handler } = groupWithMembers(graph, [
+        definition.id,
+        'test/group-output-source',
+        'test/group-output-source'
+      ])
+      const targets = ['First target', 'Second target'].map((title, index) => {
+        const target = new LGraphNode(title)
+        target.addInput('result', 'MASK')
+        graph.add(target)
+        group.addOutput(title, 'MASK')
+        group.connect(index, target, 0)
+        handler.groupData.newToOldOutputMap[index] = {
+          node: {
+            ...handler.groupData.nodeData.nodes[index + 1],
+            index: index + 1
+          },
+          slot: 0
+        }
+        return target
+      })
+      return { graph, definition, group, handler, targets }
+    }
+
+    it('preserves an untouched output after an earlier callback invalidates expansion', () => {
+      const { graph, definition, group, handler, targets } =
+        groupWithTwoOutputs()
+      const [first, second] = targets
+      const original = second.getInputLink(0)
+      assert.exists(original)
+      original.color = '#123456'
+      first.onConnectionsChange = (_side, _slot, connected, link) => {
+        if (connected && link?.origin_id !== group.id) {
+          graph.releaseSubgraphs([definition])
+        }
+      }
+      const secondConnectionChanged = vi.fn()
+      second.onConnectionsChange = secondConnectionChanged
+
+      const result = handler.convertToNodes()
+
+      expect(result).toMatchObject({ refused: true })
+      expect(second.getInputLink(0)?.serialize()).toEqual(original.serialize())
+      expect(second.getInputLink(0)?.color).toBe('#123456')
+      expect(secondConnectionChanged).not.toHaveBeenCalled()
+    })
+
+    it('preserves the next output when an earlier restoration callback throws', () => {
+      const { graph, definition, group, handler, targets } =
+        groupWithTwoOutputs()
+      const [first, second] = targets
+      const callbackError = new Error('restoration callback failed')
+      let invalidated = false
+      first.onConnectionsChange = (_side, _slot, connected, link) => {
+        if (!connected) return
+        if (link?.origin_id !== group.id) {
+          invalidated = true
+          graph.releaseSubgraphs([definition])
+        } else if (invalidated) {
+          throw callbackError
+        }
+      }
+
+      const result = handler.convertToNodes()
+
+      expect(result).toMatchObject({
+        refused: true,
+        interference: { cleanupErrors: [callbackError] }
+      })
+      expect(second.getInputLink(0)?.origin_id).toBe(group.id)
+    })
+  })
+
   it('restores an external group output when reconnection invalidates a member', () => {
     const graph = createTestRootGraph()
     const definitionData = createTestSubgraph({
