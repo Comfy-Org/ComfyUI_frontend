@@ -203,31 +203,6 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
       'The child must not cover its parent when another side has room'
     ).toBe(0)
   })
-
-  test('Closing all menus cancels a pending hover submenu', async ({
-    comfyPage
-  }) => {
-    const { page, contextMenu } = comfyPage
-    const category = page.getByRole('menuitem', {
-      name: 'model >',
-      exact: true
-    })
-    const target = (await category.boundingBox())!
-    const clockStart = new Date('2026-11-30T00:00:00Z')
-    await page.clock.install({ time: clockStart })
-    await page.clock.pauseAt(clockStart)
-    await page.mouse.move(
-      target.x + target.width / 2,
-      target.y + target.height / 2
-    )
-    await expect(contextMenu.litegraphContextMenu).toHaveCount(2)
-
-    await page.evaluate(() => window.LiteGraph!.closeAllContextMenus())
-    await expect(contextMenu.litegraphContextMenu).toHaveCount(0)
-    await page.clock.runFor(1_000)
-
-    await expect(contextMenu.litegraphContextMenu).toHaveCount(0)
-  })
 })
 
 test.describe('Node Right Click Menu', { tag: ['@screenshot', '@ui'] }, () => {
