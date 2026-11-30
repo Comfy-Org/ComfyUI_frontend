@@ -206,7 +206,9 @@ review finding requires it. The counts below are packs, then call sites.
     all three load paths (`completeGraphLoad`) ends the load, ending the
     graph's load state (`endGraphLoad`) or releasing the import's capture
     suppression, and takes the graph as its hooks left it as the loaded
-    state (`adoptLoadedGraph()`): what an `afterLoadGraph` hook changes is
+    state (`adoptLoadedGraph()`, which serializes the graph again only when
+    a hook ran, or a listener of an undo or redo, and otherwise keeps the
+    state the activation serialized): what an `afterLoadGraph` hook changes is
     part of the loaded workflow, which the user's next undo does not take
     back, and an edit a listener makes is the first undo step and marks the
     workflow modified, as "each change is one undo step" says; before, an edit
@@ -223,8 +225,9 @@ review finding requires it. The counts below are packs, then call sites.
     was in neither). The same holds for what a pack changes later, after the
     restore has finished, until the user's next action (a pointer press, a
     key press, a wheel turn or a drop, which the tracker listens for with its
-    other capture points), the next undo or redo, or one second after the
-    restore (`RESTORE_SETTLING_MS`), whichever comes first: a fit from a `ResizeObserver` as the rebuilt node mounts, or slot
+    other capture points), the next undo or redo, a switch that shows its
+    tab, or one second after the restore (`RESTORE_SETTLING_MS`), whichever
+    comes first: a fit from a `ResizeObserver` as the rebuilt node mounts, or slot
     types settled a microtask or a frame later. The tracker takes each such
     change into the restored state (and into the saved state, when the
     restore went back to it), records no undo step and keeps redo. An undo
@@ -233,7 +236,10 @@ review finding requires it. The counts below are packs, then call sites.
     captured them only at the user's next action. The window is bounded so
     that an unrelated edit long after the restore (an `onExecuted` edit, say)
     is not absorbed; the next undo or redo closes it before it restores and
-    opens its own. A change after the window ends, in a gesture or later, is
+    opens its own. An undo of a tab not on screen opens its window too;
+    showing that tab ends it (`ChangeTracker.restore()`) before the switch
+    runs its `afterLoadGraph` hooks, so what they change is an undo step, as
+    on any switch to a live tab, not part of the restore. A change after the window ends, in a gesture or later, is
     one undo step again. The document's `id` is unchanged for an
     undo or redo, which is how a pack tells them from a load.
 14. `onDocumentActivated` (1 pack) and `onDocumentClosed` (2 packs) watch

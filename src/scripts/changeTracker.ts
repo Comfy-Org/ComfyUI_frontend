@@ -355,7 +355,7 @@ function getExecutionGraphState(value: unknown): unknown {
   return executionGraph
 }
 
-/** How long after an undo or redo, at most, what packs change joins the restored state instead of being an undo step. */
+/** How long after an undo or redo, at most, what packs change joins the restored state instead of being an undo step; showing the tab ends it sooner. */
 export const RESTORE_SETTLING_MS = 1000
 
 const reportedInactiveCalls = new Set<string>()
@@ -485,16 +485,10 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.loadHooks = undefined
   }
 
-  /**
-   * Takes the graph as the end of a load leaves it, with what its `afterLoadGraph` hooks changed, as the loaded state:
-   * no undo step, and the saved state too unless the load kept another (a restored draft keeps the saved file).
-   * After a user input while the hooks ran, what changed since that input is an undo step instead.
-   *
-   * @internal Not part of the public extension API.
-   */
-  adoptLoadedGraph() {
-    if (!this.loadHooks?.userActed) this.takeLoadedGraph()
-    else this.captureCanvasState()
+  /** @internal */
+  adoptLoadedGraph(hooksRan: boolean) {
+    if (this.loadHooks?.userActed) this.captureCanvasState()
+    else if (hooksRan) this.takeLoadedGraph()
   }
 
   private takeLoadedGraph() {
@@ -507,7 +501,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     this.activeState = clone(graph.serialize() as ComfyWorkflowJSON)
     if (this._restoringState) return
     if (loadedWasSaved) this.initialState = clone(this.activeState)
-    else this.updateModified()
+    else this.updateModifiedFlag()
   }
 
   private adopt(state?: ComfyWorkflowJSON) {
@@ -578,6 +572,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   restore() {
+    this.endSettling()
     const app = useApp()
     if (this.ds) {
       app.canvas.ds.scale = this.ds.scale
@@ -611,25 +606,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   updateModified(previousState?: ComfyWorkflowJSON) {
-    const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
-    if (workflow) {
-      // Declared non-null, but a tracker can still lack it at runtime.
-      const initialState = this.initialState as ComfyWorkflowJSON | null
-      if (initialState) {
-        workflow.isModified = !ChangeTracker.graphEqual(
-          initialState,
-          this.activeState
-        )
-      } else {
-        reportWorkflowStateAnomaly(
-          'ChangeTracker has no initial state',
-          'ChangeTracker.updateModified',
-          workflow,
-          { isActive: isActiveTracker(this) }
-        )
-      }
-    }
-
+    this.updateModifiedFlag()
     if (!isActiveTracker(this)) return
 
     const autoQueueGraphChanged =
@@ -643,6 +620,26 @@ export class ChangeTracker implements WorkflowChangeTracker {
     api.dispatchCustomEvent('graphChanged', this.activeState)
     if (autoQueueGraphChanged) {
       api.dispatchCustomEvent('autoQueueGraphChanged')
+    }
+  }
+
+  private updateModifiedFlag() {
+    const workflow = useWorkflowStore().getWorkflowByPath(this.workflow.path)
+    if (!workflow) return
+    // Declared non-null, but a tracker can still lack it at runtime.
+    const initialState = this.initialState as ComfyWorkflowJSON | null
+    if (initialState) {
+      workflow.isModified = !ChangeTracker.graphEqual(
+        initialState,
+        this.activeState
+      )
+    } else {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker has no initial state',
+        'ChangeTracker.updateModified',
+        workflow,
+        { isActive: isActiveTracker(this) }
+      )
     }
   }
 
