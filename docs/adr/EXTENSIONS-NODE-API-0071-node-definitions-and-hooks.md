@@ -312,12 +312,16 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     reads it, except in a tab not on screen, where the handle is retired as
     it is made (ADR-EXTENSIONS-NODE-API-0070 decision 10). A load, undo or
     redo of the node's document removes every node and adds it again, so the
-    hook does not mean the user deleted the node. Opening another document
-    removes no node: each open workflow keeps its own graph (#21571), and the
-    nodes of the document shown before leave, and hear `onRemoved`, when its
-    tab closes. The hook rides the node's own `onRemoved`, so it fires exactly
-    when a V1 extension's does; it neither adds removals the host does not
-    make nor drops ones it makes.
+    hook does not mean the user deleted the node. The hook is tied to the
+    node leaving the graph its workflow owns, not to the life of a tab.
+    Opening another document removes no node: each open workflow keeps its
+    own graph (#21571). A node leaves when that graph is released: its tab
+    closes, or a workflow sync drops the graph of a clean tab not on screen
+    whose file changed on disk, while the tab stays open and loads the file
+    again when shown. V4 dispatches this hook from the node's own `onRemoved`
+    callback, after any existing callback returns (one that throws stops
+    it), so it fires when a V1 extension's does; it adds no removal the host
+    does not make.
 21. `onExecuted` gives an `ExecutionResult`: the string `text` entries and
     the object `images` of the server's output, and a frozen JSON copy of all
     of it as `raw`, built only when a hook receives it.
@@ -596,30 +600,25 @@ flowchart TD
       has no `:` (decision 43), so a folder key is never a pack's id, and two
       folders whose names differ only in case are two packs with two
       entries.
-    - A verified pack saves under its id only. It reads `extensions[id]`.
-      When there is none, and only when its served segment names its id in
-      any case (folder `My_Pack` for id `my_pack`), it reads
-      `extensions["folder:<its own segment>"]`, the key the same pack saved
-      under against a backend that does not verify. An entry it read there
-      moves: the first serialization after the load writes it under the id
-      and deletes the folder entry.
-    - A folder key records where a pack was served, not which pack wrote the
-      entry: another machine can have an unrelated pack installed under the
-      same folder name. Only a folder that names the pack's verified id, which
-      the registry keeps unique, ties the entry to it, so a pack served from any other folder neither reads
-      nor moves its folder key, and the entry stays in the workflow untouched
-      for whichever pack wrote it. A pack never reads or moves a key that is
-      neither its id nor that folder key, so the entry of a pack that is not
-      installed is kept too. Nothing had been released under the earlier bare
-      folder keys, so nothing migrates them.
+    - A verified pack saves under its id only and reads only
+      `extensions[id]`. It never reads, moves or deletes a `folder:` entry,
+      even one whose folder names its id: a folder key records where a pack
+      was served, not which pack wrote the entry, and another machine can
+      have an unrelated pack installed under the same folder name (#23786,
+      a saved `folder:Outline` entry was delivered to, and on the first save
+      moved under, a verified `outline` that happened to install there).
+      Nothing persisted names the owner of a folder entry, so the entry stays
+      in the workflow untouched, and the pack that wrote it, loaded
+      unverified again, reads it. A pack never reads or moves a key that is
+      neither its id nor, unverified, its own folder key, so the entry of a
+      pack that is not installed is kept too. Nothing had been released
+      under the earlier bare folder keys, so nothing migrates them.
     - A newer frontend on a backend without `/extension_packs` (opt-in setups
       such as `--front-end-version`, and Cloud until its ingest passes the
       route through) uses folder keys. Once a verifying backend has saved a
       workflow, such a frontend no longer sees the fields saved under the id,
       and what it saves goes under its folder key, which a verifying backend
-      does not read back while the entry under the id exists (and never,
-      for a pack whose folder does not name its id). Both are kept in the
-      workflow.
+      never reads. Both are kept in the workflow.
     - The `ServedPack` type in `shared/versionHost.ts` and the zod schema in
       `extensionPacks.ts` describe the same record; the dependency rules keep
       the host's parse apart from the API's type.
