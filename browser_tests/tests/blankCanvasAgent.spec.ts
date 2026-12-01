@@ -25,4 +25,25 @@ test.describe('Blank canvas prompt', { tag: '@ui' }, () => {
         .toBe(emptyBox?.y)
     }
   })
+
+  test('closes the results when the bar loses focus and reopens them on focus', async ({
+    comfyPage
+  }) => {
+    await comfyPage.nodeOps.clearGraph()
+    const input = comfyPage.page.getByTestId('blank-canvas-agent-input')
+    const results = comfyPage.page.getByTestId('blank-canvas-agent-results')
+
+    await input.fill('text to image')
+    await expect(results).toBeVisible()
+
+    await comfyPage.page
+      .getByTestId('blank-canvas-agent-header')
+      .getByRole('heading')
+      .click()
+    await expect(results).toBeHidden()
+    await expect(input).toHaveValue('text to image')
+
+    await input.focus()
+    await expect(results).toBeVisible()
+  })
 })

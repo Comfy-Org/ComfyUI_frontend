@@ -14,7 +14,12 @@
         {{ t('agent.greetingQuestion') }}
       </h1>
 
-      <div class="relative w-full max-w-xl">
+      <div
+        ref="searchRef"
+        class="relative w-full max-w-xl"
+        @focusin="isListOpen = true"
+        @focusout="onSearchFocusOut"
+      >
         <InputGroup class="h-12 rounded-full border border-border shadow-md">
           <InputGroupAddon>
             <i class="icon-[lucide--astroid]" aria-hidden="true" />
@@ -34,7 +39,7 @@
         </InputGroup>
 
         <BlankCanvasResults
-          v-if="hasQuery"
+          v-if="hasQuery && isListOpen"
           :query="trimmedQuery"
           :matches
           :list
@@ -42,6 +47,7 @@
           :is-opening-agent="isOpeningAgent"
           :active-target="enterTarget"
           :loading-template-id="loadingTemplateId"
+          @mousedown.prevent
           @ask="act({ kind: 'agent' })"
           @open="openTemplate"
           @browse-all="browseAllTemplates"
@@ -68,7 +74,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { onClickOutside } from '@vueuse/core'
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
@@ -104,6 +111,17 @@ const query = ref('')
 const trimmedQuery = computed(() => query.value.trim())
 const hasQuery = computed(() => trimmedQuery.value.length > 0)
 watch(activePath, () => (query.value = ''))
+
+const isListOpen = ref(false)
+const searchRef = useTemplateRef<HTMLElement>('searchRef')
+onClickOutside(searchRef, () => (isListOpen.value = false))
+watch(query, () => (isListOpen.value = true))
+
+function onSearchFocusOut(event: FocusEvent): void {
+  const next = event.relatedTarget
+  if (next instanceof Node && searchRef.value?.contains(next)) return
+  isListOpen.value = false
+}
 
 const { matches, list, isSearching, enterTarget, moveActive } =
   useBlankCanvasSearch(query, canAskAgent)
