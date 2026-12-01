@@ -36,7 +36,7 @@
         class="hover:bg-background/10"
         @click="emit('cancel')"
       >
-        <i class="icon-[lucide--trash-2]" />
+        <i class="icon-[lucide--x]" />
       </Button>
     </div>
   </div>
