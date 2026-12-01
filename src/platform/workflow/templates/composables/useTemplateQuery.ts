@@ -2,8 +2,6 @@ import { refDebounced } from '@vueuse/core'
 import { computed, onScopeDispose, readonly, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { isCloud } from '@/platform/distribution/types'
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import { fetchCatalogTemplatePage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type {
@@ -190,17 +188,7 @@ export function useTemplateQuery(
     state.value = nextTemplateQueryState(before, event)
     if (before.mode === 'server' && state.value.mode === 'browser') {
       controller?.abort()
-      source.fallBackToStatic()
-      if (isCloud) {
-        reportError(
-          new Error('Catalog templates fell back to the static list'),
-          {
-            errorType: 'catalog_templates_fallback',
-            surface: 'platform',
-            tags: { reason: state.value.reason }
-          }
-        )
-      }
+      source.fallBackToStatic(state.value.reason)
     }
   }
 

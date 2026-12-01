@@ -16,8 +16,7 @@ import type {
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
-  fallBackToStatic: vi.fn(),
-  reportError: vi.fn()
+  fallBackToStatic: vi.fn()
 }))
 
 vi.mock(
@@ -31,12 +30,6 @@ vi.mock(
     })
   })
 )
-
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
-}))
-
-vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 
 function item(name: string): CatalogTemplatesPage['items'][number] {
   return {
@@ -270,8 +263,7 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'http' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledOnce()
-    expect(mocks.reportError).toHaveBeenCalledOnce()
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http')
 
     vi.mocked(fetch).mockClear()
     filters.value = { ...filters.value, category: 'foundation-video' }
