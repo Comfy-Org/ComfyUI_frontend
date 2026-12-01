@@ -200,9 +200,6 @@ function emptyKeptDraft(): KeptDraft {
   }
 }
 
-// The entry point ask the store wrote after its chip. The draft counts as the
-// store's own (and is replaced by the next entry point) only while that chip
-// and that text are still exactly what it wrote.
 type PrefillState =
   | { status: 'none' }
   | { status: 'prefilled'; text: string; chipId: string }
@@ -229,8 +226,6 @@ function isBlankDraft(current: ComposerPrompt): boolean {
   )
 }
 
-// A new chip goes in front of the person's text; a chip already in the draft
-// is swapped in place so a repeat click doesn't move it.
 function placeErrorChip(
   current: ComposerPrompt,
   chip: Extract<ComposerReference, { kind: 'error' }>
