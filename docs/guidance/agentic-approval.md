@@ -46,10 +46,10 @@ The PR says what it does. The reviewer's job is to disbelieve that and look.
 A regression needs a test that would have caught it. The cheapest layer that can catch it is the
 right one:
 
-| Layer | Use it when |
-|---|---|
-| unit | logic, branching, pure functions, store reducers |
-| component | rendering, props, emitted events, slots |
+| Layer                      | Use it when                                       |
+| -------------------------- | ------------------------------------------------- |
+| unit                       | logic, branching, pure functions, store reducers  |
+| component                  | rendering, props, emitted events, slots           |
 | browser (`browser_tests/`) | only behaviour that cannot be asserted lower down |
 
 End-to-end coverage is the most expensive and the most fragile layer. Read
@@ -59,8 +59,8 @@ have had both, and the red `main` cost more.
 
 ### 4. Detectability: if this breaks later, would we find out?
 
-Ask it explicitly of every change: *if this code starts failing, is wrong in a case we did not
-think of, or is contradicted by a later change — how would we know?*
+Ask it explicitly of every change: _if this code starts failing, is wrong in a case we did not
+think of, or is contradicted by a later change — how would we know?_
 
 Acceptable answers are a failing test, an error report, a log line someone reads, a lint rule, a CI
 check, or a metric with an owner. "Someone would notice" and "the user would report it" are not
