@@ -6,8 +6,9 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { AssetKindKey } from './types'
 import type { FormDropdownItem } from './types'
 
-const { items } = defineProps<{
+const { items, max } = defineProps<{
   items: readonly FormDropdownItem[]
+  max: number
 }>()
 
 const emit = defineEmits<{
@@ -42,17 +43,23 @@ function dropOn(index: number) {
   if (draggedIndex.value !== undefined) moveTo(draggedIndex.value, index)
   draggedIndex.value = undefined
 }
+
+function dropAtEnd() {
+  dropOn(items.length - 1)
+}
 </script>
 
 <template>
   <div class="px-4 pt-2" data-testid="form-dropdown-selection-order">
-    <p class="mb-1 text-xs text-muted-foreground">
+    <p v-if="items.length > 1" class="mb-1 text-xs text-muted-foreground">
       {{ $t('widgets.uploadSelect.reorderHint') }}
     </p>
     <ol
       ref="listRef"
       class="flex gap-2 overflow-x-auto pb-1"
       :aria-label="$t('widgets.uploadSelect.selectionOrder')"
+      @dragover.prevent
+      @drop.prevent="dropAtEnd"
     >
       <li
         v-for="(item, index) in items"
@@ -70,8 +77,7 @@ function dropOn(index: number) {
         "
         @dragstart="draggedIndex = index"
         @dragend="draggedIndex = undefined"
-        @dragover.prevent
-        @drop.prevent="dropOn(index)"
+        @drop.prevent.stop="dropOn(index)"
         @keydown="moveWithKeyboard($event, index)"
       >
         <video
@@ -100,6 +106,17 @@ function dropOn(index: number) {
         >
           {{ index + 1 }}
         </span>
+      </li>
+      <li
+        v-if="items.length < max"
+        :aria-label="
+          $t('widgets.uploadSelect.nextSelectionSlot', {
+            index: items.length + 1
+          })
+        "
+        class="flex size-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-muted-foreground/50 text-xs text-muted-foreground"
+      >
+        {{ items.length + 1 }}
       </li>
     </ol>
   </div>

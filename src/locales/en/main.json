@@ -4639,6 +4639,7 @@
       "minSelectionReached": "Minimum selection limit reached",
       "selectionOrder": "Selection order",
       "reorderHint": "Drag or use the arrow keys to reorder",
+      "nextSelectionSlot": "{index}. Empty",
       "thumbnailSize": "Thumbnail size",
       "thumbnailSizes": {
         "compact": "Compact",

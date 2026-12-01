@@ -166,8 +166,9 @@ const onWheel = (event: WheelEvent) => {
       @search-enter="emit('search-enter')"
     />
     <FormDropdownSelectionOrder
-      v-if="maxSelectable > 1 && selectedItems.length > 1"
+      v-if="maxSelectable > 1"
       :items="selectedItems"
+      :max="maxSelectable"
       @reorder="emit('reorder', $event)"
     />
     <div
