@@ -37,10 +37,27 @@ export function checkpointWorkflowRecovery(): boolean {
   const tabState = useWorkflowTabState()
 
   try {
+    const rootGraph = useApp().rootGraphOrUndefined
+    const readsRootGraph =
+      !active.changeTracker.hasPreview &&
+      workflowStore.modifiedWorkflows.some(
+        (workflow) => workflow.path === active.path
+      )
+    if (readsRootGraph && !rootGraph) {
+      reportError(
+        new Error('No root graph to checkpoint the active workflow'),
+        {
+          surface: 'graph',
+          errorType: 'error_persisting_workflow_recovery'
+        }
+      )
+      return false
+    }
+
     const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
       const graph =
         workflow.path === active.path && !active.changeTracker.hasPreview
-          ? useApp().rootGraphOrUndefined?.serialize()
+          ? rootGraph?.serialize()
           : workflow.activeState
       return { workflow, data: graph ? JSON.stringify(graph) : null }
     })

@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +23,7 @@ import UnloadWindowConfirmDialog from './UnloadWindowConfirmDialog.vue'
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 const portrait = fromPartial<ComfyWorkflow>({
   path: 'portrait.json',
@@ -363,6 +365,27 @@ describe('UnloadWindowConfirmDialog', () => {
       render(UnloadWindowConfirmDialog)
 
       expect(leavePage().defaultPrevented).toBe(true)
+    })
+
+    it('reports a missing root graph without replacing the saved tabs', () => {
+      const lastOpenPathsKey = StorageKeys.lastOpenPaths('personal')
+      const previousTabs = JSON.stringify({
+        workspaceId: 'personal',
+        paths: ['workflows/previous.json'],
+        activeIndex: 0
+      })
+      localStorage.setItem(lastOpenPathsKey, previousTabs)
+      vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(
+        undefined
+      )
+      render(UnloadWindowConfirmDialog)
+
+      expect(leavePage().defaultPrevented).toBe(true)
+      expect(localStorage.getItem(lastOpenPathsKey)).toBe(previousTabs)
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'error_persisting_workflow_recovery'
+      })
     })
   })
 })
