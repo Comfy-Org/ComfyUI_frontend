@@ -167,6 +167,7 @@ export interface LegacyWorkspaceTokenRailDeps {
   clearSessionStorage: () => void
   surfacePermanentAuthError: (err: WorkspaceAuthError) => void
   reportTransientRecoveryFailure: (err: unknown) => void
+  reportPermanentAuthFailure: (err: unknown, stage: string) => void
 }
 
 export function createLegacyWorkspaceTokenRail({
@@ -183,7 +184,8 @@ export function createLegacyWorkspaceTokenRail({
   persistWorkspaceIdentity,
   clearSessionStorage,
   surfacePermanentAuthError,
-  reportTransientRecoveryFailure
+  reportTransientRecoveryFailure,
+  reportPermanentAuthFailure
 }: LegacyWorkspaceTokenRailDeps) {
   const workspaceToken = ref<string | null>(null)
   const workspaceTokenExpiresAt = ref<number | null>(null)
@@ -613,6 +615,7 @@ export function createLegacyWorkspaceTokenRail({
     capturedRequestId: number
   ): void {
     if (isStaleWorkspaceRequest(capturedRequestId)) return
+    reportPermanentAuthFailure(err, 'legacy_refresh_permanent')
     console.error('Workspace access revoked or auth invalid:', err)
     endWorkspaceSession(
       isWorkspaceSelectionInvalid(err) ? workspaceId : undefined,
@@ -654,6 +657,9 @@ export function createLegacyWorkspaceTokenRail({
       preserveTokenAfterExhaustedRefresh(err)
       return
     }
+    // Only the fall-through: the transient branch above kept a usable token and
+    // is already reported by the transient path.
+    reportPermanentAuthFailure(err, 'legacy_refresh_exhausted')
     console.error('Failed to refresh workspace token after retries:', err)
     endWorkspaceSession()
   }

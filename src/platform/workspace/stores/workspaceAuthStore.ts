@@ -121,6 +121,11 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
   ) {
     return
   }
+  // Below the early return on purpose: an SSO_REQUIRED that `presentSsoRequired`
+  // handled is a normal sign-in prompt the user can complete, not a lost
+  // session, so it is not reported. One that nothing handled falls through to
+  // here and is, because then nothing surfaced it either.
+  reportPermanentAuthFailure(err, 'unified_session_refused')
   console.error('Unified workspace auth revoked or invalid:', err)
   useToast().error(t('g.error'), {
     description: t(
@@ -128,6 +133,36 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
         isSessionErrorCode(err.code) ? err.code : 'TOKEN_EXCHANGE_FAILED'
       )
     )
+  })
+}
+
+/**
+ * Reports a PERMANENT workspace auth failure: a revoked or invalid session, a
+ * refresh that failed for a reason retrying cannot fix, and a refresh that
+ * exhausted its retries without a token left to keep.
+ *
+ * These were the one class of auth failure with no telemetry. The unified rail
+ * already reports refresh-exhausted, refresh-permanent and transient login
+ * mints, and #22546 added transient legacy recovery, which left the most
+ * actionable failure of all -- the one the user is shown a toast for -- visible
+ * only in a console the user's browser never sends anywhere.
+ *
+ * `level` is `error`, not the transient path's `warning`: retrying does not
+ * clear these, so each one is a session a person actually lost. One report per
+ * event is enough; every call site is already guarded against firing twice for
+ * the same request, so this needs no once-per-streak bounding.
+ */
+function reportPermanentAuthFailure(err: unknown, stage: string): void {
+  reportError(err, {
+    surface: 'auth',
+    errorType: 'workspace_auth_permanent_failure',
+    level: 'error',
+    tags: {
+      failure_stage: stage,
+      failure_code:
+        (err instanceof WorkspaceAuthError && err.code) || 'unclassified'
+    },
+    logToConsole: false
   })
 }
 
@@ -192,7 +227,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     persistWorkspaceIdentity,
     clearSessionStorage,
     surfacePermanentAuthError,
-    reportTransientRecoveryFailure
+    reportTransientRecoveryFailure,
+    reportPermanentAuthFailure
   })
 
   // Getters
