@@ -115,12 +115,20 @@ nodes2-acceptance-report/
   index.html
   2026-11-23_132840/
     about.txt      optional description shown in the index
+    verdict.html   PASS or FAIL for Nodes 2.0, with everything that blocks it
     report.html    one row per requirement in the criteria document
     layout.html    the layout survey's flagged nodes, with Litegraph and Nodes 2.0 screenshots
     data/          results per project, as JSON; the report is rebuilt from these
     layout/        survey data and screenshots
     logs/          build and Playwright output
 ```
+
+`verdict.html` says **PASS** only when every MUST and SHOULD criterion for node inputs and performance passes and every confirmed bug in a popular custom node pack is fixed. Each criterion's priority and ticket come from the acceptance criteria page and live on its entry in `requirements.ts`. Anything without a valid result counts as unverified, which also stops a pass. To punt something:
+
+- A criterion: add `punted: '<who decided, and why>'` to its entry in `requirements.ts`.
+- A custom node breakage from the layout survey: add `"punted": "<who decided, and why>"` to its entry in `nodes2LayoutBaseline.json`.
+
+Punted items and items the GTM gate exempts (`notGating`) are listed on the page but don't stop a pass.
 
 In `report.html`:
 
