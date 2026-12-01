@@ -17,6 +17,7 @@ import {
   reportRemoteDynamicGroupRowMismatch
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
@@ -873,6 +874,19 @@ function selectionDependentAbsence(node: LGraphNode, name: string): boolean {
   return index === null
     ? optionOwnership(node, name) === 'unselectedOption'
     : index < widestSelectionWidgetCount(node)
+}
+
+/**
+ * A pack (rgthree Seed, efficiency KSamplers) spliced out the value control the
+ * widget factory built. The seed widget still links it, so a write to it
+ * addresses a control removed on purpose, not catalog drift.
+ */
+function removedValueControl(node: LGraphNode, name: string): boolean {
+  return (node.widgets ?? []).some((widget) =>
+    widget.linkedWidgets?.some(
+      (linked) => linked.name === name && isValueControlWidget(linked)
+    )
+  )
 }
 
 function documentWidget(
@@ -1777,6 +1791,7 @@ export class LiveGraphApplier {
     for (const [name] of unresolved) {
       if (hiddenRowController(node, name)) continue
       if (selectionDependentAbsence(node, name)) continue
+      if (removedValueControl(node, name)) continue
       if (reportMissing || overflowWidgetIndex(name) !== null)
         this.reportMissingWidget(node, name)
     }
