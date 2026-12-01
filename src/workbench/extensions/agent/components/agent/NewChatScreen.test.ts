@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
+import { fromPartial } from '@total-typescript/shoehorn'
+
 import { i18n } from '@/i18n'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
@@ -23,6 +27,8 @@ vi.mock(
       }) as never
   })
 )
+
+vi.mock(import('@comfyorg/telemetry'))
 
 const askAgentPort = {
   canAskAgent: ref(true),
@@ -85,6 +91,29 @@ describe('NewChatScreen', () => {
       )
 
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(allIssues)
+    })
+
+    it('counts the fix-issues click as a starter prompt click', async () => {
+      const trackAgentStarterPromptClicked = vi.fn()
+      vi.mocked(useTelemetry).mockReturnValue(
+        fromPartial<TelemetryDispatcher>({ trackAgentStarterPromptClicked })
+      )
+      const user = userEvent.setup()
+      mount()
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Fix the 2 issues in this workflow'
+        })
+      )
+
+      expect(trackAgentStarterPromptClicked).toHaveBeenCalledWith(
+        expect.objectContaining({
+          prompt_id: 'fix_issues',
+          prompt_index: 0,
+          draft_was_empty: true
+        })
+      )
     })
 
     it('keeps the usual prompts when the agent cannot be asked', () => {

@@ -27,7 +27,7 @@ const {
 const emit = defineEmits<{
   insert: [text: string, prompt: AgentStarterPromptAttribution]
   prefilled: [delayMs: number]
-  fixIssues: []
+  fixIssues: [prompt: AgentStarterPromptAttribution]
 }>()
 
 const { t, te, tm, locale } = useI18n()
@@ -63,7 +63,6 @@ type Suggestion =
       icon: string
     }
 
-// The proactive-greeting control set (variant A) keeps its own prompts.
 const showsFixIssues = computed(
   () => issueCount > 0 && greeting?.variant !== 'A'
 )
@@ -133,26 +132,26 @@ function visiblePromptCount(): number {
   ).length
 }
 
-function onSuggestionClick(suggestion: Suggestion): void {
-  if (suggestion.kind === 'fixIssues') {
-    emit('fixIssues')
-    return
-  }
-  onPromptClick(suggestion.prompt, suggestion.text, suggestion.index)
+function attributionFor(
+  suggestion: Suggestion,
+  displayIndex: number
+): AgentStarterPromptAttribution {
+  const attribution = starterPromptAttribution(
+    suggestion.text,
+    suggestion.kind === 'starter' ? suggestion.index : displayIndex,
+    suggestions.value.length,
+    promptLocale.value,
+    visiblePromptCount()
+  )
+  return suggestion.kind === 'starter'
+    ? attribution
+    : { ...attribution, promptId: 'fix_issues' }
 }
 
-function onPromptClick(prompt: string, label: string, index: number): void {
-  emit(
-    'insert',
-    prompt,
-    starterPromptAttribution(
-      label,
-      index,
-      starterSuggestions.value.length,
-      promptLocale.value,
-      visiblePromptCount()
-    )
-  )
+function onSuggestionClick(suggestion: Suggestion, displayIndex: number): void {
+  const attribution = attributionFor(suggestion, displayIndex)
+  if (suggestion.kind === 'fixIssues') emit('fixIssues', attribution)
+  else emit('insert', suggestion.prompt, attribution)
 }
 </script>
 
@@ -190,7 +189,7 @@ function onPromptClick(prompt: string, label: string, index: number): void {
               displayIndex >= COMPACT_PROMPT_COUNT && '@max-[460px]:hidden'
             )
           "
-          @click="onSuggestionClick(suggestion)"
+          @click="onSuggestionClick(suggestion, displayIndex)"
         >
           <i
             :class="cn('size-3 text-muted-foreground', suggestion.icon)"

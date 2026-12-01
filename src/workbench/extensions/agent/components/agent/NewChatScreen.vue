@@ -5,6 +5,9 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { v4 as uuidv4 } from 'uuid'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 
@@ -37,15 +40,26 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// With issues in the open workflow, slot 1 asks the agent about all of them.
 const askAgentPort = useAskAgentPort()
 const { totalErrorCount, askAgentContext } = useErrorOverlayState()
 const fixableIssueCount = computed(() =>
   askAgentPort.canAskAgent.value ? totalErrorCount.value : 0
 )
-function askAgentAboutIssues(): void {
+const composerStore = useAgentComposerStore()
+function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
   const context = askAgentContext.value
-  if (context) void askAgentPort.askAgentAboutIssues(context)
+  if (!context) return
+  useTelemetry()?.trackAgentStarterPromptClicked({
+    prompt_id: prompt.promptId,
+    prompt_index: prompt.promptIndex,
+    prompt_count: prompt.promptCount,
+    visible_prompt_count: prompt.visiblePromptCount,
+    prompt_text_hash: prompt.promptTextHash,
+    locale: prompt.locale,
+    click_id: uuidv4(),
+    draft_was_empty: !composerStore.hasDraft
+  })
+  void askAgentPort.askAgentAboutIssues(context)
 }
 
 const openingTabChat = computed(() => openingWorkflowName !== undefined)

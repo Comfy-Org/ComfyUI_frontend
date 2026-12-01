@@ -125,7 +125,16 @@ describe('EmptyState', () => {
 
       await user.click(buttons[0])
 
-      expect(emitted().fixIssues).toHaveLength(1)
+      expect(emitted().fixIssues).toEqual([
+        [
+          expect.objectContaining({
+            promptId: 'fix_issues',
+            promptIndex: 0,
+            promptCount: 5,
+            locale: 'en'
+          })
+        ]
+      ])
       expect(emitted().insert).toBeUndefined()
     })
 
@@ -146,7 +155,11 @@ describe('EmptyState', () => {
       expect(emitted().insert).toEqual([
         [
           LOCAL_PROMPTS[0].text,
-          expect.objectContaining({ promptId: 'slot_1', promptIndex: 0 })
+          expect.objectContaining({
+            promptId: 'slot_1',
+            promptIndex: 0,
+            promptCount: 5
+          })
         ]
       ])
     })
