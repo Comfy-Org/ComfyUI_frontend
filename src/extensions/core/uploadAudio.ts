@@ -266,18 +266,18 @@ export const uploadAudioExtension: ComfyExtension = {
 
           node.isUploading = true
           const previousValue = audioWidget.value
-          if (!getWidgetSelectionLimits(node, audioWidget))
-            audioWidget.value = files[0].name
+          const limits = getWidgetSelectionLimits(node, audioWidget)
+          if (!limits) audioWidget.value = files[0].name
           try {
-            const success = await uploadFile(
-              node,
-              audioWidget,
-              audioUIWidget,
-              files[0],
-              true
-            )
-            if (!success) {
-              audioWidget.value = previousValue
+            for (const file of limits ? files : files.slice(0, 1)) {
+              const success = await uploadFile(
+                node,
+                audioWidget,
+                audioUIWidget,
+                file,
+                true
+              )
+              if (!success && !limits) audioWidget.value = previousValue
             }
           } finally {
             node.isUploading = false

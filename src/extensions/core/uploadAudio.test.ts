@@ -239,6 +239,25 @@ describe('Comfy.UploadAudio AUDIOUPLOAD widget', () => {
     )
   })
 
+  it('uploads every dropped clip into a list-valued audio picker and skips a failed one', async () => {
+    const AUDIOUPLOAD = await loadAudioUploadWidget()
+    const { audioWidget, node } = createAudioListNode()
+    AUDIOUPLOAD(node, 'upload')
+    vi.mocked(api.fetchApi)
+      .mockResolvedValueOnce(successResponse('c.mp3'))
+      .mockResolvedValueOnce(failResponse())
+      .mockResolvedValueOnce(successResponse('e.mp3'))
+
+    await capturedDragDrop!([
+      createFile('c.mp3'),
+      createFile('d.mp3'),
+      createFile('e.mp3')
+    ])
+
+    expect(audioWidget.value).toEqual(['c.mp3', 'e.mp3'])
+    expect(node.isUploading).toBe(false)
+  })
+
   it('sets isUploading while upload is in progress and clears it after success', async () => {
     const AUDIOUPLOAD = await loadAudioUploadWidget()
     const { audioWidget, node } = createAudioNode()
