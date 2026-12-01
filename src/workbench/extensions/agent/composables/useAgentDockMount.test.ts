@@ -792,6 +792,13 @@ describe('useAgentDockMount', () => {
         const { consent, store, fetchStatus, fetchStatusFresh } =
           mountWithFreshBilling()
         fetchStatusFresh.mockResolvedValueOnce(false)
+        let finishRetry = (_adopted: boolean): void => {}
+        fetchStatusFresh.mockImplementationOnce(
+          () =>
+            new Promise<boolean>((resolve) => {
+              finishRetry = resolve
+            })
+        )
 
         consent.confirmedAcceptances += 1
         await nextTick()
@@ -802,6 +809,12 @@ describe('useAgentDockMount', () => {
         )
         expect(fetchStatusFresh).toHaveBeenNthCalledWith(1, { fresh: true })
         expect(fetchStatus).not.toHaveBeenCalled()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        finishRetry(true)
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
       })
 
       it('starts the open read when the acceptance read times out', async () => {
@@ -809,15 +822,29 @@ describe('useAgentDockMount', () => {
         try {
           const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
           fetchStatusFresh.mockImplementationOnce(() => new Promise(() => {}))
+          let finishRetry = (_adopted: boolean): void => {}
+          fetchStatusFresh.mockImplementationOnce(
+            () =>
+              new Promise<boolean>((resolve) => {
+                finishRetry = resolve
+              })
+          )
 
           consent.confirmedAcceptances += 1
           await nextTick()
           store.isOpen = true
           await nextTick()
-          await vi.advanceTimersByTimeAsync(15_000)
+          await vi.advanceTimersByTimeAsync(10_000)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+          await vi.advanceTimersByTimeAsync(5_000)
 
           expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
           expect(fetchStatusFresh).toHaveBeenNthCalledWith(2, { fresh: true })
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          finishRetry(true)
+          await vi.advanceTimersByTimeAsync(0)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
         } finally {
           vi.useRealTimers()
         }
@@ -884,11 +911,13 @@ describe('useAgentDockMount', () => {
         })
         useAgentDockMount()
 
+        const store = useAgentPanelStore()
         useAgentConsentStore().confirmedAcceptances += 1
         await nextTick()
 
         expect(fetchStatus).toHaveBeenCalledWith({ fresh: true })
         expect(fetchStatusFresh).not.toHaveBeenCalled()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
       })
     })
 
