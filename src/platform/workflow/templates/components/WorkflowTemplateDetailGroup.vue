@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 
+import { computed } from 'vue'
+
+import WorkflowTemplateFailedDownloadsMenu from '@/platform/workflow/templates/components/WorkflowTemplateFailedDownloadsMenu.vue'
 import WorkflowTemplateModelStatus from '@/platform/workflow/templates/components/WorkflowTemplateModelStatus.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import type { TemplateDetailGroup } from '@/platform/workflow/templates/types/templateDetail'
@@ -10,6 +13,31 @@ const { group, titleId } = defineProps<{
   titleId: string
 }>()
 const emit = defineEmits<{ 'download-model': [rowId: string] }>()
+
+const failedRows = computed(() =>
+  group.rows.flatMap((row) =>
+    row.status?.kind === 'downloadable' &&
+    row.status.downloadState?.status === 'failed'
+      ? [
+          {
+            id: row.id,
+            name: row.name,
+            reason: row.status.downloadState.reason
+          }
+        ]
+      : []
+  )
+)
+// One failure is handled on its row; two or more also get a header summary.
+const failures = computed(() =>
+  failedRows.value.length > 1
+    ? failedRows.value.map(({ name, reason }) => ({ name, reason }))
+    : []
+)
+
+function retryAll() {
+  for (const { id } of failedRows.value) emit('download-model', id)
+}
 </script>
 
 <template>
@@ -17,12 +45,22 @@ const emit = defineEmits<{ 'download-model': [rowId: string] }>()
     :aria-labelledby="titleId"
     class="border-t border-border/30 pb-2 first:border-t-0"
   >
-    <div class="flex h-10 items-center gap-2 px-2">
+    <div
+      class="sticky top-0 z-10 flex h-10 items-center gap-2 bg-background px-2"
+    >
       <h3 :id="titleId" class="m-0 text-sm font-medium">{{ group.label }}</h3>
       <Badge severity="secondary" variant="badge">
         {{ group.rows.length }}
       </Badge>
-      <span v-if="group.total" class="ml-auto text-sm text-muted-foreground">
+      <WorkflowTemplateFailedDownloadsMenu
+        v-if="failures.length"
+        :failures
+        @retry-all="retryAll"
+      />
+      <span
+        v-else-if="group.total"
+        class="ml-auto text-sm text-muted-foreground"
+      >
         {{ group.total }}
       </span>
     </div>

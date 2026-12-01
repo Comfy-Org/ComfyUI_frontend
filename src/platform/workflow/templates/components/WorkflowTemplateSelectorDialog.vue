@@ -444,6 +444,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch
 } from 'vue'
@@ -479,6 +480,12 @@ import { isCloud } from '@/platform/distribution/types'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import {
+  TemplateDownloadAgentKey,
+  templateDownloadAgentContext
+} from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import {
   downloadModel,
   isModelDownloadable,
@@ -793,6 +800,22 @@ type ActiveTemplateModelSetup = {
 
 const modalLayout = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 const detailView = ref<InstanceType<typeof WorkflowTemplateDetail> | null>(null)
+
+// Failed model downloads on the detail page can ask the agent; asking closes
+// the picker so the agent panel is in view.
+const askAgentPort = useAskAgentPort()
+provide(TemplateDownloadAgentKey, {
+  canAsk: askAgentPort.canAskAgent,
+  ask(failures: readonly FailedTemplateDownload[]) {
+    const context = templateDownloadAgentContext(
+      activeDetailTitle.value,
+      t('templateWorkflows.detail.modelDownloads'),
+      failures
+    )
+    handleClose()
+    void askAgentPort.askAgentAboutIssues(context)
+  }
+})
 const activeDetail = ref<{
   template: TemplateInfo
   prepared: PreparedWorkflowTemplate

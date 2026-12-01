@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { TemplateDownloadAgentKey } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { TemplateModelDownloadState } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 
 const { state, rowName } = defineProps<{
@@ -15,52 +14,53 @@ const { state, rowName } = defineProps<{
 }>()
 const emit = defineEmits<{ retry: [] }>()
 const { t } = useI18n()
-const hintId = useId()
+const agent = inject(TemplateDownloadAgentKey, null)
 
-function failureLabel(): string {
-  return t(
-    state.reason === 'cancelled'
-      ? 'templateWorkflows.detail.downloadCancelled'
-      : 'templateWorkflows.detail.downloadFailed'
-  )
-}
+const cancelled = computed(() => state.reason === 'cancelled')
+
+const menuItems = computed<MenuItem[]>(() => [
+  {
+    key: 'retry',
+    label: t('templateWorkflows.detail.retryDownload'),
+    icon: 'icon-[lucide--rotate-ccw]',
+    command: () => emit('retry')
+  },
+  {
+    key: 'ask-agent',
+    label: t('templateWorkflows.detail.askAgentAboutFailure'),
+    icon: 'icon-[lucide--astroid]',
+    visible: () => agent?.canAsk.value ?? false,
+    command: () => agent?.ask([{ name: rowName, reason: state.reason }])
+  }
+])
 </script>
 
 <template>
-  <span class="col-start-3 row-start-1 flex shrink-0 items-center gap-2">
-    <Tooltip :disabled="state.reason !== 'error'">
-      <TooltipTrigger as-child>
-        <Badge
-          role="status"
-          :aria-label="failureLabel()"
-          severity="danger"
-          variant="compact"
-        >
-          {{ failureLabel() }}
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>
-        {{ t('templateWorkflows.detail.downloadFailedHint') }}
-      </TooltipContent>
-    </Tooltip>
-    <span v-if="state.reason === 'error'" :id="hintId" class="sr-only">
-      {{ t('templateWorkflows.detail.downloadFailedHint') }}
-    </span>
-    <Button
-      :aria-label="
-        t(
-          'templateWorkflows.detail.retryDownloadNamed',
-          { model: rowName },
-          { escapeParameter: false }
-        )
-      "
-      :aria-describedby="state.reason === 'error' ? hintId : undefined"
-      variant="outline"
-      size="unset"
-      class="h-6 bg-secondary px-2 text-xs"
-      @click="emit('retry')"
-    >
-      {{ t('templateWorkflows.detail.retryDownload') }}
-    </Button>
-  </span>
+  <Menu :items="menuItems" align="end">
+    <template #trigger>
+      <Button
+        :aria-label="
+          t(
+            cancelled
+              ? 'templateWorkflows.detail.downloadCancelledNamed'
+              : 'templateWorkflows.detail.downloadFailedNamed',
+            { model: rowName },
+            { escapeParameter: false }
+          )
+        "
+        :tooltip="
+          t(
+            cancelled
+              ? 'templateWorkflows.detail.downloadCancelledOptions'
+              : 'templateWorkflows.detail.downloadFailedOptions'
+          )
+        "
+        variant="textonly"
+        size="unset"
+        class="col-start-3 row-start-1 size-8 shrink-0 p-1.5 text-destructive"
+      >
+        <i aria-hidden="true" class="icon-[lucide--circle-alert]" />
+      </Button>
+    </template>
+  </Menu>
 </template>
