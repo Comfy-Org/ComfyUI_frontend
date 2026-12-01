@@ -2,6 +2,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import type { WatchStopHandle } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type { UploadModelSuccess } from '@/platform/assets/types/modelImport'
@@ -84,6 +85,13 @@ export type BuildModelAdd =
   | { status: 'added' }
   | { status: 'failed'; error: string }
 
+type BuildModelOutcome = Exclude<BuildModelAdd, { status: 'adding' }>
+
+interface BuildSave {
+  target: DeploymentModelTarget
+  model: AddDeploymentBuildModelRequest
+}
+
 type ReadyToSend = Extract<ModelFileUpload, { status: 'chosen' | 'failed' }>
 
 type FailedUpload = Extract<ModelFileUpload, { status: 'failed' }>
@@ -113,6 +121,7 @@ export function useUploadModelFile(
   const downloads = useAssetDownloadStore()
   const deploymentPick = useDeploymentPickStore()
   const workspaceStore = useTeamWorkspaceStore()
+  const toast = useToast()
   const { modelTypes, fetchModelTypes } = useModelTypes()
   const uploadFolders = computed(() => flags.modelUploadFolders)
   const deploymentFolders = computed(() =>
@@ -160,6 +169,7 @@ export function useUploadModelFile(
   let task: FollowedTask | undefined
   let stopTaskWatch: WatchStopHandle | undefined
   let generation = 0
+  let buildSave: BuildSave | undefined
 
   function stopFollowing() {
     stopTaskWatch?.()
@@ -171,6 +181,7 @@ export function useUploadModelFile(
     generation++
     controller?.abort()
     stopFollowing()
+    dropBuildSave()
     buildAdd.value = undefined
   }
 
@@ -461,6 +472,7 @@ export function useUploadModelFile(
     }
     if (run !== generation || state.value.status !== 'adding') return
     state.value = outcomeOnDeployment(outcome, file, type, modelId)
+    if (outcome === 'ready') startBuildSave(run)
   }
 
   function checkAgain() {
@@ -491,26 +503,51 @@ export function useUploadModelFile(
     return t('assetBrowser.fileUpload.notAddedToBuild')
   }
 
-  async function addToBuild(
-    asked: boolean,
-    target: DeploymentModelTarget,
-    model: AddDeploymentBuildModelRequest,
-    run: number
-  ) {
-    if (!asked) return
-    buildAdd.value = { status: 'adding' }
-    try {
-      await workspaceApi.addDeploymentBuildModel(
-        target.workspaceId,
-        target.deploymentId,
-        model
-      )
-      if (run === generation) buildAdd.value = { status: 'added' }
-    } catch (error) {
-      if (run === generation) {
-        buildAdd.value = { status: 'failed', error: buildFailure(error) }
-      }
+  function tellBuildOutcome(outcome: BuildModelOutcome, filename: string) {
+    if (outcome.status === 'added') {
+      toast.success(t('assetBrowser.fileUpload.addedToBuild'), {
+        description: filename
+      })
+      return
     }
+    toast.error(outcome.error, { description: filename })
+  }
+
+  function dropBuildSave() {
+    if (buildSave) {
+      toast.warning(t('assetBrowser.fileUpload.notAddedToBuildNotReady'), {
+        description: buildSave.model.filename
+      })
+    }
+    buildSave = undefined
+  }
+
+  async function addToBuild({ target, model }: BuildSave, run: number) {
+    buildAdd.value = { status: 'adding' }
+    const outcome = await workspaceApi
+      .addDeploymentBuildModel(target.workspaceId, target.deploymentId, model)
+      .then(
+        (): BuildModelOutcome => ({ status: 'added' }),
+        (error: unknown): BuildModelOutcome => ({
+          status: 'failed',
+          error: buildFailure(error)
+        })
+      )
+    if (run === generation) {
+      buildAdd.value = outcome
+      return
+    }
+    tellBuildOutcome(outcome, model.filename)
+  }
+
+  function keepBuildSave(asked: boolean, save: BuildSave) {
+    if (asked) buildSave = save
+  }
+
+  function startBuildSave(run: number) {
+    const save = buildSave
+    buildSave = undefined
+    if (save) void addToBuild(save, run)
   }
 
   async function clearListedModel(
@@ -581,13 +618,11 @@ export function useUploadModelFile(
       return null
     }
     state.value = { status: 'adding', file }
-    void followDeploymentModel(target, result.modelId, file, type, run)
-    void addToBuild(
-      toBuild,
+    keepBuildSave(toBuild, {
       target,
-      { blobId: result.blobId, type, filename: file.name },
-      run
-    )
+      model: { blobId: result.blobId, type, filename: file.name }
+    })
+    void followDeploymentModel(target, result.modelId, file, type, run)
     return { filename: file.name, modelType: type, status: 'processing' }
   }
 
@@ -632,6 +667,7 @@ export function useUploadModelFile(
     const target = goesToDeployment.value ? deploymentTarget.value : undefined
     const toBuild = canAddToBuild.value && alsoToBuild.value
     buildAdd.value = undefined
+    buildSave = undefined
     const followed = followedTaskOf(current)
     if (followed && !(await settleFollowedTask(followed, run, signal))) {
       return null
