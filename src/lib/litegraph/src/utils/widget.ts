@@ -105,7 +105,7 @@ function toAsciiNumber(input: string, locales: readonly string[]) {
  * Parses a typed number or arithmetic expression, also accepting the digits,
  * decimal and group separators, and minus sign of each of `locales`. In each
  * number, the last decimal separator that appears only once is the decimal
- * point; the other separators are grouping.
+ * point and group separators are removed; any other separator is invalid.
  */
 export function evaluateInput(
   rawInput: string,

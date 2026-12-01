@@ -120,6 +120,17 @@ describe('evaluateInput', () => {
     expect(evaluateInput(input, locales)).toBe(expected)
   })
 
+  test.for<[string, string[]]>([
+    ['1,000,000', ['fr-FR']],
+    ['1.000,5', ['fr-FR']],
+    ['1.2.3', ['en-US']]
+  ])(
+    'rejects "%s" in %j, which is not grouped for those locales',
+    ([input, locales]) => {
+      expect(evaluateInput(input, locales)).toBeUndefined()
+    }
+  )
+
   test('empty string returns 0 (Number("") === 0)', () => {
     expect(evaluateInput('')).toBe(0)
   })
