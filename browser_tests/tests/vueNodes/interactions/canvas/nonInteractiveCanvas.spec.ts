@@ -27,6 +27,7 @@ async function drag(
   await mouse.down()
   await mouse.move(to.x, to.y, { steps: 5 })
   await mouse.up()
+  await comfyPage.nextFrame()
 }
 
 async function dragBy(comfyPage: ComfyPage, handle: Locator) {
