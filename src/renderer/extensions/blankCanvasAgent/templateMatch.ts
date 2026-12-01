@@ -12,7 +12,7 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
  */
 
 /** A best match at or above this coverage is "strong": Enter opens it. */
-export const STRONG_MATCH = 0.85
+const STRONG_MATCH = 0.85
 /** Hits below this coverage are not shown at all. */
 const MIN_MATCH = 0.34
 const MAX_RESULTS = 5
@@ -84,7 +84,7 @@ export function matchCoverage(template: TemplateInfo, terms: string[]): number {
   return hits.length / terms.length
 }
 
-export interface TemplateMatch<T extends TemplateInfo = TemplateInfo> {
+interface TemplateMatch<T extends TemplateInfo = TemplateInfo> {
   template: T
   /** 0 to 1. */
   coverage: number
