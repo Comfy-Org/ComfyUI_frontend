@@ -1,0 +1,46 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { isCloud } from '@/platform/distribution/types'
+import { api } from '@/scripts/api'
+
+const CATALOG_TEMPLATES_FLAG = 'catalog_templates_enabled'
+
+type TemplateSource = 'catalog' | 'static'
+
+let flagEnabled = false
+let sessionSource: TemplateSource | undefined
+
+/** Follows the PostHog flag on Cloud. Start it before PostHog's first flag delivery. */
+export async function watchCatalogTemplatesFlag(): Promise<void> {
+  if (!isCloud) return
+  try {
+    const { default: posthog } = await import('posthog-js')
+    posthog.onFeatureFlags((_flags, _variants, context) => {
+      if (context?.errorsLoading) return
+      flagEnabled = posthog.isFeatureEnabled(CATALOG_TEMPLATES_FLAG) === true
+    })
+  } catch (error) {
+    reportError(error, {
+      errorType: 'catalog_templates_flag_watch_failure',
+      surface: 'platform'
+    })
+  }
+}
+
+/** The template source for this page session: the first read fixes it, and an unknown flag means static. */
+export function useCatalogTemplateSource() {
+  function source(): TemplateSource {
+    sessionSource ??= isCloud && flagEnabled ? 'catalog' : 'static'
+    return sessionSource
+  }
+
+  function fallBackToStatic(): void {
+    sessionSource = 'static'
+  }
+
+  return {
+    source,
+    fallBackToStatic,
+    endpointUrl: api.fileURL('/api/v1/catalog/templates'),
+    usageSource: 'comfy-cloud'
+  }
+}
