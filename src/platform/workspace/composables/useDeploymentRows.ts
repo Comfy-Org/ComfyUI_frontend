@@ -274,16 +274,16 @@ export function useDeploymentRows() {
       startOffered: flags.deploymentStartEnabled
     })
     const isStarting = start?.phase === 'requested'
-    const buildDetail = followedBuildDetail(deployment)
+    const followedBuild = followedBuildOf(deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
-        : buildDetail
+        : followedBuild
           ? 'notReady'
           : deploymentRowReason(deployment, action, start)
     return {
       ...labels,
-      ...(buildDetail ? buildDetailLabels(label, buildDetail) : {}),
+      ...(followedBuild ? buildLabels(label, followedBuild) : {}),
       ...(isStarting
         ? {
             detail: t('deploymentSwitcher.status.starting'),
@@ -303,32 +303,29 @@ export function useDeploymentRows() {
     }
   }
 
-  function buildDetail(build: FollowedBuild): string {
-    if (build.stage !== 'building') {
-      return t('deploymentSwitcher.status.deploying')
-    }
-    const stage = t('deploymentSwitcher.status.building')
-    if (!build.progress) return stage
+  function buildStage(build: FollowedBuild): string {
     return t(
-      'deploymentSwitcher.labelWithDetail',
-      { label: stage, detail: t('platformFrame.buildStep', build.progress) },
-      { escapeParameter: false }
+      build.stage === 'building'
+        ? 'deploymentSwitcher.status.building'
+        : 'deploymentSwitcher.status.deploying'
     )
   }
 
-  function followedBuildDetail(deployment: WorkspaceDeployment): string | null {
+  function followedBuildOf(
+    deployment: WorkspaceDeployment
+  ): FollowedBuild | null {
     const build = frames.build
     if (!build || !isInFlight(build) || deployment.status === 'ready') {
       return null
     }
-    if (deployment.deployment_id !== buildingValue.value) return null
-    return buildDetail(build)
+    return deployment.deployment_id === buildingValue.value ? build : null
   }
 
-  function buildDetailLabels(
+  function buildLabels(
     label: string,
-    detail: string
+    build: FollowedBuild
   ): Pick<DeploymentRow, 'detail' | 'tooltip' | 'tone'> {
+    const detail = buildStage(build)
     return {
       detail,
       tooltip: t(
@@ -366,7 +363,7 @@ export function useDeploymentRows() {
       deploymentId: value,
       title: label,
       name: null,
-      detail: buildDetail(build),
+      detail: buildStage(build),
       tooltip: text(
         build.stage === 'building'
           ? 'platformFrame.building'

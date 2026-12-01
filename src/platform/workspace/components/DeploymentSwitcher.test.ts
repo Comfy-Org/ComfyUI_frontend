@@ -2839,12 +2839,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   })
 
   it.for([
-    {
-      stage: 'building',
-      progress: { step: 3, of: 7 },
-      detail: 'Building · Step 3 of 7'
-    },
-    { stage: 'building', progress: null, detail: 'Building' },
+    { stage: 'building', progress: { step: 3, of: 7 }, detail: 'Building' },
     { stage: 'deploying', progress: null, detail: 'Deploying' }
   ] as const)(
     'says $detail, not Starting, on the listed row of the deployment being built',
