@@ -88,6 +88,36 @@ describe('WidgetInputNumberInput Value Binding', () => {
   })
 
   it.for([
+    { typed: '1.000', expected: 1000 },
+    { typed: '1.000.000', expected: 1000000 }
+  ])(
+    'reads grouped "$typed" in a German UI as $expected',
+    async ({ typed, expected }) => {
+      const user = userEvent.setup()
+      const { emitted } = render(WidgetInputNumberInput, {
+        global: {
+          plugins: [
+            createI18n({ legacy: false, locale: 'de', messages: { de: en } })
+          ]
+        },
+        props: {
+          widgetId: createNumberInputWidget(0, 'int', {
+            useGrouping: true,
+            max: 10_000_000
+          }),
+          modelValue: 0
+        }
+      })
+      const input = screen.getByRole('spinbutton')
+
+      await user.clear(input)
+      await user.type(input, `${typed}{Enter}`)
+
+      expect(emitted()['update:modelValue']).toEqual([[expected]])
+    }
+  )
+
+  it.for([
     {
       pointer: 'MouseLeft',
       pointerName: 'mouse',

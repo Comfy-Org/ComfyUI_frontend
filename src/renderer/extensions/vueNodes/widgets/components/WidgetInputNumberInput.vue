@@ -52,8 +52,18 @@ const displayValue = computed(() => {
   return formatNumber(value, options)
 })
 
+const displayGroupSeparator = computed(
+  () =>
+    new Intl.NumberFormat(locale.value)
+      .formatToParts(1111111)
+      .find(({ type }) => type === 'group')?.value
+)
+
 function parseValue(raw: string): number | undefined {
-  return evaluateInput(raw, [locale.value, ...navigator.languages])
+  const separator = displayGroupSeparator.value
+  const ungrouped =
+    useGrouping.value && separator ? raw.replaceAll(separator, '') : raw
+  return evaluateInput(ungrouped, [locale.value, ...navigator.languages])
 }
 
 interface NumericWidgetOptions {

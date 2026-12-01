@@ -69,7 +69,10 @@ function resolveSeparators(
   groups: ReadonlySet<string>
 ) {
   const chars = Array.from(numberToken)
-  const decimalIndex = chars.findLastIndex((char) => decimals.has(char))
+  const decimalIndex = chars.findLastIndex(
+    (char) =>
+      decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
+  )
   return chars
     .map((char, index) =>
       index === decimalIndex ? '.' : groups.has(char) ? '' : char
@@ -100,7 +103,9 @@ function toAsciiNumber(input: string, locales: readonly string[]) {
 
 /**
  * Parses a typed number or arithmetic expression, also accepting the digits,
- * decimal and group separators, and minus sign of each of `locales`.
+ * decimal and group separators, and minus sign of each of `locales`. In each
+ * number, the last decimal separator that appears only once is the decimal
+ * point; the other separators are grouping.
  */
 export function evaluateInput(
   rawInput: string,
