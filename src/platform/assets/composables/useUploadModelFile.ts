@@ -170,6 +170,7 @@ export function useUploadModelFile(
   let stopTaskWatch: WatchStopHandle | undefined
   let generation = 0
   let buildSave: BuildSave | undefined
+  let buildIntent: string | undefined
 
   function stopFollowing() {
     stopTaskWatch?.()
@@ -514,12 +515,14 @@ export function useUploadModelFile(
   }
 
   function dropBuildSave() {
-    if (buildSave) {
+    const filename = buildSave?.model.filename ?? buildIntent
+    if (filename) {
       toast.warning(t('assetBrowser.fileUpload.notAddedToBuildNotReady'), {
-        description: buildSave.model.filename
+        description: filename
       })
     }
     buildSave = undefined
+    buildIntent = undefined
   }
 
   async function addToBuild({ target, model }: BuildSave, run: number) {
@@ -547,6 +550,7 @@ export function useUploadModelFile(
   function startBuildSave(run: number) {
     const save = buildSave
     buildSave = undefined
+    buildIntent = undefined
     if (save) void addToBuild(save, run)
   }
 
@@ -668,6 +672,20 @@ export function useUploadModelFile(
     const toBuild = canAddToBuild.value && alsoToBuild.value
     buildAdd.value = undefined
     buildSave = undefined
+    buildIntent = toBuild ? current.file.name : undefined
+    const sent = await send(current, type, target, toBuild, run, signal)
+    if (!sent && run === generation) buildIntent = undefined
+    return sent
+  }
+
+  async function send(
+    current: ReadyToSend,
+    type: string,
+    target: DeploymentModelTarget | undefined,
+    toBuild: boolean,
+    run: number,
+    signal: AbortSignal
+  ): Promise<UploadModelSuccess | null> {
     const followed = followedTaskOf(current)
     if (followed && !(await settleFollowedTask(followed, run, signal))) {
       return null

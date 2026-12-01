@@ -1433,6 +1433,38 @@ describe('useUploadModelFile', () => {
         ])
       })
 
+      it.for([
+        { ticked: true, warned: 1 },
+        { ticked: false, warned: 0 }
+      ])(
+        'warns $warned time(s) when the dialog closes while the file is still sending, ticked: $ticked',
+        async ({ ticked, warned }) => {
+          const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
+          const { app, upload } = await setupOnDeployment()
+          const server = pendingDeploymentUpload()
+          upload.choose(lora)
+          upload.alsoToBuild.value = ticked
+          const result = upload.upload()
+          await vi.waitFor(() => expect(server.spy).toHaveBeenCalledOnce())
+
+          app.unmount()
+          mountedApps.splice(0)
+          server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+
+          await expect(result).resolves.toBeNull()
+          expect(server.wait).not.toHaveBeenCalled()
+          expect(addToBuild).not.toHaveBeenCalled()
+          expect(useToast().toasts).toMatchObject(
+            Array.from({ length: warned }, () => ({
+              kind: 'warning',
+              title:
+                "This model wasn't added to the build, because the deployment hadn't finished adding it.",
+              description: lora.name
+            }))
+          )
+        }
+      )
+
       it('adds nothing to the build when the box is left unticked', async () => {
         const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
         const { upload } = await setupOnDeployment()
