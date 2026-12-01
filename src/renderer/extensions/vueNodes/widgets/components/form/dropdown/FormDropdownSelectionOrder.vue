@@ -157,12 +157,13 @@ function removeMenu(item: FormDropdownItem): MenuItem[] {
       </ol>
       <div
         v-if="draggedIndex !== undefined"
-        class="flex h-12 shrink-0 items-center justify-center gap-1 rounded-sm border border-dashed border-destructive px-2 text-xs text-destructive"
+        :aria-label="$t('g.remove')"
+        :title="$t('g.remove')"
+        class="flex size-12 shrink-0 items-center justify-center rounded-sm border border-dashed border-destructive text-destructive"
         @dragover.prevent
         @drop.prevent="removeDragged"
       >
-        <i class="icon-[lucide--trash-2]" aria-hidden="true" />
-        {{ $t('g.remove') }}
+        <i class="icon-[lucide--trash-2] size-5" aria-hidden="true" />
       </div>
     </div>
   </div>

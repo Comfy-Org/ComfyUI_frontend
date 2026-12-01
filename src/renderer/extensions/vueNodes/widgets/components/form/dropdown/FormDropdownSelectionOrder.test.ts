@@ -60,14 +60,14 @@ describe('FormDropdownSelectionOrder', () => {
 
   it('deselects a dragged entry dropped on the remove zone', async () => {
     const { onDeselect, onReorder, entries } = renderOrder()
-    expect(screen.queryByText('Remove')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Remove')).not.toBeInTheDocument()
 
     await fireEvent.dragStart(entries[1])
-    await fireEvent.drop(screen.getByText('Remove'))
+    await fireEvent.drop(screen.getByLabelText('Remove'))
 
     expect(onDeselect).toHaveBeenCalledExactlyOnceWith('b.png')
     expect(onReorder).not.toHaveBeenCalled()
-    expect(screen.queryByText('Remove')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Remove')).not.toBeInTheDocument()
   })
 
   it('deselects an entry from its context menu', async () => {
