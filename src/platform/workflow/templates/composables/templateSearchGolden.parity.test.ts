@@ -15,6 +15,8 @@ import type {
   IndexCategory
 } from '@comfyorg/shared-frontend-utils/templateSearchGolden'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 
@@ -25,6 +27,26 @@ vi.mock(
 )
 
 const NOW = Date.parse('2026-12-01T00:00:00Z')
+
+const DISTRIBUTIONS: readonly string[] = Object.values(
+  TemplateIncludeOnDistributionEnum
+)
+
+function isDistribution(
+  value: string
+): value is TemplateIncludeOnDistributionEnum {
+  return DISTRIBUTIONS.includes(value)
+}
+
+function toTemplateInfo(template: CorpusTemplate): TemplateInfo {
+  return {
+    ...template,
+    mediaType: 'image',
+    mediaSubtype: 'webp',
+    includeOnDistributions:
+      template.includeOnDistributions?.filter(isDistribution)
+  }
+}
 
 const index: IndexCategory[] = [
   {
@@ -199,15 +221,7 @@ async function modalNames(
   )
   const scopeEffects = effectScope()
   const filtering = scopeEffects.run(() =>
-    useTemplateFiltering(
-      ref(
-        scope.map((template: CorpusTemplate) => ({
-          ...template,
-          mediaType: 'image',
-          mediaSubtype: 'webp'
-        }))
-      )
-    )
+    useTemplateFiltering(ref(scope.map(toTemplateInfo)))
   )
   assert(filtering)
   filtering.searchQuery.value = query.q ?? ''
