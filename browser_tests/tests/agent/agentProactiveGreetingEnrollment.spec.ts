@@ -8,15 +8,19 @@ import { agentTest as base } from '@e2e/tests/agent/agentPanelMocks'
 
 const proactiveFeatures = {
   enable_telemetry: true,
-  posthog_config: {
-    advanced_disable_flags: true,
-    opt_out_useragent_filter: true
-  },
   agent_proactive_greeting_assignment: {
     user_id: 'test-user-e2e',
     workspace_id: 'ws-personal',
     group_key: '["test-user-e2e","ws-personal"]',
     variant: 'generic'
+  }
+} satisfies RemoteConfig
+
+const plainCloudFeatures = {
+  ...proactiveFeatures,
+  posthog_config: {
+    advanced_disable_flags: true,
+    opt_out_useragent_filter: true
   }
 } satisfies RemoteConfig
 
@@ -110,7 +114,7 @@ plainCloudTest.describe(
   () => {
     plainCloudTest.use({
       agentConsentWebSession: true,
-      agentRemoteConfig: proactiveFeatures
+      agentRemoteConfig: plainCloudFeatures
     })
 
     plainCloudTest(
