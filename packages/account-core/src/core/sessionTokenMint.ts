@@ -12,7 +12,12 @@ import {
 import { COMFY_CLIENT } from './requestAuth'
 import { timedSignal } from './requestTimeout'
 import type { Deadline } from './serverClock'
-import { clockSkewMs, deadlineAfter, remainingMs } from './serverClock'
+import {
+  clocksDivergedSince,
+  clockSkewMs,
+  deadlineAfter,
+  remainingMs
+} from './serverClock'
 import { SSO_REQUIRED_SERVER_CODE } from './ssoRequired'
 import type {
   AccountCredential,
@@ -280,7 +285,11 @@ export function createSessionTokenMint({
     const userId = session.user.id
 
     const cached = cache.get(workspaceId)
-    if (cached && remainingMs(cached.expiry, now()) > refreshBufferMs) {
+    if (
+      cached &&
+      !clocksDivergedSince(cached.expiry, now()) &&
+      remainingMs(cached.expiry, now()) > refreshBufferMs
+    ) {
       return { status: 'ok', credential: cached.credential }
     }
     if (rateLimit && remainingMs(rateLimit.until, now()) > 0) {
