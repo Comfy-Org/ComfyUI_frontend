@@ -25,6 +25,10 @@
         :auto-full-resolution="nodeData.id === viewportPreviewNode"
       />
     </TransformPane>
+    <NodeForegroundCanvas
+      v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
+      :canvas="comfyApp.canvas"
+    />
     <LinkOverlayCanvas
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       :canvas="comfyApp.canvas"
@@ -155,6 +159,7 @@ import SubgraphIoPanel from '@/components/graph/subgraph/SubgraphIoPanel.vue'
 import GraphCanvasMenu from '@/components/graph/GraphCanvasMenu.vue'
 import { createNodeProgressCanvasSync } from '@/components/graph/nodeProgressCanvasSync'
 import LinkOverlayCanvas from '@/components/graph/LinkOverlayCanvas.vue'
+import NodeForegroundCanvas from '@/components/graph/NodeForegroundCanvas.vue'
 import NodeTooltip from '@/components/graph/NodeTooltip.vue'
 import NodeContextMenu from '@/components/graph/NodeContextMenu.vue'
 import NodeDragPreview from '@/components/graph/NodeDragPreview.vue'

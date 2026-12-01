@@ -50,6 +50,24 @@ function createCanvas() {
 }
 
 describe('LGraphCanvas.startRendering', () => {
+  it('draws attached surfaces only on front redraws before presenting positions', () => {
+    stubCanvasGetContext()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), new LGraph(), {
+      skip_events: true,
+      skip_render: true
+    })
+    const phases: string[] = []
+    onCanvasFrame(canvas, 'draw', () => phases.push('draw'))
+    onCanvasFrame(canvas, 'present', () => phases.push('present'))
+
+    canvas.draw(true, true)
+    canvas.draw()
+    canvas.setDirty(true)
+    canvas.draw()
+
+    expect(phases).toEqual(['draw', 'present', 'present', 'draw', 'present'])
+  })
+
   it.for([
     { fps: 20, gap: 50 },
     { fps: 40, gap: 25 }
