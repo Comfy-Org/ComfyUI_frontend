@@ -16,6 +16,9 @@ the store-first implementation this ADR first described (`mergeInputSlotsByName`
 store-first follower. The rule is unchanged; the Decision below describes where
 it now lives.
 
+Extended 2026-12-01: a declared subgraph host input the document lacks is
+grown with `grow.promoted` (see Decision).
+
 Rescoped 2026-10-23 by
 [FE-3585](https://linear.app/comfyorg/issue/FE-3585): covers both directions.
 `docOpMinter` now addresses a local link edit by input name in the bound
@@ -73,7 +76,13 @@ recreated, then its incident document links are reconnected by name.
 On the mint side, a live input the document lacks is grown rather than
 addressed: a widget-backed socket, an autogrow member, or a dynamic-combo child
 under the document's selection mints `connect` with `to_slot: null` and a
-`grow` naming the input, and the host appends a slot for it. The minter does
+`grow` naming the input, and the host appends a slot for it. A subgraph host input its definition declares
+mints a `promoted` grow instead (schema Amendment A15): the live host rebuilds
+those inputs from the definition at configure, so the document can carry the
+host with fewer of them (an agent insert, an older save), and the document host
+materializes the declared name verbatim, gated like a concrete input. Before
+this, a hand-wired link into such an input was reported and dropped
+(CLOUD-FRONTEND-PROD-3KB). The minter does
 not predict where that slot lands: the host may rename a grow whose name is
 taken and re-ranks concurrent grows of one family by stamp, so neither the name
 nor the index is known until the echo. A later edit on that input is held until

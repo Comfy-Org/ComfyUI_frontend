@@ -12,6 +12,7 @@ type InputGrow = {
   name: string
   type: string
   widget?: string
+  promoted?: true
 }
 
 /** Where a live input lands in the document's input list. */
@@ -53,6 +54,16 @@ function inputGrowth(
   node: LGraphNode,
   input: INodeInputSlot
 ): DocumentInputSlot {
+  if (isDeclaredHostInput(node, input))
+    return {
+      kind: 'grow',
+      grow: {
+        name: input.name,
+        type: String(input.type),
+        ...(input.widget ? { widget: input.widget.name } : {}),
+        promoted: true
+      }
+    }
   const widgetBacked = !!input.widget && !node.isSubgraphNode()
   const selection = useNodeDefStore().getDynamicComboSelectionForInput(
     node,
@@ -69,6 +80,19 @@ function inputGrowth(
     },
     ...(selection ? { selection } : {})
   }
+}
+
+/**
+ * A subgraph host input its definition declares. The host rebuilds these from
+ * the definition at configure, so a document that saved the host with fewer
+ * inputs (an agent insert, an older save) lacks them; the document host
+ * materializes one by its declared name on a `promoted` grow.
+ */
+function isDeclaredHostInput(node: LGraphNode, input: INodeInputSlot): boolean {
+  return (
+    node.isSubgraphNode() &&
+    node.subgraph.inputs.some((declared) => declared.name === input.name)
+  )
 }
 
 /**
