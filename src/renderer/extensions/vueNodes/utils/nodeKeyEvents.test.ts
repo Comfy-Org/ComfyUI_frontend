@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
 
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -23,15 +23,14 @@ function setup() {
     .fn()
     .mockReturnValue(createMockCanvasRenderingContext2D())
   const canvas = new LGraphCanvas(canvasElement, graph, {
-    skip_render: true,
-    skip_events: true
+    skip_render: true
   })
+  onTestFinished(() => canvas.unbindEvents())
   useCanvasStore().canvas = canvas
   canvas.selectedItems = [node]
 
   const pane = document.createElement('div')
   pane.addEventListener('keydown', forwardNodeKeyEvent)
-  pane.addEventListener('keyup', forwardNodeKeyEvent)
   const nodeElement = document.createElement('div')
   const input = document.createElement('input')
   const editable = document.createElement('div')

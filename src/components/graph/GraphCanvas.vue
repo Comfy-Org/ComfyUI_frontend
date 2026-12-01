@@ -16,7 +16,6 @@
       @pointerup.capture="forwardPointerUpPanEvent"
       @pointermove.capture="forwardPointerMovePanEvent"
       @keydown="forwardNodeKeyEvent"
-      @keyup="forwardNodeKeyEvent"
     >
       <LGraphNode
         v-for="nodeData in allNodes"

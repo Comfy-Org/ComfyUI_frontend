@@ -13,14 +13,13 @@ function isEditableTarget(target: EventTarget | null) {
   )
 }
 
-/** Handles key events from Vue nodes: Space pans the canvas while dragging nodes, other keys reach the selected nodes' `onKeyDown`/`onKeyUp`. */
+/** Handles keydown from Vue nodes: Space pans the canvas while dragging nodes, other keys reach the selected nodes' `onKeyDown`. */
 export function forwardNodeKeyEvent(event: KeyboardEvent) {
   const canvasStore = useCanvasStore()
   const canvas = canvasStore.canvas
   if (!canvas || isEditableTarget(event.target)) return
   if (event.key === ' ') {
-    if (event.type === 'keydown' && layoutStore.isDraggingVueNodes.value)
-      canvas.processKey(event)
+    if (layoutStore.isDraggingVueNodes.value) canvas.processKey(event)
     return
   }
   if (event.defaultPrevented || canvasStore.isReadOnly) return
