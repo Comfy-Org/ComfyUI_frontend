@@ -6660,7 +6660,7 @@
         "askCloud": "Find a similar model I can use."
       },
       "download_failure": {
-        "ask": "Why did this download fail?"
+        "ask": "Why did this download fail? | Why did these downloads fail?"
       }
     },
     "errorContext": {
