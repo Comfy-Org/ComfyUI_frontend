@@ -2378,9 +2378,15 @@ async function openChatForErroredWorkflow(
     return false
   }
   if (selectedTarget.value?.path === workflow.path) return true
-  if (composerStore.hasDraft) {
-    toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
-    return false
+  // Already on this workflow's new-chat screen: keep it and its draft, so the
+  // chip goes in front of the person's text. Any other chat keeps its own
+  // draft when a new chat opens (PD-06), so nothing typed is lost.
+  if (
+    threadId.value === null &&
+    conversationStore.activeBlankChatId === blankChatIdFor(workflow)
+  ) {
+    agentPanelStore.setWorkflowTarget(workflow)
+    return true
   }
   onNewChat('new_chat_button')
   return true

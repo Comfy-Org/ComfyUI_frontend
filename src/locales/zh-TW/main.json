@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI 正在啟動代理程式：{reason}",
     "errorContext": {
       "allLabel": "所有問題",
-      "draftBlocked": "請先傳送或清除目前訊息，然後再向代理詢問這些錯誤。",
       "noOriginWorkflow": "這些錯誤並非來自目前開啟的工作流程，因此未附加任何內容。",
       "problemCount": "{count} 個問題 | {count} 個問題",
       "remove": "移除附加的問題",
