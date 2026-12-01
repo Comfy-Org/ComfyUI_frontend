@@ -473,10 +473,10 @@ describe('LGraphCanvas selectOnly', () => {
       const cause = new Error('extension keyboard callback failed')
       firstNode[callback] = () => {
         firstNode.title = 'Changed before failure'
-        throw cause
+        throw new Error(cause.message)
       }
       secondNode[callback] = () => {
-        secondNode.title = 'Handled key'
+        secondNode.title += '!'
       }
       canvas.select(firstNode)
       canvas.select(secondNode)
@@ -486,10 +486,17 @@ describe('LGraphCanvas selectOnly', () => {
       const event = new KeyboardEvent(type, { key: 'ArrowRight' })
 
       canvas.processKey(event)
+      canvas.processKey(
+        new KeyboardEvent(type, { key: 'ArrowRight', repeat: true })
+      )
+      canvas.processKey(
+        new KeyboardEvent(type, { key: 'ArrowRight', repeat: true })
+      )
 
       expect(firstNode.title).toBe('Changed before failure')
-      expect(secondNode.title).toBe('Handled key')
-      expect(graph.on_change).toHaveBeenCalledExactlyOnceWith(graph)
+      expect(secondNode.title).toBe('Second Node!!!')
+      expect(graph.on_change).toHaveBeenCalledTimes(3)
+      expect(graph.on_change).toHaveBeenLastCalledWith(graph)
       expect(canvas.dirty_canvas).toBe(true)
       expect(canvas.dirty_bgcanvas).toBe(true)
       expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
@@ -497,6 +504,20 @@ describe('LGraphCanvas selectOnly', () => {
         surface: 'graph',
         context: { nodeId: firstNode.id, eventType: type }
       })
+
+      secondNode[callback] = () => {
+        throw new Error(cause.message)
+      }
+      canvas.processKey(event)
+      canvas.processKey(event)
+
+      expect(reportError).toHaveBeenCalledTimes(2)
+      expect(reportError).toHaveBeenLastCalledWith(cause, {
+        errorType: 'error_handling_node_keyboard_event',
+        surface: 'graph',
+        context: { nodeId: secondNode.id, eventType: type }
+      })
+      expect(graph.on_change).toHaveBeenCalledTimes(5)
     }
   )
 

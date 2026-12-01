@@ -394,6 +394,24 @@ const cursors = {
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
 
+const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
+
+function reportKeyboardCallbackFailure(
+  cause: unknown,
+  node: LGraphNode,
+  event: KeyboardEvent
+) {
+  const reportedEvents = reportedKeyboardFailures.get(node) ?? new Set<string>()
+  if (reportedEvents.has(event.type)) return
+  reportedEvents.add(event.type)
+  reportedKeyboardFailures.set(node, reportedEvents)
+  reportError(cause, {
+    errorType: 'error_handling_node_keyboard_event',
+    surface: 'graph',
+    context: { nodeId: node.id, eventType: event.type }
+  })
+}
+
 // Optimised buffers used during rendering
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
@@ -4450,11 +4468,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           try {
             node.onKeyDown?.(e)
           } catch (cause) {
-            reportError(cause, {
-              errorType: 'error_handling_node_keyboard_event',
-              surface: 'graph',
-              context: { nodeId: node.id, eventType: e.type }
-            })
+            reportKeyboardCallbackFailure(cause, node, e)
           }
         }
       }
@@ -4463,11 +4477,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         try {
           node.onKeyUp?.(e)
         } catch (cause) {
-          reportError(cause, {
-            errorType: 'error_handling_node_keyboard_event',
-            surface: 'graph',
-            context: { nodeId: node.id, eventType: e.type }
-          })
+          reportKeyboardCallbackFailure(cause, node, e)
         }
       }
     }
