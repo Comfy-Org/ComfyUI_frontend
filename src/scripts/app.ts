@@ -129,6 +129,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import {
   promptErrorHasLockedCredits,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   withRefusalReason,
   resolveAccountPrecondition
@@ -2272,6 +2273,10 @@ export class ComfyApp implements IComfyApp {
                   ...(promptError?.type &&
                     promptError.type !== 'error' && {
                       refusalType: promptError.type
+                    }),
+                  ...(error instanceof PromptExecutionError &&
+                    promptErrorNeedsGoogleSignIn(error.response.error) && {
+                      googleSignInRequired: true
                     })
                 }
               )

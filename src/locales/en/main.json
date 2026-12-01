@@ -3516,6 +3516,8 @@
       "runRefusedWorkspaceCap": "This workspace has reached its spending limit.",
       "runRefusedProjectCap": "This project has reached its spending limit.",
       "runRefusedUserCap": "You've reached your spending limit in this workspace.",
+      "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
+      "runRefusedGoogleSignIn": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
       "choosePlan": "Choose a plan"
     },
     "paymentRecovery": {
