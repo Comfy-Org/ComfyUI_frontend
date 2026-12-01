@@ -1258,13 +1258,21 @@ const {
   events,
   modelSelection: (targetThreadId) =>
     modelSelectionStore.turnModelSelectionForThread(targetThreadId),
-  onModelUnavailable: (failedThreadId) => {
+  onModelUnavailable: ({
+    threadId: failedThreadId,
+    workspaceId: failedWorkspaceId,
+    modelSelection: failedModelSelection
+  }) => {
+    if (failedWorkspaceId !== (workspaceStore.activeWorkspaceId ?? null)) return
     if (
       normalizeModelThreadId(failedThreadId) !==
       normalizeModelThreadId(threadId.value)
     )
       return
-    void modelSelectionStore.handleTurnModelUnavailable(failedThreadId)
+    void modelSelectionStore.handleTurnModelUnavailable(
+      failedThreadId,
+      failedModelSelection
+    )
   },
   onThreadStarted: (source) =>
     useTelemetry()?.trackAgentThreadStarted({ source }),
@@ -1696,12 +1704,16 @@ watch(
 watch([threadId, boundWorkflowId], () => {
   completedTurnClaimedCanvasContent.value = false
 })
+let hasObservedModelWorkspace = false
+let lastObservedModelWorkspaceId: string | null | undefined
 watch(
   [threadId, () => workspaceStore.activeWorkspaceId],
-  ([nextThreadId, nextWorkspaceId], previous) => {
-    const previousWorkspaceId = previous?.[1]
+  ([nextThreadId, nextWorkspaceId]) => {
     const workspaceChanged =
-      previous !== undefined && nextWorkspaceId !== previousWorkspaceId
+      hasObservedModelWorkspace &&
+      nextWorkspaceId !== lastObservedModelWorkspaceId
+    hasObservedModelWorkspace = true
+    lastObservedModelWorkspaceId = nextWorkspaceId
     if (workspaceChanged) modelSelectionStore.reset()
     void modelSelectionStore.load(nextThreadId, {
       force: workspaceChanged

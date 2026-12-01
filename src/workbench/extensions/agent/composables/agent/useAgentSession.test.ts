@@ -16509,6 +16509,7 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     const session = useAgentSession({
       rest,
       events: source,
+      workspaceId: () => 'ws-1',
       modelSelection: () => ({
         model_id: 'deepseek-v4.1-flash-v1',
         option_id: 'fast'
@@ -16517,7 +16518,14 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     })
 
     expect(await session.sendMessage('try removed model')).toBe(false)
-    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith(null)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
     expect(session.entries.value).toMatchObject([
       {
         role: 'user',

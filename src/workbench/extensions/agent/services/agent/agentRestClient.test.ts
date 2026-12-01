@@ -300,6 +300,19 @@ describe('agentRestClient route + method', () => {
       cause: expect.objectContaining({ status: 503 })
     })
 
+    const broken503 = new Response(null, {
+      status: 503,
+      headers: { 'Retry-After': '12' }
+    })
+    vi.spyOn(broken503, 'text').mockRejectedValueOnce(
+      new TypeError('stream interrupted')
+    )
+    respond(broken503)
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 503, retryAfterSeconds: 12 })
+    })
+
     respond(
       jsonResponse(422, {
         code: 'model_unavailable',

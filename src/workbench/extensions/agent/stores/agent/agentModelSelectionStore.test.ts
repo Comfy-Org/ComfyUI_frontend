@@ -199,8 +199,7 @@ describe('agentModelSelectionStore', () => {
           enabled: true,
           selections: []
         })
-    ],
-    ['malformed body', () => jsonResponse(200, { threads: [] })]
+    ]
   ] as const)(
     'falls back to unavailable with no override on %s',
     async ([, buildResponse]) => {
@@ -215,6 +214,44 @@ describe('agentModelSelectionStore', () => {
       expect(store.turnModelSelection).toBeUndefined()
     }
   )
+
+  it('keeps invalid or unreadable feature responses retryable and retains the last valid catalog on warm refresh', async () => {
+    fetchApi
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response('{not-json', {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'thread' }
+          })
+        )
+      )
+    const store = useAgentModelSelectionStore()
+
+    await store.load('thread-1')
+    await store.load('thread-1', { force: true })
+    expect(store.phase).toBe('error')
+    expect(store.hasModels).toBe(true)
+    expect(store.selectedId).toBe('fast')
+
+    await store.load('thread-1')
+    expect(store.phase).toBe('ready')
+    expect(store.selectedId).toBe('sonnet-5-5')
+    expect(fetchApi).toHaveBeenCalledTimes(3)
+  })
 
   it('shows run-permissions-only on a cold network failure while keeping ordinary loads retryable', async () => {
     fetchApi
@@ -572,7 +609,10 @@ describe('agentModelSelectionStore', () => {
       option_id: 'fast'
     })
 
-    await store.handleTurnModelUnavailable('thread-1')
+    await store.handleTurnModelUnavailable('thread-1', {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
     expect(store.phase).toBe('error')
     expect(store.hasModels).toBe(true)
     expect(store.selectedId).toBe('fast')
@@ -580,6 +620,114 @@ describe('agentModelSelectionStore', () => {
 
     await store.retry()
     expect(store.phase).toBe('ready')
+    expect(store.selectedId).toBe('sonnet-5-5')
+    expect(store.turnModelSelection).toEqual({
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    })
+  })
+
+  it('merges refused model scopes so a second refusal does not clear an earlier refused selection', async () => {
+    fetchApi
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        )
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(503, { error: 'temporarily unavailable' })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(422, {
+          code: 'model_unavailable',
+          error: 'sonnet unavailable'
+        })
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(503, { error: 'temporarily unavailable' })
+      )
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-1')
+    await store.handleTurnModelUnavailable('thread-1', {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
+    expect(store.turnModelSelection).toBeUndefined()
+
+    expect(await store.save('sonnet-5-5')).toEqual({ status: 'unavailable' })
+    expect(store.selectedId).toBe('fast')
+    expect(store.turnModelSelection).toBeUndefined()
+  })
+
+  it('skips turn model refusal when the active selection already changed to another model', async () => {
+    fetchApi.mockResolvedValueOnce(
+      jsonResponse(
+        200,
+        dialFeatures({
+          selected: { selection: 'sonnet-5-5', source: 'thread' }
+        })
+      )
+    )
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-1')
+    fetchApi.mockClear()
+
+    await store.handleTurnModelUnavailable('thread-1', {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
+    expect(fetchApi).not.toHaveBeenCalled()
+    expect(store.selectedId).toBe('sonnet-5-5')
+    expect(store.turnModelSelection).toEqual({
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    })
+  })
+
+  it('does not mark a newer saved model refused when an older overlapping save returns 422', async () => {
+    let resolveFirstPut!: (response: Response) => void
+    let resolveSecondPut!: (response: Response) => void
+    let putCall = 0
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/features?thread_id=thread-1' && putCall === 0) {
+        return jsonResponse(200, dialFeatures())
+      }
+      if (
+        route === '/agent/threads/thread-1/model-selection' &&
+        init?.method === 'PUT'
+      ) {
+        putCall += 1
+        return new Promise<Response>((resolve) => {
+          if (putCall === 1) resolveFirstPut = resolve
+          else resolveSecondPut = resolve
+        })
+      }
+      return jsonResponse(503, { error: 'temporarily unavailable' })
+    })
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-1')
+
+    const firstSave = store.save('fast')
+    const secondSave = store.save('sonnet-5-5')
+    await vi.waitFor(() => expect(putCall).toBe(2))
+
+    resolveSecondPut(jsonResponse(200, { selection: 'sonnet-5-5' }))
+    expect(await secondSave).toEqual({ status: 'saved' })
+    expect(store.selectedId).toBe('sonnet-5-5')
+
+    resolveFirstPut(
+      jsonResponse(422, {
+        code: 'model_selection_disabled',
+        error: 'disabled'
+      })
+    )
+    expect(await firstSave).toEqual({ status: 'disabled' })
     expect(store.selectedId).toBe('sonnet-5-5')
     expect(store.turnModelSelection).toEqual({
       model_id: 'sonnet-5-5-v1',

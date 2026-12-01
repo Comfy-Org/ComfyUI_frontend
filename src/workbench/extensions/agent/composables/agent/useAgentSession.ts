@@ -166,7 +166,11 @@ export interface AgentSessionDeps {
   onAskResolved?: (askId: string) => void
   onBackgroundTranscriptSettled?: (threadId: string) => void
   modelSelection?: (threadId: string | null) => AgentModelSelection | undefined
-  onModelUnavailable?: (threadId: string | null) => void
+  onModelUnavailable?: (context: {
+    threadId: string | null
+    workspaceId: string | null
+    modelSelection: AgentModelSelection | undefined
+  }) => void
   /**
    * Re-send the user's credential on an interval while a turn runs, so a long
    * local turn never outlives its token. Off in the cloud, where fetchApi
@@ -2684,7 +2688,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     sentContext,
     accepted,
     threadAtSend,
-    generation
+    generation,
+    workspaceIdAtSend,
+    modelSelectionAtSend
   }: {
     sendId: string
     origin: PendingSendOrigin
@@ -2693,10 +2699,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     accepted: boolean
     threadAtSend: string
     generation: number
+    workspaceIdAtSend: string | null
+    modelSelectionAtSend: AgentModelSelection | undefined
   }): Promise<false> {
     releaseDisownedWorkflow(sentContext, error)
     if (isModelUnavailableRefusal(error)) {
-      onModelUnavailable?.(threadAtSend === 'new' ? null : threadAtSend)
+      onModelUnavailable?.({
+        threadId: threadAtSend === 'new' ? null : threadAtSend,
+        workspaceId: workspaceIdAtSend,
+        modelSelection: modelSelectionAtSend
+      })
     }
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
@@ -3024,6 +3036,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
     const sendModelThreadId = origin.kind === 'thread' ? origin.threadId : null
+    const workspaceIdAtSend = workspaceId?.() ?? null
     const modelSelectionAtSend = conversationStore.isOriginOnScreen(origin)
       ? modelSelection?.(sendModelThreadId)
       : undefined
@@ -3105,7 +3118,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         sentContext,
         accepted,
         threadAtSend,
-        generation
+        generation,
+        workspaceIdAtSend,
+        modelSelectionAtSend
       })
     } finally {
       finishInFlightSend(sendId)

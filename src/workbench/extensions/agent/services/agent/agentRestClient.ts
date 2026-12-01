@@ -263,13 +263,15 @@ export function isRetryableHttpFeaturesError(error: unknown): boolean {
   )
 }
 
+export function isInvalidFeaturesResponseError(error: unknown): boolean {
+  return (
+    error instanceof AgentResponseUnreadableError || error instanceof z.ZodError
+  )
+}
+
 export function isNetworkFeaturesError(error: unknown): boolean {
   if (isAbortError(error)) return false
-  if (
-    error instanceof AgentApiError ||
-    error instanceof AgentResponseUnreadableError ||
-    error instanceof z.ZodError
-  ) {
+  if (error instanceof AgentApiError || isInvalidFeaturesResponseError(error)) {
     return false
   }
   return true
@@ -677,6 +679,15 @@ function getNextPageCursor(
 }
 
 export function createAgentRestClient() {
+  async function readOptionalErrorText(response: Response): Promise<string> {
+    try {
+      return await response.text()
+    } catch (error) {
+      if (isAbortError(error)) throw error
+      return ''
+    }
+  }
+
   async function toApiError(
     response: Response,
     operation: AgentApiOperation,
@@ -684,7 +695,7 @@ export function createAgentRestClient() {
     authScheme: ReportedAuthScheme,
     credential: ReportedAuthCredential
   ): Promise<AgentApiError> {
-    const body = parseErrorBody(await response.text())
+    const body = parseErrorBody(await readOptionalErrorText(response))
     const backendMessage = getBackendErrorMessage(body)
     const message = getErrorMessage(
       body,
@@ -695,10 +706,6 @@ export function createAgentRestClient() {
     const retryAfterSeconds = parseRetryAfter(
       response.headers.get('Retry-After')
     )
-    // PM-1802: a prior auth-rejection alert (AgentApiError: authentication
-    // method not allowed) arrived with no failing endpoint and no record of
-    // which auth path was taken, so it couldn't be diagnosed. Reporting both
-    // here means the next occurrence can be.
     const apiError = rememberAgentRequestFailure(
       new AgentApiError(
         message,
@@ -723,9 +730,6 @@ export function createAgentRestClient() {
         diagnostics: describeAgentRequestFailure(apiError)
       })
     ) {
-      // Callers still receive the backend text for the UI, but their generic
-      // catch boundaries must not emit it as a second, separately-grouped
-      // report after the complete bounded diagnostic above.
       markErrorReported(apiError)
     }
     return apiError

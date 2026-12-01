@@ -6,6 +6,7 @@ import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/a
 import {
   AgentApiError,
   createAgentRestClient,
+  isInvalidFeaturesResponseError,
   isModelSelectionDisabledRefusal,
   isModelUnavailableRefusal,
   isNetworkFeaturesError,
@@ -117,7 +118,10 @@ export const useAgentModelSelectionStore = defineStore(
 
       if (isAbortError(result.cause)) return
 
-      if (isRetryableHttpFeaturesError(result.cause)) {
+      if (
+        isRetryableHttpFeaturesError(result.cause) ||
+        isInvalidFeaturesResponseError(result.cause)
+      ) {
         cacheExpiresAtMs = 0
         dispatch({
           type: 'load_retryable_error',
@@ -201,16 +205,39 @@ export const useAgentModelSelectionStore = defineStore(
       await load(state.value.threadId, { force: true })
     }
 
+    function matchesSentModel(
+      sent: AgentModelSelection,
+      currentSend: AgentModelSelection
+    ): boolean {
+      if (sent.model_id !== currentSend.model_id) return false
+      if (sent.option_id === undefined) return true
+      return sent.option_id === currentSend.option_id
+    }
+
     async function handleTurnModelUnavailable(
-      failedThreadId: string | null
+      failedThreadId: string | null,
+      failedModelSelection?: AgentModelSelection
     ): Promise<void> {
       const normalized = normalizeModelThreadId(failedThreadId)
       if (normalized !== state.value.threadId) return
       const current = activeModelSelectionData(state.value)
-      if (current) {
+      if (failedModelSelection !== undefined) {
+        const currentOption = current?.selections.find(
+          (option) => option.id === current.selectedId
+        )
+        if (
+          !currentOption ||
+          !matchesSentModel(failedModelSelection, currentOption.send)
+        )
+          return
         dispatch({
           type: 'override_refused',
-          scope: { kind: 'selection', id: current.selectedId }
+          scope: { kind: 'selections', ids: [currentOption.id] }
+        })
+      } else if (current) {
+        dispatch({
+          type: 'override_refused',
+          scope: { kind: 'selections', ids: [current.selectedId] }
         })
       }
       await load(normalized, { force: true })
@@ -267,20 +294,24 @@ export const useAgentModelSelectionStore = defineStore(
       if (isModelUnavailableRefusal(cause)) {
         deferredRefresh = null
         cacheExpiresAtMs = 0
-        dispatch({
-          type: 'override_refused',
-          scope: { kind: 'selection', id: selectionId }
-        })
+        if (revision > appliedSaveRevision) {
+          dispatch({
+            type: 'override_refused',
+            scope: { kind: 'selections', ids: [selectionId] }
+          })
+        }
         await load(state.value.threadId, { force: true })
         return { status: 'unavailable' }
       }
       if (isModelSelectionDisabledRefusal(cause)) {
         deferredRefresh = null
         cacheExpiresAtMs = 0
-        dispatch({
-          type: 'override_refused',
-          scope: { kind: 'all' }
-        })
+        if (revision > appliedSaveRevision) {
+          dispatch({
+            type: 'override_refused',
+            scope: { kind: 'all' }
+          })
+        }
         await load(state.value.threadId, { force: true })
         return { status: 'disabled' }
       }

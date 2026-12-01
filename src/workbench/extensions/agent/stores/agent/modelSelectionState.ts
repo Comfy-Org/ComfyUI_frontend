@@ -8,7 +8,7 @@ import type {
 type ModelSelectionSource = 'thread' | 'saved_default' | 'default'
 
 type RefusedSelectionScope =
-  | { readonly kind: 'selection'; readonly id: string }
+  | { readonly kind: 'selections'; readonly ids: readonly string[] }
   | { readonly kind: 'all' }
 
 interface ModelSelectionData {
@@ -89,6 +89,17 @@ function previousDataForThread(
   return activeModelSelectionData(state)
 }
 
+function mergeRefusedSelection(
+  existing: RefusedSelectionScope | undefined,
+  incoming: RefusedSelectionScope
+): RefusedSelectionScope {
+  if (existing?.kind === 'all' || incoming.kind === 'all') {
+    return { kind: 'all' }
+  }
+  const merged = new Set([...(existing?.ids ?? []), ...incoming.ids])
+  return { kind: 'selections', ids: [...merged] }
+}
+
 function withRefusedSelection(
   state: ModelSelectionState,
   scope: RefusedSelectionScope
@@ -96,7 +107,13 @@ function withRefusedSelection(
   if (state.phase === 'ready') {
     return {
       ...state,
-      data: { ...state.data, refusedSelection: scope }
+      data: {
+        ...state.data,
+        refusedSelection: mergeRefusedSelection(
+          state.data.refusedSelection,
+          scope
+        )
+      }
     }
   }
   if (
@@ -105,7 +122,13 @@ function withRefusedSelection(
   ) {
     return {
       ...state,
-      previous: { ...state.previous, refusedSelection: scope }
+      previous: {
+        ...state.previous,
+        refusedSelection: mergeRefusedSelection(
+          state.previous.refusedSelection,
+          scope
+        )
+      }
     }
   }
   return state
@@ -216,8 +239,8 @@ export function resolveTurnModelSelection(
   if (selectedId === defaultSelectionId) return undefined
   if (refusedSelection?.kind === 'all') return undefined
   if (
-    refusedSelection?.kind === 'selection' &&
-    refusedSelection.id === selectedId
+    refusedSelection?.kind === 'selections' &&
+    refusedSelection.ids.includes(selectedId)
   )
     return undefined
   const match = selections.find((option) => option.id === selectedId)
