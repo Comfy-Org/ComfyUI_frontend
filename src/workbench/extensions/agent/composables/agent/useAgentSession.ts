@@ -1899,6 +1899,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       })
     } catch (error) {
       if (
+        !(error instanceof AgentApiError && error.status === 409) &&
+        conversationStore.isAskRetired(askId, currentThreadId)
+      ) {
+        conversationStore.completeAskResolutionReport(askId)
+        return false
+      }
+      if (
         answeringAskIds.value.has(askId) ||
         conversationStore.submittedAskAnswer(askId) !== undefined
       )
@@ -1913,7 +1920,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return false
     } finally {
       inFlightAskAnswers.delete(inFlightKey)
-      if (deferredCleanupAfterFlight.delete(inFlightKey))
+      if (
+        deferredCleanupAfterFlight.delete(inFlightKey) &&
+        !conversationStore
+          .asksAwaitingResolution()
+          .some(({ askId: awaitingAskId }) => awaitingAskId === askId)
+      )
         conversationStore.deferSubmittedAskCleanup(askId)
     }
   }
@@ -2006,7 +2018,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
         minSelections
       )
       conversationStore.markAskAwaitingResolution(askId, 'accepted', () => {
-        if (stopped) return false
         reportAcceptedRecoveredAnswer(askId, true, false)
         showOrQueueAskNotice(
           currentThreadId,
@@ -2524,9 +2535,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         event.data.thread_id,
         event.data.ask_id
       )
-      if (inFlightAskAnswers.has(inFlightKey))
+      if (inFlightAskAnswers.has(inFlightKey)) {
+        conversationStore.deferSubmittedAskCleanup(event.data.ask_id, false)
         deferredCleanupAfterFlight.add(inFlightKey)
-      else conversationStore.deferSubmittedAskCleanup(event.data.ask_id)
+      } else conversationStore.deferSubmittedAskCleanup(event.data.ask_id)
     }
     recordDeliveredAsk(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)

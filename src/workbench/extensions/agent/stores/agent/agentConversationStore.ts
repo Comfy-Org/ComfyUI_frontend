@@ -875,10 +875,11 @@ export const useAgentConversationStore = defineStore(
       clearAskResolutionReportWatchdog(askId)
     }
 
-    function deferSubmittedAskCleanup(askId: string): void {
+    function deferSubmittedAskCleanup(askId: string, schedule = true): void {
       const submitted = submittedAskAnswers.get(askId)
       if (!submitted) return
       submitted.cleanupDeferred = true
+      if (!schedule) return
       clearAskResolutionReportWatchdog(askId)
       askResolutionReportWatchdogs.set(
         askId,
