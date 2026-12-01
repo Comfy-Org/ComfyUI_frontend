@@ -4640,6 +4640,7 @@
       "selectionOrder": "Selection order",
       "reorderHint": "Drag or use the arrow keys to reorder",
       "nextSelectionSlot": "{index}. Empty",
+      "removeSelection": "Remove {name}",
       "thumbnailSize": "Thumbnail size",
       "thumbnailSizes": {
         "compact": "Compact",

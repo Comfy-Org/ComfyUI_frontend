@@ -115,6 +115,26 @@ test.describe(
       await expect(entry(1, ADDED_IMAGE)).toBeFocused()
     })
 
+    test('deselects an image from the selection strip', async ({
+      comfyPage
+    }) => {
+      const { trigger, menu, order, entry } = getPicker(comfyPage)
+      await trigger.click()
+      await menu.getByText(ADDED_IMAGE, { exact: true }).click()
+      await expect(entry(2, ADDED_IMAGE)).toBeVisible()
+
+      await entry(1, SAVED_IMAGE)
+        .getByRole('button', { name: `Remove ${SAVED_IMAGE}` })
+        .click()
+
+      await expect(order.getByRole('listitem')).toHaveCount(2)
+      await expect(entry(1, ADDED_IMAGE)).toBeVisible()
+      await expect(entry(2, 'Empty')).toBeVisible()
+      expect(await queuePrompt(comfyPage)).toMatchObject({
+        prompt: { '10': { inputs: { image: { __value__: [ADDED_IMAGE] } } } }
+      })
+    })
+
     test('queues an empty list once every image is deselected', async ({
       comfyPage
     }) => {

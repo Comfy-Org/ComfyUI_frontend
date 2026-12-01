@@ -369,6 +369,15 @@ function handleSelection(item: FormDropdownItem, index: number) {
   }
 }
 
+function deselectItem(id: string) {
+  if (disabled) return
+  if (selected.value.size <= minSelectable.value) {
+    warnSelectionLimit(t('widgets.uploadSelect.minSelectionReached'))
+    return
+  }
+  selected.value = new Set([...selected.value].filter((key) => key !== id))
+}
+
 function reorderSelection(ids: string[]) {
   if (disabled) return
   selected.value = new Set(ids)
@@ -491,6 +500,7 @@ const dropdownItems = computed(() =>
         @item-click="handleSelection"
         @show-picker="showPicker"
         @reorder="reorderSelection"
+        @deselect="deselectItem"
       />
       <FormDropdownResizeHandle
         v-for="handle in RESIZE_HANDLES"
