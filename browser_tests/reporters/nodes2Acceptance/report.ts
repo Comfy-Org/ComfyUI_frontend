@@ -208,6 +208,7 @@ function invalidResult(tested: RefRuns[]): string | undefined {
     (entry) =>
       entry.subject.length === 0 ||
       (entry.classic.length === 0 &&
+        !entry.ref.litegraphConstant &&
         entry.subject.some((run) => run.renderer === 'nodes2'))
   )
   if (missing.length)

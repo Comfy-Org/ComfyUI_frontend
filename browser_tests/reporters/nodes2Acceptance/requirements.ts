@@ -1,6 +1,7 @@
 export interface TestRef {
   title: string
   context?: string
+  litegraphConstant?: boolean
 }
 
 export interface Requirement {
@@ -12,11 +13,18 @@ export interface Requirement {
 }
 
 const t = (title: string, context?: string): TestRef => ({ title, context })
+const againstConstant = (title: string): TestRef => ({
+  title,
+  litegraphConstant: true
+})
 
 const NOT_IMPORTANT = 'Marked SKIP: the team agreed this is not important.'
 const INTENDED =
   'Marked CHANGE: Nodes 2.0 changes this on purpose; the difference is accepted.'
 const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
+const DOES_NOT_MATTER =
+  'Marked DON’T CARE: the team agreed this difference does not matter.'
+const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
 
 const DECIDE =
   'Nodes 2.0 differs in a way that may be better; tested once the team records whether to accept it.'
@@ -25,17 +33,21 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'Widget row height is 20 px',
-    tests: [t('widget rows are 20 px tall')]
+    tests: [againstConstant('widget rows are 20 px tall')]
   },
   {
     group: 'Size and layout',
     text: 'Gap between widget rows is 4 px (row pitch 24 px)',
-    tests: [t('widget rows are 24 px apart')]
+    tests: [againstConstant('widget rows are 24 px apart')]
   },
   {
     group: 'Size and layout',
     text: 'Single-line text, labelled toggle and upload combo rows are 20 px on a 24 px pitch',
-    tests: [t('single-line text and labelled toggle rows are 20 px tall')]
+    tests: [
+      againstConstant(
+        'single-line text and labelled toggle rows are 20 px tall'
+      )
+    ]
   },
   {
     group: 'Size and layout',
@@ -45,6 +57,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'First socket centre is 14 px below the body top',
+    decision: DOES_NOT_MATTER,
     tests: [
       t(
         'the first input and output sockets are centred 14 px below the body top'
@@ -54,11 +67,13 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'Input socket x is node x + 10',
+    decision: DOES_NOT_MATTER,
     tests: [t('input sockets sit 10 px inside the left edge of the node')]
   },
   {
     group: 'Size and layout',
     text: 'Output socket x is node x + width − 9',
+    decision: DOES_NOT_MATTER,
     tests: [t('output sockets sit 9 px inside the right edge of the node')]
   },
   {
@@ -69,17 +84,17 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'Title bar is 30 px tall',
-    tests: [t('the title bar is 30 px tall')]
+    tests: [againstConstant('the title bar is 30 px tall')]
   },
   {
     group: 'Size and layout',
     text: 'Title font is 14 px',
-    tests: [t('node title text is 14 px')]
+    tests: [againstConstant('node title text is 14 px')]
   },
   {
     group: 'Size and layout',
     text: 'Widget label and value font is 12 px',
-    tests: [t('widget label and value text is 12 px')]
+    tests: [againstConstant('widget label and value text is 12 px')]
   },
   {
     group: 'Size and layout',
@@ -94,11 +109,14 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'A node is drawn exactly as tall as its saved size',
-    tests: [t('a node is drawn exactly as tall as its saved size')]
+    tests: [
+      againstConstant('a node is drawn exactly as tall as its saved size')
+    ]
   },
   {
     group: 'Size and layout',
     text: 'Load Image’s saved size includes its image preview',
+    decision: DOES_NOT_MATTER,
     tests: [
       t('Load Image with an image saves a size that includes the preview')
     ]
@@ -111,11 +129,12 @@ const INPUTS: Requirement[] = [
   {
     group: 'Size and layout',
     text: 'widget.last_y is the top of the drawn row',
-    tests: [t('widget.last_y is the top of the drawn widget row')]
+    tests: [againstConstant('widget.last_y is the top of the drawn widget row')]
   },
   {
     group: 'Size and layout',
     text: 'Switching renderers keeps the size of a Load Image node with a preview',
+    decision: DOES_NOT_MATTER,
     tests: [
       t(
         'switching renderers keeps the size of a Load Image node showing an image'
@@ -182,6 +201,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Slider value follows the click position without snapping to step',
+    decision: NOT_IMPORTANT,
     tests: [t('clicking 37% along a slider sets 37% of its range')]
   },
   {
@@ -193,6 +213,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Knob is drawn',
+    decision: KNOB_NOT_USED,
     tests: [t('a knob widget is drawn')]
   },
   {
@@ -261,7 +282,6 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Upload combos step through files with previous/next arrows',
-    decision: ACCEPTED,
     tests: [t('Load Image steps to the next file with its next arrow')]
   },
   {
@@ -292,7 +312,7 @@ const INPUTS: Requirement[] = [
     group: 'Events, states and menus',
     text: 'A linked widget keeps its 24 px row',
     decision: NOT_IMPORTANT,
-    tests: [t('a linked widget keeps a 24 px row pitch')]
+    tests: [againstConstant('a linked widget keeps a 24 px row pitch')]
   },
   {
     group: 'Events, states and menus',
@@ -302,6 +322,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Events, states and menus',
     text: 'Widget right-click lists Favorite and Rename first',
+    decision: NOT_IMPORTANT,
     tests: [
       t('right-clicking a widget lists Favorite Widget and Rename Widget first')
     ]
@@ -319,7 +340,8 @@ const INPUTS: Requirement[] = [
     },
     {
       group: 'Size and layout',
-      text: 'Save and reopen in the other renderer preserves links'
+      text: 'Save and reopen in the other renderer preserves links',
+      decision: DOES_NOT_MATTER
     },
     {
       group: 'Value behaviour',
@@ -330,7 +352,11 @@ const INPUTS: Requirement[] = [
       text: 'Read-only slider ignores clicks',
       decision: INTENDED
     },
-    { group: 'Value behaviour', text: 'Knob can be dragged' },
+    {
+      group: 'Value behaviour',
+      text: 'Knob can be dragged',
+      decision: KNOB_NOT_USED
+    },
     {
       group: 'Value behaviour',
       text: 'Previous combo arrow stops at the first option'

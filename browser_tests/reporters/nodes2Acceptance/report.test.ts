@@ -17,6 +17,9 @@ import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
 
 const ROW_HEIGHT_TEST = 'widget rows are 20 px tall'
 const ROW_HEIGHT_REQUIREMENT = 'Widget row height is 20 px'
+const MIN_WIDTH_TEST =
+  'a node with widgets cannot be resized narrower than 210 px'
+const MIN_WIDTH_REQUIREMENT = 'Minimum node width with widgets is 210 px'
 const SLIDER_TEST =
   'Slider draws its knob and commits the dragged value on release'
 const SLIDER_2D_TEST =
@@ -126,6 +129,15 @@ describe('buildSection', () => {
     }
   )
 
+  it('accepts a Nodes 2.0 result without a Litegraph control when the required value is a LiteGraph constant', () => {
+    const row = rowNamed(
+      rows([recorded({ renderer: 'nodes2', status: 'passed' })]),
+      ROW_HEIGHT_REQUIREMENT
+    )
+
+    expect(row).toMatchObject({ litegraph: 'none', nodes2: 'pass' })
+  })
+
   it('is a test failure when repeated runs disagree', () => {
     const row = rowNamed(
       rows([
@@ -150,8 +162,8 @@ describe('buildSection', () => {
     'requires complete evidence: %s',
     ([, renderer, status, litegraph, nodes2]) => {
       const row = rowNamed(
-        rows([recorded({ renderer, status })]),
-        ROW_HEIGHT_REQUIREMENT
+        rows([recorded({ title: MIN_WIDTH_TEST, renderer, status })]),
+        MIN_WIDTH_REQUIREMENT
       )
 
       expect(row).toMatchObject({ litegraph, nodes2 })
