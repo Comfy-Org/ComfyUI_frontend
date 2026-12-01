@@ -21,7 +21,9 @@ export interface DailyBudget {
 }
 
 export interface BudgetStore {
+  /** Null when no valid record exists; throws when storage cannot be read. */
   read: () => DailyBudget | null
+  /** Throws when storage cannot be written. */
   write: (budget: DailyBudget) => void
 }
 
@@ -46,7 +48,11 @@ export interface SlotRequest {
 }
 
 interface SlotClaim {
-  /** Spends the budget. Returns false if the claim already ended. */
+  /**
+   * Spends the budget. Returns false if the claim already ended, was already
+   * confirmed, or the budget could not be saved (then nothing changes and
+   * the caller may retry or release).
+   */
   confirmRender: () => boolean
   /** Frees the slot. Safe to call more than once. */
   release: () => void
@@ -56,7 +62,10 @@ interface SlotClaim {
 
 export type SlotResult =
   | { claimed: true; claim: SlotClaim }
-  | { claimed: false; reason: 'slot_held' | 'budget_used' }
+  | {
+      claimed: false
+      reason: 'slot_held' | 'budget_used' | 'budget_unreadable'
+    }
 
 /** Reads today's budget; a record from another day counts as unspent. */
 export function readBudget(store: BudgetStore, day: string): DailyBudget {
@@ -80,9 +89,25 @@ function spend(
   return budget
 }
 
+function budgetBlock(
+  store: BudgetStore,
+  request: SlotRequest
+): 'budget_used' | 'budget_unreadable' | null {
+  if (request.budget === 'none') return null
+  try {
+    return budgetSpent(readBudget(store, request.day), request.budget)
+      ? 'budget_used'
+      : null
+  } catch {
+    return 'budget_unreadable'
+  }
+}
+
 /**
  * Tries to take the slot without waiting. A held slot or a budget already
- * spent today returns the reason; the caller defers the message.
+ * spent today returns the reason; the caller defers the message. A budget
+ * that cannot be read refuses budget-using claims rather than risk a second
+ * push.
  */
 export function claimPushedSlot(
   locks: SlotLocks,
@@ -97,8 +122,9 @@ export function claimPushedSlot(
           resolveResult({ claimed: false, reason: 'slot_held' })
           return
         }
-        if (budgetSpent(readBudget(store, request.day), request.budget)) {
-          resolveResult({ claimed: false, reason: 'budget_used' })
+        const blocked = budgetBlock(store, request)
+        if (blocked) {
+          resolveResult({ claimed: false, reason: blocked })
           return
         }
         return holdSlot(store, request, timeoutMs, (claim) =>
@@ -133,16 +159,26 @@ function holdSlot(
   onClaim({
     confirmRender: () => {
       if (ended || rendered) return false
+      if (!saveSpend(store, request)) return false
       rendered = true
       clearTimeout(timer)
-      const budget = readBudget(store, request.day)
-      store.write(spend(budget, request.budget, request.messageId))
       return true
     },
     release: () => endWith('released'),
     released
   })
   return released
+}
+
+function saveSpend(store: BudgetStore, request: SlotRequest): boolean {
+  if (request.budget === 'none') return true
+  try {
+    const budget = readBudget(store, request.day)
+    store.write(spend(budget, request.budget, request.messageId))
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Holds the slot for one tab only, where Web Locks are unavailable. */
@@ -168,9 +204,9 @@ export function createStorageBudgetStore(
 ): BudgetStore {
   return {
     read() {
+      const raw = storage.getItem(key)
+      if (!raw) return null
       try {
-        const raw = storage.getItem(key)
-        if (!raw) return null
         const parsed: unknown = JSON.parse(raw)
         return isDailyBudget(parsed) ? parsed : null
       } catch {

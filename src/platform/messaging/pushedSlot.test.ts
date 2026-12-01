@@ -192,6 +192,64 @@ describe('claimPushedSlot', () => {
   })
 })
 
+describe('claimPushedSlot with failing storage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  const unreadable: BudgetStore = {
+    read: () => {
+      throw new Error('storage blocked')
+    },
+    write: () => {}
+  }
+
+  it('refuses a budget-using claim when the budget cannot be read', async () => {
+    const result = await claimPushedSlot(sharedLocks(), unreadable, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(result).toEqual({ claimed: false, reason: 'budget_unreadable' })
+  })
+
+  it('still lets a budget-exempt message claim and confirm', async () => {
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), unreadable, {
+        messageId: 'critical',
+        day: DAY,
+        budget: 'none'
+      })
+    )
+    expect(claim.confirmRender()).toBe(true)
+  })
+
+  it('leaves the claim unconfirmed when the spend cannot be saved', async () => {
+    let failWrite = true
+    const store = memoryStore()
+    const flaky: BudgetStore = {
+      read: store.read,
+      write: (budget) => {
+        if (failWrite) throw new Error('quota')
+        store.write(budget)
+      }
+    }
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), flaky, {
+        messageId: 'whatsnew',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+    expect(claim.confirmRender()).toBe(false)
+    expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
+
+    failWrite = false
+    expect(claim.confirmRender()).toBe(true)
+    expect(readBudget(store, DAY).pushedMessageId).toBe('whatsnew')
+  })
+})
+
 describe('createStorageBudgetStore', () => {
   function fakeStorage(seed: Record<string, string> = {}) {
     const data = new Map(Object.entries(seed))
@@ -207,6 +265,16 @@ describe('createStorageBudgetStore', () => {
     const store = createStorageBudgetStore(fakeStorage())
     store.write({ day: DAY, pushedMessageId: 'whatsnew' })
     expect(store.read()).toEqual({ day: DAY, pushedMessageId: 'whatsnew' })
+  })
+
+  it('throws when storage cannot be read', () => {
+    const store = createStorageBudgetStore({
+      getItem: () => {
+        throw new Error('blocked')
+      },
+      setItem: () => {}
+    })
+    expect(() => store.read()).toThrow('blocked')
   })
 
   it.for([

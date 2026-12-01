@@ -114,7 +114,10 @@ export function createAttemptTracker(
   return {
     begin(message, at) {
       const attemptId = newId()
-      const attempt: Attempt = { message, shown: false }
+      const attempt: Attempt = {
+        message: { id: message.id, version: message.version },
+        shown: false
+      }
       attempts.set(attemptId, attempt)
       return event(attemptId, attempt, 'eligible', at)
     },

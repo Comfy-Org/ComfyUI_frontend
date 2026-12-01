@@ -67,6 +67,17 @@ describe('createAttemptTracker', () => {
     expect(events.at(-1)?.kind).toBe('shown')
   })
 
+  it('keeps the version the attempt began with', () => {
+    const { t } = tracker()
+    const message = { id: 'whatsnew', version: 1 }
+    const { attemptId } = t.begin(message, NOW)
+    message.version = 2
+    expect(t.record(attemptId, 'shown', NOW)).toMatchObject({
+      messageId: 'whatsnew',
+      version: 1
+    })
+  })
+
   it('ignores an unknown attempt', () => {
     const { t, events } = tracker()
     expect(t.record('nope', 'shown', NOW)).toBeNull()
