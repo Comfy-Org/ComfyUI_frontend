@@ -11,6 +11,8 @@ describe('readFrameMessage', () => {
     { type: 'step-shown', step: 'models' },
     { type: 'content-height', height: 304 },
     { type: 'content-height', height: null },
+    { type: 'limit-shown', shown: true },
+    { type: 'limit-shown', shown: false },
     {
       type: 'build-started',
       kind: 'update',
@@ -95,6 +97,14 @@ describe('readFrameMessage', () => {
     {
       label: 'content-height of no pixels',
       data: { type: 'content-height', height: 0 }
+    },
+    {
+      label: 'limit-shown with no shown flag',
+      data: { type: 'limit-shown' }
+    },
+    {
+      label: 'limit-shown as a string',
+      data: { type: 'limit-shown', shown: 'true' }
     },
     {
       label: 'build-started with an unknown kind',
