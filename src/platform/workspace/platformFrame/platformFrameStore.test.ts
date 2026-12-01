@@ -290,6 +290,43 @@ describe('usePlatformFrameStore', () => {
     expect(store.contentHeight).toBeNull()
   })
 
+  it('keeps the limit screen shown until Platform says it went', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.isLimitShown).toBe(true)
+
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame loads a new page', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame closes', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    store.dismiss()
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
   it('takes a shown step only on the pre-install screen', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()
