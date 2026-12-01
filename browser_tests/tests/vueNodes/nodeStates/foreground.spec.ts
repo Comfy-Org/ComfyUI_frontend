@@ -101,6 +101,33 @@ test.describe(
       })
     })
 
+    test('a hook that sets no fill draws in the node title color like the classic renderer', async ({
+      comfyPage
+    }) => {
+      const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
+      await comfyPage.page.evaluate((painter) => {
+        window.app!.graph.getNodeById(painter)!.onDrawForeground = (ctx) => {
+          ctx.fillRect(0, 0, 20, 20)
+        }
+        window.app!.canvas.setDirty(true, true)
+      }, painter)
+
+      await test.step('unselected nodes use the title color', async () => {
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
+          .toBe('153,153,153,255')
+      })
+
+      await test.step('selected nodes use the selected title color', async () => {
+        await (
+          await comfyPage.vueNodes.getFixtureByTitle('Empty Latent Image')
+        ).select()
+        await expect
+          .poll(() => overlayPixelAt(comfyPage, painter, 'corner'))
+          .toBe('255,255,255,255')
+      })
+    })
+
     test('a throwing hook does not stop other nodes drawing', async ({
       comfyPage
     }) => {

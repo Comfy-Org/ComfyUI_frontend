@@ -10,6 +10,7 @@ import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUt
 interface ForegroundStyle {
   nodeOpacity: number
   outlineColor: string
+  selectedTitleColor: string
 }
 
 const failedNodes = new WeakSet<LGraphNode>()
@@ -62,7 +63,10 @@ function drawForeground(
   ctx.save()
   ctx.translate(node.pos[0], node.pos[1])
   ctx.globalAlpha = renderedOpacity(node, style)
-  ctx.font = canvas.inner_text_font
+  ctx.font = node.titleFontStyle
+  ctx.fillStyle = canvas.selectedItems.has(node)
+    ? style.selectedTitleColor
+    : node.constructor.title_text_color || canvas.node_title_color
   ctx.strokeStyle = style.outlineColor
   canvas.current_node = node
   const { save, restore } = ctx
