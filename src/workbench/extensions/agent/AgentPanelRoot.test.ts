@@ -17782,6 +17782,22 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it.for([
+    { listing: 'listed', workflows: [{ id: 'wf-42', name: 'current' }] },
+    { listing: 'unlisted', workflows: [] }
+  ])(
+    'does not pair the late ack thread with the rebound workflow when the previous workflow is $listing',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-42')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+
+      useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+    }
+  )
+
   it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
     const tab = makeTab('wf-42')
     const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
