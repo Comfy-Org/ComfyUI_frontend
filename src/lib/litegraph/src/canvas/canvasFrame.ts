@@ -1,4 +1,4 @@
-type FramePhase = 'update' | 'present'
+type FramePhase = 'update' | 'draw' | 'present'
 
 type FrameCallback = (frameIntervalMs: number) => void
 
@@ -11,6 +11,7 @@ export function onCanvasFrame(
 ): () => void {
   const frame = frames.get(canvas) ?? {
     update: new Set<FrameCallback>(),
+    draw: new Set<FrameCallback>(),
     present: new Set<FrameCallback>()
   }
   frames.set(canvas, frame)
