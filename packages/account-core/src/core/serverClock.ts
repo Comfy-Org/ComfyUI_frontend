@@ -12,12 +12,25 @@ export function clockSkewMs(response: Response, headersAt: number): number {
     : 0
 }
 
-/** The wall clock's offset from the monotonic clock; it moves only when the wall clock is set. */
-export function wallClockOffsetMs(now: number): number {
-  return now - performance.now()
+/** A moment tracked on both the wall clock and the monotonic clock. */
+export interface Deadline {
+  readonly wall: number
+  readonly monotonic: number
 }
 
-/** The wall clock was set by more than the tolerance since `offsetMs` was read. */
-export function wallClockMovedSince(offsetMs: number, now: number): boolean {
-  return Math.abs(wallClockOffsetMs(now) - offsetMs) > CLOCK_SKEW_TOLERANCE_MS
+/** The deadline `ms` after a wall/monotonic sample taken together. */
+export function deadlineAfter(
+  ms: number,
+  wallNow: number,
+  monotonicNow: number = performance.now()
+): Deadline {
+  return { wall: wallNow + ms, monotonic: monotonicNow + ms }
+}
+
+/** Time left by whichever clock says less, so neither a set wall clock nor a paused monotonic one extends it. */
+export function remainingMs(deadline: Deadline, wallNow: number): number {
+  return Math.min(
+    deadline.wall - wallNow,
+    deadline.monotonic - performance.now()
+  )
 }

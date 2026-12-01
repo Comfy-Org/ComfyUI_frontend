@@ -579,6 +579,103 @@ describe('createSessionTokenMint', () => {
       expect(sent).toHaveLength(2)
     })
 
+    it('re-mints when the browser clock is corrected while the token body is loading', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const body = JSON.stringify(
+            tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE)
+          )
+          return new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  if (index === 1) {
+                    clock.now -= HOUR
+                    clock.wallShift -= HOUR
+                  }
+                  controller.enqueue(new TextEncoder().encode(body))
+                  controller.close()
+                }
+              },
+              { highWaterMark: 0 }
+            ),
+            {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/json',
+                Date: new Date(serverNow).toUTCString()
+              }
+            }
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('keeps serving a valid token and lifts the backoff on time when the clock is corrected during a 429', async () => {
+      const { mint, sent } = setup({
+        respond: (request, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const date = { Date: new Date(serverNow).toUTCString() }
+          return request.headers['x-comfy-workspace-id'] === 'ws-b' &&
+            index === 2
+            ? json(
+                429,
+                { code: 'rate_limited', message: 'x' },
+                {
+                  ...date,
+                  'Retry-After': '30'
+                }
+              )
+            : json(
+                200,
+                tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE),
+                date
+              )
+        }
+      })
+
+      await mint.mint('ws-a')
+      clock.now += MINUTE
+      await mint.mint('ws-b')
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+
+      expect(await mint.mint('ws-a')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1' }
+      })
+      clock.now += 31_000
+      expect(await mint.mint('ws-b')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-3' }
+      })
+      expect(sent).toHaveLength(3)
+    })
+
+    it('re-mints after a sleep that paused the monotonic clock', async () => {
+      const { mint, sent } = setup()
+
+      await mint.mint()
+      clock.now += 30 * MINUTE
+      clock.wallShift += 30 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
     it('refuses a token the server already let expire even when the slow browser would call it fresh', async () => {
       const { mint } = setup({
         respond: () => {
