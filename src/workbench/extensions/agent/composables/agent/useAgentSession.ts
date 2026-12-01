@@ -179,6 +179,8 @@ export interface AgentSessionDeps {
       sent: WorkflowTurnContext | undefined,
       previousWorkflowId: string | null
     ): void
+    /** Where the send's originating tab lives now, if it is still open. */
+    liveTabPath?(sent: WorkflowTurnContext): string | undefined
     restored?(
       workflowId: string | undefined,
       isCurrent: () => boolean
@@ -2224,11 +2226,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     ack: AgentTurnAccepted,
     wfContext: WorkflowTurnContext | undefined
   ): string | undefined {
-    if (wfContext?.id !== undefined) return wfContext.id
+    if (wfContext === undefined) return undefined
+    if (wfContext.id !== undefined) return wfContext.id
+    const tabPath = workflow?.liveTabPath?.(wfContext) ?? wfContext.tabPath
     if (
       ack.workflow_id !== undefined &&
-      wfContext?.tabPath !== undefined &&
-      bindingStore.tabPathFor(ack.workflow_id) === wfContext.tabPath
+      bindingStore.tabPathFor(ack.workflow_id) === tabPath
     )
       return ack.workflow_id
     return undefined

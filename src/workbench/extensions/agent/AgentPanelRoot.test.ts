@@ -17648,7 +17648,10 @@ describe('AgentPanelRoot workflow binding', () => {
     ])
   })
 
-  function holdMintAck(): { posted: () => boolean; release: () => void } {
+  function holdMintAck(workflowId = 'wf-fresh'): {
+    posted: () => boolean
+    release: () => void
+  } {
     let posted = false
     let release: () => void = () => undefined
     const held = new Promise<void>((resolve) => {
@@ -17661,7 +17664,7 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/messages') && init?.method === 'POST') {
           posted = true
           await held
-          return json(202, ack('wf-fresh', 'm-1'))
+          return json(202, ack(workflowId, 'm-1'))
         }
         if (url.includes('/messages')) return json(200, [])
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
@@ -17676,8 +17679,10 @@ describe('AgentPanelRoot workflow binding', () => {
     return { posted: () => posted, release: () => release() }
   }
 
-  async function sendWhileMintAckIsHeld(): Promise<() => void> {
-    const ackHold = holdMintAck()
+  async function sendWhileMintAckIsHeld(
+    workflowId?: string
+  ): Promise<() => void> {
+    const ackHold = holdMintAck(workflowId)
     renderWithSelectedTarget()
     await sendFromComposer('build a graph')
     await vi.waitFor(() => expect(ackHold.posted()).toBe(true))
@@ -17741,6 +17746,36 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
     expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-other')).toBe(
       tab.path
+    )
+  })
+
+  it('keeps a tab rebound while the message was in flight when a late ack names its previous workflow', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    releaseAck()
+    await settleFollow()
+
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-other'
+    )
+  })
+
+  it('remembers the chat for a minted workflow whose tab was saved and backgrounded in flight', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const background = addTab('workflows/background.json')
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(origin, 'workflows/saved.json')
+    Object.assign(origin, { isTemporary: false })
+    await activateTabAsUser(background)
+    await settleFollow()
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentOpenChatsStore().recall('wf-fresh')).toBe('th-1')
     )
   })
 

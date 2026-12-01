@@ -1104,15 +1104,17 @@ function onWorkflowAdopted(
 ): void {
   if (sent === undefined) return
   const tab = originWorkflow(sent)
-  if (!tab) return
+  const tabWorkflowId = tab && cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
-      ? cloudIdFor(tab) === undefined &&
+      ? tab !== undefined &&
+        tabWorkflowId === undefined &&
         bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId
+      : sent.id === workflowId &&
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId)
   if (adoptable) {
-    bindingStore.bind(workflowId, tab.path)
+    bindingStore.bind(workflowId, tab?.path ?? sent.tabPath)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1312,6 +1314,7 @@ const {
     current: targetWorkflowTurnContext,
     ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
+    liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
     prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
