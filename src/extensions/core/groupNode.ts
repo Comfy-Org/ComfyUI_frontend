@@ -1016,9 +1016,6 @@ export class GroupNodeHandler {
         }
         yield { phase: 'widgets', apply: updateWidgets }
         yield { phase: 'reconnect', apply: reconnectInputs }
-        // Keep each external output replacement as its own lifecycle step so
-        // expansion ownership is revalidated before the next original link is
-        // touched. A connection callback can invalidate a member synchronously.
         for (
           let groupOutputId = 0;
           groupOutputId < node.outputs.length;

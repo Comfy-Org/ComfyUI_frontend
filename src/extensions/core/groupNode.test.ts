@@ -1523,13 +1523,13 @@ describe('legacy group lifecycle ownership', () => {
       expect(secondConnectionChanged).not.toHaveBeenCalled()
     })
 
-    it('preserves the next output when an earlier restoration callback throws', () => {
+    it('restores remaining replaced outputs after a restoration callback throws', () => {
       const { graph, definition, group, handler, targets } =
         groupWithTwoOutputs()
       const [first, second] = targets
       const callbackError = new Error('restoration callback failed')
       let invalidated = false
-      first.onConnectionsChange = (_side, _slot, connected, link) => {
+      second.onConnectionsChange = (_side, _slot, connected, link) => {
         if (!connected) return
         if (link?.origin_id !== group.id) {
           invalidated = true
@@ -1545,7 +1545,7 @@ describe('legacy group lifecycle ownership', () => {
         refused: true,
         interference: { cleanupErrors: [callbackError] }
       })
-      expect(second.getInputLink(0)?.origin_id).toBe(group.id)
+      expect(first.getInputLink(0)?.origin_id).toBe(group.id)
     })
   })
 
