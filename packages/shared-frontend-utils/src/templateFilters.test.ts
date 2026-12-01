@@ -97,6 +97,30 @@ describe('sortTemplates', () => {
     expect(names(sortTemplates(templates, sort, score))).toEqual(expected)
   })
 
+  it('keeps the input order for equal keys', () => {
+    const tied: FilterableTemplate[] = [
+      { name: 'first', usage: 5 },
+      { name: 'second', usage: 5 },
+      { name: 'third', usage: 9 }
+    ]
+    expect(names(sortTemplates(tied, 'popular', () => 0))).toEqual([
+      'third',
+      'first',
+      'second'
+    ])
+  })
+
+  it('sorts alphabetically by the localized title first', () => {
+    const localized: FilterableTemplate[] = [
+      { name: 'a', title: 'Alpha', localizedTitle: 'Zeta' },
+      { name: 'b', title: 'Beta' }
+    ]
+    expect(names(sortTemplates(localized, 'alphabetical', () => 0))).toEqual([
+      'b',
+      'a'
+    ])
+  })
+
   it('does not change the input order', () => {
     const input = [...templates]
     sortTemplates(input, 'popular', () => 0)
