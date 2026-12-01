@@ -43,7 +43,76 @@ export function formatNumericWidgetValue(
   return coerceNumericWidgetValue(value).toFixed(precision)
 }
 
-export function evaluateInput(input: string): number | undefined {
+function localeNumberSymbols(locale: string) {
+  const format = new Intl.NumberFormat(locale)
+  const parts = format.formatToParts(-1111111.1)
+  const symbol = (type: Intl.NumberFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value
+  return {
+    digits: Array.from({ length: 10 }, (_, digit) => format.format(digit)),
+    decimal: symbol('decimal') ?? '.',
+    group: symbol('group'),
+    minusSign: symbol('minusSign') ?? '-',
+    bidiMarks: parts
+      .filter((part) => part.type === 'literal')
+      .map((part) => part.value)
+  }
+}
+
+function escapeForCharacterClass(chars: string) {
+  return chars.replace(/[\\\]^-]/g, '\\$&')
+}
+
+function resolveSeparators(
+  numberToken: string,
+  decimals: ReadonlySet<string>,
+  groups: ReadonlySet<string>
+) {
+  const chars = Array.from(numberToken)
+  const decimalIndex = chars.findLastIndex(
+    (char) =>
+      decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
+  )
+  return chars
+    .map((char, index) =>
+      index === decimalIndex ? '.' : groups.has(char) ? '' : char
+    )
+    .join('')
+}
+
+function toAsciiNumber(input: string, locales: readonly string[]) {
+  const symbols = locales.map(localeNumberSymbols)
+  const decimals = new Set(['.', ...symbols.map(({ decimal }) => decimal)])
+  const groups = new Set(
+    symbols.flatMap(({ group }) => (group === undefined ? [] : [group]))
+  )
+  const replacements = new Map(
+    symbols.flatMap(({ digits, minusSign, bidiMarks }) => [
+      ...digits.map<[string, string]>((digit, value) => [digit, `${value}`]),
+      ...bidiMarks.map<[string, string]>((mark) => [mark, '']),
+      [minusSign, '-'] satisfies [string, string]
+    ])
+  )
+  const separators = escapeForCharacterClass([...decimals, ...groups].join(''))
+  return Array.from(input, (char) => replacements.get(char) ?? char)
+    .join('')
+    .replace(new RegExp(`[\\d${separators}]+`, 'gu'), (numberToken) =>
+      resolveSeparators(numberToken, decimals, groups)
+    )
+}
+
+/**
+ * Parses a typed number or arithmetic expression, also accepting the digits,
+ * decimal and group separators, and minus sign of each of `locales`. In each
+ * number, the last decimal separator that appears only once is the decimal
+ * point and group separators are removed; any other separator is invalid.
+ */
+export function evaluateInput(
+  rawInput: string,
+  locales: readonly string[] = navigator.languages
+): number | undefined {
+  const input = toAsciiNumber(rawInput, locales)
+  if (input.trim() === '' && rawInput.trim() !== '') return undefined
   const result = evaluateMathExpression(input)
   if (result !== undefined) {
     if (!isFinite(result)) return undefined
