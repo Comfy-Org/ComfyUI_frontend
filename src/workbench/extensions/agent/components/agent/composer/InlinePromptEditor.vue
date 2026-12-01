@@ -719,6 +719,14 @@ watch(
 )
 
 watch(
+  () => caretRequest,
+  (request) => {
+    if (request) focusRequestedCaret()
+  },
+  { flush: 'post' }
+)
+
+watch(
   () => [label, expanded, referenceMenuId, activeDescendant, searchHint],
   () => view?.setProps({})
 )

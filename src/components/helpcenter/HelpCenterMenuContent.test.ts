@@ -14,8 +14,9 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
@@ -48,16 +49,27 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
-
-const agent = vi.hoisted(() => ({
-  withConsent: vi.fn(async (_trigger: string, onAccept: () => void) =>
-    onAccept()
-  )
-}))
 vi.mock<unknown>(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
-  () => ({ useAgentConsent: () => ({ withConsent: agent.withConsent }) })
+  () => ({
+    useAgentConsent: () => ({
+      withConsent: async (_trigger: string, onAccept: () => void) => onAccept()
+    })
+  })
 )
+
+function mockTelemetry() {
+  const telemetry = {
+    trackAgentPanelOpened: vi.fn(),
+    trackHelpResourceClicked: vi.fn(),
+    trackHelpCenterOpened: vi.fn(),
+    trackHelpCenterClosed: vi.fn()
+  }
+  vi.mocked(useTelemetry).mockReturnValue(
+    telemetry as unknown as ReturnType<typeof useTelemetry>
+  )
+  return telemetry
+}
 
 vi.mock<unknown>(import('@/utils/envUtil'), () => ({
   electronAPI: () => null
@@ -305,7 +317,6 @@ describe('HelpCenterMenuContent ask agent item', () => {
   beforeEach(() => {
     distribution.isCloud = false
     useAgentPanelStore().enabled = true
-    agent.withConsent.mockClear()
   })
 
   it('sits between Give Feedback and Help & Support', () => {
@@ -318,28 +329,33 @@ describe('HelpCenterMenuContent ask agent item', () => {
     expect(labels).toEqual(['Give Feedback', 'Ask agent', 'Help & Support'])
   })
 
-  it('opens the agent panel after consent and closes the help center', async () => {
+  it('opens the agent panel from the help center and closes the menu', async () => {
+    const telemetry = mockTelemetry()
     const { user, emitted } = renderComponent()
 
     await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
 
-    expect(agent.withConsent).toHaveBeenCalledWith(
-      'button_click',
-      expect.any(Function)
-    )
     expect(useAgentPanelStore().isVisible).toBe(true)
+    expect(telemetry.trackAgentPanelOpened).toHaveBeenCalledWith({
+      source: 'help_center'
+    })
+    expect(telemetry.trackHelpResourceClicked).toHaveBeenCalledWith({
+      resource_type: 'agent',
+      is_external: false,
+      source: 'help_center'
+    })
     expect(emitted('close')).toHaveLength(1)
   })
 
-  it('asks the composer to take focus when the panel opens', async () => {
+  it('switches an open panel back to the chat', async () => {
+    const panel = useAgentPanelStore()
+    panel.open('topbar_button')
+    panel.view = { screen: 'skills' }
     const { user } = renderComponent()
 
     await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
 
-    expect(useAgentComposerStore().pendingCaret).toEqual({
-      textOffset: 0,
-      referenceIndex: 0
-    })
+    expect(panel.view).toEqual({ screen: 'chat' })
   })
 
   it.for([

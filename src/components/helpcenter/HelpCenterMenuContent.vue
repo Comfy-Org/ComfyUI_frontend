@@ -186,7 +186,7 @@ import { useManagerDialog } from '@/platform/customNodes/manager/composables/dia
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 import { useComfyManagerService } from '@/platform/customNodes/manager/services/comfyManagerService'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
+import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -229,8 +229,8 @@ const commandStore = useCommandStore()
 const settingStore = useSettingStore()
 const telemetry = useTelemetry()
 const agentPanelStore = useAgentPanelStore()
+const agentPanel = useOpenAgentPanel('help_center')
 const composerStore = useAgentComposerStore()
-const { withConsent } = useAgentConsent()
 
 // Track when help center was opened
 const openedAt = ref(Date.now())
@@ -357,11 +357,10 @@ const menuItems = computed<MenuItem[]>(() => {
       label: t('helpCenter.askAgent'),
       visible: showAskAgent.value,
       action: () => {
-        emit('close')
-        void withConsent('button_click', () => {
-          if (!agentPanelStore.enabled) return
-          if (!agentPanelStore.isVisible) composerStore.focusAtEnd()
-          agentPanelStore.open()
+        trackResourceClick('agent', false)
+        void agentPanel.open().then((opened) => {
+          emit('close')
+          if (opened) composerStore.focusAtEnd()
         })
       }
     },
@@ -369,7 +368,7 @@ const menuItems = computed<MenuItem[]>(() => {
       key: 'help',
       type: 'item',
       class: showAskAgent.value
-        ? 'relative after:absolute after:inset-x-0 after:-bottom-1 after:border-b'
+        ? 'relative mb-2 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-2 after:border-b'
         : undefined,
       icon: 'icon-[lucide--message-circle-question]',
       label: t('helpCenter.help'),
@@ -490,7 +489,8 @@ const trackResourceClick = (
     | 'help_feedback'
     | 'manager'
     | 'release_notes'
-    | 'status',
+    | 'status'
+    | 'agent',
   isExternal: boolean
 ): void => {
   telemetry?.trackHelpResourceClicked({

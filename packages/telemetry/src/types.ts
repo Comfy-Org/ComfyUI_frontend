@@ -876,6 +876,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'help_center'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -1646,6 +1647,7 @@ export interface HelpResourceClickedMetadata {
     | 'manager'
     | 'release_notes'
     | 'status'
+    | 'agent'
   is_external: boolean
   source:
     | 'menu'
