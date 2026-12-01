@@ -1,0 +1,342 @@
+diff --git a/dist/runtime-core.cjs.js b/dist/runtime-core.cjs.js
+index bb87db795cada84158c7a473ceb896d120001e9c..6f56210dfcc391eabe9d1c41787f2f39f2f2e324 100644
+--- a/dist/runtime-core.cjs.js
++++ b/dist/runtime-core.cjs.js
+@@ -6000,7 +6000,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+         (oldVNode.type === Fragment || // - In the case of different nodes, there is going to be a replacement
+         // which also requires the correct parent container
+         !isSameVNodeType(oldVNode, newVNode) || // - In the case of a component, it could contain anything.
+-        oldVNode.shapeFlag & (6 | 64 | 128)) ? hostParentNode(oldEl) : (
++        oldVNode.shapeFlag & (6 | 64 | 128)) ? parentNodeOf(oldVNode, oldEl) || fallbackContainer : (
+           // In other cases, the parent container is not actually used so we
+           // just pass the block element here to avoid a DOM parentNode call.
+           fallbackContainer
+@@ -6363,7 +6363,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+           prevTree,
+           nextTree,
+           // parent may have changed if it's in a teleport
+-          hostParentNode(prevTree.el),
++          parentNodeOf(prevTree, prevTree.el),
+           // anchor may have changed if it's in a fragment
+           getNextHostNode(prevTree),
+           instance,
+@@ -6867,7 +6867,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const { type, el, anchor, transition } = vnode;
+     const isFragment = type === Fragment;
+     if (isFragment && !transition) {
+-      removeFragment(el, anchor);
++      removeFragment(el, anchor, vnode);
+       return;
+     }
+     if (type === Static) {
+@@ -6880,8 +6880,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
+     const performRemove = () => {
+       if (isFragment) {
+-        if (hostParentNode(el)) {
+-          removeFragment(el, anchor);
++        if (parentNodeOf(vnode, el)) {
++          removeFragment(el, anchor, vnode);
+         }
+       } else {
+         hostRemove(el);
+@@ -6903,7 +6903,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       performRemove();
+     }
+   };
+-  const removeFragment = (cur, end) => {
++  const removeFragment = (cur, end, vnode) => {
++    if (vnode && !isFragmentRangeIntact(cur, end)) {
++      removeDetachedFragment(vnode);
++      return;
++    }
+     let next;
+     while (cur !== end) {
+       next = hostNextSibling(cur);
+@@ -6912,6 +6916,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+     }
+     hostRemove(end);
+   };
++  // ComfyUI patch: when a translator detached a vnode's first host node,
++  // find its parent through the end anchor instead of returning null.
++  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // ComfyUI patch: browser page translation can drop the empty text nodes
++  // used as fragment anchors. The el..anchor sibling walk above would then
++  // run off the end of the list and throw on null. When the range is broken,
++  // remove the host nodes of the fragment's children one by one instead.
++  const isFragmentRangeIntact = (cur, end) => {
++    if (!cur || !end || !cur.parentNode) return false;
++    while (cur && cur !== end) {
++      cur = hostNextSibling(cur);
++    }
++    return cur === end;
++  };
++  const removeDetachedFragment = (vnode) => {
++    const { el, anchor, children } = vnode;
++    if (Array.isArray(children)) {
++      for (let i = 0; i < children.length; i++) {
++        removeVNodeHostNodes(children[i]);
++      }
++    }
++    if (el) hostRemove(el);
++    if (anchor) hostRemove(anchor);
++  };
++  const removeVNodeHostNodes = (vnode) => {
++    if (!vnode || typeof vnode !== "object") return;
++    if (vnode.shapeFlag & 256) return;
++    if (vnode.component) {
++      removeVNodeHostNodes(vnode.component.subTree);
++      return;
++    }
++    if (vnode.shapeFlag & 128) {
++      if (vnode.suspense) removeVNodeHostNodes(vnode.suspense.activeBranch);
++      return;
++    }
++    if (vnode.type === Fragment) {
++      removeFragment(vnode.el, vnode.anchor, vnode);
++      return;
++    }
++    if (vnode.type === Static) {
++      if (isFragmentRangeIntact(vnode.el, vnode.anchor)) {
++        removeStaticNode(vnode);
++        return;
++      }
++    }
++    if (vnode.shapeFlag & 64) {
++      removeDetachedFragment(vnode);
++      return;
++    }
++    if (vnode.el) hostRemove(vnode.el);
++    if (vnode.type === Static && vnode.anchor) hostRemove(vnode.anchor);
++  };
+   const unmountComponent = (instance, parentSuspense, doRemove) => {
+     if (instance.type.__hmrId) {
+       unregisterHMR(instance);
+diff --git a/dist/runtime-core.cjs.prod.js b/dist/runtime-core.cjs.prod.js
+index b81dd022cef343177e958d7d47ff94b30c389bef..d2aa3da8c329dfaa8a4c8e32f6b7451fb75eb90c 100644
+--- a/dist/runtime-core.cjs.prod.js
++++ b/dist/runtime-core.cjs.prod.js
+@@ -4588,7 +4588,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+         (oldVNode.type === Fragment || // - In the case of different nodes, there is going to be a replacement
+         // which also requires the correct parent container
+         !isSameVNodeType(oldVNode, newVNode) || // - In the case of a component, it could contain anything.
+-        oldVNode.shapeFlag & (6 | 64 | 128)) ? hostParentNode(oldEl) : (
++        oldVNode.shapeFlag & (6 | 64 | 128)) ? parentNodeOf(oldVNode, oldEl) || fallbackContainer : (
+           // In other cases, the parent container is not actually used so we
+           // just pass the block element here to avoid a DOM parentNode call.
+           fallbackContainer
+@@ -4891,7 +4891,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+           prevTree,
+           nextTree,
+           // parent may have changed if it's in a teleport
+-          hostParentNode(prevTree.el),
++          parentNodeOf(prevTree, prevTree.el),
+           // anchor may have changed if it's in a fragment
+           getNextHostNode(prevTree),
+           instance,
+@@ -5375,7 +5375,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const { type, el, anchor, transition } = vnode;
+     const isFragment = type === Fragment;
+     if (isFragment && !transition) {
+-      removeFragment(el, anchor);
++      removeFragment(el, anchor, vnode);
+       return;
+     }
+     if (type === Static) {
+@@ -5388,8 +5388,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
+     const performRemove = () => {
+       if (isFragment) {
+-        if (hostParentNode(el)) {
+-          removeFragment(el, anchor);
++        if (parentNodeOf(vnode, el)) {
++          removeFragment(el, anchor, vnode);
+         }
+       } else {
+         hostRemove(el);
+@@ -5411,7 +5411,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       performRemove();
+     }
+   };
+-  const removeFragment = (cur, end) => {
++  const removeFragment = (cur, end, vnode) => {
++    if (vnode && !isFragmentRangeIntact(cur, end)) {
++      removeDetachedFragment(vnode);
++      return;
++    }
+     let next;
+     while (cur !== end) {
+       next = hostNextSibling(cur);
+@@ -5420,6 +5424,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+     }
+     hostRemove(end);
+   };
++  // ComfyUI patch: when a translator detached a vnode's first host node,
++  // find its parent through the end anchor instead of returning null.
++  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // ComfyUI patch: browser page translation can drop the empty text nodes
++  // used as fragment anchors. The el..anchor sibling walk above would then
++  // run off the end of the list and throw on null. When the range is broken,
++  // remove the host nodes of the fragment's children one by one instead.
++  const isFragmentRangeIntact = (cur, end) => {
++    if (!cur || !end || !cur.parentNode) return false;
++    while (cur && cur !== end) {
++      cur = hostNextSibling(cur);
++    }
++    return cur === end;
++  };
++  const removeDetachedFragment = (vnode) => {
++    const { el, anchor, children } = vnode;
++    if (Array.isArray(children)) {
++      for (let i = 0; i < children.length; i++) {
++        removeVNodeHostNodes(children[i]);
++      }
++    }
++    if (el) hostRemove(el);
++    if (anchor) hostRemove(anchor);
++  };
++  const removeVNodeHostNodes = (vnode) => {
++    if (!vnode || typeof vnode !== "object") return;
++    if (vnode.shapeFlag & 256) return;
++    if (vnode.component) {
++      removeVNodeHostNodes(vnode.component.subTree);
++      return;
++    }
++    if (vnode.shapeFlag & 128) {
++      if (vnode.suspense) removeVNodeHostNodes(vnode.suspense.activeBranch);
++      return;
++    }
++    if (vnode.type === Fragment) {
++      removeFragment(vnode.el, vnode.anchor, vnode);
++      return;
++    }
++    if (vnode.type === Static) {
++      if (isFragmentRangeIntact(vnode.el, vnode.anchor)) {
++        removeStaticNode(vnode);
++        return;
++      }
++    }
++    if (vnode.shapeFlag & 64) {
++      removeDetachedFragment(vnode);
++      return;
++    }
++    if (vnode.el) hostRemove(vnode.el);
++    if (vnode.type === Static && vnode.anchor) hostRemove(vnode.anchor);
++  };
+   const unmountComponent = (instance, parentSuspense, doRemove) => {
+     const { bum, scope, job, subTree, um, m, a } = instance;
+     invalidateMount(m);
+diff --git a/dist/runtime-core.esm-bundler.js b/dist/runtime-core.esm-bundler.js
+index e9706084fd13899046f62249f9d7130b8508fb09..94f3cb0ee8554424836f45a411b9e5298431c0a3 100644
+--- a/dist/runtime-core.esm-bundler.js
++++ b/dist/runtime-core.esm-bundler.js
+@@ -6050,7 +6050,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+         (oldVNode.type === Fragment || // - In the case of different nodes, there is going to be a replacement
+         // which also requires the correct parent container
+         !isSameVNodeType(oldVNode, newVNode) || // - In the case of a component, it could contain anything.
+-        oldVNode.shapeFlag & (6 | 64 | 128)) ? hostParentNode(oldEl) : (
++        oldVNode.shapeFlag & (6 | 64 | 128)) ? parentNodeOf(oldVNode, oldEl) || fallbackContainer : (
+           // In other cases, the parent container is not actually used so we
+           // just pass the block element here to avoid a DOM parentNode call.
+           fallbackContainer
+@@ -6424,7 +6424,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+           prevTree,
+           nextTree,
+           // parent may have changed if it's in a teleport
+-          hostParentNode(prevTree.el),
++          parentNodeOf(prevTree, prevTree.el),
+           // anchor may have changed if it's in a fragment
+           getNextHostNode(prevTree),
+           instance,
+@@ -6928,7 +6928,7 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const { type, el, anchor, transition } = vnode;
+     const isFragment = type === Fragment;
+     if (isFragment && !transition) {
+-      removeFragment(el, anchor);
++      removeFragment(el, anchor, vnode);
+       return;
+     }
+     if (type === Static) {
+@@ -6941,8 +6941,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+     const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
+     const performRemove = () => {
+       if (isFragment) {
+-        if (hostParentNode(el)) {
+-          removeFragment(el, anchor);
++        if (parentNodeOf(vnode, el)) {
++          removeFragment(el, anchor, vnode);
+         }
+       } else {
+         hostRemove(el);
+@@ -6964,7 +6964,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       performRemove();
+     }
+   };
+-  const removeFragment = (cur, end) => {
++  const removeFragment = (cur, end, vnode) => {
++    if (vnode && !isFragmentRangeIntact(cur, end)) {
++      removeDetachedFragment(vnode);
++      return;
++    }
+     let next;
+     while (cur !== end) {
+       next = hostNextSibling(cur);
+@@ -6973,6 +6977,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+     }
+     hostRemove(end);
+   };
++  // ComfyUI patch: when a translator detached a vnode's first host node,
++  // find its parent through the end anchor instead of returning null.
++  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // ComfyUI patch: browser page translation can drop the empty text nodes
++  // used as fragment anchors. The el..anchor sibling walk above would then
++  // run off the end of the list and throw on null. When the range is broken,
++  // remove the host nodes of the fragment's children one by one instead.
++  const isFragmentRangeIntact = (cur, end) => {
++    if (!cur || !end || !cur.parentNode) return false;
++    while (cur && cur !== end) {
++      cur = hostNextSibling(cur);
++    }
++    return cur === end;
++  };
++  const removeDetachedFragment = (vnode) => {
++    const { el, anchor, children } = vnode;
++    if (Array.isArray(children)) {
++      for (let i = 0; i < children.length; i++) {
++        removeVNodeHostNodes(children[i]);
++      }
++    }
++    if (el) hostRemove(el);
++    if (anchor) hostRemove(anchor);
++  };
++  const removeVNodeHostNodes = (vnode) => {
++    if (!vnode || typeof vnode !== "object") return;
++    if (vnode.shapeFlag & 256) return;
++    if (vnode.component) {
++      removeVNodeHostNodes(vnode.component.subTree);
++      return;
++    }
++    if (vnode.shapeFlag & 128) {
++      if (vnode.suspense) removeVNodeHostNodes(vnode.suspense.activeBranch);
++      return;
++    }
++    if (vnode.type === Fragment) {
++      removeFragment(vnode.el, vnode.anchor, vnode);
++      return;
++    }
++    if (vnode.type === Static) {
++      if (isFragmentRangeIntact(vnode.el, vnode.anchor)) {
++        removeStaticNode(vnode);
++        return;
++      }
++    }
++    if (vnode.shapeFlag & 64) {
++      removeDetachedFragment(vnode);
++      return;
++    }
++    if (vnode.el) hostRemove(vnode.el);
++    if (vnode.type === Static && vnode.anchor) hostRemove(vnode.anchor);
++  };
+   const unmountComponent = (instance, parentSuspense, doRemove) => {
+     if (!!(process.env.NODE_ENV !== "production") && instance.type.__hmrId) {
+       unregisterHMR(instance);
