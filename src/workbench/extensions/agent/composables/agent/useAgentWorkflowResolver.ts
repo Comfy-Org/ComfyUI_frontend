@@ -32,8 +32,8 @@ type WorkflowResolverDeps = {
   getWorkflowSidebarFile: AgentRestClient['getWorkflowSidebarFile']
 }
 
-export type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
-type CloudWorkflowRow = CloudWorkflowRecord | 'gone' | 'unknown'
+type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
+export type CloudWorkflowRow = CloudWorkflowRecord | 'gone' | 'unknown'
 export type ServerWorkflowContent =
   | { outcome: 'found'; content: Record<string, unknown> }
   | { outcome: 'none' }
@@ -157,6 +157,15 @@ export function useAgentWorkflowResolver({
   function boundCloudIdFor(workflow: ComfyWorkflow): string | undefined {
     const bound = bindings.workflowIdFor(workflow.path)
     return bound !== undefined && bindings.matchesWorkflow(bound, workflow)
+      ? bound
+      : undefined
+  }
+
+  function nonStaleBoundCloudIdFor(
+    workflow: ComfyWorkflow
+  ): string | undefined {
+    const bound = boundCloudIdFor(workflow)
+    return bound !== undefined && !bindingIsStale(bound, workflow)
       ? bound
       : undefined
   }
@@ -420,6 +429,7 @@ export function useAgentWorkflowResolver({
     forgetCloudWorkflowId,
     cloudIdFor,
     authoritativeCloudIdFor,
+    nonStaleBoundCloudIdFor,
     cloudIdAmbiguous,
     persistedCloudIdFor,
     cloudWorkflowName,

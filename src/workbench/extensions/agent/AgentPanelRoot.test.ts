@@ -8908,6 +8908,284 @@ describe('AgentPanelRoot history', () => {
         )
       })
 
+      it('continues the chat on a renamed saved tab when the backend assigns a new workflow id', async () => {
+        const tab = addTab('workflows/alpha.json', {
+          instanceId: 'tab-rename-id-change'
+        })
+        workflowStore.activeWorkflow = tab
+        let cloudWorkflows = [{ id: 'wf-alpha', name: 'alpha' }]
+        const postedBodies: Record<string, unknown>[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            const body = JSON.parse(String(init.body)) as Record<
+              string,
+              unknown
+            >
+            postedBodies.push(body)
+            return json(202, {
+              thread_id: 'th-rename-id',
+              message_id: `msg-${postedBodies.length}`,
+              workflow_id: body.workflow_id ?? 'wf-alpha'
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('first turn before rename')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-rename-id',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
+          'workflows/alpha.json'
+        )
+
+        await workflowStore.renameWorkflow(tab, 'workflows/beta.json')
+        await nextTick()
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-alpha')).toBe(
+          'workflows/beta.json'
+        )
+        cloudWorkflows = [{ id: 'wf-beta', name: 'beta' }]
+
+        await sendFromComposer('second turn after rename')
+
+        expect(postedBodies).toHaveLength(2)
+        expect(postedBodies[1]).toMatchObject({ workflow_id: 'wf-beta' })
+        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-beta')).toBe(
+          'workflows/beta.json'
+        )
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor('workflows/beta.json')
+        ).toBe('wf-beta')
+        expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      })
+
+      it('continues the chat after Save As promotes a chatted unsaved tab to a new saved workflow id', async () => {
+        const draft = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-save-as-draft',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = draft
+        let cloudWorkflows: Array<{ id: string; name: string }> = []
+        const postedBodies: Record<string, unknown>[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            const body = JSON.parse(String(init.body)) as Record<
+              string,
+              unknown
+            >
+            postedBodies.push(body)
+            return json(202, {
+              thread_id: 'th-save-as',
+              message_id: `msg-${postedBodies.length}`,
+              workflow_id: body.workflow_id ?? 'wf-minted-draft'
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('draft turn 1')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-save-as',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+
+        await useWorkflowService().saveWorkflowAs(draft, {
+          filename: 'My Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [{ id: 'wf-saved-my-flow', name: 'My Flow' }]
+
+        await sendFromComposer('turn 2 after Save As')
+
+        expect(postedBodies).toHaveLength(2)
+        expect(postedBodies[1]).toMatchObject({
+          workflow_id: 'wf-saved-my-flow'
+        })
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-saved-my-flow')
+        ).toBe('workflows/My Flow.json')
+        expect(screen.queryByTestId('pending-send-error')).toBeNull()
+      })
+
+      it('keeps the chat attached when switching away and back after Save As before sending another turn', async () => {
+        const draft = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-save-as-switch',
+          isTemporary: true
+        })
+        const other = addTab('workflows/second.json', {
+          instanceId: 'tab-second-switch'
+        })
+        workflowStore.activeWorkflow = draft
+        let cloudWorkflows: Array<{ id: string; name: string }> = []
+        const threads: AgentThreadSummary[] = []
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: cloudWorkflows,
+              pagination: {
+                offset: 0,
+                limit: 100,
+                total: cloudWorkflows.length,
+                has_more: false
+              }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            threads.push(
+              agentThread({
+                id: 'th-save-as-switch',
+                title: 'draft turn',
+                last_message_at: '2026-09-22T10:00:00Z',
+                workflow_id: 'wf-minted-switch'
+              })
+            )
+            return json(202, {
+              thread_id: 'th-save-as-switch',
+              message_id: 'msg-1',
+              workflow_id: 'wf-minted-switch'
+            })
+          }
+          if (url.includes('/api/agent/threads/th-save-as-switch/messages'))
+            return json(200, [
+              {
+                id: 'msg-1',
+                role: 'user',
+                content: 'draft turn',
+                created_at: '2026-09-22T10:00:00Z',
+                workflow_id: 'wf-minted-switch'
+              }
+            ])
+          if (threadListRoute.test(url))
+            return json(200, agentThreadList(threads))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('draft turn')
+        ws.emit('agent_message_done', {
+          thread_id: 'th-save-as-switch',
+          message_id: 'msg-1'
+        })
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+        )
+
+        await useWorkflowService().saveWorkflowAs(draft, {
+          filename: 'My Saved Flow'
+        })
+        await nextTick()
+        cloudWorkflows = [
+          { id: 'wf-second', name: 'second' },
+          { id: 'wf-saved-flow', name: 'My Saved Flow' }
+        ]
+
+        await activateTabAsUser(other)
+        await settleFollow()
+        expect(useAgentConversationStore().threadId).toBeNull()
+
+        await activateTabAsUser(draft)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-save-as-switch')
+        )
+        expect(useAgentPanelStore().selectedWorkflow?.path).toBe(
+          'workflows/My Saved Flow.json'
+        )
+      })
+
+      it('binds the live renamed path when a tab is renamed while its first send POST is in flight', async () => {
+        const tab = addTab('workflows/Unsaved Workflow.json', {
+          instanceId: 'tab-inflight-rename',
+          isTemporary: true
+        })
+        workflowStore.activeWorkflow = tab
+        let resolvePost!: (response: Response) => void
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          const url = String(input)
+          if (url.includes('/api/workflows'))
+            return json(200, {
+              data: [],
+              pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            })
+          if (url.includes('/messages') && init?.method === 'POST') {
+            return new Promise<Response>((resolve) => {
+              resolvePost = resolve
+            })
+          }
+          if (threadListRoute.test(url)) return json(200, agentThreadList([]))
+          return json(200, [])
+        })
+
+        render(AgentPanelRoot, { global: { plugins: [i18n] } })
+        await sendFromComposer('hello while renaming')
+        await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+        await workflowStore.renameWorkflow(
+          tab,
+          'workflows/Renamed In Flight.json'
+        )
+        await nextTick()
+
+        resolvePost(
+          json(202, {
+            thread_id: 'th-inflight-rename',
+            message_id: 'msg-inflight-1',
+            workflow_id: 'wf-inflight-minted'
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe(
+            'th-inflight-rename'
+          )
+        )
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-inflight-minted')
+        ).toBe('workflows/Renamed In Flight.json')
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor(
+            'workflows/Renamed In Flight.json'
+          )
+        ).toBe('wf-inflight-minted')
+        expect(
+          useAgentWorkflowTabBindingStore().workflowIdFor(
+            'workflows/Unsaved Workflow.json'
+          )
+        ).toBeUndefined()
+      })
+
       it('does not let a pending Show overwrite a newer New chat choice', async () => {
         const first = addTab('workflows/first.json')
         const second = addTab('workflows/second.json')

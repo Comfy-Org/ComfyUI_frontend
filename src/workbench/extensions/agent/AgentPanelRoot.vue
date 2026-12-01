@@ -649,6 +649,7 @@ const {
   forgetCloudWorkflowId,
   cloudIdFor,
   authoritativeCloudIdFor,
+  nonStaleBoundCloudIdFor,
   cloudIdAmbiguous,
   persistedCloudIdFor,
   boundOrOpenWorkflowFor,
@@ -1111,7 +1112,7 @@ function onWorkflowAdopted(
         storedWorkflowFor(workflowId) === null
       : sent.id === workflowId
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, originWorkflow(sent)?.path ?? sent.tabPath)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1297,13 +1298,16 @@ const {
     activeTab: enqueueActiveTab,
     draft: targetWorkflowDraft,
     turnTab: (origin, workflowId) => turnTabForOrigin(origin, workflowId),
-    canvasSelection: (origin) =>
-      canReferenceNodes.value &&
-      (origin === undefined ||
+    canvasSelection: (origin) => {
+      if (!canReferenceNodes.value) return []
+      const active = workflowStore.activeWorkflow
+      const matchesActive =
+        origin === undefined ||
         (origin !== null &&
-          workflowStore.activeWorkflow?.path === origin.tabPath))
-        ? selectedNodes.value.map((node) => node.id)
-        : [],
+          active !== null &&
+          (originWorkflow(origin)?.path ?? origin.tabPath) === active.path)
+      return matchesActive ? selectedNodes.value.map((node) => node.id) : []
+    },
     hasTab: (origin) => originWorkflow(origin) !== undefined
   }
 })
@@ -2192,15 +2196,38 @@ function showBlankChatForVisibleWorkflow(): void {
   agentPanelStore.startFollowingVisibleWorkflow()
 }
 
+function rememberedOpenChatFor(workflowId: string): string | undefined {
+  const id = openChats.recall(workflowId)
+  return id !== undefined && !history.isDeleted(id) ? id : undefined
+}
+
+function hasChatFor(workflowId: string): boolean {
+  return (
+    rememberedOpenChatFor(workflowId) !== undefined ||
+    history.sessionsFor(workflowId).length > 0
+  )
+}
+
+function followedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+  const authoritative = authoritativeCloudIdFor(workflow)
+  const bound = nonStaleBoundCloudIdFor(workflow)
+  if (
+    authoritative !== undefined &&
+    bound !== undefined &&
+    bound !== authoritative &&
+    !hasChatFor(authoritative) &&
+    hasChatFor(bound)
+  )
+    return bound
+  return authoritative
+}
+
 const workflowChatFollow = useAgentWorkflowChatFollow({
   activeWorkflow: () => workflowStore.activeWorkflow,
   selectedTarget: () => selectedTarget.value,
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
-  openChatFor: (workflowId) => {
-    const id = openChats.recall(workflowId)
-    return id !== undefined && !history.isDeleted(id) ? id : undefined
-  },
+  openChatFor: rememberedOpenChatFor,
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
@@ -2209,7 +2236,7 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
       kind: 'blank',
       blankChatId: blankChatIdFor(workflow)
     }),
-  cloudIdFor: authoritativeCloudIdFor,
+  cloudIdFor: followedCloudIdFor,
   refreshCloudWorkflowListing,
   refreshHistory,
   isHistoryComplete: (workflowId) => hasCompleteCoverage(workflowId),
@@ -2234,7 +2261,13 @@ const {
 watch(
   [threadId, boundWorkflowId, editableWorkflowId],
   ([id, workflowId, targetWorkflowId]) => {
-    if (id !== null && workflowId !== null && workflowId === targetWorkflowId)
+    if (
+      id !== null &&
+      workflowId !== null &&
+      (workflowId === targetWorkflowId ||
+        (selectedTarget.value !== null &&
+          nonStaleBoundCloudIdFor(selectedTarget.value) === workflowId))
+    )
       openChats.remember(workflowId, id)
   },
   { immediate: true, flush: 'sync' }

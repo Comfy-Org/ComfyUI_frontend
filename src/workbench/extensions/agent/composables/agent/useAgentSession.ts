@@ -1982,6 +1982,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return threadId === 'new' || wfContext?.id !== undefined || unboundTarget
   }
 
+  function mintKey(wfContext: WorkflowTurnContext): string {
+    return wfContext.tabInstanceId ?? wfContext.tabPath
+  }
+
   function isUnboundTarget(
     wfContext: WorkflowTurnContext | undefined,
     boundWorkflowId: string | null,
@@ -1994,7 +1998,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       wfContext.canMint === false
     )
       return false
-    if (mintAlreadyRequested(wfContext.tabPath, boundWorkflowId)) return false
+    if (mintAlreadyRequested(mintKey(wfContext), boundWorkflowId)) return false
     if (boundWorkflowId === null) return true
     if (draft === undefined) return false
     return hasContent(draft) || isOpenInATab(boundWorkflowId, tabs)
@@ -2015,12 +2019,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function mintAlreadyRequested(
-    tabPath: string,
+    key: string,
     boundWorkflowId: string | null
   ): boolean {
     return (
-      unadoptedMintBinding.has(tabPath) &&
-      unadoptedMintBinding.get(tabPath) === boundWorkflowId
+      unadoptedMintBinding.has(key) &&
+      unadoptedMintBinding.get(key) === boundWorkflowId
     )
   }
 
@@ -2035,7 +2039,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       workflowId !== undefined &&
       (bindingStore.tabPathFor(workflowId) !== undefined ||
         workflow?.ownsWorkflowId?.(workflowId) === true)
-    if (!adoptedOrHeld) unadoptedMintBinding.set(wfContext.tabPath, boundAtSend)
+    if (!adoptedOrHeld)
+      unadoptedMintBinding.set(mintKey(wfContext), boundAtSend)
   }
 
   function lacksCanvasForRemint(
@@ -2237,13 +2242,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function resolveAcceptedTabWorkflowId(
     ack: AgentTurnAccepted,
-    wfContext: WorkflowTurnContext | undefined
+    wfContext: WorkflowTurnContext | undefined,
+    turnOrigin: TurnOrigin
   ): string | undefined {
     if (wfContext?.id !== undefined) return wfContext.id
+    const currentTabPath =
+      workflow?.current(turnOrigin)?.tabPath ?? wfContext?.tabPath
     if (
       ack.workflow_id !== undefined &&
-      wfContext?.tabPath !== undefined &&
-      bindingStore.tabPathFor(ack.workflow_id) === wfContext.tabPath
+      currentTabPath !== undefined &&
+      bindingStore.tabPathFor(ack.workflow_id) === currentTabPath
     )
       return ack.workflow_id
     return undefined
@@ -2317,7 +2325,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const turnId = toTurnId(ack.message_id)
     const workflowId = ack.workflow_id
     adoptBackgroundWorkflow(workflowId, wfContext, boundAtSend)
-    const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
+    const tabWorkflowId = resolveAcceptedTabWorkflowId(
+      ack,
+      wfContext,
+      turnOrigin
+    )
     notifyBlankSendAccepted(origin, ack.thread_id)
     const userAttachments = toUserAttachments(attachments)
     const userTags = toTagStrings(tags)
@@ -2672,6 +2684,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     input,
     text,
     origin,
+    turnOrigin,
     wfContext,
     boundAtSend,
     threadSourceAtSend
@@ -2681,6 +2694,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     input: PostMessageInput
     text: string
     origin: PendingSendOrigin
+    turnOrigin: TurnOrigin
     wfContext: WorkflowTurnContext | undefined
     boundAtSend: string | null
     threadSourceAtSend: AgentSessionThreadStartSource | null
@@ -2705,7 +2719,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
         'agent_workflow_adoption_callback_failed'
       )
     }
-    const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
+    const tabWorkflowId = resolveAcceptedTabWorkflowId(
+      ack,
+      wfContext,
+      turnOrigin
+    )
     notifyBlankSendAccepted(origin, ack.thread_id)
     rememberMint(input, wfContext, ack.workflow_id, boundAtSend)
     consumeThreadSource(origin)
@@ -3006,6 +3024,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (origin !== undefined && current === undefined && !tabStillOpen)
       return true
     if (origin?.id === undefined) return false
+    if (
+      origin.tabInstanceId !== undefined &&
+      current?.tabInstanceId === origin.tabInstanceId &&
+      current.id !== undefined
+    )
+      return false
     return current?.id !== origin.id
   }
 

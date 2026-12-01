@@ -24,7 +24,7 @@ import type {
   WorkflowReferenceOption
 } from '@/workbench/extensions/agent/types/workflowReference'
 import type {
-  CloudWorkflowLifecycle,
+  CloudWorkflowRow,
   useAgentWorkflowResolver
 } from './useAgentWorkflowResolver'
 
@@ -34,7 +34,7 @@ type RebuildCause = Extract<
 >
 
 type RestorationOutcome =
-  | { outcome: 'open'; target: ComfyWorkflow | null }
+  | { outcome: 'open'; target: ComfyWorkflow | null; skipExactPath?: boolean }
   | {
       outcome: 'rebuild'
       row: CloudWorkflowRecord
@@ -71,20 +71,20 @@ const RESTORE_ABANDONED: WorkflowRestoration = {
 }
 
 function restorationOutcomeFor(
-  lifecycle: CloudWorkflowLifecycle,
+  row: CloudWorkflowRow,
   target: ComfyWorkflow | null,
   startupTabRestoreSettled: boolean
 ): RestorationOutcome {
-  switch (lifecycle) {
-    case 'gone':
-      return {
-        outcome: 'deleted',
-        cause: 'restore_gone',
-        startupTabRestoreSettled
-      }
-    case 'live':
-    case 'unknown':
-      return { outcome: 'open', target }
+  if (row === 'gone')
+    return {
+      outcome: 'deleted',
+      cause: 'restore_gone',
+      startupTabRestoreSettled
+    }
+  return {
+    outcome: 'open',
+    target,
+    skipExactPath: typeof row !== 'string' && row.latest_version < 1
   }
 }
 
@@ -126,7 +126,6 @@ export function useAgentWorkflowSelection({
     savedWorkflowAtPath,
     storedWorkflowByCloudPath,
     cloudListingOmits,
-    cloudWorkflowLifecycle,
     cloudWorkflowRow,
     serverWorkflowContent
   } = resolver
@@ -272,10 +271,10 @@ export function useAgentWorkflowSelection({
         isCurrent,
         startupTabRestoreSettled
       )
-    const lifecycle = await cloudWorkflowLifecycle(workflowId)
+    const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
     return restorationOutcomeFor(
-      lifecycle,
+      row,
       localOwnerFor(workflowId),
       startupTabRestoreSettled
     )
@@ -289,9 +288,8 @@ export function useAgentWorkflowSelection({
     const row = await cloudWorkflowRow(workflowId)
     if (!isCurrent()) return { outcome: 'superseded' }
     const owner = localOwnerFor(workflowId)
-    const lifecycle = typeof row === 'string' ? row : 'live'
-    if (owner !== null || lifecycle === 'gone')
-      return restorationOutcomeFor(lifecycle, owner, startupTabRestoreSettled)
+    if (owner !== null || row === 'gone')
+      return restorationOutcomeFor(row, owner, startupTabRestoreSettled)
     if (typeof row === 'string')
       return {
         outcome: 'deleted',
@@ -360,7 +358,8 @@ export function useAgentWorkflowSelection({
       resolved.target,
       workflowId,
       isCurrent,
-      'resolved'
+      'resolved',
+      resolved.skipExactPath
     )
   }
 
@@ -368,10 +367,11 @@ export function useAgentWorkflowSelection({
     target: ComfyWorkflow | null,
     workflowId: string,
     isCurrent: () => boolean,
-    source: RestorationSource
+    source: RestorationSource,
+    skipExactPath = false
   ): Promise<WorkflowRestoration> {
     try {
-      if (!target?.isTemporary) {
+      if (!skipExactPath && !target?.isTemporary) {
         const exact = await exactPathRestoration(workflowId, isCurrent, source)
         if (exact.outcome === 'complete') return exact.restoration
         target = exact.target
@@ -478,8 +478,14 @@ export function useAgentWorkflowSelection({
     const server = await serverWorkflowContent(row)
     if (!isCurrent()) return RESTORE_ABANDONED
     const owner = localOwnerFor(row.id)
-    if (owner?.isTemporary)
-      return openRestoredWorkflow(owner, row.id, isCurrent, 'resolved')
+    if (owner !== null && (owner.isTemporary || row.latest_version < 1))
+      return openRestoredWorkflow(
+        owner,
+        row.id,
+        isCurrent,
+        'resolved',
+        row.latest_version < 1
+      )
     if (server.outcome === 'failed') {
       panelStore.setWorkflowTarget(null)
       warnRestoreFailed()
