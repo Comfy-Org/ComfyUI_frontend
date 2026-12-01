@@ -80,6 +80,8 @@ function updateTemplateEducation(
 
 const CATALOG_GRAPH_TIMEOUT_MS = 10_000
 
+type TemplateBody = { ok: true; json: unknown } | { ok: false }
+
 export function useTemplateWorkflows() {
   const { t } = useI18n()
   const workflowTemplatesStore = useWorkflowTemplatesStore()
@@ -458,35 +460,53 @@ export function useTemplateWorkflows() {
     return openPreparedWorkflowTemplate(prepared)
   }
 
-  async function fetchTemplateResponse(
-    id: string,
-    sourceModule: string,
+  async function fetchCatalogGraph(
+    workflowUrl: string,
     signal: AbortSignal
-  ): Promise<Response> {
-    const staticUrl =
-      sourceModule === 'default'
-        ? api.fileURL(`/templates/${id}.json`)
-        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
-    const catalogUrl =
-      sourceModule === 'default'
-        ? catalogMediaUrl(
-            workflowTemplatesStore.getTemplateByName(id)?.workflowUrl
-          )
-        : undefined
-    if (!catalogUrl) return fetch(staticUrl, { signal })
+  ): Promise<TemplateBody | 'try_static'> {
     try {
-      const response = await fetch(catalogUrl, {
+      const response = await fetch(workflowUrl, {
         credentials: 'omit',
         signal: combineAbortSignals([
           signal,
           createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
         ])
       })
-      if (response.status < 500) return response
+      if (response.status >= 500) return 'try_static'
+      if (!response.ok) return { ok: false }
+      return { ok: true, json: await response.json() }
     } catch (error) {
       if (signal.aborted) throw error
+      return 'try_static'
     }
-    return fetch(staticUrl, { signal })
+  }
+
+  async function fetchTemplateBody(
+    id: string,
+    sourceModule: string,
+    signal: AbortSignal
+  ): Promise<TemplateBody> {
+    const catalogUrl =
+      sourceModule === 'default'
+        ? catalogMediaUrl(
+            workflowTemplatesStore.enhancedTemplates.find(
+              (template) =>
+                template.name === id && template.sourceModule === 'default'
+            )?.workflowUrl
+          )
+        : undefined
+    if (catalogUrl) {
+      const catalogBody = await fetchCatalogGraph(catalogUrl, signal)
+      if (catalogBody !== 'try_static') return catalogBody
+    }
+    const staticUrl =
+      sourceModule === 'default'
+        ? api.fileURL(`/templates/${id}.json`)
+        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
+    const response = await fetch(staticUrl, { signal })
+    if (!response.ok) return { ok: false }
+    const json: unknown = await response.json()
+    return { ok: true, json }
   }
 
   async function fetchTemplateJson(
@@ -496,8 +516,8 @@ export function useTemplateWorkflows() {
   ): Promise<FetchedTemplate | null> {
     const tags = { template_id: id, source_module: sourceModule }
 
-    const response = await fetchTemplateResponse(id, sourceModule, signal)
-    if (!response.ok) {
+    const body = await fetchTemplateBody(id, sourceModule, signal)
+    if (!body.ok) {
       reportError(`Failed to fetch workflow template ${id}`, {
         surface: 'graph',
         errorType: 'error_fetching_workflow_template',
@@ -506,7 +526,7 @@ export function useTemplateWorkflows() {
       return null
     }
 
-    const json: unknown = await response.json()
+    const { json } = body
     let schemaMismatch: string | undefined
     const validated = await validateComfyWorkflow(json, (detail) => {
       schemaMismatch = detail

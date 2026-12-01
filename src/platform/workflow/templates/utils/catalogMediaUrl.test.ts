@@ -19,7 +19,13 @@ describe('catalogMediaUrl', () => {
     { path: '//example.com/api/v1/catalog/media/uid/2', url: undefined },
     { path: '/api/v1/catalog/media/../../prompt', url: undefined },
     { path: '/api/v1/catalog/media/uid/2?x=1', url: undefined },
-    { path: '/api/v1/catalog/media/uid/2#x', url: undefined }
+    { path: '/api/v1/catalog/media/uid/2#x', url: undefined },
+    { path: '/api/v1/catalog/media/', url: undefined },
+    { path: '/api/v1/catalog/media/%2e%2e/prompt', url: undefined },
+    { path: '/api/v1/catalog/media/..%2f..%2fprompt', url: undefined },
+    { path: '/api/v1/catalog/media/%2F%2Fevil.com', url: undefined },
+    { path: '/api/v1/catalog/media/a%00', url: undefined },
+    { path: '/api/v1/catalog/media\\uid', url: undefined }
   ])('turns $path into $url', ({ path, url }) => {
     expect(catalogMediaUrl(path)).toBe(url)
   })
