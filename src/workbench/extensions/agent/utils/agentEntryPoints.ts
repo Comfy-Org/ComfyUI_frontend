@@ -3,10 +3,10 @@ import type { AgentEntryPoint } from '@/platform/workflowErrors/agentErrorContex
 type AskDistribution = 'local' | 'cloud'
 
 interface EntryPointPresentation {
-  icon: string
+  icon?: string
   askKey: string
   cloudAskKey?: string
-  intro: string
+  intro?: string
 }
 
 export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> = {
@@ -36,6 +36,9 @@ export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> = {
     icon: 'icon-[lucide--download]',
     askKey: 'agent.entryPoints.download_failure.ask',
     intro: 'A model download for a template failed.'
+  },
+  workflow_issues: {
+    askKey: 'agent.entryPoints.workflow_issues.ask'
   }
 }
 

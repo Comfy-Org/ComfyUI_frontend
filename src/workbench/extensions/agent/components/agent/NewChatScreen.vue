@@ -59,7 +59,10 @@ function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
     click_id: uuidv4(),
     draft_was_empty: !composerStore.hasDraft
   })
-  void askAgentPort.askAgentAboutIssues(context)
+  void askAgentPort.askAgentAboutIssues({
+    ...context,
+    entryPoint: 'workflow_issues'
+  })
 }
 
 const openingTabChat = computed(() => openingWorkflowName !== undefined)

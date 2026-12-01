@@ -881,6 +881,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'template_search'
     | 'model_search'
     | 'download_failure'
+    | 'workflow_issues'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'

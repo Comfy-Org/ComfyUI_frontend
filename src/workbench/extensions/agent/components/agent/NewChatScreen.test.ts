@@ -90,7 +90,10 @@ describe('NewChatScreen', () => {
         })
       )
 
-      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(allIssues)
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith({
+        ...allIssues,
+        entryPoint: 'workflow_issues'
+      })
     })
 
     it('counts the fix-issues click as a starter prompt click', async () => {

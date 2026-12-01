@@ -6654,6 +6654,9 @@
       },
       "download_failure": {
         "ask": "Why did this download fail?"
+      },
+      "workflow_issues": {
+        "ask": "Fix these issues."
       }
     },
     "errorContext": {

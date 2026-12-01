@@ -39,11 +39,10 @@ const problemList = computed(() =>
       :class="
         cn(
           'size-3',
-          context.entryPoint
-            ? ENTRY_POINTS[context.entryPoint].icon
-            : isError
+          (context.entryPoint && ENTRY_POINTS[context.entryPoint].icon) ??
+            (isError
               ? 'icon-[lucide--circle-alert]'
-              : 'icon-[lucide--triangle-alert]'
+              : 'icon-[lucide--triangle-alert]')
         )
       "
     />
