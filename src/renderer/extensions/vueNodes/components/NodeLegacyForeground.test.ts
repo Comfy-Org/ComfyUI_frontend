@@ -45,10 +45,12 @@ it('draws visible extension output with the node and canvas until unmounted', as
   const { graph, canvas, ctx } = createFixture()
   const node = new LGraphNode('extension')
   graph.add(node)
+  const following = new LGraphNode('following')
+  graph.add(following)
   node.pos = [80, 90]
   node.onDrawForeground = function (context, owner, element) {
     context.fillText(
-      `${this.title}:${owner === canvas}:${element === canvas.canvas}`,
+      `${this.title}:${owner === canvas}:${element === canvas.canvas}:${owner.current_node === this}`,
       7,
       11
     )
@@ -64,10 +66,11 @@ it('draws visible extension output with the node and canvas until unmounted', as
 
   canvas.draw(true)
   expect(ctx.fillText).toHaveBeenCalledExactlyOnceWith(
-    'extension:true:true',
+    'extension:true:true:true',
     7,
     11
   )
+  expect(canvas.current_node).toBe(following)
   canvas.draw()
   expect(presentations).toEqual([1, 1])
 
@@ -97,9 +100,11 @@ it('reports a broken extension once while other participants keep drawing', asyn
   const healthy = new LGraphNode('healthy')
   graph.add(healthy)
   healthy.pos = [300, 90]
-  healthy.onDrawForeground = function (context) {
-    context.fillText(this.title, 13, 17)
+  healthy.onDrawForeground = function (context, owner) {
+    context.fillText(owner.current_node?.title ?? '', 13, 17)
   }
+  const following = new LGraphNode('following')
+  graph.add(following)
   render(NodeLegacyForeground, { props: { node: broken } })
   render(NodeLegacyForeground, { props: { node: healthy } })
   await nextTick()
@@ -110,6 +115,7 @@ it('reports a broken extension once while other participants keep drawing', asyn
   expect(ctx.fillText).toHaveBeenNthCalledWith(1, 'healthy', 13, 17)
   expect(ctx.fillText).toHaveBeenNthCalledWith(2, 'healthy', 13, 17)
   expect(ctx.fillText).toHaveBeenCalledTimes(2)
+  expect(canvas.current_node).toBe(following)
   expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
     surface: 'graph',
     errorType: 'failure_drawing_node_foreground',

@@ -37,7 +37,8 @@ async function renderHoverHost(nodeId: NodeId) {
           onPointermove: (e: PointerEvent) => e.stopPropagation()
         }),
         h('div', { class: 'lg-node-widget' }, [
-          h('input', { 'data-testid': 'widget-input' })
+          h('input', { 'data-testid': 'widget-input' }),
+          h('textarea', { 'data-testid': 'widget-textarea' })
         ]),
         h('div', { class: 'lg-slot', 'data-testid': 'slot' })
       ])
@@ -165,6 +166,7 @@ describe('useNodeMouseCallbacks', () => {
 
     pointer.keyDown()
     pointer.keyDown(screen.getByTestId('widget-input'))
+    pointer.keyDown(screen.getByTestId('widget-textarea'))
 
     expect(keys).toEqual(['z'])
   })

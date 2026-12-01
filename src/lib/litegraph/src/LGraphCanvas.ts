@@ -4419,9 +4419,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      // TODO: Switch
       if (e.key === ' ') {
-        // space
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only
@@ -4447,19 +4445,33 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // TODO
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
-          node.onKeyDown?.(e)
+          try {
+            node.onKeyDown?.(e)
+          } catch (cause) {
+            reportError(cause, {
+              errorType: 'error_handling_node_keyboard_event',
+              surface: 'graph',
+              context: { nodeId: node.id, eventType: e.type }
+            })
+          }
         }
       }
     } else if (e.type == 'keyup' && !this.selectOnly) {
       for (const node of selectedCanvasNodes(this)) {
-        node.onKeyUp?.(e)
+        try {
+          node.onKeyUp?.(e)
+        } catch (cause) {
+          reportError(cause, {
+            errorType: 'error_handling_node_keyboard_event',
+            surface: 'graph',
+            context: { nodeId: node.id, eventType: e.type }
+          })
+        }
       }
     }
 
-    // TODO: Do we need to remeasure and recalculate everything on every key down/up?
     graph.change()
 
     if (block_default) {

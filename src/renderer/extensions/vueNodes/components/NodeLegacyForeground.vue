@@ -39,6 +39,8 @@ watch(
         ctx.scale(ratio, ratio)
         ctx.font = canvas.inner_text_font
         ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
+        const previousNode = canvas.current_node
+        canvas.current_node = host
         try {
           host.onDrawForeground?.(ctx, canvas, canvas.canvas)
         } catch (error) {
@@ -48,6 +50,8 @@ watch(
             errorType: 'failure_drawing_node_foreground',
             tags: { node_type: host.type }
           })
+        } finally {
+          canvas.current_node = previousNode
         }
       })
     )
