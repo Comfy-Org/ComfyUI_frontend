@@ -2,6 +2,7 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import WorkflowTemplateFailedDownloadsMenu from '@/platform/workflow/templates/components/WorkflowTemplateFailedDownloadsMenu.vue'
 import WorkflowTemplateModelStatus from '@/platform/workflow/templates/components/WorkflowTemplateModelStatus.vue'
@@ -13,6 +14,7 @@ const { group, titleId } = defineProps<{
   titleId: string
 }>()
 const emit = defineEmits<{ 'download-model': [rowId: string] }>()
+const { t } = useI18n()
 
 const failedRows = computed(() =>
   group.rows.flatMap((row) =>
@@ -28,6 +30,24 @@ const failedRows = computed(() =>
       : []
   )
 )
+const failureAnnouncement = computed(() => {
+  const [first, ...rest] = failedRows.value
+  if (!first) return ''
+  if (rest.length > 0)
+    return t(
+      'templateWorkflows.detail.downloadsFailed',
+      { count: failedRows.value.length },
+      failedRows.value.length
+    )
+  return t(
+    first.reason === 'cancelled'
+      ? 'templateWorkflows.detail.downloadCancelledNamed'
+      : 'templateWorkflows.detail.downloadFailedNamed',
+    { model: first.name },
+    { escapeParameter: false }
+  )
+})
+
 const failures = computed(() =>
   failedRows.value.length > 1
     ? failedRows.value.map(({ name, reason }) => ({ name, reason }))
@@ -63,6 +83,13 @@ function retryAll() {
         {{ group.total }}
       </span>
     </div>
+    <span
+      aria-live="polite"
+      data-testid="download-failure-announcer"
+      class="sr-only"
+    >
+      {{ failureAnnouncement }}
+    </span>
     <ul role="list" class="m-0 list-none p-0">
       <li
         v-for="row in group.rows"

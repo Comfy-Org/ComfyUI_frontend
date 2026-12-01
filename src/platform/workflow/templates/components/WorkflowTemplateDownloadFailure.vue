@@ -45,7 +45,6 @@ const menuItems = computed<MenuItem[]>(() => [
 </script>
 
 <template>
-  <span role="status" class="sr-only">{{ failureLabel }}</span>
   <Menu :items="menuItems" align="end">
     <template #trigger>
       <Button

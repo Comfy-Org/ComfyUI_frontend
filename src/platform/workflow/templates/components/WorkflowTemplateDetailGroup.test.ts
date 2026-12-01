@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import type { TemplateDetailGroup } from '@/platform/workflow/templates/types/templateDetail'
@@ -30,12 +30,13 @@ function row(id: string, status: 'failed' | 'idle') {
 function renderGroup(rows: TemplateDetailGroup['rows']) {
   const agent = { canAsk: ref(true), ask: vi.fn() }
   const onDownloadModel = vi.fn()
+  const currentRows = ref(rows)
   render(
     defineComponent({
       setup: () => () =>
         h(TooltipProvider, null, () =>
           h(WorkflowTemplateDetailGroup, {
-            group: { id: 'models', label: 'Models', rows },
+            group: { id: 'models', label: 'Models', rows: currentRows.value },
             titleId: 'models-title',
             onDownloadModel
           })
@@ -48,7 +49,7 @@ function renderGroup(rows: TemplateDetailGroup['rows']) {
       }
     }
   )
-  return { agent, onDownloadModel }
+  return { agent, onDownloadModel, currentRows }
 }
 
 describe('WorkflowTemplateDetailGroup with failed downloads', () => {
@@ -89,5 +90,18 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     expect(
       screen.queryByRole('button', { name: /downloads? failed$/ })
     ).toBeNull()
+  })
+
+  it('announces a failure through a live region that was already mounted', async () => {
+    const { currentRows } = renderGroup([row('a', 'idle')])
+    const region = screen.getByTestId('download-failure-announcer')
+    expect(region).toHaveAttribute('aria-live', 'polite')
+    expect(region).toHaveTextContent('')
+
+    currentRows.value = [row('a', 'failed')]
+    await nextTick()
+
+    expect(screen.getByTestId('download-failure-announcer')).toBe(region)
+    expect(region).toHaveTextContent('Download failed for a.safetensors')
   })
 })

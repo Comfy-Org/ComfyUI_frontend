@@ -112,12 +112,4 @@ describe('WorkflowTemplateDownloadFailure', () => {
       screen.queryByRole('menuitem', { name: 'Ask agent about this failure' })
     ).toBeNull()
   })
-
-  it('announces the failure to screen readers', () => {
-    renderFailure('error')
-
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Download failed for model.safetensors'
-    )
-  })
 })
