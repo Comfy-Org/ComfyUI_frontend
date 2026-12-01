@@ -1,4 +1,4 @@
-import { nextTick, onScopeDispose, toValue } from 'vue'
+import { nextTick, onScopeDispose, ref, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import {
@@ -36,6 +36,11 @@ interface Press {
 
 const pressCancellers = new Map<number, () => void>()
 
+/** Cancels the node press, and any drag it started, held by this pointer. */
+export function cancelNodePress(pointerId: number) {
+  pressCancellers.get(pointerId)?.()
+}
+
 export function useNodePointerInteractions(
   nodeStateRef: MaybeRefOrGetter<NodeState>
 ) {
@@ -47,6 +52,17 @@ export function useNodePointerInteractions(
 
   let gesture: GestureState = idleGesture
   let press: Press | null = null
+  const isDragging = ref(false)
+
+  function allowsInteraction() {
+    const { canvas } = canvasStore
+    const node = canvasStore.currentGraph?.getNodeById(toValue(nodeStateRef).id)
+    return !!(canvas?.allow_interaction || node?.flags.allow_interaction)
+  }
+
+  function handlesPress() {
+    return shouldHandleNodePointerEvents.value && allowsInteraction()
+  }
 
   function canDrag() {
     return !toValue(nodeStateRef).flags.pinned
@@ -72,6 +88,7 @@ export function useNodePointerInteractions(
       pressCancellers.delete(completedPress.event.pointerId)
     completedPress?.releaseCapture?.()
     if (completedPress?.movingNode) layoutStore.isDraggingVueNodes.value = false
+    isDragging.value = false
   }
 
   function cancelPress() {
@@ -88,6 +105,7 @@ export function useNodePointerInteractions(
     selectNode(activePress, true)
     if (!canDrag()) return
     layoutStore.isDraggingVueNodes.value = true
+    isDragging.value = true
     activePress.movingNode = true
     startDrag(activePress.event, activePress.nodeId, event.shiftKey)
   }
@@ -155,7 +173,7 @@ export function useNodePointerInteractions(
   function onPointerdown(event: PointerEvent) {
     if (forwardMiddlePointerIfNeeded(event, isMiddlePointerInput)) return
 
-    if (!shouldHandleNodePointerEvents.value) {
+    if (!handlesPress()) {
       forwardEventToCanvas(event)
       return
     }
@@ -221,7 +239,7 @@ export function useNodePointerInteractions(
 
   function onPointerup(event: PointerEvent) {
     if (forwardMiddlePointerIfNeeded(event, isMiddleButtonEvent)) return
-    if (!shouldHandleNodePointerEvents.value) {
+    if (!handlesPress()) {
       forwardEventToCanvas(event)
       if (!isPressPointer(event)) return
       if (press?.movingNode) dispatchUp(event)
@@ -254,6 +272,7 @@ export function useNodePointerInteractions(
   } as const
 
   return {
-    pointerHandlers
+    pointerHandlers,
+    isDragging
   }
 }

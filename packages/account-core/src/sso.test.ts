@@ -242,7 +242,11 @@ describe('ssoStartUrl', () => {
       returnTo: 'https://evil.example/x',
       expected: '/'
     }
-  ])('$name', ({ returnTo, expected }) => {
+  ])('$name without URL.canParse', ({ returnTo, expected }) => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends URL {}, { canParse: undefined })
+    )
     const params = new URL(
       ssoStartUrl({
         email: 'a@acme.com',
@@ -353,7 +357,8 @@ describe('readSsoError', () => {
     ['absent', undefined],
     ['null', null],
     ['empty', ''],
-    ['not a string', 42]
+    ['not a string', 42],
+    ['an empty repeated value', []]
   ])('has no error when the value is %s', ([, value]) => {
     expect(readSsoError(value)).toBeUndefined()
   })
