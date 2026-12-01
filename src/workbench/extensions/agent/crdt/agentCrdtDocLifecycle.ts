@@ -319,6 +319,10 @@ export class AgentCrdtDocLifecycle {
     this.resetForNewAttempt()
     this.resetNotifiedGiveUp()
     this.silenceReconnectSpent = false
+    // A new document starts a new diagnostic episode; reconnects and
+    // `retry()` keep the same document and keep these.
+    this.lastRetryableRefusalCode = null
+    this.lastConfirmedAt = null
   }
 
   /** Re-reads the bound document, deferring to a retry or give-up in progress. */
