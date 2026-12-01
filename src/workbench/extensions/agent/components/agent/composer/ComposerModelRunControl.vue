@@ -13,7 +13,6 @@ import Button from '@comfyorg/design-system/button/Button'
 import MenuContent from '@comfyorg/design-system/menu/MenuContent'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
-import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -24,6 +23,8 @@ import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores
 import type { AgentRunModeValue } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
+import type { ComposerRadioMenuEntry } from './ComposerMenuRadioSection.vue'
+import ComposerMenuRadioSection from './ComposerMenuRadioSection.vue'
 import {
   buildModelMenuSections,
   localizeModelLabel
@@ -44,6 +45,33 @@ function onOpenChange(next: boolean): void {
   if (next) openCount += 1
 }
 
+function handleSaveModelOutcome(
+  outcome: Awaited<ReturnType<typeof modelStore.save>>,
+  openedAs: number
+): void {
+  switch (outcome.status) {
+    case 'saved':
+      if (openedAs === openCount) open.value = false
+      return
+    case 'superseded':
+      return
+    case 'unavailable':
+      toast.error(t('agent.modelUnavailable'))
+      return
+    case 'disabled':
+    case 'not_supported':
+      toast.error(t('agent.modelSelectionDisabled'))
+      return
+    case 'failed':
+      reportError(outcome.cause, {
+        surface: 'agent',
+        errorType: 'agent_model_selection_save_failure'
+      })
+      toast.error(t('agent.modelSaveFailed'))
+      return
+  }
+}
+
 async function onSelectModel(value: unknown): Promise<void> {
   if (typeof value !== 'string') return
   if (savingModelId.value !== null) return
@@ -52,28 +80,7 @@ async function onSelectModel(value: unknown): Promise<void> {
   const openedAs = openCount
   savingModelId.value = value
   try {
-    const outcome = await modelStore.save(value)
-    switch (outcome.status) {
-      case 'saved':
-        if (openedAs === openCount) open.value = false
-        return
-      case 'superseded':
-        return
-      case 'unavailable':
-        toast.error(t('agent.modelUnavailable'))
-        return
-      case 'disabled':
-      case 'not_supported':
-        toast.error(t('agent.modelSelectionDisabled'))
-        return
-      case 'failed':
-        reportError(outcome.cause, {
-          surface: 'agent',
-          errorType: 'agent_model_selection_save_failure'
-        })
-        toast.error(t('agent.modelSaveFailed'))
-        return
-    }
+    handleSaveModelOutcome(await modelStore.save(value), openedAs)
   } finally {
     savingModelId.value = null
   }
@@ -184,10 +191,10 @@ const modelSections = computed(() =>
     (section) => ({
       id: section.id,
       label: section.label,
-      entries: section.items.map((entry) => {
+      entries: section.items.map((entry): ComposerRadioMenuEntry => {
         const isSavingOption = savingModelId.value === entry.id
         return {
-          id: entry.id,
+          value: entry.id,
           isSavingOption,
           ariaBusy: isSavingOption || undefined,
           item: {
@@ -206,13 +213,18 @@ const modelSections = computed(() =>
   )
 )
 
-const hasMultipleModelSections = computed(() => modelSections.value.length > 1)
+const groupedModelSections = computed(() =>
+  modelSections.value.length > 1 ? modelSections.value : []
+)
+const singleModelSection = computed(() =>
+  modelSections.value.length === 1 ? modelSections.value[0] : null
+)
 
 const runModeMenuItems = computed(() =>
-  runModeOptions.map((option) => {
+  runModeOptions.map((option): ComposerRadioMenuEntry => {
     const isSavingOption = savingMode.value === option.mode
     return {
-      mode: option.mode,
+      value: option.mode,
       isSavingOption,
       ariaBusy: isSavingOption || undefined,
       item: {
@@ -257,127 +269,76 @@ const runModeMenuItems = computed(() =>
       :side-offset="8"
       class="agent-scope w-72 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
     >
-      <template v-if="showModelSection">
-        <DropdownMenuRadioGroup
-          v-if="showModelTrigger"
-          :model-value="selectedModelValue"
-          @update:model-value="onSelectModel"
+      <DropdownMenuRadioGroup
+        v-if="showModelTrigger"
+        :model-value="selectedModelValue"
+        @update:model-value="onSelectModel"
+      >
+        <DropdownMenuGroup
+          v-for="section in groupedModelSections"
+          :key="section.id"
         >
-          <template v-if="hasMultipleModelSections">
-            <DropdownMenuGroup
-              v-for="section in modelSections"
-              :key="section.id"
-            >
-              <DropdownMenuLabel
-                class="px-3 py-1.5 text-xs text-muted-foreground"
-              >
-                {{ section.label }}
-              </DropdownMenuLabel>
-              <MenuRadioItem
-                v-for="entry in section.entries"
-                :key="entry.id"
-                :value="entry.id"
-                :disabled="isSavingModel"
-                :aria-busy="entry.ariaBusy"
-                :class="
-                  cn(
-                    'items-start [&>i]:mt-0.5',
-                    entry.isSavingOption && 'data-disabled:opacity-100'
-                  )
-                "
-                @select.prevent
-              >
-                <MenuItemContent :item="entry.item" :has-submenu="false" />
-              </MenuRadioItem>
-            </DropdownMenuGroup>
-          </template>
-          <template v-else-if="modelSections.length === 1">
-            <DropdownMenuLabel
-              class="px-3 py-1.5 text-xs text-muted-foreground"
-            >
-              {{ modelSections[0].label }}
-            </DropdownMenuLabel>
-            <MenuRadioItem
-              v-for="entry in modelSections[0].entries"
-              :key="entry.id"
-              :value="entry.id"
-              :disabled="isSavingModel"
-              :aria-busy="entry.ariaBusy"
-              :class="
-                cn(
-                  'items-start [&>i]:mt-0.5',
-                  entry.isSavingOption && 'data-disabled:opacity-100'
-                )
-              "
-              @select.prevent
-            >
-              <MenuItemContent :item="entry.item" :has-submenu="false" />
-            </MenuRadioItem>
-          </template>
-        </DropdownMenuRadioGroup>
+          <ComposerMenuRadioSection
+            :label="section.label"
+            :entries="section.entries"
+            :disabled="isSavingModel"
+          />
+        </DropdownMenuGroup>
+        <ComposerMenuRadioSection
+          v-if="singleModelSection"
+          :label="singleModelSection.label"
+          :entries="singleModelSection.entries"
+          :disabled="isSavingModel"
+        />
+      </DropdownMenuRadioGroup>
 
-        <div v-else-if="showModelLoading">
-          <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
-            {{ t('agent.model') }}
-          </DropdownMenuLabel>
-          <div
-            class="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"
-          >
-            <i
-              aria-hidden="true"
-              class="icon-[lucide--loader-circle] size-3.5 motion-safe:animate-spin"
-            />
-            <span>{{ t('agent.modelLoading') }}</span>
-          </div>
+      <div v-else-if="showModelLoading">
+        <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
+          {{ t('agent.model') }}
+        </DropdownMenuLabel>
+        <div
+          class="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"
+        >
+          <i
+            aria-hidden="true"
+            class="icon-[lucide--loader-circle] size-3.5 motion-safe:animate-spin"
+          />
+          <span>{{ t('agent.modelLoading') }}</span>
         </div>
+      </div>
 
-        <div v-if="showModelError">
-          <DropdownMenuLabel
-            v-if="!showModelTrigger"
-            class="px-3 py-1.5 text-xs text-muted-foreground"
-          >
-            {{ t('agent.model') }}
-          </DropdownMenuLabel>
-          <div class="px-3 py-1.5 text-xs text-muted-foreground">
-            {{ t('agent.modelLoadError') }}
-          </div>
-          <MenuItem @select.prevent="onRetryLoadModels">
-            <MenuItemContent
-              :item="{
-                label: t('g.retry'),
-                icon: 'icon-[lucide--refresh-cw]'
-              }"
-              :has-submenu="false"
-            />
-          </MenuItem>
+      <div v-if="showModelError">
+        <DropdownMenuLabel
+          v-if="!showModelTrigger"
+          class="px-3 py-1.5 text-xs text-muted-foreground"
+        >
+          {{ t('agent.model') }}
+        </DropdownMenuLabel>
+        <div class="px-3 py-1.5 text-xs text-muted-foreground">
+          {{ t('agent.modelLoadError') }}
         </div>
+        <MenuItem @select.prevent="onRetryLoadModels">
+          <MenuItemContent
+            :item="{
+              label: t('g.retry'),
+              icon: 'icon-[lucide--refresh-cw]'
+            }"
+            :has-submenu="false"
+          />
+        </MenuItem>
+      </div>
 
-        <MenuSeparator />
-      </template>
+      <MenuSeparator v-if="showModelSection" />
 
       <DropdownMenuRadioGroup
         :model-value="runModeStore.mode"
         @update:model-value="onSelectMode"
       >
-        <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
-          {{ t('agent.runPermissions') }}
-        </DropdownMenuLabel>
-        <MenuRadioItem
-          v-for="entry in runModeMenuItems"
-          :key="entry.mode"
-          :value="entry.mode"
+        <ComposerMenuRadioSection
+          :label="t('agent.runPermissions')"
+          :entries="runModeMenuItems"
           :disabled="isSavingMode"
-          :aria-busy="entry.ariaBusy"
-          :class="
-            cn(
-              'items-start [&>i]:mt-0.5',
-              entry.isSavingOption && 'data-disabled:opacity-100'
-            )
-          "
-          @select.prevent
-        >
-          <MenuItemContent :item="entry.item" :has-submenu="false" />
-        </MenuRadioItem>
+        />
       </DropdownMenuRadioGroup>
     </MenuContent>
     <span v-if="open" role="status" class="sr-only">

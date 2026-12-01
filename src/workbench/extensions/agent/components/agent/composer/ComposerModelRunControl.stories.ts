@@ -109,50 +109,65 @@ function setStoredRunMode(mode: AgentRunModeValue): void {
   )
 }
 
+function featuresResponseForMode(
+  mode: StoryMode,
+  nextErrorAttempt: () => number
+): Response | Promise<Response> {
+  const responses: Record<StoryMode, () => Response | Promise<Response>> = {
+    enabled: () => jsonResponse(200, DIAL_FEATURES),
+    grouped: () => jsonResponse(200, GROUPED_FEATURES),
+    'long-auto': () =>
+      jsonResponse(200, {
+        ...DIAL_FEATURES,
+        selected: { selection: 'deepseek-flash', source: 'saved_default' }
+      }),
+    loading: () => new Promise<Response>(() => {}),
+    error: () =>
+      nextErrorAttempt() === 1
+        ? jsonResponse(503, { error: 'temporarily unavailable' })
+        : jsonResponse(200, DIAL_FEATURES),
+    unavailable: () => jsonResponse(404, { error: 'not found' })
+  }
+  return responses[mode]()
+}
+
+function isModelSelectionPutRoute(route: string): boolean {
+  return (
+    route === '/agent/model-preference' || route.endsWith('/model-selection')
+  )
+}
+
+function handleStoryPut(
+  route: string,
+  method: string | undefined,
+  body: unknown
+): Response | undefined {
+  if (method !== 'PUT') return undefined
+  const bodyText = String(body)
+  if (isModelSelectionPutRoute(route)) {
+    const parsed = JSON.parse(bodyText) as { option_id: string }
+    return jsonResponse(200, { selection: parsed.option_id })
+  }
+  if (route === '/agent/run-mode') {
+    return jsonResponse(200, JSON.parse(bodyText))
+  }
+  return undefined
+}
+
 function installStoryFetch(mode: StoryMode): () => void {
   const originalFetchApi = api.fetchApi.bind(api)
   let errorAttempts = 0
+  const nextErrorAttempt = () => {
+    errorAttempts += 1
+    return errorAttempts
+  }
 
   api.fetchApi = async (route, options) => {
     if (route.startsWith('/agent/features')) {
-      if (mode === 'loading') {
-        return new Promise<Response>(() => {})
-      }
-      if (mode === 'error') {
-        errorAttempts += 1
-        return errorAttempts === 1
-          ? jsonResponse(503, { error: 'temporarily unavailable' })
-          : jsonResponse(200, DIAL_FEATURES)
-      }
-      if (mode === 'unavailable') {
-        return jsonResponse(404, { error: 'not found' })
-      }
-      if (mode === 'grouped') {
-        return jsonResponse(200, GROUPED_FEATURES)
-      }
-      if (mode === 'long-auto') {
-        return jsonResponse(200, {
-          ...DIAL_FEATURES,
-          selected: { selection: 'deepseek-flash', source: 'saved_default' }
-        })
-      }
-      return jsonResponse(200, DIAL_FEATURES)
+      return featuresResponseForMode(mode, nextErrorAttempt)
     }
-
-    if (
-      (route === '/agent/model-preference' ||
-        route.endsWith('/model-selection')) &&
-      options?.method === 'PUT'
-    ) {
-      const body = JSON.parse(String(options.body)) as { option_id: string }
-      return jsonResponse(200, { selection: body.option_id })
-    }
-
-    if (route === '/agent/run-mode' && options?.method === 'PUT') {
-      return jsonResponse(200, JSON.parse(String(options.body)))
-    }
-
-    return originalFetchApi(route, options)
+    const putResponse = handleStoryPut(route, options?.method, options?.body)
+    return putResponse ?? (await originalFetchApi(route, options))
   }
 
   return () => {

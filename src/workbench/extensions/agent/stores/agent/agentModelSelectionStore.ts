@@ -146,6 +146,22 @@ export const useAgentModelSelectionStore = defineStore(
       dispatch({ type: 'load_unavailable', threadId: normalizedThreadId })
     }
 
+    function tryReuseCachedLoad(
+      normalizedThreadId: string | null,
+      threadChanged: boolean,
+      force: boolean
+    ): boolean {
+      if (!canReuseCache(normalizedThreadId, force)) return false
+      if (threadChanged) {
+        advanceContextEpoch()
+        dispatch({
+          type: 'load_unavailable',
+          threadId: normalizedThreadId
+        })
+      }
+      return true
+    }
+
     async function load(
       nextThreadId: string | null = null,
       options: { force?: boolean } = {}
@@ -153,16 +169,14 @@ export const useAgentModelSelectionStore = defineStore(
       const normalizedThreadId = normalizeModelThreadId(nextThreadId)
       const threadChanged = state.value.threadId !== normalizedThreadId
 
-      if (canReuseCache(normalizedThreadId, options.force === true)) {
-        if (threadChanged) {
-          advanceContextEpoch()
-          dispatch({
-            type: 'load_unavailable',
-            threadId: normalizedThreadId
-          })
-        }
+      if (
+        tryReuseCachedLoad(
+          normalizedThreadId,
+          threadChanged,
+          options.force === true
+        )
+      )
         return
-      }
 
       if (threadChanged) advanceContextEpoch()
 
@@ -184,10 +198,10 @@ export const useAgentModelSelectionStore = defineStore(
 
       if (
         requestId !== activeLoadRequestId ||
-        loadContextEpoch !== contextEpoch
+        loadContextEpoch !== contextEpoch ||
+        appliedRevision !== appliedSaveRevision
       )
         return
-      if (appliedRevision !== appliedSaveRevision) return
 
       if (pendingSaveCount > 0) {
         deferredRefresh = {
@@ -243,6 +257,83 @@ export const useAgentModelSelectionStore = defineStore(
       await load(normalized, { force: true })
     }
 
+    function recoverAfterSaveFailure(): void {
+      if (pendingSaveCount !== 0) return
+      if (
+        deferredRefresh !== null &&
+        deferredRefresh.contextEpoch === contextEpoch
+      ) {
+        const pending = deferredRefresh
+        deferredRefresh = null
+        applyLoadResult(pending.threadId, pending.result)
+        return
+      }
+      if (state.value.phase !== 'loading' || activeLoadController !== null)
+        return
+      if (state.value.previous !== null) {
+        dispatch({ type: 'load_restored' })
+      } else {
+        void load(state.value.threadId, { force: true })
+      }
+    }
+
+    async function handleRefusedSave(
+      scope: Extract<
+        ModelSelectionEvent,
+        { type: 'override_refused' }
+      >['scope'],
+      revision: number,
+      status: 'unavailable' | 'disabled'
+    ): Promise<SaveModelSelectionOutcome> {
+      deferredRefresh = null
+      cacheExpiresAtMs = 0
+      if (revision > appliedSaveRevision) {
+        dispatch({ type: 'override_refused', scope })
+      }
+      await load(state.value.threadId, { force: true })
+      return { status }
+    }
+
+    async function handleSaveFailure(
+      cause: unknown,
+      selectionId: string,
+      revision: number
+    ): Promise<SaveModelSelectionOutcome> {
+      if (isModelUnavailableRefusal(cause)) {
+        return handleRefusedSave(
+          { kind: 'selections', ids: [selectionId] },
+          revision,
+          'unavailable'
+        )
+      }
+      if (isModelSelectionDisabledRefusal(cause)) {
+        return handleRefusedSave({ kind: 'all' }, revision, 'disabled')
+      }
+      if (cause instanceof AgentApiError && cause.status === 404) {
+        invalidateActiveLoad()
+        cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
+        dispatch({ type: 'load_unavailable', threadId: state.value.threadId })
+        return { status: 'not_supported' }
+      }
+      recoverAfterSaveFailure()
+      return { status: 'failed', cause }
+    }
+
+    async function persistSelection(
+      targetThreadId: string | null,
+      selection: Parameters<typeof api.putModelPreference>[0],
+      startContextEpoch: number
+    ): Promise<Awaited<ReturnType<typeof api.putModelPreference>>> {
+      pendingSaveCount += 1
+      try {
+        return targetThreadId === null
+          ? await api.putModelPreference(selection)
+          : await api.putThreadModelSelection(targetThreadId, selection)
+      } finally {
+        if (startContextEpoch === contextEpoch) pendingSaveCount -= 1
+      }
+    }
+
     async function save(
       selectionId: string
     ): Promise<SaveModelSelectionOutcome> {
@@ -257,92 +348,29 @@ export const useAgentModelSelectionStore = defineStore(
       if (revision !== saveRevision || startContextEpoch !== contextEpoch)
         return { status: 'superseded' }
 
-      const targetThreadId = state.value.threadId
       const currentMatch = activeModelSelectionData(
         state.value
       )?.selections.find((option) => option.id === selectionId)
       if (!currentMatch) return { status: 'unavailable' }
 
-      pendingSaveCount += 1
-      let result: Awaited<ReturnType<typeof api.putModelPreference>>
-      try {
-        result =
-          targetThreadId === null
-            ? await api.putModelPreference(currentMatch.send)
-            : await api.putThreadModelSelection(
-                targetThreadId,
-                currentMatch.send
-              )
-      } finally {
-        if (startContextEpoch === contextEpoch) pendingSaveCount -= 1
-      }
-
+      const result = await persistSelection(
+        state.value.threadId,
+        currentMatch.send,
+        startContextEpoch
+      )
       if (startContextEpoch !== contextEpoch) return { status: 'superseded' }
 
-      if (result.ok) {
-        if (revision <= appliedSaveRevision) return { status: 'superseded' }
-        appliedSaveRevision = revision
-        deferredRefresh = null
-        dispatch({
-          type: 'selection_saved',
-          selectionId: result.value.selection
-        })
-        return { status: 'saved' }
+      if (!result.ok) {
+        return handleSaveFailure(result.cause, selectionId, revision)
       }
-
-      const cause = result.cause
-      if (isModelUnavailableRefusal(cause)) {
-        deferredRefresh = null
-        cacheExpiresAtMs = 0
-        if (revision > appliedSaveRevision) {
-          dispatch({
-            type: 'override_refused',
-            scope: { kind: 'selections', ids: [selectionId] }
-          })
-        }
-        await load(state.value.threadId, { force: true })
-        return { status: 'unavailable' }
-      }
-      if (isModelSelectionDisabledRefusal(cause)) {
-        deferredRefresh = null
-        cacheExpiresAtMs = 0
-        if (revision > appliedSaveRevision) {
-          dispatch({
-            type: 'override_refused',
-            scope: { kind: 'all' }
-          })
-        }
-        await load(state.value.threadId, { force: true })
-        return { status: 'disabled' }
-      }
-      if (cause instanceof AgentApiError && cause.status === 404) {
-        invalidateActiveLoad()
-        cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
-        dispatch({ type: 'load_unavailable', threadId: state.value.threadId })
-        return { status: 'not_supported' }
-      }
-
-      if (pendingSaveCount === 0) {
-        if (
-          deferredRefresh !== null &&
-          deferredRefresh.contextEpoch === contextEpoch
-        ) {
-          const pending = deferredRefresh
-          deferredRefresh = null
-          applyLoadResult(pending.threadId, pending.result)
-        } else if (
-          state.value.phase === 'loading' &&
-          activeLoadController === null
-        ) {
-          if (state.value.previous !== null) {
-            dispatch({ type: 'load_restored' })
-          } else {
-            void load(state.value.threadId, { force: true })
-          }
-        }
-      }
-
-      return { status: 'failed', cause }
+      if (revision <= appliedSaveRevision) return { status: 'superseded' }
+      appliedSaveRevision = revision
+      deferredRefresh = null
+      dispatch({
+        type: 'selection_saved',
+        selectionId: result.value.selection
+      })
+      return { status: 'saved' }
     }
 
     function adoptThread(newThreadId: string): void {
@@ -373,9 +401,6 @@ export const useAgentModelSelectionStore = defineStore(
     const threadId = computed(() => state.value.threadId)
     const selections = computed(() => activeData.value?.selections ?? [])
     const groups = computed(() => activeData.value?.groups ?? [])
-    const defaultSelectionId = computed(
-      () => activeData.value?.defaultSelectionId ?? null
-    )
     const selectedId = computed(() => activeData.value?.selectedId ?? null)
     const selectionSource = computed(
       () => activeData.value?.selectionSource ?? null
@@ -399,7 +424,6 @@ export const useAgentModelSelectionStore = defineStore(
       threadId,
       selections,
       groups,
-      defaultSelectionId,
       selectedId,
       selectionSource,
       selectedModel,
