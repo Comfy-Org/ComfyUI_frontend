@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 
-const { canTopUp = false } = defineProps<{ canTopUp?: boolean }>()
+const { visible = false, canTopUp = false } = defineProps<{
+  visible?: boolean
+  canTopUp?: boolean
+}>()
 
-const emit = defineEmits<{ addCredits: []; dismiss: []; shown: [] }>()
-
-onMounted(() => emit('shown'))
+const emit = defineEmits<{ addCredits: []; dismiss: [] }>()
 </script>
 
 <template>
   <div
+    v-if="visible"
     role="status"
     aria-live="polite"
     :aria-label="$t('agent.lowAllowanceNoticeLabel')"

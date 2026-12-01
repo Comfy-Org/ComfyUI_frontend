@@ -1628,7 +1628,12 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
-function refreshAgentBillingBalance(): void {
+function refreshAgentBillingAfterTurn(): void {
+  refreshAgentBillingStatus()
+  // Only a free-allowance user without shared credits can be warned, so only
+  // they pay for a balance read after each turn.
+  if (!freeUseGrantActive.value || subscription.value?.hasFunds !== false)
+    return
   void refreshBillingBalance().catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
@@ -1666,13 +1671,7 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') {
-        refreshAgentBillingStatus()
-        // Only a free-allowance user without shared credits can be warned, so
-        // only they pay for a balance read after each turn.
-        if (freeUseGrantActive.value && subscription.value?.hasFunds === false)
-          refreshAgentBillingBalance()
-      }
+      if (billingType.value === 'workspace') refreshAgentBillingAfterTurn()
     }
   },
   { immediate: true, flush: 'sync' }
@@ -3786,7 +3785,7 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
           @dismiss="onDismissCreditTransitionNotice"
         />
         <AgentLowAllowanceNotice
-          v-else-if="showLowAllowanceNotice"
+          :visible="showLowAllowanceNotice"
           data-testid="agent-low-allowance-notice"
           :can-top-up="canTopUp"
           @add-credits="onPaywallAction('addCredits', 'low_allowance')"
