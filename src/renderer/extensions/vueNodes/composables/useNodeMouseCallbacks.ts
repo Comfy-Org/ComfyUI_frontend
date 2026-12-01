@@ -86,7 +86,7 @@ function reportMouseCallbackFailure(
   })
 }
 
-/** Calls a node's classic `onMouseEnter`, `onMouseMove`, `onMouseLeave`, `onMouseDown` and `onDblClick` callbacks for pointer input on its Vue node element, as the canvas renderer does. */
+/** Calls a node's classic `onMouseEnter`, `onMouseMove`, `onMouseLeave`, `onMouseDown` and `onDblClick` callbacks for pointer input on its Vue node element, as the canvas renderer does. `offerMouseDown` lets controls that stop propagation offer their press first; it returns true when the node handled it. */
 export function useNodeMouseCallbacks(
   nodeId: MaybeRefOrGetter<NodeId>,
   target: MaybeRefOrGetter<HTMLElement | null>
@@ -128,14 +128,18 @@ export function useNodeMouseCallbacks(
     { capture: true }
   )
 
-  useEventListener(target, 'pointerdown', (event: PointerEvent) => {
+  function offerMouseDown(event: PointerEvent): boolean {
     const canvas = canvasStore.canvas
     const node = canvas?.graph?.getNodeById(toValue(nodeId))
-    if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return
-    if (event.button !== 0 || !node?.onMouseDown) return
+    if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return false
+    if (event.button !== 0 || !node?.onMouseDown) return false
     holdCanvasPointerUntilRelease(canvas, event.pointerId)
-    if (deliver(node, 'onMouseDown', event)) cancelNodePress(event.pointerId)
-  })
+    const handled = deliver(node, 'onMouseDown', event)
+    if (handled) cancelNodePress(event.pointerId)
+    return handled
+  }
+
+  useEventListener(target, 'pointerdown', offerMouseDown)
 
   useEventListener(target, 'dblclick', (event: MouseEvent) => {
     const canvas = canvasStore.canvas
@@ -155,4 +159,6 @@ export function useNodeMouseCallbacks(
     hoveredNode = undefined
     deliver(node, 'onMouseLeave', event)
   })
+
+  return { offerMouseDown }
 }

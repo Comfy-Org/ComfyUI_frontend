@@ -69,6 +69,40 @@ test.describe(
       }
     })
 
+    test('a node onMouseDown that handles a corner press stops the resize', async ({
+      comfyPage
+    }) => {
+      const [ref] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+      const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+      const box = (await node.boundingBox())!
+      const setHandles = (handles: boolean) =>
+        comfyPage.page.evaluate(
+          ({ id, handles }) => {
+            const target = window.app!.graph.getNodeById(id)!
+            target.onMouseDown = (_event, pos) => {
+              target.title = `Pressed at ${pos[1] < 0 ? 'title' : 'body'}`
+              return handles
+            }
+          },
+          { id: ref.id, handles }
+        )
+
+      await test.step('a handled press does not resize', async () => {
+        await setHandles(true)
+        await node.resizeFromCorner('NE', 50, -40)
+        await expect(node.title).toHaveText('Pressed at title')
+        await expect(node.root).toHaveBounds(box)
+      })
+
+      await test.step('a declined press still resizes', async () => {
+        await setHandles(false)
+        await node.resizeFromCorner('NE', 50, -40)
+        await expect
+          .poll(async () => (await node.boundingBox())?.width ?? -1)
+          .toBeGreaterThan(box.width)
+      })
+    })
+
     test('should keep a resized width across a save and reload', async ({
       comfyPage
     }) => {
