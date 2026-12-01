@@ -1500,7 +1500,9 @@ describe('useNodeReplacement', () => {
       installedNode.constructor = Object.assign({}, installedNode.constructor, {
         nodeData: { deprecated: true }
       })
-      Object.assign(app, { rootGraph: createMockGraph([installedNode]) })
+      Object.assign(app, {
+        rootGraphOrUndefined: createMockGraph([installedNode])
+      })
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       useNodeReplacement().replaceNodesInPlace([
