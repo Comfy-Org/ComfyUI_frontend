@@ -1112,7 +1112,9 @@ function onWorkflowAdopted(
         bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
       : sent.id === workflowId &&
-        (tabWorkflowId === undefined || tabWorkflowId === workflowId)
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
+        (bindingStore.workflowIdFor(tab.path) ?? workflowId) === workflowId &&
+        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
     bindingStore.bind(workflowId, tab.path)
     reportWorkflowBound(

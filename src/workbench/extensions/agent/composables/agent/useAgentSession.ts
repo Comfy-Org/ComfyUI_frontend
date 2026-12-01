@@ -1981,7 +1981,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       wfContext.canMint === false
     )
       return false
-    if (mintAlreadyRequested(wfContext.tabPath, boundWorkflowId)) return false
+    if (mintAlreadyRequested(mintKey(wfContext), boundWorkflowId)) return false
     if (boundWorkflowId === null) return true
     if (draft === undefined) return false
     return hasContent(draft) || isOpenInATab(boundWorkflowId, tabs)
@@ -2001,13 +2001,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return (tabs?.open_tabs ?? []).some((tab) => tab.workflow_id === workflowId)
   }
 
+  function mintKey(wfContext: WorkflowTurnContext): string {
+    return wfContext.tabInstanceId ?? wfContext.tabPath
+  }
+
   function mintAlreadyRequested(
-    tabPath: string,
+    key: string,
     boundWorkflowId: string | null
   ): boolean {
     return (
-      unadoptedMintBinding.has(tabPath) &&
-      unadoptedMintBinding.get(tabPath) === boundWorkflowId
+      unadoptedMintBinding.has(key) &&
+      unadoptedMintBinding.get(key) === boundWorkflowId
     )
   }
 
@@ -2022,7 +2026,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       workflowId !== undefined &&
       (bindingStore.tabPathFor(workflowId) !== undefined ||
         workflow?.ownsWorkflowId?.(workflowId) === true)
-    if (!adoptedOrHeld) unadoptedMintBinding.set(wfContext.tabPath, boundAtSend)
+    if (!adoptedOrHeld)
+      unadoptedMintBinding.set(mintKey(wfContext), boundAtSend)
   }
 
   function lacksCanvasForRemint(
@@ -2228,8 +2233,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): string | undefined {
     if (wfContext === undefined) return undefined
     if (wfContext.id !== undefined) return wfContext.id
-    const tabPath = workflow?.liveTabPath?.(wfContext) ?? wfContext.tabPath
+    const tabPath = workflow?.liveTabPath
+      ? workflow.liveTabPath(wfContext)
+      : wfContext.tabPath
     if (
+      tabPath !== undefined &&
       ack.workflow_id !== undefined &&
       bindingStore.tabPathFor(ack.workflow_id) === tabPath
     )

@@ -17648,11 +17648,16 @@ describe('AgentPanelRoot workflow binding', () => {
     ])
   })
 
-  function holdMintAck(workflowId = 'wf-fresh'): {
+  function holdMintAck(
+    workflowId = 'wf-fresh',
+    workflows: { id: string; name: string }[] = []
+  ): {
     posted: () => boolean
     release: () => void
+    bodies: unknown[]
   } {
     let posted = false
+    const bodies: unknown[] = []
     let release: () => void = () => undefined
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -17662,6 +17667,8 @@ describe('AgentPanelRoot workflow binding', () => {
         const url = String(input)
 
         if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          if (posted) return json(202, ack('wf-second', 'm-2'))
           posted = true
           await held
           return json(202, ack(workflowId, 'm-1'))
@@ -17670,23 +17677,37 @@ describe('AgentPanelRoot workflow binding', () => {
         if (url.includes('/agent/threads')) return json(200, agentThreadList())
         if (url.includes('/workflows'))
           return json(200, {
-            data: [],
-            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+            data: workflows,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: workflows.length,
+              has_more: false
+            }
           })
         return new Response('{}', { status: 200 })
       }
     )
-    return { posted: () => posted, release: () => release() }
+    return { posted: () => posted, release: () => release(), bodies }
   }
 
   async function sendWhileMintAckIsHeld(
-    workflowId?: string
+    workflowId?: string,
+    workflows?: { id: string; name: string }[]
   ): Promise<() => void> {
-    const ackHold = holdMintAck(workflowId)
+    const ackHold = holdMintAck(workflowId, workflows)
     renderWithSelectedTarget()
     await sendFromComposer('build a graph')
     await vi.waitFor(() => expect(ackHold.posted()).toBe(true))
     return ackHold.release
+  }
+
+  async function releaseAndAwaitAck(releaseAck: () => void): Promise<void> {
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+    )
+    await settleFollow()
   }
 
   it('does not bind a replacement tab at the origin path when a stale mint ack arrives', async () => {
@@ -17700,8 +17721,7 @@ describe('AgentPanelRoot workflow binding', () => {
       isTemporary: true
     })
     workflowStore.activeWorkflow = replacement
-    releaseAck()
-    await settleFollow()
+    await releaseAndAwaitAck(releaseAck)
 
     expect(
       useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
@@ -17738,8 +17758,7 @@ describe('AgentPanelRoot workflow binding', () => {
     const releaseAck = await sendWhileMintAckIsHeld()
 
     useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
-    releaseAck()
-    await settleFollow()
+    await releaseAndAwaitAck(releaseAck)
 
     expect(
       useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
@@ -17751,11 +17770,12 @@ describe('AgentPanelRoot workflow binding', () => {
 
   it('keeps a tab rebound while the message was in flight when a late ack names its previous workflow', async () => {
     const tab = makeTab('wf-42')
-    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
 
     useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
-    releaseAck()
-    await settleFollow()
+    await releaseAndAwaitAck(releaseAck)
 
     expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
       'wf-other'
@@ -17769,8 +17789,7 @@ describe('AgentPanelRoot workflow binding', () => {
     await workflowStore.closeWorkflow(origin)
     const replacement = addTab(origin.path, { instanceId: 'replacement' })
     workflowStore.activeWorkflow = replacement
-    releaseAck()
-    await settleFollow()
+    await releaseAndAwaitAck(releaseAck)
 
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)

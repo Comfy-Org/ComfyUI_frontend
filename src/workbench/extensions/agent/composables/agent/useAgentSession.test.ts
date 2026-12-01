@@ -7372,6 +7372,7 @@ describe('useAgentSession (v1 composition root)', () => {
     tabs?: () => OpenTabsSnapshot | undefined
     adoptIntoStore?: boolean
     currentTabPath?: () => string
+    currentTabInstanceId?: () => string
   }) {
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     options.acks.forEach((workflowId, index) =>
@@ -7390,8 +7391,11 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => {
           const tabPath = options.currentTabPath?.() ?? defaultTabPath
+          const tabInstanceId = options.currentTabInstanceId?.()
           const id = bindingStore.workflowIdFor(tabPath)
-          return id === undefined ? { tabPath } : { id, tabPath }
+          return id === undefined
+            ? { tabPath, tabInstanceId }
+            : { id, tabPath, tabInstanceId }
         },
         adopted: (workflowId, sent) => {
           if (options.adoptIntoStore && sent && sent.id === undefined)
@@ -7547,6 +7551,35 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(postMessage.mock.calls[0][1].currentTabUnbound).toBe(true)
     expect(postMessage.mock.calls[1][1]).not.toHaveProperty('currentTabUnbound')
+  })
+
+  it('(h10d2) a replacement tab at the path of a closed tab whose background mint was refused still mints', async () => {
+    let tabInstanceId = 'origin'
+    const { session, postMessage } = unboundTabSession({
+      acks: [],
+      draft: () => ({ content: { nodes: [], links: [] } }),
+      tabs: () => ({ open_tabs: [] }),
+      currentTabInstanceId: () => tabInstanceId
+    })
+    postMessage.mockImplementationOnce(async () => {
+      session.newChat()
+      return {
+        thread_id: 'th-9',
+        message_id: 'msg-1',
+        workflow_id: 'wf-minted'
+      }
+    })
+    postMessage.mockResolvedValueOnce({
+      thread_id: 'th-10',
+      message_id: 'msg-2',
+      workflow_id: 'wf-second'
+    })
+
+    await session.sendMessage('add a text input node')
+    tabInstanceId = 'replacement'
+    await session.sendMessage('and a load image node')
+
+    expect(postMessage.mock.calls[1][1].currentTabUnbound).toBe(true)
   })
 
   it('(h10e) a continuing turn re-flags the tab once the tab holding the remembered workflow has closed', async () => {
@@ -8324,6 +8357,56 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(reportError).not.toHaveBeenCalled()
     expect(session.entries.value).toEqual([])
   })
+
+  it.for([
+    {
+      name: 'follows a renamed origin tab to its new binding',
+      livePath: 'workflows/saved.json',
+      expected: 'wf-fresh'
+    },
+    {
+      name: 'reports no tab workflow once the origin tab closed',
+      livePath: undefined,
+      expected: undefined
+    }
+  ])(
+    'resolves a background mint ack against the live origin tab: $name',
+    async ({ livePath, expected }) => {
+      const sendPath = 'workflows/Unsaved Workflow.json'
+      useAgentWorkflowTabBindingStore().bind('wf-fresh', livePath ?? sendPath)
+      let abandon: () => void = () => {}
+      const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+        abandon()
+        return {
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-fresh'
+        }
+      })
+      const onBackgroundTurnAccepted = vi.fn()
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+        onBackgroundTurnAccepted,
+        workflow: {
+          current: () => ({ tabPath: sendPath, tabInstanceId: 'origin' }),
+          adopted: vi.fn(),
+          liveTabPath: () => livePath
+        }
+      })
+      session.start()
+      abandon = () => session.newChat()
+
+      expect(await session.sendMessage('run it')).toBe(true)
+
+      expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+        expect.anything(),
+        'run it',
+        expected,
+        expect.anything()
+      )
+    }
+  )
 
   it.for(['new-chat', 'history'] as const)(
     'O0-07: accepts a pending send into the background when switching via %s before the POST settles',
