@@ -1,7 +1,7 @@
 import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
 
 import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import {
   LGraphCanvas,
   LGraphGroup,
@@ -54,7 +54,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
  * Check if output data indicates animated content (animated webp/png or video).
  */
 export function isAnimatedOutput(
-  output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined
+  output: Pick<NodeExecutionOutput, 'animated'> | undefined
 ): boolean {
   return !!output?.animated?.find(Boolean)
 }
@@ -63,7 +63,7 @@ export function isAnimatedOutput(
  * Check if output data indicates video content (animated but not webp/png).
  */
 export function isVideoOutput(
-  output: ExecutedWsMessage['output'] | undefined
+  output: NodeExecutionOutput | undefined
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 

@@ -7,7 +7,7 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
@@ -44,11 +44,11 @@ function arrangeTwoInstances() {
   }
 }
 
-function images(...filenames: string[]): ExecutedWsMessage['output'] {
+function images(...filenames: string[]): NodeExecutionOutput {
   return { images: filenames.map((filename) => ({ filename })) }
 }
 
-function filenames(output: ExecutedWsMessage['output'] | undefined) {
+function filenames(output: NodeExecutionOutput | undefined) {
   return output?.images?.map((image) => image.filename)
 }
 

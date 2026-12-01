@@ -6,7 +6,7 @@ import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import type {
-  ExecutedWsMessage,
+  NodeExecutionOutput,
   ExecutionErrorWsMessage,
   StatusWsMessageStatus
 } from '@comfyorg/api-client/executionTypes'
@@ -190,9 +190,7 @@ function dragElement(dragEl: HTMLElement, signal: AbortSignal): () => void {
 
 export interface LegacyMenuHost {
   resetView(): void
-  restoreOutputs(
-    outputs: Partial<Record<string, ExecutedWsMessage['output']>>
-  ): void
+  restoreOutputs(outputs: Partial<Record<string, NodeExecutionOutput>>): void
   trackRunButton(intent: WorkflowQueueIntent): void
   enterFocusMode(): void
 }

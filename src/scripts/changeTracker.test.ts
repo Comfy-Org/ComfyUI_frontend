@@ -2631,7 +2631,7 @@ describe('ChangeTracker', () => {
       expect(outputsOf(second)).toEqual(imageFor('six.png'))
     })
 
-    it('clears a text preview whose node a background job ran without output', () => {
+    it('clears a text preview when a background job reports its node cached without output', () => {
       const rootGraph = createTestRootGraph()
       const node = new LGraphNode('PreviewAny')
       node.id = toNodeId(3)
@@ -2649,8 +2649,7 @@ describe('ChangeTracker', () => {
       vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
       vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
       ChangeTracker.init()
-      const cachedRunWithoutOutput = fromAny<{ text: string[] }, null>(null)
-      for (const output of [{ text: ['earlier'] }, cachedRunWithoutOutput])
+      for (const output of [{ text: ['earlier'] }, null])
         api.dispatchCustomEvent('executed', {
           prompt_id: 'job-a',
           node: '3',

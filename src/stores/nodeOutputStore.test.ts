@@ -2,7 +2,7 @@ import { fromAny } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -36,8 +36,8 @@ const createMockNode = ({
   })
 
 const createMockOutputs = (
-  images?: ExecutedWsMessage['output']['images']
-): ExecutedWsMessage['output'] => ({ images })
+  images?: NodeExecutionOutput['images']
+): NodeExecutionOutput => ({ images })
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
   executionIdToNodeLocatorId: vi.fn((_rootGraph: unknown, id: string) => id),
@@ -575,7 +575,7 @@ describe('nodeOutputStore input preview preservation', () => {
     ])
     store.setNodeOutputsByExecutionId(executionId, inputPreview)
 
-    const videoOutput: ExecutedWsMessage['output'] = {
+    const videoOutput: NodeExecutionOutput = {
       video: [{ filename: 'output.mp4', subfolder: '', type: 'output' }]
     }
     store.setNodeOutputsByExecutionId(executionId, videoOutput)
@@ -619,7 +619,7 @@ describe('nodeOutputStore getPreviewParam', () => {
   it('should return empty string if outputs.images is undefined', () => {
     const store = useNodeOutputStore()
     const node = createMockNode()
-    const outputs: ExecutedWsMessage['output'] = {}
+    const outputs: NodeExecutionOutput = {}
     expect(store.getPreviewParam(node, outputs)).toBe('')
     expect(app.getPreviewFormatParam).not.toHaveBeenCalled()
   })

@@ -12,7 +12,7 @@ import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
-  ExecutedWsMessage,
+  NodeExecutionOutput,
   ResultItem
 } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
@@ -72,7 +72,7 @@ const createOutputs = (
   filenames: string[],
   type: ResultItemType,
   isAnimated: boolean
-): ExecutedWsMessage['output'] => {
+): NodeExecutionOutput => {
   return {
     images: filenames.map((image) => ({ type, ...parseFilePath(image) })),
     animated: filenames.map((image) => {
@@ -85,7 +85,7 @@ const createOutputs = (
 }
 
 function isResolvedPreviewOf(
-  output: ExecutedWsMessage['output'] | undefined,
+  output: NodeExecutionOutput | undefined,
   widgetValue: string
 ): boolean {
   const images = output?.images ?? []
@@ -103,7 +103,7 @@ const isResultItem = (
   image: ResultItem | null | undefined
 ): image is ResultItem => image != null
 
-type RuntimeOutput = Pick<ExecutedWsMessage['output'], 'animated'> & {
+type RuntimeOutput = Pick<NodeExecutionOutput, 'animated'> & {
   images?: (ResultItem | null)[]
 }
 
@@ -134,9 +134,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     instances: {}
   })
 
-  function getNodeOutputs(
-    node: LGraphNode
-  ): ExecutedWsMessage['output'] | undefined {
+  function getNodeOutputs(node: LGraphNode): NodeExecutionOutput | undefined {
     return outputLayers.value.shared[nodeToNodeLocatorId(node)]
   }
 
@@ -161,14 +159,14 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function getPreviewParam(
     node: LGraphNode,
-    outputs: ExecutedWsMessage['output']
+    outputs: NodeExecutionOutput
   ): string {
     return isImageOutputs(node, outputs) ? useApp().getPreviewFormatParam() : ''
   }
 
   const randParamByOutputs = new WeakMap<object, string>()
 
-  function randParamFor(outputs: ExecutedWsMessage['output']): string {
+  function randParamFor(outputs: NodeExecutionOutput): string {
     const key = toRaw(outputs)
     let rand = randParamByOutputs.get(key)
     if (rand === undefined) {
@@ -239,7 +237,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function getNodeOutputByExecutionId(
     executionId: NodeExecutionId
-  ): ExecutedWsMessage['output'] | undefined {
+  ): NodeExecutionOutput | undefined {
     const locatorId = resolveLocator(executionId)
     return locatorId
       ? readExecutedOutput(outputLayers.value, locatorId, executionId)
@@ -288,7 +286,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   /** Sets outputs that belong to the node rather than one execution, for every instance. */
   function setOutputsByLocatorId(
     nodeLocatorId: NodeLocatorId,
-    outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
+    outputs: NodeExecutionOutput | ResultItem | null | undefined,
     options: SetOutputOptions = {}
   ) {
     if (outputs == null) return
@@ -334,7 +332,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function setNodeOutputImages(
     node: LGraphNode,
-    images: NonNullable<ExecutedWsMessage['output']['images']>
+    images: NonNullable<NodeExecutionOutput['images']>
   ) {
     const locatorId = nodeToNodeLocatorId(node)
     if (!locatorId) return
@@ -354,7 +352,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
    */
   function replaceNodeOutputImages(
     node: LGraphNode,
-    images: NonNullable<ExecutedWsMessage['output']['images']>
+    images: NonNullable<NodeExecutionOutput['images']>
   ) {
     if (!images.length) return
 
@@ -368,7 +366,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function setNodeOutputsByExecutionId(
     executionId: NodeExecutionId,
-    outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
+    outputs: NodeExecutionOutput | ResultItem | null | undefined,
     options: SetOutputOptions = {}
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
@@ -397,7 +395,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   function reportUnresolvedExecutionId(
     executionId: NodeExecutionId,
-    outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined
+    outputs: NodeExecutionOutput | ResultItem | null | undefined
   ) {
     const incomingImages =
       typeof outputs === 'object' && outputs !== null && 'images' in outputs
@@ -616,7 +614,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
   }
 
   function replaceOutputsFromLegacy(
-    outputs: Partial<Record<string, ExecutedWsMessage['output']>>
+    outputs: Partial<Record<string, NodeExecutionOutput>>
   ) {
     const parsedOutputs = mapKeys(
       outputs,
@@ -631,10 +629,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     }
   }
 
-  function setOutputFromLegacy(
-    id: string,
-    output: ExecutedWsMessage['output']
-  ): void {
+  function setOutputFromLegacy(id: string, output: NodeExecutionOutput): void {
     const locatorId = executionIdToNodeLocatorId(useApp().rootGraph, id) ?? id
     outputLayers.value.shared[locatorId] = { ...output }
   }
@@ -653,7 +648,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   /** Replaces every output with a job's outputs keyed by execution ID. */
   function restoreJobOutputs(
-    outputs: Partial<Record<string, ExecutedWsMessage['output']>>
+    outputs: Partial<Record<string, NodeExecutionOutput>>
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
     const layers: NodeOutputLayers = { shared: {}, instances: {} }
