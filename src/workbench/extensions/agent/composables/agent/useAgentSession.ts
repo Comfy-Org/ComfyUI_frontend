@@ -590,6 +590,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const sendGateStore = useAgentSendGateStore()
   const skillPacks = useSkillPacksStore()
   const deletedThreads = new Set<string>()
+  const threadDiscardVersion = new Map<string, number>()
   const skillTurnUsage = new Map<string, { scope: string; used: boolean }>()
   watch(
     () => skillPacks.scope,
@@ -3677,6 +3678,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     keepOpenChatUntilLoaded: boolean,
     generation: () => number,
     openThread: () => void,
+    ownsGeneration: () => boolean,
     isLoadCurrent: () => boolean,
     isNavigationCurrent: () => boolean,
     isCurrent: () => boolean,
@@ -3684,9 +3686,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     previousBlankChatId: string | undefined
   ): Promise<boolean> {
     const ownsUnloadedThread = () =>
-      isLoadCurrent() && conversationStore.threadId === threadId
+      ownsGeneration() && conversationStore.threadId === threadId
     const stillOwned = () =>
-      ownsUnloadedThread() && (isNavigationCurrent() || keepOpenChatUntilLoaded)
+      isLoadCurrent() &&
+      conversationStore.threadId === threadId &&
+      (isNavigationCurrent() || keepOpenChatUntilLoaded)
 
     function clearUnloadedThread(): void {
       if (ownsUnloadedThread()) clearUnactivatedThread(previousBlankChatId)
@@ -3736,7 +3740,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           stashedTurn,
           keepOpenChatUntilLoaded,
           openThread,
-          isLoadCurrent,
+          ownsGeneration,
           isCurrent,
           outlivedItsNavigation,
           previousBlankChatId,
@@ -3824,7 +3828,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stashedTurn: () => boolean,
     keepOpenChatUntilLoaded: boolean,
     openThread: () => void,
-    isLoadCurrent: () => boolean,
+    ownsGeneration: () => boolean,
     isCurrent: () => boolean,
     outlivedItsNavigation: () => boolean,
     previousBlankChatId: string | undefined,
@@ -3838,7 +3842,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<boolean> {
     if (!alreadyOpened && !keepOpenChatUntilLoaded) openThread()
     const onRestoreFailed = () => {
-      if (!isLoadCurrent() || conversationStore.threadId !== threadId) return
+      if (!ownsGeneration() || conversationStore.threadId !== threadId) return
       invalidateChat(threadId)
       clearUnactivatedThread(previousBlankChatId)
     }
@@ -3897,10 +3901,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isNavigationCurrent: () => boolean = () => true,
     { keepOpenChatUntilLoaded = false } = {}
   ): Promise<boolean> {
+    if (isDeletedThread?.(threadId)) return false
     const previousBlankChatId =
       conversationStore.threadId === null
         ? conversationStore.activeBlankChatId
         : undefined
+    const discardVersion = threadDiscardVersion.get(threadId) ?? 0
     const load = {
       generation: loadGeneration,
       stashedTurn: false,
@@ -3911,9 +3917,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.threadId !== threadId,
       keepOpenChatUntilLoaded
     )
-    const isLoadCurrent = () =>
+    const ownsGeneration = () =>
       load.generation === loadGeneration &&
       ownedGeneration === sessionGeneration
+    const isLoadCurrent = () =>
+      ownsGeneration() &&
+      !isDeletedThread?.(threadId) &&
+      (threadDiscardVersion.get(threadId) ?? 0) === discardVersion
     const isCurrent = () => isLoadCurrent() && isNavigationCurrent()
     const outlivedItsNavigation = () =>
       load.switched &&
@@ -3942,6 +3952,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         keepOpenChatUntilLoaded,
         () => load.generation,
         openThread,
+        ownsGeneration,
         isLoadCurrent,
         isNavigationCurrent,
         isCurrent,
@@ -3953,7 +3964,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       () => load.stashedTurn,
       keepOpenChatUntilLoaded,
       openThread,
-      isLoadCurrent,
+      ownsGeneration,
       isCurrent,
       outlivedItsNavigation,
       previousBlankChatId
@@ -5022,7 +5033,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
-  function discardThread(targetThreadId: string): void {
+  function discardThread(targetThreadId: string): string[] {
+    threadDiscardVersion.set(
+      targetThreadId,
+      (threadDiscardVersion.get(targetThreadId) ?? 0) + 1
+    )
     for (const [key, running] of recoveringTurns) {
       if (recoveryKeyThreadId(key) !== targetThreadId) continue
       running.controller.abort()
@@ -5037,8 +5052,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         recoveryThreadMissingCounts.delete(key)
     }
     clearLateAskReports(targetThreadId)
-    conversationStore.dropTurnsForThread(targetThreadId)
+    const removedPendingSendIds =
+      conversationStore.dropTurnsForThread(targetThreadId)
     pruneSkillTurns()
+    return removedPendingSendIds
   }
 
   function forgetDeletedThread(turn: LiveTurn): void {

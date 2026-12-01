@@ -2169,14 +2169,18 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
-    function dropPendingSendsForThread(targetThreadId: string): void {
+    function dropPendingSendsForThread(targetThreadId: string): string[] {
+      const removedIds: string[] = []
       for (const [sendId, send] of pendingSends) {
         if (
           send.origin.kind === 'thread' &&
           send.origin.threadId === targetThreadId
-        )
+        ) {
           pendingSends.delete(sendId)
+          removedIds.push(sendId)
+        }
       }
+      return removedIds
     }
 
     function dropAsksForThread(targetThreadId: string): void {
@@ -2188,11 +2192,12 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
-    function dropTurnsForThread(targetThreadId: string): void {
+    function dropTurnsForThread(targetThreadId: string): string[] {
       if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
       dropBackgroundTurnsForThread(targetThreadId)
-      dropPendingSendsForThread(targetThreadId)
+      const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
       dropAsksForThread(targetThreadId)
+      return removedPendingSendIds
     }
 
     function liveTurns(): LiveTurn[] {

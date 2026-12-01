@@ -2197,7 +2197,10 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   selectedTarget: () => selectedTarget.value,
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
-  openChatFor: openChats.recall,
+  openChatFor: (workflowId) => {
+    const id = openChats.recall(workflowId)
+    return id !== undefined && !history.isDeleted(id) ? id : undefined
+  },
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
@@ -2932,7 +2935,12 @@ function forgetChatLocally(
   { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
 ): void {
   forgetChat(id)
-  if (discardLiveThread) discardThread(id)
+  if (discardLiveThread) {
+    for (const clientMessageId of discardThread(id)) {
+      composerStore.clearPendingSendDraft(clientMessageId)
+      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    }
+  }
   openChats.forget(id)
   chatDrafts.discardChatDraft(id)
 }
@@ -2956,9 +2964,10 @@ const { deleteChat } = useAgentChatDeletion({
     const isCurrent =
       id === previousActiveId ||
       (previousActiveId === null && id === threadId.value)
-    forgetChatLocally(id)
-    // Deleting the open chat also ends it; a dead thread must not stay editable.
     if (isCurrent) onNewChat('history_delete')
+  },
+  onCommitDelete: (id) => {
+    forgetChatLocally(id)
   },
   onDeleteFailed: (id, retry, error) => {
     const diagnostics = describeAgentRequestFailure(error)

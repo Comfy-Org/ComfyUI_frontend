@@ -27,6 +27,7 @@ describe('useAgentChatDeletion', () => {
   function setup(deleteThread: (id: string) => Promise<void>) {
     const history = useAgentChatHistoryStore()
     const onOptimisticDelete = vi.fn()
+    const onCommitDelete = vi.fn()
     const onDeleteFailed = vi.fn()
     const onFallbackRefresh = vi.fn()
     const scope = effectScope()
@@ -36,6 +37,7 @@ describe('useAgentChatDeletion', () => {
         deleteThread,
         history,
         onOptimisticDelete,
+        onCommitDelete,
         onDeleteFailed,
         onFallbackRefresh
       })
@@ -44,6 +46,7 @@ describe('useAgentChatDeletion', () => {
     return {
       history,
       onOptimisticDelete,
+      onCommitDelete,
       onDeleteFailed,
       onFallbackRefresh,
       scope,
@@ -290,5 +293,98 @@ describe('useAgentChatDeletion', () => {
     expect(history.titleFor('th-1')).toBe('Retry chat')
     expect(onDeleteFailed).not.toHaveBeenCalled()
     expect(onFallbackRefresh).not.toHaveBeenCalled()
+  })
+
+  it('defers onCommitDelete until DELETE succeeds or tombstones and skips it on failure', async () => {
+    let resolveDelete!: () => void
+    let rejectDelete!: (error: unknown) => void
+    const deleteThread = vi
+      .fn<(id: string) => Promise<void>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectDelete = reject
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveDelete = resolve
+          })
+      )
+    const { history, onCommitDelete, onDeleteFailed, deletion } =
+      setup(deleteThread)
+    history.replaceAll([makeSession('th-1')])
+
+    const failing = deletion.deleteChat('th-1')
+    expect(onCommitDelete).not.toHaveBeenCalled()
+
+    rejectDelete(new AgentApiError('boom', 500, {}))
+    await failing
+    expect(onCommitDelete).not.toHaveBeenCalled()
+    expect(onDeleteFailed).toHaveBeenCalledOnce()
+
+    const succeeding = deletion.deleteChat('th-1')
+    expect(onCommitDelete).not.toHaveBeenCalled()
+
+    resolveDelete()
+    await succeeding
+    expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
+  })
+
+  it.for([
+    { name: '204', settle: (res: () => void) => res() },
+    {
+      name: '404 tombstone',
+      settle: (_res: () => void, rej: (error: unknown) => void) =>
+        rej(new AgentApiError('not found', 404, {}))
+    }
+  ])(
+    'runs onCommitDelete after scope disposal when in-flight DELETE finishes with $name',
+    async ({ settle }) => {
+      let resolveDelete!: () => void
+      let rejectDelete!: (error: unknown) => void
+      const deleteThread = vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            resolveDelete = resolve
+            rejectDelete = reject
+          })
+      )
+      const { history, onCommitDelete, scope, deletion } = setup(deleteThread)
+      history.replaceAll([makeSession('th-1')])
+
+      const pending = deletion.deleteChat('th-1')
+      scope.stop()
+      expect(onCommitDelete).not.toHaveBeenCalled()
+
+      settle(resolveDelete, rejectDelete)
+      await pending
+
+      expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
+    }
+  )
+
+  it('commits cleanup without error toast if the chat workflow was dropped while a failing DELETE was in flight', async () => {
+    let rejectDelete!: (error: unknown) => void
+    const deleteThread = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectDelete = reject
+        })
+    )
+    const { history, onCommitDelete, onDeleteFailed, deletion } =
+      setup(deleteThread)
+    history.replaceAll([makeSession('th-1')])
+
+    const pending = deletion.deleteChat('th-1')
+    history.dropByWorkflow('wf-1')
+
+    rejectDelete(new AgentApiError('boom', 500, {}))
+    await pending
+
+    expect(history.sessions).toEqual([])
+    expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
+    expect(onDeleteFailed).not.toHaveBeenCalled()
   })
 })

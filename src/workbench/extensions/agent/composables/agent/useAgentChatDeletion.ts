@@ -10,7 +10,7 @@ interface HistoryDeleteStore {
   activeId: string | null
   beginDelete: (id: string) => ChatDeleteSnapshot
   commitDelete: (id: string, options?: { tombstone?: boolean }) => void
-  restoreDelete: (id: string, snapshot: ChatDeleteSnapshot) => void
+  restoreDelete: (id: string, snapshot: ChatDeleteSnapshot) => boolean
 }
 
 interface UseAgentChatDeletionOptions {
@@ -20,6 +20,7 @@ interface UseAgentChatDeletionOptions {
     id: string,
     context: { previousActiveId: string | null }
   ) => void
+  onCommitDelete?: (id: string) => void
   onDeleteFailed: (id: string, retry: () => void, error: unknown) => void
   onFallbackRefresh?: () => void
 }
@@ -74,6 +75,7 @@ export function useAgentChatDeletion({
   deleteThread,
   history,
   onOptimisticDelete,
+  onCommitDelete,
   onDeleteFailed,
   onFallbackRefresh
 }: UseAgentChatDeletionOptions) {
@@ -105,7 +107,10 @@ export function useAgentChatDeletion({
     snapshot: ChatDeleteSnapshot,
     error: unknown
   ): void {
-    history.restoreDelete(id, snapshot)
+    if (!history.restoreDelete(id, snapshot)) {
+      onCommitDelete?.(id)
+      return
+    }
     if (isDisposed()) return
     if (snapshot.session === undefined) onFallbackRefresh?.()
     onDeleteFailed(
@@ -133,10 +138,12 @@ export function useAgentChatDeletion({
         const outcome = await tryDeleteOnce(id, retryCount)
         if (outcome.kind === 'deleted') {
           history.commitDelete(id)
+          onCommitDelete?.(id)
           return
         }
         if (outcome.kind === 'tombstone') {
           history.commitDelete(id, { tombstone: true })
+          onCommitDelete?.(id)
           return
         }
         if (outcome.kind === 'failed') {
@@ -146,7 +153,7 @@ export function useAgentChatDeletion({
         if (
           await waitForRetryDelay(outcome.delayMs, disposeController.signal)
         ) {
-          history.restoreDelete(id, snapshot)
+          if (!history.restoreDelete(id, snapshot)) onCommitDelete?.(id)
           return
         }
       }

@@ -321,6 +321,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
 import type { ComposerReference } from './types/composerPrompt'
 import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
+import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS
@@ -10648,7 +10649,9 @@ describe('AgentPanelRoot history', () => {
           })
         )
 
-        expect(useAgentConversationStore().liveTurns()).toEqual([])
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().liveTurns()).toEqual([])
+        )
         expect(useAgentConversationStore().turnTabs).toEqual([])
         expect(
           fetchRequests({
@@ -10844,6 +10847,289 @@ describe('AgentPanelRoot history', () => {
 
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentChatHistoryStore().activeId).toBeNull()
+      })
+
+      it('preserves draft, queue, pending sends, retained previews, and running turn across a failed DELETE, then cleans them up on Retry 204', async () => {
+        const revoke = vi
+          .spyOn(URL, 'revokeObjectURL')
+          .mockImplementation(() => {})
+        const first = addTab('workflows/first.json')
+        const second = addTab('workflows/second.json')
+        workflowStore.activeWorkflow = second
+        useAgentWorkflowTabBindingStore().bind('wf-first', first.path)
+        useAgentWorkflowTabBindingStore().bind('wf-second', second.path)
+        stubWorkflowBoundHistory(
+          [
+            agentThread({
+              id: 'th-first',
+              title: 'First chat',
+              last_message_at: '2026-09-22T10:00:00Z',
+              workflow_id: 'wf-first'
+            })
+          ],
+          {},
+          {
+            post: async () =>
+              json(202, {
+                thread_id: 'th-first',
+                message_id: 'msg-running',
+                workflow_id: 'wf-first'
+              })
+          }
+        )
+        let resolveFirstDelete!: (response: Response) => void
+        let deleteAttempt = 0
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            deleteAttempt += 1
+            if (deleteAttempt === 1) {
+              return new Promise<Response>((resolve) => {
+                resolveFirstDelete = resolve
+              })
+            }
+            return new Response(null, { status: 204 })
+          }
+          return delegate(input, init)
+        })
+
+        renderWithSelectedTarget()
+        await activateTabAsUser(first)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-first')
+        )
+
+        await sendFromComposer('running turn')
+        await screen.findByRole('button', { name: 'Stop' })
+
+        const composer = useAgentComposerStore()
+        const queue = useAgentPromptQueueStore()
+        const conversation = useAgentConversationStore()
+
+        composer.replaceDraft({
+          text: 'Keep this draft',
+          workflowReferences: [],
+          attachments: []
+        })
+        queue.enqueueFromComposer('Queued follow-up', [], [])
+        composer.addAttachment({
+          id: 'asset-thread',
+          name: 'thread.png',
+          ref: 'thread.png',
+          previewUrl: 'blob:thread-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-thread'), [
+          'asset-thread'
+        ])
+        composer.removeAttachment('asset-thread')
+        composer.holdPendingSendDraft('cm-thread', {
+          text: 'failed thread send'
+        })
+        conversation.startPendingSend({
+          clientMessageId: 'cm-thread',
+          origin: { kind: 'thread', threadId: 'th-first' },
+          text: 'failed thread send',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-thread']
+        })
+        conversation.failPendingSend('cm-thread', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        composer.addAttachment({
+          id: 'asset-blank',
+          name: 'blank.png',
+          ref: 'blank.png',
+          previewUrl: 'blob:blank-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-blank'), ['asset-blank'])
+        composer.removeAttachment('asset-blank')
+        conversation.startPendingSend({
+          clientMessageId: 'cm-blank',
+          origin: {
+            kind: 'blank',
+            blankChatId: conversation.activeBlankChatId
+          },
+          text: 'failed blank send',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-blank']
+        })
+        conversation.failPendingSend('cm-blank', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        expect(useAgentChatHistoryStore().sessions).toEqual([])
+        expect(conversation.threadId).toBeNull()
+
+        resolveFirstDelete(json(500, { error: 'boom' }))
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+
+        expect(useAgentChatHistoryStore().sessions.map(({ id }) => id)).toEqual(
+          ['th-first']
+        )
+        expect(conversation.liveTurns()).toEqual([
+          { threadId: 'th-first', messageId: toTurnId('msg-running') }
+        ])
+        expect(conversation.getPendingSend('cm-thread')).toBeDefined()
+        expect(revoke).not.toHaveBeenCalledWith('blob:thread-preview')
+
+        ws.emit('agent_message_delta', {
+          message_id: 'msg-running',
+          thread_id: 'th-first',
+          delta: 'still streaming after 500'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.showChatHistory')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('button', { name: 'First chat' })
+        )
+        await vi.waitFor(() => expect(conversation.threadId).toBe('th-first'))
+
+        expect(composer.draft).toBe('Keep this draft')
+        expect(queue.items.map((item) => item.text)).toEqual([
+          'running turn',
+          'Queued follow-up'
+        ])
+        expect(conversation.getPendingSend('cm-thread')).toBeDefined()
+        expect(
+          await screen.findByText('still streaming after 500')
+        ).toBeVisible()
+        expect(conversation.isStreaming).toBe(true)
+        expect(conversation.activeTurnId).toBe(toTurnId('msg-running'))
+
+        const failureToast = useToast().toasts.find(
+          (item) => item.title === "Couldn't delete the chat"
+        )!
+        failureToast.actions[0].onClick()
+
+        await vi.waitFor(() => expect(conversation.liveTurns()).toEqual([]))
+        expect(conversation.turnTabs).toEqual([])
+        expect(useAgentChatHistoryStore().sessions).toEqual([])
+        expect(useAgentOpenChatsStore().recall('wf-first')).toBeUndefined()
+        expect(conversation.getPendingSend('cm-thread')).toBeUndefined()
+        expect(revoke).toHaveBeenCalledWith('blob:thread-preview')
+        expect(
+          localStorage.getItem(StorageKeys.agentPendingSendDraft('personal')) ??
+            '[]'
+        ).not.toContain('cm-thread')
+        expect(conversation.getPendingSend('cm-blank')).toBeDefined()
+        composer.releaseUnusedAssets()
+        expect(revoke).not.toHaveBeenCalledWith('blob:blank-preview')
+        composer.releaseRetainedAssets(pendingAssetOwnerKey('cm-blank'))
+        expect(revoke).toHaveBeenCalledWith('blob:blank-preview')
+      })
+
+      it('runs full cleanup when an in-flight DELETE commits after the panel unmounts', async () => {
+        const revoke = vi
+          .spyOn(URL, 'revokeObjectURL')
+          .mockImplementation(() => {})
+        const { rendered } = await openFirstChatWithHistory([])
+        let resolveDelete!: (response: Response) => void
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-first')
+          ) {
+            return new Promise<Response>((resolve) => {
+              resolveDelete = resolve
+            })
+          }
+          return delegate(input, init)
+        })
+
+        const composer = useAgentComposerStore()
+        const queue = useAgentPromptQueueStore()
+        const conversation = useAgentConversationStore()
+
+        composer.replaceDraft({
+          text: 'Draft to clear after unmount',
+          workflowReferences: [],
+          attachments: []
+        })
+        expect(composer.draft).toBe('Draft to clear after unmount')
+        queue.enqueueFromComposer('Queued to clear', [], [])
+        composer.addAttachment({
+          id: 'asset-unmount',
+          name: 'unmount.png',
+          ref: 'unmount.png',
+          previewUrl: 'blob:unmount-preview'
+        })
+        composer.retainAssets(pendingAssetOwnerKey('cm-unmount'), [
+          'asset-unmount'
+        ])
+        composer.removeAttachment('asset-unmount')
+        conversation.startPendingSend({
+          clientMessageId: 'cm-unmount',
+          origin: { kind: 'thread', threadId: 'th-first' },
+          text: 'failed before unmount',
+          attachments: [],
+          tags: [],
+          workflowReferences: [],
+          assetIds: ['asset-unmount']
+        })
+        conversation.failPendingSend('cm-unmount', {
+          kind: 'request',
+          message: 'failed'
+        })
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        rendered.unmount()
+        expect(conversation.getPendingSend('cm-unmount')).toBeDefined()
+        expect(revoke).not.toHaveBeenCalledWith('blob:unmount-preview')
+
+        resolveDelete(new Response(null, { status: 204 }))
+        await vi.waitFor(() =>
+          expect(conversation.getPendingSend('cm-unmount')).toBeUndefined()
+        )
+        expect(useAgentChatHistoryStore().isDeleted('th-first')).toBe(true)
+        expect(useAgentOpenChatsStore().recall('wf-first')).toBeUndefined()
+        expect(revoke).toHaveBeenCalledWith('blob:unmount-preview')
+        composer.activateDraft('thread:th-first')
+        expect(composer.draft).toBe('')
+        queue.activateQueue('thread:th-first')
+        expect(queue.items).toEqual([])
       })
     })
   })

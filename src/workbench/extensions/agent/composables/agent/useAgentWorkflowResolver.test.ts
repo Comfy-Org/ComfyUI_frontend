@@ -221,6 +221,41 @@ describe('Agent workflow resolution', () => {
     expect(resolver.persistedCloudIdFor(closedShared)).toBeUndefined()
   })
 
+  it('does not use the saved-name fallback in persistedCloudIdFor while the workflow listing is incomplete', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const other = workflow('workflows/other.json', 'Other')
+    const { resolver, bindings, listCloudWorkflows } = setup(
+      [portrait],
+      [],
+      [other]
+    )
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing(
+        [
+          { id: 'cloud-portrait-other', name: 'Portrait' },
+          { id: 'cloud-other', name: 'Other' }
+        ],
+        false
+      )
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.persistedCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(other)).toBeUndefined()
+
+    bindings.bind('cloud-portrait-right', portrait.path)
+    expect(resolver.persistedCloudIdFor(portrait)).toBe('cloud-portrait-right')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([
+        { id: 'cloud-portrait-other', name: 'Portrait' },
+        { id: 'cloud-other', name: 'Other' }
+      ])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
+  })
+
   it('distinguishes open references from stored and explicitly bound closed workflows', async () => {
     const { resolver, workflows, bindings } = setup(
       [workflow('workflows/a.json', 'A')],

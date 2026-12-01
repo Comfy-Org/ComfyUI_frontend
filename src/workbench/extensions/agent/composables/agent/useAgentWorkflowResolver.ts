@@ -205,10 +205,11 @@ export function useAgentWorkflowResolver({
   }
 
   function persistedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    return (
-      uniqueSavedCloudIdFor(workflow, workflows.workflows) ??
-      boundCloudIdFor(workflow)
-    )
+    if (listingComplete.value) {
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.workflows)
+      if (saved !== undefined) return saved
+    }
+    return boundCloudIdFor(workflow)
   }
 
   function indexedNameFor(workflowId: string): string | undefined {

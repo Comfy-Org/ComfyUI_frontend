@@ -372,4 +372,22 @@ describe('useAgentChatHistoryStore', () => {
     store.replaceAll([pendingInDeleted, pendingInOther])
     expect(store.sessions.map(({ id }) => id)).toEqual(['b'])
   })
+
+  it('rejects chats for a dropped workflow from later replaceAll and rememberSession calls even when none were held at deletion time', () => {
+    const store = useAgentChatHistoryStore()
+    const keep = { ...session('keep', 10), workflowId: 'wf-keep' }
+    const staleFromDeleted = {
+      ...session('stale-deleted', 20),
+      workflowId: 'wf-deleted'
+    }
+    store.replaceAll([keep])
+
+    expect(store.dropByWorkflow('wf-deleted')).toEqual([])
+
+    store.replaceAll([staleFromDeleted, keep])
+    expect(store.sessions.map(({ id }) => id)).toEqual(['keep'])
+
+    store.rememberSession(staleFromDeleted)
+    expect(store.sessions.map(({ id }) => id)).toEqual(['keep'])
+  })
 })

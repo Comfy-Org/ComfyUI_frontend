@@ -6097,6 +6097,18 @@ describe('useAgentConversationStore', () => {
         tags: [],
         workflowReferences: []
       })
+      store.startPendingSend({
+        clientMessageId: 'cm-blank',
+        origin: { kind: 'blank', blankChatId: store.activeBlankChatId },
+        text: 'pending on blank',
+        attachments: [],
+        tags: [],
+        workflowReferences: []
+      })
+      store.failPendingSend('cm-blank', {
+        kind: 'request',
+        message: 'failed'
+      })
       store.startBackgroundTurn({
         threadId: 'th-other',
         turnId: toTurnId('msg-other'),
@@ -6109,10 +6121,11 @@ describe('useAgentConversationStore', () => {
 
       expect(store.turnTabs).toHaveLength(2)
 
-      store.dropTurnsForThread('th-deleted')
+      expect(store.dropTurnsForThread('th-deleted')).toEqual(['cm-deleted'])
 
       expect(store.isStreaming).toBe(false)
       expect(store.getPendingSend('cm-deleted')).toBeUndefined()
+      expect(store.getPendingSend('cm-blank')).toBeDefined()
       expect(store.liveTurns()).toEqual([
         { threadId: 'th-other', messageId: toTurnId('msg-other') }
       ])
@@ -6120,7 +6133,7 @@ describe('useAgentConversationStore', () => {
         { path: tabOther.path, awaitingApproval: false }
       ])
 
-      store.dropTurnsForThread('th-other')
+      expect(store.dropTurnsForThread('th-other')).toEqual([])
       expect(store.liveTurns()).toEqual([])
       expect(store.turnTabs).toEqual([])
     })
