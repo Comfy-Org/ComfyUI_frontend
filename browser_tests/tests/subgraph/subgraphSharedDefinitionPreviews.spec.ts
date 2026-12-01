@@ -4,7 +4,10 @@ import {
   comfyExpect as expect,
   comfyPageFixture
 } from '@e2e/fixtures/ComfyPage'
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import {
+  BLUE_PIXEL_PNG,
+  ExecutionHelper
+} from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
@@ -46,7 +49,7 @@ test.describe(
 
       const jobId = await execution.run()
       execution.latentPreview(jobId, `${HOST_A}:10`)
-      execution.latentPreview(jobId, `${HOST_B}:10`)
+      execution.latentPreview(jobId, `${HOST_B}:10`, BLUE_PIXEL_PNG)
 
       await expect
         .poll(async () => {

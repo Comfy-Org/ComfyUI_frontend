@@ -5,7 +5,10 @@ import {
   comfyExpect as expect,
   comfyPageFixture
 } from '@e2e/fixtures/ComfyPage'
-import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
+import {
+  BLUE_PIXEL_PNG,
+  ExecutionHelper
+} from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -110,7 +113,7 @@ test.describe(
 
           const run = await execution.run()
           execution.latentPreview(run, INTERIOR_SAMPLER)
-          execution.latentPreview(run, INTERIOR_ENCODER)
+          execution.latentPreview(run, INTERIOR_ENCODER, BLUE_PIXEL_PNG)
 
           await expect(liveFrames).toHaveCount(2)
           expect(await host.boundingBox()).toEqual(boxBefore)
