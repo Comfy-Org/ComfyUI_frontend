@@ -125,7 +125,7 @@ let activeStartup: symbol | undefined
 </script>
 
 <script setup lang="ts">
-import { until, useEventListener, watchDebounced } from '@vueuse/core'
+import { until, useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -145,10 +145,6 @@ import {
   isMiddlePointerInput
 } from '@/base/pointerUtils'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
-import {
-  useCanvasViewportObserver,
-  visibleCanvasViewport
-} from '@/composables/canvas/visibleCanvasViewport'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
 import AppBuilder from '@/components/builder/AppBuilder.vue'
@@ -204,12 +200,7 @@ import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteracti
 import { arrangeForLegacyRender } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import {
-  mountedNodeSizeRevision,
-  readMountedNodeSize
-} from '@/renderer/core/layout/store/mountedNodeSizes'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { findViewportPreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
+import { useViewportPreview } from '@/renderer/extensions/vueNodes/preview/useViewportPreview'
 import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
@@ -387,98 +378,13 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const { camera, screenToCanvas } = useTransformState()
-const downscalePreviews = computed(
-  () =>
+const viewportPreviewNode = useViewportPreview({
+  canvasElement: () => canvasRef.value,
+  enabled: () =>
     shouldRenderVueNodes.value &&
-    settingStore.get('Comfy.Node.DownscaleImagePreviews')
-)
-const viewportRevision = ref(0)
-const layoutRevision = layoutStore.getVersion()
-const previewNodeFlags = computed(() =>
-  allNodes.value.map(({ id, flags }) => [id, flags.collapsed, flags.ghost])
-)
-const viewportPreview = shallowRef<{
-  graph: typeof canvasStore.currentGraph
-  id: ReturnType<typeof findViewportPreviewNode>
-}>()
-const viewportPreviewNode = computed(() =>
-  downscalePreviews.value &&
-  viewportPreview.value?.graph === canvasStore.currentGraph
-    ? viewportPreview.value?.id
-    : undefined
-)
-useCanvasViewportObserver(
-  () => (downscalePreviews.value ? canvasRef.value : null),
-  () => viewportRevision.value++
-)
-
-function updateViewportPreview() {
-  const { rootGraphId, currentGraph: graph, canvas } = canvasStore
-  if (!downscalePreviews.value || !rootGraphId || !graph || !canvas) {
-    viewportPreview.value = undefined
-    return
-  }
-  const [left, top, width, height] = visibleCanvasViewport(canvas)
-  const topLeft = screenToCanvas({ x: left, y: top })
-  const bottomRight = screenToCanvas({ x: left + width, y: top + height })
-  const viewport = {
-    left: topLeft.x,
-    top: topLeft.y,
-    right: bottomRight.x,
-    bottom: bottomRight.y
-  }
-  const frontToBack = allNodes.value
-    .flatMap(({ id, flags }) => {
-      if (flags.ghost) return []
-      const collapsed = !!flags.collapsed
-      const layout = layoutStore.getNodeLayout(rootGraphId, id)
-      if (!layout) return []
-      const {
-        position: { x, y },
-        zIndex
-      } = layout
-      const measured = readMountedNodeSize(graph, id, { collapsed })
-      if (collapsed && !measured) return []
-      const { width, height } = measured ?? layout.size
-      return [
-        {
-          id,
-          collapsed,
-          zIndex,
-          bounds: {
-            left: x,
-            top: y - LiteGraph.NODE_TITLE_HEIGHT,
-            right: x + width,
-            bottom: y + height
-          }
-        }
-      ]
-    })
-    .reverse()
-    .sort((a, b) => b.zIndex - a.zIndex)
-  viewportPreview.value = {
-    graph,
-    id: findViewportPreviewNode(frontToBack, viewport)
-  }
-}
-
-watchDebounced(
-  () =>
-    downscalePreviews.value && [
-      canvasStore.currentGraph,
-      canvasStore.canvas,
-      previewNodeFlags.value,
-      layoutRevision.value,
-      mountedNodeSizeRevision(),
-      viewportRevision.value,
-      camera.x,
-      camera.y,
-      camera.z
-    ],
-  updateViewportPreview,
-  { debounce: 150, maxWait: 300, immediate: true }
-)
+    settingStore.get('Comfy.Node.DownscaleImagePreviews'),
+  nodes: () => allNodes.value
+})
 
 function onLinkOverlayReady(el: HTMLCanvasElement) {
   if (!canvasStore.canvas) return
