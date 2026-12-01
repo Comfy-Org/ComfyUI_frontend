@@ -104,6 +104,16 @@ describe('expandAbbreviation', () => {
     expect(expandAbbreviation('flux')).toBeNull()
     expect(expandAbbreviation('x2y')).toBeNull()
   })
+
+  it.for([
+    'constructor',
+    'toString',
+    'constructor2image',
+    'image2tostring',
+    'hasownproperty'
+  ])('does not expand %s, a name every plain object has', (token) => {
+    expect(expandAbbreviation(token)).toBeNull()
+  })
 })
 
 describe('expandQuery', () => {
