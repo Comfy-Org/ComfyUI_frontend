@@ -4,13 +4,24 @@ import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
 import { i18n } from '@/i18n'
+import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import { TaskItemImpl, useQueueStore } from '@/stores/queueStore'
 
 import JobDetailsPopover from './JobDetailsPopover.vue'
 
 function renderFailedJob(canAskAgent = true) {
+  Object.assign(useWorkflowStore(), {
+    activeWorkflow: fromPartial<LoadedComfyWorkflow>({
+      path: 'workflows/portrait.json',
+      filename: 'portrait',
+      activeState: { id: 'wf-9' }
+    })
+  })
   useQueueStore().historyTasks = [
     new TaskItemImpl({
       id: 'job-3',
@@ -53,7 +64,7 @@ describe('JobDetailsPopover on a failed job', () => {
       expect.objectContaining({
         entryPoint: 'job_failure',
         label: 'Failed job',
-        workflowName: 'wf-9',
+        workflowName: 'portrait',
         problems: [
           expect.objectContaining({
             jobId: 'job-3',

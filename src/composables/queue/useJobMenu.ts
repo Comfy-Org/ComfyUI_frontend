@@ -7,8 +7,7 @@ import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { jobFailureAgentContext } from '@/components/queue/job/jobFailureAgentContext'
+import { useAskAgentAboutJob } from '@/components/queue/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -47,7 +46,7 @@ export function useJobMenu(
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
   const litegraphService = useLitegraphService()
   const nodeDefStore = useNodeDefStore()
-  const askAgentPort = useAskAgentPort()
+  const askAgentAboutJob = useAskAgentAboutJob()
 
   const resolveItem = (item?: JobListItem | null): JobListItem | null =>
     item ?? currentMenuItem()
@@ -123,15 +122,9 @@ export function useJobMenu(
   const askAgentAboutFailure = (item?: JobListItem | null) => {
     const task = resolveItem(item)?.taskRef
     if (!task) return
-    void askAgentPort.askAgentAboutIssues(
-      jobFailureAgentContext(
-        task,
-        st('agent.entryPoints.job_failure.label', 'Failed job'),
-        {
-          id: workflowStore.activeWorkflow?.activeState.id,
-          name: workflowStore.activeWorkflow?.filename ?? ''
-        }
-      )
+    void askAgentAboutJob.ask(
+      task,
+      st('agent.entryPoints.job_failure.label', 'Failed job')
     )
   }
 
@@ -326,7 +319,7 @@ export function useJobMenu(
           icon: 'icon-[lucide--message-circle-warning]',
           command: () => reportError()
         },
-        ...(askAgentPort.canAskAgent.value
+        ...(askAgentAboutJob.canAskAgent.value
           ? [
               {
                 key: 'ask-agent',

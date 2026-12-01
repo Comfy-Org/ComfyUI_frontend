@@ -82,7 +82,7 @@
             }}</TooltipContent>
           </Tooltip>
           <Button
-            v-if="askAgentPort.canAskAgent.value"
+            v-if="askAgentAboutJob.canAskAgent.value"
             variant="outline"
             size="sm"
             @click.stop="askAgentAboutFailure"
@@ -110,7 +110,6 @@ import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -119,7 +118,7 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 import { formatClockTime } from '@/utils/dateTimeUtil'
 import { jobStateFromTask } from '@/utils/queueUtil'
 
-import { jobFailureAgentContext } from './jobFailureAgentContext'
+import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from './useJobErrorReporting'
 import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'
 
@@ -361,15 +360,10 @@ const { errorMessageValue, copyErrorMessage, reportJobError } =
     dialog
   })
 
-const askAgentPort = useAskAgentPort()
+const askAgentAboutJob = useAskAgentAboutJob()
 function askAgentAboutFailure(): void {
   const task = taskForJob.value
   if (!task) return
-  void askAgentPort.askAgentAboutIssues(
-    jobFailureAgentContext(task, t('agent.entryPoints.job_failure.label'), {
-      id: workflowStore.activeWorkflow?.activeState?.id,
-      name: workflowStore.activeWorkflow?.filename ?? ''
-    })
-  )
+  void askAgentAboutJob.ask(task, t('agent.entryPoints.job_failure.label'))
 }
 </script>
