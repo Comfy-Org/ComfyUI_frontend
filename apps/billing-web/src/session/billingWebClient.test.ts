@@ -12,7 +12,10 @@ import type {
 } from '@comfyorg/account-core/session'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 
+import type { CheckoutUiVariant } from '@/config/checkoutUi'
+import * as handoffBillingSession from '@/handoff/handoffBillingSession'
 import { createHandoffBillingSession } from '@/handoff/handoffBillingSession'
+import '@/session/billingWebAuth'
 import type { HandoffState } from '@/handoff/handoffTab'
 import {
   endHandoffSession,
@@ -31,7 +34,25 @@ import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 import { createSubscriptionCheckoutTelemetry } from '@/telemetry/subscriptionCheckoutTelemetry'
 
 const h = vi.hoisted(() => ({
-  boundWorkspaceId: undefined as string | undefined
+  boundWorkspaceId: undefined as string | undefined,
+  checkoutUiRead: (): Promise<CheckoutUiVariant | undefined> =>
+    Promise.resolve(undefined),
+  hostedMethodsRead: (): Promise<boolean | undefined> =>
+    Promise.resolve(undefined)
+}))
+
+vi.mock(import('@/config/checkoutUi'), () => ({
+  provideWebSessionCloudRead: vi.fn(),
+  provideHandoffCheckoutUiRead(
+    read: () => Promise<CheckoutUiVariant | undefined>
+  ) {
+    h.checkoutUiRead = read
+  },
+  provideHandoffTopupHostedMethodsRead(
+    read: () => Promise<boolean | undefined>
+  ) {
+    h.hostedMethodsRead = read
+  }
 }))
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
@@ -567,10 +588,8 @@ describe('createHandoffBillingClient', () => {
     respondToFetch(/\/api\/billing\/capabilities$/, () =>
       Response.json({ ...CAN_TOP_UP, billing_web_topup_hosted_methods: true })
     )
-    await import('@/session/billingWebAuth')
-    const { awaitTopupHostedMethods } = await import('@/config/checkoutUi')
 
-    await expect(awaitTopupHostedMethods()).resolves.toBe(true)
+    await expect(h.hostedMethodsRead()).resolves.toBe(true)
 
     const reads = fetchRequests(/\/api\/billing\/capabilities$/)
     expect(reads).toHaveLength(1)
@@ -584,33 +603,31 @@ describe('createHandoffBillingClient', () => {
   it.for(['success', 'error'] as const)(
     'releases temporary handoff capability listeners after %s',
     async (outcome) => {
-      vi.resetModules()
-      const handoff = await import('@/handoff/handoffTab')
-      const sessions = await import('@/handoff/handoffBillingSession')
-      const createSession = sessions.createHandoffBillingSession
-      handoff.handoffTab.value = LIVE_HANDOFF
+      const createSession = handoffBillingSession.createHandoffBillingSession
+      handoffTab.value = LIVE_HANDOFF
       onTestFinished(() => {
-        handoff.handoffTab.value = undefined
+        handoffTab.value = undefined
       })
       let listeners = 0
       let peakListeners = 0
-      vi.spyOn(sessions, 'createHandoffBillingSession').mockImplementation(
-        (...args) => {
-          const session = createSession(...args)
-          return {
-            ...session,
-            subscribe(listener) {
-              listeners += 1
-              peakListeners = Math.max(peakListeners, listeners)
-              const stop = session.subscribe(listener)
-              return () => {
-                stop()
-                listeners -= 1
-              }
+      vi.spyOn(
+        handoffBillingSession,
+        'createHandoffBillingSession'
+      ).mockImplementation((...args) => {
+        const session = createSession(...args)
+        return {
+          ...session,
+          subscribe(listener) {
+            listeners += 1
+            peakListeners = Math.max(peakListeners, listeners)
+            const stop = session.subscribe(listener)
+            return () => {
+              stop()
+              listeners -= 1
             }
           }
         }
-      )
+      })
       respondToFetch(/\/api\/billing\/capabilities$/, () =>
         outcome === 'success'
           ? Response.json({
@@ -619,15 +636,12 @@ describe('createHandoffBillingClient', () => {
             })
           : new Response(null, { status: 500 })
       )
-      await import('@/session/billingWebAuth')
-      const checkoutUi = await import('@/config/checkoutUi')
-
-      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(
-        outcome === 'success'
+      await expect(h.hostedMethodsRead()).resolves.toBe(
+        outcome === 'success' ? true : undefined
       )
       expect(listeners).toBe(0)
-      await expect(checkoutUi.awaitCheckoutUiVariant()).resolves.toBe(
-        outcome === 'success' ? 'full_page' : 'embedded'
+      await expect(h.checkoutUiRead()).resolves.toBe(
+        outcome === 'success' ? 'full_page' : undefined
       )
       expect(peakListeners).toBeGreaterThan(0)
       expect(listeners).toBe(0)
