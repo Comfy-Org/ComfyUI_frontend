@@ -1084,7 +1084,8 @@
         "partnerNodes": "Partner Nodes",
         "extensions": "Extensions"
       },
-      "noBookmarkedNodes": "No bookmarks yet"
+      "noBookmarkedNodes": "No bookmarks yet",
+      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment."
     },
     "modelLibrary": "Model Library",
     "modelLibraryLoadFailed": "Failed to load models. Check the server connection and use Refresh to retry.",
