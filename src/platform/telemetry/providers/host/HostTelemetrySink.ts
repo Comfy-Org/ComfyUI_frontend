@@ -26,15 +26,21 @@ import type {
   AgentNodeTaggedMetadata,
   AgentOnboardingNotShownMetadata,
   AgentSendGatedMetadata,
+  AgentTargetUnavailableMetadata,
   AgentOnboardingStepMetadata,
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
   AgentPaywallCtaMetadata,
   AgentPaywallShownMetadata,
+  AgentRunApprovalAnswerFailedMetadata,
+  AgentRunApprovalRecoveryAttemptedMetadata,
+  AgentRunApprovalRecoveryOutcomeMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
   AgentRunModeChangedMetadata,
+  AgentSkillSavedMetadata,
+  AgentSkillSelectedMetadata,
   AgentStarterPromptClickedMetadata,
   AgentStopClickedMetadata,
   AgentThreadStartedMetadata,
@@ -52,12 +58,17 @@ import type {
   LinkDedupDropMetadata,
   NamedValuesShadowDiffMismatchMetadata,
   NamedValuesShadowDiffSummaryMetadata,
+  PromptEditorClosedMetadata,
+  PromptEditorExposureMetadata,
+  PromptEditorOpenedMetadata,
   NodeAddedMetadata,
   NodeSearchMetadata,
   NodeSearchResultMetadata,
   PageViewMetadata,
   PageVisibilityMetadata,
   RunButtonProperties,
+  LocalMcpTelemetryEvent,
+  RunOnCloudTelemetryEvent,
   SearchQueryMetadata,
   SettingChangedMetadata,
   ShareFlowMetadata,
@@ -340,6 +351,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.UI_BUTTON_CLICKED, metadata)
   }
 
+  trackRunOnCloudEvent(event: RunOnCloudTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
+  trackLocalMcpEvent(event: LocalMcpTelemetryEvent): void {
+    this.capture(event.name, event.properties)
+  }
+
   trackAgentMessageFeedback(metadata: AgentMessageFeedbackMetadata): void {
     this.capture(TelemetryEvents.AGENT_MESSAGE_FEEDBACK, metadata)
   }
@@ -412,6 +431,14 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_NODE_TAGGED, metadata)
   }
 
+  trackAgentSkillSelected(metadata: AgentSkillSelectedMetadata): void {
+    this.capture(TelemetryEvents.AGENT_SKILL_SELECTED, metadata)
+  }
+
+  trackAgentSkillSaved(metadata: AgentSkillSavedMetadata): void {
+    this.capture(TelemetryEvents.AGENT_SKILL_SAVED, metadata)
+  }
+
   trackAgentAttachButtonClicked(
     metadata: AgentAttachButtonClickedMetadata
   ): void {
@@ -439,6 +466,10 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_WORKFLOW_BOUND, metadata)
   }
 
+  trackAgentTargetUnavailable(metadata: AgentTargetUnavailableMetadata): void {
+    this.capture(TelemetryEvents.AGENT_TARGET_UNAVAILABLE, metadata)
+  }
+
   trackAgentRunApprovalShown(metadata: AgentRunApprovalShownMetadata): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN, metadata)
   }
@@ -447,6 +478,27 @@ export class HostTelemetrySink implements TelemetryProvider {
     metadata: AgentRunApprovalResolvedMetadata
   ): void {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED, metadata)
+  }
+
+  trackAgentRunApprovalAnswerFailed(
+    metadata: AgentRunApprovalAnswerFailedMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED, metadata)
+  }
+
+  trackAgentRunApprovalRecoveryAttempted(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+  ): void {
+    this.capture(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+      metadata
+    )
+  }
+
+  trackAgentRunApprovalRecoveryOutcome(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void {
+    this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME, metadata)
   }
 
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
@@ -479,6 +531,18 @@ export class HostTelemetrySink implements TelemetryProvider {
 
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {
     this.capture(TelemetryEvents.LINK_DEDUP_DROP, metadata)
+  }
+
+  trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {
+    this.capture(TelemetryEvents.PROMPT_EDITOR_EXPOSURE, metadata)
+  }
+
+  trackPromptEditorOpened(metadata: PromptEditorOpenedMetadata): void {
+    this.capture(TelemetryEvents.PROMPT_EDITOR_OPENED, metadata)
+  }
+
+  trackPromptEditorClosed(metadata: PromptEditorClosedMetadata): void {
+    this.capture(TelemetryEvents.PROMPT_EDITOR_CLOSED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(
