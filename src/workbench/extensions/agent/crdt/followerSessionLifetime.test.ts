@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick, ref } from 'vue'
+import { computed, defineComponent, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { render } from '@testing-library/vue'
@@ -7,6 +7,7 @@ import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/ag
 
 import type { FrameOutcome } from './agentCrdtProjection'
 import type { GraphOperation } from './graphOperations'
+import type { AgentCrdtFollowerOptions } from './useAgentCrdtFollower'
 
 const bridgeState = vi.hoisted(() => {
   const transport = { up: true }
@@ -47,9 +48,16 @@ const bridgeState = vi.hoisted(() => {
 const clientState = vi.hoisted(() => ({
   destroy: vi.fn(),
   transportUp: true,
-  sent: [] as Array<{ workflowId: string; ops: readonly { op_id: string }[] }>,
+  sent: [] as Array<{
+    workflowId: string
+    ops: readonly { op_id: string; actor: string }[]
+  }>,
   sendOps: vi.fn(
-    (workflowId: string, _tab: string, ops: readonly { op_id: string }[]) => {
+    (
+      workflowId: string,
+      _tab: string,
+      ops: readonly { op_id: string; actor: string }[]
+    ) => {
       if (!clientState.transportUp) return false
       clientState.sent.push({ workflowId, ops })
       return true
@@ -113,8 +121,8 @@ vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
 
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
 import {
-  destroyAgentFollowerSessions,
   heldAgentFollowerDocumentIds,
+  retainedAgentFollowerSessionRef,
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower
 } from './useAgentCrdtFollower'
@@ -124,9 +132,11 @@ import {
   useAgentPageSession
 } from '@/workbench/extensions/agent/agentPageSession'
 import { createAgentEventSource } from '@/workbench/extensions/agent/services/agent/agentEventSource'
+import { hasUnsyncedHumanOps } from './unsyncedHumanOps'
 
 const DOC_A = 'a4b8c2d6-1e30-4f59-8b7a-2c9d0e5f1a63'
 const DOC_B = 'b7e1f093-45ac-4d12-9e68-3f1a7c0d2b85'
+const DOC_C = 'c9a4d1e2-6b78-4f30-a123-4e5f6a7b8c9d'
 
 function deleteNode(nodeId: string): GraphOperation {
   return { op: 'delete_node', node_id: nodeId, removed_links: [] }
@@ -134,7 +144,8 @@ function deleteNode(nodeId: string): GraphOperation {
 
 function openPage(
   initial: string | null,
-  transportOverride?: AgentDocFrameTransport
+  transportOverride?: AgentDocFrameTransport,
+  followerOptions: Omit<AgentCrdtFollowerOptions, 'transport'> = {}
 ) {
   const transport = transportOverride ?? createFakeAgentSocket().transport
   const workflowId = ref<string | null>(initial)
@@ -143,7 +154,10 @@ function openPage(
   const mountPanel = (bound: Ref<string | null> = workflowId) => {
     const host = defineComponent({
       setup() {
-        const follower = useAgentCrdtFollower(bound, { transport })
+        const follower = useAgentCrdtFollower(bound, {
+          transport,
+          ...followerOptions
+        })
         enqueue = follower.enqueueHumanOperations
         return () => null
       }
@@ -171,7 +185,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  destroyAgentFollowerSessions()
+  destroyAgentPageSession()
 })
 
 describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
@@ -197,12 +211,12 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
 
     page.panel.unmount()
     await nextTick()
-    const bindingNotYetRestored = ref<string | null>(null)
-    const reopened = page.mountPanel(bindingNotYetRestored)
+    const reopened = page.mountPanel()
     await nextTick()
 
     expect(bridgeState.built).toHaveLength(1)
     expect(bridgeState.built[0].subscribedWorkflowId).toBe(DOC_A)
+    expect(bridgeState.built[0].resubscribe).toHaveBeenCalledOnce()
     reopened.unmount()
   })
 
@@ -230,6 +244,49 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
       op: 'delete_node',
       node_id: 'queued-before-close'
     })
+  })
+
+  it('drops a held old-account batch and mints fresh work with the current account after the panel closes', async () => {
+    const account = ref('account-a')
+    const getIdentity = vi
+      .fn()
+      .mockResolvedValueOnce({ userId: 'user-a' })
+      .mockResolvedValueOnce({ userId: 'user-b' })
+    const agentSocket = createFakeAgentSocket()
+    vi.mocked(createAgentEventSource).mockReturnValue(agentSocket.socket)
+    const pageSession = useAgentPageSession(() => [account.value, null, null])
+    pageSession.retainIdentity({
+      getIdentity,
+      isRetryable: () => false,
+      onFailure: vi.fn()
+    })
+    await vi.waitFor(() => expect(pageSession.userId.value).toBe('user-a'))
+    const page = openPage(DOC_A, pageSession.docTransport, {
+      userId: () => pageSession.userId.value,
+      identityReady: () => pageSession.userId.value !== null
+    })
+    await nextTick()
+
+    clientState.transportUp = false
+    retainedAgentFollowerSessionRef(
+      pageSession.docTransport
+    ).value?.enqueueHumanOperations([deleteNode('held-by-account-a')])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(clientState.sent).toHaveLength(0)
+
+    page.panel.unmount()
+    account.value = 'account-b'
+    expect(pageSession.userId.value).toBeNull()
+    await vi.waitFor(() => expect(pageSession.userId.value).toBe('user-b'))
+
+    clientState.transportUp = true
+    retainedAgentFollowerSessionRef(
+      pageSession.docTransport
+    ).value?.enqueueHumanOperations([deleteNode('after-account-change')])
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(clientState.sent).toHaveLength(1)
+    expect(clientState.sent[0].ops[0].actor).toMatch(/^human:user-b:/)
   })
 
   it('keeps the session alive across a workflow switch', async () => {
@@ -307,5 +364,59 @@ describe('FRONT-3582 stage 1b: the document owns the follower session', () => {
 
     expect(bridgeState.built[0].destroy).toHaveBeenCalled()
     expect(heldAgentFollowerDocumentIds()).toEqual([])
+  })
+
+  it('keeps held operations intact when active tab and workflowId restore in the same tick', async () => {
+    const transport = createFakeAgentSocket().transport
+    const activeTab = ref(true)
+    const workflowId = ref<string | null>(DOC_C)
+    const isTargetActive = computed(
+      () => workflowId.value !== null && activeTab.value
+    )
+    let followerApi: ReturnType<typeof useAgentCrdtFollower> | undefined
+    const host = defineComponent({
+      setup() {
+        followerApi = useAgentCrdtFollower(workflowId, {
+          transport,
+          isTargetActive
+        })
+        return () => null
+      }
+    })
+    const panel = render(host)
+    retainAgentFollowerSessionsForPage(transport)
+    await nextTick()
+
+    followerApi?.enqueueHumanOperations([deleteNode('held-same-tick')])
+    await Promise.resolve()
+    expect(clientState.sent).toHaveLength(1)
+    expect(hasUnsyncedHumanOps(DOC_C)).toBe(true)
+
+    activeTab.value = false
+    workflowId.value = null
+    await nextTick()
+    expect(followerApi?.canResumeHeldWorkflow(DOC_C)).toBe(true)
+
+    activeTab.value = true
+    workflowId.value = DOC_C
+    await nextTick()
+
+    expect(bridgeState.built[0].subscribedWorkflowId).toBe(DOC_C)
+    expect(bridgeState.built[0].unsubscribe).toHaveBeenCalledTimes(1)
+    expect(bridgeState.built[0].subscribe).toHaveBeenCalledTimes(2)
+    bridgeState.built[0].dispatchEvent(
+      new CustomEvent('doc_ops_result', {
+        detail: {
+          ok: true,
+          workflowId: DOC_C,
+          seq: 1,
+          applied: clientState.sent[0].ops.map(({ op_id }) => op_id),
+          skipped: [],
+          lwwDropped: []
+        }
+      })
+    )
+    expect(hasUnsyncedHumanOps(DOC_C)).toBe(false)
+    panel.unmount()
   })
 })

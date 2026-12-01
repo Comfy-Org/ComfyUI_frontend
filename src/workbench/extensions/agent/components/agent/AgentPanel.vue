@@ -40,6 +40,7 @@ import ChatHistoryScreen from './ChatHistoryScreen.vue'
 import Composer from './Composer.vue'
 import ConversationView from './ConversationView.vue'
 import FreeUseNotice from './FreeUseNotice.vue'
+import AgentCostNotice from './AgentCostNotice.vue'
 import NewChatScreen from './NewChatScreen.vue'
 import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
@@ -63,7 +64,6 @@ const {
   editableWorkflowId,
   activeTab = null,
   visibleTabPath = null,
-  followsVisibleWorkflow = false,
   workflowDetached = false,
   targetRestoring = false,
   targetUnavailable = false,
@@ -82,6 +82,7 @@ const {
   editableTurnId = null,
   answeringAskIds = new Set<string>(),
   freeUsePlacement = 'control',
+  showAgentCostNotice = false,
   syncRetryAvailable = false,
   retryBlocked = false,
   greeting,
@@ -106,7 +107,6 @@ const {
   editableWorkflowId?: string
   activeTab?: ActiveTab | null
   visibleTabPath?: string | null
-  followsVisibleWorkflow?: boolean
   workflowDetached?: boolean
   targetRestoring?: boolean
   targetUnavailable?: boolean
@@ -130,6 +130,7 @@ const {
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
   freeUsePlacement?: FreeUseVariant
+  showAgentCostNotice?: boolean
   syncRetryAvailable?: boolean
   retryBlocked?: boolean
   greeting?: AgentGreeting
@@ -176,6 +177,7 @@ const emit = defineEmits<{
 }>()
 
 const openingChat = computed(() => openingWorkflowName !== undefined)
+const boundToTab = computed(() => !workflowDetached && activeTab !== null)
 
 const detachedChatUnavailable = computed(
   () => workflowDetached && sessionId !== null && !targetRestoring
@@ -185,8 +187,8 @@ const targetNotice = computed(() => {
   if (openingChat.value) return undefined
   if (canvasEmptyAfterTurn) return 'emptyCanvas'
   if (targetUnavailable || detachedChatUnavailable.value) return 'unavailable'
-  if (workflowDetached || activeTab === null) return undefined
-  if (visibleTabPath !== null && visibleTabPath !== activeTab.path)
+  if (!boundToTab.value) return undefined
+  if (visibleTabPath !== null && visibleTabPath !== activeTab?.path)
     return 'mismatch'
   return undefined
 })
@@ -327,9 +329,6 @@ async function onBackFromSkills(): Promise<void> {
   composerRef.value?.focus()
 }
 const footerInert = computed(() => openingChat.value || blocked)
-const runNoticeWorkflowName = computed(() =>
-  workflowDetached ? undefined : activeTab?.name
-)
 
 function addAttachment(attachment: ComposerAttachment): boolean {
   return composerRef.value?.addAttachment(attachment) ?? false
@@ -485,10 +484,9 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             @paywall-action="emit('paywallAction', $event, 'credits_exhausted')"
           />
           <RunNoticeBanner
-            :hide-intro="greetingReplacesIntro"
+            :hide-intro="greetingReplacesIntro || boundToTab"
             :expanded="isMaximized"
-            :workflow-name="runNoticeWorkflowName"
-            :follows-visible-workflow
+            :workflow-name="activeTab?.name"
             :context="targetNotice"
             :generic-notice-ready="runNoticeReady"
             @show-target="emit('showTarget')"
@@ -498,6 +496,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             v-if="freeUsePlacement === 'near-composer'"
             @notice="emit('freeUseNotice', $event)"
           />
+          <AgentCostNotice v-else-if="showAgentCostNotice" />
           <Composer
             ref="composerRef"
             :streaming

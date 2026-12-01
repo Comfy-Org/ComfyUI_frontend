@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from 'vitest'
 
 import type { AskUserResolution, MessagePart } from './agentMessageParts'
 import {
+  askExpiresAtMsOf,
   isCreditsStopPart,
   retireAskParts,
   retireKnownAskParts,
@@ -156,6 +157,34 @@ describe('toAskPart ask_user', () => {
       workflowId: 'wf-1',
       workflowName: 'Portrait'
     })
+  })
+})
+
+describe('toAskPart expires_at', () => {
+  it('carries the server deadline as epoch ms', () => {
+    const part = toAskPart(
+      askUser({ kind: 'run_approval', expires_at: '2026-12-01T10:15:00Z' })
+    )
+    expect(part?.expiresAtMs).toBe(Date.parse('2026-12-01T10:15:00Z'))
+    expect(askExpiresAtMsOf(part ? [part] : [], 'turn-1:call-1')).toBe(
+      Date.parse('2026-12-01T10:15:00Z')
+    )
+  })
+
+  it('leaves the deadline out when the server sends none', () => {
+    const part = toAskPart(askUser())
+    expect(part).not.toHaveProperty('expiresAtMs')
+    expect(askExpiresAtMsOf(part ? [part] : [], 'turn-1:call-1')).toBe(
+      undefined
+    )
+  })
+
+  it('leaves the deadline out of an ask it cannot render', () => {
+    expect(
+      toAskPart(
+        askUser({ max_selections: 0, expires_at: '2026-12-01T10:15:00Z' })
+      )
+    ).toBeUndefined()
   })
 })
 

@@ -654,6 +654,10 @@ export type AgentPendingAskBase = {
    */
   allow_other: boolean
   ask_id: string
+  /**
+   * When the server stops waiting for the answer (RFC 3339, UTC). After it the server closes the card with an agent_ask_resolved event. Present only when the ask was opened with a wait of its own; when absent the server sets no answer deadline for this ask and the client must not assume one.
+   */
+  expires_at?: string
   kind: AgentAskKind
   max_selections: number
   message_id: string
@@ -797,6 +801,16 @@ export type AgentPostMessageRequest = {
     name?: string
     workflow_id: string
   }>
+}
+
+/**
+ * User-by-workspace assignment for the proactive greeting experiment.
+ */
+export type AgentProactiveGreetingAssignment = {
+  group_key: string
+  user_id: string
+  variant: 'control' | 'generic' | 'canvas-prefill' | 'canvas-only'
+  workspace_id: string
 }
 
 /**
@@ -965,6 +979,27 @@ export type AgentSkill = {
  */
 export type AgentSkillListResponse = {
   skills: Array<AgentSkill>
+}
+
+/**
+ * One on-demand skill the agent itself ships.
+ */
+export type AgentBuiltinSkill = {
+  /**
+   * The skill's flat identifier and the load_skill argument.
+   */
+  name: string
+  /**
+   * What the model reads to decide when to load the skill. It is written for the model and can run to several sentences.
+   */
+  description: string
+}
+
+/**
+ * The on-demand skills the agent itself ships, ordered by name.
+ */
+export type AgentBuiltinSkillListResponse = {
+  skills: Array<AgentBuiltinSkill>
 }
 
 /**
@@ -1170,9 +1205,13 @@ export type AgentTurnUsage = {
 
 export type AgentUsageStatusResponse = {
   /**
-   * Whether a persisted user-role message exists in a thread owned by this user in the current workspace. Does not imply a successful Agent reply, experiment eligibility or permanent retention of historical usage after server-side deletion.
+   * Whether a retained accepted user-role message exists in the response's history scope. A later failed Agent reply still counts. Does not imply experiment assignment or permanent usage retention.
    */
   has_used_agent: boolean
+  /**
+   * local_installation means this running Local Agent installation's retained message store, across its threads and local identities. It is not canonical user-by-workspace or cross-install history. Cloud omits this field and scopes history to the authenticated user and workspace. Local/Desktop clients require this marker; an absent marker means eligibility is unknown.
+   */
+  scope?: 'local_installation'
 }
 
 /**
@@ -1198,6 +1237,10 @@ export type AgentViewableAttachmentExtension =
  * Represents a user-owned asset (image, video, or other generated output).
  */
 export type Asset = {
+  /**
+   * Set only on a `workspace_library` listing: true when the model policy of the Release that the caller's deployment runs (its own pick or the workspace default) blocks this model, so a Run that names it is refused. Absent when the policy allows it, when there is no policy, and on every other listing.
+   */
+  blocked_by_model_policy?: boolean
   /**
    * Timestamp when the asset was created
    */
@@ -1882,7 +1925,7 @@ export type BillingBalanceResponse = {
    */
   low_balance?: boolean
   /**
-   * The most one top-up from this API may charge, in cents. First-purchase responses use the same bounds as purchase validation.
+   * The most one manual top-up may request for this workspace, in cents before tax or discounts: the $2,500 default, or a staff override (which may raise or lower it) up to the $10,000 hard maximum. Read it per workspace; request schemas carry no maximum. First-purchase responses use the same bounds as purchase validation.
    */
   max_topup_cents?: number
   /**
@@ -1917,6 +1960,12 @@ export type BillingBalanceResponse = {
    * @deprecated
    */
   prepaid_balance_micros?: number
+  /**
+   * Remaining balance of each product's own scoped pot, in cents of currency, keyed by product name. Today only "agent": the Agent-scoped pot (free Agent allowance and Agent promo credit together) that Agent turns draw before falling back to the shared balance. This is the amount behind billing status scoped_has_funds.agent, so a client can warn before it runs out. A fractional number. A key is absent when the workspace has never held that pot (0 means exhausted). The whole object is omitted when no pot is present, the workspace is unprovisioned, billing is disabled, or the server predates this field. Not included in amount_cents or any other total here.
+   */
+  scoped_balance_cents?: {
+    [key: string]: number
+  }
   /**
    * Amount in cents to prefill for a top-up when the effective balance is negative: covers the shortfall plus the minimum top-up, rounded up to a whole dollar, never below the default amount and never above max_topup_cents. Null when the balance is zero or positive, or not authoritative.
    */
@@ -2359,6 +2408,13 @@ export type BillingCapabilities = {
  * Effective billing UI guidance for one authenticated user and workspace.
  */
 export type BillingCapabilitiesResponse = {
+  /**
+   * Whether billing-web may offer hosted methods for a one-off top-up.
+   * Evaluated for the authenticated actor; missing or failed evaluation
+   * is false. Does not grant payment permission or guarantee wallet availability.
+   *
+   */
+  billing_web_topup_hosted_methods?: boolean
   /**
    * Whether auto top-up is rolled out to this user: the auto_top_up_enabled
    * rollout flag, evaluated by ingest the same way GET /api/features
@@ -3314,7 +3370,7 @@ export type BillingHandoffCheckoutRequest = {
  */
 export type BillingHandoffCreateRequest = {
   /**
-   * Credit amount the top-up checkout opens with, in cents. Whole dollars within the manual top-up limits (`min_topup_cents` to `max_topup_cents` on GET /api/billing/balance). Allowed only with intent top-up, else 400 INVALID_REQUEST; omitted, billing-web uses its default. Sent in the entry URL's query after intent. Not a credential; the checkout validates the amount again.
+   * Optional whole-dollar prefill between the minimum and the $10,000 hard maximum. The receiver quotes and enforces the workspace's current `max_topup_cents`; issuing a handoff does not authorize a purchase. Allowed only with intent top-up, else 400 INVALID_REQUEST; omitted, billing-web uses its default. Sent in the entry URL's query after intent. Not a credential.
    */
   amount_cents?: number
   /**
@@ -3735,6 +3791,32 @@ export type BillingPlansResponse = {
   plans: Array<Plan>
   subscription_payment_recovery?: SubscriptionPaymentRecovery
   team_credit_stops?: TeamCreditStops
+}
+
+/**
+ * Answers "should this client show and apply a promotion right now?". Non-null means yes: show the offer, put `promotion_code` on plan links and follow `auto_apply` at checkout. Null means no promotion is running, and clients show and apply nothing. It is not a statement about the caller: it does not say this visitor or workspace qualifies, and a code restricted to first-time customers is still refused at checkout for anyone else.
+ */
+export type BillingPromotion = {
+  /**
+   * Answers "may checkout apply `promotion_code` from the link without a click?". True means apply it on load, once per checkout, and respect the customer removing it. False means fill it in and wait for the customer. It is not a promise that Stripe accepts the code for this customer.
+   */
+  auto_apply: boolean
+  /**
+   * When Stripe stops accepting the code, for display ("ends Monday"). Null when the code has no expiry. Always present. Clients do not need to hide the offer at this time themselves: `promotion` turns null when the code expires.
+   */
+  ends_at: string | null
+  /**
+   * The discount of the coupon behind the code, as a percentage (20 for 20% off), for display. Read from Stripe, so the number clients show is the one checkout applies. Null when the coupon takes a fixed amount off: show the offer without a number. Always present. It is not the price the customer pays, and it says nothing about which plans or billing periods the coupon covers.
+   */
+  percent_off: number | null
+  /**
+   * The customer-facing Stripe promotion code of the running campaign. Clients put it on plan links and may show it. It is the only code checkout may apply without a click; any other code in a link waits for the customer to apply it.
+   */
+  promotion_code: string
+} | null
+
+export type BillingPromotionResponse = {
+  promotion: BillingPromotion
 }
 
 /**
@@ -4714,9 +4796,17 @@ export type CccSiteTagUsageItem = {
 export type CccStaffApp = {
   description: string
   /**
+   * The Draft head's compatibility.desktop.draft_page, returned only where the catalog has draft links turned on (staging), and there present when it is an https address on a comfy-website-preview-pr-<n>.vercel.app preview deploy whose path starts with /apps/<slug>/, with no query or fragment. Absent in production, and when unset or anything else.
+   */
+  draft_page?: string
+  /**
    * Show on the Hub in the Draft head; false when unset.
    */
   enabled: boolean
+  /**
+   * The Draft head's compatibility.website.href when it is a path under /hub/ on comfy.org, for example /hub/apps/reshoot/. Absent when unset or anything else.
+   */
+  hub_page?: string
   /**
    * The Draft head lists desktop_starters in available_surfaces.
    */
@@ -5249,10 +5339,12 @@ export type CreateSessionResponse = {
  */
 export type CreateTopupCheckoutRequest = {
   /**
-   * Amount to charge in cents, before any promotion code the customer
-   * enters. Whole dollars only, from $5.00 to `max_topup_cents` on GET /api/billing/balance. The
-   * credits granted are derived server-side from this amount and
-   * cannot be set by the caller.
+   * Amount to charge in cents, before any discount: whole dollars from
+   * the minimum up to this workspace's `max_topup_cents` on GET
+   * /api/billing/balance. The server enforces the maximum (400
+   * `INVALID_AMOUNT` with `details.reason` `above_max`); there is no
+   * schema maximum. The credits granted are derived server-side from
+   * this amount and cannot be set by the caller.
    *
    */
   amount_cents: number
@@ -5313,7 +5405,7 @@ export type CreateTopupQuoteRequest = {
  */
 export type CreateTopupRequest = {
   /**
-   * Amount to charge and grant as credits (in cents). Minimum $5.00; maximum `max_topup_cents` on GET /api/billing/balance (400 INVALID_AMOUNT above it).
+   * Amount to charge and grant as credits (in cents). Minimum $5.00; maximum this workspace's `max_topup_cents` on GET /api/billing/balance (400 INVALID_AMOUNT with `details.reason` `above_max` above it).
    */
   amount_cents: number
   /**
@@ -5586,6 +5678,47 @@ export type DeploymentCompatibilityRequest = {
 }
 
 /**
+ * One model file added to a deployment: comfy-deploy's DeploymentModel (an entry of its GET /v1/deployments/{id}/models, and its POST 202), passed through as written; the fields are comfy-deploy's.
+ */
+export type DeploymentModel = {
+  /**
+   * Why the file could not be added, for the log; set once the entry has failed, and kept if it is then removed. Not for display: the editor says "<file> was not added to this deployment. Remove it and add it again."
+   */
+  failure?: string
+  /**
+   * The file's name in that folder.
+   */
+  filename: string
+  /**
+   * The entry's id, the model_id that DELETE .../deployments/{deployment_id}/models/{model_id} takes. Not the upload's blobId.
+   */
+  id: string
+  /**
+   * The file's size as its upload declared it.
+   */
+  sizeBytes: number
+  /**
+   * `adding` until the deployment's workers can use the file, `ready` once they can, `failed` where it could not be added, and `removing` once a removal was asked.
+   */
+  status: 'adding' | 'ready' | 'failed' | 'removing'
+  /**
+   * The model folder the file is in, for example `loras` or `checkpoints`.
+   */
+  type: string
+}
+
+/**
+ * comfy-deploy's DeploymentModelList (its GET /v1/deployments/{id}/models 200), passed through as written: every model file added to the deployment, oldest first.
+ */
+export type DeploymentModelList = {
+  /**
+   * Always true: adding a model file is on for every caller, so the editor shows its Add button. Not whether this deployment can take the file now: the add still answers its own refusal.
+   */
+  addEnabled: boolean
+  models: Array<DeploymentModel>
+}
+
+/**
  * comfy-builder's BlobUpload (its POST /v1/blobs 201), passed through as written; the fields are comfy-builder's.
  */
 export type DeploymentModelUpload = {
@@ -5810,6 +5943,16 @@ export type DesktopLoginCodeRedeemResponse = {
 }
 
 /**
+ * A one-time Firebase custom token for the Desktop grant's user.
+ */
+export type DesktopWebSessionResponse = {
+  /**
+   * Firebase custom token. Valid for one hour; sign in with it at once.
+   */
+  custom_token: string
+}
+
+/**
  * First rejected op in an abort-remainder batch.
  */
 export type DocOpFailure = {
@@ -5928,7 +6071,7 @@ export type ErrorResponse = {
    */
   denied_reasons?: WorkspaceCreationDenials
   /**
-   * Optional open object carrying structured, machine-readable context about the error (e.g. offending field names, validation specifics). Absent for most errors; consumers must not assume any particular shape.
+   * Optional open object carrying structured, machine-readable context about the error (e.g. offending field names, validation specifics). Absent for most errors; consumers must not assume any particular shape. One documented key: a manual top-up refused because the amount is above the workspace's `max_topup_cents` answers 400 `INVALID_AMOUNT` with `details.reason` `above_max`; below-minimum and part-dollar refusals carry no reason.
    */
   details?: {
     [key: string]: unknown
@@ -6002,6 +6145,10 @@ export type ExchangeTokenResponse = {
  */
 export type ExecutionError = {
   /**
+   * Stable frontend error-catalog identity supplied by the Cloud error producer. Absent while a producer has not migrated; clients must retain their message matcher for an absent or unknown id.
+   */
+  catalog_id?: string
+  /**
    * Input values at time of failure (empty object if not available)
    */
   current_inputs: {
@@ -6021,6 +6168,12 @@ export type ExecutionError = {
    * Python exception type (e.g., "RuntimeError")
    */
   exception_type: string
+  /**
+   * Present when ComfyUI rejected the whole prompt at validation (exception_type ValidationError): the rejected nodes, keyed by node id, in the shape ComfyUI's /prompt returns and cleaned and capped like a prompt_outputs_skipped event's node_errors.
+   */
+  node_errors?: {
+    [key: string]: PromptOutputsSkippedNodeError
+  }
   /**
    * ID of the node that failed
    */
@@ -8964,6 +9117,34 @@ export type ProviderPolicyEntry = {
   provider_id: string
 }
 
+export type PublicModel = {
+  /**
+   * Path under the models root, as `GET /api/assets` reports it
+   * (e.g. `models/checkpoints/x.safetensors`). Absent when it cannot
+   * be built safely.
+   *
+   */
+  file_path?: string
+  id: string
+  /**
+   * The model's file name, as loaders show it.
+   */
+  name: string
+  /**
+   * Bytes on disk. Absent when never measured, not zero.
+   */
+  size?: number
+  /**
+   * The public http(s) URL the model was downloaded from, when known.
+   */
+  source_url?: string
+  tags: Array<string>
+}
+
+export type PublicModelsResponse = {
+  models: Array<PublicModel>
+}
+
 /**
  * Request body for publishing or updating a workflow on the Hub.
  */
@@ -10949,6 +11130,10 @@ export type WorkspaceWithRole = {
  */
 export type AssetWritable = {
   /**
+   * Set only on a `workspace_library` listing: true when the model policy of the Release that the caller's deployment runs (its own pick or the workspace default) blocks this model, so a Run that names it is refused. Absent when the policy allows it, when there is no policy, and on every other listing.
+   */
+  blocked_by_model_policy?: boolean
+  /**
    * Timestamp when the asset was created
    */
   created_at: string
@@ -11983,6 +12168,57 @@ export type AgentPublishSkillResponses = {
 export type AgentPublishSkillResponse =
   AgentPublishSkillResponses[keyof AgentPublishSkillResponses]
 
+export type AgentListBuiltinSkillsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/agent/skills/builtin'
+}
+
+export type AgentListBuiltinSkillsErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The caller is not enrolled in the cohort gate fronting the skill routes: the agent-skill-packs flag, or the agent-in-app-experience flag gating the whole /api/agent surface. Both default off and fail closed (a missing evaluation context resolves to false), and both answer 404 rather than 403 so the surface is invisible when off. Ingest-raised, so the body is the standard ErrorResponse shape.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers.
+   */
+  503: ErrorResponse
+}
+
+export type AgentListBuiltinSkillsError =
+  AgentListBuiltinSkillsErrors[keyof AgentListBuiltinSkillsErrors]
+
+export type AgentListBuiltinSkillsResponses = {
+  /**
+   * The skills the agent itself ships.
+   */
+  200: AgentBuiltinSkillListResponse
+}
+
+export type AgentListBuiltinSkillsResponse =
+  AgentListBuiltinSkillsResponses[keyof AgentListBuiltinSkillsResponses]
+
 export type AgentDeleteSkillData = {
   body?: never
   path: {
@@ -12707,8 +12943,14 @@ export type ListAssetsData = {
      * List the workspace's model library: every member's private model
      * rows in this workspace, not only the caller's, and none of the
      * public catalog. A browser that runs on a picked deployment gets the
-     * whole library, not only the Release's models, so its loader
-     * dropdowns can offer a model the deployment downloads for the job.
+     * library, not only the Release's models, so its loader dropdowns can
+     * offer a model the deployment downloads for the job. Every library
+     * row is listed, whatever the Release's model policy says. For a
+     * browser bound to a deployment (its own pick or the workspace
+     * default), each row that policy blocks carries
+     * `blocked_by_model_policy: true`, so a client can show it as blocked
+     * rather than leave it out; a Run that names it is refused. A policy
+     * that cannot be read marks no row.
      * Needs `models` among the tags (`tags_all` or `include_tags`), else
      * 400 `INVALID_TAG_FILTER`. Honoured only while the
      * `runtime_library_models_enabled` flag is on for the caller;
@@ -14268,6 +14510,45 @@ export type RedeemDesktopLoginCodeResponses = {
 export type RedeemDesktopLoginCodeResponse =
   RedeemDesktopLoginCodeResponses[keyof RedeemDesktopLoginCodeResponses]
 
+export type CreateDesktopWebSessionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/auth/desktop-web-session'
+}
+
+export type CreateDesktopWebSessionErrors = {
+  /**
+   * `INVALID_CREDENTIAL`, or `oauth_grant_ended`: the grant was signed out
+   */
+  401: ErrorResponse
+  /**
+   * `auth_type_not_allowed` (not an OAuth access token, or a token derived from one; answered by the auth policy), `CREDENTIAL_UNSUPPORTED` (not the Desktop grant's own access token), `insufficient_scope` (no `comfy-cloud:web-session:mint`), or `web_session_unavailable` (an SSO sign-in, or no single enabled Firebase account)
+   */
+  403: ErrorResponse
+  /**
+   * Too many web sessions issued to this user, or too many refused, in the current clock hour
+   */
+  429: ErrorResponse
+  /**
+   * `desktop_web_session_disabled` (not switched on), or `SERVICE_UNAVAILABLE` (Firebase could not be reached)
+   */
+  503: ErrorResponse
+}
+
+export type CreateDesktopWebSessionError =
+  CreateDesktopWebSessionErrors[keyof CreateDesktopWebSessionErrors]
+
+export type CreateDesktopWebSessionResponses = {
+  /**
+   * Custom token minted
+   */
+  200: DesktopWebSessionResponse
+}
+
+export type CreateDesktopWebSessionResponse =
+  CreateDesktopWebSessionResponses[keyof CreateDesktopWebSessionResponses]
+
 export type CreateBillingHandoffData = {
   body: BillingHandoffCreateRequest
   path?: never
@@ -15763,6 +16044,37 @@ export type PreviewSubscribeResponses = {
 export type PreviewSubscribeResponse2 =
   PreviewSubscribeResponses[keyof PreviewSubscribeResponses]
 
+export type GetBillingPromotionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/billing/promotion'
+}
+
+export type GetBillingPromotionErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
+   */
+  403: ErrorResponse
+}
+
+export type GetBillingPromotionError =
+  GetBillingPromotionErrors[keyof GetBillingPromotionErrors]
+
+export type GetBillingPromotionResponses = {
+  /**
+   * The promotion running right now, or null
+   */
+  200: BillingPromotionResponse
+}
+
+export type GetBillingPromotionResponse =
+  GetBillingPromotionResponses[keyof GetBillingPromotionResponses]
+
 export type AcceptRetentionOfferData = {
   body: RetentionAcceptRequest
   path?: never
@@ -16139,6 +16451,10 @@ export type CreateTopupErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * `BILLING_SERVICE_ERROR`: billing could not decide the top-up right now (for example, the workspace's top-up limit could not be read); no billing operation was created. Retry after `Retry-After`.
+   */
+  503: ErrorResponse
 }
 
 export type CreateTopupError = CreateTopupErrors[keyof CreateTopupErrors]
@@ -16507,6 +16823,10 @@ export type CreateTopupQuoteErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * `BILLING_SERVICE_ERROR`: billing could not quote right now (for example, the workspace's top-up limit could not be read). Retry after `Retry-After`.
+   */
+  503: ErrorResponse
 }
 
 export type CreateTopupQuoteError =
@@ -17062,7 +17382,7 @@ export type GetFeaturesResponses = {
      */
     'agent-credit-usage-summary'?: 'control' | 'treatment'
     /**
-     * Authenticated assignment for the Agent free-use notice placement experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract, as agent-starter-prompt-set does, so older environments mid-rolling-deploy and partial feature fixtures fail closed rather than decoding an absent field as the empty string, which is not a member of this enum.
+     * Authenticated assignment for the Agent free-use notice placement experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract so older environments mid-rolling-deploy and partial feature fixtures fail closed rather than decoding an absent field as the empty string, which is not a member of this enum.
      */
     'agent-free-use-message-placement'?:
       | 'control'
@@ -17071,14 +17391,11 @@ export type GetFeaturesResponses = {
       | 'above-input'
       | 'inside-input'
     /**
-     * Authenticated assignment for the Agent starter-prompt experiment. Current Cloud responses include it and default to control when the caller is unauthenticated, evaluation is unavailable, or no treatment is assigned. It remains optional in the client contract so older environments and partial feature fixtures fail closed. Reading this field does not constitute experiment exposure; the frontend emits the custom exposure event only after rendering the starter prompt surface.
-     */
-    'agent-starter-prompt-set'?: 'control' | 'test'
-    /**
      * The signed-in caller's arm in the local agent free-credit experiment (PostHog flag agent-gratis-cents-local-experiment): control or treatment. It answers which arm the caller is in, not whether credit has been granted, and does not depend on the grant being issued.
      * Absent, never null or empty, when no arm is resolved: unauthenticated callers, a failed or unavailable flag evaluation, or no variant assigned yet. It has no default; a consumer treats absence as "no arm known" and shows no free-credit surface, without recording the caller as outside the experiment. Served on this HTTP response only, never in the WebSocket feature_flags push, and dynamic configuration cannot set it.
      */
     agent_gratis_local_arm?: 'control' | 'treatment'
+    agent_proactive_greeting_assignment?: AgentProactiveGreetingAssignment
     /**
      * Origin of the billing-web deployment paired with this Cloud environment (e.g. https://billing.comfy.org). Absent when BILLING_WEB_URL is not configured on the server, so a client can tell "not configured" from "configured as empty".
      */
@@ -17155,6 +17472,10 @@ export type GetFeaturesResponses = {
      * Whether this environment advertises the authenticated private saved-workflow UUID link contract (?workflow=UUID&workspace=ID, with deployment=ID for a custom environment or environment=standard). Absent or false means unsupported. Published only from an explicit boolean FrontendFeatureFlags dynamic-config entry, enabled by an operator after the matching frontend release. This describes URL support, not workflow access or deployment eligibility; those remain authenticated checks. No default configuration enables it.
      */
     private_workflow_links_enabled?: boolean
+    /**
+     * Served assignment for the prompt editor surface experiment: where the text widget's Expand opens a long prompt. Control opens a centred dialog; panel opens the prompt in the right side panel. It is omitted while the flag is inactive, evaluation is unavailable, the caller is anonymous, or no valid assignment is present, so clients cannot mistake the off state for a randomized control. Reading this field is not exposure; the frontend records exposure on the first Expand.
+     */
+    'prompt-editor-surface'?: 'control' | 'panel'
     /**
      * Local ComfyUI only: a random id that is new on every server start. A client that reconnects and gets a different value knows the server restarted, so node definitions it loaded earlier may be stale. Not settable with --feature-flag.
      */
@@ -19510,6 +19831,33 @@ export type GetProvidersResponses = {
 
 export type GetProvidersResponse =
   GetProvidersResponses[keyof GetProvidersResponses]
+
+export type ListPublicModelsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/public_models'
+}
+
+export type ListPublicModelsErrors = {
+  /**
+   * The catalog could not be read in full
+   */
+  503: ErrorResponse
+}
+
+export type ListPublicModelsError =
+  ListPublicModelsErrors[keyof ListPublicModelsErrors]
+
+export type ListPublicModelsResponses = {
+  /**
+   * The public model catalog
+   */
+  200: PublicModelsResponse
+}
+
+export type ListPublicModelsResponse =
+  ListPublicModelsResponses[keyof ListPublicModelsResponses]
 
 export type GetQueueInfoData = {
   body?: never
@@ -23635,6 +23983,10 @@ export type ViewFileErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`.
+   */
+  503: ErrorResponse
 }
 
 export type ViewFileError = ViewFileErrors[keyof ViewFileErrors]
@@ -25819,7 +26171,7 @@ export type CreateWorkspaceDeploymentModelUploadErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25879,7 +26231,7 @@ export type CompleteWorkspaceDeploymentModelUploadErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -25943,7 +26295,7 @@ export type RefreshWorkspaceDeploymentModelUploadPartsErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -26003,7 +26355,7 @@ export type ListWorkspaceDeploymentModelsErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -26023,7 +26375,7 @@ export type ListWorkspaceDeploymentModelsResponses = {
   /**
    * comfy-deploy's model list, unchanged
    */
-  200: PlatformPassthroughBody
+  200: DeploymentModelList
 }
 
 export type ListWorkspaceDeploymentModelsResponse =
@@ -26059,7 +26411,7 @@ export type AddWorkspaceDeploymentModelErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**
@@ -26083,7 +26435,7 @@ export type AddWorkspaceDeploymentModelResponses = {
   /**
    * comfy-deploy's new entry, unchanged
    */
-  202: PlatformPassthroughBody
+  202: DeploymentModel
 }
 
 export type AddWorkspaceDeploymentModelResponse =
@@ -26123,7 +26475,7 @@ export type RemoveWorkspaceDeploymentModelErrors = {
    */
   403: DeploymentModelsForbiddenBody
   /**
-   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, comfy-deploy's models switch is off, or the upload or entry is not found; on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; read comfy-deploy's 404 as "not on yet" only when `code` is absent. See DeploymentModelsRefusalBody.
+   * Workspace not found, the caller is not a member, the deployment id is not one, or the model id (on the remove) or blob id (on the parts and complete) is only dot segments: ingest's own refusal, `code` `NOT_FOUND`, before any platform call. Or the platform's own 404, its body unchanged and without `code`: on the add, list and remove, the deployment is not one of the workspace's, or on the add and remove is being deleted (`error` `NOT_FOUND`); on the add, the upload is not found (`error` `UPLOAD_NOT_FOUND`); on the remove, the entry is not found (`error` `NOT_FOUND`); on the parts and complete, comfy-builder has no such upload in the workspace (the upload routes do not check the deployment). A body with `code` is ingest's; one without it is the platform's. See DeploymentModelsRefusalBody.
    */
   404: PlatformPassthroughBody
   /**

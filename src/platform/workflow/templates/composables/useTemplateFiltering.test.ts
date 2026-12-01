@@ -45,7 +45,7 @@ describe('useTemplateFiltering', () => {
       'Comfy.Templates.SelectedRunsOn': [],
       'Comfy.Templates.SortBy': 'newest'
     }
-    vi.mocked(defaultSettingStore.set).mockResolvedValue(undefined)
+    vi.mocked(defaultSettingStore.set).mockResolvedValue({ status: 'saved' })
     vi.mocked(defaultRankingStore.computeDefaultScore).mockImplementation(
       (_date, _rank, usage = 0) => usage
     )

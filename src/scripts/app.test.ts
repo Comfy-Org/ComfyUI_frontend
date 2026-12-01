@@ -2,6 +2,8 @@ import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-typ
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
+import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -254,7 +256,8 @@ function createMockCanvas(): Partial<LGraphCanvas> {
     draw: vi.fn(),
     selectItems: vi.fn(),
     setDirty: vi.fn(),
-    setGraph: vi.fn()
+    setGraph: vi.fn(),
+    finalizeGhostPlacement: vi.fn()
   }
 }
 
@@ -285,6 +288,16 @@ async function useRealWorkflowService(): Promise<WorkflowService> {
     real.restoreRetainedWorkflow
   )
   return real
+}
+
+function useRealWorkflowLifecycle() {
+  const workflowStore = useWorkflowStore()
+  workflowStore.provideChangeTracker(ChangeTracker)
+  vi.mocked(workflowStore.createNewTemporary).mockRestore()
+  vi.mocked(workflowStore.getWorkflowByPath).mockRestore()
+  vi.mocked(workflowStore.isActive).mockRestore()
+  vi.mocked(workflowStore.openWorkflow).mockRestore()
+  return workflowStore
 }
 
 interface ShowGraph {
@@ -477,6 +490,145 @@ describe('ComfyApp', () => {
   })
 
   describe('loadGraphData', () => {
+    it.for([
+      {
+        name: 'keeps invalid combo values',
+        resetInvalidValues: false,
+        loadInput: (workflow: ComfyWorkflowJSON) => workflow,
+        scheduler: 'invalid'
+      },
+      {
+        name: 'resets invalid combo values',
+        resetInvalidValues: true,
+        loadInput: () => undefined,
+        scheduler: 'normal'
+      }
+    ])(
+      'matches individual node loading: $name',
+      async ({ resetInvalidValues, loadInput, scheduler }) => {
+        const alwaysSnapToGrid = LiteGraph.alwaysSnapToGrid
+        LiteGraph.alwaysSnapToGrid = true
+        onTestFinished(() => {
+          LiteGraph.alwaysSnapToGrid = alwaysSnapToGrid
+        })
+        class KSampler extends LGraphNode {
+          constructor(title = 'KSampler') {
+            super(title)
+            this.serialize_widgets = true
+            this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
+              values: ['euler', 'heun']
+            })
+            this.addWidget(
+              'combo',
+              'control_after_generate',
+              'fixed',
+              () => {},
+              {
+                values: ['fixed', 'randomize']
+              }
+            )
+            this.addWidget('combo', 'scheduler', 'normal', () => {}, {
+              values: ['normal', 'karras']
+            })
+          }
+        }
+        LiteGraph.registerNodeType('KSampler', KSampler)
+        const fixture = {
+          ...createWorkflowGraphData(),
+          last_node_id: 3,
+          nodes: [
+            {
+              id: 1,
+              type: 'KSampler',
+              pos: [13, 27],
+              size: [200, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {},
+              widgets_values: ['sample_heun', true, 'invalid']
+            },
+            {
+              id: 2,
+              type: 'KSampler',
+              pos: [313, 27],
+              size: [200, 100],
+              flags: {},
+              order: 1,
+              mode: 0,
+              properties: { configuredByWorkflow: true },
+              widgets_values: ['sample_euler', false, null]
+            },
+            {
+              id: 3,
+              type: 'MissingParityNode',
+              title: 'Unavailable node',
+              pos: [413, 57],
+              size: [237, 119],
+              flags: {},
+              order: 2,
+              mode: 0,
+              properties: { preserved: 'value' },
+              widgets_values: ['unknown']
+            }
+          ]
+        } satisfies ComfyWorkflowJSON
+        useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
+        mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
+        app.canvasElRef.value = document.createElement('canvas')
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+        const peerConfigurations: unknown[] = []
+        mockExtensionService.invokeExtensions.mockImplementation(
+          (method: string, node?: LGraphNode) => {
+            if (method === 'loadedGraphNode' && node?.id === toNodeId(1)) {
+              peerConfigurations.push(
+                app.rootGraph.getNodeById(toNodeId(2))?.properties
+                  .configuredByWorkflow
+              )
+            }
+            return []
+          }
+        )
+        await app.loadGraphData(loadInput(fixture), false, true, null)
+        expect(peerConfigurations).toEqual([true])
+        mockExtensionService.invokeExtensions.mockReturnValue([])
+        const graph = new LGraph()
+        const individuallyLoaded = withGraphConfiguring(() =>
+          fixture.nodes.map((info) =>
+            loadSerialisedNode(graph, structuredClone(info), {
+              resetInvalidValues
+            })
+          )
+        )
+
+        expect(individuallyLoaded.map((node) => node.serialize())).toEqual(
+          app.rootGraph.nodes.map((node) => node.serialize())
+        )
+        expect(
+          individuallyLoaded.map((node) => node.serialize().widgets_values)
+        ).toEqual([
+          ['heun', 'randomize', scheduler],
+          ['euler', 'fixed', 'normal'],
+          ['unknown']
+        ])
+        expect(individuallyLoaded[2].has_errors).toBe(true)
+      }
+    )
+
+    it('keeps configuring state through nested callbacks and clears it after failure', () => {
+      const failure = new Error('extension failed')
+      expect(() =>
+        withGraphConfiguring(() => {
+          expect(app.configuringGraph).toBe(true)
+          withGraphConfiguring(() => expect(app.configuringGraph).toBe(true))
+          expect(app.configuringGraph).toBe(true)
+          throw failure
+        })
+      ).toThrow(failure)
+      expect(app.configuringGraph).toBe(false)
+    })
+
     function prepareResourceReload() {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -2477,6 +2629,20 @@ describe('ComfyApp', () => {
       expect(mockWorkflowService.showPendingWarnings).not.toHaveBeenCalled()
     })
 
+    it('tells the warnings how a loaded workflow was opened', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+      await app.loadGraphData(createWorkflowGraphData(), false, false, null, {
+        opening: 'reopened'
+      })
+
+      expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+        undefined,
+        expect.objectContaining({ opening: 'reopened' })
+      )
+    })
+
     it('keeps a configured load when the next queued configure fails without clearing it', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -4079,6 +4245,35 @@ describe('ComfyApp', () => {
       })
     })
 
+    it('tells the subscription dialog when free runs need Google sign-in', async () => {
+      prepareEmptyPromptQueue()
+      const refusal = {
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        message: 'A cloud subscription is required to queue workflows.',
+        details: '',
+        credits_locked: false,
+        reason: 'google_sign_in_required'
+      }
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError({ error: refusal, node_errors: {} })
+      )
+      vi.mocked(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).mockResolvedValueOnce(true)
+
+      await app.queuePrompt(0)
+
+      expect(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'subscription_required',
+        runRefused: true,
+        creditsLocked: false,
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        googleSignInRequired: true
+      })
+    })
+
     it('still reports a rejected submission once the dialog takes over', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -4151,6 +4346,30 @@ describe('ComfyApp', () => {
         type: 'conflict'
       })
     })
+
+    it.for([
+      {
+        name: 'a top-level message',
+        response: { message: 'failed to process user authentication' },
+        expected: 'failed to process user authentication'
+      },
+      { name: 'an empty body', response: {}, expected: 'HTTP 500' }
+    ])(
+      'surfaces a refused run whose body has $name instead of dropping it',
+      async ({ response, expected }) => {
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, 500)
+        )
+
+        await app.queuePrompt(0)
+
+        expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+          type: 'server_error',
+          message: expected
+        })
+      }
+    )
 
     it('records a rejected submission on the workflow that queued it', async () => {
       prepareEmptyPromptQueue()
@@ -7520,6 +7739,38 @@ describe('ComfyApp', () => {
       }
     })
 
+    it('tells the warnings a dropped workflow was brought in', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      Reflect.set(app, 'rootGraphInternal', new LGraph())
+      await useRealWorkflowService()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        prompt: { '1': { class_type: 'test/DroppedNode', inputs: {} } }
+      })
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('workflow.json', 'application/json')
+      ])
+      vi.mocked(useWorkflowStore().openWorkflow).mockImplementation(
+        async (workflow: ComfyWorkflow) => {
+          useWorkflowStore().activeWorkflow = markLoaded(workflow)
+          return markLoaded(workflow)
+        }
+      )
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => {
+        expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalledWith(
+          undefined,
+          { opening: 'brought_in' }
+        )
+      })
+    })
+
     it('claims but ignores a drop while the canvas is select-only', async () => {
       app.canvas = fromPartial<LGraphCanvas>({
         ...createMockCanvas(),
@@ -7654,6 +7905,320 @@ describe('ComfyApp', () => {
         expect(droppedFileWarnings()).toHaveLength(expectedWarnings)
       }
     )
+
+    it('reports user activation only once for the final active tab when multiple workflow files are dropped', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        ds: createTestDragAndScale(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      const firstFile = createTestFile('first.json', 'application/json')
+      const secondFile = createTestFile('second.json', 'application/json')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        firstFile,
+        secondFile
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockImplementation(async () => ({
+        workflow: JSON.stringify(createWorkflowGraphData())
+      }))
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() =>
+        expect(workflowStore.activeWorkflow?.path).toBe('workflows/second.json')
+      )
+      await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
+        'workflows/second.json'
+      ])
+    })
+
+    it('keeps the first dropped workflow activation when a trailing plain image adds a node', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        ds: createTestDragAndScale(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      const workflowFile = createTestFile('dropped.json', 'application/json')
+      const plainImage = createTestFile('photo.png', 'image/png')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        workflowFile,
+        plainImage
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockImplementation(async (file) =>
+        file === workflowFile
+          ? { workflow: JSON.stringify(createWorkflowGraphData()) }
+          : undefined
+      )
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual([
+        'workflows/dropped.json'
+      ])
+    })
+
+    it('does not report user activation when dropping media without a workflow', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      const workflowStore = useWorkflowStore()
+      vi.mocked(workflowStore.isActive).mockRestore()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        createTestFile('plain.png', 'image/png')
+      ])
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(undefined)
+      vi.mocked(createNode).mockResolvedValue(createMockNode())
+      addScopedDropHandler()
+
+      document.dispatchEvent(new DragEvent('drop'))
+
+      await vi.waitFor(() => expect(pasteImageNode).toHaveBeenCalledOnce())
+      expect(activated).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('user activation reporting', () => {
+    it.for([
+      {
+        name: 'reports when loadGraphData has initiator user and stays active',
+        options: { initiator: 'user' as const },
+        expectedPaths: ['workflows/user-open.json']
+      },
+      {
+        name: 'does not report programmatic loadGraphData without initiator',
+        options: {},
+        expectedPaths: []
+      }
+    ])('$name', async ({ options, expectedPaths }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'user-open',
+        options
+      )
+
+      expect(activated.mock.calls.map(([wf]) => wf.path)).toEqual(expectedPaths)
+    })
+
+    it('does not report loadGraphData user activation when another tab becomes active before completion', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const other = markLoaded(
+        new ComfyWorkflow({
+          path: 'workflows/other.json',
+          modified: 0,
+          size: 0
+        })
+      )
+      vi.mocked(runMissingModelPipeline).mockImplementationOnce(async () => {
+        workflowStore.activeWorkflow = other
+        return {
+          missingModels: [],
+          confirmedCandidates: [],
+          surfaced: Promise.resolve()
+        }
+      })
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'late-open',
+        { initiator: 'user' }
+      )
+
+      expect(activated).not.toHaveBeenCalled()
+    })
+
+    it('reports user activation when replacing the active temporary tab in place', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'same-temp'
+      )
+      const activeTemp = workflowStore.activeWorkflow
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'same-temp',
+        { initiator: 'user' }
+      )
+
+      expect(workflowStore.activeWorkflow).toBe(activeTemp)
+      expect(activated.mock.calls).toEqual([[activeTemp]])
+    })
+
+    it('reports user activation for the reused unloaded saved tab when names match', async () => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const saved = new ComfyWorkflow({
+        path: 'workflows/saved-match.json',
+        modified: 0,
+        size: 10
+      })
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(createWorkflowGraphData())
+      )
+      vi.spyOn(workflowStore, 'getWorkflowByPath').mockImplementation((path) =>
+        path === saved.path ? saved : null
+      )
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadGraphData(
+        createWorkflowGraphData(),
+        true,
+        true,
+        'saved-match',
+        { initiator: 'user' }
+      )
+
+      expect(activated.mock.calls).toEqual([[saved]])
+    })
+
+    it.for([
+      {
+        name: 'reports API JSON import with initiator user',
+        initiator: 'user' as const,
+        expectedCount: 1
+      },
+      {
+        name: 'does not report API JSON import without initiator',
+        initiator: undefined,
+        expectedCount: 0
+      }
+    ])('$name', async ({ initiator, expectedCount }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.loadApiJson({}, 'api-import', { initiator })
+
+      expect(activated).toHaveBeenCalledTimes(expectedCount)
+    })
+
+    it.for<{
+      name: string
+      file: File
+      metadata: Record<string, string>
+      initiator: 'user' | undefined
+      expectedCount: number
+    }>([
+      {
+        name: 'reports A1111 import when handleFile has initiator user',
+        file: createTestFile('a1111.png', 'image/png'),
+        metadata: {
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        },
+        initiator: 'user',
+        expectedCount: 1
+      },
+      {
+        name: 'does not report A1111 import without initiator',
+        file: createTestFile('a1111.png', 'image/png'),
+        metadata: {
+          parameters: 'positive\nNegative prompt: negative\nSteps: 20'
+        },
+        initiator: undefined,
+        expectedCount: 0
+      },
+      {
+        name: 'reports API-format JSON file when handleFile has initiator user',
+        file: createTestFile('api-workflow.json', 'application/json'),
+        metadata: {
+          prompt: JSON.stringify({
+            '1': { class_type: 'KSampler', inputs: {} }
+          })
+        },
+        initiator: 'user',
+        expectedCount: 1
+      },
+      {
+        name: 'does not report API-format JSON file without initiator',
+        file: createTestFile('api-workflow.json', 'application/json'),
+        metadata: {
+          prompt: JSON.stringify({
+            '1': { class_type: 'KSampler', inputs: {} }
+          })
+        },
+        initiator: undefined,
+        expectedCount: 0
+      }
+    ])('$name', async ({ file, metadata, initiator, expectedCount }) => {
+      const graph = new LGraph()
+      Reflect.set(app, 'rootGraphInternal', graph)
+      Reflect.set(mockCanvas, 'ds', { scale: 1, offset: [0, 0] })
+      const workflowStore = useRealWorkflowLifecycle()
+      await useRealWorkflowService()
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue(metadata)
+      mockImportA1111.mockResolvedValue('imported')
+      const activated = vi.fn()
+      workflowStore.onUserActivation(activated)
+
+      await app.handleFile(file, 'file_button', { initiator })
+
+      expect(activated).toHaveBeenCalledTimes(expectedCount)
+    })
   })
 
   describe('canvas keybindings', () => {
