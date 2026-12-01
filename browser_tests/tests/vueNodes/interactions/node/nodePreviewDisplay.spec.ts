@@ -67,7 +67,8 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     const sizedZoneHeight = await heightOf(zone)
 
     await test.step('the first output fills the zone', async () => {
-      execution.executed('first-run', '1', { images: [still] })
+      const firstRun = await execution.run()
+      execution.executed(firstRun, '1', { images: [still] })
       await node.waitForImageLoaded('example.png')
       expect(await heightOf(zone)).toBeCloseTo(sizedZoneHeight, 0)
       const filledBox = await requireBoundingBox(node.root)
@@ -88,8 +89,9 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
     await choose(comfyPage, node, 'Hide Preview')
-    execution.executed('hidden-run', '1', { images: [still] })
-    execution.latentPreview('hidden-run', '1')
+    const hiddenRun = await execution.run()
+    execution.executed(hiddenRun, '1', { images: [still] })
+    execution.latentPreview(hiddenRun, '1')
     await expect.poll(() => outputReceived(comfyPage, '1')).toBe(true)
 
     await expect(gallery).toBeHidden()
@@ -118,7 +120,8 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     await expect.poll(() => heightOf(zone)).toBeCloseTo(defaultHeight - 100, 0)
     const shortHeight = await heightOf(zone)
 
-    execution.executed('video-run', '1', {
+    const videoRun = await execution.run()
+    execution.executed(videoRun, '1', {
       images: [{ filename: video, subfolder: '', type: 'output' }]
     })
     await expect
@@ -176,7 +179,8 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     const node = await addPreviewImage(comfyPage)
     const gallery = node.root.getByRole('region', { name: /Image preview/ })
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
-    execution.executed('first-run', '1', { images: [still] })
+    const firstRun = await execution.run()
+    execution.executed(firstRun, '1', { images: [still] })
     await expect(gallery).toBeVisible()
 
     await test.step('undo and redo switch the hidden setting', async () => {
@@ -192,7 +196,8 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.workflow.loadGraphData(workflow)
-      execution.executed('reopened-run', '1', { images: [still] })
+      const reopenedRun = await execution.run()
+      execution.executed(reopenedRun, '1', { images: [still] })
       await expect.poll(() => outputReceived(comfyPage, '1')).toBe(true)
       await expect(
         comfyPage.vueNodes
@@ -238,8 +243,9 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
       .toBeGreaterThan(before.size[1] + 200)
     const reserved = await canvasNodeState(comfyPage, node.id)
 
-    execution.executed('first-run', String(node.id), { images: [still] })
-    execution.executing('first-run', null)
+    const firstRun = await execution.run()
+    execution.executed(firstRun, String(node.id), { images: [still] })
+    execution.executing(firstRun, null)
     await expect
       .poll(async () => (await canvasNodeState(comfyPage, node.id)).images)
       .toBe(1)
@@ -256,8 +262,9 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
     await node.clickContextMenuOption('Hide Preview')
-    execution.executed('hidden-run', String(node.id), { images: [still] })
-    execution.executing('hidden-run', null)
+    const hiddenRun = await execution.run()
+    execution.executed(hiddenRun, String(node.id), { images: [still] })
+    execution.executing(hiddenRun, null)
     await expect
       .poll(() => outputReceived(comfyPage, String(node.id)))
       .toBe(true)
@@ -308,8 +315,9 @@ test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
     })
     const shown = { decoded: true, portrait: false }
 
-    execution.executed('video-run', String(node.id), output(video))
-    execution.executing('video-run', null)
+    const videoRun = await execution.run()
+    execution.executed(videoRun, String(node.id), output(video))
+    execution.executing(videoRun, null)
     await expect.poll(() => canvasVideo(comfyPage.page)).toEqual(shown)
 
     await node.clickContextMenuOption('Hide Preview')
