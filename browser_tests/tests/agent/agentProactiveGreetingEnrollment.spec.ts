@@ -43,6 +43,15 @@ const test = base.extend({
   }
 })
 
+const plainCloudTest = base.extend({
+  page: async ({ page }, use) => {
+    await page.route('**/api/agent/usage-status', (route) =>
+      route.fulfill(jsonRoute({ has_used_agent: false }))
+    )
+    await use(page)
+  }
+})
+
 test.describe(
   'Desktop-hosted Cloud proactive Agent greeting',
   {
@@ -79,5 +88,39 @@ test.describe(
         enMessages.agent.proactiveGreeting.firstOpen.prompt
       ])
     })
+  }
+)
+
+plainCloudTest.describe(
+  'Cloud web proactive Agent greeting',
+  {
+    tag: ['@cloud', '@agent', '@ui'],
+    annotation: {
+      type: 'source',
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24482'
+    }
+  },
+  () => {
+    plainCloudTest.use({
+      agentConsentWebSession: true,
+      agentRemoteConfig: proactiveFeatures
+    })
+
+    plainCloudTest(
+      'enrolls without a Desktop host bridge',
+      async ({ agentPanel }) => {
+        await agentPanel.open()
+
+        await expect(
+          agentPanel.root.getByRole('heading', {
+            name: enMessages.agent.proactiveGreeting.firstOpen.title,
+            exact: true
+          })
+        ).toBeVisible()
+        await expect(agentPanel.composer).toHaveText(
+          enMessages.agent.proactiveGreeting.firstOpen.prompt
+        )
+      }
+    )
   }
 )
