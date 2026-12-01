@@ -274,16 +274,22 @@ export function useDeploymentRows() {
       startOffered: flags.deploymentStartEnabled
     })
     const isStarting = start?.phase === 'requested'
+    const buildDetail = followedBuildDetail(deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
-        : deploymentRowReason(deployment, action, start)
+        : buildDetail
+          ? 'notReady'
+          : deploymentRowReason(deployment, action, start)
     return {
       ...labels,
-      detail: isStarting
-        ? t('deploymentSwitcher.status.starting')
-        : labels.detail,
-      tone: isStarting ? 'pending' : labels.tone,
+      ...(buildDetail ? buildDetailLabels(label, buildDetail) : {}),
+      ...(isStarting
+        ? {
+            detail: t('deploymentSwitcher.status.starting'),
+            tone: 'pending' as const
+          }
+        : {}),
       mark,
       note: note(
         mark,
@@ -294,6 +300,43 @@ export function useDeploymentRows() {
       ...(action === 'pick' ? switchOffer(labels.value) : {}),
       problem: problemFor(label, start),
       updatable: true
+    }
+  }
+
+  function buildDetail(build: FollowedBuild): string {
+    if (build.stage !== 'building') {
+      return t('deploymentSwitcher.status.deploying')
+    }
+    const stage = t('deploymentSwitcher.status.building')
+    if (!build.progress) return stage
+    return t(
+      'deploymentSwitcher.labelWithDetail',
+      { label: stage, detail: t('platformFrame.buildStep', build.progress) },
+      { escapeParameter: false }
+    )
+  }
+
+  function followedBuildDetail(deployment: WorkspaceDeployment): string | null {
+    const build = frames.build
+    if (!build || !isInFlight(build) || deployment.status === 'ready') {
+      return null
+    }
+    if (deployment.deployment_id !== buildingValue.value) return null
+    return buildDetail(build)
+  }
+
+  function buildDetailLabels(
+    label: string,
+    detail: string
+  ): Pick<DeploymentRow, 'detail' | 'tooltip' | 'tone'> {
+    return {
+      detail,
+      tooltip: t(
+        'deploymentSwitcher.labelWithDetail',
+        { label, detail },
+        { escapeParameter: false }
+      ),
+      tone: 'pending'
     }
   }
 
@@ -323,8 +366,13 @@ export function useDeploymentRows() {
       deploymentId: value,
       title: label,
       name: null,
-      detail: t('deploymentSwitcher.status.building'),
-      tooltip: text('platformFrame.building', label),
+      detail: buildDetail(build),
+      tooltip: text(
+        build.stage === 'building'
+          ? 'platformFrame.building'
+          : 'platformFrame.deploying',
+        label
+      ),
       tone: 'pending',
       mark: null,
       note: text(REASON_KEYS.notReady, label),
