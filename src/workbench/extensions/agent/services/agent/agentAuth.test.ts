@@ -159,29 +159,28 @@ describe('hasAgentCredential', () => {
     expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a stored API key with no account', async () => {
+  it('is true for a validated stored API key with no account', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-persisted')
     const keys = useApiKeyAuthStore()
+    expect(keys.getAuthHeader()).toEqual({ 'X-API-KEY': 'comfyui-persisted' })
 
-    try {
-      expect(keys.getAuthHeader()).toEqual({
-        'X-API-KEY': 'comfyui-persisted'
-      })
-      expect(hasAgentCredential()).toBe(true)
-    } finally {
-      await finishValidation()
-    }
+    await finishValidation()
+
+    expect(hasAgentCredential()).toBe(true)
   })
 
-  it('is true for a persisted key still validating, while the credential is not', async () => {
+  // Previously this returned true while the credential resolved to null, so the send
+  // path skipped ensureSignedIn and the turn left with no credential at all. The gate
+  // and the credential now agree: no credential means the user is asked to sign in.
+  it('is false for a persisted key still validating, matching the credential', async () => {
     const finishValidation = validationPending()
     localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
     const keys = useApiKeyAuthStore()
 
     try {
       expect(keys.isAuthenticated).toBe(false)
-      expect(hasAgentCredential()).toBe(true)
+      expect(hasAgentCredential()).toBe(false)
       await expect(agentSettingsAuthHeader()).resolves.toBeNull()
     } finally {
       await finishValidation()

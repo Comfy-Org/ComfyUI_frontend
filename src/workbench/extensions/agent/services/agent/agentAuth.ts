@@ -105,9 +105,15 @@ export async function agentSocketAuthParams(): Promise<URLSearchParams | null> {
 }
 
 export function hasAgentCredential(): boolean {
+  // A stored key is only a credential once the store has validated it. Its header
+  // is readable the moment a key is on disk, while `isApiKeySession` additionally
+  // requires `isAuthenticated`, so accepting the header alone let the send path
+  // skip `ensureSignedIn` and then attach nothing: the turn left unauthenticated
+  // instead of asking the user to sign in.
+  const keys = useApiKeyAuthStore()
   return (
     useAuthStore().isAuthenticated ||
-    useApiKeyAuthStore().getAuthHeader() !== null
+    (keys.isAuthenticated && keys.getAuthHeader() !== null)
   )
 }
 
