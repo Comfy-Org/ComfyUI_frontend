@@ -1097,17 +1097,6 @@ const editableWorkflowId = computed(() => {
   return target ? cloudIdFor(target) : undefined
 })
 
-let isPairingThreadPaused = false
-
-function bindWorkflowWithoutPairingThread(workflowId: string): void {
-  isPairingThreadPaused = true
-  try {
-    bindWorkflow(workflowId)
-  } finally {
-    isPairingThreadPaused = false
-  }
-}
-
 function onWorkflowAdopted(
   workflowId: string,
   sent: WorkflowTurnContext | undefined,
@@ -1116,16 +1105,9 @@ function onWorkflowAdopted(
   if (sent === undefined) return
   const tab = originWorkflow(sent)
   if (tab === undefined) return
-  const tabWorkflowId = cloudIdFor(tab)
   const reboundTo = bindingStore.workflowIdFor(tab.path)
-  if (
-    sent.id === workflowId &&
-    reboundTo !== undefined &&
-    reboundTo !== workflowId
-  ) {
-    bindWorkflowWithoutPairingThread(reboundTo)
-    return
-  }
+  if (reboundTo !== undefined && reboundTo !== workflowId) return
+  const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
       ? tabWorkflowId === undefined &&
@@ -2278,7 +2260,6 @@ const {
 watch(
   [threadId, boundWorkflowId, editableWorkflowId],
   ([id, workflowId, targetWorkflowId]) => {
-    if (isPairingThreadPaused) return
     if (id !== null && workflowId !== null && workflowId === targetWorkflowId)
       openChats.remember(workflowId, id)
   },

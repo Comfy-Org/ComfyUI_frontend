@@ -18,7 +18,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
   afterEach,
@@ -17797,6 +17797,59 @@ describe('AgentPanelRoot workflow binding', () => {
       expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
     }
   )
+
+  it('keeps the active tab in sync when a background late ack names the rebound origin tab previous workflow', async () => {
+    const origin = makeTab('wf-42')
+    const active = addTab('workflows/active.json')
+    useAgentWorkflowTabBindingStore().bind('wf-active', active.path)
+    useAgentOpenChatsStore().remember('wf-active', 'th-active')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', origin.path)
+    await activateTabAsUser(active)
+    await settleFollow()
+    const framesBeforeAck = socketSend.mock.calls.length
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(
+        useAgentConversationStore()
+          .liveTurns()
+          .some((turn) => turn.threadId === 'th-1')
+      ).toBe(true)
+    )
+    await settleFollow()
+
+    const docFrames = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .map(({ type, data }) => [type, data.workflow_id])
+    expect(docFrames).not.toContainEqual(['doc_subscribe', 'wf-other'])
+    expect(docFrames).not.toContainEqual(['doc_unsubscribe', 'wf-active'])
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-active')).toBe(
+      active.path
+    )
+  })
+
+  it('does not pair the late ack thread with the rebound workflow after the panel remounts', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+    cleanup()
+    renderWithSelectedTarget()
+    await settleFollow()
+
+    expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+  })
 
   it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
     const tab = makeTab('wf-42')
