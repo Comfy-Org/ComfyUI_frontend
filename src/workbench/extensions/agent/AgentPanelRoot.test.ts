@@ -2427,19 +2427,54 @@ describe('AgentPanelRoot low free allowance notice', () => {
     expect(screen.queryByTestId(NOTICE)).toBeNull()
   })
 
-  it('reports one impression however often the panel remounts', async () => {
-    holdFreeAllowance(12)
-    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
-    await screen.findByTestId(NOTICE)
+  it('keeps both workspaces dismissed after a round trip', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    async function dismissNotice() {
+      const notice = await screen.findByTestId(NOTICE)
+      await userEvent.click(
+        within(notice).getByRole('button', { name: 'Dismiss' })
+      )
+    }
 
-    panel.unmount()
+    holdFreeAllowance(12)
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await dismissNotice()
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('reports one impression per workspace across remounts', async () => {
+    const workspace = vi.spyOn(useTeamWorkspaceStore(), 'workspaceId', 'get')
+    holdFreeAllowance(12)
+
+    workspace.mockReturnValue('workspace-a')
+    const firstPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    firstPanel.unmount()
+
+    workspace.mockReturnValue('workspace-b')
+    const secondPanel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+    secondPanel.unmount()
+
+    workspace.mockReturnValue('workspace-a')
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     await screen.findByTestId(NOTICE)
 
-    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
-      reason: 'no_funds',
-      surface: 'low_allowance'
-    })
+    expect(telemetry.trackAgentPaywallShown.mock.calls).toEqual([
+      [{ reason: 'no_funds', surface: 'low_allowance' }],
+      [{ reason: 'no_funds', surface: 'low_allowance' }]
+    ])
   })
 })
 

@@ -2081,19 +2081,21 @@ const agentAllowanceLow = computed(
 const showLowAllowanceNotice = computed(
   () =>
     agentAllowanceLow.value &&
-    agentPanelStore.lowAllowanceDismissedFor !== billingIdentity.value &&
+    !agentPanelStore.dismissedLowAllowanceIdentities.has(
+      billingIdentity.value
+    ) &&
     !unresolvedPaywallPending.value &&
     !showStandingPaywall.value
 )
 function onDismissLowAllowanceNotice(): void {
-  agentPanelStore.lowAllowanceDismissedFor = billingIdentity.value
+  agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
 }
 function onLowAllowanceNoticeShown(): void {
-  if (agentPanelStore.reportedLowAllowanceIdentity === billingIdentity.value)
+  if (agentPanelStore.reportedLowAllowanceIdentities.has(billingIdentity.value))
     return
   const telemetry = useTelemetry()
   if (!telemetry) return
-  agentPanelStore.reportedLowAllowanceIdentity = billingIdentity.value
+  agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
   telemetry.trackAgentPaywallShown({
     reason: canTopUp.value ? 'no_funds' : 'member_cannot_pay',
     surface: 'low_allowance'

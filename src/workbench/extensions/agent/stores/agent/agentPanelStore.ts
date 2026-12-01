@@ -95,13 +95,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   const draggedWidth = ref(PANEL_MIN_WIDTH)
   const reservedWorkspaceWidth = ref(SIDE_TOOLBAR_WIDTH + SIDEBAR_MIN_WIDTH)
   const reportedExhaustionIdentity = ref<string | null>(null)
-  /**
-   * Billing identity whose low free-allowance notice was dismissed or already
-   * reported. Kept here, not in the panel, so closing and reopening the dock
-   * (which remounts the panel) does not bring the notice or its impression back.
-   */
-  const lowAllowanceDismissedFor = ref<string | null>(null)
-  const reportedLowAllowanceIdentity = ref<string | null>(null)
+  const dismissedLowAllowanceIdentities = ref(new Set<string>())
+  const reportedLowAllowanceIdentities = ref(new Set<string>())
   const billingRefreshedAcceptances = ref(0)
   const reportedFreeUseImpression = ref(false)
   const reportedCreditUsageExposure = ref(false)
@@ -595,8 +590,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     flagsSettled,
     comfyAgent,
     reportedExhaustionIdentity,
-    lowAllowanceDismissedFor,
-    reportedLowAllowanceIdentity,
+    dismissedLowAllowanceIdentities,
+    reportedLowAllowanceIdentities,
     billingRefreshedAcceptances,
     reportedFreeUseImpression,
     reportedCreditUsageExposure,
