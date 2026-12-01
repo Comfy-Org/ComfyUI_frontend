@@ -999,6 +999,110 @@
       "status": "by-design",
       "summary": "The label is laid out at the minimum node width; its text looks the same.",
       "ticket": null
+    },
+    {
+      "pack": "was-node-suite-comfyui",
+      "type": "Image Blank",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the colour wheel works the same; it is drawn slightly larger, so a click at the same row position picks a nearby colour.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-KJNodes",
+      "type": "SplineEditor",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the clicks hit Reset canvas on both renderers, and Reset places the middle point at a random height.",
+      "ticket": null
+    },
+    {
+      "pack": "radiance",
+      "type": "RadianceAIUpscale",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the pack adds no draw hook to this node, and Nodes 2.0 shows the same widgets.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-iTools",
+      "type": "iToolsPaintNode",
+      "kind": "drawingMissing",
+      "status": "by-design",
+      "summary": "Not a problem: the node has no draw hook of its own, and both renderers show the same node.",
+      "ticket": null
+    },
+    {
+      "pack": "ComfyUI-mxToolkit",
+      "type": "mxSlider",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The slider track, knob and value are not drawn, so the node is an empty card and the user cannot see or set the value.",
+      "ticket": "FRONT-4441"
+    },
+    {
+      "pack": "ComfyUI_Fill-Nodes",
+      "type": "FL_SaveImages",
+      "kind": "drawingMissing",
+      "status": "broken",
+      "summary": "The folder tree under the buttons is not drawn, so the user cannot see or pick the target subfolder, and Remove Selected Folder works blind.",
+      "ticket": "FRONT-4441"
+    },
+    {
+      "pack": "TTS-Audio-Suite",
+      "type": "IndexTTSEmotionOptionsNode",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the emotion radar sets the same emotion on both renderers; the value differs slightly because the radar is a few pixels larger.",
+      "ticket": null
+    },
+    {
+      "pack": "TTS-Audio-Suite",
+      "type": "Zonos3MiniDeliveryNode",
+      "kind": "differentResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the radar sets the same emotion on both renderers, one step apart because it sits a few pixels off.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Note Plus (mtb)",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem: the error comes from an mtb colour picker left open on an earlier node, on both renderers.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Batch Shape (mtb)",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem for users: the colour picker opens for the clicked swatch; Nodes 2.0 also makes hidden pickers for the other COLOR widgets, which log an error.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Mask To Image (mtb)",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem for users: same cause as Batch Shape; the picker opens for the clicked swatch.",
+      "ticket": null
+    },
+    {
+      "pack": "comfy_mtb",
+      "type": "Text To Image (mtb)",
+      "kind": "error",
+      "status": "by-design",
+      "summary": "Not a problem for users: same cause as Batch Shape; the picker opens for the clicked swatch.",
+      "ticket": null
+    },
+    {
+      "pack": "comfyui-deno-custom-nodes",
+      "type": "DenoIdeogramDirector",
+      "kind": "noResponse",
+      "status": "by-design",
+      "summary": "Not a problem: the click lands on a static heading in the side panel, which does nothing on either renderer.",
+      "ticket": null
     }
   ]
 }

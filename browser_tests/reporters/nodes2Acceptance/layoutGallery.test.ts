@@ -14,6 +14,7 @@ import {
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   hookDrawingOf,
+  probe,
   surveyed
 } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 
@@ -93,6 +94,28 @@ describe('triageNode', () => {
     expect(triaged.fixed).toEqual([])
     expect(triaged.unmeasured).toEqual([drawingHook])
     expect(hasOpenProblem(triaged)).toBe(true)
+  })
+
+  it('does not report a click breakage as fixed when Nodes 2.0 could not make the click', () => {
+    const clicks = entry({ kind: 'noResponse' })
+    const skipped = {
+      ...surveyed(
+        {},
+        {},
+        {
+          classic: [probe({ changed: ['widget slider'], pixels: 300 })],
+          nodes2: [
+            probe({ unavailable: 'Probe point is outside the viewport' })
+          ]
+        }
+      ),
+      type: 'Broken Node'
+    }
+
+    const triaged = triageNode(PACK, skipped, [clicks])
+
+    expect(triaged.fixed).toEqual([])
+    expect(triaged.unmeasured).toEqual([clicks])
   })
 
   it('ignores baseline entries for other nodes', () => {

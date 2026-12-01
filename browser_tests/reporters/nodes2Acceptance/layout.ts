@@ -264,7 +264,17 @@ export function couldDetect(
       )
     case 'noResponse':
     case 'differentResponse':
-      return probes.classic.some((outcome) => !outcome.unavailable)
+      return probes.classic.some(
+        (outcome) =>
+          !outcome.unavailable &&
+          probes.nodes2.some(
+            (other) =>
+              other.target === outcome.target &&
+              other.x === outcome.x &&
+              other.y === outcome.y &&
+              !other.unavailable
+          )
+      )
     default:
       return true
   }
