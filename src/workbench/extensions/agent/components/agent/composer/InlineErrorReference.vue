@@ -5,6 +5,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 import {
   inlineReferenceChipClass,
@@ -38,9 +39,11 @@ const problemList = computed(() =>
       :class="
         cn(
           'size-3',
-          isError
-            ? 'icon-[lucide--circle-alert]'
-            : 'icon-[lucide--triangle-alert]'
+          context.entryPoint
+            ? ENTRY_POINTS[context.entryPoint].icon
+            : isError
+              ? 'icon-[lucide--circle-alert]'
+              : 'icon-[lucide--triangle-alert]'
         )
       "
     />

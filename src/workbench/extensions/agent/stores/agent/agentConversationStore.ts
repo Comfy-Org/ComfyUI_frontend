@@ -27,6 +27,7 @@ import type {
   ToolPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
+  askExpiresAtMsOf,
   askIdOf,
   askKindOf,
   createAssistantMessage,
@@ -2766,6 +2767,18 @@ export const useAgentConversationStore = defineStore(
         settled ? [] : pendingAskIds
       )
     ])
+    /** The server's answer deadline (epoch ms) for a pending ask, when it sent one. */
+    function askExpiresAtMs(askId: string): number | undefined {
+      const messages = [
+        ...(activeMessage.value ? [activeMessage.value] : []),
+        ...[...backgroundTurns.values()].map(({ message }) => message)
+      ]
+      for (const message of messages) {
+        const expiresAtMs = askExpiresAtMsOf(message.parts, askId)
+        if (expiresAtMs !== undefined) return expiresAtMs
+      }
+      return undefined
+    }
     const turnTabs = computed<AgentTurnTab[]>(() => {
       const activePath = activeTurnTabPath.value
       const background = [...backgroundTurns.values()].flatMap(
@@ -3466,6 +3479,7 @@ export const useAgentConversationStore = defineStore(
       turnTabs,
       awaitingApproval,
       pendingAskIds,
+      askExpiresAtMs,
       onTurnCompleted: turnCompleted.on,
       onSnapshotTurnSettled: snapshotTurnSettled.on,
       onPendingSendsReconciled: pendingSendsReconciled.on,

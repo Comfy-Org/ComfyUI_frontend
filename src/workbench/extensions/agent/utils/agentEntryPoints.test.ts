@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+
+import { i18n } from '@/i18n'
+import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
+
+import { entryPointAskKey } from './agentEntryPoints'
+
+describe('entryPointAskKey', () => {
+  it.for(AGENT_ENTRY_POINTS)('has an English ask for %s', (entryPoint) => {
+    expect(i18n.global.te(entryPointAskKey(entryPoint, 'local'), 'en')).toBe(
+      true
+    )
+    expect(i18n.global.te(entryPointAskKey(entryPoint, 'cloud'), 'en')).toBe(
+      true
+    )
+  })
+
+  it('uses the Cloud ask where Cloud cannot install', () => {
+    expect(entryPointAskKey('node_search', 'cloud')).toBe(
+      'agent.entryPoints.node_search.askCloud'
+    )
+    expect(entryPointAskKey('model_search', 'cloud')).toBe(
+      'agent.entryPoints.model_search.askCloud'
+    )
+    expect(entryPointAskKey('job_failure', 'cloud')).toBe(
+      'agent.entryPoints.job_failure.ask'
+    )
+  })
+})

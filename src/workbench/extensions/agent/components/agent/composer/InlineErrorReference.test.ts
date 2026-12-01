@@ -32,6 +32,14 @@ function renderChip(ctx: AgentErrorContext) {
 }
 
 describe('InlineErrorReference', () => {
+  it('shows the entry point icon in place of the severity icon', () => {
+    renderChip(context({ entryPoint: 'node_search' }))
+
+    const icon = screen.getByTestId('error-reference-icon')
+    expect(icon).toHaveClass('icon-[lucide--search]')
+    expect(icon).not.toHaveClass('icon-[lucide--circle-alert]')
+  })
+
   it('shows the label for error severity', () => {
     renderChip(context())
 

@@ -40,8 +40,7 @@ export interface ComposerInsertionPoint {
   referenceIndex: number
 }
 
-// A caret the editor should place when it next can. 'end' is resolved against
-// the document the editor holds at that moment, not the draft at request time.
+/** A caret request; `'end'` resolves against the editor's document when handled. */
 export type ComposerCaretRequest = ComposerInsertionPoint | 'end'
 
 export function composerReferenceKey(reference: ComposerReference): string {

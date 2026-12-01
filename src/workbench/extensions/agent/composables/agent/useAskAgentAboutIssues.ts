@@ -28,7 +28,7 @@ export function useAskAgentAboutIssues() {
     const attach = (): void => {
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
+      panelStore.open(request.entryPoint ?? 'error_context')
       panelStore.pendingErrorContext = request
     }
 

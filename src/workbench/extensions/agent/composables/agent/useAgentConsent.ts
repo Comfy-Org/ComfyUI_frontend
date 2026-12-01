@@ -391,7 +391,7 @@ export function useAgentConsent() {
     ) {
       const panelStore = useAgentPanelStore()
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
+      panelStore.open(errorContext.entryPoint ?? 'error_context')
       panelStore.pendingErrorContext = errorContext
     }
     if (errorContext && saved && identity.value !== saved) return
