@@ -164,6 +164,34 @@ describe('ImagePreview', () => {
     expect(revoke).toHaveBeenCalledWith('blob:display-copy')
   })
 
+  it('shows a loading skeleton instead of an unsourced image while the downscaled copy is pending', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:display-copy')
+    const { getDisplayImage } = useImagePreviewStore()
+    let resolve = (
+      _image: Awaited<ReturnType<typeof getDisplayImage>>
+    ): void => {
+      throw new Error('Display image promise was not initialized')
+    }
+    vi.mocked(getDisplayImage).mockReturnValue(
+      new Promise((resolvePending) => {
+        resolve = resolvePending
+      })
+    )
+    renderImagePreview({ items: [outputItem('large.png')] })
+
+    await vi.advanceTimersByTimeAsync(300)
+    expect(screen.queryByTestId('main-image')).not.toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument()
+
+    resolve({ source: viewUrl('large.png'), blob: new Blob(['pixels']) })
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('main-image')).toHaveAttribute(
+        'src',
+        'blob:display-copy'
+      )
+    )
+  })
+
   it('shows the original of a lone image when full resolution is requested', async () => {
     vi.mocked(useImagePreviewStore().getDisplayImage).mockResolvedValue({
       source: viewUrl('large.png'),
@@ -290,11 +318,7 @@ describe('ImagePreview', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'View image 2 of 2' }))
-    expect(screen.getByTestId('main-image')).not.toHaveAttribute('src')
-    expect(screen.getByTestId('main-image')).not.toHaveAttribute(
-      'data-full-src'
-    )
-    await fireEvent.error(screen.getByTestId('main-image'))
+    expect(screen.queryByTestId('main-image')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(revoke).toHaveBeenCalledWith('blob:copy-0')
     resolveNext({
@@ -538,7 +562,11 @@ describe('ImagePreview', () => {
     })
     await user.click(downloadButton)
 
-    expect(downloadFile).toHaveBeenCalledWith(defaultUrls[0])
+    expect(downloadFile).toHaveBeenCalledWith(
+      defaultUrls[0],
+      undefined,
+      'node_preview'
+    )
   })
 
   it('switches images when navigation dots are clicked', async () => {
@@ -580,10 +608,13 @@ describe('ImagePreview', () => {
     expect(navigationDots[1]).toHaveAttribute('aria-current', 'true')
   })
 
-  it('has proper accessibility attributes', () => {
+  it('has proper accessibility attributes', async () => {
     renderImagePreview({ items: [defaultProps.items[0]] })
 
-    expect(screen.getByRole('img')).toHaveAttribute('alt', 'View image 1 of 1')
+    expect(await screen.findByRole('img')).toHaveAttribute(
+      'alt',
+      'View image 1 of 1'
+    )
   })
 
   it('updates alt text when switching images', async () => {
@@ -763,6 +794,53 @@ describe('ImagePreview', () => {
     )
   })
 
+  describe('batch shrinking under the selected image', () => {
+    it.for([
+      { mode: 'downscaled', downscale: true, fullResolution: false },
+      { mode: 'full-size setting', downscale: false, fullResolution: false },
+      { mode: 'full-resolution prop', downscale: true, fullResolution: true }
+    ])(
+      'keeps rendering when the selected image is dropped from the batch ($mode)',
+      async ({ downscale, fullResolution }) => {
+        useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
+          downscale
+        const errorHandler = vi.fn()
+        const { rerender } = render(ImagePreview, {
+          props: { fullResolution, items: [outputItem('first.png')] },
+          global: {
+            plugins: [getActivePinia()!, i18n],
+            config: { errorHandler }
+          }
+        })
+        await rerender({
+          fullResolution,
+          items: [
+            outputItem('old1.png'),
+            outputItem('old2.png'),
+            outputItem('old3.png')
+          ]
+        })
+        const user = userEvent.setup()
+        const thumbnails = screen.getAllByRole('button', {
+          name: /^View image/
+        })
+        await user.click(thumbnails[2])
+        await nextTick()
+
+        await rerender({ fullResolution, items: [outputItem('new.png')] })
+        await nextTick()
+
+        expect(errorHandler).not.toHaveBeenCalled()
+        await vi.waitFor(() =>
+          expect(screen.getByRole('img')).toHaveAttribute(
+            'src',
+            viewUrl('new.png')
+          )
+        )
+      }
+    )
+  })
+
   describe('legacy node image sync', () => {
     it('syncs the loaded image onto its node', async () => {
       const sync = vi.spyOn(useNodeOutputStore(), 'syncLegacyNodeImgs')
@@ -771,7 +849,7 @@ describe('ImagePreview', () => {
         nodeId: '1'
       })
 
-      const img = screen.getByRole('img')
+      const img = await screen.findByRole('img')
       await fireEvent.load(img)
 
       expect(sync).toHaveBeenCalledWith('1', img, 0)
@@ -783,7 +861,7 @@ describe('ImagePreview', () => {
         items: [outputItem('test1.png', { type: 'input' })],
         nodeId: '1'
       })
-      const img = screen.getByRole('img')
+      const img = await screen.findByRole('img')
 
       unmount()
       await fireEvent.load(img)
@@ -805,7 +883,7 @@ describe('ImagePreview', () => {
       await switchToGallery(user)
 
       // Simulate initial image load
-      await fireEvent.load(screen.getByRole('img'))
+      await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
       expect(
         container.querySelector('[aria-busy="true"]')
@@ -837,7 +915,7 @@ describe('ImagePreview', () => {
       void user
 
       // Simulate image load completing
-      await fireEvent.load(screen.getByRole('img'))
+      await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
 
       // Verify loader is hidden after load
@@ -867,7 +945,7 @@ describe('ImagePreview', () => {
       const { container, rerender } = renderImagePreview({ items })
 
       // Simulate image load completing
-      await fireEvent.load(screen.getByRole('img'))
+      await fireEvent.load(await screen.findByRole('img'))
       await nextTick()
 
       // Verify loader is hidden
@@ -896,7 +974,7 @@ describe('ImagePreview', () => {
       await nextTick()
 
       expect(container.querySelector('.image-preview')).toBeInTheDocument()
-      screen.getByRole('img')
+      expect(await screen.findByRole('img')).toBeInTheDocument()
     })
   })
 

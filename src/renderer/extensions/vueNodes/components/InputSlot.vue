@@ -7,11 +7,13 @@
     :data-node-tooltip="tooltipText || undefined"
     data-node-tooltip-side="left"
     :aria-label="standalone ? accessibleName : undefined"
+    :data-slot-type="slotData.type"
     :class="
       cn(
-        'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg',
-        'cursor-crosshair triangle-icons:pl-2.5 triangle-icons:group-data-collapsed/node:pl-0',
-        effectiveDotOnly ? 'lg-slot--dot-only' : 'h-5 pr-2',
+        'lg-slot lg-slot--input group m-0 flex items-center rounded-r-lg pl-(--node-slot-inset) group-data-collapsed/node:pl-0',
+        'cursor-crosshair',
+        !props.dotOnly && 'h-5',
+        effectiveDotOnly ? 'lg-slot--dot-only' : 'pr-2',
         {
           'lg-slot--connected': props.connected,
           'lg-slot--compatible': props.compatible,
@@ -33,38 +35,35 @@
         )
       "
       :slot-data
-      :connected
       @click="onClick"
       @dblclick="onDoubleClick"
       @pointerdown="onPointerDown"
     />
 
-    <div
-      :class="
-        cn(
-          'flex h-full min-w-0 items-center',
-          linkedWidget &&
-            'triangle-icons:pl-3.5 triangle-icons:text-muted-foreground'
-        )
-      "
-    >
+    <template v-if="!effectiveDotOnly">
       <EditableText
-        v-if="!props.dotOnly && !hasNoLabel"
-        class="min-w-0"
-        :label-class="
-          cn('block truncate', hasError && 'font-medium text-destructive')
-        "
-        :is-editing
-        :model-value="
-          slotData.label ||
-          slotData.localized_name ||
-          (slotData.name ?? `Input ${index}`)
-        "
+        v-if="isEditing"
+        class="h-full min-w-0 content-center"
+        data-part="slot-label"
+        is-editing
+        :model-value="label"
         @cancel="isEditing = false"
-        @dblclick="isEditing = true"
         @edit="onEditLabel"
       />
-    </div>
+      <span
+        v-else
+        data-part="slot-label"
+        :class="
+          cn(
+            'block h-full min-w-0 content-center truncate',
+            hasError && 'font-medium text-destructive'
+          )
+        "
+        @dblclick="isEditing = true"
+      >
+        {{ label }}
+      </span>
+    </template>
   </div>
 </template>
 
@@ -95,7 +94,6 @@ interface InputSlotProps {
   nodeType?: string
   nodeId?: NodeId
   socketless?: boolean
-  linkedWidget?: boolean
   /** The slot is the input's only rendered representation, so the dot carries the accessible name. */
   standalone?: boolean
 }
@@ -109,6 +107,12 @@ const hasNoLabel = computed(
     props.slotData.name === ''
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
+const label = computed(
+  () =>
+    props.slotData.label ||
+    props.slotData.localized_name ||
+    (props.slotData.name ?? `Input ${props.index}`)
+)
 const accessibleName = computed(
   () =>
     props.slotData.label ||

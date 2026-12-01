@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "將首幀製作成動畫，或從首幀轉場至尾幀，生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 圖像轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例",
+        "tooltip": "自動會選擇最接近首幀的比例。MAGI-2 會將影格拉伸至所選比例。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "first_frame": {
+        "name": "首幀"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "last_frame": {
+        "name": "尾幀"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "根據參考圖像、影片和音訊生成長度為 4 至 30 秒、具原生音訊的 1080p 影片，以保持角色、地點、鏡頭運動或聲音的一致性。",
+    "display_name": "MAGI-2 參考資料轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "請以 @Image1、@Video1、@Audio1 指涉參考資料（各類型分別編號，依輸入順序；批次中的每張圖像均會計入）。"
+      },
+      "reference_audios": {
+        "name": "參考音訊",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型合計會裁切至 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "reference_images": {
+        "name": "參考圖像",
+        "tooltip": "總計最多 10 張圖像。"
+      },
+      "reference_videos": {
+        "name": "參考影片",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型合計會裁切至 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "根據文字提示詞生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 文字轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "透過光線調整與可選的參考光線轉移，重新打光圖像。",
     "display_name": "Magnific 圖像重光",
@@ -15470,6 +15589,91 @@
       }
     }
   },
+  "MeshyImageToReliefNode": {
+    "description": "將照片轉換為淺浮雕模型與 16 位元深度圖，供 3D 列印、雷射雕刻及 CNC 雕刻使用。僅會產生並下載已連接的輸出；若未連接模型輸出，任務只會傳回深度圖。",
+    "display_name": "Meshy：影像轉浮雕",
+    "inputs": {
+      "base": {
+        "name": "底座",
+        "tooltip": "none 會移除背景，且不建立底板。"
+      },
+      "base_base_thickness_mm": {
+        "name": "底座厚度_毫米"
+      },
+      "bend": {
+        "name": "彎曲",
+        "tooltip": "convex 會使正面向外隆起，concave 會使其向內彎曲。"
+      },
+      "carving_mode": {
+        "name": "雕刻模式",
+        "tooltip": "emboss 會將照片中較近的部分凸起，engrave 會將其刻入。"
+      },
+      "color_mapping": {
+        "name": "色彩對應",
+        "tooltip": "使用照片為 GLB、OBJ、FBX 與 USDZ 檔案著色。STL 與 3MF 維持白色。"
+      },
+      "control_after_generate": {
+        "name": "產生後控制"
+      },
+      "image": {
+        "name": "影像",
+        "tooltip": "淺色背景上的深色圖稿會凸起。上傳前會捨棄透明度，因此請先將透明背景的標誌平面化至白色背景上。"
+      },
+      "mesh_resolution": {
+        "name": "網格解析度",
+        "tooltip": "沿照片較長邊的網格點數。在 1024 時，GLB 約為 50 MB、STL 約為 105 MB；在 2048 時，約為 200 MB 與 420 MB；彎曲會使其大小加倍。"
+      },
+      "relief_type": {
+        "name": "浮雕類型",
+        "tooltip": "low：適用於雷射雕刻、CNC 與牌匾的淺雕刻。high：適用於 3D 列印物件的較深雕刻。"
+      },
+      "relief_type_carving_depth_mm": {
+        "name": "雕刻深度_毫米"
+      },
+      "seed": {
+        "name": "隨機種子",
+        "tooltip": "隨機種子控制節點是否應重新執行；無論隨機種子為何，結果皆不具決定性。變更它可要求輸出上次執行後才連接的輸出項目。"
+      },
+      "size_mm": {
+        "name": "尺寸_毫米",
+        "tooltip": "模型上照片較長邊的長度，以任何彎曲前的平面狀態測量。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "STL",
+        "tooltip": null
+      },
+      "2": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "3": {
+        "name": "FBX",
+        "tooltip": null
+      },
+      "4": {
+        "name": "USDZ",
+        "tooltip": null
+      },
+      "5": {
+        "name": "3MF",
+        "tooltip": null
+      },
+      "6": {
+        "name": "深度圖",
+        "tooltip": "使用完整 16 位元範圍的深度圖；儲存影像（進階）會將其寫入為 16 位元 PNG。"
+      },
+      "7": {
+        "name": "預覽",
+        "tooltip": null
+      }
+    }
+  },
   "MeshyMultiImageToModelNode": {
     "display_name": "Meshy：多圖轉模型",
     "inputs": {
@@ -15765,6 +15969,44 @@
         "tooltip": null
       },
       "3": {
+        "name": "FBX",
+        "tooltip": null
+      }
+    }
+  },
+  "MeshyTextureN1Node": {
+    "description": "使用 Meshy N1，根據同一物件的 1 至 4 個參考視角為先前建立的模型貼圖。",
+    "display_name": "Meshy：模型貼圖（N1）",
+    "inputs": {
+      "enable_original_uv": {
+        "name": "啟用原始 UV",
+        "tooltip": "使用模型的原始 UV，而非產生新的 UV。啟用時，Meshy 會保留上傳模型中的既有貼圖。若模型沒有原始 UV，輸出品質可能不會那麼好。"
+      },
+      "extra_views": {
+        "name": "額外視角",
+        "tooltip": "同一物件的其他視角，順序不限。連同 front_view 最多可使用 4 張圖片。"
+      },
+      "front_view": {
+        "name": "正面視角",
+        "tooltip": "Meshy 視為正面的視角。單一影像會為正面貼圖並讓背面保持空白；請在 extra_views 中加入背面與側面視角，以忠實還原背面。"
+      },
+      "meshy_task_id": {
+        "name": "meshy_任務_id"
+      },
+      "model": {
+        "name": "模型"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "meshy_task_id",
+        "tooltip": null
+      },
+      "1": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "2": {
         "name": "FBX",
         "tooltip": null
       }
@@ -19904,6 +20146,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "使用 OpenAI 的 GPT 模型產生文字回應。提供文字提示，並可選擇性地提供圖片或檔案作為上下文。",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "用於產生回應的模型。"
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "透過 OpenAI 的 GPT Image 2 端點同步產生影像。",
     "display_name": "OpenAI GPT Image 2",
@@ -21995,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "輸出影格率。「source」會保留影片的影格率，最高為 60。較高的影格率會以插幀產生。輸出超過 30 fps 的費用為兩倍。"
+        "tooltip": "輸出影格率。'source' 會保留影片的影格率，最高為 60。較高的影格率會經由插補產生。除 turbo 外，輸出超過 30 fps 的費用會加倍。"
       },
       "target": {
         "name": "目標",
@@ -22003,7 +22278,7 @@
       },
       "turbo": {
         "name": "高速",
-        "tooltip": "以相同價格更快地升頻，但細節較柔和。"
+        "tooltip": "以較低價格更快速地放大，但細節會較柔和。"
       },
       "video": {
         "name": "影片",
@@ -22970,7 +23245,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "用於生成的模型。recraftv4_styles 模型專為風格一致的生成而設計，且一律需要 style_id 或 style_references；recraftv4_1_flash 是最快且最便宜的模型，完全不支援任何風格。"
+        "tooltip": "用於生成的模型。recraftv4_styles 模型專為風格一致的生成而設計，且一律需要 style_id 或 style_references；recraftv4_1_flash 執行 Recraft V4.1 Flash V2，這是最快且最便宜的模型，完全不支援任何風格。"
       },
       "model_size": {
         "name": "size"
@@ -23081,6 +23356,14 @@
     "inputs": {
       "image": {
         "name": "圖片"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical 會將形狀分層堆疊；cut_out 會建立永不重疊的形狀，適用於繪圖機、乙烯基切割機與網版印刷。"
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "v1_pro（Vectorizer Pro）可產生更乾淨的 SVG，具有平滑曲線、直線與銳利轉角，最適合文字設計與精細複雜的形狀。"
       }
     },
     "outputs": {
@@ -29133,7 +29416,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29210,7 +29493,7 @@
       },
       "face_limit": {
         "name": "面數上限",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會自動限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29353,7 +29636,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -30125,7 +30408,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約為 140 萬面，detailed 為 200 萬面）。Tripo 會靜默限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -30202,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會無提示地限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30269,8 +30552,7 @@
         "name": "模型任務ID"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "貼圖模型：v3.0 用於以 v3.x 產生的網格，v2.5 用於以 v2.5 產生的網格。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30333,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "模型版本",
-        "tooltip": "紋理模型：v3.0 適用於以 v3.x 產生的網格，v2.5 適用於以 v2.5 產生的網格。"
+        "name": "模型版本"
       },
       "part_names": {
         "name": "零件名稱",

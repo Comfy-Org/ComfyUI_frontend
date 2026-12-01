@@ -7,7 +7,7 @@ import MediaLightbox from '@/components/common/MediaLightbox.vue'
 import type { LightboxItem } from '@/types/lightboxItem'
 import { fileLightboxItem } from '@/utils/lightboxItem'
 
-import type { AssetItem } from '@/platform/assets/schemas/assetSchema'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import MediaAssetCard from './MediaAssetCard.vue'
 
 const meta: Meta<typeof MediaAssetCard> = {

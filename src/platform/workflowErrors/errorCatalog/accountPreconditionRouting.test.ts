@@ -4,6 +4,7 @@ import {
   isAccountPreconditionCatalogId,
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   withRefusalReason,
   resolveAccountPrecondition
@@ -130,6 +131,26 @@ describe('resolveAccountPrecondition', () => {
     ).toBe('subscription')
   })
 
+  it.for([
+    {
+      message:
+        'Payment Required: This session is set to bill your personal account, which is out of credits.',
+      expected: 'personal_wallet_session'
+    },
+    {
+      message:
+        'Payment Required: This API key bills your personal account, which is out of credits.',
+      expected: 'personal_wallet_api_key'
+    }
+  ])('routes a personal-wallet 402 to $expected', ({ message, expected }) => {
+    expect(
+      resolveAccountPrecondition({
+        exceptionType: 'RuntimeError',
+        exceptionMessage: message
+      })
+    ).toBe(expected)
+  })
+
   it('returns undefined for an ordinary workflow error', () => {
     expect(
       resolveAccountPrecondition({
@@ -167,6 +188,25 @@ describe('preconditionForCatalogId / isAccountPreconditionCatalogId', () => {
       false
     )
     expect(isAccountPreconditionCatalogId(undefined)).toBe(false)
+  })
+})
+
+describe('promptErrorNeedsGoogleSignIn', () => {
+  it('is true only for the google_sign_in_required reason', () => {
+    expect(
+      promptErrorNeedsGoogleSignIn({
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        reason: 'google_sign_in_required'
+      })
+    ).toBe(true)
+    expect(
+      promptErrorNeedsGoogleSignIn({ type: 'CLOUD_SUBSCRIPTION_REQUIRED' })
+    ).toBe(false)
+    expect(
+      promptErrorNeedsGoogleSignIn({ reason: 'subscription_inactive' })
+    ).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn('google_sign_in_required')).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn(null)).toBe(false)
   })
 })
 
