@@ -17,7 +17,7 @@ import type { FilterableTemplate, TemplateSortMode } from './templateFilters'
 import { recommendedScore } from './templateRanking'
 import { createTemplateSearchIndex, searchTemplates } from './templateSearch'
 
-export interface IndexTemplate extends FilterableTemplate {
+interface IndexTemplate extends FilterableTemplate {
   description?: string
   searchRank?: number
   isApp?: boolean
@@ -58,12 +58,12 @@ export interface GoldenQuery {
   sort: GoldenSort
 }
 
-export interface GoldenFacetValue {
+interface GoldenFacetValue {
   value: string
   count: number
 }
 
-export interface GoldenAnswer {
+interface GoldenAnswer {
   names: string[]
   facets: {
     categories: { key: string; count: number }[]
@@ -90,10 +90,20 @@ export function buildCorpus(
   english: readonly IndexCategory[],
   localized: readonly IndexCategory[]
 ): CorpusTemplate[] {
-  return english.flatMap((englishCategory, categoryIndex) =>
-    englishCategory.templates.map((englishTemplate, templateIndex) => {
-      const template =
-        localized[categoryIndex]?.templates[templateIndex] ?? englishTemplate
+  if (localized.length !== english.length) {
+    throw new Error(
+      `Locale file has ${localized.length} categories, English has ${english.length}`
+    )
+  }
+  return english.flatMap((englishCategory, categoryIndex) => {
+    const templates = localized[categoryIndex].templates
+    if (templates.length !== englishCategory.templates.length) {
+      throw new Error(
+        `Locale file template count differs in ${englishCategory.title}`
+      )
+    }
+    return englishCategory.templates.map((englishTemplate, templateIndex) => {
+      const template = templates[templateIndex]
       if (template.name !== englishTemplate.name) {
         throw new Error(
           `Locale file order differs at ${englishCategory.title}/${englishTemplate.name}`
@@ -108,7 +118,7 @@ export function buildCorpus(
         isPartnerNode: template.openSource === false
       }
     })
-  )
+  })
 }
 
 /** The sidebar keys in the modal's order. */

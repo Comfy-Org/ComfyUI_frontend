@@ -141,7 +141,28 @@ const index: IndexCategory[] = [
   }
 ]
 
+const JAPANESE_TITLES: Record<string, string> = {
+  ads_flux: 'Flux で製品写真',
+  ads_video: '製品の動画広告',
+  image_flux_t2i: 'Flux テキストから画像',
+  image_sdxl: 'SDXL シンプル',
+  api_image_edit: '画像編集 API',
+  image_upscale: '画像を2倍にアップスケール',
+  video_wan_i2v: 'Wan 画像から動画',
+  api_video_kling: 'Kling 動画',
+  video_local_only: 'ローカル動画ツール'
+}
+
+const japaneseIndex: IndexCategory[] = index.map((category) => ({
+  ...category,
+  templates: category.templates.map((template) => ({
+    ...template,
+    title: JAPANESE_TITLES[template.name]
+  }))
+}))
+
 const corpus = buildCorpus(index, index)
+const japaneseCorpus = buildCorpus(index, japaneseIndex)
 const filters = templateCategoryFilters(index)
 
 const MODAL_SORT: Record<string, TemplateSortMode> = {
@@ -164,9 +185,12 @@ function goldenQuery(changes: Partial<GoldenQuery>): GoldenQuery {
   }
 }
 
-async function modalNames(query: GoldenQuery): Promise<string[]> {
+async function modalNames(
+  query: GoldenQuery,
+  source: CorpusTemplate[] = corpus
+): Promise<string[]> {
   const scope = filterTemplatesByCategoryKey(
-    corpus,
+    source,
     query.category,
     filters
   ).filter(
@@ -243,4 +267,20 @@ describe('golden fixture pipeline', () => {
       )
     )
   })
+
+  it.for([
+    goldenQuery({ sort: 'alphabetical' }),
+    goldenQuery({ q: '画像', sort: 'relevance' }),
+    goldenQuery({ q: '動', sort: 'relevance' }),
+    goldenQuery({ q: '動画', category: 'foundation-video', sort: 'popular' })
+  ])(
+    'lists the same templates as the modal for %j in Japanese',
+    async (query) => {
+      expect(await modalNames(query, japaneseCorpus)).toEqual(
+        runGoldenQuery(japaneseCorpus, filters, query, NOW).map(
+          (template) => template.name
+        )
+      )
+    }
+  )
 })

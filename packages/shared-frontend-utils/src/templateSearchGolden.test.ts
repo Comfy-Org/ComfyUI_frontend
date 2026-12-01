@@ -78,8 +78,26 @@ describe('buildCorpus', () => {
     })
   })
 
+  it.for([
+    { name: 'a missing category', file: japanese.slice(1) },
+    {
+      name: 'a missing template',
+      file: japanese.map((category, index) =>
+        index === 1
+          ? { ...category, templates: category.templates.slice(1) }
+          : category
+      )
+    }
+  ])('refuses a locale file with $name', ({ file }) => {
+    expect(() => buildCorpus(english, file)).toThrow(/differs|has/)
+  })
+
   it('refuses a locale file whose order differs', () => {
-    const reordered = [japanese[1], japanese[0], japanese[2]]
+    const reordered = japanese.map((category, index) =>
+      index === 1
+        ? { ...category, templates: [...category.templates].reverse() }
+        : category
+    )
     expect(() => buildCorpus(english, reordered)).toThrow(/order differs/)
   })
 })
