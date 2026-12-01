@@ -1782,7 +1782,10 @@ describe('SubgraphWidgetPromotion', () => {
           ...migrated.properties,
           proxyWidgetErrorQuarantine: [
             {
-              originalEntry: ['-1', 'prompt'] as SerializedProxyWidgetTuple,
+              originalEntry: [
+                '-1',
+                'prompt'
+              ] satisfies SerializedProxyWidgetTuple,
               reason: 'missingSourceNode',
               hostValue: 'value at migration',
               attemptedAtVersion: 1
@@ -1795,6 +1798,7 @@ describe('SubgraphWidgetPromotion', () => {
         writePromotedWidgetValue(opened, 0, 'edited prompt')
         const saved = opened.serialize()
 
+        useWidgetValueStore().clearGraph(subgraph.rootGraph.id)
         const reopened = createTestSubgraphNode(subgraph)
         reopened.configure(saved)
 
