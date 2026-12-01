@@ -3867,7 +3867,7 @@
         "availableUntil": "Available until {date}",
         "inUse": "In use now",
         "overdrawn": "You used {count} more credit than you had. Add credits to keep running. | You used {count} more credits than you had. Add credits to keep running.",
-        "pendingUsage": "Pending usage deducted: {count} credit | Pending usage deducted: {count} credits",
+        "pendingUsage": "Already subtracts {count} credit from recent runs | Already subtracts {count} credits from recent runs",
         "plan": "Plan",
         "planOfPool": "{remaining} of {total}",
         "planUsed": "{percent}% used",
