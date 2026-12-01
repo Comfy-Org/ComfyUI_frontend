@@ -719,6 +719,40 @@ describe('useAgentDockMount', () => {
         expect(freshReads()).toBe(1)
       })
 
+      it('holds the standing out-of-credits card until the acceptance read settles', async () => {
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        let finishRead = (_adopted: boolean): void => {}
+        fetchStatusFresh.mockImplementationOnce(
+          () =>
+            new Promise<boolean>((resolve) => {
+              finishRead = resolve
+            })
+        )
+
+        consent.confirmedAcceptances += 1
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        await settleRefreshes()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        finishRead(true)
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+      })
+
+      it('releases the standing card hold when the acceptance read fails', async () => {
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        fetchStatusFresh.mockRejectedValueOnce(new Error('status read failed'))
+
+        consent.confirmedAcceptances += 1
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+      })
+
       it('passes the acceptance read the option that detaches an in-flight read', async () => {
         const { consent, fetchStatusFresh } = mountWithFreshBilling()
 
@@ -846,6 +880,26 @@ describe('useAgentDockMount', () => {
         expect(fetchStatus).toHaveBeenCalledWith({ fresh: true })
         expect(fetchStatusFresh).not.toHaveBeenCalled()
       })
+    })
+
+    it('holds the standing card until the fallback acceptance read settles', async () => {
+      const { consent, fetchStatus } = mountWithBilling()
+      let finishRead = (): void => {}
+      fetchStatus.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishRead = resolve
+          })
+      )
+      const store = useAgentPanelStore()
+
+      consent.confirmedAcceptances += 1
+      expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+      finishRead()
+      await vi.waitFor(() =>
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+      )
     })
 
     it('reports a failed refresh without rejecting', async () => {
