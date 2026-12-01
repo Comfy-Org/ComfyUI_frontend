@@ -10,13 +10,19 @@
         :image-url="part.url"
         :fits-container
       />
-      <NodeContent v-else :node-data :media="part" :fits-container />
+      <NodeContent
+        v-else
+        :node-id
+        :media="part"
+        :full-resolution
+        :fits-container
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 
 import LivePreview from './LivePreview.vue'
@@ -24,7 +30,8 @@ import NodeContent from './NodeContent.vue'
 
 const { fitsContainer = false } = defineProps<{
   parts: readonly NodePreviewPart[]
-  nodeData?: NodeState
+  nodeId?: NodeId
+  fullResolution?: boolean
   fitsContainer?: boolean
 }>()
 </script>
