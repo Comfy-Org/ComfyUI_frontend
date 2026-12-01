@@ -56,9 +56,6 @@ export function useAgentDockMount(): AgentDockMount {
       if (!count || count <= agentPanelStore.billingRefreshedAcceptances) return
       agentPanelStore.billingRefreshedAcceptances = count
       const identity = billingIdentity.value
-      // The consent save can be what lands the free Agent grant, so the funds
-      // read held right now predates it. Hold the standing out-of-credits card
-      // until this read settles instead of flashing it at a funded new user.
       const recheck = agentPanelStore.beginFundsRecheck(identity)
       const settle = () => agentPanelStore.finishFundsRecheck(recheck)
       if (fetchStatusFresh === undefined || type.value === 'unknown') {
