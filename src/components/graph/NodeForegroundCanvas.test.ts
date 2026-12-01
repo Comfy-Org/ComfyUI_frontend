@@ -44,10 +44,12 @@ function multiply(m: Matrix, n: Matrix): Matrix {
 function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
   const operations: Operation[] = []
   let matrix: Matrix = [1, 0, 0, 1, 0, 0]
+  let clippedOut = false
   const saved: {
     matrix: Matrix
     alpha: number
     composite: GlobalCompositeOperation
+    clippedOut: boolean
   }[] = []
   const toDevice = (x: number, y: number): [number, number] => [
     matrix[0] * x + matrix[2] * y + matrix[4],
@@ -60,6 +62,7 @@ function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
     height: number,
     coverage: number
   ) => {
+    if (clippedOut) return
     const [left, top] = toDevice(x, y)
     const [right, bottom] = toDevice(x + width, y + height)
     operations.push({
@@ -74,7 +77,8 @@ function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
       saved.push({
         matrix,
         alpha: ctx.globalAlpha,
-        composite: ctx.globalCompositeOperation
+        composite: ctx.globalCompositeOperation,
+        clippedOut
       })
     },
     restore: () => {
@@ -83,6 +87,10 @@ function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
       matrix = state.matrix
       ctx.globalAlpha = state.alpha
       ctx.globalCompositeOperation = state.composite
+      clippedOut = state.clippedOut
+    },
+    clip: () => {
+      clippedOut = true
     },
     resetTransform: () => {
       matrix = [1, 0, 0, 1, 0, 0]
@@ -113,6 +121,7 @@ function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
       matrix = multiply(matrix, [x, 0, 0, y, 0, 0])
     },
     fillText: (text: string, x: number, y: number) => {
+      if (clippedOut) return
       operations.push({
         kind: 'text',
         text,
@@ -280,6 +289,8 @@ it('reports a throwing hook once and keeps drawing the others in place', async (
   const failure = new Error('extension failed')
   const broken = addNode(graph, 'broken', [100, 100])
   const brokenDraws = vi.fn((context: CanvasRenderingContext2D) => {
+    context.save()
+    context.clip()
     context.save()
     context.translate(1000, 1000)
     context.fillText('partial', 0, 0)

@@ -67,6 +67,16 @@ function drawForeground(
   ctx.font = canvas.inner_text_font
   ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
   canvas.current_node = node
+  const { save, restore } = ctx
+  let unmatchedSaves = 0
+  ctx.save = () => {
+    unmatchedSaves++
+    save.call(ctx)
+  }
+  ctx.restore = () => {
+    unmatchedSaves--
+    restore.call(ctx)
+  }
   try {
     node.onDrawForeground?.(ctx, canvas, canvas.canvas)
   } catch (error) {
@@ -77,6 +87,9 @@ function drawForeground(
       tags: { node_type: node.type }
     })
   } finally {
+    ctx.save = save
+    ctx.restore = restore
+    for (; unmatchedSaves > 0; unmatchedSaves--) ctx.restore()
     ctx.restore()
   }
 }
