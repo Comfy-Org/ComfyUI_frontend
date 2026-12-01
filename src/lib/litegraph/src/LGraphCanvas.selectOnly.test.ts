@@ -501,6 +501,8 @@ describe('LGraphCanvas selectOnly', () => {
         surface: 'graph',
         context: { nodeId: firstNode.id, eventType: type }
       })
+      expect(console.error).toHaveBeenCalledTimes(2)
+      expect(console.error).toHaveBeenLastCalledWith(cause)
 
       secondNode[callback] = () => {
         throw new Error(cause.message)

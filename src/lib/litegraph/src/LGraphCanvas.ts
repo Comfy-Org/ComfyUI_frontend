@@ -402,7 +402,10 @@ function reportKeyboardCallbackFailure(
   event: KeyboardEvent
 ) {
   const reportedEvents = reportedKeyboardFailures.get(node) ?? new Set<string>()
-  if (reportedEvents.has(event.type)) return
+  if (reportedEvents.has(event.type)) {
+    console.error(cause)
+    return
+  }
   reportedEvents.add(event.type)
   reportedKeyboardFailures.set(node, reportedEvents)
   reportError(cause, {
