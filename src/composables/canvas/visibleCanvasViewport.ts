@@ -1,40 +1,46 @@
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+import { useMutationObserver, useResizeObserver } from '@vueuse/core'
+import { shallowRef, watch } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 
 const leftPanel = '#first-side-panel'
 const rightPanels = ['#last-side-panel', '[data-testid="docked-agent-panel"]']
 
-export function observeCanvasViewport(
-  element: HTMLCanvasElement,
+export function useCanvasViewportObserver(
+  element: () => HTMLCanvasElement | null,
   update: () => void
 ) {
-  const resize = new ResizeObserver(update)
-  let panels: Element[] = []
+  const panels = shallowRef<HTMLElement[]>([])
   const refresh = () => {
     const current = [
-      ...document.querySelectorAll([leftPanel, ...rightPanels].join(','))
+      ...document.querySelectorAll<HTMLElement>(
+        [leftPanel, ...rightPanels].join(',')
+      )
     ]
     if (
-      current.length === panels.length &&
-      current.every((panel, index) => panel === panels[index])
+      current.length === panels.value.length &&
+      current.every((panel, index) => panel === panels.value[index])
     )
       return
-    resize.disconnect()
-    resize.observe(element)
-    for (const panel of current) resize.observe(panel)
-    panels = current
+    panels.value = current
     update()
   }
-  resize.observe(element)
-  refresh()
-  const mutations = new MutationObserver(refresh)
-  mutations.observe(document.body, { childList: true, subtree: true })
-  update()
-  return () => {
-    mutations.disconnect()
-    resize.disconnect()
-  }
+  watch(
+    element,
+    (canvas) => {
+      if (canvas) refresh()
+    },
+    { immediate: true, flush: 'post' }
+  )
+  useResizeObserver(() => {
+    const canvas = element()
+    return canvas ? [canvas, ...panels.value] : []
+  }, update)
+  useMutationObserver(() => element()?.ownerDocument.body, refresh, {
+    childList: true,
+    subtree: true
+  })
 }
 
 function renderedRect(selector: string): DOMRect | undefined {

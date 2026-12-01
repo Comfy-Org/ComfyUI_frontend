@@ -1,5 +1,10 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
+import {
+  intersectRects,
+  rectArea,
+  subtractRect
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 const MAJORITY = 2 / 3
 
@@ -9,56 +14,29 @@ interface PreviewNode {
   collapsed?: boolean
 }
 
-function intersect(a: RectEdges, b: RectEdges): RectEdges | undefined {
-  const left = Math.max(a.left, b.left)
-  const right = Math.min(a.right, b.right)
-  const top = Math.max(a.top, b.top)
-  const bottom = Math.min(a.bottom, b.bottom)
-  if (left < right && top < bottom) return { left, right, top, bottom }
-}
-
-function area({ left, right, top, bottom }: RectEdges): number {
-  return (right - left) * (bottom - top)
-}
-
-function subtract(rect: RectEdges, cover: RectEdges): RectEdges[] {
-  const overlap = intersect(rect, cover)
-  if (!overlap) return [rect]
-
-  const { left, right, top, bottom } = overlap
-  const remaining: RectEdges[] = []
-  if (rect.top < top) remaining.push({ ...rect, bottom: top })
-  if (rect.bottom > bottom) remaining.push({ ...rect, top: bottom })
-  if (rect.left < left)
-    remaining.push({ left: rect.left, right: left, top, bottom })
-  if (rect.right > right)
-    remaining.push({ left: right, right: rect.right, top, bottom })
-  return remaining
-}
-
 function exposedArea(clipped: RectEdges, covers: readonly RectEdges[]): number {
   let exposed = [clipped]
   for (const cover of covers) {
-    exposed = exposed.flatMap((rect) => subtract(rect, cover))
+    exposed = exposed.flatMap((rect) => subtractRect(rect, cover))
     if (!exposed.length) return 0
   }
-  return exposed.reduce((sum, rect) => sum + area(rect), 0)
+  return exposed.reduce((sum, rect) => sum + rectArea(rect), 0)
 }
 
 export function findViewportPreviewNode(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges
 ): NodeId | undefined {
-  const majorityArea = area(viewport) * MAJORITY
+  const majorityArea = rectArea(viewport) * MAJORITY
   const covers: RectEdges[] = []
   let soleVisible: NodeId | undefined
   let multipleVisible = false
 
   for (const { id, bounds, collapsed } of frontToBack) {
-    const clipped = intersect(bounds, viewport)
+    const clipped = intersectRects(bounds, viewport)
     if (!clipped) continue
 
-    if (collapsed || (multipleVisible && area(clipped) < majorityArea)) {
+    if (collapsed || (multipleVisible && rectArea(clipped) < majorityArea)) {
       covers.push(clipped)
       continue
     }

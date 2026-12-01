@@ -146,7 +146,7 @@ import {
 } from '@/base/pointerUtils'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import {
-  observeCanvasViewport,
+  useCanvasViewportObserver,
   visibleCanvasViewport
 } from '@/composables/canvas/visibleCanvasViewport'
 import TopMenuSection from '@/components/TopMenuSection.vue'
@@ -387,7 +387,7 @@ const allNodes = computed((): NodeState[] => {
   return nodeDataStore.getGraphNodesFor(rootGraphId, graphId)
 })
 
-const { camera } = useTransformState()
+const { camera, screenToCanvas } = useTransformState()
 const downscalePreviews = computed(
   () =>
     shouldRenderVueNodes.value &&
@@ -408,13 +408,9 @@ const viewportPreviewNode = computed(() =>
     ? viewportPreview.value?.id
     : undefined
 )
-watch(
+useCanvasViewportObserver(
   () => (downscalePreviews.value ? canvasRef.value : null),
-  (element, _, cleanup) => {
-    if (element)
-      cleanup(observeCanvasViewport(element, () => viewportRevision.value++))
-  },
-  { flush: 'post' }
+  () => viewportRevision.value++
 )
 
 function updateViewportPreview() {
@@ -424,11 +420,13 @@ function updateViewportPreview() {
     return
   }
   const [left, top, width, height] = visibleCanvasViewport(canvas)
+  const topLeft = screenToCanvas({ x: left, y: top })
+  const bottomRight = screenToCanvas({ x: left + width, y: top + height })
   const viewport = {
-    left: left / camera.z - camera.x,
-    top: top / camera.z - camera.y,
-    right: (left + width) / camera.z - camera.x,
-    bottom: (top + height) / camera.z - camera.y
+    left: topLeft.x,
+    top: topLeft.y,
+    right: bottomRight.x,
+    bottom: bottomRight.y
   }
   const frontToBack = allNodes.value
     .flatMap(({ id, flags }) => {
