@@ -1584,7 +1584,7 @@ describe('useLoad3d', () => {
       expect(modelWidget.value).toBe('uploaded/model.glb')
     })
 
-    it('appends a dropped model to a list-valued model picker', async () => {
+    function registerLoad3DListNode() {
       useNodeDefStore().addNodeDef({
         name: 'Load3DList',
         display_name: 'Load 3D List',
@@ -1604,6 +1604,10 @@ describe('useLoad3d', () => {
         experimental: false
       })
       Object.assign(mockNode, { type: 'Load3DList' })
+    }
+
+    it('appends a dropped model to a list-valued model picker', async () => {
+      registerLoad3DListNode()
       const modelWidget = fromPartial<IBaseWidget>({
         name: 'model_file',
         value: ['a.glb']
@@ -1619,6 +1623,39 @@ describe('useLoad3d', () => {
       await composable.handleModelDrop(new File([''], 'b.glb'))
 
       expect(modelWidget.value).toEqual(['a.glb', '3d/b.glb'])
+    })
+
+    it('keeps every model dropped while an earlier drop is still loading', async () => {
+      registerLoad3DListNode()
+      const modelWidget = fromPartial<IBaseWidget>({
+        name: 'model_file',
+        value: []
+      })
+      mockNode.widgets ??= []
+      mockNode.widgets.push(modelWidget)
+      vi.mocked(Load3dUtils.uploadFile).mockImplementation(
+        async (file) => `3d/${file.name}`
+      )
+      vi.mocked(Load3dUtils.splitFilePath).mockReturnValue(['3d', 'model.glb'])
+      vi.mocked(Load3dUtils.getResourceURL).mockReturnValue(
+        '/view/3d/model.glb'
+      )
+      let latestLoad = 0
+      assert.exists(mockLoad3d.loadModel)
+      vi.mocked(mockLoad3d.loadModel).mockImplementation(async () => {
+        const load = ++latestLoad
+        await Promise.resolve()
+        return load === latestLoad ? 'loaded' : 'cancelled'
+      })
+
+      const composable = useLoad3d(mockNode)
+      await composable.initializeLoad3d(document.createElement('div'))
+      await Promise.all([
+        composable.handleModelDrop(new File([''], 'a.glb')),
+        composable.handleModelDrop(new File([''], 'b.glb'))
+      ])
+
+      expect(modelWidget.value).toEqual(['3d/a.glb', '3d/b.glb'])
     })
 
     it('does not commit the model widget when loading is not completed', async () => {

@@ -812,12 +812,13 @@ export const useLoad3dViewer = (node?: LGraphNode) => {
     }
   }
 
-  /**
-   * Handles dropping a new model file into the viewer.
-   *
-   * @param file The 3D model file to load
-   */
-  const handleModelDrop = async (file: File) => {
+  let pendingModelDrops: Promise<void> = Promise.resolve()
+  const handleModelDrop = (file: File) => {
+    pendingModelDrops = pendingModelDrops.then(() => dropModel(file))
+    return pendingModelDrops
+  }
+
+  const dropModel = async (file: File) => {
     if (!load3d) {
       useToast().warning(t('toastMessages.no3dScene'))
       return

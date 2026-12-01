@@ -911,7 +911,13 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
     }
   }
 
-  const handleModelDrop = async (file: File) => {
+  let pendingModelDrops: Promise<void> = Promise.resolve()
+  const handleModelDrop = (file: File) => {
+    pendingModelDrops = pendingModelDrops.then(() => dropModel(file))
+    return pendingModelDrops
+  }
+
+  const dropModel = async (file: File) => {
     if (!load3d) {
       useToast().warning(t('toastMessages.no3dScene'))
       return
