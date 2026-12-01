@@ -48,6 +48,9 @@ const plainCloudTest = base.extend({
     await page.route('**/api/agent/usage-status', (route) =>
       route.fulfill(jsonRoute({ has_used_agent: false }))
     )
+    await page.route('**://t.comfy.org/**', (route) =>
+      route.fulfill(jsonRoute({ status: 1 }))
+    )
     await use(page)
   }
 })
