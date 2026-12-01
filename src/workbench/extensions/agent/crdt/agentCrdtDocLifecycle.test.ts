@@ -697,7 +697,7 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
         since_confirm_s: expect.any(Number)
       }
     })
-    const tags = vi.mocked(reportError).mock.calls[0][1]?.tags
+    const tags = vi.mocked(reportError).mock.calls[0][1].tags
     expect(tags?.since_confirm_s).toBeGreaterThanOrEqual(3600)
   })
 
