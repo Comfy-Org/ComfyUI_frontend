@@ -253,10 +253,6 @@
         />
       </template>
     </div>
-    <NodeLegacyForeground
-      v-if="!isCollapsed && lgraphNode?.onDrawForeground"
-      :node="lgraphNode"
-    />
   </div>
 </template>
 
@@ -367,7 +363,6 @@ import GrowableRegionHandle from './GrowableRegionHandle.vue'
 import NodeContent from './NodeContent.vue'
 import NodeHeader from './NodeHeader.vue'
 import NodeFooter from './NodeFooter.vue'
-import NodeLegacyForeground from './NodeLegacyForeground.vue'
 import NodeResizeHandle from './NodeResizeHandle.vue'
 import NodeProgressBar from './NodeProgressBar.vue'
 import NodeSlots from './NodeSlots.vue'
