@@ -127,7 +127,7 @@ function notifyConnected(
   slot: number,
   link: LLink
 ): void {
-  if (!node) return
+  if (!node || isRerouteNode(node)) return
   const slots = type === NodeSlotType.INPUT ? node.inputs : node.outputs
   try {
     node.onConnectionsChange?.(type, slot, true, link, slots[slot])
