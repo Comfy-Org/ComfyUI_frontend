@@ -124,9 +124,25 @@ function devProxySuppliesCredential(): boolean {
   )
 }
 
+/**
+ * The user credential, read only once any in-flight API-key validation has
+ * settled.
+ *
+ * A stored key is readable the moment it is on disk and `getUserAuthHeader`
+ * hands it back as-is, while `agentAuthHeader` attaches it only once the key
+ * store reports a session. Waiting makes the two agree: without it the gate
+ * reports a credential during validation, the sign-in dialog is skipped, and
+ * then nothing is attached. Waiting rather than refusing also keeps a valid
+ * stored key from being asked to sign in again over a window it is about to
+ * win. It resolves immediately when no validation is in flight.
+ */
+async function settledUserAuthHeader(): Promise<AuthHeader | null> {
+  await useApiKeyAuthStore().whenValidated()
+  return useAuthStore().getUserAuthHeader()
+}
+
 export async function ensureSignedIn(): Promise<boolean> {
-  const authStore = useAuthStore()
-  if (await authStore.getUserAuthHeader()) return true
+  if (await settledUserAuthHeader()) return true
   if (devProxySuppliesCredential()) return true
   try {
     if (!(await useAuthDialogs().showSignInDialog())) return false
@@ -138,5 +154,6 @@ export async function ensureSignedIn(): Promise<boolean> {
     })
     return false
   }
-  return hasAgentCredential() || (await authStore.getUserAuthHeader()) !== null
+  // The dialog may have stored a fresh key, whose validation is in flight.
+  return hasAgentCredential() || (await settledUserAuthHeader()) !== null
 }

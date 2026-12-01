@@ -389,6 +389,48 @@ describe('ensureSignedIn', () => {
     await expect(ensureSignedIn()).resolves.toBe(true)
   })
 
+  // The gate and the credential disagreed in both directions. `hasAgentCredential`
+  // accepted a readable header, and `ensureSignedIn` accepted the same one via
+  // `getUserAuthHeader`, so a key still validating skipped the dialog and then
+  // attached nothing: the turn went out with no credential at all.
+  it('waits for a validating key and sends with it, without asking', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-validating')
+    const keys = useApiKeyAuthStore()
+    expect(keys.isAuthenticated).toBe(false)
+    expect(hasAgentCredential()).toBe(false)
+
+    let settled = false
+    const pending = ensureSignedIn().then((answer) => {
+      settled = true
+      return answer
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // It must not answer from the readable-but-unvalidated header: that is the
+    // answer that skipped the dialog and then attached nothing.
+    expect(settled).toBe(false)
+
+    await finishValidation()
+
+    await expect(pending).resolves.toBe(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    // The credential the send path attaches is now the one the gate allowed.
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-validating'
+    })
+  })
+
+  it('asks a user whose stored key fails validation to sign in', async () => {
+    vi.spyOn(useAuthStore(), 'createCustomer').mockRejectedValue(
+      new Error('no associated user')
+    )
+    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+    localStorage.setItem('comfy_api_key', 'comfyui-rejected')
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(useAuthDialogs().showSignInDialog).toHaveBeenCalledOnce()
+  })
+
   it('holds the turn when the sign-in dialog fails to open', async () => {
     userHeader(null)
     vi.mocked(useAuthDialogs().showSignInDialog).mockRejectedValue(
