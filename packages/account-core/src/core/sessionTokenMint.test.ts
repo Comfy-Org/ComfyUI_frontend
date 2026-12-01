@@ -685,6 +685,31 @@ describe('createSessionTokenMint', () => {
     )
   })
 
+  it.for([
+    { name: 'an hour fast', browserAheadMs: 60 * MINUTE },
+    { name: 'an hour slow', browserAheadMs: -60 * MINUTE }
+  ])(
+    'waits the HTTP-date Retry-After on the server clock when the browser runs $name',
+    async ({ browserAheadMs }) => {
+      const serverNow = T0 - browserAheadMs
+      const { mint } = setup({
+        respond: () =>
+          json(
+            429,
+            { code: 'rate_limited', message: 'x' },
+            {
+              Date: new Date(serverNow).toUTCString(),
+              'Retry-After': new Date(serverNow + 45_000).toUTCString()
+            }
+          )
+      })
+
+      const limited = await mint.mint()
+
+      expect(limited.status === 'error' && limited.retryAfterMs).toBe(45_000)
+    }
+  )
+
   it('rejects getWorkspaceToken with the coded failure', async () => {
     const { mint } = setup({
       respond: () => json(403, { code: 'csrf_invalid', message: 'x' })
