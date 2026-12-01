@@ -96,6 +96,16 @@ function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
   )
 }
 
+function isRestorableInPanel(widget: IBaseWidget): boolean {
+  const visibility = widget.widgetId
+    ? widgetValueStore.getWidgetVisibility(widget.widgetId)
+    : undefined
+  if (!visibility) return true
+  return (
+    !visibility.suppression.byExtension && visibility.surfaces.panel !== 'never'
+  )
+}
+
 function isHiddenPromotedWidget(widget: IBaseWidget): boolean {
   return node.isInputHidden(widget.name)
 }
@@ -127,7 +137,7 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
 
   const hiddenHostWidgets = promotedInputWidgets(node)
     .filter(isHiddenPromotedWidget)
-    .filter(isPromotedWidgetVisibleInPanel)
+    .filter(isRestorableInPanel)
     .map((widget) => ({ node, widget }))
 
   return [

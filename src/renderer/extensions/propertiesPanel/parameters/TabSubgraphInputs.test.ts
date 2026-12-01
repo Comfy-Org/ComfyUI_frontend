@@ -15,23 +15,41 @@ import {
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import TabSubgraphInputs from './TabSubgraphInputs.vue'
 
 vi.mock(import('@/services/litegraphService'))
 
-const { StubWidgetComponent } = vi.hoisted(() => ({
-  StubWidgetComponent: {
-    name: 'StubWidget',
-    props: ['widget', 'modelValue', 'nodeId', 'nodeType'],
-    template: '<button type="button" :aria-label="widget.name" />'
+const { StubWidgetComponent } = await vi.hoisted(async () => {
+  const { defineComponent, h } = await import('vue')
+  const { widgetName } =
+    await import('@/renderer/extensions/vueNodes/widgets/widgetEntity')
+  return {
+    StubWidgetComponent: defineComponent(
+      (props: {
+        widgetId: WidgetId
+        modelValue?: unknown
+        nodeId?: unknown
+        nodeType?: string
+      }) =>
+        () =>
+          h('button', {
+            type: 'button',
+            'aria-label': widgetName(props.widgetId)
+          }),
+      {
+        name: 'StubWidget',
+        props: ['widgetId', 'modelValue', 'nodeId', 'nodeType']
+      }
+    )
   }
-}))
+})
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'),
   () => ({
-    getComponent: vi.fn(() => StubWidgetComponent),
+    getComponent: () => StubWidgetComponent,
     shouldExpand: () => false
   })
 )
@@ -210,6 +228,38 @@ describe('TabSubgraphInputs', () => {
     expect(
       screen.queryByRole('button', { name: 'seed' })
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps Show input for a hidden promotion after an upstream cable connects', async () => {
+    const { host } = buildHostWithPromotedSeed()
+    host.hideInput('seed')
+    const graph = host.graph as LGraph
+    const outerSource = new LGraphNode('Outer Source')
+    outerSource.addOutput('seed', 'INT')
+    graph.add(outerSource)
+    outerSource.connect(0, host, 0)
+
+    render(TabSubgraphInputs, {
+      props: { node: host },
+      global: {
+        plugins: [i18n],
+        stubs: {
+          CollapseToggleButton: true,
+          EditableText: {
+            props: ['modelValue'],
+            template: '<span>{{ modelValue }}</span>'
+          }
+        }
+      }
+    })
+
+    const user = userEvent.setup()
+    await user.click(await screen.findByText('Advanced Inputs'))
+    await user.click(await screen.findByTestId('widget-actions-menu-button'))
+    const menu = await screen.findByRole('menu')
+    await user.click(within(menu).getByRole('menuitem', { name: /Show input/ }))
+
+    expect(host.isInputHidden('seed')).toBe(false)
   })
 
   it('reflects value changes through the same descriptor without rebuilding it', () => {
