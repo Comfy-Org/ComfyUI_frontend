@@ -265,6 +265,31 @@ describe('usePlatformFrameStore', () => {
     expect(store.session?.shownStep).toBeUndefined()
   })
 
+  it('forgets the pre-install height once Platform moves to the models step', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'content-height', height: 304 }, frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.contentHeight).toBeNull()
+  })
+
+  it('keeps the height the review step asks for until Platform clears it', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'content-height', height: 786 }, frame)
+    expect(store.contentHeight).toBe(786)
+
+    receive({ type: 'content-height', height: null }, frame)
+    expect(store.contentHeight).toBeNull()
+  })
+
   it('takes a shown step only on the pre-install screen', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()
