@@ -36,9 +36,12 @@ function capabilities(): Capabilities {
     can_manage_partner_node_access: false,
     can_view_pending_invites: false,
     can_view_team_usage: false,
+    can_view_workspace_usage: false,
     can_reactivate: false,
     can_revert_scheduled_change: false,
     can_run_workflows: true,
+    can_set_budgets: false,
+    can_set_hard_caps: false,
     can_subscribe_self_serve: true,
     can_top_up: true,
     can_upgrade: true
@@ -81,6 +84,8 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_reactivate: boolean
   can_revert_scheduled_change: boolean
   can_run_workflows: boolean
+  can_set_budgets: boolean
+  can_set_hard_caps: boolean
   can_subscribe_self_serve: boolean
   can_top_up: boolean
   can_upgrade: boolean
@@ -89,6 +94,7 @@ expectTypeOf<Capabilities>().toEqualTypeOf<{
   can_view_own_usage?: boolean | undefined
   can_view_pending_invites: boolean
   can_view_team_usage: boolean
+  can_view_workspace_usage: boolean
 }>()
 expectTypeOf<ServerDenialReason>().toEqualTypeOf<
   Exclude<CapabilityDenialReason, 'unspecified'>

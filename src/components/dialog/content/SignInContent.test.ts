@@ -21,7 +21,6 @@ vi.mock(import('@/utils/hostWhitelist'), () => ({
   isHostWhitelisted: () => true,
   normalizeHost: (host: string) => host
 }))
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
 
 const inChina = vi.hoisted(() => ({
   value: false,
@@ -181,10 +180,28 @@ describe('SignInContent', () => {
 
     expect(
       screen.getByRole('link', { name: 'Terms of Service' })
-    ).toHaveAttribute('href', 'https://comfy.org/terms-of-service/')
+    ).toHaveAttribute(
+      'href',
+      'https://comfy.org/terms-of-service/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog'
+    )
     expect(
       screen.getByRole('link', { name: 'Privacy Policy' })
-    ).toHaveAttribute('href', 'https://comfy.org/privacy-policy/')
+    ).toHaveAttribute(
+      'href',
+      'https://comfy.org/privacy-policy/?utm_source=comfyui_local&utm_medium=product&utm_campaign=sign_in_dialog'
+    )
+  })
+
+  it('sends a person who needs an API key to the Platform API keys page, naming this dialog', () => {
+    renderSignInContent()
+
+    const href = new URL(
+      screen.getByRole('link', { name: 'Generate key' }).getAttribute('href') ??
+        ''
+    )
+
+    expect(href.pathname).toBe('/profile/api-keys')
+    expect(href.searchParams.get('utm_content')).toBe('sign-in-dialog')
   })
 
   it('withholds the sign-up form while region detection is pending', async () => {

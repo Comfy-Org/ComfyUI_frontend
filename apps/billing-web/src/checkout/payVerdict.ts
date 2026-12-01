@@ -1,4 +1,6 @@
 import type {
+  BillingFailure,
+  BillingOperationKind,
   BillingOperationState,
   BillingResult,
   PaymentProjection,
@@ -65,14 +67,11 @@ export function payVerdictOf(result: SubscriptionCommandResult): PayVerdict {
     : { kind: 'outcome', outcome }
 }
 
-/**
- * A Pay the server refused before any operation settled: one already under
- * way is re-read, never a decline (rule 18); any other is the coded card.
- */
-function refusalVerdict(result: {
+export function refusalVerdict(result: {
   readonly code: string
   readonly serverCode?: BillingServerCode
   readonly serverMessage?: string
+  readonly details?: BillingFailure['details']
 }): PayVerdict {
   if (result.code === 'OPERATION_ALREADY_PENDING' || result.code === 'CONFLICT')
     return { kind: 'outcome', outcome: { kind: 'reconciling' } }
@@ -86,7 +85,8 @@ function refusalVerdict(result: {
           : result.code,
       ...(result.serverMessage === undefined
         ? {}
-        : { serverMessage: result.serverMessage })
+        : { serverMessage: result.serverMessage }),
+      ...(result.details === undefined ? {} : { details: result.details })
     }
   }
 }
@@ -155,7 +155,8 @@ export function outcomeFor(operation: BillingOperationState) {
  * money it cannot see.
  */
 export function reconciledEvent(
-  recovered: BillingResult<BillingOperationState | undefined>
+  recovered: BillingResult<BillingOperationState | undefined>,
+  follows: BillingOperationKind
 ): CheckoutPageEvent {
   if (recovered.status === 'error')
     return { type: 'recheckFailed', code: recovered.code }
@@ -163,6 +164,7 @@ export function reconciledEvent(
   return {
     type: 'reconciled',
     operation,
+    follows,
     ...(operation === undefined ? {} : outcomeFor(operation))
   }
 }

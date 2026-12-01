@@ -35,7 +35,7 @@ import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useFreeTierQuota } from './useFreeTierQuota'
 import { useSubscriptionDialog } from './useSubscriptionDialog'
 
@@ -192,6 +192,11 @@ describe('useSubscriptionDialog', () => {
     sessionStorage.clear()
   })
 
+  function shownDialogProps() {
+    const [{ props }] = mockShowLayoutDialog.mock.calls[0]
+    return props
+  }
+
   describe('showPricingTable on the platform Plans page', () => {
     beforeEach(() => {
       vi.mocked(openBillingUrl).mockReturnValue(true)
@@ -248,7 +253,7 @@ describe('useSubscriptionDialog', () => {
 
       await showPricingTable({ reason: 'subscribe_to_run' })
       const [refresh] = vi.mocked(registerRefreshOnReturn).mock.calls[0]
-      await refresh()
+      await refresh(new Event('focus'))
       stopListening()
 
       expect(refreshedScopes).toEqual(['account'])
@@ -266,11 +271,6 @@ describe('useSubscriptionDialog', () => {
       expect(openBillingUrl).not.toHaveBeenCalled()
       expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
     })
-
-    function shownDialogProps() {
-      const [{ props }] = mockShowLayoutDialog.mock.calls[0]
-      return props
-    }
 
     it.for([
       { entry: 'refused run', options: { runRefused: true } },
@@ -346,13 +346,16 @@ describe('useSubscriptionDialog', () => {
       'explains a refused run for a served $state plan with $remaining of $allowance free runs left',
       async ({ state, remaining, allowance, body }) => {
         mockSubscriptionState.value = state
-        remoteConfig.value = {
-          free_tier_balance: {
-            allowance,
-            used: allowance - remaining,
-            remaining
-          }
-        }
+        useRemoteConfigStore().acceptConfig(
+          {
+            free_tier_balance: {
+              allowance,
+              used: allowance - remaining,
+              remaining
+            }
+          },
+          false
+        )
         useFreeTierQuota()
         await nextTick()
         const { showPricingTable } = useSubscriptionDialog()
@@ -396,17 +399,6 @@ describe('useSubscriptionDialog', () => {
       expect(mockShowLayoutDialog).not.toHaveBeenCalled()
     })
 
-    it('falls back to the pricing table for a blocked tab while the fallback flag is on', async () => {
-      vi.mocked(openBillingUrl).mockReturnValue(false)
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
-      const { showPricingTable } = useSubscriptionDialog()
-
-      await showPricingTable({ reason: 'subscribe_to_run', runRefused: true })
-
-      expect(openBillingUrl).toHaveBeenCalledOnce()
-      expect(shownDialogProps()).not.toHaveProperty('title')
-    })
-
     it('opens nothing off Cloud', async () => {
       mockIsCloud.value = false
       const { showPricingTable } = useSubscriptionDialog()
@@ -419,7 +411,7 @@ describe('useSubscriptionDialog', () => {
 
   describe('showPricingTable', () => {
     beforeEach(() => {
-      vi.mocked(useFeatureFlags().flags).pricingTableFallback = true
+      vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
     })
 
     it('does not open dialog on non-cloud', async () => {
@@ -1126,6 +1118,49 @@ describe('useSubscriptionDialog', () => {
       }
     )
 
+    describe('with the new billing UX on', () => {
+      function resumeFailedCheckout() {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
+        useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
+        mockStartOperation.mockResolvedValueOnce({ status: 'failed' })
+        savePendingSubscriptionCheckout({
+          operationId: 'op-alipay',
+          workspaceId: 'workspace-1',
+          ownerUid: 'user-1',
+          selection: {
+            planMode: 'personal',
+            tierKey: 'creator',
+            billingCycle: 'monthly'
+          },
+          attemptedAt: Date.now()
+        })
+        return useSubscriptionDialog().resumePendingPricingFlow()
+      }
+
+      it('sends a failed checkout to the Plans page instead of the pricing table', async () => {
+        vi.mocked(openBillingUrl).mockReturnValue(true)
+
+        await resumeFailedCheckout()
+
+        const [url] = vi.mocked(openBillingUrl).mock.calls[0]
+        expect(new URL(url).pathname).toBe('/profile/billing/plans')
+        expect(mockShowLayoutDialog).not.toHaveBeenCalled()
+      })
+
+      it('says the checkout did not finish when the Plans tab is blocked', async () => {
+        vi.mocked(openBillingUrl).mockReturnValue(false)
+
+        await resumeFailedCheckout()
+
+        expect(mockShowLayoutDialog).toHaveBeenCalledOnce()
+        expect(shownDialogProps()).toMatchObject({
+          title: "Your checkout didn't finish",
+          body: 'Open the Plans page to try again. Your browser blocked it from opening on its own.',
+          linkLabel: 'Open Plans page'
+        })
+      })
+    })
+
     it('reconciles a failed redirect and reopens the attempted checkout', async () => {
       useBillingRouting().type = computed(() => 'workspace')
       useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
@@ -1184,8 +1219,7 @@ describe('useSubscriptionDialog', () => {
         const recoverPendingOperationSpy = vi.mocked(
           useBillingSdkStore().recoverPendingOperation
         )
-        vi.mocked(useFeatureFlags().flags).billingSdkSubscriptionRailEnabled =
-          railEnabled
+        vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = railEnabled
         useBillingRouting().type = computed(() => 'workspace')
         useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
         useBillingRouting().shouldUseUnifiedPricing = computed(() => true)
@@ -1235,8 +1269,7 @@ describe('useSubscriptionDialog', () => {
       const recoverPendingOperationSpy = vi.mocked(
         useBillingSdkStore().recoverPendingOperation
       )
-      vi.mocked(useFeatureFlags().flags).billingSdkSubscriptionRailEnabled =
-        true
+      vi.mocked(useFeatureFlags().flags).billingSdkRailEnabled = true
       recoverPendingOperationSpy.mockResolvedValueOnce(undefined)
       savePendingSubscriptionCheckout({
         operationId: 'op-stale',

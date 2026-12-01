@@ -31,6 +31,8 @@ export interface ToolPart {
   callId: string
   name: string
   skill?: string
+  /** The model file a bash `comfy model download` call fetches, named live. */
+  download?: string
   state: PartState
   ok?: boolean
   durationMs?: number
@@ -51,6 +53,10 @@ export interface ThinkingPart {
   text: string
   state: PartState
   durationMs?: number
+  /** The stored reasoning stops being whole here. */
+  truncated?: boolean
+  /** Stored round's first tool-call id; set only on restored thinking. */
+  toolCallId?: string
 }
 
 export interface NoticePart {
@@ -87,7 +93,15 @@ export interface ExtensionChangePart {
   restartRequired: boolean
 }
 
-export interface RunApprovalPart {
+interface AskDeadline {
+  /**
+   * When the server stops waiting for the answer (epoch ms), from the ask's
+   * `expires_at`. Absent when the server sets no per-ask wait (cloud asks).
+   */
+  expiresAtMs?: number
+}
+
+export interface RunApprovalPart extends AskDeadline {
   type: 'runApproval'
   askId: string
   workflowId?: string
@@ -135,7 +149,7 @@ export function toAskResolution({
     : { status: 'answered', selected: selected ?? [] }
 }
 
-export interface AskUserPart {
+export interface AskUserPart extends AskDeadline {
   type: 'askUser'
   askId: string
   prompt: string
@@ -152,7 +166,7 @@ interface DeleteTarget {
 }
 
 /** The agent asking before it deletes nodes the user added. */
-export interface DeleteApprovalPart {
+export interface DeleteApprovalPart extends AskDeadline {
   type: 'deleteApproval'
   askId: string
   prompt: string
@@ -163,7 +177,7 @@ export interface DeleteApprovalPart {
 
 export const NO_FUNDS_PAUSE_REASON = 'no_funds'
 
-export interface PausedPart {
+export interface PausedPart extends AskDeadline {
   type: 'paused'
   askId: string
   prompt: string
@@ -376,10 +390,30 @@ function isRenderedAskKind(kind: AskInput['kind']): kind is RenderedAskKind {
   return RENDERED_ASK_KINDS.some((rendered) => rendered === kind)
 }
 
+function expiresAtMsOf(ask: AskInput): number | undefined {
+  if (ask.expires_at === undefined) return undefined
+  const expiresAtMs = Date.parse(ask.expires_at)
+  return Number.isFinite(expiresAtMs) ? expiresAtMs : undefined
+}
+
 export function toAskPart(ask: AskInput): AskPart | undefined {
-  return isRenderedAskKind(ask.kind)
+  const part = isRenderedAskKind(ask.kind)
     ? ASK_PART_BUILDERS[ask.kind](ask)
     : undefined
+  const expiresAtMs = expiresAtMsOf(ask)
+  return part && expiresAtMs !== undefined ? { ...part, expiresAtMs } : part
+}
+
+/** The server's answer deadline for the ask with this id, if one is among the parts. */
+export function askExpiresAtMsOf(
+  parts: readonly MessagePart[],
+  askId: string
+): number | undefined {
+  const part = parts.find(
+    (candidate): candidate is AskPart =>
+      isAskPart(candidate) && candidate.askId === askId
+  )
+  return part?.expiresAtMs
 }
 
 export function toAskOrNoticePart(ask: AskInput): AskPart | AskUnavailablePart {

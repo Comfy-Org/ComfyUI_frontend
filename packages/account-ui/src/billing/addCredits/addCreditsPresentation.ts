@@ -88,6 +88,9 @@ export interface AddCreditsFooterCopy {
   readonly detail: string
 }
 
+/** A billing link's URL, or `true` when the host opens billing itself and the link is a button. */
+export type AddCreditsBillingLinkTarget = string | true
+
 export function primaryActionClass(ui: AddCreditsUi): string {
   return cn(
     buttonVariants({ variant: 'inverted', size: 'lg' }),
@@ -122,6 +125,7 @@ const REFUSAL_COPY: Record<
   readonly [AddCreditsCopyKey, AddCreditsCopyKey]
 > = {
   checkout_failed: ['checkoutFailed.title', 'checkoutFailed.body'],
+  amount_above_max: ['amountAboveMax.title', 'amountAboveMax.body'],
   not_allowed: ['notAllowed.title', 'notAllowed.body'],
   rate_limited: ['rateLimited.title', 'rateLimited.body'],
   purchases_paused: ['purchasesPaused.title', 'purchasesPaused.body']

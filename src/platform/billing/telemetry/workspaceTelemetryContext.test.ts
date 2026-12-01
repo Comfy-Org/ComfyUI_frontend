@@ -178,6 +178,7 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         can_manage_partner_node_access: false,
         can_view_pending_invites: false,
         can_view_team_usage: false,
+        can_view_workspace_usage: false,
         can_edit_workspace: false,
         can_manage_auto_top_up: false,
         can_view_auto_top_up: false,
@@ -185,6 +186,8 @@ describe('useBillingCapabilities workspace scope mismatch', () => {
         can_manage_subscription: false,
         can_open_plans: false,
         can_run_workflows: false,
+        can_set_budgets: false,
+        can_set_hard_caps: false,
         can_upgrade: false
       },
       rollout_defaults_applied: {
