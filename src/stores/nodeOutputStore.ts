@@ -574,7 +574,9 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   onScopeDispose(
     onGraphIntent((intent) => {
-      if (intent.type === 'remove_node') pruneDetachedInstances()
+      if (intent.type !== 'remove_node') return
+      if (intent.graph.isRootGraph && !intent.node.isSubgraphNode()) return
+      pruneDetachedInstances()
     })
   )
 
