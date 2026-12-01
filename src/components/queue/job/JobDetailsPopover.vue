@@ -50,28 +50,44 @@
         >
           {{ t('queue.jobDetails.errorMessage') }}
         </div>
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center justify-end gap-1">
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                size="icon"
+                variant="muted-textonly"
+                :aria-label="t('queue.jobMenu.copyErrorMessage')"
+                @click.stop="copyErrorMessage"
+              >
+                <i class="icon-[lucide--copy] size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{
+              t('queue.jobMenu.copyErrorMessage')
+            }}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger as-child>
+              <Button
+                size="icon"
+                variant="muted-textonly"
+                :aria-label="t('queue.jobMenu.reportError')"
+                @click.stop="reportJobError"
+              >
+                <i class="icon-[lucide--message-circle-warning] size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{{
+              t('queue.jobMenu.reportError')
+            }}</TooltipContent>
+          </Tooltip>
           <Button
-            class="justify-start px-0"
-            variant="muted-textonly"
+            v-if="askAgentPort.canAskAgent.value"
+            variant="outline"
             size="sm"
-            icon-position="right"
-            @click.stop="copyErrorMessage"
+            @click.stop="askAgentAboutFailure"
           >
-            <span>{{ copyAriaLabel }}</span>
-            <i class="icon-[lucide--copy] block size-3.5 leading-none" />
-          </Button>
-          <Button
-            class="justify-start px-0"
-            variant="muted-textonly"
-            size="sm"
-            icon-position="right"
-            @click.stop="reportJobError"
-          >
-            <span>{{ t('queue.jobDetails.report') }}</span>
-            <i
-              class="icon-[lucide--message-circle-warning] block size-3.5 leading-none"
-            />
+            {{ t('queue.jobDetails.askAgent') }}
           </Button>
         </div>
         <div
@@ -89,8 +105,12 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -99,6 +119,7 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 import { formatClockTime } from '@/utils/dateTimeUtil'
 import { jobStateFromTask } from '@/utils/queueUtil'
 
+import { jobFailureAgentContext } from './jobFailureAgentContext'
 import { useJobErrorReporting } from './useJobErrorReporting'
 import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'
 
@@ -339,4 +360,13 @@ const { errorMessageValue, copyErrorMessage, reportJobError } =
     copyToClipboard,
     dialog
   })
+
+const askAgentPort = useAskAgentPort()
+function askAgentAboutFailure(): void {
+  const task = taskForJob.value
+  if (!task) return
+  void askAgentPort.askAgentAboutIssues(
+    jobFailureAgentContext(task, t('agent.entryPoints.job_failure.label'))
+  )
+}
 </script>

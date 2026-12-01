@@ -1,0 +1,79 @@
+import { render, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { TooltipProvider } from 'reka-ui'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+
+import { i18n } from '@/i18n'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import { TaskItemImpl, useQueueStore } from '@/stores/queueStore'
+
+import JobDetailsPopover from './JobDetailsPopover.vue'
+
+function renderFailedJob(canAskAgent = true) {
+  useQueueStore().historyTasks = [
+    new TaskItemImpl({
+      id: 'job-3',
+      status: 'failed',
+      priority: 1,
+      create_time: 0,
+      execution_error: {
+        node_id: '4',
+        node_type: 'KSampler',
+        exception_message: 'boom',
+        exception_type: 'RuntimeError',
+        traceback: [],
+        current_inputs: {},
+        current_outputs: {}
+      }
+    })
+  ]
+  const port = {
+    canAskAgent: ref(canAskAgent),
+    askAgentAboutIssues: vi.fn(async () => {})
+  }
+  render(
+    defineComponent({
+      setup: () => () =>
+        h(TooltipProvider, null, () => h(JobDetailsPopover, { jobId: 'job-3' }))
+    }),
+    { global: { plugins: [i18n], provide: { [AskAgentPortKey]: port } } }
+  )
+  return port
+}
+
+describe('JobDetailsPopover on a failed job', () => {
+  it('asks the agent about the failure', async () => {
+    const port = renderFailedJob()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ask agent' }))
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryPoint: 'job_failure',
+        label: 'Failed job',
+        problems: [
+          expect.objectContaining({
+            jobId: 'job-3',
+            message: 'RuntimeError: boom'
+          })
+        ]
+      })
+    )
+  })
+
+  it('keeps Copy and Report as labelled icon buttons', () => {
+    renderFailedJob()
+
+    expect(
+      screen.getByRole('button', { name: 'Copy error message' })
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Report error' })).toBeVisible()
+  })
+
+  it('hides Ask agent when the agent is off', () => {
+    renderFailedJob(false)
+
+    expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull()
+  })
+})

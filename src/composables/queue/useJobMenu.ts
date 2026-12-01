@@ -7,6 +7,8 @@ import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { jobFailureAgentContext } from '@/components/queue/job/jobFailureAgentContext'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -45,6 +47,7 @@ export function useJobMenu(
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
   const litegraphService = useLitegraphService()
   const nodeDefStore = useNodeDefStore()
+  const askAgentPort = useAskAgentPort()
 
   const resolveItem = (item?: JobListItem | null): JobListItem | null =>
     item ?? currentMenuItem()
@@ -115,6 +118,17 @@ export function useJobMenu(
         reportType: 'queueJobError'
       })
     }
+  }
+
+  const askAgentAboutFailure = (item?: JobListItem | null) => {
+    const task = resolveItem(item)?.taskRef
+    if (!task) return
+    void askAgentPort.askAgentAboutIssues(
+      jobFailureAgentContext(
+        task,
+        st('agent.entryPoints.job_failure.label', 'Failed job')
+      )
+    )
   }
 
   // This is very magical only because it matches the respective backend implementation
@@ -308,6 +322,19 @@ export function useJobMenu(
           icon: 'icon-[lucide--message-circle-warning]',
           command: () => reportError()
         },
+        ...(askAgentPort.canAskAgent.value
+          ? [
+              {
+                key: 'ask-agent',
+                label: st(
+                  'queue.jobMenu.askAgentAboutFailure',
+                  'Ask agent about this failure'
+                ),
+                icon: 'icon-[lucide--astroid]',
+                command: () => askAgentAboutFailure()
+              }
+            ]
+          : []),
         { separator: true, key: 'd2' },
         {
           key: 'delete',

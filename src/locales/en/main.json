@@ -1626,7 +1626,8 @@
       "delete": "Delete",
       "removeJob": "Remove job",
       "copyErrorMessage": "Copy error message",
-      "reportError": "Report error"
+      "reportError": "Report error",
+      "askAgentAboutFailure": "Ask agent about this failure"
     },
     "toggleJobHistory": "Toggle Job History",
     "jobHistory": "Job History",
@@ -1651,6 +1652,7 @@
       "failedAfter": "Failed after",
       "errorMessage": "Error message",
       "report": "Report",
+      "askAgent": "Ask agent",
       "queuePositionValue": "~{count} job ahead of yours | ~{count} jobs ahead of yours",
       "eta": {
         "seconds": "~{count} second | ~{count} seconds",
@@ -6639,7 +6641,8 @@
     "placeholderWithoutSkills": "Describe what you want to create",
     "entryPoints": {
       "job_failure": {
-        "ask": "Why did this fail?"
+        "ask": "Why did this fail?",
+        "label": "Failed job"
       },
       "node_search": {
         "ask": "Find the node pack for this and install it.",
