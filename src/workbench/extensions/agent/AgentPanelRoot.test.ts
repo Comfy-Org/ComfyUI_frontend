@@ -16943,45 +16943,55 @@ describe('AgentPanelRoot workflow binding', () => {
     }
   )
 
-  it('syncs and opens a closed workflow from a sent reference chip without changing the Agent target', async () => {
-    const current = makeTab('wf-cloud-current')
-    const reference = addTab('workflows/reference.json')
-    await workflowStore.closeWorkflow(reference)
-    mockMessagesEndpoint('wf-cloud-current', [
-      { id: 'wf-cloud-current', name: 'current' },
-      { id: 'wf-reference', name: 'reference' }
-    ])
+  it.for([
+    { binding: 'no', staleBinding: undefined },
+    { binding: 'an unlisted', staleBinding: 'wf-unlisted' }
+  ])(
+    'syncs and opens a closed workflow with $binding tab binding from a sent reference chip without changing the Agent target',
+    async ({ staleBinding }) => {
+      const current = makeTab('wf-cloud-current')
+      const reference = addTab('workflows/reference.json')
+      if (staleBinding !== undefined)
+        useAgentWorkflowTabBindingStore().bind(staleBinding, reference.path)
+      await workflowStore.closeWorkflow(reference)
+      mockMessagesEndpoint('wf-cloud-current', [
+        { id: 'wf-cloud-current', name: 'current' },
+        { id: 'wf-reference', name: 'reference' }
+      ])
 
-    renderWithSelectedTarget()
-    const conversation = useAgentConversationStore()
-    useAgentPanelStore().retainWorkflowTarget()
-    const historyMessageId = 'history-message' as TurnId
-    conversation.startTurn(historyMessageId)
-    conversation.recordUser(
-      historyMessageId,
-      'Compare these',
-      undefined,
-      undefined,
-      [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
-    )
-    conversation.ingest({
-      type: 'agent_message_done',
-      data: { message_id: 'history-message', thread_id: 'th-history' }
-    })
+      renderWithSelectedTarget()
+      const conversation = useAgentConversationStore()
+      useAgentPanelStore().retainWorkflowTarget()
+      const historyMessageId = 'history-message' as TurnId
+      conversation.startTurn(historyMessageId)
+      conversation.recordUser(
+        historyMessageId,
+        'Compare these',
+        undefined,
+        undefined,
+        [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
+      )
+      conversation.ingest({
+        type: 'agent_message_done',
+        data: { message_id: 'history-message', thread_id: 'th-history' }
+      })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Open reference' })
-    )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Open reference' })
+      )
 
-    await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(reference)
-    )
-    expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
-    expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
-    )
-  })
+      await vi.waitFor(() =>
+        expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+          reference
+        )
+      )
+      expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
+      expect(screen.getByRole('note')).toHaveTextContent(
+        i18n.global.t('agent.viewingDifferentWorkflow')
+      )
+    }
+  )
 
   it('sends every open tab that has a cloud id with the message', async () => {
     makeTab('wf-42')

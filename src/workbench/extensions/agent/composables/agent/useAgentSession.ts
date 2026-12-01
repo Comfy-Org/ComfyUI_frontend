@@ -2925,7 +2925,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     try {
       await prepareWorkflow(clientMessageId)
-      const wfContext = workflow?.current(resolved.turnOrigin)
+      const wfContext = withOriginBinding(
+        workflow?.current(resolved.turnOrigin),
+        resolved.originContext
+      )
       const draft = workflow?.draft?.(resolved.turnOrigin)
       if (
         refusesTarget(
@@ -2991,6 +2994,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } finally {
       finishInFlightSend(sendId)
     }
+  }
+
+  function withOriginBinding(
+    current: WorkflowTurnContext | undefined,
+    origin: WorkflowTurnContext | undefined
+  ): WorkflowTurnContext | undefined {
+    return current === undefined ||
+      current.boundIdAtSend === origin?.boundIdAtSend
+      ? current
+      : { ...current, boundIdAtSend: origin?.boundIdAtSend }
   }
 
   function workflowTargetChanged(

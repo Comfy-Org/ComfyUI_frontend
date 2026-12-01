@@ -240,6 +240,7 @@ export function useAgentWorkflowResolver({
     workflow: ComfyWorkflow,
     workflowId: string
   ): boolean {
+    if (!workflows.openWorkflows.includes(workflow)) return false
     const bound = boundCloudIdFor(workflow)
     return (
       bound !== undefined &&

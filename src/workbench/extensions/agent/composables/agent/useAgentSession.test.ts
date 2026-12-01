@@ -8408,6 +8408,42 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
+  it('keeps the origin tab binding from before prepare() in the adopted send context', async () => {
+    let releasePrepare: () => void = () => undefined
+    let boundIdAtSend = 'wf-before'
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: async () => ({
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-1'
+        })
+      }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-1', tabPath: 'tab-a', boundIdAtSend }),
+        adopted,
+        prepare: () =>
+          new Promise<void>((resolve) => {
+            releasePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('hello')
+    boundIdAtSend = 'wf-rebound'
+    releasePrepare()
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      expect.objectContaining({ boundIdAtSend: 'wf-before' }),
+      null
+    )
+  })
+
   it.for(['new-chat', 'history'] as const)(
     'O0-07: accepts a pending send into the background when switching via %s before the POST settles',
     async (chatChange) => {
