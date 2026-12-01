@@ -260,61 +260,65 @@ export const useReleaseStore = defineStore('release', () => {
   // the previous user is discarded instead of shown to the next one.
   let fetchGeneration = 0
 
+  function shouldSkipFetch(): boolean {
+    if (isLoading.value) return true
+    if (!isCloud && !showVersionUpdates.value) return true
+    // Skip fetching if API nodes are disabled via argv
+    return !!systemStatsStore.systemStats?.system.argv?.includes(
+      '--disable-api-nodes'
+    )
+  }
+
+  async function requestReleases(): Promise<ReleaseNote[] | null> {
+    // Ensure system stats are loaded
+    if (!systemStatsStore.systemStats) {
+      await until(systemStatsStore.isInitialized)
+    }
+
+    const authHeader = await cohortTargetingAuthHeader()
+
+    return releaseService.getReleases(
+      {
+        project: isCloud ? 'cloud' : 'comfyui',
+        current_version: currentVersion.value,
+        form_factor: systemStatsStore.getFormFactor(),
+        locale: stringToLocale(locale.value)
+      },
+      {
+        deployEnvironment:
+          systemStatsStore.systemStats?.system.deploy_environment,
+        ...(authHeader && { authHeader })
+      }
+    )
+  }
+
+  function applyFetchedReleases(fetchedReleases: ReleaseNote[] | null) {
+    if (fetchedReleases !== null) {
+      releases.value = fetchedReleases
+    } else if (releaseService.error.value) {
+      error.value = releaseService.error.value
+    }
+  }
+
   // Fetch releases from API
   async function fetchReleases(): Promise<void> {
-    if (isLoading.value) {
-      return
-    }
+    if (shouldSkipFetch()) return
+
     const generation = fetchGeneration
-
-    if (!isCloud && !showVersionUpdates.value) {
-      return
-    }
-
-    // Skip fetching if API nodes are disabled via argv
-    if (
-      systemStatsStore.systemStats?.system.argv?.includes('--disable-api-nodes')
-    ) {
-      return
-    }
+    const isCurrent = () => generation === fetchGeneration
     isLoading.value = true
     error.value = null
 
     try {
-      // Ensure system stats are loaded
-      if (!systemStatsStore.systemStats) {
-        await until(systemStatsStore.isInitialized)
-      }
-
-      const authHeader = await cohortTargetingAuthHeader()
-
-      const fetchedReleases = await releaseService.getReleases(
-        {
-          project: isCloud ? 'cloud' : 'comfyui',
-          current_version: currentVersion.value,
-          form_factor: systemStatsStore.getFormFactor(),
-          locale: stringToLocale(locale.value)
-        },
-        {
-          deployEnvironment:
-            systemStatsStore.systemStats?.system.deploy_environment,
-          ...(authHeader && { authHeader })
-        }
-      )
-
-      if (generation !== fetchGeneration) return
-
-      if (fetchedReleases !== null) {
-        releases.value = fetchedReleases
-      } else if (releaseService.error.value) {
-        error.value = releaseService.error.value
-      }
+      const fetchedReleases = await requestReleases()
+      if (isCurrent()) applyFetchedReleases(fetchedReleases)
     } catch (err) {
-      if (generation !== fetchGeneration) return
-      error.value =
-        err instanceof Error ? err.message : 'Unknown error occurred'
+      if (isCurrent()) {
+        error.value =
+          err instanceof Error ? err.message : 'Unknown error occurred'
+      }
     } finally {
-      if (generation === fetchGeneration) isLoading.value = false
+      if (isCurrent()) isLoading.value = false
     }
   }
 
