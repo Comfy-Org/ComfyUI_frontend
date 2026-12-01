@@ -742,6 +742,33 @@ export function executionIdToNodeLocatorId(
   return createNodeLocatorId(subgraphUuid, resolved.node.id)
 }
 
+/** The execution IDs of every instance of the node at `locatorId` in `rootGraph`. */
+export function executionIdsOfLocator(
+  rootGraph: LGraph | undefined,
+  locatorId: string
+): NodeExecutionId[] {
+  const parsed = parseNodeLocatorId(locatorId)
+  if (!rootGraph || !parsed) return []
+  const { subgraphUuid, localNodeId } = parsed
+  if (!subgraphUuid) return [createNodeExecutionId([localNodeId])]
+
+  function instancesIn(
+    graph: LGraph | Subgraph,
+    hostPath: readonly NodeId[]
+  ): NodeExecutionId[] {
+    return graph.nodes.flatMap((node) => {
+      if (!node.isSubgraphNode()) return []
+      const path = [...hostPath, node.id]
+      const own =
+        node.subgraph.id === subgraphUuid
+          ? createNodeExecutionId([...path, localNodeId])
+          : null
+      return [...(own ? [own] : []), ...instancesIn(node.subgraph, path)]
+    })
+  }
+  return instancesIn(rootGraph, [])
+}
+
 /**
  * Finds the root graph from any graph in the hierarchy.
  *

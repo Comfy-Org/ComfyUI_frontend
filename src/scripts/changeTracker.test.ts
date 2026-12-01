@@ -2630,6 +2630,43 @@ describe('ChangeTracker', () => {
       expect(outputsOf(first)).toEqual(imageFor('five.png'))
       expect(outputsOf(second)).toEqual(imageFor('six.png'))
     })
+
+    it('clears a text preview whose node a background job ran without output', () => {
+      const rootGraph = createTestRootGraph()
+      const node = new LGraphNode('PreviewAny')
+      node.id = toNodeId(3)
+      node.comfyClass = 'PreviewAny'
+      rootGraph.add(node)
+      Object.assign(app, { rootGraph })
+      const background = createTracker()
+      background.workflow.changeTracker = background
+      useWorkflowStore().activeWorkflow = fromPartial({ changeTracker: {} })
+      const executionStore = useExecutionStore()
+      executionStore.queuedJobs = {
+        'job-a': fromPartial({ workflow: background.workflow })
+      }
+      vi.spyOn(executionStore, 'focusedJobFor').mockReturnValue('job-a')
+      vi.spyOn(window, 'addEventListener').mockImplementation(() => {})
+      vi.spyOn(document, 'addEventListener').mockImplementation(() => {})
+      ChangeTracker.init()
+      const cachedRunWithoutOutput = fromAny<{ text: string[] }, null>(null)
+      for (const output of [{ text: ['earlier'] }, cachedRunWithoutOutput])
+        api.dispatchCustomEvent('executed', {
+          prompt_id: 'job-a',
+          node: '3',
+          display_node: '3',
+          output
+        })
+
+      useWorkflowStore().activeWorkflow = fromPartial({
+        changeTracker: background
+      })
+      background.restore()
+
+      expect(
+        useNodeOutputStore().nodeOutputs[createNodeLocatorId(null, node.id)]
+      ).toEqual({})
+    })
   })
 
   describe('prepareForSave', () => {

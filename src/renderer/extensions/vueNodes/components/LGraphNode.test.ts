@@ -13,7 +13,10 @@ import {
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+import {
+  CANVAS_IMAGE_PREVIEW_WIDGET,
+  SUBGRAPH_HOST_PREVIEW
+} from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { computed, nextTick, ref, shallowRef } from 'vue'
@@ -788,7 +791,7 @@ describe('LGraphNode', () => {
         }
       ]
       useWidgetPreviewDisplayStore().set(
-        widgetId('graph-test', mockNodeData.id, CANVAS_IMAGE_PREVIEW_WIDGET),
+        widgetId('graph-test', mockNodeData.id, SUBGRAPH_HOST_PREVIEW),
         { mode: 'shown' }
       )
 

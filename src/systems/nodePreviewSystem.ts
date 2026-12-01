@@ -4,8 +4,8 @@ import type { ComputedRef } from 'vue'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
-  CANVAS_IMAGE_PREVIEW_WIDGET,
-  isMediaPreviewWidgetName
+  isMediaPreviewWidgetName,
+  ownPreviewName
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -188,7 +188,7 @@ function previewDisplayId(node: LGraphNode, name: string) {
 /** The display the user chose for `node`'s preview `name`, or `auto` when they chose none. */
 export function chosenPreviewDisplay(
   node: LGraphNode,
-  name = CANVAS_IMAGE_PREVIEW_WIDGET,
+  name = ownPreviewName(node),
   id = previewDisplayId(node, name)
 ): PreviewDisplay {
   return (id && useWidgetPreviewDisplayStore().get(id)?.mode) || 'auto'
@@ -200,7 +200,7 @@ export function chosenPreviewDisplay(
  */
 export function previewDisplay(
   node: LGraphNode,
-  name = CANVAS_IMAGE_PREVIEW_WIDGET,
+  name = ownPreviewName(node),
   id = previewDisplayId(node, name)
 ): PreviewDisplay {
   const chosen = chosenPreviewDisplay(node, name, id)
@@ -212,7 +212,7 @@ export function previewDisplay(
 export function setPreviewDisplay(
   node: LGraphNode,
   display: PreviewDisplay,
-  name = CANVAS_IMAGE_PREVIEW_WIDGET
+  name = ownPreviewName(node)
 ): void {
   const id = previewDisplayId(node, name)
   if (!id) return

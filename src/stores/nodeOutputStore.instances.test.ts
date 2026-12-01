@@ -266,7 +266,14 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     store.setNodeOutputsByExecutionId(firstRun, images('run1.png'))
     const snapshot = store.snapshotOutputs()
 
-    writeExecutedOutput(snapshot, locator, firstRun, images('run2.png'), {})
+    writeExecutedOutput(
+      snapshot,
+      locator,
+      firstRun,
+      images('run2.png'),
+      {},
+      () => []
+    )
     store.resetAllOutputsAndPreviews()
     store.restoreOutputs(snapshot)
 
@@ -396,15 +403,21 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
     }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
   })
 
-  it('keeps the uploaded input preview on an instance that has not run after another instance runs', () => {
-    const { interior, firstRun, secondRun } = arrangeTwoInstances()
-    const store = useNodeOutputStore()
-    store.setNodeOutputs(interior, 'upload.png')
+  it.for([
+    { ran: 'text', output: { text: ['done'] } },
+    { ran: 'an image', output: images('result.png') }
+  ])(
+    'keeps the uploaded input preview on an instance that has not run after another instance outputs $ran',
+    ({ output }) => {
+      const { interior, firstRun, secondRun } = arrangeTwoInstances()
+      const store = useNodeOutputStore()
+      store.setNodeOutputs(interior, 'upload.png')
 
-    store.setNodeOutputsByExecutionId(firstRun, { text: ['done'] })
+      store.setNodeOutputsByExecutionId(firstRun, output)
 
-    expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
-      'upload.png'
-    ])
-  })
+      expect(filenames(store.getNodeOutputByExecutionId(secondRun))).toEqual([
+        'upload.png'
+      ])
+    }
+  )
 })

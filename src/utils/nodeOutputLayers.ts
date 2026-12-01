@@ -258,18 +258,40 @@ export function readExecutedOutput(
   )
 }
 
-/** Writes one execution's output into both layers and returns the node's new shared output. */
+/**
+ * Writes one execution's output into both layers and returns the node's new shared output.
+ * When the output replaces the shared uploaded input preview, every instance from `instancesOf` that has not run keeps that preview.
+ */
 export function writeExecutedOutput(
   layers: NodeOutputLayers,
   nodeLocatorId: NodeLocatorId,
   executionId: NodeExecutionId,
   outputs: NodeExecutionOutput | ResultItem,
-  options: SetOutputOptions
+  options: SetOutputOptions,
+  instancesOf: () => readonly NodeExecutionId[]
 ): NodeExecutionOutput {
   const shared = layers.shared[nodeLocatorId]
+  const inputPreview = inputPreviewOf(shared)
   const merged = mergeOutput(shared, outputs, options)
   writeFromExecution(layers, nodeLocatorId, executionId, merged, (previous) =>
-    mergeOutput(previous ?? inputPreviewOf(shared), outputs, options)
+    mergeOutput(previous ?? inputPreview, outputs, options)
   )
+  const group = layers.instances[nodeLocatorId]
+  if (group && inputPreview && !isInputPreviewOutput(merged))
+    for (const instanceId of instancesOf()) group[instanceId] ??= inputPreview
   return merged
+}
+
+/** The output and options an `executed` message writes for a node of `comfyClass`; nothing for a missing output, except that it clears a text preview. */
+export function executedWrite(
+  comfyClass: string | undefined,
+  outputs: NodeExecutionOutput | ResultItem | null | undefined,
+  options: SetOutputOptions
+):
+  | { outputs: NodeExecutionOutput | ResultItem; options: SetOutputOptions }
+  | undefined {
+  if (outputs != null) return { outputs, options }
+  return comfyClass === 'PreviewAny' || comfyClass === 'SaveText'
+    ? { outputs: {}, options: {} }
+    : undefined
 }

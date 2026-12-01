@@ -52,8 +52,9 @@ export function previewDisplayChoices(node: LGraphNode): Array<{
   icon: string
   choose: () => void
 }> {
-  if (!node.isSubgraphNode() && !canHavePreview(node)) return []
   const current = chosenPreviewDisplay(node)
+  if (current === 'auto' && !node.isSubgraphNode() && !canHavePreview(node))
+    return []
   return CHOICES.filter(({ display }) => display !== current).map(
     ({ id, display, label, icon }) => ({
       id,

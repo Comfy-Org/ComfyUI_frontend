@@ -92,7 +92,7 @@ export function drawSubgraphActivityPreview(
   ctx: CanvasRenderingContext2D
 ): void {
   const display = previewDisplay(node)
-  if (display === 'hidden') return
+  if (node.flags.collapsed || display === 'hidden') return
   const parts = activityInside(node, NOTHING_SHOWN_ELSEWHERE)
   const top = contentBottom(node) + FRAME_INSET
   if (!parts.length) {

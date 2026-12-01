@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+import { removePreviewExposure } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
@@ -8,6 +10,10 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import {
+  getPreviewExposureHostLocator,
+  usePreviewExposureStore
+} from '@/stores/previewExposureStore'
 import type { AugmentedResultItem } from '@/utils/resultItem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -151,6 +157,17 @@ describe(activityInside, () => {
     ])
   })
 
+  it('drops the frame of an interior node the user deletes', () => {
+    const host = arrangeHostWithSources()
+    useNodeOutputStore().setNodePreviewsByExecutionId(executionId(5, 10), [
+      'blob:ten'
+    ])
+
+    host.subgraph.remove(host.subgraph.nodes[0])
+
+    expect(activityInside(host, new Set())).toEqual([])
+  })
+
   it('shows nothing once the interior frames are gone, even while the host keeps the last one', () => {
     vi.useFakeTimers()
     const host = arrangeHostWithSources()
@@ -210,5 +227,28 @@ describe(previewDisplay, () => {
     expect(previewDisplay(node, 'exposed preview')).toBe(
       extensionHides ? 'hidden' : 'auto'
     )
+  })
+
+  it("keeps a subgraph node's own display when the user removes its first exposed preview", () => {
+    const rootGraph = createTestRootGraph()
+    const definition = createTestSubgraph({ rootGraph })
+    const interior = new LGraphNode('SaveImage', 'SaveImage')
+    interior.id = toNodeId(10)
+    definition.add(interior)
+    const host = createTestSubgraphNode(definition, { id: 5 })
+    rootGraph.add(host)
+    Object.assign(app, { rootGraph })
+    const hostLocator = getPreviewExposureHostLocator(host)
+    assert(hostLocator)
+    const exposure = usePreviewExposureStore().addExposure(
+      rootGraph.id,
+      hostLocator,
+      { sourceNodeId: '10', sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET }
+    )
+    setPreviewDisplay(host, 'hidden')
+
+    removePreviewExposure(host, exposure.name)
+
+    expect(previewDisplay(host)).toBe('hidden')
   })
 })

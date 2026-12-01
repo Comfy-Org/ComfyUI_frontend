@@ -35,6 +35,11 @@ import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
 import {
+  executionIdsOfLocator,
+  getNodeByLocatorId
+} from '@/utils/graphTraversalUtil'
+import {
+  executedWrite,
   resolveExecutionLocator,
   writeExecutedOutput
 } from '@/utils/nodeOutputLayers'
@@ -887,18 +892,26 @@ export class ChangeTracker implements WorkflowChangeTracker {
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
       if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
+      const graph = workflow.graph ?? undefined
       const resolved = resolveExecutionLocator(
-        workflow.graph ?? undefined,
-        detail.node
+        graph,
+        detail.display_node || detail.node
       )
       if (!resolved) return
+      const write = executedWrite(
+        graph && getNodeByLocatorId(graph, resolved.locatorId)?.comfyClass,
+        detail.output,
+        { merge: detail.merge }
+      )
+      if (!write) return
       changeTracker.nodeOutputs ??= { shared: {}, instances: {} }
       writeExecutedOutput(
         changeTracker.nodeOutputs,
         resolved.locatorId,
         resolved.executionId,
-        detail.output,
-        { merge: detail.merge }
+        write.outputs,
+        write.options,
+        () => executionIdsOfLocator(graph, resolved.locatorId)
       )
     })
   }

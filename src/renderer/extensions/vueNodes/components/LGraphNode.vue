@@ -380,7 +380,10 @@ import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/p
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+import {
+  CANVAS_IMAGE_PREVIEW_WIDGET,
+  ownPreviewName
+} from '@/core/graph/subgraph/preview/mediaPreviewName'
 import {
   activityInside,
   nodePreview,
@@ -553,9 +556,6 @@ const growable = useGrowableRegions({
   onCommit: () =>
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
 })
-const mediaUserHeight = computed(() =>
-  growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET)
-)
 
 const imageSharesNodeWithWidgets = computed(
   () =>
@@ -714,7 +714,7 @@ const mediaRegions = computed(() => [
   ...(ownPreviewParts.value.length || previewZoneShown.value
     ? [
         {
-          name: CANVAS_IMAGE_PREVIEW_WIDGET,
+          name: ownRegionName.value,
           parts: ownPreviewParts.value,
           height: previewZoneShown.value
             ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
@@ -883,12 +883,18 @@ const lgraphNode = computed(() => resolveLGraphNode())
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.
 const { promotedPreviews } = usePromotedPreviews(lgraphNode)
+const ownRegionName = computed(() =>
+  lgraphNode.value
+    ? ownPreviewName(lgraphNode.value)
+    : CANVAS_IMAGE_PREVIEW_WIDGET
+)
+const mediaUserHeight = computed(() => growable.heightOf(ownRegionName.value))
 const display = computed(() =>
   lgraphNode.value
     ? previewDisplay(
         lgraphNode.value,
-        CANVAS_IMAGE_PREVIEW_WIDGET,
-        previewRegionId(CANVAS_IMAGE_PREVIEW_WIDGET)
+        ownRegionName.value,
+        previewRegionId(ownRegionName.value)
       )
     : 'auto'
 )

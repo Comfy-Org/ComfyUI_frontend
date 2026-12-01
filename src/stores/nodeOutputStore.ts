@@ -35,6 +35,7 @@ import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { parseFilePath } from '@/utils/formatUtil'
 import {
   executionIdToNodeLocatorId,
+  executionIdsOfLocator,
   getNodeByLocatorId
 } from '@/utils/graphTraversalUtil'
 import { parseImageWidgetValue } from '@/utils/imageUtil'
@@ -44,6 +45,7 @@ import {
   resolveNode
 } from '@/utils/litegraphUtil'
 import {
+  executedWrite,
   layerValues,
   mergeOutput,
   moveLayersInto,
@@ -379,33 +381,18 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       reportUnresolvedExecutionId(executionId, outputs)
       return
     }
-    const emptyTextOutput =
-      outputs == null &&
-      (node?.comfyClass === 'PreviewAny' || node?.comfyClass === 'SaveText')
-    writeExecutedOutputs(
-      resolved.locatorId,
-      resolved.executionId,
-      emptyTextOutput ? {} : outputs,
-      emptyTextOutput ? {} : options
-    )
-  }
-
-  function writeExecutedOutputs(
-    nodeLocatorId: NodeLocatorId,
-    executionId: NodeExecutionId,
-    outputs: ExecutedWsMessage['output'] | ResultItem | null | undefined,
-    options: SetOutputOptions
-  ) {
-    if (outputs == null) return
+    const write = executedWrite(node?.comfyClass, outputs, options)
+    if (!write) return
 
     const shared = writeExecutedOutput(
       outputLayers.value,
-      nodeLocatorId,
-      executionId,
-      outputs,
-      options
+      resolved.locatorId,
+      resolved.executionId,
+      write.outputs,
+      write.options,
+      () => executionIdsOfLocator(rootGraph, resolved.locatorId)
     )
-    useApp().nodeOutputs[nodeLocatorId] = clone(shared)
+    useApp().nodeOutputs[resolved.locatorId] = clone(shared)
   }
 
   function reportUnresolvedExecutionId(
@@ -589,8 +576,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
   onScopeDispose(
     onGraphIntent((intent) => {
-      if (intent.type === 'remove_node' && intent.node.isSubgraphNode())
-        pruneDetachedInstances()
+      if (intent.type === 'remove_node') pruneDetachedInstances()
     })
   )
 
@@ -679,7 +665,8 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
           resolved.locatorId,
           resolved.executionId,
           output,
-          {}
+          {},
+          () => []
         )
     }
     restoreOutputs(layers)
