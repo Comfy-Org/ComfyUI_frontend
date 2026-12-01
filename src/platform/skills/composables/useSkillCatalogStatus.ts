@@ -39,25 +39,39 @@ export function useSkillCatalogStatus() {
   })
 }
 
+function isUserCatalogRefused(
+  skillPacks: ReturnType<typeof useSkillPacksStore>
+): boolean {
+  return skillPacks.loadFailed && Boolean(skillPacks.loadFailureReason)
+}
+
+function resolveBuiltinFailureStatus(
+  loopbackRefused: boolean,
+  userCatalogRefused: boolean
+): BuiltinSkillCatalogStatus | undefined {
+  if (!loopbackRefused) return 'failed'
+  return userCatalogRefused ? undefined : 'refused'
+}
+
 export function useBuiltinSkillCatalogStatus() {
   const skillPacks = useSkillPacksStore()
   const builtinSkills = useBuiltinSkillsStore()
 
   return computed<BuiltinSkillCatalogStatus | undefined>(() => {
-    if (!builtinSkills.routesAvailable) return undefined
-    if (builtinSkills.visibleSkills.length > 0) return undefined
+    if (!builtinSkills.routesAvailable || builtinSkills.visibleSkills.length) {
+      return undefined
+    }
     if (builtinSkills.loading) {
       return builtinSkills.catalogConfirmed ? undefined : 'loading'
     }
     if (builtinSkills.loadFailed) {
-      if (builtinSkills.loopbackRefused) {
-        return skillPacks.loadFailed && skillPacks.loadFailureReason
-          ? undefined
-          : 'refused'
-      }
-      return 'failed'
+      return resolveBuiltinFailureStatus(
+        builtinSkills.loopbackRefused,
+        isUserCatalogRefused(skillPacks)
+      )
     }
-    if (builtinSkills.catalogConfirmed) return undefined
-    return builtinSkills.catalogRequested ? 'loading' : undefined
+    return builtinSkills.catalogConfirmed || !builtinSkills.catalogRequested
+      ? undefined
+      : 'loading'
   })
 }

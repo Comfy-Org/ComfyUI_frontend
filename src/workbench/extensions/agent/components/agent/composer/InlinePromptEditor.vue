@@ -165,26 +165,35 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
-function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
-  if (!isCloud) {
-    if (builtinSkills.catalogConfirmed) {
-      const builtin = builtinSkills.visibleSkills.find(
-        (item) => item.name === name
-      )
-      if (builtin) return builtin
-    }
-    const builtinSettled =
-      !builtinSkills.routesAvailable ||
-      builtinSkills.catalogConfirmed ||
-      builtinSkills.loadFailed
-    if (!builtinSettled || !skillPacks.catalogConfirmed) return undefined
-    return builtinSkills.visibleUserPacks.find((item) => item.name === name)
+function findLocalCatalogSkill(
+  name: string
+): SkillReferenceMetadata | undefined {
+  if (builtinSkills.catalogConfirmed) {
+    const builtin = builtinSkills.visibleSkills.find(
+      (item) => item.name === name
+    )
+    if (builtin) return builtin
   }
+  const builtinSettled =
+    !builtinSkills.routesAvailable ||
+    builtinSkills.catalogConfirmed ||
+    builtinSkills.loadFailed
+  if (!builtinSettled || !skillPacks.catalogConfirmed) return undefined
+  return builtinSkills.visibleUserPacks.find((item) => item.name === name)
+}
+
+function findCloudCatalogSkill(
+  name: string
+): SkillReferenceMetadata | undefined {
   if (!skillPacks.catalogConfirmed) return undefined
   const pack = builtinSkills.visibleUserPacks.find((item) => item.name === name)
   if (pack) return pack
   if (!builtinSkills.catalogConfirmed) return undefined
   return builtinSkills.visibleSkills.find((item) => item.name === name)
+}
+
+function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
+  return isCloud ? findCloudCatalogSkill(name) : findLocalCatalogSkill(name)
 }
 
 function resolvePastedSkillDescription(): void {
