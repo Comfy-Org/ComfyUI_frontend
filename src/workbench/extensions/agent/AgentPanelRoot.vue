@@ -1106,6 +1106,15 @@ function onWorkflowAdopted(
   const tab = originWorkflow(sent)
   if (tab === undefined) return
   const tabWorkflowId = cloudIdFor(tab)
+  const reboundTo = bindingStore.workflowIdFor(tab.path)
+  if (
+    sent.id === workflowId &&
+    reboundTo !== undefined &&
+    reboundTo !== workflowId
+  ) {
+    bindWorkflow(reboundTo)
+    return
+  }
   const adoptable =
     sent.id === undefined
       ? tabWorkflowId === undefined &&
@@ -1113,7 +1122,6 @@ function onWorkflowAdopted(
         storedWorkflowFor(workflowId) === null
       : sent.id === workflowId &&
         (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
-        (bindingStore.workflowIdFor(tab.path) ?? workflowId) === workflowId &&
         (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
     bindingStore.bind(workflowId, tab.path)

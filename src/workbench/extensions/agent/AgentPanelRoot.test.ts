@@ -17782,6 +17782,30 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    const framesBeforeAck = socketSend.mock.calls.length
+    await releaseAndAwaitAck(releaseAck)
+
+    const subscribedIds = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .filter(({ type }) => type === 'doc_subscribe')
+      .map(({ data }) => data.workflow_id)
+    expect(subscribedIds).not.toContain('wf-42')
+  })
+
   it('does not bind a replacement tab at the origin path when the bound origin closes before the ack', async () => {
     const origin = makeTab('wf-42')
     const releaseAck = await sendWhileMintAckIsHeld('wf-42')
