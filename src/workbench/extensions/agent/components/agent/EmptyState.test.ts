@@ -108,6 +108,64 @@ describe('EmptyState', () => {
     expect(screen.getAllByRole('button')).toHaveLength(5)
   })
 
+  describe('when the workflow has issues', () => {
+    it('puts the fix prompt first and asks the agent instead of inserting text', async () => {
+      const user = userEvent.setup()
+      const { emitted } = render(EmptyState, {
+        props: { hasSelection: true, issueCount: 2 },
+        global: { plugins: [i18n] }
+      })
+
+      const buttons = screen.getAllByRole('button')
+      expect(buttons[0]).toHaveTextContent('Fix the 2 issues in this workflow')
+      expect(buttons[1]).toHaveTextContent(LOCAL_PROMPTS[0].text)
+      expect(
+        screen.queryByRole('button', { name: LOCAL_PROMPTS[4].text })
+      ).toBeNull()
+
+      await user.click(buttons[0])
+
+      expect(emitted().fixIssues).toHaveLength(1)
+      expect(emitted().insert).toBeUndefined()
+    })
+
+    it('keeps each starter prompt attributed to its own slot', async () => {
+      const user = userEvent.setup()
+      const { emitted } = render(EmptyState, {
+        props: { hasSelection: true, issueCount: 1 },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getAllByRole('button')[0]).toHaveTextContent(
+        'Fix the 1 issue in this workflow'
+      )
+      await user.click(
+        screen.getByRole('button', { name: LOCAL_PROMPTS[0].text })
+      )
+
+      expect(emitted().insert).toEqual([
+        [
+          LOCAL_PROMPTS[0].text,
+          expect.objectContaining({ promptId: 'slot_1', promptIndex: 0 })
+        ]
+      ])
+    })
+
+    it('leaves the prompts as they are without issues', () => {
+      render(EmptyState, {
+        props: { hasSelection: true, issueCount: 0 },
+        global: { plugins: [i18n] }
+      })
+
+      expect(screen.getAllByRole('button')[0]).toHaveTextContent(
+        LOCAL_PROMPTS[0].text
+      )
+      expect(
+        screen.getByRole('button', { name: LOCAL_PROMPTS[4].text })
+      ).toBeInTheDocument()
+    })
+  })
+
   it('renders every local suggestion without truncating the inserted prompt', async () => {
     const user = userEvent.setup()
     const { emitted } = render(EmptyState, {

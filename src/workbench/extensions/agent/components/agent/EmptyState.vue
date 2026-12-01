@@ -15,15 +15,19 @@ import { starterPromptAttribution } from '@/workbench/extensions/agent/utils/sta
 const {
   userName,
   hasSelection = false,
-  greeting
+  greeting,
+  issueCount = 0
 } = defineProps<{
   userName?: string
   hasSelection?: boolean
   greeting?: AgentGreeting
+  /** Issues in the open workflow; above 0, "Fix the N issues" takes slot 1. */
+  issueCount?: number
 }>()
 const emit = defineEmits<{
   insert: [text: string, prompt: AgentStarterPromptAttribution]
   prefilled: [delayMs: number]
+  fixIssues: []
 }>()
 
 const { t, te, tm, locale } = useI18n()
@@ -47,32 +51,67 @@ const promptIcons = [
   isCloud ? 'icon-[lucide--scan-search]' : 'icon-[lucide--puzzle]',
   'icon-[lucide--message-circle-warning]'
 ]
+const FIX_ERRORS_PROMPT_INDEX = 4
+
+type Suggestion =
+  | { kind: 'fixIssues'; text: string; icon: string }
+  | {
+      kind: 'starter'
+      text: string
+      prompt: string
+      index: number
+      icon: string
+    }
+
+// The proactive-greeting control set (variant A) keeps its own prompts.
+const showsFixIssues = computed(
+  () => issueCount > 0 && greeting?.variant !== 'A'
+)
 const prompts = computed(() => tm(selectedPromptKey.value) as string[])
-const suggestions = computed(() =>
-  greeting?.variant === 'A'
-    ? (
-        tm('agent.proactiveGreeting.controlPrompts') as {
-          label: string
-          prompt: string
-        }[]
-      ).map((item, index) => ({
-        text: item.label,
-        prompt: item.prompt,
-        index,
-        icon: promptIcons[index] ?? 'icon-[lucide--sparkles]',
-        requiresSelection: false
-      }))
-    : prompts.value
-        .map((text, index) => ({
-          text,
-          prompt: text,
+const starterSuggestions = computed<Extract<Suggestion, { kind: 'starter' }>[]>(
+  () =>
+    greeting?.variant === 'A'
+      ? (
+          tm('agent.proactiveGreeting.controlPrompts') as {
+            label: string
+            prompt: string
+          }[]
+        ).map((item, index) => ({
+          kind: 'starter',
+          text: item.label,
+          prompt: item.prompt,
           index,
-          icon: promptIcons[index] ?? 'icon-[lucide--sparkles]',
-          requiresSelection:
-            selectedPromptKey.value !== treatmentPromptKey &&
-            index === SELECTED_NODE_PROMPT_INDEX
+          icon: promptIcons[index] ?? 'icon-[lucide--sparkles]'
         }))
-        .filter(({ requiresSelection }) => !requiresSelection || hasSelection)
+      : prompts.value
+          .map((text, index) => ({
+            kind: 'starter' as const,
+            text,
+            prompt: text,
+            index,
+            icon: promptIcons[index] ?? 'icon-[lucide--sparkles]',
+            requiresSelection:
+              selectedPromptKey.value !== treatmentPromptKey &&
+              index === SELECTED_NODE_PROMPT_INDEX
+          }))
+          .filter(({ requiresSelection }) => !requiresSelection || hasSelection)
+          .filter(
+            ({ index }) =>
+              !showsFixIssues.value || index !== FIX_ERRORS_PROMPT_INDEX
+          )
+          .map(({ requiresSelection: _, ...suggestion }) => suggestion)
+)
+const suggestions = computed<Suggestion[]>(() =>
+  showsFixIssues.value
+    ? [
+        {
+          kind: 'fixIssues',
+          text: t('agent.fixIssuesPrompt', { count: issueCount }, issueCount),
+          icon: 'icon-[lucide--message-circle-warning]'
+        },
+        ...starterSuggestions.value
+      ]
+    : starterSuggestions.value
 )
 const promptLocale = computed(() => {
   if (greeting?.variant === 'A')
@@ -94,6 +133,14 @@ function visiblePromptCount(): number {
   ).length
 }
 
+function onSuggestionClick(suggestion: Suggestion): void {
+  if (suggestion.kind === 'fixIssues') {
+    emit('fixIssues')
+    return
+  }
+  onPromptClick(suggestion.prompt, suggestion.text, suggestion.index)
+}
+
 function onPromptClick(prompt: string, label: string, index: number): void {
   emit(
     'insert',
@@ -101,7 +148,7 @@ function onPromptClick(prompt: string, label: string, index: number): void {
     starterPromptAttribution(
       label,
       index,
-      suggestions.value.length,
+      starterSuggestions.value.length,
       promptLocale.value,
       visiblePromptCount()
     )
@@ -133,7 +180,7 @@ function onPromptClick(prompt: string, label: string, index: number): void {
       >
         <Button
           v-for="(suggestion, displayIndex) in suggestions"
-          :key="suggestion.index"
+          :key="suggestion.kind === 'starter' ? suggestion.index : 'fix-issues'"
           type="button"
           variant="secondary"
           size="md"
@@ -143,9 +190,7 @@ function onPromptClick(prompt: string, label: string, index: number): void {
               displayIndex >= COMPACT_PROMPT_COUNT && '@max-[460px]:hidden'
             )
           "
-          @click="
-            onPromptClick(suggestion.prompt, suggestion.text, suggestion.index)
-          "
+          @click="onSuggestionClick(suggestion)"
         >
           <i
             :class="cn('size-3 text-muted-foreground', suggestion.icon)"

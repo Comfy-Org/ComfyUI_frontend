@@ -5,6 +5,8 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
@@ -34,6 +36,17 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+// With issues in the open workflow, slot 1 asks the agent about all of them.
+const askAgentPort = useAskAgentPort()
+const { totalErrorCount, askAgentContext } = useErrorOverlayState()
+const fixableIssueCount = computed(() =>
+  askAgentPort.canAskAgent.value ? totalErrorCount.value : 0
+)
+function askAgentAboutIssues(): void {
+  const context = askAgentContext.value
+  if (context) void askAgentPort.askAgentAboutIssues(context)
+}
 
 const openingTabChat = computed(() => openingWorkflowName !== undefined)
 
@@ -156,6 +169,8 @@ watch(
     :user-name
     :greeting
     :has-selection
+    :issue-count="fixableIssueCount"
+    @fix-issues="askAgentAboutIssues"
     @prefilled="emit('prefilled', $event)"
     @insert="(text, prompt) => emit('insert', text, prompt)"
   />

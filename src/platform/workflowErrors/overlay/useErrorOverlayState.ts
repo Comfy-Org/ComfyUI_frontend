@@ -247,6 +247,7 @@ export function useErrorOverlayState() {
     overlayMessage,
     overlayTitle,
     overlayGroupKeys,
+    totalErrorCount,
     askAgentContext
   }
 }
