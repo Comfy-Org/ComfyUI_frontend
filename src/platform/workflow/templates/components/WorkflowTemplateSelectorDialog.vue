@@ -165,7 +165,24 @@
         <p class="mb-2 text-lg">
           {{ $t('templateWorkflows.noResults', 'No templates found') }}
         </p>
-        <p class="text-sm">
+        <i18n-t
+          v-if="canAskAgentAboutSearch"
+          keypath="templateWorkflows.noResultsAskAgent"
+          tag="p"
+          class="text-sm"
+        >
+          <template #askAgent>
+            <Button
+              variant="link"
+              size="unset"
+              class="font-normal text-foreground underline opacity-70 hover:opacity-100"
+              @click="askAgentAboutSearch"
+            >
+              {{ $t('templateWorkflows.askAgentForHelp') }}
+            </Button>
+          </template>
+        </i18n-t>
+        <p v-else class="text-sm">
           {{
             $t(
               'templateWorkflows.noResultsHint',
@@ -479,6 +496,8 @@ import { isCloud } from '@/platform/distribution/types'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   downloadModel,
   isModelDownloadable,
@@ -712,6 +731,21 @@ watch(searchQuery, (value) => {
   if (value !== searchInput.value) searchInput.value = value
 })
 
+const askAgentPort = useAskAgentPort()
+const canAskAgentAboutSearch = computed(
+  () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== ''
+)
+
+function askAgentAboutSearch(): void {
+  const query = searchQuery.value.trim()
+  handleClose()
+  void askAgentPort.askAgentAboutIssues(
+    buildEntryPointContext('template_search', {
+      label: query,
+      problems: [{ message: `Template search with no results: "${query}"` }]
+    })
+  )
+}
 /**
  * Coordinates state between the selected navigation item and the sort order to
  * create deterministic, predictable behavior.
