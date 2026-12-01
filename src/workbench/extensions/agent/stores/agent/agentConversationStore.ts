@@ -1165,8 +1165,8 @@ export const useAgentConversationStore = defineStore(
         if (!retainedThreads.has(owner)) provisionalRetiredAsks.delete(owner)
       for (const [askId, submitted] of submittedAskAnswers) {
         if (retainedThreads.has(submitted.owner)) continue
-        clearAskRetirementWatchdog(askId)
         if (submitted.awaitingResolution === undefined) {
+          clearAskRetirementWatchdog(askId)
           submittedAskAnswers.delete(askId)
           setAskAnswering(askId, false)
         }
@@ -1187,6 +1187,10 @@ export const useAgentConversationStore = defineStore(
       if (timer === undefined) return
       clearTimeout(timer)
       askRetirementWatchdogs.delete(askId)
+    }
+
+    function hasPendingAskCommit(askId: string): boolean {
+      return askRetirementWatchdogs.has(askId)
     }
 
     function clearAskResolutionReportWatchdog(askId: string): void {
@@ -2934,6 +2938,7 @@ export const useAgentConversationStore = defineStore(
       discardAskState,
       askKind,
       commitAsk,
+      hasPendingAskCommit,
       retireAsk,
       isAskRetired,
       isAskPermanentlyRetired,

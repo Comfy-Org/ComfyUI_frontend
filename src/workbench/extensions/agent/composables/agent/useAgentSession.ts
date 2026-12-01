@@ -715,7 +715,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
   let receivedStatusSnapshot = false
-  let initialStatusWasOffline = false
   let resolutionChannelEpoch = 0
   interface RunningRecovery {
     controller: AbortController
@@ -788,7 +787,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       ownedGeneration === sessionGeneration &&
       owner === conversationStore.threadId
     ) {
-      pushError(notice)
+      pushAskNotice(notice)
       return
     }
     if (activeAskNoticeSink?.(owner, notice)) return
@@ -801,6 +800,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     while (pendingAskNotices.size > MAX_DELIVERED_ASKS)
       pendingAskNotices.delete(pendingAskNotices.keys().next().value!)
+  }
+
+  function drainPendingAskNotices(owner: string): void {
+    const pending = pendingAskNotices.get(owner)
+    if (!pending) return
+    pendingAskNotices.delete(owner)
+    for (const [notice, queuedAt] of pending.notices)
+      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS)
+        pushAskNotice(notice)
   }
 
   function recordPendingAskObservation(
@@ -838,6 +846,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     notices.value.push({ level: 'error', text })
   }
 
+  function pushAskNotice(text: string): void {
+    if (notices.value.some((notice) => notice.text === text)) return
+    pushError(text)
+  }
+
   const askNoticeSink: AskNoticeSink = (owner, notice) => {
     if (
       stopped ||
@@ -845,7 +858,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       owner !== conversationStore.threadId
     )
       return false
-    pushError(notice)
+    pushAskNotice(notice)
     return true
   }
 
@@ -901,14 +914,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     ownedGeneration = ++sessionGeneration
     connection = 'initial'
     receivedStatusSnapshot = false
-    initialStatusWasOffline = false
+    settleAnswersAfterChannelLoss(true)
     for (const awaiting of conversationStore.asksAwaitingResolution()) {
       if (awaiting.cleanupDeferred !== undefined) continue
       conversationStore.markAskAwaitingResolution(
         awaiting.askId,
         awaiting.kind,
         () => {
-          if (stopped) return false
           if (awaiting.kind === 'accepted') {
             reportAcceptedRecoveredAnswer(awaiting.askId, true, false)
             showOrQueueAskNotice(
@@ -932,6 +944,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         ? safeLocalStorage.getItem(threadStorageKey)
         : null
     const initialThreadId = surviving ?? stored
+    if (surviving !== null) drainPendingAskNotices(surviving)
     initializeWorkflowContext(initialThreadId !== null)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
@@ -1215,13 +1228,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     rememberSnapshotTurn(conversationStore.activeTurnId)
     reconcileLiveTurns('hydrate', threadId)
     readyThreadId.value = threadId
-    const pending = pendingAskNotices.get(threadId)
-    if (pending) {
-      pendingAskNotices.delete(threadId)
-      for (const [notice, queuedAt] of pending.notices)
-        if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS)
-          pushError(notice)
-    }
+    drainPendingAskNotices(threadId)
     drainHydration(buffer)
     const workflowReady = await workflow?.restored?.(
       conversationStore.latestWorkflowId,
@@ -2765,6 +2772,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return false
     }
     if (answeringAskIds.value.has(askId)) return false
+    const wasRetiredBeforeRequest = conversationStore.isAskRetired(
+      askId,
+      currentThreadId
+    )
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
     const minSelections = conversationStore.submittedAskMinSelections(askId)
     conversationStore.setAskAnswering(askId, true)
@@ -2793,6 +2804,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } catch (error) {
       if (
         !(error instanceof AgentApiError && error.status === 409) &&
+        !wasRetiredBeforeRequest &&
         conversationStore.isAskRetired(askId, currentThreadId)
       ) {
         conversationStore.completeAskResolutionReport(askId)
@@ -3083,7 +3095,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.retireAsk(
       askId,
       {
-        status: answerRetried ? 'unconfirmed' : 'retired'
+        status:
+          answerRetried || resolutionChannelWasLost ? 'unconfirmed' : 'retired'
       },
       threadId,
       true,
@@ -3122,7 +3135,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
           minSelections
         )
         conversationStore.markAskAwaitingResolution(askId, 'conflict', () => {
-          if (stopped) return false
           reportUnconfirmedConflict(askId, false)
           showOrQueueAskNotice(
             threadId,
@@ -3441,6 +3453,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.clearAskAwaitingResolution(event.data.ask_id)
     reportSupersededAnswer(event.data.ask_id, event.data)
     const preserveSubmitted = event.data.status === 'answered' && !namesAnswer
+    if (
+      preserveSubmitted &&
+      conversationStore.hasPendingAskCommit(event.data.ask_id)
+    )
+      return
     const preserveAnswering =
       preserveSubmitted &&
       inFlightAskAnswers.has(
@@ -3619,10 +3636,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       reconcileLiveTurns('reconnect')
     } else if (firstLive) {
-      if (initialStatusWasOffline) {
-        conversationStore.markActiveTurnMissedFrames()
-        reconcileLiveTurns('reconnect')
-      } else reconcileLiveTurns('hydrate')
+      reconcileLiveTurns('hydrate')
     }
   }
 
@@ -3655,7 +3669,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function handleSocketOffline(): void {
     if (connection === 'initial' && !receivedStatusSnapshot) {
       receivedStatusSnapshot = true
-      initialStatusWasOffline = true
       settleAnswersAfterChannelLoss(true)
       return
     }
@@ -4059,6 +4072,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (outcome.kind !== 'streaming') return
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
+    if (
+      outcome.pendingAsk !== undefined &&
+      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
+      conversationStore.hasApprovalShown(turn)
+    )
+      return
     if (
       !pendingAskConfirmed &&
       outcome.pendingAsk !== undefined &&
