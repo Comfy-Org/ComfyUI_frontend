@@ -21,6 +21,7 @@ import {
   ACCEPTED_VIDEO_TYPES,
   isUntypedOrVideoWithoutExtension,
   isUploadableVideo,
+  appendToMediaSelection,
   toMediaSelection
 } from '@/utils/mediaUploadUtil'
 
@@ -110,8 +111,10 @@ export const useImageUploadWidget = () => {
         })
 
         const newValue = selectionLimits
-          ? [...toMediaSelection(fileComboWidget.value), ...annotated].slice(
-              -selectionLimits.max
+          ? appendToMediaSelection(
+              fileComboWidget.value,
+              annotated,
+              selectionLimits.max
             )
           : allow_batch
             ? annotated

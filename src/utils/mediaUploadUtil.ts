@@ -39,3 +39,16 @@ export function toMediaSelection(value: unknown): string[] {
     return []
   return [value]
 }
+
+/** Appends uploaded filenames to a media selection, moving any already selected to the end, and keeps the newest `max`. */
+export function appendToMediaSelection(
+  value: unknown,
+  added: readonly string[],
+  max: number
+): string[] {
+  const addedNames = new Set(added)
+  return [
+    ...toMediaSelection(value).filter((name) => !addedNames.has(name)),
+    ...addedNames
+  ].slice(-max)
+}

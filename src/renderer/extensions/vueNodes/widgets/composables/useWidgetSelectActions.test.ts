@@ -228,11 +228,24 @@ describe('useWidgetSelectActions', () => {
       expect(useNodeOutputStore().nodeOutputs[locatorId]).toEqual(listPreview)
     })
 
-    it('appends an upload to a list-valued picker and keeps the newest up to max', async () => {
+    it.for([
+      {
+        name: 'appends an upload and keeps the newest up to max',
+        uploaded: 'uploaded.png',
+        max: 2,
+        expected: ['b.png', 'uploaded.png']
+      },
+      {
+        name: 'moves a re-uploaded file to the end instead of listing it twice',
+        uploaded: 'a.png',
+        max: 3,
+        expected: ['b.png', 'a.png']
+      }
+    ])('$name in a list-valued picker', async ({ uploaded, max, expected }) => {
       vi.mocked(api.fetchApi).mockResolvedValue(
         fromPartial<Response>({
           status: 200,
-          json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' })
+          json: () => Promise.resolve({ name: uploaded, subfolder: '' })
         })
       )
       const modelValue = ref<string | string[] | undefined>(['a.png', 'b.png'])
@@ -242,14 +255,14 @@ describe('useWidgetSelectActions', () => {
         widgetId: comboWidget(['a.png', 'b.png']),
         uploadFolder: () => 'input',
         uploadSubfolder: () => undefined,
-        selectionLimits: () => ({ min: 0, max: 2 })
+        selectionLimits: () => ({ min: 0, max })
       })
 
       await handleFilesUpdate([
-        new File(['test'], 'uploaded.png', { type: 'image/png' })
+        new File(['test'], uploaded, { type: 'image/png' })
       ])
 
-      expect(modelValue.value).toEqual(['b.png', 'uploaded.png'])
+      expect(modelValue.value).toEqual(expected)
     })
 
     it('gives each concurrent upload the response timeout of the whole batch', async () => {

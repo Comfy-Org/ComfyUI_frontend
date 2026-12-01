@@ -25,6 +25,7 @@ import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
   isExtensionlessVideo,
   isUntypedOrVideoWithoutExtension,
+  appendToMediaSelection,
   toMediaSelection
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
@@ -206,10 +207,11 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
       addMissingOptionValues(id, uploadedPaths)
       const limits = toValue(options.selectionLimits)
       if (limits) {
-        modelValue.value = [
-          ...toMediaSelection(modelValue.value),
-          ...toMediaSelection(uploadedPaths)
-        ].slice(-limits.max)
+        modelValue.value = appendToMediaSelection(
+          modelValue.value,
+          toMediaSelection(uploadedPaths),
+          limits.max
+        )
       } else {
         const [uploadedPath] = uploadedPaths
         if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)
