@@ -1178,7 +1178,13 @@ export const useAgentConversationStore = defineStore(
       if (typeof turn === 'string') {
         provisionalRetiredAsks.delete(turn)
         for (const [askId, submitted] of submittedAskAnswers)
-          if (submitted.owner === turn) submittedAskAnswers.delete(askId)
+          if (
+            submitted.owner === turn &&
+            submitted.cleanupDeferred === undefined &&
+            submitted.awaitingResolution === undefined &&
+            !answeringAskIds.value.has(askId)
+          )
+            submittedAskAnswers.delete(askId)
         return
       }
       clearSettledProvisionalAsks(turn)
