@@ -7,7 +7,7 @@
     :aria-label="t('blankCanvasAgent.results')"
     :aria-busy="isSearching"
   >
-    <p v-if="noMatch" class="m-0 px-1 text-xs text-muted-foreground">
+    <p v-if="noMatch" class="m-0 px-2 text-xs text-muted-foreground">
       {{ t('blankCanvasAgent.noMatch') }}
     </p>
 
@@ -131,7 +131,8 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const AGENT: BlankCanvasTarget = { kind: 'agent' }
-const sectionLabelClass = 'm-0 px-1 text-xs font-normal text-muted-foreground'
+const sectionLabelClass =
+  'm-0 px-2 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
 const best = computed(() => matches[0])
 const others = computed(() => matches.slice(1))

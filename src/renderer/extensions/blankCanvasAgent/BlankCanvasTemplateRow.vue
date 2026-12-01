@@ -3,7 +3,7 @@
     <Button
       variant="link"
       size="link"
-      class="self-start px-2 text-xs"
+      class="self-start px-2 text-xs tracking-wide uppercase"
       data-testid="blank-canvas-agent-browse-all"
       @click="emit('browseAll')"
     >

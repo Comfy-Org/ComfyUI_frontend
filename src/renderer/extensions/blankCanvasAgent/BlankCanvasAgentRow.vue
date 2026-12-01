@@ -4,7 +4,7 @@
     size="unset"
     :class="
       cn(
-        'h-auto w-full justify-start gap-3 rounded-xl p-3 text-left whitespace-normal hover:bg-secondary/50',
+        'h-auto w-full justify-start gap-3 rounded-lg bg-secondary/30 p-2 text-left whitespace-normal hover:bg-secondary/50',
         active && 'bg-secondary/50 ring-1 ring-ring'
       )
     "

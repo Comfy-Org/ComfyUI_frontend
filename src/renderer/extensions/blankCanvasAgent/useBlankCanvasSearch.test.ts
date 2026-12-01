@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
-import { orderTargets, sameTarget } from './useBlankCanvasSearch'
+import { orderTargets, sameTarget, stepAcross } from './useBlankCanvasSearch'
 
 function template(name: string): TemplateInfo {
   return { name, description: '', mediaType: 'image', mediaSubtype: 'webp' }
@@ -59,5 +59,28 @@ describe('sameTarget', () => {
     ).toBe(false)
     expect(sameTarget(null, { kind: 'agent' })).toBe(false)
     expect(sameTarget({ kind: 'agent' }, { kind: 'agent' })).toBe(true)
+  })
+})
+
+describe('stepAcross', () => {
+  const targets = orderTargets([best, other, template('third')], {
+    strong: true,
+    canAskAgent: true
+  })
+  // best, agent, other, third
+
+  it('skips the agent row between cards', () => {
+    expect(stepAcross(targets, 0, 1)).toBe(2)
+    expect(stepAcross(targets, 2, -1)).toBe(0)
+  })
+
+  it('stays put at either end', () => {
+    expect(stepAcross(targets, 3, 1)).toBe(3)
+    expect(stepAcross(targets, 0, -1)).toBe(0)
+  })
+
+  it('leaves the text cursor alone until a card is picked', () => {
+    expect(stepAcross(targets, null, 1)).toBeNull()
+    expect(stepAcross(targets, 1, 1)).toBeNull()
   })
 })

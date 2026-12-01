@@ -34,6 +34,8 @@
             @keydown.enter.prevent="act(enterTarget)"
             @keydown.down.prevent="moveActive(1)"
             @keydown.up.prevent="moveActive(-1)"
+            @keydown.left="onAcross($event, -1)"
+            @keydown.right="onAcross($event, 1)"
             @keydown.escape.prevent="query = ''"
           />
           <InputGroupAddon v-if="hasQuery && enterTarget" align="inline-end">
@@ -141,18 +143,23 @@ const hasQuery = computed(() => trimmedQuery.value.length > 0)
 // One instance serves every tab, so a new tab starts with an empty bar.
 watch(activePath, () => (query.value = ''))
 
-const { matches, strong, isSearching, activeTarget, enterTarget, moveActive } =
+const { matches, strong, isSearching, enterTarget, moveActive, moveAcross } =
   useBlankCanvasSearch(query, canAskAgent)
+
+function onAcross(event: KeyboardEvent, step: 1 | -1): void {
+  if (moveAcross(step)) event.preventDefault()
+}
 
 const isBusy = computed(
   () => isOpeningAgent.value || loadingTemplateId.value !== null
 )
 
 const enterLabel = computed(() => {
-  if (enterTarget.value?.kind === 'agent') return t('blankCanvasAgent.askAgent')
-  return activeTarget.value
-    ? t('blankCanvasAgent.open')
-    : t('blankCanvasAgent.openBestMatch')
+  const target = enterTarget.value
+  if (target?.kind === 'agent') return t('blankCanvasAgent.askAgent')
+  return target?.template.isApp
+    ? t('blankCanvasAgent.openApp')
+    : t('blankCanvasAgent.openTemplate')
 })
 
 async function openTemplate(template: TemplateInfo): Promise<void> {
