@@ -42,6 +42,14 @@ export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> = {
   }
 }
 
+export function entryPointPanelSource(
+  entryPoint: AgentEntryPoint | undefined
+): Exclude<AgentEntryPoint, 'workflow_issues'> | 'error_context' {
+  return entryPoint === undefined || entryPoint === 'workflow_issues'
+    ? 'error_context'
+    : entryPoint
+}
+
 export function entryPointAskKey(
   entryPoint: AgentEntryPoint,
   distribution: AskDistribution
