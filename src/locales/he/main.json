@@ -135,10 +135,10 @@
     "entryStarting": "הסוכן מתחיל לפעול…",
     "entryStartingReason": "ComfyUI מפעיל את הסוכן: {reason}",
     "feedbackCaption": "שיתוף משוב",
+    "firstChatFreeNotice": "נסה את הצ'אט הראשון שלך בחינם!",
     "focusNode": "הצג בקנבס",
     "focusNodeLabel": "הצג את {node} בקנבס",
     "followedChatOpenFailed": "לא ניתן היה לפתוח את הצ'אט עבור {workflowName}.",
-    "freeUseNotice": "נסה את הצ'אט הראשון שלך בחינם!",
     "freeUseNoticeLabel": "הודעת שימוש חינם",
     "friend": "שם",
     "gotIt": "הבנתי",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "מטא",
@@ -4130,11 +4131,12 @@
     "checkFailed": "לא ניתן היה לבדוק תהליך עבודה זה ב-Comfy Cloud. נסו שוב.",
     "cloudButton": {
       "checking": "מתבצעת בדיקה של Comfy Cloud…",
-      "tooltip": "הפעלה ב-Comfy Cloud"
+      "tooltip": "הפעל תהליך עבודה זה ב-Comfy Cloud"
     },
     "deploySetup": "פרסו את ההגדרה שלכם ב-Comfy Cloud",
     "deploySetupDialog": {
       "body": "פרסמו את ההגדרה המקומית שלכם ל-Comfy Cloud כ-Build, ולאחר מכן השתמשו בה ב-ComfyUI או קראו לה כ-API עם התאמה אוטומטית לעומס.",
+      "missingDependenciesBody": "ב-Comfy Cloud חסרות כמה מהתלויות שבהן תהליך העבודה הזה משתמש. פרס את ההגדרה המקומית שלך ל-Comfy Cloud כ-Build, ולאחר מכן השתמש בה ב-ComfyUI או קרא לה כ-API עם התאמה אוטומטית לעומס.",
       "pointGpu": "הפעילו על מעבדי GPU חזקים בענן",
       "pointNodes": "הביאו את הצמתים והמודלים המותאמים אישית שלכם",
       "pointPricing": "שלמו רק בזמן שעובדי ה-GPU שלכם פעילים, בתוספת אחסון",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "האפשרות Open on Comfy Cloud אינה זמינה כעת עבור עורך זה.",
     "downloaded": "תהליך העבודה הורד",
     "downloadedDetail": "גררו ושחררו אותו אל Comfy Cloud בדפדפן שלכם כדי לפתוח אותו שם.",
+    "emptyWorkflow": "בתהליך העבודה הזה אין צמתים להפעלה. הוסף צמתים ושמור אותו, ולאחר מכן נסה שוב.",
     "handoffFailed": "לא ניתן היה לפתוח את תהליך העבודה מתוך ComfyUI במחשב שלכם",
     "handoffMissing": "תהליך העבודה שלכם לא הגיע",
     "handoffMissingDetail": "ComfyUI מפסיק להמתין לאחר 10 דקות. לחצו שוב על \"פתח ב-Comfy Cloud\" ב-ComfyUI.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "לא ניתן היה להכין תהליך עבודה זה עבור Comfy Cloud",
     "prepareFailedDetail": "בדקו את תהליך העבודה לאיתור שגיאות, שמרו אותו ונסו שוב.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud ישאל לפני כל בדיקה עד שתטען מחדש, אך ייתכן שיפסיק לשאול לאחר מכן.",
       "asksToSignIn": "Comfy Cloud יבקש מכם להיכנס לחשבון.",
+      "body": "פתח תהליך עבודה זה ב-Comfy Cloud, או פרס את ההגדרה המקומית שלך כ-Build אם הוא דורש צמתים מותאמים אישית.",
+      "checkCompatibility": "בדוק תאימות",
+      "consentNotSaved": "לא ניתן היה לשמור את בחירתך לגבי בדיקת Comfy Cloud",
+      "dontAskAgain": "אל תשאל שוב",
+      "dontAskAgainNotSaved": "ייתכן ש-Comfy Cloud ישאל שוב בפעם הבאה שתפתח את ComfyUI.",
       "openOnCloud": "פתחו ב-Comfy Cloud",
+      "pointApi": "השתמש בו ב-ComfyUI או קרא לו כ-API",
       "ready": "ל-Comfy Cloud יש כל צומת ומודל שבהם תהליך העבודה הזה משתמש. הוא ייפתח בלשונית חדשה, מוכן להפעלה.",
-      "title": "הפעלה ב-Comfy Cloud"
+      "readyWithUncheckedInputs": "ב-Comfy Cloud נמצאים כל הצמתים והמודלים שניתן היה לבדוק. לא ניתן היה לבדוק את המודלים עבור הקלטים הבאים: {inputs}. הוא ייפתח בכרטיסייה חדשה.",
+      "sends": "הבדיקה תשלח את שמות הצמתים והמודלים של תהליך עבודה זה אל Comfy Cloud.",
+      "uncheckedInput": "{input} ב-{nodeType}"
     },
     "verifyAccessFailed": "לא ניתן היה לאמת את הגישה ל-Comfy Cloud",
     "verifyAccessFailedDetail": "אם הלחצן Cloud עדיין זמין, בחרו שוב באפשרות Open on Comfy Cloud."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "ניווט בקנבס",
     "ColorPalette": "לוח צבעים",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
     "ContextMenu": "תפריט הקשר",
     "Credits": "קרדיטים",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "שמירת תהליך העבודה",
     "savedAsApp": "הומר לתהליך עבודה מסוג יישום",
     "savedAsWorkflow": "הומר לתהליך עבודה מסוג גרף צמתים בלבד",
+    "unreadableWorkflowMessage": "הקובץ השמור עבור {name} ריק או פגום, ולכן לא ניתן לפתוח אותו. אפשר למחוק אותו מתהליכי העבודה שלך.",
+    "unreadableWorkflowTitle": "לא ניתן לפתוח את תהליך העבודה הזה",
     "unsavedChangesLost": "השינויים שלא נשמרו ב־{name} כבר לא היו זמינים, ולכן הקובץ השמור נותר ללא שינוי.",
     "unsavedChangesLostTitle": "השינויים שלא נשמרו לא נשמרו"
   },

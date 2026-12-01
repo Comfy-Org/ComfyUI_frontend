@@ -135,10 +135,10 @@
     "entryStarting": "エージェントを起動中…",
     "entryStartingReason": "ComfyUI はエージェントを起動しています: {reason}",
     "feedbackCaption": "フィードバックを共有",
+    "firstChatFreeNotice": "最初のチャットを無料で試してみましょう！",
     "focusNode": "キャンバスに表示",
     "focusNodeLabel": "キャンバスに {node} を表示",
     "followedChatOpenFailed": "{workflowName} のチャットを開けませんでした。",
-    "freeUseNotice": "最初のチャットは無料でお試しいただけます！",
     "freeUseNoticeLabel": "無料利用のお知らせ",
     "friend": "あなた",
     "gotIt": "了解",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "メタ",
@@ -4130,11 +4131,12 @@
     "checkFailed": "Comfy Cloud でこのワークフローを確認できませんでした。もう一度お試しください。",
     "cloudButton": {
       "checking": "Comfy Cloud を確認中…",
-      "tooltip": "Comfy Cloud で実行"
+      "tooltip": "このワークフローを Comfy Cloud で実行"
     },
     "deploySetup": "セットアップを Comfy Cloud にデプロイ",
     "deploySetupDialog": {
       "body": "ローカル環境をビルドとして Comfy Cloud にデプロイし、ComfyUI で使用するか、自動スケーリング API として呼び出します。",
+      "missingDependenciesBody": "Comfy Cloud には、このワークフローで使用されている依存関係の一部がありません。ローカル環境を Build として Comfy Cloud にデプロイし、ComfyUI で使用するか、自動スケーリング API として呼び出してください。",
       "pointGpu": "高性能なクラウド GPU で実行",
       "pointNodes": "カスタムノードとモデルを利用",
       "pointPricing": "GPU ワーカーの稼働中とストレージに対してのみ料金が発生します",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "このエディターでは現在、「Comfy Cloud で開く」は利用できません。",
     "downloaded": "ワークフローをダウンロードしました",
     "downloadedDetail": "ブラウザーの Comfy Cloud にドラッグ＆ドロップして、そこで開いてください。",
+    "emptyWorkflow": "このワークフローには実行するノードがありません。ノードを追加して保存してから、もう一度お試しください。",
     "handoffFailed": "お使いのコンピューター上の ComfyUI からワークフローを開けませんでした",
     "handoffMissing": "ワークフローが届きませんでした",
     "handoffMissingDetail": "ComfyUI は10分後に待機を停止します。ComfyUI で「Comfy Cloud で開く」をもう一度クリックしてください。",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "このワークフローを Comfy Cloud 用に準備できませんでした",
     "prepareFailedDetail": "ワークフローにエラーがないか確認し、保存してからもう一度お試しください。",
     "runDialog": {
+      "askAgainNotSaved": "再読み込みするまでは、Comfy Cloud は確認のたびに尋ねますが、その後は尋ねなくなる場合があります。",
       "asksToSignIn": "Comfy Cloud でサインインを求められます。",
+      "body": "このワークフローを Comfy Cloud で開くか、カスタムノードが必要な場合はローカル環境を Build としてデプロイしてください。",
+      "checkCompatibility": "互換性を確認",
+      "consentNotSaved": "Comfy Cloud の確認に関する選択を保存できませんでした",
+      "dontAskAgain": "今後表示しない",
+      "dontAskAgainNotSaved": "次回 ComfyUI を開いたときに、Comfy Cloud が再度確認を求める場合があります。",
       "openOnCloud": "Comfy Cloud で開く",
+      "pointApi": "ComfyUI で使用するか、API として呼び出す",
       "ready": "Comfy Cloud には、このワークフローで使用するすべてのノードとモデルがあります。新しいタブで開かれ、すぐに実行できます。",
-      "title": "Comfy Cloud で実行"
+      "readyWithUncheckedInputs": "Comfy Cloud には確認可能なすべてのノードとモデルがあります。次の入力についてはモデルを確認できませんでした: {inputs}。新しいタブで開きます。",
+      "sends": "確認すると、このワークフローのノード名とモデル名が Comfy Cloud に送信されます。",
+      "uncheckedInput": "{nodeType} の {input}"
     },
     "verifyAccessFailed": "Comfy Cloud へのアクセスを確認できませんでした",
     "verifyAccessFailedDetail": "Cloud ボタンがまだ表示されている場合は、再度「Comfy Cloud で開く」を選択してください。"
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "キャンバスナビゲーション",
     "ColorPalette": "カラーパレット",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfyデスクトップ",
     "ContextMenu": "コンテキストメニュー",
     "Credits": "クレジット",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "ワークフローを保存",
     "savedAsApp": "アプリワークフローに変換されました",
     "savedAsWorkflow": "ノードグラフのみのワークフローに変換されました",
+    "unreadableWorkflowMessage": "{name} の保存ファイルが空か破損しているため、開けません。ワークフローから削除できます。",
+    "unreadableWorkflowTitle": "このワークフローを開けません",
     "unsavedChangesLost": "{name}への未保存の変更は利用できなくなったため、保存済みのファイルはそのまま残されました。",
     "unsavedChangesLostTitle": "未保存の変更は保存されませんでした"
   },

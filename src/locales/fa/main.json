@@ -135,10 +135,10 @@
     "entryStarting": "عامل در حال راه‌اندازی است…",
     "entryStartingReason": "ComfyUI در حال راه‌اندازی عامل است: {reason}",
     "feedbackCaption": "بازخورد خود را به اشتراک بگذارید",
+    "firstChatFreeNotice": "اولین گفت‌وگوی خود را رایگان امتحان کنید!",
     "focusNode": "نمایش روی بوم",
     "focusNodeLabel": "نمایش {node} روی بوم",
     "followedChatOpenFailed": "چت برای {workflowName} باز نشد.",
-    "freeUseNotice": "اولین گفت‌وگوی خود را رایگان امتحان کنید!",
     "freeUseNoticeLabel": "اعلان استفادهٔ رایگان",
     "friend": "دوست عزیز",
     "gotIt": "متوجه شدم",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "متا",
@@ -4130,11 +4131,12 @@
     "checkFailed": "بررسی این workflow در Comfy Cloud ممکن نشد. دوباره تلاش کنید.",
     "cloudButton": {
       "checking": "در حال بررسی Comfy Cloud…",
-      "tooltip": "اجرا در Comfy Cloud"
+      "tooltip": "اجرای این workflow در Comfy Cloud"
     },
     "deploySetup": "راه‌اندازی خود را در Comfy Cloud مستقر کنید",
     "deploySetupDialog": {
       "body": "پیکربندی محلی خود را به‌صورت یک Build در Comfy Cloud مستقر کنید، سپس از آن در ComfyUI استفاده کنید یا آن را به‌عنوان یک API با مقیاس‌پذیری خودکار فراخوانی کنید.",
+      "missingDependenciesBody": "برخی از وابستگی‌هایی که این workflow استفاده می‌کند در Comfy Cloud موجود نیستند. تنظیمات محلی خود را به‌صورت یک Build در Comfy Cloud دیپلوی کنید، سپس از آن در ComfyUI استفاده کنید یا آن را به‌عنوان یک API با مقیاس‌پذیری خودکار فراخوانی کنید.",
       "pointGpu": "روی GPUهای قدرتمند ابری اجرا کنید",
       "pointNodes": "nodeها و مدل‌های سفارشی خود را بیاورید",
       "pointPricing": "فقط زمانی که workerهای GPU شما فعال هستند، به‌علاوهٔ هزینهٔ ذخیره‌سازی پرداخت کنید",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "Open on Comfy Cloud در حال حاضر برای این ویرایشگر در دسترس نیست.",
     "downloaded": "workflow دانلود شد",
     "downloadedDetail": "برای باز کردن آن در Comfy Cloud، آن را در مرورگر خود روی Comfy Cloud رها کنید.",
+    "emptyWorkflow": "این workflow هیچ nodeی برای اجرا ندارد. nodeها را اضافه و آن را ذخیره کنید، سپس دوباره تلاش کنید.",
     "handoffFailed": "workflow از ComfyUI روی رایانه شما باز نشد",
     "handoffMissing": "workflow شما نرسید",
     "handoffMissingDetail": "ComfyUI پس از ۱۰ دقیقه دیگر منتظر نمی‌ماند. دوباره در ComfyUI روی «Open on Comfy Cloud» کلیک کنید.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "آماده‌سازی این workflow برای Comfy Cloud ممکن نشد",
     "prepareFailedDetail": "workflow را از نظر خطا بررسی کنید، آن را ذخیره کنید و دوباره تلاش کنید.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud تا زمانی که بارگذاری مجدد کنید، پیش از هر بررسی سؤال خواهد کرد، اما ممکن است پس از آن دیگر سؤال نکند.",
       "asksToSignIn": "Comfy Cloud از شما می‌خواهد وارد حساب شوید.",
+      "body": "این workflow را در Comfy Cloud باز کنید، یا اگر به nodeهای سفارشی نیاز دارد، تنظیمات محلی خود را به‌صورت یک Build دیپلوی کنید.",
+      "checkCompatibility": "بررسی سازگاری",
+      "consentNotSaved": "انتخاب شما برای بررسی Comfy Cloud ذخیره نشد",
+      "dontAskAgain": "دوباره نپرس",
+      "dontAskAgainNotSaved": "ممکن است Comfy Cloud دفعهٔ بعد که ComfyUI را باز می‌کنید، دوباره بپرسد.",
       "openOnCloud": "باز کردن در Comfy Cloud",
+      "pointApi": "از آن در ComfyUI استفاده کنید یا آن را به‌عنوان یک API فراخوانی کنید",
       "ready": "Comfy Cloud همه nodeها و مدل‌های مورد استفاده این workflow را دارد. این workflow در یک تب جدید و آماده اجرا باز می‌شود.",
-      "title": "اجرا در Comfy Cloud"
+      "readyWithUncheckedInputs": "Comfy Cloud همهٔ nodeها و مدل‌هایی را که می‌توانست بررسی کند، دارد. مدل‌های این ورودی‌ها قابل بررسی نبودند: {inputs}. در یک زبانهٔ جدید باز می‌شود.",
+      "sends": "بررسی، نام nodeها و مدل‌های این workflow را به Comfy Cloud ارسال می‌کند.",
+      "uncheckedInput": "{input} در {nodeType}"
     },
     "verifyAccessFailed": "تأیید دسترسی به Comfy Cloud ممکن نشد",
     "verifyAccessFailedDetail": "اگر دکمهٔ Cloud همچنان در دسترس است، دوباره Open on Comfy Cloud را انتخاب کنید."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "ناوبری بوم",
     "ColorPalette": "پالت رنگ",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
     "ContextMenu": "منوی زمینه",
     "Credits": "اعتبارات",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "ذخیره workflow",
     "savedAsApp": "به گردش‌کار اپلیکیشن تبدیل شد",
     "savedAsWorkflow": "به گردش‌کار فقط گراف node تبدیل شد",
+    "unreadableWorkflowMessage": "فایل ذخیره‌شده برای {name} خالی یا آسیب‌دیده است، بنابراین نمی‌توان آن را باز کرد. می‌توانید آن را از workflowهای خود حذف کنید.",
+    "unreadableWorkflowTitle": "نمی‌توان این workflow را باز کرد",
     "unsavedChangesLost": "تغییرات ذخیره‌نشدهٔ {name} دیگر در دسترس نبودند؛ بنابراین فایل ذخیره‌شده بدون تغییر باقی ماند.",
     "unsavedChangesLostTitle": "تغییرات ذخیره‌نشده ذخیره نشدند"
   },

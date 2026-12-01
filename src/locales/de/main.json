@@ -135,10 +135,10 @@
     "entryStarting": "Agent wird gestartet…",
     "entryStartingReason": "ComfyUI startet den Agenten: {reason}",
     "feedbackCaption": "Feedback teilen",
+    "firstChatFreeNotice": "Testen Sie Ihren ersten Chat kostenlos!",
     "focusNode": "Auf Canvas anzeigen",
     "focusNodeLabel": "{node} auf Canvas anzeigen",
     "followedChatOpenFailed": "Der Chat für {workflowName} konnte nicht geöffnet werden.",
-    "freeUseNotice": "Testen Sie Ihren ersten Chat kostenlos!",
     "freeUseNoticeLabel": "Hinweis zur kostenlosen Nutzung",
     "friend": "da",
     "gotIt": "Verstanden",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -4130,11 +4131,12 @@
     "checkFailed": "Dieser Workflow konnte nicht auf Comfy Cloud überprüft werden. Versuchen Sie es erneut.",
     "cloudButton": {
       "checking": "Comfy Cloud wird überprüft…",
-      "tooltip": "Auf Comfy Cloud ausführen"
+      "tooltip": "Diesen Workflow auf Comfy Cloud ausführen"
     },
     "deploySetup": "Stellen Sie Ihr Setup in Comfy Cloud bereit",
     "deploySetupDialog": {
       "body": "Stellen Sie Ihr lokales Setup als Build in Comfy Cloud bereit und verwenden Sie es dann in ComfyUI oder rufen Sie es als automatisch skalierende API auf.",
+      "missingDependenciesBody": "Comfy Cloud fehlen einige der Abhängigkeiten, die dieser Workflow verwendet. Stellen Sie Ihr lokales Setup als Build in Comfy Cloud bereit und verwenden Sie es dann in ComfyUI oder rufen Sie es als automatisch skalierende API auf.",
       "pointGpu": "Führen Sie auf leistungsstarken Cloud-GPUs aus",
       "pointNodes": "Bringen Sie Ihre benutzerdefinierten Nodes und Modelle mit",
       "pointPricing": "Zahlen Sie nur, während Ihre GPU-Worker aktiv sind, zuzüglich Speicherplatz.",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "„Auf Comfy Cloud öffnen“ ist für diesen Editor derzeit nicht verfügbar.",
     "downloaded": "Workflow heruntergeladen",
     "downloadedDetail": "Legen Sie ihn in Ihrem Browser auf Comfy Cloud ab, um ihn dort zu öffnen.",
+    "emptyWorkflow": "Dieser Workflow enthält keine auszuführenden Nodes. Fügen Sie Nodes hinzu und speichern Sie ihn, dann versuchen Sie es erneut.",
     "handoffFailed": "Der Workflow konnte nicht über ComfyUI auf Ihrem Computer geöffnet werden",
     "handoffMissing": "Ihr Workflow ist nicht angekommen",
     "handoffMissingDetail": "ComfyUI wartet nach 10 Minuten nicht mehr. Klicken Sie in ComfyUI erneut auf „In Comfy Cloud öffnen“.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "Dieser Workflow konnte nicht für Comfy Cloud vorbereitet werden",
     "prepareFailedDetail": "Überprüfen Sie den Workflow auf Fehler, speichern Sie ihn und versuchen Sie es erneut.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud fragt vor jeder Prüfung, bis Sie die Seite neu laden, fragt danach möglicherweise aber nicht mehr.",
       "asksToSignIn": "Comfy Cloud fordert Sie auf, sich anzumelden.",
+      "body": "Öffnen Sie diesen Workflow in Comfy Cloud oder stellen Sie Ihr lokales Setup als Build bereit, wenn es benutzerdefinierte Nodes benötigt.",
+      "checkCompatibility": "Kompatibilität prüfen",
+      "consentNotSaved": "Ihre Auswahl für die Comfy-Cloud-Prüfung konnte nicht gespeichert werden",
+      "dontAskAgain": "Nicht erneut fragen",
+      "dontAskAgainNotSaved": "Comfy Cloud fragt möglicherweise erneut, wenn Sie ComfyUI das nächste Mal öffnen.",
       "openOnCloud": "In Comfy Cloud öffnen",
+      "pointApi": "In ComfyUI verwenden oder als API aufrufen",
       "ready": "Comfy Cloud enthält jeden Node und jedes Modell, den bzw. das dieser Workflow verwendet. Der Workflow wird in einem neuen Tab geöffnet und ist bereit zur Ausführung.",
-      "title": "Auf Comfy Cloud ausführen"
+      "readyWithUncheckedInputs": "Comfy Cloud verfügt über jeden Node und jedes Modell, die geprüft werden konnten. Die Modelle für diese Eingaben konnten nicht geprüft werden: {inputs}. Der Workflow wird in einem neuen Tab geöffnet.",
+      "sends": "Bei der Prüfung werden die Node- und Modellnamen dieses Workflows an Comfy Cloud gesendet.",
+      "uncheckedInput": "{input} auf {nodeType}"
     },
     "verifyAccessFailed": "Der Zugriff auf Comfy Cloud konnte nicht überprüft werden.",
     "verifyAccessFailedDetail": "Falls die Cloud-Schaltfläche weiterhin verfügbar ist, wählen Sie erneut „Auf Comfy Cloud öffnen“ aus."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "Canvas-Navigation",
     "ColorPalette": "Farbpalette",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
     "ContextMenu": "Kontextmenü",
     "Credits": "Credits",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "Workflow speichern",
     "savedAsApp": "In App-Workflow umgewandelt",
     "savedAsWorkflow": "In reinen Node-Graph-Workflow umgewandelt",
+    "unreadableWorkflowMessage": "Die gespeicherte Datei für {name} ist leer oder beschädigt und kann daher nicht geöffnet werden. Sie können sie aus Ihren Workflows löschen.",
+    "unreadableWorkflowTitle": "Dieser Workflow kann nicht geöffnet werden",
     "unsavedChangesLost": "Die nicht gespeicherten Änderungen an {name} waren nicht mehr verfügbar, daher blieb die gespeicherte Datei unverändert.",
     "unsavedChangesLostTitle": "Nicht gespeicherte Änderungen wurden nicht gespeichert"
   },

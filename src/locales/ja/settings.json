@@ -59,6 +59,9 @@
     "name": "選択ツールボックスを表示",
     "tooltip": "ノードが選択されているときにフローティングツールバーを表示し、よく使う操作に素早くアクセスできます。"
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "ノード名とモデル名を送信してComfy Cloudとの互換性を確認する前に尋ねる"
+  },
   "Comfy_ConfirmClear": {
     "name": "ワークフローをクリアする際に確認を要求する"
   },

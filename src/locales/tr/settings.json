@@ -59,6 +59,9 @@
     "name": "Seçim araç kutusunu göster",
     "tooltip": "Düğümler seçildiğinde, yaygın işlemlere hızlı erişim sağlayan bir araç çubuğu gösterir."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Düğüm ve model adlarını Comfy Cloud uyumluluğunu kontrol etmek için göndermeden önce sor"
+  },
   "Comfy_ConfirmClear": {
     "name": "İş akışını temizlerken onay iste"
   },

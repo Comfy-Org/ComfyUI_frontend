@@ -135,10 +135,10 @@
     "entryStarting": "جارٍ بدء الوكيل…",
     "entryStartingReason": "يبدأ ComfyUI الوكيل: {reason}",
     "feedbackCaption": "مشاركة الملاحظات",
+    "firstChatFreeNotice": "جرّب محادثتك الأولى مجانًا!",
     "focusNode": "إظهار على اللوحة",
     "focusNodeLabel": "إظهار {node} على اللوحة",
     "followedChatOpenFailed": "تعذر فتح الدردشة لـ {workflowName}.",
-    "freeUseNotice": "جرّب محادثتك الأولى مجانًا!",
     "freeUseNoticeLabel": "إشعار الاستخدام المجاني",
     "friend": "مرحبًا",
     "gotIt": "فهمت",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "بيانات وصفية",
@@ -4130,11 +4131,12 @@
     "checkFailed": "تعذّر التحقق من سير العمل هذا على Comfy Cloud. حاول مرة أخرى.",
     "cloudButton": {
       "checking": "جارٍ التحقق من Comfy Cloud…",
-      "tooltip": "شغّل على Comfy Cloud"
+      "tooltip": "شغّل سير العمل هذا على Comfy Cloud"
     },
     "deploySetup": "انشر إعدادك على Comfy Cloud",
     "deploySetupDialog": {
       "body": "انشر إعدادك المحلي على Comfy Cloud كإصدار Build، ثم استخدمه في ComfyUI أو استدعه كواجهة API ذات تحجيم تلقائي.",
+      "missingDependenciesBody": "يفتقر Comfy Cloud إلى بعض التبعيات التي يستخدمها سير العمل هذا. انشر إعدادك المحلي إلى Comfy Cloud كبنية، ثم استخدمه في ComfyUI أو استدعه كواجهة API ذات تحجيم تلقائي.",
       "pointGpu": "شغّل على وحدات GPU سحابية قوية",
       "pointNodes": "أحضر العُقد والنماذج المخصصة لديك",
       "pointPricing": "ادفع فقط أثناء تشغيل عاملي GPU، بالإضافة إلى التخزين",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "ميزة Open on Comfy Cloud غير متاحة حاليًا لهذا المحرر.",
     "downloaded": "تم تنزيل سير العمل",
     "downloadedDetail": "أفلته على Comfy Cloud في متصفحك لفتحه هناك.",
+    "emptyWorkflow": "لا يحتوي سير العمل هذا على عقد لتشغيلها. أضف عقدًا واحفظه، ثم حاول مرة أخرى.",
     "handoffFailed": "تعذّر فتح سير العمل من ComfyUI على جهاز الكمبيوتر لديك",
     "handoffMissing": "لم يصل سير العمل الخاص بك",
     "handoffMissingDetail": "يتوقف ComfyUI عن الانتظار بعد 10 دقائق. انقر «فتح على Comfy Cloud» في ComfyUI مرة أخرى.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "تعذّر تجهيز سير العمل هذا لـ Comfy Cloud",
     "prepareFailedDetail": "تحقق من وجود أخطاء في سير العمل، واحفظه، ثم حاول مرة أخرى.",
     "runDialog": {
+      "askAgainNotSaved": "سيسأل Comfy Cloud قبل كل تحقق إلى أن تعيد التحميل، لكنه قد يتوقف عن السؤال بعد ذلك.",
       "asksToSignIn": "سيطلب منك Comfy Cloud تسجيل الدخول.",
+      "body": "افتح سير العمل هذا على Comfy Cloud، أو انشر إعدادك المحلي كبنية إذا كان يحتاج إلى عقد مخصصة.",
+      "checkCompatibility": "تحقق من التوافق",
+      "consentNotSaved": "تعذّر حفظ اختيارك بشأن التحقق من Comfy Cloud",
+      "dontAskAgain": "لا تسأل مرة أخرى",
+      "dontAskAgainNotSaved": "قد يسأل Comfy Cloud مرة أخرى في المرة التالية التي تفتح فيها ComfyUI.",
       "openOnCloud": "فتح على Comfy Cloud",
+      "pointApi": "استخدمه في ComfyUI أو استدعه كواجهة API",
       "ready": "يحتوي Comfy Cloud على كل عقدة ونموذج يستخدمهما سير العمل هذا. سيفتح في علامة تبويب جديدة، جاهزًا للتشغيل.",
-      "title": "شغّل على Comfy Cloud"
+      "readyWithUncheckedInputs": "يحتوي Comfy Cloud على كل عقدة ونموذج تمكّن من التحقق منهما. تعذّر التحقق من النماذج لهذه المدخلات: {inputs}. يُفتح في علامة تبويب جديدة.",
+      "sends": "سيؤدي التحقق إلى إرسال أسماء العقد والنماذج الخاصة بسير العمل هذا إلى Comfy Cloud.",
+      "uncheckedInput": "{input} على {nodeType}"
     },
     "verifyAccessFailed": "تعذر التحقق من الوصول إلى Comfy Cloud",
     "verifyAccessFailedDetail": "إذا كان زر Cloud لا يزال متاحًا، فاختر Open on Comfy Cloud مرة أخرى."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "التنقل في لوحة الرسم",
     "ColorPalette": "لوحة الألوان",
     "Comfy": "كومفي",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "كومفي-سطح المكتب",
     "ContextMenu": "القائمة السياقية",
     "Credits": "الشكر",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "حفظ سير العمل",
     "savedAsApp": "تم التحويل إلى سير عمل تطبيق",
     "savedAsWorkflow": "تم التحويل إلى سير عمل مخطط العقد فقط",
+    "unreadableWorkflowMessage": "الملف المحفوظ لـ {name} فارغ أو تالف، لذا لا يمكن فتحه. يمكنك حذفه من سير العمل لديك.",
+    "unreadableWorkflowTitle": "تعذّر فتح سير العمل هذا",
     "unsavedChangesLost": "لم تعد التغييرات غير المحفوظة على {name} متاحة، لذا تُرك الملف المحفوظ كما كان.",
     "unsavedChangesLostTitle": "لم يتم حفظ التغييرات غير المحفوظة"
   },

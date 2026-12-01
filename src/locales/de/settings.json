@@ -59,6 +59,9 @@
     "name": "Auswahlwerkzeugleiste anzeigen",
     "tooltip": "Zeigt eine schwebende Werkzeugleiste an, wenn Nodes ausgewählt sind, und ermöglicht schnellen Zugriff auf häufige Aktionen."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Vor dem Senden von Node- und Modellnamen zur Überprüfung der Comfy Cloud-Kompatibilität fragen"
+  },
   "Comfy_ConfirmClear": {
     "name": "Bestätigung beim Leeren des Workflows anfordern"
   },

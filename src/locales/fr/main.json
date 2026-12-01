@@ -135,10 +135,10 @@
     "entryStarting": "Démarrage de l’agent…",
     "entryStartingReason": "ComfyUI démarre l’agent : {reason}",
     "feedbackCaption": "Partager vos commentaires",
+    "firstChatFreeNotice": "Essayez gratuitement votre première discussion !",
     "focusNode": "Afficher sur le canevas",
     "focusNodeLabel": "Afficher {node} sur le canevas",
     "followedChatOpenFailed": "Impossible d’ouvrir le chat pour {workflowName}.",
-    "freeUseNotice": "Essayez votre première discussion gratuitement !",
     "freeUseNoticeLabel": "Avis d'utilisation gratuite",
     "friend": "là",
     "gotIt": "Compris",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Méta",
@@ -4130,11 +4131,12 @@
     "checkFailed": "Impossible de vérifier ce workflow sur Comfy Cloud. Réessayez.",
     "cloudButton": {
       "checking": "Vérification de Comfy Cloud…",
-      "tooltip": "Exécuter sur Comfy Cloud"
+      "tooltip": "Exécuter ce flux de travail sur Comfy Cloud"
     },
     "deploySetup": "Déployez votre configuration sur Comfy Cloud",
     "deploySetupDialog": {
       "body": "Déployez votre configuration locale sur Comfy Cloud en tant que Build, puis utilisez-la dans ComfyUI ou appelez-la en tant qu’API à mise à l’échelle automatique.",
+      "missingDependenciesBody": "Comfy Cloud ne dispose pas de certaines dépendances utilisées par ce flux de travail. Déployez votre configuration locale sur Comfy Cloud sous forme de Build, puis utilisez-la dans ComfyUI ou appelez-la en tant qu’API à mise à l’échelle automatique.",
       "pointGpu": "Exécutez sur de puissants GPU dans le cloud",
       "pointNodes": "Emportez vos nœuds et modèles personnalisés",
       "pointPricing": "Ne payez que lorsque vos workers GPU sont actifs, plus le stockage",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "Ouvrir sur Comfy Cloud est actuellement indisponible pour cet éditeur.",
     "downloaded": "Workflow téléchargé",
     "downloadedDetail": "Déposez-le sur Comfy Cloud dans votre navigateur pour l’y ouvrir.",
+    "emptyWorkflow": "Ce flux de travail ne comporte aucun nœud à exécuter. Ajoutez des nœuds et enregistrez-le, puis réessayez.",
     "handoffFailed": "Impossible d’ouvrir le workflow depuis ComfyUI sur votre ordinateur",
     "handoffMissing": "Votre workflow n’est pas arrivé",
     "handoffMissingDetail": "ComfyUI cesse d’attendre après 10 minutes. Cliquez de nouveau sur Ouvrir dans Comfy Cloud dans ComfyUI.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "Impossible de préparer ce workflow pour Comfy Cloud",
     "prepareFailedDetail": "Vérifiez que le workflow ne contient pas d’erreurs, enregistrez-le, puis réessayez.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud demandera confirmation avant chaque vérification jusqu’à ce que vous rechargiez, mais pourrait cesser de le demander ensuite.",
       "asksToSignIn": "Comfy Cloud vous demandera de vous connecter.",
+      "body": "Ouvrez ce flux de travail sur Comfy Cloud, ou déployez votre configuration locale sous forme de Build s’il nécessite des nœuds personnalisés.",
+      "checkCompatibility": "Vérifier la compatibilité",
+      "consentNotSaved": "Impossible d’enregistrer votre choix de vérification Comfy Cloud",
+      "dontAskAgain": "Ne plus demander",
+      "dontAskAgainNotSaved": "Comfy Cloud pourra vous le redemander la prochaine fois que vous ouvrirez ComfyUI.",
       "openOnCloud": "Ouvrir dans Comfy Cloud",
+      "pointApi": "Utilisez-la dans ComfyUI ou appelez-la en tant qu’API",
       "ready": "Comfy Cloud contient tous les nœuds et modèles utilisés par ce workflow. Il s’ouvre dans un nouvel onglet, prêt à être exécuté.",
-      "title": "Exécuter sur Comfy Cloud"
+      "readyWithUncheckedInputs": "Comfy Cloud dispose de tous les nœuds et modèles qu’il a pu vérifier. Il n’a pas pu vérifier les modèles pour ces entrées : {inputs}. Il s’ouvre dans un nouvel onglet.",
+      "sends": "La vérification enverra les noms des nœuds et des modèles de ce flux de travail à Comfy Cloud.",
+      "uncheckedInput": "{input} sur {nodeType}"
     },
     "verifyAccessFailed": "Impossible de vérifier l’accès à Comfy Cloud",
     "verifyAccessFailedDetail": "Si le bouton Cloud est toujours disponible, sélectionnez à nouveau Ouvrir sur Comfy Cloud."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "Navigation sur le canevas",
     "ColorPalette": "Palette de Couleurs",
     "Comfy": "Confort",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
     "ContextMenu": "Menu Contextuel",
     "Credits": "Crédits",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "Enregistrer le flux de travail",
     "savedAsApp": "Converti en workflow d'application",
     "savedAsWorkflow": "Converti en workflow graphique de nœuds uniquement",
+    "unreadableWorkflowMessage": "Le fichier enregistré pour {name} est vide ou endommagé, il ne peut donc pas être ouvert. Vous pouvez le supprimer de vos flux de travail.",
+    "unreadableWorkflowTitle": "Impossible d’ouvrir ce flux de travail",
     "unsavedChangesLost": "Les modifications non enregistrées de {name} n’étaient plus disponibles, le fichier enregistré a donc été conservé tel quel.",
     "unsavedChangesLostTitle": "Les modifications non enregistrées n’ont pas pu être sauvegardées"
   },

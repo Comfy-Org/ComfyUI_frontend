@@ -135,10 +135,10 @@
     "entryStarting": "Ajan başlatılıyor…",
     "entryStartingReason": "ComfyUI ajanı başlatıyor: {reason}",
     "feedbackCaption": "Geri bildirim paylaşın",
+    "firstChatFreeNotice": "İlk sohbetinizi ücretsiz deneyin!",
     "focusNode": "Tuvalde göster",
     "focusNodeLabel": "{node} öğesini tuvalde göster",
     "followedChatOpenFailed": "{workflowName} için sohbet açılamadı.",
-    "freeUseNotice": "İlk sohbetinizi ücretsiz deneyin!",
     "freeUseNoticeLabel": "Ücretsiz kullanım bildirimi",
     "friend": "orada",
     "gotIt": "Anladım",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -4130,11 +4131,12 @@
     "checkFailed": "Bu iş akışı Comfy Cloud'da denetlenemedi. Tekrar deneyin.",
     "cloudButton": {
       "checking": "Comfy Cloud denetleniyor…",
-      "tooltip": "Comfy Cloud'da çalıştır"
+      "tooltip": "Bu iş akışını Comfy Cloud'da çalıştır"
     },
     "deploySetup": "Kurulumunuzu Comfy Cloud'a dağıtın",
     "deploySetupDialog": {
       "body": "Yerel kurulumunuzu Comfy Cloud'a bir Derleme olarak dağıtın, ardından ComfyUI'de kullanın veya otomatik ölçeklenen bir API olarak çağırın.",
+      "missingDependenciesBody": "Comfy Cloud'da bu iş akışının kullandığı bağımlılıkların bazıları eksik. Yerel kurulumunuzu Comfy Cloud'a bir Derleme olarak dağıtın, ardından ComfyUI'de kullanın veya otomatik ölçeklendirmeli bir API olarak çağırın.",
       "pointGpu": "Güçlü bulut GPU'larında çalıştırın",
       "pointNodes": "Özel düğümlerinizi ve modellerinizi getirin",
       "pointPricing": "Yalnızca GPU çalışanlarınız aktifken ve depolama için ödeme yapın",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "Comfy Cloud'da Aç şu anda bu düzenleyici için kullanılamıyor.",
     "downloaded": "İş akışı indirildi",
     "downloadedDetail": "Orada açmak için tarayıcınızda Comfy Cloud'un üzerine sürükleyip bırakın.",
+    "emptyWorkflow": "Bu iş akışında çalıştırılacak düğüm yok. Düğümler ekleyip kaydedin, ardından tekrar deneyin.",
     "handoffFailed": "İş akışı bilgisayarınızdaki ComfyUI'den açılamadı",
     "handoffMissing": "İş akışınız ulaşmadı",
     "handoffMissingDetail": "ComfyUI 10 dakika sonra beklemeyi bırakır. ComfyUI'de Comfy Cloud'da Aç'a tekrar tıklayın.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "Bu iş akışı Comfy Cloud için hazırlanamadı",
     "prepareFailedDetail": "İş akışında hata olup olmadığını kontrol edin, kaydedin ve tekrar deneyin.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud, yeniden yükleyene kadar her denetlemeden önce soracak; ancak bundan sonra sormayı bırakabilir.",
       "asksToSignIn": "Comfy Cloud sizden oturum açmanızı isteyecek.",
+      "body": "Bu iş akışını Comfy Cloud'da açın veya özel düğümlere ihtiyaç duyuyorsa yerel kurulumunuzu bir Derleme olarak dağıtın.",
+      "checkCompatibility": "Uyumluluğu denetle",
+      "consentNotSaved": "Comfy Cloud denetimi tercihiniz kaydedilemedi",
+      "dontAskAgain": "Bir daha sorma",
+      "dontAskAgainNotSaved": "Comfy Cloud, ComfyUI'yi bir sonraki açışınızda tekrar sorabilir.",
       "openOnCloud": "Comfy Cloud'da Aç",
+      "pointApi": "ComfyUI'de kullanın veya API olarak çağırın",
       "ready": "Comfy Cloud, bu iş akışının kullandığı tüm düğümlere ve modellere sahip. Çalıştırmaya hazır şekilde yeni bir sekmede açılır.",
-      "title": "Comfy Cloud'da çalıştır"
+      "readyWithUncheckedInputs": "Comfy Cloud, denetleyebildiği tüm düğüm ve modellere sahip. Şu girişlerin modellerini denetleyemedi: {inputs}. Yeni bir sekmede açılır.",
+      "sends": "Denetleme, bu iş akışının düğüm ve model adlarını Comfy Cloud'a gönderir.",
+      "uncheckedInput": "{nodeType} üzerindeki {input}"
     },
     "verifyAccessFailed": "Comfy Cloud erişimi doğrulanamadı",
     "verifyAccessFailedDetail": "Cloud düğmesi hâlâ kullanılabiliyorsa Comfy Cloud'da Aç'ı yeniden seçin."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "Tuval Gezinimi",
     "ColorPalette": "Renk Paleti",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Masaüstü",
     "ContextMenu": "Bağlam Menüsü",
     "Credits": "Krediler",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "İş akışını kaydet",
     "savedAsApp": "Uygulama iş akışına dönüştürüldü",
     "savedAsWorkflow": "Yalnızca düğüm grafiği iş akışına dönüştürüldü",
+    "unreadableWorkflowMessage": "{name} için kaydedilen dosya boş veya hasarlı olduğundan açılamıyor. İş akışlarınızdan silebilirsiniz.",
+    "unreadableWorkflowTitle": "Bu iş akışı açılamıyor",
     "unsavedChangesLost": "{name} için kaydedilmemiş değişiklikler artık kullanılamadığından, kaydedilmiş dosya olduğu gibi bırakıldı.",
     "unsavedChangesLostTitle": "Kaydedilmemiş değişiklikler kaydedilmedi"
   },
