@@ -412,6 +412,22 @@ function reportKeyboardCallbackFailure(
   })
 }
 
+/** Calls `onKeyDown` or `onKeyUp` on each selected node, as the canvas does for its own key events. */
+export function deliverNodeKeyCallbacks(
+  canvas: LGraphCanvas,
+  event: KeyboardEvent
+) {
+  if (canvas.selectOnly) return
+  const callback = event.type === 'keydown' ? 'onKeyDown' : 'onKeyUp'
+  for (const node of selectedCanvasNodes(canvas)) {
+    try {
+      node[callback]?.(event)
+    } catch (cause) {
+      reportKeyboardCallbackFailure(cause, node, event)
+    }
+  }
+}
+
 // Optimised buffers used during rendering
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
@@ -4463,23 +4479,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      if (!this.selectOnly) {
-        for (const node of selectedCanvasNodes(this)) {
-          try {
-            node.onKeyDown?.(e)
-          } catch (cause) {
-            reportKeyboardCallbackFailure(cause, node, e)
-          }
-        }
-      }
-    } else if (e.type == 'keyup' && !this.selectOnly) {
-      for (const node of selectedCanvasNodes(this)) {
-        try {
-          node.onKeyUp?.(e)
-        } catch (cause) {
-          reportKeyboardCallbackFailure(cause, node, e)
-        }
-      }
+      deliverNodeKeyCallbacks(this, e)
+    } else if (e.type == 'keyup') {
+      deliverNodeKeyCallbacks(this, e)
     }
 
     graph.change()

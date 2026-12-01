@@ -151,22 +151,6 @@ export function useNodeMouseCallbacks(
     deliver(node, 'onDblClick', event)
   })
 
-  useEventListener(target, 'keydown', (event: KeyboardEvent) => {
-    const element = event.target
-    if (
-      event.defaultPrevented ||
-      event.key === ' ' ||
-      (element instanceof HTMLElement &&
-        (element.isContentEditable ||
-          element.closest('input, textarea, select, button')))
-    )
-      return
-    const canvas = canvasStore.canvas
-    if (!canvas || canvasStore.isReadOnly || canvas.selectOnly) return
-    LGraphCanvas.active_canvas = canvas
-    canvas.processKey(event)
-  })
-
   useEventListener(target, 'pointerleave', (event: PointerEvent) => {
     const node = hoveredNode
     hoveredNode = undefined

@@ -37,8 +37,7 @@ async function renderHoverHost(nodeId: NodeId) {
           onPointermove: (e: PointerEvent) => e.stopPropagation()
         }),
         h('div', { class: 'lg-node-widget' }, [
-          h('input', { 'data-testid': 'widget-input' }),
-          h('textarea', { 'data-testid': 'widget-textarea' })
+          h('input', { 'data-testid': 'widget-input' })
         ]),
         h('div', { class: 'lg-slot', 'data-testid': 'slot' })
       ])
@@ -55,14 +54,6 @@ async function renderHoverHost(nodeId: NodeId) {
     doubleClick: () => doubleClick(nodeEl),
     doubleClickWidget: () => doubleClick(screen.getByTestId('widget-input')),
     doubleClickSlot: () => doubleClick(screen.getByTestId('slot')),
-    keyDown: (element = nodeEl) =>
-      element.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          key: 'z',
-          shiftKey: true,
-          bubbles: true
-        })
-      ),
     enter: () =>
       nodeEl.dispatchEvent(
         new PointerEvent('pointerenter', { clientX: 130, clientY: 245 })
@@ -152,23 +143,6 @@ describe('useNodeMouseCallbacks', () => {
     expect(downs).toEqual([{ pos: [30, 45], pointerIsDown: true }])
     expect(heldAfterOtherPointerRelease).toBe(true)
     expect(canvas.pointer_is_down).toBe(false)
-  })
-
-  it('delivers keyboard shortcuts to selected nodes without intercepting widget typing', async () => {
-    const graph = new LGraph()
-    const node = new LGraphNode('Shortcut')
-    graph.add(node)
-    const canvas = createCanvas(graph)
-    canvas.selectedItems = [node]
-    const keys: string[] = []
-    node.onKeyDown = (event) => keys.push(event.key)
-    const pointer = await renderHoverHost(node.id)
-
-    pointer.keyDown()
-    pointer.keyDown(screen.getByTestId('widget-input'))
-    pointer.keyDown(screen.getByTestId('widget-textarea'))
-
-    expect(keys).toEqual(['z'])
   })
 
   it('does not call onMouseDown while the canvas is select-only', async () => {
