@@ -336,7 +336,7 @@ describe('migrateWidgetsValues', () => {
     expect(migrateWidgetsValues(inputDefs, widgets, [1, 20])).toEqual([20])
   })
 
-  it('compacts a mid-list hole with a trailing skipped widget', () => {
+  it('leaves hole compaction to configure when no force-input slot is involved', () => {
     const holeInputDefs = {
       a: fromPartial<InputSpec>({ name: 'a' }),
       ui1: fromPartial<InputSpec>({ name: 'ui1' }),
@@ -352,7 +352,7 @@ describe('migrateWidgetsValues', () => {
 
     expect(
       migrateWidgetsValues(holeInputDefs, widgets, ['av', null, 'bv'])
-    ).toEqual(['av', 'bv'])
+    ).toEqual(['av', null, 'bv'])
   })
 
   it('migrates a sparse value array with a non-trailing skipped widget', () => {

@@ -4,8 +4,11 @@ import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock(import('@/scripts/app'))
 
 import { i18n, mergeCustomNodesI18n } from '@/i18n'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type {
+  IContextMenuValue,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
@@ -479,5 +482,102 @@ describe('addInputs ordering with forceInput', () => {
       'clip',
       'vae'
     ])
+  })
+})
+
+describe('loading legacy full-indexed widgets_values on a node-def node', () => {
+  const nodeName = 'TestLegacyWidgetValues'
+  const namedValuesRestore = LiteGraph.namedValuesRestore
+
+  afterEach(() => {
+    LiteGraph.namedValuesRestore = namedValuesRestore
+  })
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        input: {
+          required: {
+            a: ['INT', { default: 0 }],
+            b: ['INT', { default: 0 }]
+          }
+        },
+        input_order: { required: ['a', 'b'] }
+      })
+    )
+  })
+
+  function load(type: string, widgetsValues: (number | null)[]) {
+    const graph = new LGraph()
+    graph.configure({
+      ...graph.asSerialisable(),
+      nodes: [
+        {
+          id: 1,
+          type,
+          pos: [0, 0],
+          size: [200, 100],
+          flags: {},
+          order: 0,
+          mode: 0,
+          widgets_values: widgetsValues
+        }
+      ]
+    })
+    const widgets = graph.nodes[0].widgets ?? []
+    return {
+      names: widgets.map((widget) => widget.name),
+      values: widgets.map((widget) => widget.value)
+    }
+  }
+
+  function registerVariant(
+    type: string,
+    arrange: (node: LGraphNode, button: IBaseWidget) => void
+  ) {
+    const Base = LiteGraph.registered_node_types[nodeName]
+    class Variant extends Base {
+      constructor(title?: string) {
+        super(title ?? type)
+        const button = this.addWidget('button', 'action', 'Click', () => {})
+        button.serialize = false
+        arrange(this, button)
+      }
+    }
+    LiteGraph.registerNodeType(type, Variant)
+  }
+
+  it('compacts null holes at skipped widgets', () => {
+    registerVariant('TestLegacyHole', (node, button) => {
+      const [a, b] = node.widgets!
+      node.widgets!.splice(0, node.widgets!.length, a, button, b)
+    })
+
+    expect(load('TestLegacyHole', [20, null, 12345])).toEqual({
+      names: ['a', 'action', 'b'],
+      values: [20, 'Click', 12345]
+    })
+  })
+
+  it('reads compacted values by the layout before a duplicate was refused', () => {
+    LiteGraph.namedValuesRestore = false
+    registerVariant('TestLegacyRefusal', (node, button) => {
+      const [a, b] = node.widgets!
+      const duplicate = node.addWidget('number', 'a', 0, () => {})
+      Object.defineProperty(duplicate, 'name', {
+        value: 'a',
+        writable: false,
+        configurable: false,
+        enumerable: true
+      })
+      node.widgets!.splice(0, node.widgets!.length, button, a, duplicate, b)
+    })
+
+    expect(load('TestLegacyRefusal', [null, 2, 3])).toEqual({
+      names: ['action', 'a', 'b'],
+      values: ['Click', null, 3]
+    })
   })
 })
