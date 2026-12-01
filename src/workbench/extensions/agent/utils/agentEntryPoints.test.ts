@@ -26,4 +26,11 @@ describe('entryPointAskKey', () => {
       'agent.entryPoints.job_failure.ask'
     )
   })
+
+  it('asks to fix one issue or several', () => {
+    const key = entryPointAskKey('workflow_issues', 'local')
+
+    expect(i18n.global.t(key, 1)).toBe('Fix this issue.')
+    expect(i18n.global.t(key, 3)).toBe('Fix these issues.')
+  })
 })

@@ -30,6 +30,7 @@ export type AgentEntryPoint =
   | 'template_search'
   | 'model_search'
   | 'download_failure'
+  | 'workflow_issues'
 
 export interface AgentErrorContext {
   scope?: AgentErrorContextScope
