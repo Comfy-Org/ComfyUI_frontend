@@ -18,6 +18,7 @@ import {
   agentSocketAuthParams,
   ensureSignedIn,
   agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
   withAgentAuth
 } from './agentAuth'
 
@@ -325,4 +326,25 @@ describe('ensureSignedIn', () => {
       )
     }
   )
+})
+
+describe('agentSettingsCredentialRail', () => {
+  it('names the signed-out rail off Cloud without an account', () => {
+    expect(agentSettingsCredentialRail()).toBe('signed_out')
+  })
+
+  it('names the workspace token rail for a signed-in local account', () => {
+    signInPersonal()
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
+
+  it('names the API key rail when only a stored key signs the tab in', () => {
+    storedApiKey('stored-key')
+    expect(agentSettingsCredentialRail()).toBe('api_key')
+  })
+
+  it('names the workspace token rail on Cloud', () => {
+    distribution.isCloud = true
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
 })
