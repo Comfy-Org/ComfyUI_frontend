@@ -11,13 +11,13 @@ const budgetCapError = {
 }
 
 describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
-  it('names the budget, its reset date and that running jobs finish on Cloud', () => {
+  it('names the budget, its reset date and that running jobs may stop on Cloud', () => {
     expect(
       resolvePromptErrorMessage(budgetCapError, { isCloud: true })
     ).toEqual({
       displayTitle: "Your workflow didn't run",
       displayMessage:
-        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running will finish.'
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.'
     })
   })
 
@@ -27,7 +27,7 @@ describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
       resolvePromptErrorMessage(deploymentCapError, { isCloud: true })
         .displayMessage
     ).toBe(
-      "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again. Jobs that are already running will finish."
+      "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again. Jobs that are already running may also stop if they need more of this budget."
     )
   })
 

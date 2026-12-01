@@ -3522,7 +3522,7 @@
         "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
-        "runningJobsFinish": "Jobs that are already running will finish."
+        "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget."
       },
       "choosePlan": "Choose a plan"
     },

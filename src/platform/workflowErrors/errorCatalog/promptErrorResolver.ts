@@ -56,7 +56,7 @@ export function resolvePromptErrorMessage(
         : formatResetDate(budgetCapMessage.resetsAt)
     return {
       displayTitle: t('subscription.plansLink.runRefusedTitle'),
-      displayMessage: `${t(budgetCapMessage.key, { resetDate })} ${t('subscription.plansLink.budgetRefused.runningJobsFinish')}`
+      displayMessage: `${t(budgetCapMessage.key, { resetDate })} ${t('subscription.plansLink.budgetRefused.runningJobsMayStop')}`
     }
   }
 
