@@ -83,17 +83,6 @@
         "count": 1
       }
     },
-    "src/core/graph/serialization/graphSerializer.ts": {
-      "complexity_critical": {
-        "count": 1
-      },
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_moderate": {
-        "count": 2
-      }
-    },
     "tools/ci/src/bundle-categories.js": {
       "crap_moderate": {
         "count": 1

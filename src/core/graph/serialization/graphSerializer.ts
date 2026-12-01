@@ -34,6 +34,8 @@ import type {
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
 import { compareNodeIds, serializeNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 type GraphDocumentParts = Required<
@@ -79,82 +81,104 @@ function serialiseOwnedTopology(owner: LGraph) {
   }
 }
 
+function sortedByNodeId<T extends { id: NodeId }>(
+  items: readonly T[],
+  sortNodes: boolean
+): readonly T[] {
+  return sortNodes
+    ? [...items].sort((a, b) => compareNodeIds(a.id, b.id))
+    : items
+}
+
+function storedWithoutLiveAdapter(state: NodeState) {
+  return {
+    mismatch: `stored node ${state.id} has no live adapter`,
+    mismatchKind: 'stored_without_live_adapter',
+    nodeId: state.id,
+    stateGraphId: state.graphId
+  }
+}
+
+function liveWithoutStoredState(node: LGraphNode) {
+  return {
+    mismatch: `live node ${node.id} has no stored state`,
+    mismatchKind: 'live_without_stored_state',
+    nodeId: node.id,
+    nodeGraphId: node.graph?.id ?? null,
+    stateGraphId: node._state.graphId,
+    registrationRootGraphId: node._graphScope?.rootGraphId ?? null,
+    registrationOwningGraphId: node._graphScope?.owningGraphId ?? null
+  }
+}
+
+function storedAndLiveDiverged(state: NodeState, node: LGraphNode) {
+  return {
+    mismatch: `stored node ${state.id} has no live adapter; live node ${node.id} has no stored state`,
+    mismatchKind: 'stored_and_live_diverged',
+    storedOnlyNodeId: state.id,
+    storedOnlyStateGraphId: state.graphId,
+    liveOnlyNodeId: node.id,
+    liveOnlyNodeGraphId: node.graph?.id ?? null,
+    liveOnlyStateGraphId: node._state.graphId,
+    liveOnlyRegistrationRootGraphId: node._graphScope?.rootGraphId ?? null,
+    liveOnlyRegistrationOwningGraphId: node._graphScope?.owningGraphId ?? null
+  }
+}
+
+function describeNodeStateMismatch(
+  states: readonly NodeState[],
+  liveNodes: readonly LGraphNode[]
+) {
+  const liveIds = new Set(liveNodes.map((node) => node.id))
+  const stateIds = new Set(states.map((state) => state.id))
+  const storedOnly = states.find((state) => !liveIds.has(state.id))
+  const liveOnly = liveNodes.find((node) => !stateIds.has(node.id))
+  if (storedOnly && liveOnly) return storedAndLiveDiverged(storedOnly, liveOnly)
+  if (storedOnly) return storedWithoutLiveAdapter(storedOnly)
+  if (liveOnly) return liveWithoutStoredState(liveOnly)
+  return {
+    mismatch: `${states.length} stored nodes do not match ${liveNodes.length} live nodes`,
+    mismatchKind: 'count_mismatch'
+  }
+}
+
+function serialiseLiveNodesAfterMismatch(
+  owner: LGraph,
+  states: readonly NodeState[],
+  liveNodes: readonly LGraphNode[],
+  sortNodes: boolean
+) {
+  reportError(new Error('Graph serialization state mismatch'), {
+    surface: 'graph',
+    errorType: 'graph_serialization_state_mismatch',
+    sentryMode: 'once_per_page',
+    tags: { outcome: 'degraded' },
+    context: {
+      graphId: owner.id,
+      rootGraphId: owner.rootGraph.id,
+      ...describeNodeStateMismatch(states, liveNodes)
+    }
+  })
+  return sortedByNodeId(liveNodes, sortNodes).map((node) => node.serialize())
+}
+
 function serialiseStoredNodes(owner: LGraph, sortNodes: boolean) {
   const adapters = new Map(owner._nodes.map((node) => [node.id, node]))
-  const states = useNodeDataStore().getGraphNodesFor(
-    owner.rootGraph.id,
-    owner.id
+  const states = sortedByNodeId(
+    useNodeDataStore().getGraphNodesFor(owner.rootGraph.id, owner.id),
+    sortNodes
   )
-  const ordered = sortNodes
-    ? [...states].sort((a, b) => compareNodeIds(a.id, b.id))
-    : states
-  const serialisers = ordered.flatMap((state) => {
+  const serialisers = states.flatMap((state) => {
     const adapter = adapters.get(state.id)
     return adapter ? [{ adapter, state }] : []
   })
-  if (
-    serialisers.length !== ordered.length ||
-    ordered.length !== adapters.size
-  ) {
-    const liveNodes = [...adapters.values()]
-    const stateIds = new Set(ordered.map((state) => state.id))
-    const storedOnlyState = ordered.find((state) => !adapters.has(state.id))
-    const liveOnlyAdapter = liveNodes.find(
-      (adapter) => !stateIds.has(adapter.id)
+  if (serialisers.length !== states.length || states.length !== adapters.size)
+    return serialiseLiveNodesAfterMismatch(
+      owner,
+      states,
+      [...adapters.values()],
+      sortNodes
     )
-    const mismatchDetails = storedOnlyState
-      ? liveOnlyAdapter
-        ? {
-            mismatch: `stored node ${storedOnlyState.id} has no live adapter; live node ${liveOnlyAdapter.id} has no stored state`,
-            mismatchKind: 'stored_and_live_diverged',
-            storedOnlyNodeId: storedOnlyState.id,
-            storedOnlyStateGraphId: storedOnlyState.graphId,
-            liveOnlyNodeId: liveOnlyAdapter.id,
-            liveOnlyNodeGraphId: liveOnlyAdapter.graph?.id ?? null,
-            liveOnlyStateGraphId: liveOnlyAdapter._state.graphId,
-            liveOnlyRegistrationRootGraphId:
-              liveOnlyAdapter._graphScope?.rootGraphId ?? null,
-            liveOnlyRegistrationOwningGraphId:
-              liveOnlyAdapter._graphScope?.owningGraphId ?? null
-          }
-        : {
-            mismatch: `stored node ${storedOnlyState.id} has no live adapter`,
-            mismatchKind: 'stored_without_live_adapter',
-            nodeId: storedOnlyState.id,
-            stateGraphId: storedOnlyState.graphId
-          }
-      : liveOnlyAdapter
-        ? {
-            mismatch: `live node ${liveOnlyAdapter.id} has no stored state`,
-            mismatchKind: 'live_without_stored_state',
-            nodeId: liveOnlyAdapter.id,
-            nodeGraphId: liveOnlyAdapter.graph?.id ?? null,
-            stateGraphId: liveOnlyAdapter._state.graphId,
-            registrationRootGraphId:
-              liveOnlyAdapter._graphScope?.rootGraphId ?? null,
-            registrationOwningGraphId:
-              liveOnlyAdapter._graphScope?.owningGraphId ?? null
-          }
-        : {
-            mismatch: `${ordered.length} stored nodes do not match ${adapters.size} live nodes`,
-            mismatchKind: 'count_mismatch'
-          }
-    reportError(new Error('Graph serialization state mismatch'), {
-      surface: 'graph',
-      errorType: 'graph_serialization_state_mismatch',
-      sentryMode: 'once_per_page',
-      tags: { outcome: 'degraded' },
-      context: {
-        graphId: owner.id,
-        rootGraphId: owner.rootGraph.id,
-        ...mismatchDetails
-      }
-    })
-    const nodes = sortNodes
-      ? [...liveNodes].sort((a, b) => compareNodeIds(a.id, b.id))
-      : liveNodes
-    return nodes.map((node) => node.serialize())
-  }
   return serialisers.map(({ adapter, state }) =>
     adapter.serialize === LGraphNode.prototype.serialize
       ? adapter.serializeFromStoreState(state)
