@@ -230,3 +230,26 @@ describe('template tags', () => {
     expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
   })
 })
+
+describe('template source', () => {
+  it('makes no catalog call when the flag is off', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    renderPicker()
+    await screen.findByTestId('template-workflow-example')
+
+    await user.type(
+      await screen.findByRole('textbox', { name: /search/i }),
+      'example'
+    )
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([input]) =>
+          String(input).includes('/api/v1/catalog/templates')
+        )
+    ).toBe(false)
+  })
+})
