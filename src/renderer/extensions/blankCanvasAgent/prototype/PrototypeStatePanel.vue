@@ -49,6 +49,30 @@
         </ToggleGroup>
       </div>
 
+      <div class="flex flex-col gap-1 px-2">
+        <span class="text-xs text-muted-foreground">
+          {{ t('blankCanvasAgent.prototypeStates.shell') }}
+        </span>
+        <ToggleGroup
+          :model-value="treatment"
+          type="single"
+          :allow-empty="false"
+          class="justify-start"
+          data-testid="blank-canvas-prototype-shell"
+          @update:model-value="pickShell"
+        >
+          <ToggleGroupItem
+            v-for="option in shellOptions"
+            :key="option.value"
+            :value="option.value"
+            size="sm"
+            class="px-2"
+          >
+            {{ option.label }}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
       <div class="flex flex-col gap-1 px-2 pb-1">
         <span class="text-xs text-muted-foreground">
           {{ t('blankCanvasAgent.prototypeStates.search') }}
@@ -87,6 +111,7 @@ import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupIte
 import type { SampleQuery } from './prototypeFixtures'
 import { SAMPLE_QUERIES } from './prototypeFixtures'
 import { usePrototypeStates } from './prototypeStates'
+import { useShellTreatment } from './shellTreatment'
 
 /**
  * DES-1383 PROTOTYPE ONLY: lets reviewers switch between states without real
@@ -123,6 +148,21 @@ const searchOptions = [
   },
   { value: 'noMatch', label: t('blankCanvasAgent.prototypeStates.noMatch') }
 ] as const
+
+const { treatment } = useShellTreatment()
+const shellOptions = [
+  { value: 'none', label: t('blankCanvasAgent.prototypeStates.shellNone') },
+  { value: 'scrim', label: t('blankCanvasAgent.prototypeStates.shellScrim') },
+  {
+    value: 'hideToolbars',
+    label: t('blankCanvasAgent.prototypeStates.shellHideToolbars')
+  }
+] as const
+
+function pickShell(value: unknown): void {
+  const next = shellOptions.find((option) => option.value === value)?.value
+  if (next) treatment.value = next
+}
 
 function pickUser(value: unknown): void {
   const next = userOptions.find((option) => option.value === value)?.value

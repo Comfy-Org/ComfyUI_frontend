@@ -109,11 +109,13 @@
           !isBuilderMode &&
           !canvasStore.isPickingNodes
         "
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <GraphCanvasMenu
         v-if="canvasMenuEnabled && !isBuilderMode"
-        class="pointer-events-auto"
+        :class="cn('pointer-events-auto', startScreenChromeClass)"
+        :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
       <BlankCanvasPrompt v-if="comfyAppReady && blankCanvasAgentEnabled" />
@@ -146,6 +148,8 @@ import {
   isMiddleButtonHeld,
   isMiddlePointerInput
 } from '@/base/pointerUtils'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useCanvasChromeTreatment } from '@/renderer/extensions/blankCanvasAgent/prototype/shellTreatment'
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import TopMenuSection from '@/components/TopMenuSection.vue'
 import BottomPanel from '@/components/bottomPanel/BottomPanel.vue'
@@ -275,6 +279,11 @@ const openSubgraph = computed(() =>
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
 // DES-1383 prototype: off by default; nothing loads unless the setting is on.
+// DES-1383 prototype: the blank canvas start screen can dim or hide this chrome.
+const {
+  hidden: isChromeHiddenByStartScreen,
+  chromeClass: startScreenChromeClass
+} = useCanvasChromeTreatment('bottom')
 const BlankCanvasPrompt = defineAsyncComponent(
   () => import('@/renderer/extensions/blankCanvasAgent/BlankCanvasPrompt.vue')
 )

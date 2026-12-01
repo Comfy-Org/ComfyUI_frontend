@@ -6534,7 +6534,11 @@
       "emptyQuery": "Empty",
       "strongMatch": "Strong match",
       "partialMatch": "Partial",
-      "noMatch": "No match"
+      "noMatch": "No match",
+      "shell": "Shell",
+      "shellNone": "None",
+      "shellScrim": "Scrim",
+      "shellHideToolbars": "Hide toolbars"
     }
   },
   "agent": {

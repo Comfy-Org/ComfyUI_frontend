@@ -10,9 +10,10 @@
       they never move between the empty, typing and no-match states. Content
       below grows downward and scrolls on its own.
     -->
+    <ShellScrim />
     <div class="h-1/4 shrink-0" aria-hidden="true" />
     <div
-      class="pointer-events-auto mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
+      class="pointer-events-auto relative mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
       data-testid="blank-canvas-agent-header"
     >
       <h1 class="m-0 text-center text-2xl font-semibold text-foreground">
@@ -55,7 +56,7 @@
       </InputGroup>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <div class="relative min-h-0 flex-1 overflow-y-auto">
       <div
         class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-4 pb-16"
       >
@@ -109,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -128,7 +129,9 @@ import { useBlankCanvasAgent } from './useBlankCanvasAgent'
 import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import PrototypeStatePanel from './prototype/PrototypeStatePanel.vue'
+import ShellScrim from './prototype/ShellScrim.vue'
 import { usePrototypeStates } from './prototype/prototypeStates'
+import { useShellTreatment } from './prototype/shellTreatment'
 
 /**
  * DES-1383 prototype: the "What do you want to make?" prompt on an empty
@@ -158,6 +161,10 @@ const { matches, strong, isSearching, enterTarget, moveActive, moveAcross } =
   useBlankCanvasSearch(query, canAskAgent)
 
 const prototypeStates = usePrototypeStates()
+const { startScreenShown } = useShellTreatment()
+// Tells the canvas chrome to dim or step aside while this screen shows.
+watch(visible, (shown) => (startScreenShown.value = shown), { immediate: true })
+onUnmounted(() => (startScreenShown.value = false))
 
 function setQuery(next: string): void {
   query.value = next
