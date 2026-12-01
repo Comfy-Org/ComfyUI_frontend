@@ -538,7 +538,10 @@ describe('createSessionTokenMint', () => {
         }
       })
 
-      await mint.mint()
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE }
+      })
       clock.now += 14.5 * MINUTE
 
       expect(await mint.mint()).toMatchObject({
@@ -548,10 +551,10 @@ describe('createSessionTokenMint', () => {
       expect(sent).toHaveLength(2)
     })
 
-    it('still refuses a token the server already let expire', async () => {
+    it('refuses a token the server already let expire even when the slow browser would call it fresh', async () => {
       const { mint } = setup({
         respond: () => {
-          const serverNow = clock.now - HOUR
+          const serverNow = clock.now + HOUR
           return serverAnswer(serverNow, serverNow - MINUTE)
         }
       })
