@@ -4400,7 +4400,12 @@ describe('useAgentCrdtFollower', () => {
         surface: 'agent',
         errorType: 'failure_confirming_agent_doc_subscribe',
         level: 'warning',
-        tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+        tags: {
+          feature_area: 'agent',
+          operation: 'sync',
+          outcome: 'gave_up',
+          since_confirm_s: expect.any(Number)
+        }
       }
     )
     bridge().reconcile.mockClear()

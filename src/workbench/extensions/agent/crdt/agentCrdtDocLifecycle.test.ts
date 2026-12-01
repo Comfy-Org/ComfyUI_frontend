@@ -677,6 +677,30 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(resubscribe).not.toHaveBeenCalled()
   })
 
+  it('tags the give-up with the last refusal code and time since confirm', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.runOnlyPendingTimers()
+    }
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized',
+        since_confirm_s: expect.any(Number)
+      }
+    })
+    const tags = vi.mocked(reportError).mock.calls[0][1]?.tags
+    expect(tags?.since_confirm_s).toBeGreaterThanOrEqual(3600)
+  })
+
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)

@@ -159,6 +159,11 @@ export class AgentCrdtDocLifecycle {
   // no more often than DOC_ID_REFRESH_INTERVAL_MS, so a doc that keeps
   // delivering frames keeps its rebind window instead of lapsing mid-session.
   private lastPersistedAt = 0
+  // Diagnostics for a recoverable give-up: the last retryable refusal code
+  // and when the document last confirmed, so a report can tell an idle
+  // credential expiry from a refusal loop on a fresh subscribe.
+  private lastRetryableRefusalCode: string | null = null
+  private lastConfirmedAt: number | null = null
   // PM-1405: caps the fast catch-up probe to one shot per gap episode. Set on
   // the first confirmed subscribe of an episode, cleared when real content
   // arrives (the episode is over) or the episode restarts (bind/reconnect).
@@ -183,6 +188,8 @@ export class AgentCrdtDocLifecycle {
 
   onSubscribeConfirmed(): void {
     this.clearAckTimer()
+    this.lastConfirmedAt = Date.now()
+    this.lastRetryableRefusalCode = null
     this.gaveUp = false
     this.silenceReconnectSpent = false
     this.recoverableGiveUpReason = null
@@ -212,6 +219,7 @@ export class AgentCrdtDocLifecycle {
     }
     this.clearAckTimer()
     this.clearStaleProbe()
+    this.lastRetryableRefusalCode = code ?? 'none'
     this.scheduleSubscribeRetry()
     return false
   }
@@ -458,11 +466,27 @@ export class AgentCrdtDocLifecycle {
           surface: 'agent',
           errorType: 'failure_confirming_agent_doc_subscribe',
           level: 'warning',
-          tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+          tags: {
+            feature_area: 'agent',
+            operation: 'sync',
+            outcome: 'gave_up',
+            ...this.giveUpDiagnosticTags()
+          }
         }
       )
     }
     this.onGaveUp(reason)
+  }
+
+  private giveUpDiagnosticTags(): Record<string, string | number> {
+    const tags: Record<string, string | number> = {}
+    if (this.lastRetryableRefusalCode !== null)
+      tags.refusal_code = this.lastRetryableRefusalCode
+    if (this.lastConfirmedAt !== null)
+      tags.since_confirm_s = Math.round(
+        (Date.now() - this.lastConfirmedAt) / 1000
+      )
+    return tags
   }
 
   private clearSubscribeRetry(): void {
