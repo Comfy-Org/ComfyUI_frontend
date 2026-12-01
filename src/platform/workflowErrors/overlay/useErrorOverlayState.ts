@@ -226,7 +226,10 @@ export function useErrorOverlayState() {
         : buildAllErrorContext(groups, context, {
             label: t('agent.errorContext.allLabel')
           })
-    return overlayTitle.value ? { ...base, label: overlayTitle.value } : base
+    const isAggregate = overlayCopy.value === aggregateOverlayCopy.value
+    return overlayTitle.value && !isAggregate
+      ? { ...base, label: overlayTitle.value }
+      : base
   })
 
   const isVisible = computed(
