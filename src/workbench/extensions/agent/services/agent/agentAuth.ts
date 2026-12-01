@@ -1,6 +1,7 @@
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { authCredentialOf } from '@comfyorg/api-client/authCredential'
+import { webSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
@@ -54,6 +55,26 @@ export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
   } catch {
     return null
   }
+}
+
+/** Which credential source Agent-owned Global Settings rows read from now. */
+export type AgentCredentialRail =
+  | 'desktop_host'
+  | 'web_session'
+  | 'api_key'
+  | 'workspace_token'
+  | 'signed_out'
+
+/**
+ * Names the source `agentSettingsAuthHeader` asks, so a missing credential can
+ * be reported with the rail that produced nothing.
+ */
+export function agentSettingsCredentialRail(): AgentCredentialRail {
+  if (isDesktopHostSignedIn()) return 'desktop_host'
+  if (webSessionRequests()) return 'web_session'
+  if (isCloud) return 'workspace_token'
+  if (isApiKeySession()) return 'api_key'
+  return useAuthStore().isAuthenticated ? 'workspace_token' : 'signed_out'
 }
 
 export async function withAgentAuth(
