@@ -1611,6 +1611,16 @@
     "onHold": "On hold",
     "heldBudgetUsedUp": "Budget used up",
     "heldBudgetCheckUnavailable": "Held while budgets couldn't be checked",
+    "held": {
+      "resume": "Resume",
+      "select": "Select job",
+      "selectedCount": "{count} selected",
+      "deselectAll": "Deselect all",
+      "resumeSelected": "Resume selected",
+      "stillOnHold": "Jobs are still on hold",
+      "checkUnavailable": "Budgets couldn't be checked. Try again in a moment.",
+      "resumeFailed": "Couldn't resume jobs. Try again in a moment."
+    },
     "jobAddedToQueue": "Job queued",
     "jobQueueing": "Job queuing",
     "completedIn": "Finished in {duration}",
@@ -3519,6 +3529,16 @@
       "runRefusedWorkspaceCap": "This workspace has reached its spending limit.",
       "runRefusedProjectCap": "This project has reached its spending limit.",
       "runRefusedUserCap": "You've reached your spending limit in this workspace.",
+      "budgetRefused": {
+        "workspace": "This workspace has used its budget for this month. You can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "workspaceNoDate": "This workspace has used its budget for this month. Contact a workspace owner to raise it.",
+        "user": "You've used your budget in this workspace for this month. You can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "userNoDate": "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
+        "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
+        "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
+        "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget."
+      },
       "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
       "runRefusedGoogleSignIn": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
       "choosePlan": "Choose a plan"

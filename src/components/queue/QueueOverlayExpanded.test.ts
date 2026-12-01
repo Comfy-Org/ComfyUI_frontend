@@ -4,7 +4,8 @@ import { computed, defineComponent } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { JobListItem } from '@/composables/queue/useJobList'
+import type { JobGroup, JobListItem } from '@/composables/queue/useJobList'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
   useJobMenu: () => ({
@@ -13,6 +14,14 @@ vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
 }))
 
 vi.mock(import('@/composables/useErrorHandling'))
+
+const heldJobActions = vi.hoisted(() => ({
+  resumeJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>(),
+  cancelJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>()
+}))
+vi.mock(import('@/components/queue/useHeldJobResume'), () => ({
+  useHeldJobResume: () => heldJobActions
+}))
 
 import QueueOverlayExpanded from '@/components/queue/QueueOverlayExpanded.vue'
 
@@ -42,7 +51,9 @@ const JobAssetsListStub = defineComponent({
       triggerDelete: () => emit('delete-item', testJob),
       triggerView: () => emit('view-item', testJob),
       triggerMenu: (item: JobListItem, event: Event) =>
-        emit('menu', item, event)
+        emit('menu', item, event),
+      selectHeld: () =>
+        emit('update:selectedJobIds', ['held-1', 'held-2', 'gone'])
     }
   },
   template: `
@@ -53,6 +64,7 @@ const JobAssetsListStub = defineComponent({
       <button data-testid="stub-menu-first" @click="triggerMenu(testJob, $event)" />
       <button data-testid="stub-menu-second" @click="triggerMenu(secondJob, $event)" />
       <button data-testid="stub-menu-context" @contextmenu="triggerMenu(testJob, $event)" />
+      <button data-testid="stub-select-held" @click="selectHeld()" />
     </div>
   `
 })
@@ -79,7 +91,7 @@ const global = {
     createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: { contextMenu: { new: 'New' } } }
+      messages: { en: enMessages }
     })
   ]
 }
@@ -136,5 +148,64 @@ describe('QueueOverlayExpanded', () => {
 
     await fireEvent.contextMenu(screen.getByTestId('stub-menu-context'))
     expect(await screen.findByRole('menu')).toBeVisible()
+  })
+
+  describe('held job selection', () => {
+    const heldGroups: JobGroup[] = [
+      {
+        key: 'today',
+        label: 'Today',
+        items: ['held-1', 'held-2'].map((id) => ({
+          id,
+          title: 'On hold',
+          meta: 'Budget used up',
+          state: 'held',
+          canResume: true
+        }))
+      }
+    ]
+
+    function renderWithSelection() {
+      const user = userEvent.setup()
+      render(QueueOverlayExpanded, {
+        props: { ...defaultProps, displayedJobGroups: heldGroups },
+        global
+      })
+      return user
+    }
+
+    it('shows no selection bar until a held job is selected', () => {
+      renderWithSelection()
+
+      expect(
+        screen.queryByRole('button', { name: 'Resume selected' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('resumes the selected rows that are still resumable and clears the selection', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      expect(screen.getByText('2 selected')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Resume selected' }))
+
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith([
+        'held-1',
+        'held-2'
+      ])
+      expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
+    })
+
+    it('cancels the selected rows from the bar', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      await user.click(screen.getByRole('button', { name: 'Cancel job' }))
+
+      expect(heldJobActions.cancelJobs).toHaveBeenCalledWith([
+        'held-1',
+        'held-2'
+      ])
+    })
   })
 })

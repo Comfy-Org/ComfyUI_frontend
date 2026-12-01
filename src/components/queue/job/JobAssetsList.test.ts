@@ -52,6 +52,7 @@ const AssetsListItemStub = defineComponent({
     <div class="assets-list-item-stub"
          :data-preview-url="previewUrl"
          :data-is-video="isVideoPreview">
+      <slot name="leading" />
       <span>{{ primaryText }}</span>
       <button data-testid="preview-trigger" @click="emitPreviewClick" />
       <i v-if="iconName && !previewUrl" :class="iconName" @click="emitPreviewClick" />
@@ -119,12 +120,18 @@ function renderJobAssetsList({
   jobs = [],
   displayedJobGroups,
   attrs,
-  onViewItem
+  onViewItem,
+  onResumeItem,
+  selectedJobIds,
+  onUpdateSelectedJobIds
 }: {
   jobs?: TestJobListItem[]
   displayedJobGroups?: TestJobGroup[]
   attrs?: Record<string, string>
   onViewItem?: (item: JobListItem) => void
+  onResumeItem?: (item: JobListItem) => void
+  selectedJobIds?: string[]
+  onUpdateSelectedJobIds?: (ids: string[]) => void
 } = {}) {
   const user = userEvent.setup()
 
@@ -137,7 +144,12 @@ function renderJobAssetsList({
           items: jobs
         }
       ]) as JobGroup[],
-      ...(onViewItem && { onViewItem })
+      ...(onViewItem && { onViewItem }),
+      ...(onResumeItem && { onResumeItem }),
+      ...(selectedJobIds && { selectedJobIds }),
+      ...(onUpdateSelectedJobIds && {
+        'onUpdate:selectedJobIds': onUpdateSelectedJobIds
+      })
     },
     attrs,
     global: {
@@ -499,5 +511,68 @@ describe('JobAssetsList', () => {
 
     expect(screen.queryByTestId('job-details')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  describe('budget-held rows', () => {
+    const heldJob = (overrides: Partial<TestJobListItem> = {}) =>
+      buildJob({
+        id: 'held-1',
+        title: 'On hold',
+        meta: 'Budget used up',
+        state: 'held',
+        taskRef: createTaskRef(),
+        ...overrides
+      })
+
+    async function hoverRow(container: Element, jobId: string) {
+      await fireEvent.mouseEnter(
+        container.querySelector(`[data-job-id="${jobId}"]`)!
+      )
+    }
+
+    it('offers Resume on hover for a held job the server lets the caller resume', async () => {
+      const job = heldJob({ canResume: true })
+      const onResumeItem = vi.fn()
+      const { container, user } = renderJobAssetsList({
+        jobs: [job],
+        onResumeItem
+      })
+
+      await hoverRow(container, job.id)
+      await user.click(screen.getByRole('button', { name: 'Resume' }))
+
+      expect(onResumeItem).toHaveBeenCalledWith(job)
+    })
+
+    it('shows neither Resume nor a checkbox when the server says the caller cannot resume', async () => {
+      const job = heldJob({ canResume: false })
+      const { container } = renderJobAssetsList({ jobs: [job] })
+
+      await hoverRow(container, job.id)
+
+      expect(
+        screen.queryByRole('button', { name: 'Resume' })
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    })
+
+    it('adds and removes a resumable held job from the selection', async () => {
+      const onUpdateSelectedJobIds = vi.fn()
+      const { user, rerender } = renderJobAssetsList({
+        jobs: [heldJob({ canResume: true })],
+        selectedJobIds: ['other'],
+        onUpdateSelectedJobIds
+      })
+
+      await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
+      expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith([
+        'other',
+        'held-1'
+      ])
+
+      await rerender({ selectedJobIds: ['other', 'held-1'] })
+      await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
+      expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith(['other'])
+    })
   })
 })

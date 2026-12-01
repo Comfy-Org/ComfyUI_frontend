@@ -92,6 +92,8 @@ import {
   fetchQueue
 } from './fetchJobs'
 import type { FetchQueueOptions, QueueJobs } from './fetchJobs'
+import { resumeHeldJobs } from './resumeHeldJobs'
+import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
@@ -1800,6 +1802,14 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel jobs: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+  }
+
+  /**
+   * Resumes budget-held jobs via `POST /api/billing/budgets/held-jobs/resume`.
+   * With no ids the server picks every held job the caller may resume.
+   */
+  async resumeHeldJobs(jobIds?: string[]): Promise<HeldJobsResumeOutcome> {
+    return resumeHeldJobs(this.fetchApi.bind(this), jobIds)
   }
 
   /**

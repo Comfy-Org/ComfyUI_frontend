@@ -42,6 +42,7 @@ export type JobListItem = {
   iconName?: string
   iconImageUrl?: string
   showClear?: boolean
+  canResume?: boolean
   taskRef?: TaskItemImpl
   progressTotalPercent?: number
   progressCurrentPercent?: number
@@ -348,6 +349,7 @@ export function useJobList() {
         iconName: display.iconName,
         iconImageUrl: promptPreviewUrl ?? display.iconImageUrl,
         showClear: display.showClear,
+        canResume: task.job.budget_hold?.can_resume ?? false,
         taskRef: task,
         ...progressFills(progress, modelDownload),
         runningNodeName: progress?.currentNodeName,

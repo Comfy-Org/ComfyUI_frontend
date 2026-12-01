@@ -20,13 +20,22 @@
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
     />
 
-    <div class="min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1">
       <JobAssetsList
+        v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
+        @resume-item="resumeJobs([$event.id])"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
         @view-item="$emit('viewItem', $event)"
         @menu="onMenuItem"
+      />
+      <HeldJobSelectionBar
+        v-if="selectedResumableJobIds.length"
+        :count="selectedResumableJobIds.length"
+        @deselect="selectedHeldJobIds = []"
+        @resume="resumeSelected"
+        @cancel="cancelSelected"
       />
     </div>
 
@@ -35,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
@@ -45,14 +54,16 @@ import type {
   JobSortMode,
   JobTab
 } from '@/composables/queue/useJobList'
+import { useHeldJobResume } from '@/components/queue/useHeldJobResume'
 import { useJobMenu } from '@/composables/queue/useJobMenu'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
+import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
 
-defineProps<{
+const { displayedJobGroups } = defineProps<{
   headerTitle: string
   queuedCount: number
   selectedJobTab: JobTab
@@ -73,6 +84,29 @@ const emit = defineEmits<{
   (e: 'deleteItem', item: JobListItem): void
   (e: 'viewItem', item: JobListItem): void
 }>()
+
+const { resumeJobs, cancelJobs } = useHeldJobResume()
+const selectedHeldJobIds = ref<string[]>([])
+const selectedResumableJobIds = computed(() => {
+  const resumable = new Set(
+    displayedJobGroups.flatMap((group) =>
+      group.items.filter((item) => item.canResume).map((item) => item.id)
+    )
+  )
+  return selectedHeldJobIds.value.filter((id) => resumable.has(id))
+})
+
+async function resumeSelected() {
+  const jobIds = selectedResumableJobIds.value
+  selectedHeldJobIds.value = []
+  await resumeJobs(jobIds)
+}
+
+async function cancelSelected() {
+  const jobIds = selectedResumableJobIds.value
+  selectedHeldJobIds.value = []
+  await cancelJobs(jobIds)
+}
 
 const currentMenuItem = ref<JobListItem | null>(null)
 const {
