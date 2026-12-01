@@ -6,6 +6,8 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
 import { reduceAllNodes } from '@/utils/graphTraversalUtil'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+
 import type { ExecutionContext } from '@comfyorg/telemetry/types'
 
 type NodeMetrics = {
@@ -20,12 +22,7 @@ type NodeMetrics = {
   toolkit_node_names: string[]
 }
 
-export function getExecutionContext(): ExecutionContext {
-  const workflowStore = useWorkflowStore()
-  const templatesStore = useWorkflowTemplatesStore()
-  const nodeDefStore = useNodeDefStore()
-  const activeWorkflow = workflowStore.activeWorkflow
-
+function countNodeMetrics(graph: LGraph | undefined): NodeMetrics {
   const emptyMetrics: NodeMetrics = {
     custom_node_count: 0,
     api_node_count: 0,
@@ -37,49 +34,54 @@ export function getExecutionContext(): ExecutionContext {
     has_toolkit_nodes: false,
     toolkit_node_names: []
   }
-  const rootGraph = useApp().rootGraphOrUndefined
-  const nodeCounts = rootGraph
-    ? reduceAllNodes<NodeMetrics>(
-        rootGraph,
-        (metrics, node) => {
-          const nodeDef = nodeDefStore.fromLGraphNode(node)
-          const isCustomNode =
-            nodeDef?.nodeSource.type === NodeSourceType.CustomNodes
-          const isApiNode = nodeDef?.api_node
-          const isSubgraph =
-            typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
+  if (!graph) return emptyMetrics
 
-          if (isApiNode) {
-            metrics.has_api_nodes = true
-            const canonicalName = nodeDef.name
-            if (
-              canonicalName &&
-              !metrics.api_node_names.includes(canonicalName)
-            ) {
-              metrics.api_node_names.push(canonicalName)
-            }
-          }
+  const nodeDefStore = useNodeDefStore()
+  return reduceAllNodes<NodeMetrics>(
+    graph,
+    (metrics, node) => {
+      const nodeDef = nodeDefStore.fromLGraphNode(node)
+      const isCustomNode =
+        nodeDef?.nodeSource.type === NodeSourceType.CustomNodes
+      const isApiNode = nodeDef?.api_node
+      const isSubgraph =
+        typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
 
-          const isToolkitNode = TOOLKIT_NODES.has(node.type)
-          if (isToolkitNode) {
-            metrics.has_toolkit_nodes = true
-            const trackingName = nodeDef?.name ?? node.type
-            if (!metrics.toolkit_node_names.includes(trackingName)) {
-              metrics.toolkit_node_names.push(trackingName)
-            }
-          }
+      if (isApiNode) {
+        metrics.has_api_nodes = true
+        const canonicalName = nodeDef.name
+        if (canonicalName && !metrics.api_node_names.includes(canonicalName)) {
+          metrics.api_node_names.push(canonicalName)
+        }
+      }
 
-          metrics.custom_node_count += isCustomNode ? 1 : 0
-          metrics.api_node_count += isApiNode ? 1 : 0
-          metrics.toolkit_node_count += isToolkitNode ? 1 : 0
-          metrics.subgraph_count += isSubgraph ? 1 : 0
-          metrics.total_node_count += 1
+      const isToolkitNode = TOOLKIT_NODES.has(node.type)
+      if (isToolkitNode) {
+        metrics.has_toolkit_nodes = true
+        const trackingName = nodeDef?.name ?? node.type
+        if (!metrics.toolkit_node_names.includes(trackingName)) {
+          metrics.toolkit_node_names.push(trackingName)
+        }
+      }
 
-          return metrics
-        },
-        emptyMetrics
-      )
-    : emptyMetrics
+      metrics.custom_node_count += isCustomNode ? 1 : 0
+      metrics.api_node_count += isApiNode ? 1 : 0
+      metrics.toolkit_node_count += isToolkitNode ? 1 : 0
+      metrics.subgraph_count += isSubgraph ? 1 : 0
+      metrics.total_node_count += 1
+
+      return metrics
+    },
+    emptyMetrics
+  )
+}
+
+export function getExecutionContext(): ExecutionContext {
+  const workflowStore = useWorkflowStore()
+  const templatesStore = useWorkflowTemplatesStore()
+  const activeWorkflow = workflowStore.activeWorkflow
+
+  const nodeCounts = countNodeMetrics(useApp().rootGraphOrUndefined)
 
   if (activeWorkflow?.filename) {
     // Use fullFilename minus .json to reconstruct the template name, which
