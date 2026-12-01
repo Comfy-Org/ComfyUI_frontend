@@ -6,7 +6,7 @@
         {{ $t(NODE_SEARCH_ASK_KEYS.description) }}
       </span>
     </div>
-    <Badge variant="pill" severity="secondary">
+    <Badge variant="pill" severity="secondary" class="bg-accent/80">
       <i aria-hidden="true" class="icon-[lucide--astroid] size-3" />
       {{ $t('nodeSearch.askAgent.badge') }}
     </Badge>
