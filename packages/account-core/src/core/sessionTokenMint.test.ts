@@ -84,7 +84,7 @@ function setup({
   return { mint, sent, state }
 }
 
-const clock = { now: T0 }
+const clock = { now: T0, wallShift: 0 }
 
 function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
   return new Promise<Response>((resolve, reject) => {
@@ -98,6 +98,10 @@ function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
 describe('createSessionTokenMint', () => {
   beforeEach(() => {
     clock.now = T0
+    clock.wallShift = 0
+    vi.spyOn(performance, 'now').mockImplementation(
+      () => clock.now - clock.wallShift
+    )
   })
 
   it('sends nothing until a token is first asked for', async () => {
@@ -543,6 +547,30 @@ describe('createSessionTokenMint', () => {
         credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE }
       })
       clock.now += 14.5 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints once the browser clock is corrected while a token is cached', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+      clock.now += 16 * MINUTE
 
       expect(await mint.mint()).toMatchObject({
         status: 'ok',

@@ -12,7 +12,11 @@ import {
 import { isCredentialFresh } from './credentialCache'
 import { COMFY_CLIENT } from './requestAuth'
 import { timedSignal } from './requestTimeout'
-import { clockSkewMs } from './serverClock'
+import {
+  clockSkewMs,
+  wallClockMovedSince,
+  wallClockOffsetMs
+} from './serverClock'
 import { SSO_REQUIRED_SERVER_CODE } from './ssoRequired'
 import type {
   AccountCredential,
@@ -160,7 +164,10 @@ export function createSessionTokenMint({
 }: SessionTokenMintOptions): SessionTokenMint {
   const tokenUrl = `${apiBaseUrl.replace(/\/+$/, '')}/auth/token`
   /** Keyed by workspace; every entry belongs to `cacheOwner`. */
-  const cache = new Map<string | undefined, AccountCredential>()
+  const cache = new Map<
+    string | undefined,
+    { readonly credential: AccountCredential; readonly clockOffsetMs: number }
+  >()
   const inFlight = new Map<string | undefined, Promise<SessionTokenResult>>()
   let cacheOwner: string | undefined
   /** Bumped on every owner change, so an older owner's answer never lands. */
@@ -244,7 +251,10 @@ export function createSessionTokenMint({
   ): void {
     if (generation !== ownerGeneration) return
     if (result.status === 'ok') {
-      cache.set(workspaceId, result.credential)
+      cache.set(workspaceId, {
+        credential: result.credential,
+        clockOffsetMs: wallClockOffsetMs(now())
+      })
       return
     }
     if (result.httpStatus === 401) cache.clear()
@@ -259,11 +269,13 @@ export function createSessionTokenMint({
     if (session === undefined) return failure('NO_SESSION')
     const userId = session.user.id
 
-    // The cache is checked before the backoff on purpose: a caller already
-    // holding a fresh token is still served while new mints wait.
     const cached = cache.get(workspaceId)
-    if (cached && isCredentialFresh(cached, now(), refreshBufferMs)) {
-      return { status: 'ok', credential: cached }
+    if (
+      cached &&
+      !wallClockMovedSince(cached.clockOffsetMs, now()) &&
+      isCredentialFresh(cached.credential, now(), refreshBufferMs)
+    ) {
+      return { status: 'ok', credential: cached.credential }
     }
     if (rateLimit && now() < rateLimit.until) {
       return rateLimit.failure
