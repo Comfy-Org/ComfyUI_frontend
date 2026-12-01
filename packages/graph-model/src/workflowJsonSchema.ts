@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { FrontendOnlyNodeType } from './frontendOnlyNodes'
 import { zComfyWorkflow, zComfyWorkflow1 } from './workflowSchema'
 
 const ID_PREFIX = 'urn:comfyorg:schema:workflow'
@@ -37,6 +38,10 @@ export function buildWorkflowJsonSchema(version: number): WorkflowJsonSchema {
       { properties: { version: { const: 1 } }, $ref: workflow1Id },
       { properties: { version: { not: { const: 1 } } }, $ref: workflow04Id }
     ],
+    'x-frontendOnlyNodes': {
+      types: Object.values(FrontendOnlyNodeType),
+      subgraphDefinitionIds: true
+    },
     $defs: {
       workflow1: embeddedSchema(zComfyWorkflow1, workflow1Id),
       workflow04: embeddedSchema(zComfyWorkflow, workflow04Id)

@@ -269,6 +269,38 @@ describe('parseComfyWorkflow', () => {
     }
   )
 
+  it.for(['0', '9007199254740991', '-3'])(
+    'accepts canonical link presentation key %s',
+    async (linkId) => {
+      const workflow = {
+        ...structuredClone(defaultGraph),
+        extra: { linkPresentation: { [linkId]: { hidden: true } } }
+      }
+
+      await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
+    }
+  )
+
+  it.for([
+    { slot: '7', valid: true },
+    { slot: ' 3', valid: true },
+    { slot: '+2', valid: true },
+    { slot: '0x1F', valid: true },
+    { slot: '12abc', valid: true },
+    { slot: 'abc', valid: false },
+    { slot: '', valid: false },
+    { slot: '-', valid: false }
+  ])('text slot_index $slot is valid: $valid', async ({ slot, valid }) => {
+    const workflow = JSON.parse(JSON.stringify(defaultGraph))
+    workflow.nodes[0].outputs = [
+      { name: 'OUT', type: 'INT', links: [], slot_index: slot }
+    ]
+
+    const validated = await validateComfyWorkflow(workflow, () => {})
+
+    expect(validated !== null).toBe(valid)
+  })
+
   function schema1WorkflowWithLink(fields: Record<string, unknown>) {
     return {
       version: 1,

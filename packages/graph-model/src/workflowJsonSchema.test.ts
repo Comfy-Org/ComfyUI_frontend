@@ -28,6 +28,24 @@ describe('workflow JSON Schema export', () => {
     }
   )
 
+  it('lists the node types the frontend registers itself', () => {
+    expect(committed['x-frontendOnlyNodes']).toEqual({
+      types: ['Note', 'MarkdownNote', 'Reroute', 'PrimitiveNode'],
+      subgraphDefinitionIds: true
+    })
+  })
+
+  it('uses only patterns that an RE2 engine can compile', () => {
+    const patterns = [
+      ...JSON.stringify(committed).matchAll(/"pattern":"((?:[^"\\]|\\.)*)"/g)
+    ].map(([, pattern]) => JSON.parse(`"${pattern}"`))
+
+    expect(patterns.length).toBeGreaterThan(5)
+    for (const pattern of patterns) {
+      expect(pattern).not.toMatch(/\(\?<?[=!]|\\[1-9]/)
+    }
+  })
+
   it('refuses an export without a versioned $id', () => {
     expect(() => nextWorkflowJsonSchema({ title: 'not an export' })).toThrow()
   })

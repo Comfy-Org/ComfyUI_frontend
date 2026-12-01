@@ -7,6 +7,7 @@ import {
 import { useApp } from '@/scripts/appInstance'
 import { ComfyWidgets } from '@/scripts/widgets'
 import type { ComfyExtension } from '@/types/comfy'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
 // Node that add notes to your project
 
@@ -42,7 +43,7 @@ export const noteNodeExtension: ComfyExtension = {
     // Load default visibility
 
     LiteGraph.registerNodeType(
-      'Note',
+      FrontendOnlyNodeType.Note,
       Object.assign(NoteNode, {
         title_mode: LiteGraph.NORMAL_TITLE,
         title: 'Note',
@@ -76,7 +77,10 @@ export const noteNodeExtension: ComfyExtension = {
       }
     }
 
-    LiteGraph.registerNodeType('MarkdownNote', MarkdownNoteNode)
+    LiteGraph.registerNodeType(
+      FrontendOnlyNodeType.MarkdownNote,
+      MarkdownNoteNode
+    )
     MarkdownNoteNode.category = 'utilities'
   }
 }

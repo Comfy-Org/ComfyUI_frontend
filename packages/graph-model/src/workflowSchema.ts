@@ -7,7 +7,7 @@ import type {
 } from './serialisation'
 import { isWidgetValue } from './widgets'
 import type { TWidgetValue } from './widgets'
-import { parseLinkId, toLinkId } from './linkId'
+import { canonicalLinkIdPattern, parseLinkId, toLinkId } from './linkId'
 import type { LinkPresentation } from './linkPresentation'
 import type { NodeProperty } from './nodeProperty'
 import { toRerouteId } from './rerouteId'
@@ -36,6 +36,7 @@ const zSlotIndex = z.union([
   z.number().int(),
   z
     .string()
+    .regex(/^\s*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])/, 'Invalid number')
     .transform((val) => parseInt(val))
     .refine((val) => !isNaN(val), {
       message: 'Invalid number'
@@ -168,7 +169,7 @@ const zFlags = z
 
 const repoLikeIdPattern = /^[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$/
 const githubUsernamePattern = /^(?!-)(?!.*--)[a-zA-Z0-9-]+(?<!-)$/
-const gitHashPattern = /^[0-9a-f]{4,40}$/i
+const gitHashPattern = /^[0-9a-fA-F]{4,40}$/
 const semverPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\da-z-]+(?:\.[\da-z-]+)*))?(?:\+([\da-z-]+(?:\.[\da-z-]+)*))?$/
 
@@ -194,10 +195,13 @@ const zGithubUsername = z
   .max(39)
   .regex(githubUsernamePattern, 'Invalid GitHub username/org')
 
-// Auxiliary ID identifies node packs not installed via the Comfy Node Registry
 const zAuxId = z
   .string()
-  .regex(/^[^/]+\/[^/]+$/, "Invalid format. Must be 'github-user/repo-name'")
+  .regex(/^[^/]{1,39}\/[^/]{1,100}$/, 'Invalid aux_id length')
+  .regex(
+    /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\/[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$/,
+    "Invalid format. Must be 'github-user/repo-name'"
+  )
   .transform((id) => id.split('/'))
   .refine(
     ([username, repo]) =>
@@ -223,10 +227,14 @@ const zSemVer = z.string().superRefine((val: string, ctx) => {
     })
   }
 })
+const versionInputPattern = new RegExp(
+  `^v?(?:${semverPattern.source.slice(1, -1)}|${gitHashPattern.source.slice(1, -1)})$`
+)
 const zVersion = z.union([
   z
     .string()
-    .transform((ver) => ver.replace(/^v/, '')) // Strip leading 'v'
+    .regex(versionInputPattern, 'Invalid node pack version')
+    .transform((ver) => ver.replace(/^v/, ''))
     .pipe(z.union([zSemVer, zGitHash])),
   z.literal('unknown')
 ])
@@ -375,9 +383,12 @@ const zExtra = z
     linkExtensions: z.array(zComfyLinkExtension).optional(),
     linkPresentation: z
       .record(
-        z.string().refine((value) => parseLinkId(value) !== undefined, {
-          message: 'Expected a canonical integer link ID'
-        }),
+        z
+          .string()
+          .regex(canonicalLinkIdPattern)
+          .refine((value) => parseLinkId(value) !== undefined, {
+            message: 'Expected a canonical integer link ID'
+          }),
         zComfyLinkPresentation
       )
       .optional(),
