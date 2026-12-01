@@ -11,15 +11,27 @@ import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 
 const DRAG = { x: 80, y: 60 }
 
-async function dragBy(comfyPage: ComfyPage, handle: Locator) {
-  const box = await handle.boundingBox()
-  if (!box) throw new Error('Drag handle has no bounding box')
-  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+async function centerOf(locator: Locator) {
+  const box = await locator.boundingBox()
+  if (!box) throw new Error('Locator has no bounding box')
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+async function drag(
+  comfyPage: ComfyPage,
+  from: { x: number; y: number },
+  to: { x: number; y: number }
+) {
   const { mouse } = comfyPage.page
-  await mouse.move(start.x, start.y)
+  await mouse.move(from.x, from.y)
   await mouse.down()
-  await mouse.move(start.x + DRAG.x, start.y + DRAG.y, { steps: 5 })
+  await mouse.move(to.x, to.y, { steps: 5 })
   await mouse.up()
+}
+
+async function dragBy(comfyPage: ComfyPage, handle: Locator) {
+  const start = await centerOf(handle)
+  await drag(comfyPage, start, { x: start.x + DRAG.x, y: start.y + DRAG.y })
 }
 
 async function panDistance(comfyPage: ComfyPage, before: readonly number[]) {
@@ -115,19 +127,39 @@ test.describe(
       expect(await renderedWidth(node)).toBe(widthBefore)
     })
 
-    test('a node that allows interaction still drags from its slot', async ({
+    test('a node that allows interaction still links from its slot', async ({
       comfyPage
     }) => {
       const sampler = await comfyPage.nodeOps.getNodeRefByTitle('KSampler')
+      const decoder = await comfyPage.nodeOps.getNodeRefByType('VAEDecode')
       await setInteraction(comfyPage, sampler.id, true)
+      await comfyPage.page.evaluate(
+        (id) => window.app!.canvas.graph!.getNodeById(id)!.disconnectOutput(0),
+        sampler.id
+      )
       const slot = comfyPage.page.locator(
         `[data-slot-key="${getSlotKey(sampler.id, 0, false)}"]`
       )
-      const offsetBefore = await comfyPage.canvasOps.getOffset()
+      const decoderInput = comfyPage.page.locator(
+        `[data-slot-key="${getSlotKey(decoder.id, 0, true)}"]`
+      )
 
-      await dragBy(comfyPage, slot)
+      await drag(comfyPage, await centerOf(slot), await centerOf(decoderInput))
 
-      expect(await panDistance(comfyPage, offsetBefore)).not.toEqual(DRAG)
+      await expect
+        .poll(() =>
+          comfyPage.page.evaluate(
+            ([decoderId, samplerId]) => {
+              const graph = window.app!.canvas.graph!
+              const linkId = graph.getNodeById(decoderId)!.inputs[0].link
+              return (
+                linkId != null && graph.getLink(linkId)?.origin_id === samplerId
+              )
+            },
+            [decoder.id, sampler.id] as const
+          )
+        )
+        .toBe(true)
     })
 
     test('a node that allows interaction still resizes', async ({
