@@ -363,8 +363,6 @@ const imageKeys = computed(() =>
 const gridUrls = computed(() =>
   items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
 )
-// The imageKeys watcher resets currentIndex after a shrinking batch, but
-// other pre-flush watchers can read this first, while the index is stale.
 const currentItem = computed<AugmentedResultItem | undefined>(
   () => items[currentIndex.value]
 )
