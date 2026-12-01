@@ -1,8 +1,5 @@
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
-/** The current `version` of serialised graph and subgraph documents. */
-export const GRAPH_SCHEMA_VERSION = 1
-
 /**
  * Subgraph constants
  *

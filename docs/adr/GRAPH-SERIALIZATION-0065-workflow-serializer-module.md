@@ -31,8 +31,9 @@ The serializer never imports `LGraph`. It takes entity types from
 `@comfyorg/graph-model/entityRegistry`
 ([ADR-TYPES-LITEGRAPH-0044](TYPES-LITEGRAPH-0044-exact-entity-types-without-import-cycles.md)),
 imports litegraph runtime values from their own modules rather than the
-barrel, and reads the schema version from `GRAPH_SCHEMA_VERSION` in
-`constants.ts`. This keeps the `LGraph` → serializer edge acyclic.
+barrel, and owns the schema version as `GRAPH_SCHEMA_VERSION`, which
+`LGraph.serialisedSchemaVersion` reads. This keeps the `LGraph` → serializer
+edge acyclic.
 
 Changes to `extra` are named functions called in a fixed order: viewport,
 then the 0.4-format `linkExtensions`, `linkPresentation` and `reroutes`.

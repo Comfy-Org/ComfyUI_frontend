@@ -4,7 +4,6 @@ import {
   GRAPH_CANONICAL_FIELDS,
   runExtensionSerializeHook
 } from '@/lib/litegraph/src/extensionPersistence'
-import { GRAPH_SCHEMA_VERSION } from '@/lib/litegraph/src/constants'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { findUsedSubgraphIds } from '@/lib/litegraph/src/subgraph/subgraphUtils'
@@ -35,6 +34,9 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 type GraphDocumentParts = Required<
   Pick<SerialisableGraph, 'nodes' | 'groups' | 'extra'>
 >
+
+/** The current `version` of serialised graph and subgraph documents. */
+export const GRAPH_SCHEMA_VERSION = 1
 
 export type SerialisedGraphDocument = SerialisableGraph & GraphDocumentParts
 

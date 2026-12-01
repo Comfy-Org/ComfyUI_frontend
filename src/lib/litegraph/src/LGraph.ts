@@ -4,6 +4,7 @@ import { shallowRef, toRaw } from 'vue'
 
 import { assert } from '@/base/assert'
 import {
+  GRAPH_SCHEMA_VERSION,
   serializeGraphDocument,
   serializeSubgraphDocument,
   serializeWorkflow
@@ -20,7 +21,6 @@ import {
   transferLinkPresentation
 } from '@/core/graph/transferLinkPresentation'
 import {
-  GRAPH_SCHEMA_VERSION,
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
@@ -443,12 +443,6 @@ function walkSegment(
 }
 
 /**
- * LGraph is the class that contain a full graph. We instantiate one and add nodes to it, and then we can run the execution loop.
- * supported callbacks:
- * + onNodeAdded: when a new node is added to the graph
- * + onNodeRemoved: when a node inside this graph is removed
- */
-/**
  * `idAllocation.ts` stays pure and context-free, so the mode is decided here:
  * `'crdt-disjoint'` only for a mint landing directly on a root graph that
  * shares its id space with the agent's collaborative doc — subgraph-owned
@@ -463,6 +457,12 @@ function nodeIdMintModeFor(graph: {
     : 'sequential'
 }
 
+/**
+ * LGraph is the class that contain a full graph. We instantiate one and add nodes to it, and then we can run the execution loop.
+ * supported callbacks:
+ * + onNodeAdded: when a new node is added to the graph
+ * + onNodeRemoved: when a node inside this graph is removed
+ */
 export class LGraph
   implements LinkNetwork, BaseLGraph, Serialisable<SerialisableGraph>
 {
