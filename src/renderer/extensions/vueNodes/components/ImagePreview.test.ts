@@ -785,11 +785,11 @@ describe('ImagePreview', () => {
 
   describe('batch shrinking under the selected image', () => {
     it.for([
-      { downscale: true, fullResolution: false },
-      { downscale: false, fullResolution: false },
-      { downscale: true, fullResolution: true }
+      { mode: 'downscaled', downscale: true, fullResolution: false },
+      { mode: 'full-size setting', downscale: false, fullResolution: false },
+      { mode: 'full-resolution prop', downscale: true, fullResolution: true }
     ])(
-      'keeps rendering when the selected image is dropped from the batch %o',
+      'keeps rendering when the selected image is dropped from the batch ($mode)',
       async ({ downscale, fullResolution }) => {
         useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
           downscale
