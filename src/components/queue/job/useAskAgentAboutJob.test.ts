@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDialogService } from '@/services/dialogService'
 import type { TaskItemImpl } from '@/stores/queueStore'
 
 import { useAskAgentAboutJob } from './useAskAgentAboutJob'
@@ -16,6 +17,7 @@ vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
   useAskAgentPort: () => port as never
 }))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/services/dialogService'))
 const getJobWorkflowMock = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/services/jobOutputCache'), () => ({
   getJobWorkflow: getJobWorkflowMock
@@ -67,6 +69,7 @@ describe('useAskAgentAboutJob', () => {
     const temp = tab('workflows/Job job-1.json', 'wf-job')
     vi.mocked(store.createTemporary).mockReturnValue(temp)
     getJobWorkflowMock.mockResolvedValue({ nodes: [] })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
 
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
@@ -89,5 +92,36 @@ describe('useAskAgentAboutJob', () => {
 
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(port.askAgentAboutIssues).toHaveBeenCalledOnce()
+  })
+
+  it("explains and asks nothing when the job's workflow cannot be found", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    getJobWorkflowMock.mockResolvedValue(undefined)
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
+    expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
+  })
+
+  it("explains and asks nothing when switching to the job's tab fails", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [
+        tab('workflows/open.json', 'wf-open'),
+        tab('workflows/portrait.json', 'wf-job')
+      ],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(false)
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
+    expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
   })
 })

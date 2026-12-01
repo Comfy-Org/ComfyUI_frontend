@@ -8,16 +8,22 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
-/** Opens a job's workflow in a new tab; false when the job has none. */
+/** Opens a job's workflow in a new tab; false when it has none or won't open. */
 export async function openJobWorkflowInNewTab(jobId: string): Promise<boolean> {
   const data = await getJobWorkflow(jobId)
   if (!data) return false
   const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
-  await useWorkflowService().openWorkflow(temp, {
+  return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
     opening: 'brought_in'
   })
-  return true
+}
+
+function showOpenFailed(error: unknown): void {
+  useDialogService().showErrorDialog(error, {
+    title: t('errorDialog.queueOpenWorkflowFailedTitle'),
+    reportType: 'queueOpenWorkflowError'
+  })
 }
 
 /**
@@ -35,23 +41,21 @@ export function useAskAgentAboutJob() {
     const open = workflowStore.openWorkflows.find(
       (workflow) => workflow.activeState?.id === workflowId
     )
-    if (open) {
-      await workflowService.openWorkflow(open)
-      return true
-    }
-    return (
-      (await openJobWorkflowInNewTab(task.jobId)) || workflowId === undefined
-    )
+    if (open) return workflowService.openWorkflow(open)
+    if (await openJobWorkflowInNewTab(task.jobId)) return true
+    return workflowId === undefined
   }
 
   async function ask(task: TaskItemImpl, label: string): Promise<void> {
     try {
-      if (!(await showJobWorkflow(task))) return
+      if (!(await showJobWorkflow(task))) {
+        showOpenFailed(
+          new Error(`Could not open the workflow of job ${task.jobId}.`)
+        )
+        return
+      }
     } catch (error) {
-      useDialogService().showErrorDialog(error, {
-        title: t('errorDialog.queueOpenWorkflowFailedTitle'),
-        reportType: 'queueOpenWorkflowError'
-      })
+      showOpenFailed(error)
       return
     }
     const active = workflowStore.activeWorkflow
