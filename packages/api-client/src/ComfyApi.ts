@@ -91,6 +91,7 @@ import {
   fetchJobDetail,
   fetchQueue
 } from './fetchJobs'
+import type { FetchQueueOptions, QueueJobs } from './fetchJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
@@ -1643,10 +1644,9 @@ export class ComfyApi extends EventTarget {
    * Gets the current state of the queue
    * @returns The currently running and queued items
    */
-  async getQueue(options?: { throwOnError?: boolean }): Promise<{
-    Running: JobListItem[]
-    Pending: JobListItem[]
-  }> {
+  async getQueue(
+    options?: Omit<FetchQueueOptions, 'cappedTotal'>
+  ): Promise<QueueJobs> {
     try {
       return await fetchQueue(this.fetchApi.bind(this), {
         ...options,

@@ -15,7 +15,7 @@ type JobsFetchApi = Parameters<typeof fetchHistory>[0]
 
 function createMockJob(
   id: string,
-  status: 'pending' | 'in_progress' | 'completed' | 'failed' = 'completed',
+  status: RawJobListItem['status'] = 'completed',
   overrides: Partial<RawJobListItem> = {}
 ): RawJobListItem {
   return {
@@ -429,6 +429,40 @@ describe('fetchJobs', () => {
       expect(result.Pending[0].priority).toBeGreaterThan(
         result.Running[0].priority
       )
+    })
+
+    it('requests and returns budget-held jobs when includeHeld is set', async () => {
+      const budgetHold = {
+        reason: 'workspace_cap_exceeded',
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-31T00:00:00Z',
+          set_by: 'owner'
+        },
+        can_resume: true
+      }
+      const mockFetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            createMockResponse([
+              createMockJob('pending1', 'pending'),
+              createMockJob('held1', 'held_budget', {
+                budget_hold: budgetHold
+              })
+            ])
+          )
+      })
+
+      const result = await fetchQueue(mockFetch, { includeHeld: true })
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/jobs?status=in_progress,pending,held_budget&limit=200&offset=0'
+      )
+      expect(result.Pending.map((job) => job.id)).toEqual(['pending1'])
+      expect(result.Held).toEqual([
+        expect.objectContaining({ id: 'held1', budget_hold: budgetHold })
+      ])
     })
 
     it('returns empty arrays on error', async () => {

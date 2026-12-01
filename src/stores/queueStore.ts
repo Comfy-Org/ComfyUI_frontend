@@ -24,10 +24,12 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
 import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 enum TaskItemDisplayStatus {
   Running = 'Running',
   Pending = 'Pending',
+  Held = 'Held',
   Completed = 'Completed',
   Failed = 'Failed',
   Cancelled = 'Cancelled'
@@ -91,12 +93,12 @@ export class TaskItemImpl {
     )
   }
 
-  // Derive taskType from job status
   get taskType(): TaskType {
     switch (this.job.status) {
       case 'in_progress':
         return 'Running'
       case 'pending':
+      case 'held_budget':
         return 'Pending'
       default:
         return 'History'
@@ -178,6 +180,8 @@ export class TaskItemImpl {
         return TaskItemDisplayStatus.Failed
       case 'cancelled':
         return TaskItemDisplayStatus.Cancelled
+      case 'held_budget':
+        return TaskItemDisplayStatus.Held
     }
   }
 
@@ -282,10 +286,12 @@ export const useQueueStore = defineStore('queue', () => {
   // replaced entirely (not mutated), so deep reactivity would waste performance
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
+  const heldTasks = shallowRef<TaskItemImpl[]>([])
   const historyTasks = shallowRef<TaskItemImpl[]>([])
   const hasFetchedHistorySnapshot = ref(false)
   const maxHistoryItems = ref(64)
   const isLoading = ref(false)
+  const { flags } = useFeatureFlags()
 
   // Single-flight coalescing: at most one fetch in flight at a time.
   // If update() is called while a fetch is running, the call is coalesced
@@ -342,15 +348,18 @@ export const useQueueStore = defineStore('queue', () => {
     isLoading.value = true
     try {
       const [queueResult, historyResult] = await Promise.allSettled([
-        api.getQueue({ throwOnError: true }),
+        api.getQueue({
+          throwOnError: true,
+          includeHeld: flags.workspaceBudgetsHardCapsEnabled
+        }),
         api.getHistory(maxHistoryItems.value)
       ])
 
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
-        // API returns pre-sorted data (sort_by=create_time&order=desc)
         runningTasks.value = queue.Running.map((job) => new TaskItemImpl(job))
         pendingTasks.value = queue.Pending.map((job) => new TaskItemImpl(job))
+        heldTasks.value = (queue.Held ?? []).map((job) => new TaskItemImpl(job))
 
         const appearedTasks = [...pendingTasks.value, ...runningTasks.value]
         const executionStore = useExecutionStore()
@@ -377,13 +386,10 @@ export const useQueueStore = defineStore('queue', () => {
         const history = historyResult.value
         const currentHistory = toValue(historyTasks)
 
-        // Sort by create_time descending and limit to maxItems
         const sortedHistory = [...history]
           .sort((a, b) => b.create_time - a.create_time)
           .slice(0, toValue(maxHistoryItems))
 
-        // Reuse existing TaskItemImpl instances or create new
-        // Must recreate if outputs_count changed (e.g., API started returning it)
         const existingByJobId = new Map(
           currentHistory.map((impl) => [impl.jobId, impl])
         )
@@ -391,7 +397,6 @@ export const useQueueStore = defineStore('queue', () => {
         const nextHistoryTasks = sortedHistory.map((job) => {
           const existing = existingByJobId.get(job.id)
           if (!existing) return new TaskItemImpl(job)
-          // Recreate if outputs_count changed to ensure lazy loading works
           if (
             existing.outputsCount !== (job.outputs_count ?? undefined) ||
             existing.previewableOutputsCount !==
@@ -443,6 +448,7 @@ export const useQueueStore = defineStore('queue', () => {
   return {
     runningTasks,
     pendingTasks,
+    heldTasks,
     historyTasks,
     hasFetchedHistorySnapshot,
     maxHistoryItems,

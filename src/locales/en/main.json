@@ -1608,6 +1608,9 @@
   "queue": {
     "initializingAlmostReady": "Initializing - Almost ready",
     "inQueue": "In queue...",
+    "onHold": "On hold",
+    "heldBudgetUsedUp": "Budget used up",
+    "heldBudgetCheckUnavailable": "Held while budgets couldn't be checked",
     "jobAddedToQueue": "Job queued",
     "jobQueueing": "Job queuing",
     "completedIn": "Finished in {duration}",

@@ -26,6 +26,7 @@ import { isAudioResult, isImageResult, isVideoResult } from '@/utils/resultItem'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { appendJsonExt } from '@/utils/formatUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
+import { isActiveJobState } from '@/utils/queueUtil'
 
 /**
  * Provides job context menu entries and actions.
@@ -78,12 +79,7 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (
-      target.state === 'running' ||
-      target.state === 'initialization' ||
-      target.state === 'pending'
-    ) {
-      // State-agnostic cancel (see api.ts cancelJob for the runtime-parity caveat).
+    if (isActiveJobState(target.state) || target.state === 'held') {
       await api.cancelJob(target.id)
     }
     executionStore.clearInitializationByJobId(target.id)

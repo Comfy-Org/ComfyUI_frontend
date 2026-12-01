@@ -235,6 +235,17 @@ describe('useJobMenu', () => {
     }
   )
 
+  it('offers Cancel job, not Remove job, for a held job and cancels it', async () => {
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(createJobItem({ state: 'held' }))
+
+    expect(findActionEntry(jobMenuEntries.value, 'delete')).toBeUndefined()
+    await runCommand(findActionEntry(jobMenuEntries.value, 'cancel-job'))
+
+    expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+    expect(queueStoreMock.update).toHaveBeenCalled()
+  })
+
   it('still updates queue for uncancellable states', async () => {
     const { cancelJob } = mountJobMenu()
     setCurrentItem(createJobItem({ state: 'completed' }))

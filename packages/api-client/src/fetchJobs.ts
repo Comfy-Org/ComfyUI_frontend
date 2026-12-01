@@ -40,6 +40,17 @@ interface FetchJobsOptions {
   cappedTotal?: boolean
 }
 
+export interface FetchQueueOptions extends FetchJobsOptions {
+  includeHeld?: boolean
+}
+
+/** Live queue jobs; `Held` is present only when `includeHeld` was requested. */
+export interface QueueJobs {
+  Running: JobListItem[]
+  Pending: JobListItem[]
+  Held?: JobListItem[]
+}
+
 export interface FetchHistoryPageResult {
   jobs: JobListItem[]
   total: number
@@ -140,32 +151,31 @@ export async function fetchHistoryPage(
 }
 
 /**
- * Fetches queue (in_progress + pending jobs)
+ * Fetches queue (in_progress + pending jobs, plus held_budget when asked)
  * Pending jobs get highest priority, then running jobs.
  */
 export async function fetchQueue(
   fetchApi: (url: string) => Promise<Response>,
-  options?: FetchJobsOptions
-): Promise<{ Running: JobListItem[]; Pending: JobListItem[] }> {
-  const { jobs } = await fetchJobsRaw(
-    fetchApi,
-    ['in_progress', 'pending'],
-    200,
-    0,
-    options
-  )
+  options?: FetchQueueOptions
+): Promise<QueueJobs> {
+  const statuses: JobStatus[] = options?.includeHeld
+    ? ['in_progress', 'pending', 'held_budget']
+    : ['in_progress', 'pending']
+  const { jobs } = await fetchJobsRaw(fetchApi, statuses, 200, 0, options)
 
   const running = jobs.filter((j) => j.status === 'in_progress')
   const pending = jobs.filter((j) => j.status === 'pending')
+  const held = jobs.filter((j) => j.status === 'held_budget')
 
-  // Pending gets highest priority, then running
-  // Both are above any history job due to QUEUE_PRIORITY_BASE
   return {
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
     Pending: assignPriority(
       pending,
       QUEUE_PRIORITY_BASE + running.length + pending.length
-    )
+    ),
+    ...(options?.includeHeld && {
+      Held: assignPriority(held, QUEUE_PRIORITY_BASE)
+    })
   }
 }
 

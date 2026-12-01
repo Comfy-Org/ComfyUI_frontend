@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { JobListItem } from '@comfyorg/api-client/jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
@@ -20,6 +21,7 @@ import {
   resultItemHtmlVideoType,
   resultItemSupportsPreview
 } from '@/utils/resultItem'
+import { jobStateFromTask } from '@/utils/queueUtil'
 
 // Fixture factory for JobListItem
 function createJob(
@@ -67,6 +69,7 @@ type QueueResponse = { Running: JobListItem[]; Pending: JobListItem[] }
 type QueueResolver = (value: QueueResponse) => void
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 describe('useQueuePendingTaskCountStore', () => {
   it.for([
@@ -84,6 +87,14 @@ describe('useQueuePendingTaskCountStore', () => {
 })
 
 describe('TaskItemImpl', () => {
+  it('maps a budget-held job to the held state outside history', () => {
+    const task = new TaskItemImpl(createJob('held-1', 'held_budget'))
+
+    expect(jobStateFromTask(task, false)).toBe('held')
+    expect(task.isHistory).toBe(false)
+    expect(task.isRunning).toBe(false)
+  })
+
   it('should exclude animated from flatOutputs', () => {
     const job = createHistoryJob(0, 'job-id')
     const taskItem = new TaskItemImpl(job, {
@@ -458,6 +469,30 @@ describe('useQueueStore', () => {
       await updatePromise
       expect(store.isLoading).toBe(false)
     })
+
+    it.for([
+      { hardCaps: true, heldIds: ['held-1'] },
+      { hardCaps: false, heldIds: [] }
+    ])(
+      'requests held jobs only when hard caps are on ($hardCaps)',
+      async ({ hardCaps, heldIds }) => {
+        vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
+          hardCaps
+        vi.mocked(api.getQueue).mockImplementation(async (options) => ({
+          Running: [],
+          Pending: [],
+          Held: options?.includeHeld
+            ? [createJob('held-1', 'held_budget')]
+            : undefined
+        }))
+        vi.mocked(api.getHistory).mockResolvedValue([])
+
+        await store.update()
+
+        expect(store.heldTasks.map((task) => task.jobId)).toEqual(heldIds)
+        expect(store.pendingTasks).toHaveLength(0)
+      }
+    )
 
     it('should clear loading state even if the queue fetch fails', async () => {
       vi.mocked(api.getQueue).mockRejectedValue(new Error('API error'))

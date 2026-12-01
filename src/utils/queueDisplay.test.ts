@@ -83,6 +83,31 @@ describe('iconForJobState', () => {
 })
 
 describe('buildJobDisplay', () => {
+  it.for([
+    { reason: 'workspace_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'user_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'api_key_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    {
+      reason: 'budget_check_unavailable',
+      secondary: 'queue.heldBudgetCheckUnavailable'
+    },
+    { reason: 'something_new', secondary: '' }
+  ])('shows a held job as on hold for $reason', ({ reason, secondary }) => {
+    const task = createTask({
+      job: {
+        status: 'held_budget',
+        budget_hold: { reason, can_resume: false }
+      }
+    })
+
+    expect(buildJobDisplay(task, 'held', createCtx())).toEqual({
+      iconName: 'icon-[lucide--circle-pause]',
+      primary: 'queue.onHold',
+      secondary,
+      showClear: false
+    })
+  })
+
   it('shows the added hint for pending jobs when requested', () => {
     expect(
       buildJobDisplay(

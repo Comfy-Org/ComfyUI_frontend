@@ -40,6 +40,8 @@ export const iconForJobState = (state: JobState): string => {
       return 'icon-[lucide--server-crash]'
     case 'running':
       return 'icon-[lucide--zap]'
+    case 'held':
+      return 'icon-[lucide--circle-pause]'
     case 'completed':
       return 'icon-[lucide--check-check]'
     case 'failed':
@@ -98,6 +100,23 @@ export const withDeploymentBuildName = (
     { detail: secondary, build },
     { escapeParameter: false }
   )
+}
+
+const BUDGET_CAP_HOLD_REASONS = new Set([
+  'workspace_cap_exceeded',
+  'user_cap_exceeded',
+  'api_key_cap_exceeded'
+])
+
+const budgetHoldReasonText = (
+  reason: string | undefined,
+  t: (k: string) => string
+): string => {
+  if (reason === 'budget_check_unavailable')
+    return t('queue.heldBudgetCheckUnavailable')
+  if (reason && BUDGET_CAP_HOLD_REASONS.has(reason))
+    return t('queue.heldBudgetUsedUp')
+  return ''
 }
 
 export const buildJobDisplay = (
@@ -179,6 +198,14 @@ export const buildJobDisplay = (
       primary: ctx.t('g.running'),
       secondary: '',
       showClear: true
+    }
+  }
+  if (state === 'held') {
+    return {
+      iconName: iconForJobState(state),
+      primary: ctx.t('queue.onHold'),
+      secondary: budgetHoldReasonText(task.job.budget_hold?.reason, ctx.t),
+      showClear: false
     }
   }
   if (state === 'completed') {

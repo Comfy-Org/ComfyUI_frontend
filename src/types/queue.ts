@@ -5,5 +5,6 @@ export type JobState =
   | 'pending'
   | 'initialization'
   | 'running'
+  | 'held'
   | 'completed'
   | 'failed'

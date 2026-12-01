@@ -28,6 +28,8 @@ export const jobStateFromTask = (
       return 'running'
     case 'Pending':
       return 'pending'
+    case 'Held':
+      return 'held'
     case 'Completed':
       return 'completed'
     case 'Failed':
