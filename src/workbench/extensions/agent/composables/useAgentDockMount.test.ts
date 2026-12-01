@@ -747,8 +747,9 @@ describe('useAgentDockMount', () => {
       })
 
       it('releases the standing card hold when the acceptance read fails', async () => {
+        const failure = new Error('status read failed')
         const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
-        fetchStatusFresh.mockRejectedValueOnce(new Error('status read failed'))
+        fetchStatusFresh.mockRejectedValueOnce(failure)
 
         consent.confirmedAcceptances += 1
         expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
@@ -756,6 +757,10 @@ describe('useAgentDockMount', () => {
         await vi.waitFor(() =>
           expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
         )
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          errorType: 'error_refreshing_agent_billing_status',
+          surface: 'agent'
+        })
       })
 
       it('passes the acceptance read the option that detaches an in-flight read', async () => {
