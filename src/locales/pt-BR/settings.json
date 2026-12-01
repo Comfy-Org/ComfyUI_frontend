@@ -59,6 +59,9 @@
     "name": "Mostrar caixa de ferramentas de seleção",
     "tooltip": "Exibe uma barra de ferramentas flutuante quando os nós estão selecionados, proporcionando acesso rápido a ações comuns."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Perguntar antes de enviar nomes de nós e modelos para verificar a compatibilidade com o Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Exigir confirmação ao limpar o fluxo de trabalho"
   },

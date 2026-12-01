@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "ByteDance Seed Audio 1.5 を使用して、1つのプロンプトから、アンビエンス、効果音、音楽を伴う音声、複数話者の会話、歌詞付きの歌を生成します。クリップから最大6人の声をクローンする、プリセット音声を使用する、またはキャラクター画像に声を選ばせることができます。最長6分のオーディオに対応します。",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "pitch_rate": {
+        "name": "ピッチレート",
+        "tooltip": "半音単位のピッチシフト。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "話す、または歌う正確な言葉を引用符で囲んで記述してください。モデルは発話語のないプロンプトを拒否するため、効果音または音楽だけのプロンプトは失敗します。引用符の外側に、声、感情、音を記述してください。音声クリップはソケット順に @Audio1、@Audio2、... として参照します。長さを指定するには [0.0s:5.0s] のようなタイムスタンプを使用するか、残りを何で埋めるかを指定してください（例: 「音楽は最後まで続く」）。指定しない場合、モデルが意味のない発話を続けることがあります。最長6分。"
+      },
+      "reference_mode": {
+        "name": "参照モード"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      },
+      "speech_rate": {
+        "name": "話速",
+        "tooltip": "完成した音声の速度を上げます（正の値）または下げます（負の値）。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "ByteDance Seed Audio 1.5 を使用して、オーディオ（2秒～6分）をボーカル、効果音、音楽に分離します。会話、映画、動画で最適に動作します。歌は ByteDance のコンテンツフィルターによって拒否されることがよくあります。",
+    "display_name": "ByteDance Seed Audio 1.5 ステム分離",
+    "inputs": {
+      "audio": {
+        "name": "オーディオ"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "ボーカル",
+        "tooltip": null
+      },
+      "1": {
+        "name": "効果音",
+        "tooltip": null
+      },
+      "2": {
+        "name": "音楽",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "ByteDance Seed Audio 1.5 で動画に音声を付けます。映像にタイミングを合わせた発話に、対応するアンビエンス、効果音、音楽を加えます。クリップから最大6人の声をクローンするか、プリセット音声を使用できます。新しいサウンドトラック付き動画、サウンドトラック単体、字幕を返します。",
+    "display_name": "ByteDance Seed Audio 1.5 動画からオーディオ",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "pitch_rate": {
+        "name": "ピッチレート",
+        "tooltip": "半音単位のピッチシフト。"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "話す、または歌う正確な言葉を引用符で囲んで記述してください。モデルは発話語のないプロンプトを拒否するため、効果音または音楽だけのプロンプトは失敗します。引用符の外側に、声、感情、音を記述してください。音声クリップはソケット順に @Audio1、@Audio2、... として参照します。誰かが話している動画では、その人が言う内容を記述してください。その人は自身の声を維持します。オーディオの長さは動画と同じです。"
+      },
+      "reference_mode": {
+        "name": "参照モード"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "4秒～6分。1920x1080を超える動画は縮小され、出力動画もそのサイズになります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "ByteDance Seed Audio 1.5 を使用して、動画内の発話を別の言語へ翻訳します。話者の声、背景音楽、効果音は維持されます。吹き替え済み動画、新しいサウンドトラック、対象言語と元の言語の字幕を返します。",
+    "display_name": "ByteDance Seed Audio 1.5 動画翻訳",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "dialogue_enhancement": {
+        "name": "ダイアログ強調",
+        "tooltip": "バックグラウンド音楽より吹き替え音声を大きくします。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      },
+      "target_language": {
+        "name": "対象言語"
+      },
+      "translation": {
+        "name": "翻訳"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "発話が聞き取れる、4秒～6分の動画。1920x1080を超える動画は縮小され、出力動画もそのサイズになります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      },
+      "3": {
+        "name": "元の字幕",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "ByteDanceのSeed 2.0モデルでテキスト応答を生成します。テキストプロンプトを入力し、必要に応じて画像や動画を追加してマルチモーダルなコンテキストを提供できます。",
     "display_name": "ByteDance Seed",
@@ -3477,7 +3627,8 @@
         "tooltip": "色変換を適用する画像。"
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: Labの平均と広がりを一致させます。mkl_lab: Labの共分散を一致させます。histogram: RGBヒストグラムを一致させます。wavelet: 参照画像から低周波成分を取得し、細部を保持します。参照と同じ画像（例: アップスケール前の入力）が必要で、source_statsは無視されます。"
       },
       "source_stats": {
         "name": "source_stats",
@@ -14769,6 +14920,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "最初のフレームをアニメーション化するか、最初のフレームから最後のフレームへ移行して、ネイティブ音声付きの4～30秒の1080p動画を作成します。",
+    "display_name": "MAGI-2 画像から動画",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "autoは最初のフレームに最も近い比率を選択します。MAGI-2はフレームを選択した比率に引き伸ばします。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "duration": {
+        "name": "長さ"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "プロンプト"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードを変更するとノードが再実行されます。MAGI-2の結果は、同じシードでも異なります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "参照画像、動画、音声をガイドとして使用し、キャラクター、場所、カメラ移動、声の一貫性を維持した、ネイティブ音声付きの4～30秒の1080p動画を生成します。",
+    "display_name": "MAGI-2 参照から動画",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "duration": {
+        "name": "長さ"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "参照は@Image1、@Video1、@Audio1として指定します（タイプごとに入力順で連番。バッチ内の各画像も1つとして数えられます）。"
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "30秒を超えるクリップは先頭の30秒にトリミングされ、各タイプは合計30秒までにトリミングされます。2秒未満の音声には無音が追加されます。動画は少なくとも2秒必要です。"
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "合計で最大10枚の画像。"
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "30秒を超えるクリップは先頭の30秒にトリミングされ、各タイプは合計30秒までにトリミングされます。2秒未満の音声には無音が追加されます。動画は少なくとも2秒必要です。"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードを変更するとノードが再実行されます。MAGI-2の結果は、同じシードでも異なります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "テキストプロンプトから、ネイティブ音声付きの4～30秒の1080p動画を生成します。",
+    "display_name": "MAGI-2 テキストから動画",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "アスペクト比"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "duration": {
+        "name": "長さ"
+      },
+      "generate_audio": {
+        "name": "音声を生成"
+      },
+      "prompt": {
+        "name": "プロンプト"
+      },
+      "resolution": {
+        "name": "解像度"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードを変更するとノードが再実行されます。MAGI-2の結果は、同じシードでも異なります。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "画像のライティングを調整し、オプションで参照画像からの光の転送も可能です。",
     "display_name": "Magnific 画像リライティング",
@@ -20073,11 +20343,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "「サイズ」が「カスタム」の場合のみ使用されます。16の倍数である必要があります（GPT Image 2 のみ）。"
+        "tooltip": "`size`が「Custom」の場合にのみ使用されます。16の倍数である必要があります。"
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "「サイズ」が「カスタム」の場合のみ使用されます。16の倍数である必要があります（GPT Image 2 のみ）。"
+        "tooltip": "`size`が「Custom」の場合にのみ使用されます。16の倍数である必要があります。"
       },
       "image": {
         "name": "参照画像",
@@ -20108,7 +20378,7 @@
       },
       "size": {
         "name": "サイズ",
-        "tooltip": "画像サイズ"
+        "tooltip": "画像サイズ。カスタムの幅と高さを使用するには「Custom」を選択します。"
       }
     },
     "outputs": {
@@ -22151,7 +22421,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "出力フレームレート。'source' は動画のレートを維持します（最大60）。より高いレートは補間されます。30 fpsを超える出力はコストが2倍になります。"
+        "tooltip": "出力フレームレート。「source」は動画のフレームレートを最大60まで維持します。より高いレートは補間されます。turbo使用時を除き、30 fpsを超える出力は2倍のコストがかかります。"
       },
       "target": {
         "name": "target",
@@ -22159,7 +22429,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "同じ価格で、ディテールはやや柔らかくなりますが高速にアップスケールします。"
+        "tooltip": "より低価格で、ディテールをやや柔らかくした高速アップスケールを行います。"
       },
       "video": {
         "name": "video",
@@ -23504,6 +23774,10 @@
       "image": {
         "name": "画像",
         "tooltip": "背景を除去する入力画像"
+      },
+      "resolution": {
+        "name": "解像度",
+        "tooltip": "推論前に画像をリサイズする正方形のサイズです。モデルの学習時のサイズを使用してください。例：BiRefNetは1024、BiRefNet_HRは2048。"
       }
     },
     "outputs": {
@@ -27676,6 +27950,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: 画像からモデル",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "face_count": {
+        "name": "面数",
+        "tooltip": "おおよその目標値です。結果は異なる場合があります。"
+      },
+      "generate_type": {
+        "name": "生成タイプ",
+        "tooltip": "Geometryでは、テクスチャなしメッシュがGLBとしてのみ返されます。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "ライティングをベイク"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "テクスチャ解像度"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "正面図。"
+      },
+      "image_back": {
+        "name": "背面画像"
+      },
+      "image_left": {
+        "name": "左画像"
+      },
+      "image_right": {
+        "name": "右画像"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。シードにかかわらず、結果は非決定的です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "テクスチャ画像",
+        "tooltip": null
+      },
+      "3": {
+        "name": "メタリック",
+        "tooltip": null
+      },
+      "4": {
+        "name": "ノーマル",
+        "tooltip": null
+      },
+      "5": {
+        "name": "ラフネス",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: テキストからモデル",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "おおよその目標値です。結果は異なる場合があります。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "GeometryはテクスチャなしのメッシュをGLB形式のみで返します。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "プロンプト",
+        "tooltip": "最大1024文字。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードにかかわらず非決定的です。"
+      },
+      "style": {
+        "name": "スタイル",
+        "tooltip": "qinghuaciは青花磁器です。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "メタリック",
+        "tooltip": null
+      },
+      "4": {
+        "name": "法線",
+        "tooltip": null
+      },
+      "5": {
+        "name": "粗さ",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "Tencent の Hy4 モデルでテキスト応答を生成します。テキストプロンプトを指定し、必要に応じてコンテキスト用の画像を1枚以上指定します。",
     "display_name": "Tencent HY",
@@ -29297,7 +29702,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1ではTripoが適応的に選択します（v3.x standardでは約140万面、detailedでは200万面）。Tripoは上限を自動的に適用します: v2.5は500,000、クアッドメッシュは150,000。"
+        "tooltip": "最大面数。-1にするとTripoが適応的に選択します（v3.1では約1.4M面、v3.5では1.9M面。詳細ジオメトリでは2M面と4.7M面）。Tripoは四角形メッシュを150,000面に暗黙的に制限します。"
       },
       "geometry_quality": {
         "name": "ジオメトリ品質"
@@ -29344,6 +29749,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "アップスケール",
+        "tooltip": "生成前に入力画像をアップスケールします（Text to Modelでは、生成されたコンセプト画像）。約256 px未満の画像では大きな効果がありますが、それ以上では効果はわずかです。model_version v3.5-20261108でのみ利用できます。"
       }
     },
     "outputs": {
@@ -29374,7 +29783,7 @@
       },
       "face_limit": {
         "name": "面数上限",
-        "tooltip": "最大面数。-1 を指定すると Tripo が適応的に選択します（v3.x standard では約140万面、detailed では200万面）。Tripo は上限を自動的に適用します：v2.5 は500,000、四角形メッシュは150,000。"
+        "tooltip": "最大面数。-1にするとTripoが適応的に選択します（v3.1では約1.4M面、v3.5では1.9M面。詳細ジオメトリでは2M面と4.7M面）。Tripoは四角形メッシュを150,000面に暗黙的に制限します。"
       },
       "geometry_quality": {
         "name": "ジオメトリ品質"
@@ -29417,6 +29826,10 @@
       },
       "texture_seed": {
         "name": "テクスチャシード"
+      },
+      "upscale": {
+        "name": "アップスケール",
+        "tooltip": "生成前に入力画像をアップスケールします（Text to Modelでは、生成されたコンセプト画像）。約256 px未満の画像では大きな効果がありますが、それ以上では効果はわずかです。model_version v3.5-20261108でのみ利用できます。"
       }
     },
     "outputs": {
@@ -29517,7 +29930,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1ではTripoが適応的に選択します（v3.x standardでは約140万面、detailedでは200万面）。Tripoは上限を自動的に適用します: v2.5は500,000、クアッドメッシュは150,000。"
+        "tooltip": "最大面数。-1にするとTripoが適応的に選択します（v3.1では約1.4M面、v3.5では1.9M面。詳細ジオメトリでは2M面と4.7M面）。Tripoは四角形メッシュを150,000面に暗黙的に制限します。"
       },
       "geometry_quality": {
         "name": "ジオメトリ品質"
@@ -29569,6 +29982,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "アップスケール",
+        "tooltip": "生成前に入力画像をアップスケールします（Text to Modelでは、生成されたコンセプト画像）。約256 px未満の画像では大きな効果がありますが、それ以上では効果はわずかです。model_version v3.5-20261108でのみ利用できます。"
       }
     },
     "outputs": {
@@ -30289,7 +30706,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1の場合、Tripoが適応的に選択します（v3.x standardでは約140万面、detailedでは200万面）。Tripoは自動的に上限を適用します：v2.5は500,000、四角形メッシュは150,000。"
+        "tooltip": "最大面数。-1にするとTripoが適応的に選択します（v3.1では約1.4M面、v3.5では1.9M面。詳細ジオメトリでは2M面と4.7M面）。Tripoは四角形メッシュを150,000面に暗黙的に制限します。"
       },
       "geometry_quality": {
         "name": "ジオメトリ品質"
@@ -30336,6 +30753,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "アップスケール",
+        "tooltip": "生成前に入力画像をアップスケールします（Text to Modelでは、生成されたコンセプト画像）。約256 px未満の画像では大きな効果がありますが、それ以上では効果はわずかです。model_version v3.5-20261108でのみ利用できます。"
       }
     },
     "outputs": {
@@ -30366,7 +30787,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面数。-1の場合、Tripoが適応的に選択します（v3.x standardでは約140万面、detailedでは200万面）。Tripoは上限を自動的に適用します：v2.5は500,000、四角形メッシュは150,000。"
+        "tooltip": "最大面数。-1にするとTripoが適応的に選択します（v3.1では約1.4M面、v3.5では1.9M面。詳細ジオメトリでは2M面と4.7M面）。Tripoは四角形メッシュを150,000面に暗黙的に制限します。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30409,6 +30830,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "アップスケール",
+        "tooltip": "生成前に入力画像をアップスケールします（Text to Modelでは、生成されたコンセプト画像）。約256 px未満の画像では大きな効果がありますが、それ以上では効果はわずかです。model_version v3.5-20261108でのみ利用できます。"
       }
     },
     "outputs": {
@@ -30433,8 +30858,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "テクスチャモデル：v3.xで生成したメッシュにはv3.0、v2.5で生成したメッシュにはv2.5。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30921,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "テクスチャモデル: v3.xで生成されたメッシュにはv3.0、v2.5で生成されたメッシュにはv2.5。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -32415,6 +32838,75 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "Viggleを使用して、動画の動きを維持したまま、動画内の主な人物を画像内のキャラクターに置き換えます。料金は出力時間に応じて増加します。",
+    "display_name": "Viggleビデオリミックス",
+    "inputs": {
+      "background": {
+        "name": "背景",
+        "tooltip": "originalは動画のシーンを維持し、solidはキャラクターの背後を単色で塗りつぶします。"
+      },
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "動画内の主な人物を置き換えるキャラクターです。画像は1枚です。"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "V4はキャラクターのプロポーションとディテールを維持します。V3はキャラクターを人間のプロポーションに近づけて細くします。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードに関係なく非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "モーションソースです。主な（前方中央の）人物のみが置き換えられ、他の人物はそのまま残ります。0.5～90秒、最大100 MB。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "Viggleを使用して動画内の主な人物を画像のキャラクターに置き換え、フレームとキャラクターのマスクを返します。透明動画を書き出すには、Join Image with AlphaとSave WEBMを使用してください。コストは出力時間に応じて増加します。",
+    "display_name": "Viggle Video Remix（透明）",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後の制御"
+      },
+      "image": {
+        "name": "画像",
+        "tooltip": "動画内の主な人物を置き換えるキャラクター。画像は1枚です。"
+      },
+      "model": {
+        "name": "モデル",
+        "tooltip": "V4はキャラクターのプロポーションとディテールを維持します。V3はキャラクターを人間のプロポーションに近づけて細くします。"
+      },
+      "seed": {
+        "name": "シード",
+        "tooltip": "シードはノードを再実行するかどうかを制御します。結果はシードに関係なく非決定的です。"
+      },
+      "video": {
+        "name": "動画",
+        "tooltip": "モーションソース。主な人物（前方中央）のみが置き換えられ、他の人物はそのままです。0.5～60秒、最大100 MB。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "画像",
+        "tooltip": "25 fpsのフレーム。"
+      },
+      "1": {
+        "name": "マスク",
+        "tooltip": "背景部分が1です。透明動画にはJoin Image with AlphaとSave WEBMを使用してください。Image Composite Maskedの前にInvert Maskを追加してください。"
       }
     }
   },

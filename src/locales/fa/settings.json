@@ -59,6 +59,9 @@
     "name": "نمایش جعبه ابزار انتخاب",
     "tooltip": "نمایش یک نوار ابزار شناور هنگام انتخاب nodeها، برای دسترسی سریع به اقدامات متداول."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "پیش از ارسال نام‌های node و مدل برای بررسی سازگاری با Comfy Cloud پرسیده شود"
+  },
   "Comfy_ConfirmClear": {
     "name": "نیاز به تأیید هنگام پاک‌سازی workflow"
   },

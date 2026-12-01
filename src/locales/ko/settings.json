@@ -59,6 +59,9 @@
     "name": "선택 도구 상자 표시",
     "tooltip": "노드가 선택되었을 때 공통 작업에 빠르게 접근할 수 있는 플로팅 툴바를 표시합니다."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "노드 및 모델 이름을 전송하여 Comfy Cloud 호환성을 확인하기 전에 묻기"
+  },
   "Comfy_ConfirmClear": {
     "name": "워크플로 비우기 시 확인 요구"
   },

@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "הפקת דיבור, דיאלוג רב־דוברי ושירים עם מילים, לצד אווירה, אפקטים קוליים ומוזיקה סביבם, מהנחיה אחת באמצעות ByteDance Seed Audio 1.5. ניתן לשכפל עד 6 קולות מקטעים, להשתמש בקול מוגדר מראש או לאפשר לתמונת דמות לבחור את הקול. עד 6 דקות שמע.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "שינוי גובה הצליל בחצאי טונים."
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "כתבו במרכאות את המילים המדויקות שיש לומר או לשיר; המודל מסרב לפרומפטים ללא מילים מדוברות, ולכן פרומפטים הכוללים רק אפקטים קוליים או מוזיקה ייכשלו. תארו קולות, רגש וצלילים מחוץ למרכאות. הפנו לקטעי קול כ־@Audio1, @Audio2, ... לפי סדר השקעים. למשך זמן מוגדר, השתמשו בחותמות זמן כגון [0.0s:5.0s] או ציינו מה ממלא את שאר הזמן (לדוגמה, 'המוזיקה נמשכת עד הסוף'), אחרת המודל עלול להפיק מלל לא קוהרנטי. עד 6 דקות."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה־seed קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר ל־seed."
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "מאיץ (ערך חיובי) או מאט (ערך שלילי) את הדיבור המוגמר."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "כתוביות",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "מפצל שמע (2 שניות עד 6 דקות) לקולות שירה, אפקטים קוליים ומוזיקה באמצעות ByteDance Seed Audio 1.5. פועל בצורה מיטבית על דיאלוגים, סרטים וסרטונים; שירים מסורבים לעיתים קרובות על ידי מסנן התוכן של ByteDance.",
+    "display_name": "ByteDance Seed Audio 1.5 הפרדת ערוצי שמע",
+    "inputs": {
+      "audio": {
+        "name": "שמע"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה־seed קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר ל־seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "קולות שירה",
+        "tooltip": null
+      },
+      "1": {
+        "name": "אפקטים",
+        "tooltip": null
+      },
+      "2": {
+        "name": "מוזיקה",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "הוספת קול לסרטון באמצעות ByteDance Seed Audio 1.5: דיבור המתוזמן לתמונה, עם אווירה, אפקטים קוליים ומוזיקה תואמים. ניתן לשכפל עד 6 קולות מקטעים או להשתמש בקול מוגדר מראש. מחזיר את הסרטון עם פסקולו החדש, את הפסקול בלבד ואת הכתוביות.",
+    "display_name": "ByteDance Seed Audio 1.5 מווידאו לשמע",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "שינוי גובה הצליל בחצאי טונים."
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "כתבו במרכאות את המילים המדויקות שיש לומר או לשיר; המודל מסרב לפרומפטים ללא מילים מדוברות, ולכן פרומפטים הכוללים רק אפקטים קוליים או מוזיקה ייכשלו. תארו קולות, רגש וצלילים מחוץ למרכאות. הפנו לקטעי קול כ־@Audio1, @Audio2, ... לפי סדר השקעים. בסרטון שבו מישהו מדבר, כתבו את מה שאותו אדם אומר; אותו אדם ישמור על קולו. אורך השמע זהה לאורך הסרטון."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "ה־seed קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר ל־seed."
+      },
+      "video": {
+        "name": "וידאו",
+        "tooltip": "4 שניות עד 6 דקות. סרטונים הגדולים מ־1920x1080 מוקטנים, וסרטון הפלט שומר על גודל זה."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "כתוביות",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "תרגום הדיבור בסרטון לשפה אחרת באמצעות ByteDance Seed Audio 1.5, תוך שמירה על קולות הדוברים, מוזיקת הרקע והאפקטים הקוליים. מחזיר את הסרטון המדובב, את פסקולו החדש ואת הכתוביות בשפות היעד והמקור.",
+    "display_name": "ByteDance Seed Audio 1.5 תרגום וידאו",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "dialogue_enhancement": {
+        "name": "שיפור דיאלוגים",
+        "tooltip": "מגביר את עוצמת הקול של הדיבוב מעל מוזיקת הרקע."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "תרגום"
+      },
+      "video": {
+        "name": "וידאו",
+        "tooltip": "4 שניות עד 6 דקות, עם דיבור נשמע. סרטונים הגדולים מ־1920x1080 מוקטנים, וסרטון הפלט שומר על גודל זה."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "כתוביות",
+        "tooltip": null
+      },
+      "3": {
+        "name": "כתוביות מקור",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "יצירת תגובות טקסט עם מודלי Seed 2.0 של ByteDance. יש לספק פרומפט טקסטואלי ואופציונלית תמונה אחת או יותר או וידאו להקשר מולטימודלי.",
     "display_name": "ByteDance Seed",
@@ -3477,7 +3627,8 @@
         "tooltip": "תמונה/ות שעליהן תבוצע העברת הצבע."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: התאמת הממוצע והפיזור ב-Lab. mkl_lab: התאמת הקו-וריאנציה ב-Lab. histogram: התאמת היסטוגרמות RGB. wavelet: לקיחת תדרים נמוכים מתמונת הייחוס, תוך שמירה על פרטים עדינים. נדרשת אותה תמונה כתמונת ייחוס (לדוגמה, הקלט לפני הגדלה) והמערכת מתעלמת מ-source_stats."
       },
       "source_stats": {
         "name": "source_stats",
@@ -14769,6 +14920,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "הנפשת פריים ראשון, או מעבר מפריים ראשון לפריים אחרון, לסרטון 1080p באורך 4 עד 30 שניות עם שמע מובנה.",
+    "display_name": "MAGI-2 מתמונה לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "יחס רוחב-גובה",
+        "tooltip": "auto בוחר את היחס הקרוב ביותר לפריים הראשון. MAGI-2 מותח את הפריימים ליחס שנבחר."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך"
+      },
+      "first_frame": {
+        "name": "פריים ראשון"
+      },
+      "generate_audio": {
+        "name": "יצירת שמע"
+      },
+      "last_frame": {
+        "name": "פריים אחרון"
+      },
+      "prompt": {
+        "name": "הנחיה"
+      },
+      "resolution": {
+        "name": "רזולוציה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; תוצאות MAGI-2 משתנות גם עם אותו זרע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "יצירת סרטון 1080p באורך 4 עד 30 שניות עם שמע מובנה, המונחה באמצעות תמונות, סרטונים ושמע לייחוס כדי לשמור על עקביות של דמויות, מיקומים, תנועות מצלמה או קולות.",
+    "display_name": "MAGI-2 מייחוס לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "יחס רוחב-גובה"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך"
+      },
+      "generate_audio": {
+        "name": "יצירת שמע"
+      },
+      "prompt": {
+        "name": "הנחיה",
+        "tooltip": "יש להפנות לייחוסים כ-@Image1, @Video1, @Audio1 (ממוספרים לפי סוג, בסדר הקלט; כל תמונה באצווה נספרת)."
+      },
+      "reference_audios": {
+        "name": "שמע לייחוס",
+        "tooltip": "קטעים שאורכם עולה על 30 שניות יקוצרו ל-30 השניות הראשונות שלהם, וכל סוג יקוצר לסך של 30 שניות. שמע שאורכו פחות מ-2 שניות ירופד בשקט; הסרטון חייב להיות באורך של לפחות 2 שניות."
+      },
+      "reference_images": {
+        "name": "תמונות ייחוס",
+        "tooltip": "עד 10 תמונות בסך הכול."
+      },
+      "reference_videos": {
+        "name": "סרטוני ייחוס",
+        "tooltip": "קטעים שאורכם עולה על 30 שניות יקוצרו ל-30 השניות הראשונות שלהם, וכל סוג יקוצר לסך של 30 שניות. שמע שאורכו פחות מ-2 שניות ירופד בשקט; הסרטון חייב להיות באורך של לפחות 2 שניות."
+      },
+      "resolution": {
+        "name": "רזולוציה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; תוצאות MAGI-2 משתנות גם עם אותו זרע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "יצירת סרטון 1080p באורך 4 עד 30 שניות עם שמע מובנה מתוך פרומפט טקסט.",
+    "display_name": "MAGI-2 מטקסט לווידאו",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "duration": {
+        "name": "משך"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "פרומפט"
+      },
+      "resolution": {
+        "name": "רזולוציה"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "שינוי הזרע מפעיל מחדש את הצומת; תוצאות MAGI-2 משתנות אפילו עם אותו זרע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "הארת תמונה מחדש עם התאמות תאורה ואפשרות להעברת תאורה מתמונה נוספת.",
     "display_name": "Magnific Image Relight",
@@ -20073,11 +20343,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "בשימוש רק כאשר `size` הוא 'Custom'. חייב להיות כפולה של 16 (רק ב-GPT Image 2)."
+        "tooltip": "בשימוש רק כאשר `size` הוא 'Custom'. חייב להיות כפולה של 16."
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "בשימוש רק כאשר `size` הוא 'Custom'. חייב להיות כפולה של 16 (רק ב-GPT Image 2)."
+        "tooltip": "בשימוש רק כאשר `size` הוא 'Custom'. חייב להיות כפולה של 16."
       },
       "image": {
         "name": "image",
@@ -20108,7 +20378,7 @@
       },
       "size": {
         "name": "size",
-        "tooltip": "גודל התמונה. בחר 'Custom' כדי להשתמש ברוחב וגובה מותאמים אישית (רק ב-GPT Image 2)."
+        "tooltip": "גודל התמונה. בחרו ב-'Custom' כדי להשתמש ברוחב ובגובה המותאמים אישית."
       }
     },
     "outputs": {
@@ -22151,7 +22421,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "קצב הפריימים של הפלט. 'source' שומר על קצב הווידאו, עד 60. קצב גבוה יותר מחושב באינטרפולציה. פלט מעל 30 fps עולה פי שניים."
+        "tooltip": "קצב הפריימים בפלט. 'source' שומר על קצב הווידאו, עד 60. קצב גבוה יותר מבוצע באמצעות אינטרפולציה. פלט מעל 30 fps עולה פי שניים, למעט עם turbo."
       },
       "target": {
         "name": "יעד",
@@ -22159,7 +22429,7 @@
       },
       "turbo": {
         "name": "טורבו",
-        "tooltip": "הגדלת רזולוציה מהירה יותר עם פרטים רכים יותר, באותו המחיר."
+        "tooltip": "הגדלה מהירה יותר עם פרטים רכים יותר, במחיר נמוך יותר."
       },
       "video": {
         "name": "וידאו",
@@ -23504,6 +23774,10 @@
       "image": {
         "name": "image",
         "tooltip": "תמונת קלט להסרת הרקע ממנה"
+      },
+      "resolution": {
+        "name": "רזולוציה",
+        "tooltip": "הגודל הריבועי שאליו התמונה מותאמת לפני הסקה. השתמשו בגודל שעליו המודל אומן, למשל 1024 עבור BiRefNet ו-2048 עבור BiRefNet_HR."
       }
     },
     "outputs": {
@@ -27676,6 +27950,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: תמונה/תמונות למודל",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "יעד מקורב; התוצאה עשויה להיות שונה."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry מחזיר רשת ללא מרקם כ-GLB בלבד."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "image": {
+        "name": "תמונה",
+        "tooltip": "מבט קדמי."
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם הצומת יופעל מחדש; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "מתכתיות",
+        "tooltip": null
+      },
+      "4": {
+        "name": "נורמל",
+        "tooltip": null
+      },
+      "5": {
+        "name": "חספוס",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: טקסט למודל",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "face_count": {
+        "name": "מספר פאות",
+        "tooltip": "יעד משוער; התוצאה עשויה להיות שונה."
+      },
+      "generate_type": {
+        "name": "סוג יצירה",
+        "tooltip": "גאומטריה מחזירה רשת ללא מרקם בפורמט GLB בלבד."
+      },
+      "generate_type_bake_lighting": {
+        "name": "אפיית תאורה"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "רזולוציית מרקם"
+      },
+      "prompt": {
+        "name": "פרומפט",
+        "tooltip": "עד 1024 תווים."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "style": {
+        "name": "סגנון",
+        "tooltip": "qinghuaci הוא פורצלן כחול-לבן."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "תמונת מרקם",
+        "tooltip": null
+      },
+      "3": {
+        "name": "מתכתיות",
+        "tooltip": null
+      },
+      "4": {
+        "name": "נורמלי",
+        "tooltip": null
+      },
+      "5": {
+        "name": "חספוס",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "יצירת תגובות טקסט באמצעות מודל Hy4 של Tencent. ספקו הנחיית טקסט, ולפי הצורך תמונה אחת או יותר להקשר.",
     "display_name": "Tencent HY",
@@ -29297,7 +29702,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4 מיליון פאות ב-v3.x standard,‏ 2 מיליון ב-detailed).‏ Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4M פאות ב-v3.1, ‏1.9M ב-v3.5; עם גאומטריה מפורטת 2M ו-4.7M). ‏Tripo מגביל בשקט רשתות מרובעות ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -29344,6 +29749,10 @@
       },
       "texture_seed": {
         "name": "seed למרקם"
+      },
+      "upscale": {
+        "name": "הגדלה",
+        "tooltip": "הגדל את תמונת הקלט לפני היצירה (ב-Text to Model, את תמונת הקונספט שנוצרה). שיפור ניכר לתמונות שגודלן נמוך מכ-256 px, ומועט מעל לכך. רק עם model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29374,7 +29783,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4 מיליון פאות ב-v3.x standard, 2 מיליון ב-detailed). ‏Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4M פאות ב-v3.1, ‏1.9M ב-v3.5; עם גאומטריה מפורטת 2M ו-4.7M). ‏Tripo מגביל בשקט רשתות מרובעות ל-150,000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29417,6 +29826,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "הגדלה",
+        "tooltip": "הגדל את תמונת הקלט לפני היצירה (ב-Text to Model, את תמונת הקונספט שנוצרה). שיפור ניכר לתמונות שגודלן נמוך מכ-256 px, ומועט מעל לכך. רק עם model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29517,7 +29930,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4 מיליון פאות ב-v3.x standard,‏ 2 מיליון ב-detailed).‏ Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4M פאות ב-v3.1, ‏1.9M ב-v3.5; עם גאומטריה מפורטת 2M ו-4.7M). ‏Tripo מגביל בשקט רשתות מרובעות ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -29569,6 +29982,10 @@
       },
       "texture_seed": {
         "name": "seed למרקם"
+      },
+      "upscale": {
+        "name": "הגדלה",
+        "tooltip": "הגדל את תמונת הקלט לפני היצירה (ב-Text to Model, את תמונת הקונספט שנוצרה). שיפור ניכר לתמונות שגודלן נמוך מכ-256 px, ומועט מעל לכך. רק עם model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30289,7 +30706,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. ‎-1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4M פאות ב-v3.x standard, ‏2M ב-detailed). Tripo מגביל בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4M פאות ב-v3.1, ‏1.9M ב-v3.5; עם גאומטריה מפורטת 2M ו-4.7M). ‏Tripo מגביל בשקט רשתות מרובעות ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גיאומטריה"
@@ -30336,6 +30753,10 @@
       },
       "texture_seed": {
         "name": "seed של מרקם"
+      },
+      "upscale": {
+        "name": "הגדלה",
+        "tooltip": "הגדל את תמונת הקלט לפני היצירה (ב-Text to Model, את תמונת הקונספט שנוצרה). שיפור ניכר לתמונות שגודלן נמוך מכ-256 px, ומועט מעל לכך. רק עם model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30366,7 +30787,7 @@
       },
       "face_limit": {
         "name": "מגבלת פאות",
-        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן מסתגל (כ-1.4M פאות ב-v3.x standard, ו-2M ב-detailed). Tripo מגבילה בשקט: v2.5 ל-500,000, ורשתות quad ל-150,000."
+        "tooltip": "מספר הפאות המרבי. הערך -1 מאפשר ל-Tripo לבחור באופן הסתגלותי (כ-1.4M פאות ב-v3.1, ‏1.9M ב-v3.5; עם גאומטריה מפורטת 2M ו-4.7M). ‏Tripo מגביל בשקט רשתות מרובעות ל-150,000."
       },
       "geometry_quality": {
         "name": "איכות גאומטריה"
@@ -30409,6 +30830,10 @@
       },
       "texture_seed": {
         "name": "זרע מרקם"
+      },
+      "upscale": {
+        "name": "הגדלה",
+        "tooltip": "הגדל את תמונת הקלט לפני היצירה (ב-Text to Model, את תמונת הקונספט שנוצרה). שיפור ניכר לתמונות שגודלן נמוך מכ-256 px, ומועט מעל לכך. רק עם model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30433,8 +30858,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "מודל מרקם: v3.0 עבור רשתות שנוצרו עם v3.x, ‏v2.5 עבור רשתות שנוצרו עם v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30921,7 @@
         "name": "מזהה משימת מודל"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "מודל מרקמים: v3.0 לרשתות שנוצרו באמצעות v3.x, v2.5 לרשתות שנוצרו באמצעות v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -32415,6 +32838,75 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "החלף את האדם הראשי בסרטון בדמות מתמונה, תוך שמירה על תנועת הסרטון, באמצעות Viggle. העלות גדלה בהתאם למשך הפלט.",
+    "display_name": "רמיקס וידאו של Viggle",
+    "inputs": {
+      "background": {
+        "name": "רקע",
+        "tooltip": "original שומר על סצנת הווידאו; solid צובע בצבע אחיד מאחורי הדמות."
+      },
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "image": {
+        "name": "תמונה",
+        "tooltip": "הדמות שמחליפה את האדם הראשי בסרטון. תמונה אחת."
+      },
+      "model": {
+        "name": "דגם",
+        "tooltip": "V4 שומר על הפרופורציות והפרטים של הדמות; V3 מצר את הדמות לעבר פרופורציות אנושיות."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "video": {
+        "name": "וידאו",
+        "tooltip": "מקור התנועה. רק האדם הראשי (מלפנים, במרכז) מוחלף; האחרים נשארים. 0.5–90 שניות, עד 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "החלפת האדם הראשי בווידאו בדמות מתמונה באמצעות Viggle, והחזרת הפריימים יחד עם mask של הדמות. יש להשתמש ב-Join Image with Alpha וב-Save WEBM כדי לכתוב וידאו שקוף. העלות גדלה בהתאם למשך הפלט.",
+    "display_name": "Viggle Video Remix (שקוף)",
+    "inputs": {
+      "control_after_generate": {
+        "name": "בקרה לאחר יצירה"
+      },
+      "image": {
+        "name": "תמונה",
+        "tooltip": "הדמות המחליפה את האדם הראשי בווידאו. תמונה אחת."
+      },
+      "model": {
+        "name": "דגם",
+        "tooltip": "V4 שומר על הפרופורציות והפרטים של הדמות; V3 מצר את הדמות לעבר פרופורציות אנושיות."
+      },
+      "seed": {
+        "name": "זרע",
+        "tooltip": "הזרע קובע אם יש להפעיל מחדש את הצומת; התוצאות אינן דטרמיניסטיות ללא קשר לזרע."
+      },
+      "video": {
+        "name": "וידאו",
+        "tooltip": "מקור התנועה. רק האדם הראשי (בחזית, במרכז) מוחלף; האחרים נשארים. 0.5–60 שניות, עד 100 MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "תמונות",
+        "tooltip": "פריימים בקצב 25 fps."
+      },
+      "1": {
+        "name": "mask",
+        "tooltip": "1 במקום שבו נמצא הרקע. יש להשתמש ב-Join Image with Alpha וב-Save WEBM עבור וידאו שקוף; יש להוסיף Invert Mask לפני Image Composite Masked."
       }
     }
   },

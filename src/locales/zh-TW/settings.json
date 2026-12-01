@@ -59,6 +59,9 @@
     "name": "顯示選取工具箱",
     "tooltip": "當選取節點時顯示浮動工具列，快速存取常用操作。"
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "在傳送節點與模型名稱以檢查 Comfy Cloud 相容性前先詢問"
+  },
   "Comfy_ConfirmClear": {
     "name": "清除工作流程時需要確認"
   },
