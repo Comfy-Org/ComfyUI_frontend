@@ -267,6 +267,25 @@ describe('useComboWidget', () => {
     }
   )
 
+  it.for([
+    { saved: '(none)', loaded: [] },
+    { saved: 'photo.png', loaded: ['photo.png'] },
+    { saved: ['b.png', 'a.png'], loaded: ['b.png', 'a.png'] }
+  ])(
+    'loads a saved $saved as a list on an image picker that declares max',
+    ({ saved, loaded }) => {
+      const node = new LGraphNode('TestNode')
+      const widget = useComboWidget()(
+        node,
+        createMockInputSpec({ image_upload: true, max: 3 })
+      )
+
+      node.configure({ ...node.serialize(), widgets_values: [saved] })
+
+      expect(widget.value).toEqual(loaded)
+    }
+  )
+
   describe('cloud asset browser widget', () => {
     // "Select model" is the fallback from t('widgets.selectModel')
     // in createAssetWidget when defaultValue is undefined.

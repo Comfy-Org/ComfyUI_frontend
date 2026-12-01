@@ -40,13 +40,17 @@ export function toMediaSelection(value: unknown): string[] {
   return [value]
 }
 
-/** A list selection with `added` appended, keeping the newest `max` filenames. */
+/** Appends uploaded filenames to a media selection, moving any already selected to the end, and keeps the newest `max`. */
 export function appendToMediaSelection(
   value: unknown,
-  added: string[],
+  added: readonly string[],
   max: number
 ): string[] {
-  return [...toMediaSelection(value), ...added].slice(-max)
+  const addedNames = new Set(added)
+  return [
+    ...toMediaSelection(value).filter((name) => !addedNames.has(name)),
+    ...addedNames
+  ].slice(-max)
 }
 
 /** The file a single-file preview shows for a picker value: the newest entry of a list selection, otherwise the value itself. */

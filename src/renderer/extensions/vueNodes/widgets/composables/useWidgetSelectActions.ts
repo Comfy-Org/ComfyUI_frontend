@@ -25,6 +25,7 @@ import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 import {
   isExtensionlessVideo,
   isUntypedOrVideoWithoutExtension,
+  appendToMediaSelection,
   toMediaSelection
 } from '@/utils/mediaUploadUtil'
 import { isResultItemType } from '@/utils/typeGuardUtil'
@@ -109,22 +110,18 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
   function updateSelectedItems(selectedItems: Set<string>) {
     const limits = toValue(options.selectionLimits)
+    const listedNames = new Set(toValue(dropdownItems).map(({ name }) => name))
+    const names = [
+      ...toMediaSelection(modelValue.value).filter(
+        (name) => !listedNames.has(name)
+      ),
+      ...[...selectedItems].flatMap((id) => itemName(id) ?? [])
+    ].slice(-(limits?.max ?? 1))
     if (limits) {
-      const listedNames = new Set(
-        toValue(dropdownItems).map(({ name }) => name)
-      )
-      modelValue.value = [
-        ...toMediaSelection(modelValue.value).filter(
-          (name) => !listedNames.has(name)
-        ),
-        ...[...selectedItems].flatMap((id) => itemName(id) ?? [])
-      ].slice(-limits.max)
+      modelValue.value = names
     } else {
-      const id =
-        selectedItems.size > 0 ? selectedItems.values().next().value : undefined
-      const name = id == null ? undefined : itemName(id)
-      modelValue.value = name
-      void showHdrPreviewIfApplicable(name)
+      modelValue.value = names[0]
+      void showHdrPreviewIfApplicable(names[0])
     }
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
@@ -206,10 +203,11 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
       addMissingOptionValues(id, uploadedPaths)
       const limits = toValue(options.selectionLimits)
       if (limits) {
-        modelValue.value = [
-          ...toMediaSelection(modelValue.value),
-          ...toMediaSelection(uploadedPaths)
-        ].slice(-limits.max)
+        modelValue.value = appendToMediaSelection(
+          modelValue.value,
+          toMediaSelection(uploadedPaths),
+          limits.max
+        )
       } else {
         const [uploadedPath] = uploadedPaths
         if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)

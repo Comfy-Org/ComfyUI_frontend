@@ -7,6 +7,7 @@ import { reactive, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
@@ -343,6 +344,27 @@ describe('FormDropdown', () => {
       )
     }
   )
+
+  it('shows one expiring toast for refused selections at either limit', async () => {
+    const { user } = mountDropdown(
+      [
+        createItem('first', 'first.png'),
+        createItem('second', 'second.png'),
+        createItem('third', 'third.png')
+      ],
+      { multiple: 2, minSelected: 2, selected: new Set(['first', 'second']) }
+    )
+    await openDropdown(user)
+
+    await user.click(screen.getByRole('button', { name: 'third.png' }))
+    await user.click(screen.getByRole('button', { name: 'first.png' }))
+
+    const { toasts } = useToast()
+    expect(toasts.map(({ title }) => title)).toEqual([
+      'widgets.uploadSelect.minSelectionReached'
+    ])
+    expect(toasts[0].duration).toBeLessThan(Number.POSITIVE_INFINITY)
+  })
 
   it('saves the order the selection is rearranged into', async () => {
     const onUpdateSelected = vi.fn()
