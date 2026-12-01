@@ -356,15 +356,7 @@ export const zCatalogTemplate = z.object({
   models: z.array(z.string()).optional(),
   date: z.string().optional(),
   searchRank: z.number().optional(),
-  size: z.coerce
-    .bigint()
-    .min(BigInt('-9223372036854775808'), {
-      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
-    })
-    .max(BigInt('9223372036854775807'), {
-      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
-    .optional(),
+  size: z.number().optional(),
   usage: z.number().optional(),
   openSource: z.boolean().optional(),
   isApp: z.boolean().optional(),
@@ -429,7 +421,7 @@ export const zCatalogTemplateFacetValues = z.array(
 )
 
 /**
- * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key.
+ * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key. A real category also carries its title, type, icon and group.
  */
 export const zCatalogTemplateFacets = z.object({
   categories: z.array(
@@ -438,6 +430,12 @@ export const zCatalogTemplateFacets = z.object({
       title: z.string().optional(),
       type: z.string().optional(),
       icon: z.string().optional(),
+      group: z
+        .object({
+          key: z.string(),
+          title: z.string()
+        })
+        .optional(),
       count: z.int()
     })
   ),
