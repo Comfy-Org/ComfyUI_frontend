@@ -20,7 +20,6 @@ export type Settings = {
   'Comfy.DevMode': boolean
   'Comfy.Agent.CrdtDebug.Level': 'warn' | 'info' | 'debug' | 'trace'
   'Comfy.Experimental.BlankCanvasAgent': boolean
-  'Comfy.Experimental.BlankCanvasAgent.Look': 'V15' | 'V16'
   'Comfy.Appearance.DisableAnimations': boolean
   'Comfy.UI.TabBarLayout': 'Default' | 'Legacy'
   'Comfy.Workflow.ShowMissingModelsWarning': boolean

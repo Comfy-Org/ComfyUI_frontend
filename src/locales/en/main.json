@@ -6502,16 +6502,11 @@
     "openApp": "Open app",
     "askTheAgent": "Ask the agent",
     "notQuiteIt": "Not quite it? Ask the agent",
-    "buildsWorkflowFor": "Builds a workflow for \"{query}\"",
     "templates": "Templates",
-    "alsoTry": "Also try",
     "noMatch": "No templates match.",
-    "startBlank": "Start with a blank canvas",
     "browseAll": "Browse all templates",
-    "orStartFromTemplate": "Or start from a template",
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
-    "bestMatch": "Best match",
     "percentMatch": "{percent}% match",
     "needsImages": "Needs an image | Needs {n} images",
     "partner": "Partner",
@@ -6539,7 +6534,11 @@
       "shellNone": "None",
       "shellScrim": "Scrim",
       "shellHideToolbars": "Hide toolbars"
-    }
+    },
+    "workflows": "Workflows",
+    "apps": "Apps",
+    "app": "App",
+    "seeAllResults": "See all results"
   },
   "agent": {
     "previewAsset": "Preview {name}",

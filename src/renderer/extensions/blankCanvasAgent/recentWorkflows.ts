@@ -1,9 +1,3 @@
-/**
- * DES-1383: the Recents list on the blank canvas. ComfyUI keeps no history of
- * opened workflows across sessions, so "recent" means the saved workflows in
- * the user's workflows folder, newest edit first. `lastModified` is the file's
- * modified time from `/userdata`, which is why the rows say "Edited".
- */
 interface SavedWorkflowLike {
   path: string
   lastModified: number
@@ -26,7 +20,6 @@ export function pickRecentWorkflows<T extends SavedWorkflowLike>(
 
 interface EditedAgoOptions {
   now: number
-  /** Translated "just now" for edits inside the last minute. */
   justNow: string
   locale?: string
   timeZone?: string

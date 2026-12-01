@@ -254,7 +254,6 @@ const workspaceStore = useWorkspaceStore()
 const propertiesPanelStore = usePropertiesPanelStore()
 const canvasStore = useCanvasStore()
 const isActionBarsHidden = computed(() => canvasStore.isPickingNodes)
-// DES-1383 prototype: the blank canvas start screen can dim or hide this chrome.
 const {
   hidden: isChromeHiddenByStartScreen,
   chromeClass: startScreenChromeClass

@@ -18,7 +18,7 @@ test.describe('Blank canvas prompt', { tag: '@ui' }, () => {
     for (const query of ['text to image', 'knit a sweater pattern']) {
       await input.fill(query)
       await expect(
-        comfyPage.page.getByTestId('blank-canvas-agent-enter')
+        comfyPage.page.getByTestId('blank-canvas-agent-results')
       ).toBeVisible()
       await expect
         .poll(async () => (await input.boundingBox())?.y)

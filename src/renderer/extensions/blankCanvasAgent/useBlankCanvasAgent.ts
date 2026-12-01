@@ -9,13 +9,8 @@ import { useApp } from '@/scripts/appInstance'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
-/** Workflow paths whose blank canvas prompt was dismissed this session. */
 const dismissedPaths = reactive(new Set<string>())
 
-/**
- * True while the root graph has no nodes. Nodes are not reactive, so this
- * listens to the root graph's own add/remove/configure events.
- */
 function useRootGraphEmpty() {
   const isEmpty = ref(false)
   const workflowStore = useWorkflowStore()
@@ -54,10 +49,6 @@ function useRootGraphEmpty() {
   return isEmpty
 }
 
-/**
- * DES-1383 prototype: whether the blank canvas prompt shows, and what its
- * actions do. Off unless `Comfy.Experimental.BlankCanvasAgent` is on.
- */
 export function useBlankCanvasAgent() {
   const settingStore = useSettingStore()
   const workflowStore = useWorkflowStore()
@@ -69,9 +60,6 @@ export function useBlankCanvasAgent() {
 
   const enabled = computed(() =>
     settingStore.get('Comfy.Experimental.BlankCanvasAgent')
-  )
-  const look = computed(() =>
-    settingStore.get('Comfy.Experimental.BlankCanvasAgent.Look')
   )
   const activePath = computed(() => workflowStore.activeWorkflow?.path ?? null)
 
@@ -90,7 +78,6 @@ export function useBlankCanvasAgent() {
     if (activePath.value) dismissedPaths.add(activePath.value)
   }
 
-  /** Sends the query to today's agent panel as the first message. */
   async function askAgent(query: string): Promise<boolean> {
     const prompt = query.trim()
     if (!prompt) return false
@@ -105,7 +92,6 @@ export function useBlankCanvasAgent() {
 
   return {
     visible,
-    look,
     activePath,
     canAskAgent: agentPanel.enabled,
     isOpeningAgent: agentPanel.isOpening,

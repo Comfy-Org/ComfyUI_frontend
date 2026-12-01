@@ -77,7 +77,6 @@ import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gett
 
 import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
 
-/** DES-1383 prototype, V15: a "Templates" row of cards plus a Blank canvas card. */
 const ROW_COUNT = 4
 
 const { loadingTemplateId = null } = defineProps<{

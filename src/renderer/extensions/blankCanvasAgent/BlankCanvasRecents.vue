@@ -55,7 +55,6 @@ import { formatEditedAgo } from './recentWorkflows'
 import type { RecentRow } from './useBlankCanvasRecents'
 import { useBlankCanvasRecents } from './useBlankCanvasRecents'
 
-/** DES-1383: the user's recently edited workflows, under the Templates row. */
 const sectionLabelClass =
   'm-0 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 

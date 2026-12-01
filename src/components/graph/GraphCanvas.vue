@@ -278,8 +278,6 @@ const openSubgraph = computed(() =>
   isSubgraph(canvasStore.currentGraph) ? canvasStore.currentGraph : undefined
 )
 const { docked: agentDocked, DockedAgentPanel } = useAgentDockMount()
-// DES-1383 prototype: off by default; nothing loads unless the setting is on.
-// DES-1383 prototype: the blank canvas start screen can dim or hide this chrome.
 const {
   hidden: isChromeHiddenByStartScreen,
   chromeClass: startScreenChromeClass

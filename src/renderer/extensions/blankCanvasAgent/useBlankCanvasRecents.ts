@@ -13,14 +13,9 @@ export interface RecentRow {
   key: string
   name: string
   editedAt: number
-  /** `null` for prototype sample rows, which open nothing. */
   workflow: ComfyWorkflow | null
 }
 
-/**
- * The user's saved workflows, newest edit first, from the workflow store's
- * `/userdata` sync (the same list the Workflows sidebar shows).
- */
 export function useBlankCanvasRecents() {
   const workflowStore = useWorkflowStore()
   const { user } = usePrototypeStates()

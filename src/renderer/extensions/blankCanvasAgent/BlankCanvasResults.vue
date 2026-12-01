@@ -1,86 +1,72 @@
 <template>
   <div
-    :class="
-      cn('flex w-full flex-col gap-4', noMatch && 'mx-auto max-w-xl gap-2')
-    "
+    class="absolute inset-x-0 top-full z-10 mt-2 flex max-h-96 flex-col overflow-y-auto rounded-lg border border-border bg-background p-1 text-left shadow-lg"
     role="region"
     :aria-label="t('blankCanvasAgent.results')"
     :aria-busy="isSearching"
+    data-testid="blank-canvas-agent-results"
   >
-    <p v-if="noMatch" class="m-0 px-2 text-xs text-muted-foreground">
+    <p v-if="noMatch" class="m-0 px-2 py-1.5 text-xs text-muted-foreground">
       {{ t('blankCanvasAgent.noMatch') }}
     </p>
 
     <BlankCanvasAgentRow
-      v-if="agentPosition === 'first'"
+      v-if="list.agent === 'first'"
       :query
       :active="isActive(AGENT)"
       :disabled="isOpeningAgent"
       @ask="emit('ask')"
     />
 
-    <section v-if="best" class="flex flex-col gap-2">
-      <h2 :class="sectionLabelClass">
-        {{ t('blankCanvasAgent.templates') }}
-      </h2>
-      <BlankCanvasTemplateCard
-        :key="best.template.name"
-        class="w-56"
-        :template="best.template"
-        best
-        :coverage="best.coverage"
-        show-needs
-        :active="isActiveTemplate(best.template)"
-        :loading="loadingTemplateId === best.template.name"
-        @select="emit('open', best.template)"
+    <BlankCanvasTemplateResult
+      v-if="list.topHit"
+      :key="list.topHit.name"
+      :template="list.topHit"
+      :coverage="coverageOf(list.topHit)"
+      :active="isActiveTemplate(list.topHit)"
+      :loading="loadingTemplateId === list.topHit.name"
+      @select="list.topHit && emit('open', list.topHit)"
+    />
+
+    <section
+      v-for="section in sections"
+      :key="section.key"
+      class="flex flex-col"
+    >
+      <h2 :class="sectionLabelClass">{{ section.label }}</h2>
+      <BlankCanvasTemplateResult
+        v-for="template in section.templates"
+        :key="template.name"
+        :template
+        :coverage="coverageOf(template)"
+        :active="isActiveTemplate(template)"
+        :loading="loadingTemplateId === template.name"
+        @select="emit('open', template)"
       />
     </section>
 
-    <BlankCanvasAgentRow
-      v-if="agentPosition === 'afterBest'"
-      after-match
-      :query
-      :active="isActive(AGENT)"
-      :disabled="isOpeningAgent"
-      @ask="emit('ask')"
-    />
-
-    <section v-if="others.length" class="flex flex-col gap-2">
-      <h2 :class="sectionLabelClass">
-        {{ t('blankCanvasAgent.alsoTry') }}
-      </h2>
-      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <BlankCanvasTemplateCard
-          v-for="match in others"
-          :key="match.template.name"
-          :template="match.template"
-          :coverage="match.coverage"
-          :active="isActiveTemplate(match.template)"
-          :loading="loadingTemplateId === match.template.name"
-          @select="emit('open', match.template)"
-        />
-      </div>
-    </section>
-
-    <div v-if="noMatch" class="flex flex-wrap gap-1">
-      <Button
-        variant="muted-textonly"
-        size="sm"
-        data-testid="blank-canvas-agent-start-blank"
-        @click="emit('startBlank')"
+    <div class="mt-1 flex flex-col border-t border-border pt-1">
+      <BlankCanvasResultRow
+        :active="isActive(SEE_ALL)"
+        :hint="t('blankCanvasAgent.browseAll')"
+        data-testid="blank-canvas-agent-see-all"
+        @select="emit('browseAll')"
       >
-        <i class="icon-[lucide--plus] size-3.5" />
-        {{ t('blankCanvasAgent.startBlank') }}
-      </Button>
-      <Button
-        variant="muted-textonly"
-        size="sm"
-        data-testid="blank-canvas-agent-browse-all"
-        @click="emit('browseAll')"
-      >
-        <i class="icon-[lucide--layout-grid] size-3.5" />
-        {{ t('blankCanvasAgent.browseAll') }}
-      </Button>
+        <template #leading>
+          <i class="icon-[lucide--search] text-muted-foreground" />
+        </template>
+        <template #title>
+          {{ t('blankCanvasAgent.seeAllResults') }}
+        </template>
+      </BlankCanvasResultRow>
+      <BlankCanvasAgentRow
+        v-if="list.agent === 'last'"
+        after-match
+        :query
+        :active="isActive(AGENT)"
+        :disabled="isOpeningAgent"
+        @ask="emit('ask')"
+      />
     </div>
   </div>
 </template>
@@ -89,34 +75,31 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasAgentRow from './BlankCanvasAgentRow.vue'
-import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
+import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
+import BlankCanvasTemplateResult from './BlankCanvasTemplateResult.vue'
 import type { TemplateMatchResult } from './templateMatch'
-import type { BlankCanvasTarget } from './useBlankCanvasSearch'
+import type {
+  BlankCanvasResultList,
+  BlankCanvasTarget
+} from './useBlankCanvasSearch'
 import { sameTarget } from './useBlankCanvasSearch'
 
-/** DES-1383 prototype: what shows under the blank canvas prompt while typing. */
 const {
   query,
   matches,
-  strong,
+  list,
   isSearching,
-  canAskAgent,
   activeTarget,
   loadingTemplateId = null
 } = defineProps<{
   query: string
   matches: TemplateMatchResult['matches']
-  strong: boolean
+  list: BlankCanvasResultList
   isSearching: boolean
-  canAskAgent: boolean
   isOpeningAgent: boolean
-  /** The option Enter acts on: the first one, or the one picked with the arrow keys. */
   activeTarget: BlankCanvasTarget | null
   loadingTemplateId?: string | null
 }>()
@@ -124,26 +107,36 @@ const {
 const emit = defineEmits<{
   ask: []
   open: [template: TemplateInfo]
-  startBlank: []
   browseAll: []
 }>()
 
 const { t } = useI18n()
 
 const AGENT: BlankCanvasTarget = { kind: 'agent' }
+const SEE_ALL: BlankCanvasTarget = { kind: 'seeAll' }
 const sectionLabelClass =
-  'm-0 px-2 text-xs font-normal tracking-wide text-muted-foreground uppercase'
+  'm-0 px-2 pt-2 pb-1 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
-const best = computed(() => matches[0])
-const others = computed(() => matches.slice(1))
 const noMatch = computed(() => !isSearching && matches.length === 0)
 
-/** Where the agent row sits: before the templates, after a strong match, or not at all. */
-const agentPosition = computed(() => {
-  if (!canAskAgent) return 'none'
-  if (best.value && strong) return 'afterBest'
-  return best.value || noMatch.value ? 'first' : 'none'
-})
+const sections = computed(() =>
+  [
+    {
+      key: 'workflows',
+      label: t('blankCanvasAgent.workflows'),
+      templates: list.workflows
+    },
+    { key: 'apps', label: t('blankCanvasAgent.apps'), templates: list.apps }
+  ].filter((section) => section.templates.length > 0)
+)
+
+const coverageByName = computed(
+  () => new Map(matches.map((match) => [match.template.name, match.coverage]))
+)
+
+function coverageOf(template: TemplateInfo): number | undefined {
+  return coverageByName.value.get(template.name)
+}
 
 function isActive(target: BlankCanvasTarget): boolean {
   return sameTarget(activeTarget, target)

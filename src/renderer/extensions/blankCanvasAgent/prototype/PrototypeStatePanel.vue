@@ -113,11 +113,6 @@ import { SAMPLE_QUERIES } from './prototypeFixtures'
 import { usePrototypeStates } from './prototypeStates'
 import { useShellTreatment } from './shellTreatment'
 
-/**
- * DES-1383 PROTOTYPE ONLY: lets reviewers switch between states without real
- * data, like the Tweaks panel in Mar's prototypes. Shown only with
- * `?blankCanvasStates` in the URL. Delete before the production PRs.
- */
 type SearchState = 'empty' | SampleQuery
 
 const emit = defineEmits<{ setQuery: [query: string] }>()

@@ -2,49 +2,91 @@ import { describe, expect, it } from 'vitest'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
-import { orderTargets, sameTarget, stepAcross } from './useBlankCanvasSearch'
+import type { BlankCanvasTarget } from './useBlankCanvasSearch'
+import { buildResultList, sameTarget } from './useBlankCanvasSearch'
 
-function template(name: string): TemplateInfo {
-  return { name, description: '', mediaType: 'image', mediaSubtype: 'webp' }
+function template(name: string, isApp = false): TemplateInfo {
+  return {
+    name,
+    description: '',
+    mediaType: 'image',
+    mediaSubtype: 'webp',
+    isApp
+  }
 }
 
 const best = template('best')
-const other = template('other')
+const flow = template('flow')
+const app = template('app', true)
 
-function kinds(targets: ReturnType<typeof orderTargets>): string[] {
+function names(targets: BlankCanvasTarget[]): string[] {
   return targets.map((target) =>
-    target.kind === 'agent' ? 'agent' : target.template.name
+    target.kind === 'template' ? target.template.name : target.kind
   )
 }
 
-describe('orderTargets', () => {
-  it('puts the agent first when no match is strong', () => {
-    expect(
-      kinds(orderTargets([best, other], { strong: false, canAskAgent: true }))
-    ).toEqual(['agent', 'best', 'other'])
+describe('buildResultList', () => {
+  it('leads with the agent when no match is strong', () => {
+    const list = buildResultList([best, app, flow], {
+      strong: false,
+      canAskAgent: true
+    })
+
+    expect(list.topHit).toBeNull()
+    expect(list.agent).toBe('first')
+    expect(names(list.targets)).toEqual([
+      'agent',
+      'best',
+      'flow',
+      'app',
+      'seeAll'
+    ])
   })
 
-  it('puts a strong match first and the agent right after it', () => {
-    expect(
-      kinds(orderTargets([best, other], { strong: true, canAskAgent: true }))
-    ).toEqual(['best', 'agent', 'other'])
+  it('puts a strong match on top and the agent last', () => {
+    const list = buildResultList([best, app, flow], {
+      strong: true,
+      canAskAgent: true
+    })
+
+    expect(list.topHit?.name).toBe('best')
+    expect(list.agent).toBe('last')
+    expect(names(list.targets)).toEqual([
+      'best',
+      'flow',
+      'app',
+      'seeAll',
+      'agent'
+    ])
   })
 
-  it('offers only the agent when nothing matches', () => {
-    expect(
-      kinds(orderTargets([], { strong: false, canAskAgent: true }))
-    ).toEqual(['agent'])
+  it('groups workflows apart from apps, without repeating the top hit', () => {
+    const list = buildResultList([app, best, flow], {
+      strong: true,
+      canAskAgent: true
+    })
+
+    expect(list.topHit?.name).toBe('app')
+    expect(list.workflows.map((t) => t.name)).toEqual(['best', 'flow'])
+    expect(list.apps).toEqual([])
+  })
+
+  it('offers the agent and See all when nothing matches', () => {
+    const list = buildResultList([], { strong: false, canAskAgent: true })
+
+    expect(names(list.targets)).toEqual(['agent', 'seeAll'])
   })
 
   it('leaves the agent out when it is unavailable', () => {
-    expect(
-      kinds(orderTargets([best], { strong: false, canAskAgent: false }))
-    ).toEqual(['best'])
+    const list = buildResultList([best], { strong: true, canAskAgent: false })
+
+    expect(list.agent).toBeNull()
+    expect(names(list.targets)).toEqual(['best', 'seeAll'])
   })
 })
 
 describe('sameTarget', () => {
-  it('compares templates by name', () => {
+  it('compares templates by name and other rows by kind', () => {
     expect(
       sameTarget(
         { kind: 'template', template: best },
@@ -54,33 +96,11 @@ describe('sameTarget', () => {
     expect(
       sameTarget(
         { kind: 'template', template: best },
-        { kind: 'template', template: other }
+        { kind: 'template', template: flow }
       )
     ).toBe(false)
     expect(sameTarget(null, { kind: 'agent' })).toBe(false)
     expect(sameTarget({ kind: 'agent' }, { kind: 'agent' })).toBe(true)
-  })
-})
-
-describe('stepAcross', () => {
-  const targets = orderTargets([best, other, template('third')], {
-    strong: true,
-    canAskAgent: true
-  })
-  // best, agent, other, third
-
-  it('skips the agent row between cards', () => {
-    expect(stepAcross(targets, 0, 1)).toBe(2)
-    expect(stepAcross(targets, 2, -1)).toBe(0)
-  })
-
-  it('stays put at either end', () => {
-    expect(stepAcross(targets, 3, 1)).toBe(3)
-    expect(stepAcross(targets, 0, -1)).toBe(0)
-  })
-
-  it('leaves the text cursor alone until a card is picked', () => {
-    expect(stepAcross(targets, null, 1)).toBeNull()
-    expect(stepAcross(targets, 1, 1)).toBeNull()
+    expect(sameTarget({ kind: 'seeAll' }, { kind: 'agent' })).toBe(false)
   })
 })

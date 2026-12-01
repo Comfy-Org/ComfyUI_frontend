@@ -125,7 +125,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
-  /** A prompt to send as the next message once the panel mounts (DES-1383 prototype). */
   const pendingSendPrompt = ref<string | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)

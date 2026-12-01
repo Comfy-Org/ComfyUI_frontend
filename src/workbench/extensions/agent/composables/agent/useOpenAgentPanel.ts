@@ -14,7 +14,6 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
     isActive = false
   })
 
-  /** `mode: 'send'` sends the prompt as the next message instead of pre-filling the composer. */
   async function open(
     prompt?: string,
     isStillWanted: () => boolean = () => true,

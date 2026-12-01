@@ -1,8 +1,3 @@
-/**
- * DES-1383 PROTOTYPE ONLY. Sample data for the review state selector, so
- * reviewers can see each state without setting up real workflows. Delete
- * this folder before the production PRs.
- */
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR

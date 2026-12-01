@@ -15,49 +15,44 @@ import { matchTemplates } from './templateMatch'
 
 const SEARCH_DEBOUNCE_MS = 200
 
-/** Something Enter or a click can act on: the agent row or a template card. */
+/** Something Enter or a click can act on: a row in the results list. */
 export type BlankCanvasTarget =
   | { kind: 'agent' }
+  | { kind: 'seeAll' }
   | { kind: 'template'; template: TemplateInfo }
 
-/**
- * The agent row and the templates in the order they show, so arrow keys and
- * Enter follow what the user sees. A strong match leads; otherwise the agent
- * row does.
- */
-export function orderTargets(
-  templates: TemplateInfo[],
-  { strong, canAskAgent }: { strong: boolean; canAskAgent: boolean }
-): BlankCanvasTarget[] {
-  const cards = templates.map((template): BlankCanvasTarget => ({
-    kind: 'template',
-    template
-  }))
-  if (!canAskAgent) return cards
-  const agent: BlankCanvasTarget = { kind: 'agent' }
-  if (strong) return [...cards.slice(0, 1), agent, ...cards.slice(1)]
-  return [agent, ...cards]
+export interface BlankCanvasResultList {
+  topHit: TemplateInfo | null
+  workflows: TemplateInfo[]
+  apps: TemplateInfo[]
+  agent: 'first' | 'last' | null
+  targets: BlankCanvasTarget[]
 }
 
-/**
- * The next template card left or right of `current`, skipping the agent row.
- * Stays put at either end. Null when no template card is picked, so the key
- * moves the text cursor instead.
- */
-export function stepAcross(
-  targets: BlankCanvasTarget[],
-  current: number | null,
-  step: 1 | -1
-): number | null {
-  if (current === null || targets.at(current)?.kind !== 'template') return null
-  for (
-    let index = current + step;
-    index >= 0 && index < targets.length;
-    index += step
-  ) {
-    if (targets.at(index)?.kind === 'template') return index
-  }
-  return current
+/** The M3 results list: top hit, Workflows, Apps, See all, and the agent row. */
+export function buildResultList(
+  templates: TemplateInfo[],
+  { strong, canAskAgent }: { strong: boolean; canAskAgent: boolean }
+): BlankCanvasResultList {
+  const topHit = strong ? (templates.at(0) ?? null) : null
+  const rest = topHit ? templates.slice(1) : templates
+  const workflows = rest.filter((template) => !template.isApp)
+  const apps = rest.filter((template) => template.isApp)
+  const agent = canAskAgent ? (topHit ? 'last' : 'first') : null
+
+  const asTarget = (template: TemplateInfo): BlankCanvasTarget => ({
+    kind: 'template',
+    template
+  })
+  const targets: BlankCanvasTarget[] = [
+    ...(agent === 'first' ? [{ kind: 'agent' } as const] : []),
+    ...(topHit ? [asTarget(topHit)] : []),
+    ...workflows.map(asTarget),
+    ...apps.map(asTarget),
+    { kind: 'seeAll' },
+    ...(agent === 'last' ? [{ kind: 'agent' } as const] : [])
+  ]
+  return { topHit, workflows, apps, agent, targets }
 }
 
 export function sameTarget(
@@ -65,10 +60,8 @@ export function sameTarget(
   b: BlankCanvasTarget
 ): boolean {
   if (!a || a.kind !== b.kind) return false
-  return (
-    a.kind === 'agent' ||
-    (b.kind === 'template' && a.template.name === b.template.name)
-  )
+  if (a.kind !== 'template' || b.kind !== 'template') return true
+  return a.template.name === b.template.name
 }
 
 /** DES-1383 prototype: template search and keyboard focus for the blank canvas prompt. */
@@ -107,12 +100,13 @@ export function useBlankCanvasSearch(
     )
   )
 
-  const targets = computed(() =>
-    orderTargets(
+  const list = computed(() =>
+    buildResultList(
       result.value.matches.map(({ template }) => template),
       { strong: result.value.strong, canAskAgent: canAskAgent.value }
     )
   )
+  const targets = computed(() => list.value.targets)
 
   const activeIndex = ref<number | null>(null)
   watch(debouncedQuery, () => (activeIndex.value = null))
@@ -122,7 +116,6 @@ export function useBlankCanvasSearch(
       : (targets.value.at(activeIndex.value) ?? null)
   )
 
-  /** Up and down walk every option. The first one already shows as picked. */
   function moveActive(step: 1 | -1): void {
     const count = targets.value.length
     if (count === 0) return
@@ -130,29 +123,15 @@ export function useBlankCanvasSearch(
     activeIndex.value = (current + step + count) % count
   }
 
-  /**
-   * Left and right move between template cards once one is picked, and leave
-   * the text cursor alone otherwise. Returns whether the key was used.
-   */
-  function moveAcross(step: 1 | -1): boolean {
-    const next = stepAcross(targets.value, activeIndex.value, step)
-    if (next === null) return false
-    activeIndex.value = next
-    return true
-  }
-
-  /** What Enter does with no arrow-key choice: the first target shown. */
   const enterTarget = computed(
     () => activeTarget.value ?? targets.value.at(0) ?? null
   )
 
   return {
     matches: computed(() => result.value.matches),
-    strong: computed(() => result.value.strong),
+    list,
     isSearching,
-    activeTarget,
     enterTarget,
-    moveActive,
-    moveAcross
+    moveActive
   }
 }
