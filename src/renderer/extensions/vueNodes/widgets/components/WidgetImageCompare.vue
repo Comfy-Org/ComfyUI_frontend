@@ -29,7 +29,6 @@
       data-media-overlay
       data-testid="image-compare-viewport"
       class="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-node py-4"
-      @pointermove.passive="onPointerMove"
     >
       <img
         v-if="afterImage"
@@ -108,41 +107,34 @@ const sliderPosition = ref(50)
 const beforeIndex = ref(0)
 const afterIndex = ref(0)
 
-function updateSlider(clientX: number, left: number, width: number) {
-  if (width > 0) {
-    sliderPosition.value = Math.max(
-      0,
-      Math.min(100, ((clientX - left) / width) * 100)
-    )
-  }
-}
-
-function onPointerMove(event: PointerEvent) {
-  if (event.pointerType === 'touch' || !viewport.value) return
-  const { left, width } = viewport.value.getBoundingClientRect()
-  updateSlider(event.clientX, left, width)
-}
-
 watch(viewport, (element, _, onCleanup) => {
   const target = element?.ownerDocument.defaultView
   if (!element || !target) return
 
-  const trackTouch = (event: TouchEvent) => {
-    const touch = event.touches[0]
-    if (!touch) return
+  const trackPosition = ({ clientX, clientY }: MouseEvent | Touch) => {
     const { left, right, top, bottom, width } = element.getBoundingClientRect()
     if (
-      touch.clientX >= left &&
-      touch.clientX <= right &&
-      touch.clientY >= top &&
-      touch.clientY <= bottom
+      width > 0 &&
+      clientX >= left &&
+      clientX <= right &&
+      clientY >= top &&
+      clientY <= bottom
     ) {
-      updateSlider(touch.clientX, left, width)
+      sliderPosition.value = ((clientX - left) / width) * 100
     }
+  }
+
+  const trackPointer = (event: PointerEvent) => {
+    if (event.pointerType !== 'touch') trackPosition(event)
+  }
+  const trackTouch = (event: TouchEvent) => {
+    const touch = event.touches[0]
+    if (touch) trackPosition(touch)
   }
 
   const controller = new AbortController()
   const options = { passive: true, capture: true, signal: controller.signal }
+  target.addEventListener('pointermove', trackPointer, options)
   target.addEventListener('touchstart', trackTouch, options)
   target.addEventListener('touchmove', trackTouch, options)
   onCleanup(() => controller.abort())
