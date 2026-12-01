@@ -551,7 +551,11 @@ describe('ImagePreview', () => {
     })
     await user.click(downloadButton)
 
-    expect(downloadFile).toHaveBeenCalledWith(defaultUrls[0])
+    expect(downloadFile).toHaveBeenCalledWith(
+      defaultUrls[0],
+      undefined,
+      'node_preview'
+    )
   })
 
   it('switches images when navigation dots are clicked', async () => {
@@ -775,6 +779,53 @@ describe('ImagePreview', () => {
 
         expect(errorHandler).not.toHaveBeenCalled()
         expect(screen.getByTestId('main-image')).toBeInTheDocument()
+      }
+    )
+  })
+
+  describe('batch shrinking under the selected image', () => {
+    it.for([
+      { mode: 'downscaled', downscale: true, fullResolution: false },
+      { mode: 'full-size setting', downscale: false, fullResolution: false },
+      { mode: 'full-resolution prop', downscale: true, fullResolution: true }
+    ])(
+      'keeps rendering when the selected image is dropped from the batch ($mode)',
+      async ({ downscale, fullResolution }) => {
+        useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
+          downscale
+        const errorHandler = vi.fn()
+        const { rerender } = render(ImagePreview, {
+          props: { fullResolution, items: [outputItem('first.png')] },
+          global: {
+            plugins: [getActivePinia()!, i18n],
+            config: { errorHandler }
+          }
+        })
+        await rerender({
+          fullResolution,
+          items: [
+            outputItem('old1.png'),
+            outputItem('old2.png'),
+            outputItem('old3.png')
+          ]
+        })
+        const user = userEvent.setup()
+        const thumbnails = screen.getAllByRole('button', {
+          name: /^View image/
+        })
+        await user.click(thumbnails[2])
+        await nextTick()
+
+        await rerender({ fullResolution, items: [outputItem('new.png')] })
+        await nextTick()
+
+        expect(errorHandler).not.toHaveBeenCalled()
+        await vi.waitFor(() =>
+          expect(screen.getByRole('img')).toHaveAttribute(
+            'src',
+            viewUrl('new.png')
+          )
+        )
       }
     )
   })

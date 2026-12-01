@@ -17,7 +17,11 @@ import type {
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
-import { useSkillCatalogStatus } from '@/platform/skills/composables/useSkillCatalogStatus'
+import {
+  useBuiltinSkillCatalogStatus,
+  useSkillCatalogStatus
+} from '@/platform/skills/composables/useSkillCatalogStatus'
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useNodeEmphasisSource } from '@/systems/nodeEmphasisSystem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -50,7 +54,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import AssetTray from './composer/AssetTray.vue'
 import ComposerAddMenu from './composer/ComposerAddMenu.vue'
 import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
-import MentionMenuItem from './composer/MentionMenuItem.vue'
+import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
 
@@ -104,11 +108,12 @@ const emit = defineEmits<{
   requestWorkflowReferences: []
   removeWorkflowReference: [id: string]
   openReferenceWorkflow: [workflowId: string, workflowName: string]
-  workflowTargetRequired: []
   manageSkills: []
 }>()
 const { t } = useI18n()
 const skills = useSkillPacksStore()
+const builtinSkills = useBuiltinSkillsStore()
+const comfySkillsMenuStatus = useBuiltinSkillCatalogStatus()
 
 const running = computed(() => streaming || submitting)
 const promptQueue = useAgentPromptQueueStore()
@@ -125,11 +130,7 @@ const queueRows = computed(() =>
 
 const composer = useComposer({
   onSend: (_text, attachments) => {
-    if (workflowSelecting || derivingWorkflow) return
-    if (!hasWorkflowTarget) {
-      emit('workflowTargetRequired')
-      return
-    }
+    if (!hasWorkflowTarget || workflowSelecting || derivingWorkflow) return
     const prepared = composerPromptForSubmission(composer.prompt.value)
     if (workflowReferences.value.length > 0) {
       const { text: draft, workflowReferences: references } = prepared
@@ -160,7 +161,11 @@ const showStop = computed(
   () =>
     running.value &&
     !editing.value &&
-    (!composer.canSend.value || derivingWorkflow || openingChat)
+    (!composer.canSend.value ||
+      !hasWorkflowTarget ||
+      workflowSelecting ||
+      derivingWorkflow ||
+      openingChat)
 )
 
 const editorRef =
@@ -201,7 +206,15 @@ const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
   workflows: () => availableWorkflows,
   editableWorkflowId: () => editableWorkflowId,
   selecting: () => workflowSelecting,
-  resolve: (workflow) => selectWorkflowReference(workflow)
+  resolve: (workflow) => selectWorkflowReference(workflow),
+  captureInsertion: (from, to) =>
+    composer.captureReferenceTarget(
+      from,
+      to,
+      editorRef.value?.insertionPoint()
+    ),
+  isInsertionLive: (target) => target.isLive(),
+  insertInBackground: (target, reference) => target.insert(reference)
 })
 
 function pickSkill(
@@ -236,6 +249,7 @@ const {
   selectionTags: () => selectionTags,
   workflows: () => eligibleWorkflows.value,
   skills: () => skills.packs,
+  comfySkills: () => builtinSkills.visibleSkills,
   skillsEnabled: () => skills.enabled,
   assets: () =>
     composer.attachments.value.filter((item) => !item.validationError),
@@ -262,7 +276,9 @@ function onSelectNodes(event: Event): void {
 }
 
 watch(mentionSection, (section) => {
-  if (section === 'skills') void skills.refreshPacks()
+  if (section !== 'skills') return
+  void skills.refreshPacks()
+  void builtinSkills.ensureSkills()
 })
 
 type DraftSkillSnapshot = [
@@ -402,29 +418,76 @@ watch(mentionActive, async () => {
 const mentionMenuLabel = computed(() =>
   t(mentionSection.value === 'skills' ? 'agent.skills' : 'agent.addToPrompt')
 )
+const groupedSkillsInMention = computed(
+  () =>
+    mentionSection.value === 'skills' && builtinSkills.visibleSkills.length > 0
+)
 const mentionMenuHeading = computed(() => {
-  if (mentionSection.value === 'skills') return t('agent.skills')
+  if (mentionSection.value === 'skills') {
+    return groupedSkillsInMention.value && mentionHasResults.value
+      ? undefined
+      : t('agent.skills')
+  }
   return mentionSection.value === 'root' ? t('agent.reference') : undefined
 })
-const skillsRetryVisible = computed(
-  () => mentionSection.value === 'skills' && skills.loadFailed
-)
 const skillsMenuStatus = useSkillCatalogStatus()
+const skillsMenuStatusMessage = computed(() =>
+  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
+)
+const comfySkillsMenuStatusMessage = computed(() =>
+  comfySkillsMenuStatus.value === 'refused'
+    ? builtinSkills.loadFailureReason
+    : undefined
+)
+const userSkillMentionStatus = computed(() => {
+  if (mentionSection.value !== 'skills') return undefined
+  if (skills.packs.length === 0 && skills.loading) {
+    return { label: t('agent.skillsLoading'), retryable: false }
+  }
+  if (skillsMenuStatus.value === 'failed') {
+    return {
+      label: skills.loadFailureReason ?? t('agent.skillsLoadError'),
+      retryable: true
+    }
+  }
+  return undefined
+})
+const comfySkillMentionStatus = computed(() => {
+  if (mentionSection.value !== 'skills') return undefined
+  if (comfySkillsMenuStatus.value === 'loading') {
+    return { label: t('agent.comfySkillsLoading'), retryable: false }
+  }
+  if (comfySkillsMenuStatus.value === 'refused') {
+    return {
+      label: builtinSkills.loadFailureReason ?? t('agent.comfySkillsLoadError'),
+      retryable: false
+    }
+  }
+  if (comfySkillsMenuStatus.value === 'failed') {
+    return { label: t('agent.comfySkillsLoadError'), retryable: true }
+  }
+  return undefined
+})
+const showEmptyMentionStatus = computed(
+  () =>
+    !mentionHasResults.value &&
+    !userSkillMentionStatus.value &&
+    !comfySkillMentionStatus.value
+)
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
-    ? t(
-        skills.loading
-          ? 'agent.skillsLoading'
-          : skills.loadFailed
-            ? 'agent.skillsLoadError'
-            : 'agent.noSkillsFound'
-      )
+    ? skillsEmptyLabel()
     : t(
         mentionSection.value === 'workflows'
           ? 'agent.noWorkflowsToReference'
           : 'agent.noNodesToReference'
       )
 )
+
+function skillsEmptyLabel(): string {
+  if (skills.catalogUnavailable) return t('agent.skillsUnavailable')
+  return t('agent.noSkillsFound')
+}
 
 function openReferenceMenu(): void {
   const editor = editorRef.value
@@ -440,8 +503,7 @@ function openReferenceMenu(): void {
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing || event.shiftKey) return
   event.preventDefault()
-  if (running.value && !editing.value) return
-  if (editing.value && !composer.canSend.value) return
+  if (showStop.value || !composer.canSend.value) return
   composer.submit('keyboard')
 }
 
@@ -477,7 +539,10 @@ const primaryActionDisabled = computed(
     openingChat ||
     (!showStop.value &&
       !sendBlockedReason.value &&
-      (workflowSelecting || derivingWorkflow || !composer.canSend.value))
+      (!hasWorkflowTarget ||
+        workflowSelecting ||
+        derivingWorkflow ||
+        !composer.canSend.value))
 )
 const skillSearchHint = computed(() =>
   skillQueryEmpty.value ? t('agent.typeToSearch') : undefined
@@ -529,7 +594,14 @@ function handleEscapeOverride(event: KeyboardEvent): boolean {
 }
 
 function preloadSkillCatalog(enabled: boolean): void {
-  if (enabled) void skills.ensurePacks()
+  if (!enabled) return
+  void skills.ensurePacks()
+  void builtinSkills.ensureSkills()
+}
+
+function requestSkills(): void {
+  void skills.refreshPacks()
+  void builtinSkills.ensureSkills()
 }
 
 watch(
@@ -631,7 +703,7 @@ defineExpose({
         data-testid="agent-reference-menu"
         role="menu"
         :aria-label="mentionMenuLabel"
-        class="absolute inset-x-0 bottom-full z-1 -mb-8.75 max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-secondary p-1 font-inter shadow-md"
+        class="absolute inset-x-0 bottom-full z-1 mb-1 max-h-64 overflow-y-auto rounded-lg border border-border/50 bg-secondary p-1 font-inter shadow-md"
         @mousedown.prevent
         @mouseleave="leaveDescription"
       >
@@ -641,19 +713,17 @@ defineExpose({
         >
           {{ mentionMenuHeading }}
         </div>
-        <MentionMenuItem
-          v-for="(match, index) in mentionMatches"
-          :key="`${match.kind}:${match.id}`"
-          :match
-          :index
-          :active="index === mentionActive"
-          :disabled="isMentionDisabled(match)"
+        <MentionMenuList
+          :matches="mentionMatches"
+          :grouped-skills="groupedSkillsInMention"
+          :active-index="mentionActive"
+          :is-disabled="isMentionDisabled"
           :node-reference-disabled-reason
           :duplicate-node-titles="graphDupes"
           :described-skill="describedSkill"
           :description-id="SKILL_DESCRIPTION_ID"
-          @highlight="onMentionHover(index)"
-          @pick="pickMention(match)"
+          @highlight="onMentionHover"
+          @pick="pickMention"
           @description-enter="keepDescriptionOpen"
           @description-leave="leaveDescription"
           @description-focusout="onDescriptionFocusOut"
@@ -661,10 +731,20 @@ defineExpose({
           @description-dismiss="onDescriptionDismiss"
         />
         <MentionMenuStatus
-          v-if="!mentionHasResults"
+          v-if="showEmptyMentionStatus"
           :label="emptyMentionLabel"
-          :retryable="skillsRetryVisible"
+        />
+        <MentionMenuStatus
+          v-if="userSkillMentionStatus"
+          :label="userSkillMentionStatus.label"
+          :retryable="userSkillMentionStatus.retryable"
           @retry="skills.ensurePacks()"
+        />
+        <MentionMenuStatus
+          v-if="comfySkillMentionStatus"
+          :label="comfySkillMentionStatus.label"
+          :retryable="comfySkillMentionStatus.retryable"
+          @retry="builtinSkills.refreshSkills()"
         />
       </div>
 
@@ -785,12 +865,17 @@ defineExpose({
               :skills-enabled="skills.enabled"
               :skills="skills.packs"
               :skills-status="skillsMenuStatus"
+              :skills-status-message="skillsMenuStatusMessage"
+              :comfy-skills="builtinSkills.visibleSkills"
+              :comfy-skills-status="comfySkillsMenuStatus"
+              :comfy-skills-status-message="comfySkillsMenuStatusMessage"
               @select-nodes="onSelectNodes"
               @attach="emit('attach')"
               @open-assets="emit('openAssets')"
               @request-workflow-references="emit('requestWorkflowReferences')"
-              @request-skills="skills.refreshPacks()"
+              @request-skills="requestSkills"
               @retry-skills="skills.ensurePacks()"
+              @retry-comfy-skills="builtinSkills.refreshSkills()"
               @select-skill="pickSkill($event, 'add_menu')"
               @manage-skills="emit('manageSkills')"
               @focus-prompt="focusEditor"
