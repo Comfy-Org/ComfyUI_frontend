@@ -105,6 +105,8 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
+import { isAgentAllowanceLow } from './agentLowAllowance'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -257,7 +259,9 @@ const {
   type: billingType,
   billingStatus,
   canAccessSubscriptionFeatures,
-  fetchStatus: refreshBillingStatus
+  balance: billingBalance,
+  fetchStatus: refreshBillingStatus,
+  fetchBalance: refreshBillingBalance
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
 const history = useAgentChatHistoryStore()
@@ -1624,6 +1628,15 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
+function refreshAgentBillingBalance(): void {
+  void refreshBillingBalance().catch((error: unknown) => {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'error_refreshing_agent_billing_balance'
+    })
+  })
+}
+
 function refreshAgentBillingStatus(): void {
   void refreshBillingStatus().catch((error: unknown) => {
     reportError(error, {
@@ -1653,7 +1666,13 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') refreshAgentBillingStatus()
+      if (billingType.value === 'workspace') {
+        refreshAgentBillingStatus()
+        // Only a free-allowance user without shared credits can be warned, so
+        // only they pay for a balance read after each turn.
+        if (freeUseGrantActive.value && subscription.value?.hasFunds === false)
+          refreshAgentBillingBalance()
+      }
     }
   },
   { immediate: true, flush: 'sync' }
@@ -2046,8 +2065,35 @@ const freeUseGrantActive = computed(
     subscription.value.agentScopedHasFunds === true
 )
 
+/**
+ * The free Agent allowance is still drawable but below one typical turn, and
+ * no shared credits back it, so the next request may be refused partway.
+ */
+const agentAllowanceLow = computed(
+  () =>
+    consentAccepted.value &&
+    billingType.value === 'workspace' &&
+    capabilityReadSettled.value &&
+    freeUseGrantActive.value &&
+    subscription.value?.hasFunds === false &&
+    isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents)
+)
+const lowAllowanceDismissedFor = ref<string | null>(null)
+const showLowAllowanceNotice = computed(
+  () =>
+    agentAllowanceLow.value &&
+    lowAllowanceDismissedFor.value !== billingIdentity.value &&
+    !unresolvedPaywallPending.value &&
+    !showStandingPaywall.value
+)
+function onDismissLowAllowanceNotice(): void {
+  lowAllowanceDismissedFor.value = billingIdentity.value
+}
+
 const freeUsePlacement = computed(() =>
-  !freeUseGrantActive.value || unresolvedPaywallPending.value
+  !freeUseGrantActive.value ||
+  unresolvedPaywallPending.value ||
+  showLowAllowanceNotice.value
     ? 'control'
     : freeUseVariant.value
 )
@@ -3738,6 +3784,13 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
           data-testid="agent-credit-transition-notice"
           @shown="onCreditTransitionNoticeShown"
           @dismiss="onDismissCreditTransitionNotice"
+        />
+        <AgentLowAllowanceNotice
+          v-else-if="showLowAllowanceNotice"
+          data-testid="agent-low-allowance-notice"
+          :can-top-up="canTopUp"
+          @add-credits="onPaywallAction('addCredits', 'low_allowance')"
+          @dismiss="onDismissLowAllowanceNotice"
         />
       </template>
     </AgentPanel>

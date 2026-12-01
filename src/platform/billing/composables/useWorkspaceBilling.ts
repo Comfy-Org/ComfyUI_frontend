@@ -268,7 +268,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       minTopupCredits: data.min_topup_credits,
       maxTopupCents: data.max_topup_cents,
       maxTopupCredits: data.max_topup_credits,
-      lowBalance: data.low_balance
+      lowBalance: data.low_balance,
+      agentScopedBalanceCents: data.scoped_balance_cents?.agent
     }
   })
 

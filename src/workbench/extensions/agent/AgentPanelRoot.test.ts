@@ -298,8 +298,10 @@ const paywallBilling = vi.hoisted(() => ({
   status: 'paid' as BillingStatus | null,
   isActive: true,
   subscriptionState: 'active' as SubscriptionState | null,
-  fetchStatus: vi.fn<() => Promise<void>>()
+  fetchStatus: vi.fn<() => Promise<void>>(),
+  fetchBalance: vi.fn<() => Promise<void>>()
 }))
+const paywallAgentScopedBalanceCents = ref<number | undefined>()
 const paywallHasFunds = ref<boolean | null>(false)
 const paywallAgentHasFunds = ref<boolean | undefined>()
 const paywallAgentScopedHasFunds = ref<boolean | undefined>()
@@ -455,7 +457,13 @@ beforeEach(() => {
       canAccessSubscriptionFeatures: computed(() => paywallBilling.isActive),
       isInitialized: computed(() => true),
       subscriptionState: computed(() => paywallBilling.subscriptionState),
-      fetchStatus: paywallBilling.fetchStatus
+      balance: computed(() =>
+        fromPartial({
+          agentScopedBalanceCents: paywallAgentScopedBalanceCents.value
+        })
+      ),
+      fetchStatus: paywallBilling.fetchStatus,
+      fetchBalance: paywallBilling.fetchBalance
     })
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(
@@ -576,6 +584,8 @@ beforeEach(() => {
   paywallBilling.subscriptionState = 'active'
   paywallBilling.isActive = true
   paywallBilling.fetchStatus.mockReset().mockResolvedValue(undefined)
+  paywallBilling.fetchBalance.mockReset().mockResolvedValue(undefined)
+  paywallAgentScopedBalanceCents.value = undefined
   paywallHasFunds.value = false
   paywallAgentHasFunds.value = undefined
   paywallAgentScopedHasFunds.value = undefined
@@ -2306,6 +2316,102 @@ describe('AgentPanelRoot Agent credit transition notice', () => {
  * type again - got no upgrade path. These cases pin the surface that reads the
  * funds signal directly instead of waiting for a refusal to carry it.
  */
+describe('AgentPanelRoot low free allowance notice', () => {
+  const NOTICE = 'agent-low-allowance-notice'
+
+  function holdFreeAllowance(remainingCents: number | undefined): void {
+    paywallHasFunds.value = false
+    paywallAgentHasFunds.value = true
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallAgentScopedBalanceCents.value = remainingCents
+  }
+
+  it('warns when less than one typical turn of free allowance is left', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    expect(await screen.findByTestId(NOTICE)).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNotice')
+    )
+  })
+
+  it('replaces the first-chat offer while the warning shows', async () => {
+    vi.mocked(useFreeUsePlacement).mockReturnValueOnce(
+      fromPartial({ variant: ref('near-composer') })
+    )
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(
+      screen.queryByRole('note', { name: 'Free use notice' })
+    ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    { label: 'plenty of allowance is left', cents: 60, sharedFunds: false },
+    {
+      label: 'the amount is not reported',
+      cents: undefined,
+      sharedFunds: false
+    },
+    { label: 'shared credits back the Agent', cents: 12, sharedFunds: true }
+  ])('stays hidden when $label', async ({ cents, sharedFunds }) => {
+    holdFreeAllowance(cents)
+    paywallHasFunds.value = sharedFunds
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('opens the credits flow from Add credits', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.addCredits')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('credits', {
+      source: 'agent_paywall'
+    })
+    expect(telemetry.trackAgentPaywallCtaClicked).toHaveBeenCalledWith({
+      cta: 'add_credits',
+      surface: 'low_allowance'
+    })
+  })
+
+  it('offers no top-up to a member who cannot pay', async () => {
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    const notice = await screen.findByTestId(NOTICE)
+    expect(notice).toHaveTextContent(
+      i18n.global.t('agent.lowAllowanceNoticeMember')
+    )
+    expect(
+      within(notice).queryByRole('button', { name: 'Add credits' })
+    ).toBeNull()
+  })
+
+  it('hides after Dismiss', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+})
+
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {
   const STANDING = 'agent-credits-exhausted-paywall'
 

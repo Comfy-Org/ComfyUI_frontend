@@ -1733,7 +1733,10 @@ export type AgentPaywallReason =
  * being refused. Without the split, "the paywall is showing more" is
  * ambiguous between the fix working and the product getting worse.
  */
-export type AgentPaywallSurface = 'refused_send' | 'credits_exhausted'
+export type AgentPaywallSurface =
+  | 'refused_send'
+  | 'credits_exhausted'
+  | 'low_allowance'
 
 export interface AgentPaywallShownMetadata {
   reason: AgentPaywallReason
