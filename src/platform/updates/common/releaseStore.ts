@@ -1,7 +1,7 @@
 import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { compare, valid } from 'semver'
-import { computed, ref, watch } from 'vue'
+import { computed, getCurrentScope, ref, watch } from 'vue'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
@@ -249,16 +249,41 @@ export const useReleaseStore = defineStore('release', () => {
     })
   }
 
-  async function cohortTargetingAuthHeader() {
-    if (!isCloud) return null
-    return useAuthStore()
-      .getAuthHeader()
-      .catch(() => null)
-  }
-
   // Bumped when the signed-in Cloud user changes, so a response fetched for
   // the previous user is discarded instead of shown to the next one.
   let fetchGeneration = 0
+  const storeScope = getCurrentScope()
+  let watchingSignedInUser = false
+
+  // Release notes on Cloud can be targeted to the signed-in user, so a
+  // logout or account switch must not keep showing the previous user's notes.
+  // Armed on the first Cloud fetch rather than at store creation, so merely
+  // creating this store never instantiates the auth store.
+  function watchSignedInUser(authStore: ReturnType<typeof useAuthStore>) {
+    if (watchingSignedInUser) return
+    watchingSignedInUser = true
+    const start = () =>
+      watch(
+        () => authStore.userId,
+        (next, prev) => {
+          if (next === prev) return
+          fetchGeneration++
+          releases.value = []
+          error.value = null
+          isLoading.value = false
+          void fetchReleases()
+        }
+      )
+    if (storeScope) storeScope.run(start)
+    else start()
+  }
+
+  async function cohortTargetingAuthHeader() {
+    if (!isCloud) return null
+    const authStore = useAuthStore()
+    watchSignedInUser(authStore)
+    return authStore.getAuthHeader().catch(() => null)
+  }
 
   function shouldSkipFetch(): boolean {
     if (isLoading.value) return true
@@ -320,22 +345,6 @@ export const useReleaseStore = defineStore('release', () => {
     } finally {
       if (isCurrent()) isLoading.value = false
     }
-  }
-
-  // Release notes on Cloud can be targeted to the signed-in user, so a
-  // logout or account switch must not keep showing the previous user's notes.
-  if (isCloud) {
-    watch(
-      () => useAuthStore().userId,
-      (next, prev) => {
-        if (next === prev) return
-        fetchGeneration++
-        releases.value = []
-        error.value = null
-        isLoading.value = false
-        void fetchReleases()
-      }
-    )
   }
 
   // Initialize store
