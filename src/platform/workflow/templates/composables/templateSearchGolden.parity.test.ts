@@ -38,13 +38,18 @@ function isDistribution(
   return DISTRIBUTIONS.includes(value)
 }
 
-function toTemplateInfo(template: CorpusTemplate): TemplateInfo {
+function toTemplateInfo({
+  includeOnDistributions,
+  ...template
+}: CorpusTemplate): TemplateInfo {
   return {
     ...template,
+    description: template.description ?? '',
     mediaType: 'image',
     mediaSubtype: 'webp',
-    includeOnDistributions:
-      template.includeOnDistributions?.filter(isDistribution)
+    ...(includeOnDistributions && {
+      includeOnDistributions: includeOnDistributions.filter(isDistribution)
+    })
   }
 }
 
