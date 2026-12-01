@@ -20,6 +20,8 @@ import {
 } from '@/platform/assets/stores/assetDownloadStore'
 import type { AssetDownloadStatus } from '@/platform/assets/stores/assetDownloadStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { narrowServerFact } from '@/platform/serverFacts/serverFact'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
@@ -145,9 +147,14 @@ export function useUploadModelFile(
   const typeFolders = computed(() =>
     goesToDeployment.value ? deploymentFolders.value : uploadFolders.value
   )
-  const canAddToBuild = computed(
-    () =>
-      goesToDeployment.value && Boolean(deploymentPick.bootDeployment?.build_id)
+  const canAddToBuild = computed(() =>
+    narrowServerFact(
+      pendingServerFact(
+        'BE-28021',
+        Boolean(deploymentPick.bootDeployment?.build_id)
+      ),
+      goesToDeployment.value
+    )
   )
   const alsoToBuild = ref(false)
   const buildAdd = shallowRef<BuildModelAdd>()
