@@ -31,6 +31,27 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: 'info'
   },
   {
+    id: 'Comfy.Experimental.BlankCanvasAgent',
+    category: ['Comfy', 'Experimental', 'BlankCanvasAgent'],
+    name: 'Blank canvas prompt (prototype)',
+    tooltip:
+      'Prototype for DES-1383. Shows a "What do you want to make?" prompt on an empty canvas that searches templates and hands off to the agent.',
+    type: 'boolean',
+    defaultValue: false,
+    experimental: true
+  },
+  {
+    id: 'Comfy.Experimental.BlankCanvasAgent.Look',
+    category: ['Comfy', 'Experimental', 'BlankCanvasAgentLook'],
+    name: 'Blank canvas prompt look (prototype)',
+    tooltip:
+      'V15 shows template cards and a Blank canvas card under the prompt. V16 shows a blank canvas link and a template band at the bottom.',
+    type: 'combo',
+    options: ['V15', 'V16'],
+    defaultValue: 'V16',
+    experimental: true
+  },
+  {
     id: 'Comfy.Memory.AllowManualUnload',
     name: 'Allow manual unload of models and execution cache via user command',
     type: 'hidden',
