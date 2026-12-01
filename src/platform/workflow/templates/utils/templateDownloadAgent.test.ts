@@ -39,4 +39,23 @@ describe('templateDownloadAgentContext', () => {
       'Downloading b.safetensors for the template "MiniMax H3" was cancelled.'
     ])
   })
+
+  it('gives the agent the model URL and target folder when known', () => {
+    const [problem] = templateDownloadAgentContext(
+      'MiniMax H3',
+      'Model downloads',
+      [
+        {
+          name: 'vae.safetensors',
+          reason: 'error',
+          url: 'https://huggingface.co/org/repo/resolve/main/vae.safetensors',
+          directory: 'vae'
+        }
+      ]
+    ).problems
+
+    expect(problem.details).toBe(
+      'URL: https://huggingface.co/org/repo/resolve/main/vae.safetensors\nFolder: vae'
+    )
+  })
 })

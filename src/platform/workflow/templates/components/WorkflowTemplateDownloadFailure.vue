@@ -17,6 +17,15 @@ const { t } = useI18n()
 const agent = inject(TemplateDownloadAgentKey, null)
 
 const cancelled = computed(() => state.reason === 'cancelled')
+const failureLabel = computed(() =>
+  t(
+    cancelled.value
+      ? 'templateWorkflows.detail.downloadCancelledNamed'
+      : 'templateWorkflows.detail.downloadFailedNamed',
+    { model: rowName },
+    { escapeParameter: false }
+  )
+)
 
 const menuItems = computed<MenuItem[]>(() => [
   {
@@ -36,18 +45,11 @@ const menuItems = computed<MenuItem[]>(() => [
 </script>
 
 <template>
+  <span role="status" class="sr-only">{{ failureLabel }}</span>
   <Menu :items="menuItems" align="end">
     <template #trigger>
       <Button
-        :aria-label="
-          t(
-            cancelled
-              ? 'templateWorkflows.detail.downloadCancelledNamed'
-              : 'templateWorkflows.detail.downloadFailedNamed',
-            { model: rowName },
-            { escapeParameter: false }
-          )
-        "
+        :aria-label="failureLabel"
         :tooltip="
           t(
             cancelled

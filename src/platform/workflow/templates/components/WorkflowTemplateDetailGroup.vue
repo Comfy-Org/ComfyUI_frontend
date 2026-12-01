@@ -28,7 +28,6 @@ const failedRows = computed(() =>
       : []
   )
 )
-// One failure is handled on its row; two or more also get a header summary.
 const failures = computed(() =>
   failedRows.value.length > 1
     ? failedRows.value.map(({ name, reason }) => ({ name, reason }))

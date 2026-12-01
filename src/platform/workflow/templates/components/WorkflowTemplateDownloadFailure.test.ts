@@ -16,8 +16,6 @@ const i18n = createI18n({
     en: {
       templateWorkflows: {
         detail: {
-          downloadCancelled: 'Download cancelled',
-          downloadFailed: 'Download failed',
           downloadFailedNamed: 'Download failed for {model}',
           downloadCancelledNamed: 'Download cancelled for {model}',
           downloadFailedOptions:
@@ -113,5 +111,13 @@ describe('WorkflowTemplateDownloadFailure', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Ask agent about this failure' })
     ).toBeNull()
+  })
+
+  it('announces the failure to screen readers', () => {
+    renderFailure('error')
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Download failed for model.safetensors'
+    )
   })
 })

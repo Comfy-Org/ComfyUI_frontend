@@ -6,6 +6,19 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 export interface FailedTemplateDownload {
   name: string
   reason: 'error' | 'cancelled'
+  url?: string
+  directory?: string
+}
+
+function downloadDetails({
+  url,
+  directory
+}: FailedTemplateDownload): string | undefined {
+  const lines = [
+    url && `URL: ${url}`,
+    directory && `Folder: ${directory}`
+  ].filter(Boolean)
+  return lines.length > 0 ? lines.join('\n') : undefined
 }
 
 /**
@@ -19,11 +32,15 @@ export function templateDownloadAgentContext(
 ): AgentErrorContext {
   return buildEntryPointContext('download_failure', {
     label: failures.length === 1 ? failures[0].name : groupLabel,
-    problems: failures.map(({ name, reason }) => ({
-      message: `Downloading ${name} for the template "${templateTitle}" ${
-        reason === 'cancelled' ? 'was cancelled' : 'failed'
-      }.`
-    }))
+    problems: failures.map((failure) => {
+      const details = downloadDetails(failure)
+      return {
+        message: `Downloading ${failure.name} for the template "${templateTitle}" ${
+          failure.reason === 'cancelled' ? 'was cancelled' : 'failed'
+        }.`,
+        ...(details && { details })
+      }
+    })
   })
 }
 
