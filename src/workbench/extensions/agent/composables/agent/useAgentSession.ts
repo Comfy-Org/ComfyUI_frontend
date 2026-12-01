@@ -1898,26 +1898,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
         resolutionChannelDropped
       })
     } catch (error) {
-      if (
-        !(error instanceof AgentApiError && error.status === 409) &&
-        conversationStore.isAskRetired(askId, currentThreadId)
-      ) {
-        conversationStore.completeAskResolutionReport(askId)
-        return false
-      }
-      if (
-        answeringAskIds.value.has(askId) ||
-        conversationStore.submittedAskAnswer(askId) !== undefined
-      )
-        return handleAnswerFailure(
-          error,
-          askId,
-          currentThreadId,
-          minSelections,
-          answerRetried,
-          resolutionChannelWasLost()
-        )
-      return false
+      return handleAnswerAskError({
+        error,
+        askId,
+        currentThreadId,
+        minSelections,
+        answerRetried,
+        resolutionChannelWasLost
+      })
     } finally {
       inFlightAskAnswers.delete(inFlightKey)
       if (
@@ -1928,6 +1916,43 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
         conversationStore.deferSubmittedAskCleanup(askId)
     }
+  }
+
+  function handleAnswerAskError({
+    error,
+    askId,
+    currentThreadId,
+    minSelections,
+    answerRetried,
+    resolutionChannelWasLost
+  }: {
+    error: unknown
+    askId: string
+    currentThreadId: string
+    minSelections: number | undefined
+    answerRetried: boolean
+    resolutionChannelWasLost: () => boolean
+  }): boolean {
+    if (
+      !(error instanceof AgentApiError && error.status === 409) &&
+      conversationStore.isAskRetired(askId, currentThreadId)
+    ) {
+      conversationStore.completeAskResolutionReport(askId)
+      return false
+    }
+    if (
+      !answeringAskIds.value.has(askId) &&
+      conversationStore.submittedAskAnswer(askId) === undefined
+    )
+      return false
+    return handleAnswerFailure(
+      error,
+      askId,
+      currentThreadId,
+      minSelections,
+      answerRetried,
+      resolutionChannelWasLost()
+    )
   }
 
   function commitAskReceipt({
