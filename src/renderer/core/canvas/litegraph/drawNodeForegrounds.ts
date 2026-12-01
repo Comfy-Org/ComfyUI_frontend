@@ -1,24 +1,17 @@
-<template>
-  <canvas
-    ref="surface"
-    aria-hidden="true"
-    class="pointer-events-none absolute inset-0 size-full"
-  />
-</template>
-
-<script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
-
-import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import type {
+  LGraphCanvas,
+  LGraphNode
+} from '@comfyorg/graph-model/entityRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-const { canvas } = defineProps<{ canvas: LGraphCanvas }>()
-const surface = useTemplateRef<HTMLCanvasElement>('surface')
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { vueNodeOpacity } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+
+interface ForegroundStyle {
+  nodeOpacity: number
+  outlineColor: string
+}
+
 const failedNodes = new WeakSet<LGraphNode>()
 
 function hasForeground(node: LGraphNode) {
@@ -40,17 +33,21 @@ function inStackingOrder(canvas: LGraphCanvas): LGraphNode[] {
   )
 }
 
-function renderedOpacity(node: LGraphNode) {
+function renderedOpacity(node: LGraphNode, style: ForegroundStyle) {
   return vueNodeOpacity(
     { mode: node.mode, ghost: node.flags.ghost },
-    LiteGraph.nodeOpacity
+    style.nodeOpacity
   )
 }
 
-function hideBehind(ctx: CanvasRenderingContext2D, node: LGraphNode) {
+function hideBehind(
+  ctx: CanvasRenderingContext2D,
+  node: LGraphNode,
+  style: ForegroundStyle
+) {
   const [x, y, width, height] = node.boundingRect
   ctx.globalCompositeOperation = 'destination-out'
-  ctx.globalAlpha = renderedOpacity(node)
+  ctx.globalAlpha = renderedOpacity(node, style)
   ctx.fillStyle = '#000'
   ctx.fillRect(x, y, width, height)
   ctx.globalCompositeOperation = 'source-over'
@@ -59,13 +56,14 @@ function hideBehind(ctx: CanvasRenderingContext2D, node: LGraphNode) {
 function drawForeground(
   ctx: CanvasRenderingContext2D,
   canvas: LGraphCanvas,
-  node: LGraphNode
+  node: LGraphNode,
+  style: ForegroundStyle
 ) {
   ctx.save()
   ctx.translate(node.pos[0], node.pos[1])
-  ctx.globalAlpha = renderedOpacity(node)
+  ctx.globalAlpha = renderedOpacity(node, style)
   ctx.font = canvas.inner_text_font
-  ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
+  ctx.strokeStyle = style.outlineColor
   canvas.current_node = node
   const { save, restore } = ctx
   let unmatchedSaves = 0
@@ -94,53 +92,24 @@ function drawForeground(
   }
 }
 
-function drawForegrounds(
+/** Draws each visible node's `onDrawForeground` in graph space, hiding it under nodes stacked above. */
+export function drawNodeForegrounds(
   ctx: CanvasRenderingContext2D,
   canvas: LGraphCanvas,
-  painted: boolean
-): boolean {
-  const element = ctx.canvas
-  const drawing = canvas.visible_nodes.some(hasForeground)
-  ctx.resetTransform()
-  if (painted || drawing) ctx.clearRect(0, 0, element.width, element.height)
-  if (!drawing) return false
+  style: ForegroundStyle
+): void {
+  if (!canvas.visible_nodes.some(hasForeground)) return
 
-  const scale = element.width / (element.clientWidth || 1)
-  ctx.setTransform(scale, 0, 0, scale, 0, 0)
-  canvas.ds.toCanvasContext(ctx)
   const graphSpace = ctx.getTransform()
   const previousNode = canvas.current_node
   let drewBelow = false
   for (const node of inStackingOrder(canvas)) {
     ctx.setTransform(graphSpace)
-    if (drewBelow) hideBehind(ctx, node)
+    if (drewBelow) hideBehind(ctx, node, style)
     if (!hasForeground(node)) continue
-    drawForeground(ctx, canvas, node)
+    drawForeground(ctx, canvas, node, style)
     drewBelow = true
   }
+  ctx.setTransform(graphSpace)
   canvas.current_node = previousNode
-  return true
 }
-
-watch(
-  [() => canvas, surface],
-  ([canvas, element], _, onCleanup) => {
-    const ctx = element?.getContext('2d')
-    if (!element || !ctx) return
-    let painted = false
-    onCleanup(
-      onCanvasFrame(canvas, 'draw', () => {
-        const { width, height } = canvas.canvas
-        if (element.width !== width || element.height !== height) {
-          element.width = width
-          element.height = height
-          painted = false
-        }
-        painted = drawForegrounds(ctx, canvas, painted)
-      })
-    )
-    canvas.setDirty(true)
-  },
-  { flush: 'post', immediate: true }
-)
-</script>
