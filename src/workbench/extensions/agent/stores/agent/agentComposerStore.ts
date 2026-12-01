@@ -215,6 +215,19 @@ function emptyKeptDraft(): KeptDraft {
   }
 }
 
+type PrefillState = { status: 'none' } | { status: 'prefilled'; text: string }
+
+function isUntouchedPrefill(
+  state: PrefillState,
+  current: ComposerPrompt
+): boolean {
+  return (
+    state.status === 'prefilled' &&
+    current.text === state.text &&
+    current.references.every((item) => item.kind === 'error')
+  )
+}
+
 export const useAgentComposerStore = defineStore('agentComposer', () => {
   const keptDrafts = new Map<string, KeptDraft>()
   const activeCaptures = new Set<CapturedReferenceInsertion>()
@@ -271,6 +284,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     referenceIndex: 0
   })
   const pendingCaret = shallowRef<ComposerInsertionPoint | null>(null)
+  const prefill = shallowRef<PrefillState>({ status: 'none' })
   const retiredAssets = new Set<string>()
   const thumbnailJobs = new Map<
     string,
@@ -468,35 +482,35 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     }
   }
 
-  function setErrorContext(context: AgentErrorContext): void {
-    const existing = prompt.value.references.find(
-      (item) => item.kind === 'error'
-    )
-    const references = prompt.value.references.filter(
+  function setErrorContext(context: AgentErrorContext, ask?: string): void {
+    const untouched = isUntouchedPrefill(prefill.value, prompt.value)
+    const current: ComposerPrompt = untouched
+      ? { text: '', references: [] }
+      : prompt.value
+    const existing = current.references.find((item) => item.kind === 'error')
+    const references = current.references.filter(
       (item) => item.kind !== 'error'
     )
-    const text = draft.value
+    const text = current.text
+    const caret = untouched
+      ? { textOffset: 0, referenceIndex: 0 }
+      : insertionPoint.value
     const reusedSlot =
       existing !== undefined &&
-      reusesErrorChipSlot(
-        existing,
-        prompt.value.references,
-        text,
-        insertionPoint.value
-      )
+      reusesErrorChipSlot(existing, current.references, text, caret)
         ? existing
         : undefined
     const insertion = reusedSlot
       ? {
           textOffset: reusedSlot.textOffset,
-          referenceIndex: prompt.value.references
-            .slice(0, prompt.value.references.indexOf(reusedSlot))
+          referenceIndex: current.references
+            .slice(0, current.references.indexOf(reusedSlot))
             .filter((item) => item.kind !== 'error').length
         }
       : {
-          textOffset: insertionPoint.value.textOffset,
-          referenceIndex: prompt.value.references
-            .slice(0, insertionPoint.value.referenceIndex)
+          textOffset: caret.textOffset,
+          referenceIndex: current.references
+            .slice(0, caret.referenceIndex)
             .filter((item) => item.kind !== 'error').length
         }
     const inserted = insertComposerReference(
@@ -504,7 +518,11 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       { kind: 'error', id: uuidv4(), context, textOffset: 0 },
       insertion
     )
-    const prefilled = withPrefilledAsk(inserted, context.ask, text)
+    const prefilled = withPrefilledAsk(inserted, ask, text)
+    prefill.value =
+      ask && text.trim() === ''
+        ? { status: 'prefilled', text: prefilled.prompt.text }
+        : { status: 'none' }
     insertionPoint.value = prefilled.insertion
     promptOrigin.value = 'error_context'
     starterPrompt.value = null
@@ -522,6 +540,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (item) => item.kind !== 'error'
     )
     if (references.length === prompt.value.references.length) return
+    prefill.value = { status: 'none' }
     if (promptOrigin.value === 'error_context') promptOrigin.value = 'typed'
     resetPromptHistory()
     updateDraft({

@@ -4,6 +4,7 @@ import type {
   AgentErrorContextScope,
   AgentErrorProblem
 } from '@/platform/workflowErrors/agentErrorContext'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 const CATEGORY_LABELS: Record<AgentErrorCategory, string> = {
   missing_model: 'Missing model',
@@ -98,11 +99,11 @@ export function formatAgentErrorContext(
   userText = ''
 ): string {
   const header: string[] = [
-    context.intro?.trim()
-      ? singleLine(context.intro)
+    context.entryPoint
+      ? ENTRY_POINTS[context.entryPoint].intro
       : `I need help with ${context.count} workflow ${
           context.count === 1 ? 'issue' : 'issues'
-        } (${SCOPE_NOTES[context.scope]}).`
+        } (${SCOPE_NOTES[context.scope ?? 'all']}).`
   ]
   const workflowLine = context.workflowName?.trim()
     ? [`Workflow: ${singleLine(context.workflowName)}`]

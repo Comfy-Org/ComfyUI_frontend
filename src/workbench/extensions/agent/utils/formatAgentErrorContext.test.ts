@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
+
 import { formatAgentErrorContext } from './formatAgentErrorContext'
 
 function context(
@@ -27,17 +30,13 @@ function context(
 describe('formatAgentErrorContext', () => {
   it('opens with the entry point intro instead of the issue count', () => {
     const block = formatAgentErrorContext(
-      context({
-        intro: 'I searched the node library and found nothing.',
-        problems: [
-          { category: 'search_no_results', message: 'Query: ipadapter' }
-        ]
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'Query: ipadapter' }]
       })
     )
 
-    expect(
-      block.startsWith('I searched the node library and found nothing.')
-    ).toBe(true)
+    expect(block.split('\n')[0]).toBe(ENTRY_POINTS.node_search.intro)
     expect(block).not.toContain('workflow issue')
     expect(block).toContain('1. [No search results]')
   })

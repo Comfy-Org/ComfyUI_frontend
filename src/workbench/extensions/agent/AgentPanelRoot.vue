@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -2398,7 +2399,10 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
   const run = ++errorAttachRun
   if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(context)
+  composerStore.setErrorContext(
+    context,
+    context.entryPoint ? t(ENTRY_POINTS[context.entryPoint].askKey) : undefined
+  )
 }
 
 watch(

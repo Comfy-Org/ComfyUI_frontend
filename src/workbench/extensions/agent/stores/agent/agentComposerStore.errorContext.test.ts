@@ -2,7 +2,27 @@ import { describe, expect, it } from 'vitest'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+
 import { useAgentComposerStore } from './agentComposerStore'
+
+const ASKS = {
+  job_failure: 'Why did this fail?',
+  node_search: 'Find the node pack for this and install it.'
+} as const
+
+function askFor(
+  entryPoint: keyof typeof ASKS,
+  label: string
+): [AgentErrorContext, string] {
+  return [
+    buildEntryPointContext(entryPoint, {
+      label,
+      problems: [{ message: label }]
+    }),
+    ASKS[entryPoint]
+  ]
+}
 
 function errorContext(
   overrides: Partial<AgentErrorContext> = {}
@@ -222,19 +242,53 @@ describe('agentComposerStore error context', () => {
     expect(store.errorContext).toBeNull()
   })
 
-  it('prefills the short ask after the chip when the composer is empty', () => {
+  it('prefills the entry point ask after the chip when the composer is empty', () => {
     const store = useAgentComposerStore()
+    const ask = ASKS.job_failure
 
-    store.setErrorContext(errorContext({ ask: 'Why did this fail?' }))
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
 
-    expect(store.prompt.text).toBe(' Why did this fail?')
+    expect(store.prompt.text).toBe(` ${ask}`)
     expect(store.prompt.references).toMatchObject([
       { kind: 'error', textOffset: 0 }
     ])
     expect(store.pendingCaret).toEqual({
-      textOffset: ' Why did this fail?'.length,
+      textOffset: ` ${ask}`.length,
       referenceIndex: 1
     })
+  })
+
+  it('swaps an untouched prefill for the next entry point', () => {
+    const store = useAgentComposerStore()
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+
+    store.setErrorContext(...askFor('node_search', 'ipadapter'))
+
+    expect(store.prompt.text).toBe(` ${ASKS.node_search}`)
+    expect(store.prompt.references).toMatchObject([
+      {
+        kind: 'error',
+        textOffset: 0,
+        context: { entryPoint: 'node_search', label: 'ipadapter' }
+      }
+    ])
+  })
+
+  it('keeps an edited prefill and swaps only the chip', () => {
+    const store = useAgentComposerStore()
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+    const [chip] = store.prompt.references
+    store.applyEditorPrompt({
+      text: ' Why did my upscale fail?',
+      references: [chip]
+    })
+
+    store.setErrorContext(...askFor('node_search', 'ipadapter'))
+
+    expect(store.prompt.text).toBe(' Why did my upscale fail?')
+    expect(store.prompt.references).toMatchObject([
+      { kind: 'error', context: { entryPoint: 'node_search' } }
+    ])
   })
 
   it('keeps the typed draft and adds only the chip when text exists', () => {
@@ -242,9 +296,9 @@ describe('agentComposerStore error context', () => {
     store.applyEditorPrompt({ text: 'my own words', references: [] })
     store.setInsertionPoint({ textOffset: 12, referenceIndex: 0 })
 
-    store.setErrorContext(errorContext({ ask: 'Why did this fail?' }))
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
 
-    expect(store.prompt.text).not.toContain('Why did this fail?')
+    expect(store.prompt.text).not.toContain(ASKS.job_failure)
     expect(store.prompt.text).toContain('my own words')
   })
 })
