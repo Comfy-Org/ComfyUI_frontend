@@ -621,7 +621,7 @@ describe('createSessionTokenMint', () => {
       expect(sent).toHaveLength(2)
     })
 
-    it('keeps serving a valid token and lifts the backoff on time when the clock is corrected during a 429', async () => {
+    it('drops the uncertain token but lifts the backoff on time when the clock is corrected during a 429', async () => {
       const { mint, sent } = setup({
         respond: (request, index) => {
           const serverNow = clock.now - clock.wallShift - HOUR
@@ -651,15 +651,19 @@ describe('createSessionTokenMint', () => {
       clock.wallShift -= HOUR
 
       expect(await mint.mint('ws-a')).toMatchObject({
-        status: 'ok',
-        credential: { token: 'jwt-1' }
+        code: 'SESSION_UNAVAILABLE',
+        httpStatus: 429
       })
       clock.now += 31_000
       expect(await mint.mint('ws-b')).toMatchObject({
         status: 'ok',
         credential: { token: 'jwt-3' }
       })
-      expect(sent).toHaveLength(3)
+      expect(await mint.mint('ws-a')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-4' }
+      })
+      expect(sent).toHaveLength(4)
     })
 
     it('re-mints after a sleep that paused the monotonic clock', async () => {
@@ -668,6 +672,32 @@ describe('createSessionTokenMint', () => {
       await mint.mint()
       clock.now += 30 * MINUTE
       clock.wallShift += 30 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints after a sleep followed by a clock correction', async () => {
+      const FAST = 5 * MINUTE
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - FAST
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+      clock.wallShift += 16 * MINUTE
+      clock.now -= FAST
+      clock.wallShift -= FAST
 
       expect(await mint.mint()).toMatchObject({
         status: 'ok',
