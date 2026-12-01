@@ -1,5 +1,5 @@
 diff --git a/dist/runtime-core.cjs.js b/dist/runtime-core.cjs.js
-index bb87db795cada84158c7a473ceb896d120001e9c..6f56210dfcc391eabe9d1c41787f2f39f2f2e324 100644
+index bb87db795cada84158c7a473ceb896d120001e9c..8ecec4721ec3333d11a28bef24a2e0928761e595 100644
 --- a/dist/runtime-core.cjs.js
 +++ b/dist/runtime-core.cjs.js
 @@ -6000,7 +6000,7 @@ function baseCreateRenderer(options, createHydrationFns) {
@@ -29,18 +29,18 @@ index bb87db795cada84158c7a473ceb896d120001e9c..6f56210dfcc391eabe9d1c41787f2f39
        return;
      }
      if (type === Static) {
-@@ -6880,8 +6880,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6880,9 +6880,7 @@ function baseCreateRenderer(options, createHydrationFns) {
      const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
      const performRemove = () => {
        if (isFragment) {
 -        if (hostParentNode(el)) {
 -          removeFragment(el, anchor);
-+        if (parentNodeOf(vnode, el)) {
-+          removeFragment(el, anchor, vnode);
-         }
+-        }
++        removeFragment(el, anchor, vnode);
        } else {
          hostRemove(el);
-@@ -6903,7 +6903,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       }
+@@ -6903,7 +6901,11 @@ function baseCreateRenderer(options, createHydrationFns) {
        performRemove();
      }
    };
@@ -53,13 +53,29 @@ index bb87db795cada84158c7a473ceb896d120001e9c..6f56210dfcc391eabe9d1c41787f2f39
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -6912,6 +6916,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6912,6 +6914,74 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
 +  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor instead of returning null.
-+  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // find its parent through the end anchor or a fragment child that is
++  // still attached, instead of returning null.
++  const parentNodeOf = (vnode, el) => {
++    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
++    if (parent) return parent;
++    if (vnode.type === Fragment && Array.isArray(vnode.children)) {
++      for (let i = 0; i < vnode.children.length; i++) {
++        let child = vnode.children[i];
++        while (child && typeof child === "object" && child.component) {
++          child = child.component.subTree;
++        }
++        if (!child || typeof child !== "object") continue;
++        const childParent = parentNodeOf(child, child.el);
++        if (childParent) return childParent;
++      }
++    }
++    return null;
++  };
 +  // ComfyUI patch: browser page translation can drop the empty text nodes
 +  // used as fragment anchors. The el..anchor sibling walk above would then
 +  // run off the end of the list and throw on null. When the range is broken,
@@ -113,7 +129,7 @@ index bb87db795cada84158c7a473ceb896d120001e9c..6f56210dfcc391eabe9d1c41787f2f39
      if (instance.type.__hmrId) {
        unregisterHMR(instance);
 diff --git a/dist/runtime-core.cjs.prod.js b/dist/runtime-core.cjs.prod.js
-index b81dd022cef343177e958d7d47ff94b30c389bef..d2aa3da8c329dfaa8a4c8e32f6b7451fb75eb90c 100644
+index b81dd022cef343177e958d7d47ff94b30c389bef..43f154c71cd127b49cf184edd9960a616a84d010 100644
 --- a/dist/runtime-core.cjs.prod.js
 +++ b/dist/runtime-core.cjs.prod.js
 @@ -4588,7 +4588,7 @@ function baseCreateRenderer(options, createHydrationFns) {
@@ -143,18 +159,18 @@ index b81dd022cef343177e958d7d47ff94b30c389bef..d2aa3da8c329dfaa8a4c8e32f6b7451f
        return;
      }
      if (type === Static) {
-@@ -5388,8 +5388,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -5388,9 +5388,7 @@ function baseCreateRenderer(options, createHydrationFns) {
      const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
      const performRemove = () => {
        if (isFragment) {
 -        if (hostParentNode(el)) {
 -          removeFragment(el, anchor);
-+        if (parentNodeOf(vnode, el)) {
-+          removeFragment(el, anchor, vnode);
-         }
+-        }
++        removeFragment(el, anchor, vnode);
        } else {
          hostRemove(el);
-@@ -5411,7 +5411,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       }
+@@ -5411,7 +5409,11 @@ function baseCreateRenderer(options, createHydrationFns) {
        performRemove();
      }
    };
@@ -167,13 +183,29 @@ index b81dd022cef343177e958d7d47ff94b30c389bef..d2aa3da8c329dfaa8a4c8e32f6b7451f
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -5420,6 +5424,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -5420,6 +5422,74 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
 +  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor instead of returning null.
-+  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // find its parent through the end anchor or a fragment child that is
++  // still attached, instead of returning null.
++  const parentNodeOf = (vnode, el) => {
++    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
++    if (parent) return parent;
++    if (vnode.type === Fragment && Array.isArray(vnode.children)) {
++      for (let i = 0; i < vnode.children.length; i++) {
++        let child = vnode.children[i];
++        while (child && typeof child === "object" && child.component) {
++          child = child.component.subTree;
++        }
++        if (!child || typeof child !== "object") continue;
++        const childParent = parentNodeOf(child, child.el);
++        if (childParent) return childParent;
++      }
++    }
++    return null;
++  };
 +  // ComfyUI patch: browser page translation can drop the empty text nodes
 +  // used as fragment anchors. The el..anchor sibling walk above would then
 +  // run off the end of the list and throw on null. When the range is broken,
@@ -227,7 +259,7 @@ index b81dd022cef343177e958d7d47ff94b30c389bef..d2aa3da8c329dfaa8a4c8e32f6b7451f
      const { bum, scope, job, subTree, um, m, a } = instance;
      invalidateMount(m);
 diff --git a/dist/runtime-core.esm-bundler.js b/dist/runtime-core.esm-bundler.js
-index e9706084fd13899046f62249f9d7130b8508fb09..94f3cb0ee8554424836f45a411b9e5298431c0a3 100644
+index e9706084fd13899046f62249f9d7130b8508fb09..dba84a439f7f0a1f2032673b72c994d7a4bc660d 100644
 --- a/dist/runtime-core.esm-bundler.js
 +++ b/dist/runtime-core.esm-bundler.js
 @@ -6050,7 +6050,7 @@ function baseCreateRenderer(options, createHydrationFns) {
@@ -257,18 +289,18 @@ index e9706084fd13899046f62249f9d7130b8508fb09..94f3cb0ee8554424836f45a411b9e529
        return;
      }
      if (type === Static) {
-@@ -6941,8 +6941,8 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6941,9 +6941,7 @@ function baseCreateRenderer(options, createHydrationFns) {
      const leavingNode = isFragment ? getTransitionRoot(vnode) : vnode;
      const performRemove = () => {
        if (isFragment) {
 -        if (hostParentNode(el)) {
 -          removeFragment(el, anchor);
-+        if (parentNodeOf(vnode, el)) {
-+          removeFragment(el, anchor, vnode);
-         }
+-        }
++        removeFragment(el, anchor, vnode);
        } else {
          hostRemove(el);
-@@ -6964,7 +6964,11 @@ function baseCreateRenderer(options, createHydrationFns) {
+       }
+@@ -6964,7 +6962,11 @@ function baseCreateRenderer(options, createHydrationFns) {
        performRemove();
      }
    };
@@ -281,13 +313,29 @@ index e9706084fd13899046f62249f9d7130b8508fb09..94f3cb0ee8554424836f45a411b9e529
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -6973,6 +6977,58 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6973,6 +6975,74 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
 +  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor instead of returning null.
-+  const parentNodeOf = (vnode, el) => el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor) || null;
++  // find its parent through the end anchor or a fragment child that is
++  // still attached, instead of returning null.
++  const parentNodeOf = (vnode, el) => {
++    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
++    if (parent) return parent;
++    if (vnode.type === Fragment && Array.isArray(vnode.children)) {
++      for (let i = 0; i < vnode.children.length; i++) {
++        let child = vnode.children[i];
++        while (child && typeof child === "object" && child.component) {
++          child = child.component.subTree;
++        }
++        if (!child || typeof child !== "object") continue;
++        const childParent = parentNodeOf(child, child.el);
++        if (childParent) return childParent;
++      }
++    }
++    return null;
++  };
 +  // ComfyUI patch: browser page translation can drop the empty text nodes
 +  // used as fragment anchors. The el..anchor sibling walk above would then
 +  // run off the end of the list and throw on null. When the range is broken,

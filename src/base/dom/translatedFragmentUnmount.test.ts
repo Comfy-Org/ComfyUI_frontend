@@ -1,14 +1,16 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { afterAll, describe, expect, it } from 'vitest'
+import { defineComponent, h, nextTick, ref } from 'vue'
 
-/**
- * Browser page translation can drop the empty text nodes Vue uses as
- * fragment anchors. Vue then walks off the end of the sibling list while
- * removing the fragment and throws `Cannot read properties of null
- * (reading 'nextSibling')`, which leaves the renderer in a broken state.
- * The fix is a pnpm patch of `@vue/runtime-core` (see `patches/`).
- */
+import { installTranslationSafeDomOps } from './translationSafeDomOps'
+
+const installedSymbol = Symbol.for('comfy.translationSafeDomOps')
+const nativeInsertBefore = Node.prototype.insertBefore
+const installedDescriptor = Object.getOwnPropertyDescriptor(
+  Node.prototype,
+  installedSymbol
+)
+
 function renderWithErrors(component: object) {
   const vueErrors: unknown[] = []
   render(component, {
@@ -29,22 +31,50 @@ function emptyTextNodes(root: Node): Text[] {
   )
 }
 
+const Label = defineComponent({
+  props: { text: { type: String, required: true } },
+  setup: (props) => () => h('em', props.text)
+})
+
 describe('unmounting a fragment after a translator removed an anchor', () => {
-  it.for(['start', 'end'] as const)(
-    'removes the fragment content when its %s anchor is gone',
-    async (which) => {
+  afterAll(() => {
+    Node.prototype.insertBefore = nativeInsertBefore
+    if (installedDescriptor) {
+      Object.defineProperty(
+        Node.prototype,
+        installedSymbol,
+        installedDescriptor
+      )
+    } else {
+      Reflect.deleteProperty(Node.prototype, installedSymbol)
+    }
+  })
+
+  it.for([
+    { removed: 'start', child: 'element' },
+    { removed: 'end', child: 'element' },
+    { removed: 'both', child: 'element' },
+    { removed: 'start', child: 'component' },
+    { removed: 'both', child: 'component' }
+  ] as const)(
+    'removes the fragment content when the $removed anchor is gone ($child children)',
+    async ({ removed, child }) => {
       const show = ref(true)
+      const inner =
+        child === 'component'
+          ? '<Label text="Load" /><Label text="Image" />'
+          : '<span>Load</span><span>Image</span>'
       const vueErrors = renderWithErrors({
+        components: { Label },
         setup: () => ({ show }),
-        template: `
-          <div data-testid="host"><template v-if="show"><span>Load</span><span>Image</span></template><b>tail</b></div>
-        `
+        template: `<div data-testid="host"><template v-if="show">${inner}</template><b>tail</b></div>`
       })
       const host = screen.getByTestId('host')
       const [start, end] = emptyTextNodes(host)
       expect(start).toBeDefined()
       expect(end).toBeDefined()
-      ;(which === 'start' ? start : end).remove()
+      if (removed !== 'end') start.remove()
+      if (removed !== 'start') end.remove()
 
       show.value = false
       await nextTick()
@@ -58,14 +88,11 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     const items = ref(['Load', 'Save', 'Run'])
     const vueErrors = renderWithErrors({
       setup: () => ({ items }),
-      template: `
-        <ul data-testid="host"><template v-for="item in items" :key="item"><li>{{ item }}</li><li>!</li></template><li>tail</li></ul>
-      `
+      template: `<ul data-testid="host"><template v-for="item in items" :key="item"><li>{{ item }}</li><li>!</li></template><li>tail</li></ul>`
     })
     const host = screen.getByTestId('host')
-    // Anchors: the list fragment's start, then a start and end per item.
-    // Drop Save's start anchor.
-    emptyTextNodes(host)[3].remove()
+    const [, , , saveStartAnchor] = emptyTextNodes(host)
+    saveStartAnchor.remove()
 
     items.value = ['Load', 'Run']
     await nextTick()
@@ -76,13 +103,28 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
     expect(host.textContent).toBe('Run!Load!New!tail')
   })
 
-  it('still removes an intact fragment as one range', async () => {
+  it('adds to a nested list whose fragment lost both anchors', async () => {
+    installTranslationSafeDomOps()
+    const items = ref(['Load', 'Save'])
+    const vueErrors = renderWithErrors({
+      setup: () => ({ items }),
+      template: `<div><ul data-testid="list"><li v-for="item in items" :key="item">{{ item }}</li></ul></div>`
+    })
+    const list = screen.getByTestId('list')
+    for (const anchor of emptyTextNodes(list)) anchor.remove()
+
+    items.value = ['Load', 'Save', 'New']
+    await nextTick()
+
+    expect(vueErrors).toEqual([])
+    expect(list.textContent).toBe('LoadSaveNew')
+  })
+
+  it('leaves no fragment nodes behind when nothing was translated', async () => {
     const show = ref(true)
     const vueErrors = renderWithErrors({
       setup: () => ({ show }),
-      template: `
-        <div data-testid="host"><template v-if="show"><span>Load</span><span>Image</span></template><b>tail</b></div>
-      `
+      template: `<div data-testid="host"><template v-if="show"><span>Load</span><span>Image</span></template><b>tail</b></div>`
     })
     const host = screen.getByTestId('host')
 
