@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { computed, effectScope } from 'vue'
 
+import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { accountScope } from '@/platform/workflow/persistence/base/accountScope'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 
 import { useAgentChatDeletion } from './useAgentChatDeletion'
+
+vi.mock(import('@/composables/auth/useCurrentUser'))
 
 function makeSession(id: string) {
   return {
@@ -21,6 +25,7 @@ describe('useAgentChatDeletion', () => {
   beforeEach(() => {
     localStorage.clear()
     sessionStorage.clear()
+    useCurrentUser().resolvedUserInfo = computed(() => ({ id: 'user-1' }))
     vi.useFakeTimers()
   })
 
@@ -81,8 +86,9 @@ describe('useAgentChatDeletion', () => {
     expect(history.sessions).toEqual([])
     expect(
       JSON.parse(
-        localStorage.getItem(StorageKeys.agentDeletedThreads('personal')) ??
-          '[]'
+        localStorage.getItem(
+          StorageKeys.agentDeletedThreads(accountScope('user-1', 'personal')!)
+        ) ?? '[]'
       )
     ).toEqual([])
     expect(onDeleteFailed).not.toHaveBeenCalled()
