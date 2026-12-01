@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -8,8 +8,19 @@ import {
   useSkillCatalogStatus
 } from './useSkillCatalogStatus'
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
 vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
 vi.mock(import('@/scripts/api'))
+
+beforeEach(() => {
+  distribution.isCloud = false
+})
 
 describe('useSkillCatalogStatus', () => {
   it.for([
@@ -127,7 +138,8 @@ describe('useBuiltinSkillCatalogStatus', () => {
     expect(useBuiltinSkillCatalogStatus().value).toBe('failed')
   })
 
-  it('has no status when visible built-in skills exist or all built-in skills are shadowed', () => {
+  it('has no status when visible built-in skills exist or all built-in skills are shadowed on cloud', () => {
+    distribution.isCloud = true
     const builtinSkills = useBuiltinSkillsStore()
     builtinSkills.skills = [
       { name: 'product-ad', description: 'Built-in product ad' }

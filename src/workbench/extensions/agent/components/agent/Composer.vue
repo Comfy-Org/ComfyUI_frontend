@@ -248,7 +248,7 @@ const {
   editor: () => editorRef.value,
   selectionTags: () => selectionTags,
   workflows: () => eligibleWorkflows.value,
-  skills: () => skills.packs,
+  skills: () => builtinSkills.visibleUserPacks,
   comfySkills: () => builtinSkills.visibleSkills,
   skillsEnabled: () => skills.enabled,
   assets: () =>
@@ -866,7 +866,7 @@ defineExpose({
               :workflow-selecting
               :select-workflow="selectWorkflow"
               :skills-enabled="skills.enabled"
-              :skills="skills.packs"
+              :skills="builtinSkills.visibleUserPacks"
               :skills-status="skillsMenuStatus"
               :skills-status-message="skillsMenuStatusMessage"
               :comfy-skills="builtinSkills.visibleSkills"

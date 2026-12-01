@@ -40,6 +40,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const open = ref(false)
 const userSkillsLabelId = useId()
+const showUserGroup = computed(() => skills.length > 0 || status !== undefined)
 const showComfyGroup = computed(
   () => comfySkills.length > 0 || comfyStatus !== undefined
 )
@@ -68,6 +69,7 @@ watch(open, (isOpen) => {
         <span>{{ t('g.back') }}</span>
       </MenuItem>
       <div
+        v-if="showUserGroup"
         :role="showComfyGroup ? 'group' : undefined"
         :aria-labelledby="showComfyGroup ? userSkillsLabelId : undefined"
         :class="showComfyGroup ? undefined : 'contents'"
@@ -105,7 +107,7 @@ watch(open, (isOpen) => {
         </MenuItem>
       </div>
       <template v-if="showComfyGroup">
-        <MenuSeparator />
+        <MenuSeparator v-if="showUserGroup" />
         <ComposerBuiltinSkillsGroup
           :skills="comfySkills"
           :status="comfyStatus"
