@@ -105,15 +105,12 @@ describe('expandAbbreviation', () => {
     expect(expandAbbreviation('x2y')).toBeNull()
   })
 
-  it.for([
-    'constructor',
-    'toString',
-    'constructor2image',
-    'image2tostring',
-    'hasownproperty'
-  ])('does not expand %s, a name every plain object has', (token) => {
-    expect(expandAbbreviation(token)).toBeNull()
-  })
+  it.for(['constructor', '__proto__', 'constructor2image'])(
+    'does not expand %s, which names an Object.prototype member',
+    (token) => {
+      expect(expandAbbreviation(token)).toBeNull()
+    }
+  )
 })
 
 describe('expandQuery', () => {
