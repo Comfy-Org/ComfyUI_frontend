@@ -9,10 +9,10 @@ import {
   zExchangeTokenResponse
 } from '@comfyorg/ingest-types/zod'
 
-import { isCredentialFresh } from './credentialCache'
 import { COMFY_CLIENT } from './requestAuth'
 import { timedSignal } from './requestTimeout'
-import { clockSkewMs } from './serverClock'
+import type { Deadline } from './serverClock'
+import { clockSkewMs, deadlineAfter, remainingMs } from './serverClock'
 import { SSO_REQUIRED_SERVER_CODE } from './ssoRequired'
 import type {
   AccountCredential,
@@ -160,12 +160,16 @@ export function createSessionTokenMint({
 }: SessionTokenMintOptions): SessionTokenMint {
   const tokenUrl = `${apiBaseUrl.replace(/\/+$/, '')}/auth/token`
   /** Keyed by workspace; every entry belongs to `cacheOwner`. */
-  const cache = new Map<string | undefined, AccountCredential>()
+  const cache = new Map<
+    string | undefined,
+    { readonly credential: AccountCredential; readonly expiry: Deadline }
+  >()
+  const expiries = new WeakMap<AccountCredential, Deadline>()
   const inFlight = new Map<string | undefined, Promise<SessionTokenResult>>()
   let cacheOwner: string | undefined
   /** Bumped on every owner change, so an older owner's answer never lands. */
   let ownerGeneration = 0
-  let rateLimit: { until: number; failure: SessionTokenFailure } | undefined
+  let rateLimit: { until: Deadline; failure: SessionTokenFailure } | undefined
 
   function adoptOwner(userId: string | undefined): void {
     if (cacheOwner === userId) return
@@ -198,12 +202,20 @@ export function createSessionTokenMint({
         ),
         signal
       })
-      const skewMs = clockSkewMs(response, now())
+      const headersAt = now()
+      const headersAtMonotonic = performance.now()
+      const skewMs = clockSkewMs(response, headersAt)
       const body = await readJson(response)
       if (signal?.aborted) return failure('SESSION_UNAVAILABLE')
       return response.ok
-        ? credentialFrom(session, response.status, body, skewMs)
-        : classifyFailure(response, body, now() - skewMs)
+        ? credentialFrom(session, response.status, body, (serverExpiry) =>
+            deadlineAfter(
+              serverExpiry + skewMs - headersAt,
+              headersAt,
+              headersAtMonotonic
+            )
+          )
+        : classifyFailure(response, body, headersAt - skewMs)
     } catch {
       return failure('SESSION_UNAVAILABLE')
     } finally {
@@ -215,26 +227,29 @@ export function createSessionTokenMint({
     session: WebSession,
     status: number,
     body: unknown,
-    skewMs: number
+    expiryOf: (serverExpiry: number) => Deadline
   ): SessionTokenResult {
     const parsed = zExchangeTokenResponse.safeParse(body)
-    const expiresAt = parsed.success
-      ? Date.parse(parsed.data.expires_at) + skewMs
-      : Number.NaN
-    if (!parsed.success || parsed.data.token === '' || !(expiresAt > now())) {
+    const expiry = expiryOf(
+      parsed.success ? Date.parse(parsed.data.expires_at) : Number.NaN
+    )
+    if (
+      !parsed.success ||
+      parsed.data.token === '' ||
+      !(remainingMs(expiry, now()) > 0)
+    ) {
       return failure('SESSION_UNAVAILABLE', status)
     }
-    return {
-      status: 'ok',
-      credential: {
-        token: parsed.data.token,
-        expiresAt,
-        uid: session.user.id,
-        workspace: parsed.data.workspace,
-        role: parsed.data.role,
-        permissions: parsed.data.permissions
-      }
+    const credential: AccountCredential = {
+      token: parsed.data.token,
+      expiresAt: expiry.wall,
+      uid: session.user.id,
+      workspace: parsed.data.workspace,
+      role: parsed.data.role,
+      permissions: parsed.data.permissions
     }
+    expiries.set(credential, expiry)
+    return { status: 'ok', credential }
   }
 
   function commit(
@@ -244,12 +259,17 @@ export function createSessionTokenMint({
   ): void {
     if (generation !== ownerGeneration) return
     if (result.status === 'ok') {
-      cache.set(workspaceId, result.credential)
+      const expiry = expiries.get(result.credential)
+      if (expiry)
+        cache.set(workspaceId, { credential: result.credential, expiry })
       return
     }
     if (result.httpStatus === 401) cache.clear()
     if (result.retryAfterMs !== undefined) {
-      rateLimit = { until: now() + result.retryAfterMs, failure: result }
+      rateLimit = {
+        until: deadlineAfter(result.retryAfterMs, now()),
+        failure: result
+      }
     }
   }
 
@@ -259,13 +279,11 @@ export function createSessionTokenMint({
     if (session === undefined) return failure('NO_SESSION')
     const userId = session.user.id
 
-    // The cache is checked before the backoff on purpose: a caller already
-    // holding a fresh token is still served while new mints wait.
     const cached = cache.get(workspaceId)
-    if (cached && isCredentialFresh(cached, now(), refreshBufferMs)) {
-      return { status: 'ok', credential: cached }
+    if (cached && remainingMs(cached.expiry, now()) > refreshBufferMs) {
+      return { status: 'ok', credential: cached.credential }
     }
-    if (rateLimit && now() < rateLimit.until) {
+    if (rateLimit && remainingMs(rateLimit.until, now()) > 0) {
       return rateLimit.failure
     }
 
