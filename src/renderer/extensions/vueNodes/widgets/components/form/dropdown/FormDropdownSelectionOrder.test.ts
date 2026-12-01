@@ -6,17 +6,23 @@ import { describe, expect, it, vi } from 'vitest'
 import FormDropdownSelectionOrder from './FormDropdownSelectionOrder.vue'
 import type { FormDropdownItem } from './types'
 
-const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: {
+    en: { widgets: { uploadSelect: { nextSelectionSlot: '{index}. Empty' } } }
+  }
+})
 
 const items: FormDropdownItem[] = ['a.png', 'b.png', 'c.png'].map((name) => ({
   id: name,
   name
 }))
 
-function renderOrder() {
+function renderOrder({ max = items.length } = {}) {
   const onReorder = vi.fn()
   render(FormDropdownSelectionOrder, {
-    props: { items, onReorder },
+    props: { items, max, onReorder },
     global: { plugins: [i18n] }
   })
   return { onReorder, entries: screen.getAllByRole('listitem') }
@@ -56,4 +62,27 @@ describe('FormDropdownSelectionOrder', () => {
 
     expect(onReorder).toHaveBeenCalledWith(['c.png', 'a.png', 'b.png'])
   })
+
+  it('moves a dragged entry to the end when dropped past the last entry', async () => {
+    const { onReorder, entries } = renderOrder({ max: 4 })
+
+    await fireEvent.dragStart(entries[0])
+    await fireEvent.drop(screen.getByRole('list'))
+
+    expect(onReorder).toHaveBeenCalledWith(['b.png', 'c.png', 'a.png'])
+  })
+
+  it.for([
+    { max: 3, expected: ['1. a.png', '2. b.png', '3. c.png'] },
+    { max: 5, expected: ['1. a.png', '2. b.png', '3. c.png', '4. Empty'] }
+  ])(
+    'shows an empty slot for the next pick only below max $max',
+    ({ max, expected }) => {
+      const { entries } = renderOrder({ max })
+
+      expect(entries.map((entry) => entry.getAttribute('aria-label'))).toEqual(
+        expected
+      )
+    }
+  )
 })
