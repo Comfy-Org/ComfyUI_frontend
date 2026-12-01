@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "display_name": "ByteDance Seed Audio 1.5",
+    "description": "Generate speech, multi-speaker dialogue and songs with lyrics, with ambience, sound effects and music around them, from one prompt with ByteDance Seed Audio 1.5. Clone up to 6 voices from clips, use a preset voice, or let a character image pick the voice. Up to 6 minutes of audio.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Write the exact words to speak or sing in quotes; the model refuses prompts without spoken words, so prompts with only sound effects or music fail. Describe voices, emotion and sounds outside the quotes. Refer to voice clips as @Audio1, @Audio2, ... in socket order. For a set length use timestamps like [0.0s:5.0s] or say what fills the rest (for example 'music continues to the end'), otherwise the model may babble. Up to 6 minutes."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "Speeds up (positive) or slows down (negative) the finished speech."
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "subtitles",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "display_name": "ByteDance Seed Audio 1.5 Stem Separation",
+    "description": "Splits audio (2 s - 6 min) into vocals, sound effects and music with ByteDance Seed Audio 1.5. Works best on dialogue, films and videos; songs are often refused by ByteDance's content filter.",
+    "inputs": {
+      "audio": {
+        "name": "audio"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "vocals",
+        "tooltip": null
+      },
+      "1": {
+        "name": "effects",
+        "tooltip": null
+      },
+      "2": {
+        "name": "music",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "display_name": "ByteDance Seed Audio 1.5 Video to Audio",
+    "description": "Voice a video with ByteDance Seed Audio 1.5: speech timed to the picture, with matching ambience, sound effects and music. Clone up to 6 voices from clips or use a preset voice. Returns the video with its new soundtrack, the soundtrack alone, and subtitles.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "4 seconds to 6 minutes. Videos larger than 1920x1080 are scaled down, and the output video keeps that size."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Write the exact words to speak or sing in quotes; the model refuses prompts without spoken words, so prompts with only sound effects or music fail. Describe voices, emotion and sounds outside the quotes. Refer to voice clips as @Audio1, @Audio2, ... in socket order. On a video where someone talks, write what that person says; that person keeps their own voice. The audio is as long as the video."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Pitch shift in semitones."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "subtitles",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "display_name": "ByteDance Seed Audio 1.5 Video Translation",
+    "description": "Translate the speech in a video into another language with ByteDance Seed Audio 1.5, keeping the speakers' voices, the background music and sound effects. Returns the dubbed video, its new soundtrack, and subtitles in the target and original languages.",
+    "inputs": {
+      "video": {
+        "name": "video",
+        "tooltip": "4 seconds to 6 minutes, with audible speech. Videos larger than 1920x1080 are scaled down, and the output video keeps that size."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "translation"
+      },
+      "dialogue_enhancement": {
+        "name": "dialogue_enhancement",
+        "tooltip": "Raises the dubbed voice over the background music."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "subtitles",
+        "tooltip": null
+      },
+      "3": {
+        "name": "source_subtitles",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "display_name": "ByteDance Seed",
     "description": "Generate text responses with ByteDance's Seed 2.0 models. Provide a text prompt and optionally one or more images or videos for multimodal context.",
@@ -3477,7 +3627,8 @@
         "tooltip": "Reference image(s) to match colors to."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: match Lab mean and spread. mkl_lab: match Lab covariance. histogram: match RGB histograms. wavelet: take low frequencies from the reference, keeping fine detail. Needs the same picture as reference (e.g. the input before upscaling) and ignores source_stats."
       },
       "source_stats": {
         "name": "source_stats",
@@ -14692,6 +14843,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "display_name": "MAGI-2 Image to Video",
+    "description": "Animate a first frame, or move from a first frame to a last frame, into a 1080p video of 4 to 30 seconds with native audio.",
+    "inputs": {
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "auto picks the ratio closest to the first frame. MAGI-2 stretches the frames to the chosen ratio."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Changing the seed re-runs the node; MAGI-2 results vary even with the same seed."
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "display_name": "MAGI-2 Reference to Video",
+    "description": "Generate a 1080p video of 4 to 30 seconds with native audio, guided by reference images, videos and audio to keep characters, locations, camera moves or voices consistent.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Refer to references as @Image1, @Video1, @Audio1 (numbered per type, in input order; every image of a batch counts)."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Up to 10 images in total."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "Clips longer than 30 s are trimmed to their first 30 s, and each type is trimmed to 30 s in total. Audio shorter than 2 s is padded with silence; video must be at least 2 s."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "Clips longer than 30 s are trimmed to their first 30 s, and each type is trimmed to 30 s in total. Audio shorter than 2 s is padded with silence; video must be at least 2 s."
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Changing the seed re-runs the node; MAGI-2 results vary even with the same seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "display_name": "MAGI-2 Text to Video",
+    "description": "Generate a 1080p video of 4 to 30 seconds with native audio from a text prompt.",
+    "inputs": {
+      "prompt": {
+        "name": "prompt"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Changing the seed re-runs the node; MAGI-2 results vary even with the same seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "display_name": "Magnific Image Relight",
     "description": "Relight an image with lighting adjustments and optional reference-based light transfer.",
@@ -20027,6 +20297,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "display_name": "OpenAI ChatGPT",
+    "description": "Generate text responses with OpenAI's GPT models. Provide a text prompt and, optionally, images or files as context.",
+    "inputs": {
+      "model": {
+        "name": "model",
+        "tooltip": "The model used to generate the response."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "display_name": "OpenAI GPT Image 2",
     "description": "Generates images synchronously via OpenAI's GPT Image endpoint.",
@@ -20049,7 +20352,7 @@
       },
       "size": {
         "name": "size",
-        "tooltip": "Image size. Select 'Custom' to use the custom width and height (GPT Image 2 only)."
+        "tooltip": "Image size. Select 'Custom' to use the custom width and height."
       },
       "n": {
         "name": "n",
@@ -20068,11 +20371,11 @@
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16 (GPT Image 2 only)."
+        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16."
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16 (GPT Image 2 only)."
+        "tooltip": "Used only when `size` is 'Custom'. Must be a multiple of 16."
       },
       "control_after_generate": {
         "name": "control after generate"
@@ -22126,11 +22429,11 @@
       },
       "fps": {
         "name": "fps",
-        "tooltip": "Output frame rate. 'source' keeps the rate of the video, up to 60. A higher rate is interpolated. Output above 30 fps costs twice as much."
+        "tooltip": "Output frame rate. 'source' keeps the rate of the video, up to 60. A higher rate is interpolated. Output above 30 fps costs twice as much, except with turbo."
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Faster upscale with softer detail, at the same price."
+        "tooltip": "Faster upscale with softer detail, at a lower price."
       }
     },
     "outputs": {
@@ -23070,7 +23373,7 @@
       },
       "model": {
         "name": "model",
-        "tooltip": "The model to use for generation. The recraftv4_styles models are built for style-consistent generation and always require a style_id or style_references; recraftv4_1_flash is the fastest and cheapest model and supports no styles at all."
+        "tooltip": "The model to use for generation. The recraftv4_styles models are built for style-consistent generation and always require a style_id or style_references; recraftv4_1_flash runs Recraft V4.1 Flash V2, the fastest and cheapest model, and supports no styles at all."
       },
       "n": {
         "name": "n",
@@ -23176,6 +23479,14 @@
     "inputs": {
       "image": {
         "name": "image"
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "v1_pro (Vectorizer Pro) gives cleaner SVGs with smooth curves, straight lines and sharp corners, best for lettering and intricate shapes."
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical layers shapes on top of each other; cut_out makes shapes that never overlap, for plotters, vinyl cutters and screen printing."
       }
     },
     "outputs": {
@@ -27635,6 +27946,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Image(s) to Model",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "Front view."
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Approximate target; the result can differ."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry returns an untextured mesh as GLB only."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "image_left": {
+        "name": "image_left"
+      },
+      "image_right": {
+        "name": "image_right"
+      },
+      "image_back": {
+        "name": "image_back"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: Text to Model",
+    "inputs": {
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Up to 1024 characters."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "qinghuaci is blue-and-white porcelain."
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "Approximate target; the result can differ."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry returns an untextured mesh as GLB only."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "metallic",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normal",
+        "tooltip": null
+      },
+      "5": {
+        "name": "roughness",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "display_name": "Tencent HY",
     "description": "Generate text responses with Tencent's Hy4 model. Provide a text prompt and optionally one or more images for context.",
@@ -29287,7 +29729,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps silently: v2.5 at 500,000, quad meshes at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29303,6 +29745,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29360,7 +29806,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps silently: v2.5 at 500,000, quad meshes at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29376,6 +29822,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29512,7 +29962,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps silently: v2.5 at 500,000, quad meshes at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -29528,6 +29978,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30279,7 +30733,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps silently: v2.5 at 500,000, quad meshes at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -30295,6 +30749,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30352,7 +30810,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.x standard, 2M on detailed). Tripo clamps silently: v2.5 at 500,000, quad meshes at 150,000."
+        "tooltip": "Maximum face count. -1 lets Tripo pick adaptively (about 1.4M faces on v3.1, 1.9M on v3.5; with detailed geometry 2M and 4.7M). Tripo clamps quad meshes silently at 150,000."
       },
       "quad": {
         "name": "quad",
@@ -30368,6 +30826,10 @@
       "auto_size": {
         "name": "auto_size",
         "tooltip": "Scale textured models to their real-world size in meters. Tripo stores the size as the model's scene transform and bakes it in when the model is converted, rigged or retargeted; ignored without texture."
+      },
+      "upscale": {
+        "name": "upscale",
+        "tooltip": "Upscale the input image before generation (on Text to Model, the generated concept image). Large gain for images under about 256 px, little above. Only with model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30414,8 +30876,7 @@
         "tooltip": "Optional text guidance for texturing. Required in practice for imported models (Tripo: Import Model), which carry no source image to infer colors from. Cannot be combined with reference images."
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texture model: v3.0 for meshes generated with v3.x, v2.5 for meshes generated with v2.5."
+        "name": "model_version"
       },
       "style_image": {
         "name": "style_image",
@@ -30474,8 +30935,7 @@
         "tooltip": "Optional text guidance for texturing. Required in practice for imported models (Tripo: Import Model), which carry no source image to infer colors from. Cannot be combined with reference images."
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texture model: v3.0 for meshes generated with v3.x, v2.5 for meshes generated with v2.5."
+        "name": "model_version"
       },
       "style_image": {
         "name": "style_image",

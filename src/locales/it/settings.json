@@ -59,6 +59,9 @@
     "name": "Mostra toolbox di selezione",
     "tooltip": "Visualizza una barra degli strumenti flottante quando i nodi sono selezionati, fornendo accesso rapido alle azioni comuni."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Chiedi prima di inviare i nomi dei nodi e dei modelli per verificare la compatibilità con Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Richiedi conferma quando si cancella il workflow"
   },

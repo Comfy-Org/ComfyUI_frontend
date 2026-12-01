@@ -135,10 +135,10 @@
     "entryStarting": "Агент запускается…",
     "entryStartingReason": "ComfyUI запускает агента: {reason}",
     "feedbackCaption": "Отправить отзыв",
+    "firstChatFreeNotice": "Попробуйте первый чат бесплатно!",
     "focusNode": "Показать на холсте",
     "focusNodeLabel": "Показать {node} на холсте",
     "followedChatOpenFailed": "Не удалось открыть чат для {workflowName}.",
-    "freeUseNotice": "Попробуйте первый чат бесплатно!",
     "freeUseNoticeLabel": "Уведомление о бесплатном использовании",
     "friend": "друг",
     "gotIt": "Понятно",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Мета",
@@ -4130,11 +4131,12 @@
     "checkFailed": "Не удалось проверить этот рабочий процесс в Comfy Cloud. Попробуйте снова.",
     "cloudButton": {
       "checking": "Проверка Comfy Cloud…",
-      "tooltip": "Запустить в Comfy Cloud"
+      "tooltip": "Запустить этот рабочий процесс в Comfy Cloud"
     },
     "deploySetup": "Разверните свою конфигурацию в Comfy Cloud",
     "deploySetupDialog": {
       "body": "Разверните локальную конфигурацию в Comfy Cloud как сборку, затем используйте её в ComfyUI или вызывайте как автомасштабируемый API.",
+      "missingDependenciesBody": "В Comfy Cloud отсутствуют некоторые зависимости, используемые этим рабочим процессом. Разверните локальную конфигурацию в Comfy Cloud как сборку, затем используйте её в ComfyUI или вызывайте как API с автомасштабированием.",
       "pointGpu": "Запускайте на мощных облачных GPU",
       "pointNodes": "Добавьте свои пользовательские ноды и модели",
       "pointPricing": "Платите только за время работы ваших GPU-воркеров, а также за хранилище",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "Функция «Open on Comfy Cloud» сейчас недоступна для этого редактора.",
     "downloaded": "Рабочий процесс скачан",
     "downloadedDetail": "Перетащите его в Comfy Cloud в браузере, чтобы открыть его там.",
+    "emptyWorkflow": "В этом рабочем процессе нет узлов для запуска. Добавьте узлы и сохраните его, затем попробуйте снова.",
     "handoffFailed": "Не удалось открыть рабочий процесс из ComfyUI на вашем компьютере",
     "handoffMissing": "Ваш рабочий процесс не был получен",
     "handoffMissingDetail": "ComfyUI прекращает ожидание через 10 минут. Снова нажмите «Открыть в Comfy Cloud» в ComfyUI.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "Не удалось подготовить этот рабочий процесс для Comfy Cloud",
     "prepareFailedDetail": "Проверьте рабочий процесс на ошибки, сохраните его и попробуйте снова.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud будет спрашивать перед каждой проверкой до перезагрузки, но после неё может перестать спрашивать.",
       "asksToSignIn": "Comfy Cloud попросит вас войти в систему.",
+      "body": "Откройте этот рабочий процесс в Comfy Cloud или разверните локальную конфигурацию как сборку, если ему нужны пользовательские узлы.",
+      "checkCompatibility": "Проверить совместимость",
+      "consentNotSaved": "Не удалось сохранить ваш выбор проверки Comfy Cloud",
+      "dontAskAgain": "Больше не спрашивать",
+      "dontAskAgainNotSaved": "Comfy Cloud может снова спросить при следующем открытии ComfyUI.",
       "openOnCloud": "Открыть в Comfy Cloud",
+      "pointApi": "Используйте его в ComfyUI или вызывайте как API",
       "ready": "В Comfy Cloud есть все ноды и модели, используемые этим рабочим процессом. Он откроется в новой вкладке и будет готов к запуску.",
-      "title": "Запустить в Comfy Cloud"
+      "readyWithUncheckedInputs": "В Comfy Cloud есть все узлы и модели, которые удалось проверить. Не удалось проверить модели для следующих входов: {inputs}. Рабочий процесс откроется в новой вкладке.",
+      "sends": "При проверке в Comfy Cloud будут отправлены названия узлов и моделей этого рабочего процесса.",
+      "uncheckedInput": "{input} в {nodeType}"
     },
     "verifyAccessFailed": "Не удалось проверить доступ к Comfy Cloud",
     "verifyAccessFailedDetail": "Если кнопка Cloud всё ещё доступна, снова выберите «Open on Comfy Cloud»."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "Навигация по холсту",
     "ColorPalette": "Цветовая палитра",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Десктопный Comfy",
     "ContextMenu": "Контекстное меню",
     "Credits": "Кредиты",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "Сохранить рабочий процесс",
     "savedAsApp": "Преобразовано в рабочий процесс приложения",
     "savedAsWorkflow": "Преобразовано только в рабочий процесс графа узлов",
+    "unreadableWorkflowMessage": "Сохранённый файл для {name} пуст или повреждён, поэтому его нельзя открыть. Вы можете удалить его из своих рабочих процессов.",
+    "unreadableWorkflowTitle": "Не удалось открыть этот рабочий процесс",
     "unsavedChangesLost": "Несохранённые изменения в {name} больше недоступны, поэтому сохранённый файл остался без изменений.",
     "unsavedChangesLostTitle": "Несохранённые изменения не были сохранены"
   },

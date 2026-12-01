@@ -135,10 +135,10 @@
     "entryStarting": "Iniciando el agente…",
     "entryStartingReason": "ComfyUI está iniciando el agente: {reason}",
     "feedbackCaption": "Comparte tus comentarios",
+    "firstChatFreeNotice": "¡Prueba tu primer chat gratis!",
     "focusNode": "Mostrar en el lienzo",
     "focusNodeLabel": "Mostrar {node} en el lienzo",
     "followedChatOpenFailed": "No se pudo abrir el chat de {workflowName}.",
-    "freeUseNotice": "¡Prueba tu primer chat gratis!",
     "freeUseNoticeLabel": "Aviso de uso gratuito",
     "friend": "amigo",
     "gotIt": "Entendido",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "Meta",
@@ -4130,11 +4131,12 @@
     "checkFailed": "No se pudo comprobar este flujo de trabajo en Comfy Cloud. Inténtalo de nuevo.",
     "cloudButton": {
       "checking": "Comprobando Comfy Cloud…",
-      "tooltip": "Ejecutar en Comfy Cloud"
+      "tooltip": "Ejecutar este flujo de trabajo en Comfy Cloud"
     },
     "deploySetup": "Implementa tu configuración en Comfy Cloud",
     "deploySetupDialog": {
       "body": "Implementa tu configuración local en Comfy Cloud como una compilación y luego úsala en ComfyUI o llámala como una API con escalado automático.",
+      "missingDependenciesBody": "A Comfy Cloud le faltan algunas de las dependencias que usa este flujo de trabajo. Implementa tu configuración local en Comfy Cloud como una compilación y, luego, úsala en ComfyUI o llámala como una API con escalado automático.",
       "pointGpu": "Ejecuta en potentes GPU en la nube",
       "pointNodes": "Lleva tus nodos y modelos personalizados",
       "pointPricing": "Paga solo mientras tus trabajadores de GPU estén activos, más el almacenamiento",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "Abrir en Comfy Cloud no está disponible actualmente para este editor.",
     "downloaded": "Flujo de trabajo descargado",
     "downloadedDetail": "Suéltalo en Comfy Cloud en tu navegador para abrirlo allí.",
+    "emptyWorkflow": "Este flujo de trabajo no tiene nodos para ejecutar. Añade nodos y guárdalo; luego, inténtalo de nuevo.",
     "handoffFailed": "No se pudo abrir el flujo de trabajo desde ComfyUI en tu computadora",
     "handoffMissing": "Tu flujo de trabajo no llegó",
     "handoffMissingDetail": "ComfyUI deja de esperar después de 10 minutos. Vuelve a hacer clic en Abrir en Comfy Cloud en ComfyUI.",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "No se pudo preparar este flujo de trabajo para Comfy Cloud",
     "prepareFailedDetail": "Revisa si hay errores en el flujo de trabajo, guárdalo e inténtalo de nuevo.",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud preguntará antes de cada comprobación hasta que recargues, pero es posible que deje de preguntar después de eso.",
       "asksToSignIn": "Comfy Cloud te pedirá que inicies sesión.",
+      "body": "Abre este flujo de trabajo en Comfy Cloud o implementa tu configuración local como una compilación si necesita nodos personalizados.",
+      "checkCompatibility": "Comprobar compatibilidad",
+      "consentNotSaved": "No se pudo guardar tu elección de comprobación de Comfy Cloud",
+      "dontAskAgain": "No volver a preguntar",
+      "dontAskAgainNotSaved": "Es posible que Comfy Cloud vuelva a preguntar la próxima vez que abras ComfyUI.",
       "openOnCloud": "Abrir en Comfy Cloud",
+      "pointApi": "Úsalo en ComfyUI o llámalo como una API",
       "ready": "Comfy Cloud tiene todos los nodos y modelos que usa este flujo de trabajo. Se abre en una pestaña nueva, listo para ejecutarse.",
-      "title": "Ejecutar en Comfy Cloud"
+      "readyWithUncheckedInputs": "Comfy Cloud tiene todos los nodos y modelos que pudo comprobar. No pudo comprobar los modelos de estas entradas: {inputs}. Se abrirá en una pestaña nueva.",
+      "sends": "La comprobación enviará los nombres de nodos y modelos de este flujo de trabajo a Comfy Cloud.",
+      "uncheckedInput": "{input} en {nodeType}"
     },
     "verifyAccessFailed": "No se pudo verificar el acceso a Comfy Cloud",
     "verifyAccessFailedDetail": "Si el botón Cloud sigue disponible, vuelve a seleccionar Abrir en Comfy Cloud."
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "Navegación del lienzo",
     "ColorPalette": "Paleta de Colores",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy-Desktop",
     "ContextMenu": "Menú Contextual",
     "Credits": "Créditos",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "Guardar flujo de trabajo",
     "savedAsApp": "Convertido a flujo de trabajo de aplicación",
     "savedAsWorkflow": "Convertido a flujo de trabajo solo de grafo de nodos",
+    "unreadableWorkflowMessage": "El archivo guardado de {name} está vacío o dañado, por lo que no se puede abrir. Puedes eliminarlo de tus flujos de trabajo.",
+    "unreadableWorkflowTitle": "No se puede abrir este flujo de trabajo",
     "unsavedChangesLost": "Los cambios sin guardar en {name} ya no estaban disponibles, por lo que el archivo guardado se dejó tal como estaba.",
     "unsavedChangesLostTitle": "No se guardaron los cambios sin guardar"
   },

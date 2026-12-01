@@ -135,10 +135,10 @@
     "entryStarting": "智能体正在启动…",
     "entryStartingReason": "ComfyUI 正在启动智能体：{reason}",
     "feedbackCaption": "分享反馈",
+    "firstChatFreeNotice": "免费体验你的首次聊天！",
     "focusNode": "在画布上显示",
     "focusNodeLabel": "在画布上显示 {node}",
     "followedChatOpenFailed": "无法打开 {workflowName} 的聊天。",
-    "freeUseNotice": "免费试用您的首次聊天！",
     "freeUseNoticeLabel": "免费使用提示",
     "friend": "您好",
     "gotIt": "知道了",
@@ -3751,6 +3751,7 @@
     "Krea": "Krea",
     "LTXV": "LTXV",
     "Luma": "Luma",
+    "MAGI": "MAGI",
     "Magnific": "Magnific",
     "Meshy": "Meshy",
     "Meta": "元数据",
@@ -4130,11 +4131,12 @@
     "checkFailed": "无法在 Comfy Cloud 上检查此工作流。请重试。",
     "cloudButton": {
       "checking": "正在检查 Comfy Cloud…",
-      "tooltip": "在 Comfy Cloud 上运行"
+      "tooltip": "在 Comfy Cloud 上运行此工作流"
     },
     "deploySetup": "将你的配置部署到 Comfy Cloud",
     "deploySetupDialog": {
       "body": "将您的本地配置部署到 Comfy Cloud 作为构建版本，然后可在 ComfyUI 中使用，或将其作为自动扩缩容 API 调用。",
+      "missingDependenciesBody": "Comfy Cloud 缺少此工作流所使用的部分依赖项。将你的本地环境部署到 Comfy Cloud 并创建为一个构建，然后在 ComfyUI 中使用它，或将其作为自动扩缩 API 调用。",
       "pointGpu": "在强大的云端 GPU 上运行",
       "pointNodes": "携带你的自定义节点和模型",
       "pointPricing": "仅在 GPU 工作器运行期间付费，另加存储费用",
@@ -4146,6 +4148,7 @@
     "desktopTransferUnavailable": "此编辑器当前无法使用“在 Comfy Cloud 上打开”。",
     "downloaded": "工作流已下载",
     "downloadedDetail": "将其拖放到浏览器中的 Comfy Cloud 上，即可在其中打开。",
+    "emptyWorkflow": "此工作流没有可运行的节点。添加节点并保存后再试。",
     "handoffFailed": "无法从你电脑上的 ComfyUI 打开工作流",
     "handoffMissing": "你的工作流未能送达",
     "handoffMissingDetail": "ComfyUI 会在 10 分钟后停止等待。请再次在 ComfyUI 中点击“在 Comfy Cloud 上打开”。",
@@ -4160,10 +4163,19 @@
     "prepareFailed": "无法为 Comfy Cloud 准备此工作流",
     "prepareFailedDetail": "请检查工作流是否有错误，保存后再试。",
     "runDialog": {
+      "askAgainNotSaved": "Comfy Cloud 会在每次检查前询问，直到你重新加载，但之后可能不再询问。",
       "asksToSignIn": "Comfy Cloud 将要求你登录。",
+      "body": "在 Comfy Cloud 上打开此工作流；如果它需要自定义节点，请将你的本地环境部署为一个构建。",
+      "checkCompatibility": "检查兼容性",
+      "consentNotSaved": "无法保存你的 Comfy Cloud 检查选择",
+      "dontAskAgain": "不再询问",
+      "dontAskAgainNotSaved": "下次打开 ComfyUI 时，Comfy Cloud 可能会再次询问。",
       "openOnCloud": "在 Comfy Cloud 上打开",
+      "pointApi": "在 ComfyUI 中使用它，或将其作为 API 调用",
       "ready": "Comfy Cloud 拥有此工作流使用的所有节点和模型。它将在新标签页中打开，并已准备好运行。",
-      "title": "在 Comfy Cloud 上运行"
+      "readyWithUncheckedInputs": "Comfy Cloud 拥有它能够检查的所有节点和模型。无法检查以下输入的模型：{inputs}。它将在新标签页中打开。",
+      "sends": "检查将把此工作流的节点和模型名称发送至 Comfy Cloud。",
+      "uncheckedInput": "{nodeType} 上的 {input}"
     },
     "verifyAccessFailed": "无法验证对 Comfy Cloud 的访问权限",
     "verifyAccessFailedDetail": "如果“Cloud”按钮仍然可用，请再次选择“在 Comfy Cloud 上打开”。"
@@ -4677,6 +4689,7 @@
     "Canvas Navigation": "画布导航",
     "ColorPalette": "色彩主题",
     "Comfy": "Comfy",
+    "Comfy Cloud": "Comfy Cloud",
     "Comfy-Desktop": "Comfy桌面版",
     "ContextMenu": "上下文菜单",
     "Credits": "积分",
@@ -5949,6 +5962,8 @@
     "saveWorkflow": "保存工作流",
     "savedAsApp": "已转换为应用工作流",
     "savedAsWorkflow": "已转换为节点图工作流",
+    "unreadableWorkflowMessage": "{name} 的保存文件为空或已损坏，因此无法打开。你可以从工作流中将其删除。",
+    "unreadableWorkflowTitle": "无法打开此工作流",
     "unsavedChangesLost": "对 {name} 所做的未保存更改已不可用，因此已保存的文件保持不变。",
     "unsavedChangesLostTitle": "未保存的更改未能保存"
   },
