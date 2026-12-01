@@ -6,6 +6,7 @@ import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import NodeLibrarySidebarTabV2 from './NodeLibrarySidebarTabV2.vue'
 
@@ -57,6 +58,9 @@ const i18n = createI18n({
         nodeLibraryTab: {
           noMatchingNodes: 'No nodes match "{query}"'
         }
+      },
+      nodeSearch: {
+        askAgent: { findAndInstall: 'Ask agent to find and install it' }
       }
     }
   }
@@ -68,12 +72,64 @@ describe('NodeLibrarySidebarTabV2', () => {
       ref(defaultValue)
     )
     hoisted.mockSearchNode.mockReturnValue([])
+    askAgentPort.canAskAgent.value = false
+    askAgentPort.askAgentAboutIssues.mockClear()
   })
+
+  describe('asking the agent from All nodes', () => {
+    async function searchAllNodes(query: string) {
+      const user = userEvent.setup()
+      renderComponent()
+      const [, allTab] = screen.getAllByRole('tab')
+      await user.click(allTab)
+      await user.type(screen.getByRole('combobox'), query)
+      return user
+    }
+
+    const askRow = () =>
+      screen.queryByRole('button', { name: 'Ask agent to find and install it' })
+
+    it('offers the agent under the empty state and asks about the query', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = await searchAllNodes('ipadapter')
+
+      expect(screen.getByText('No nodes match "ipadapter"')).toBeVisible()
+      await user.click(askRow()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'node_search',
+          label: 'ipadapter'
+        })
+      )
+    })
+
+    it('offers the agent after the results too', async () => {
+      askAgentPort.canAskAgent.value = true
+      hoisted.mockSearchNode.mockReturnValue([{ name: 'VAEEncode' }])
+      await searchAllNodes('vae')
+
+      expect(screen.getByTestId('all-panel')).toBeInTheDocument()
+      expect(askRow()).toBeInTheDocument()
+    })
+
+    it('leaves the agent out when it is off', async () => {
+      await searchAllNodes('ipadapter')
+
+      expect(askRow()).not.toBeInTheDocument()
+    })
+  })
+
+  const askAgentPort = {
+    canAskAgent: ref(false),
+    askAgentAboutIssues: vi.fn(async () => {})
+  }
 
   function renderComponent() {
     return render(NodeLibrarySidebarTabV2, {
       global: {
         plugins: [getActivePinia()!, i18n],
+        provide: { [AskAgentPortKey]: askAgentPort },
         stubs: {
           teleport: true
         }

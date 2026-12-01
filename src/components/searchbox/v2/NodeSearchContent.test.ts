@@ -1,6 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import NodeSearchContent from '@/components/searchbox/v2/NodeSearchContent.vue'
 import {
@@ -28,8 +31,9 @@ describe('NodeSearchContent', () => {
     settings.settingValues['Comfy.NodeLibrary.BookmarksCustomization'] = {}
   })
 
-  function renderComponent(props = {}) {
+  function renderComponent(props = {}, canAskAgent = false) {
     const user = userEvent.setup()
+    const onAskAgent = vi.fn()
     const onAddNode = vi.fn()
     const onHoverNode = vi.fn()
     const onRemoveFilter =
@@ -42,10 +46,17 @@ describe('NodeSearchContent', () => {
         onHoverNode,
         onRemoveFilter,
         onAddFilter,
+        onAskAgent,
         ...props
       },
       global: {
         plugins: [testI18n],
+        provide: {
+          [AskAgentPortKey]: {
+            canAskAgent: ref(canAskAgent),
+            askAgentAboutIssues: vi.fn()
+          }
+        },
         stubs: {
           NodeSearchListItem: {
             template:
@@ -61,7 +72,14 @@ describe('NodeSearchContent', () => {
         }
       }
     })
-    return { user, onAddNode, onHoverNode, onRemoveFilter, onAddFilter }
+    return {
+      user,
+      onAddNode,
+      onHoverNode,
+      onRemoveFilter,
+      onAddFilter,
+      onAskAgent
+    }
   }
 
   function mockBookmarks(
@@ -545,6 +563,71 @@ describe('NodeSearchContent', () => {
         const calls = onHoverNode.mock.calls
         expect(calls[calls.length - 1][0]).toBeNull()
       })
+    })
+  })
+
+  describe('asking the agent', () => {
+    const agentOption = () =>
+      screen.getByRole('option', { name: /Ask agent to find and install it/ })
+
+    it('offers the agent, selected, when nothing matches', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' })
+      ])
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByText('No nodes match “ipadapter”')).toBeVisible()
+      )
+      expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('offers the agent last, not selected, after the results', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' })
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1)
+      )
+      const options = screen.getAllByRole('option')
+      expect(options.at(-1)).toBe(agentOption())
+      expect(agentOption()).toHaveAttribute('aria-selected', 'false')
+
+      await user.keyboard('{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      )
+      await user.keyboard('{Enter}')
+      expect(onAskAgent).toHaveBeenCalledWith('VAE')
+      expect(onAddNode).not.toHaveBeenCalled()
+    })
+
+    it('asks the agent on click', async () => {
+      const { user, onAskAgent } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+      await user.click(agentOption())
+
+      expect(onAskAgent).toHaveBeenCalledWith('ipadapter')
+    })
+
+    it('keeps the plain empty state when the agent is off', async () => {
+      const { user } = renderComponent({}, false)
+
+      await user.type(screen.getByRole('combobox'), 'ipadapter')
+
+      await waitFor(() =>
+        expect(screen.getByTestId('no-results')).toBeVisible()
+      )
+      expect(screen.queryByRole('option', { name: /Ask agent/ })).toBeNull()
     })
   })
 
