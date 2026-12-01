@@ -7004,8 +7004,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       for (const slotDefault of defaults) {
         const nodeType =
           typeof slotDefault === 'string' ? slotDefault : slotDefault.node
-        if (nodeType && !LiteGraph.registered_node_types[nodeType]?.skip_list)
-          options.push(nodeType)
+        if (!nodeType) continue
+        if (
+          LiteGraph.prefer_link_reroutes &&
+          LiteGraph.registered_node_types[nodeType]?.skip_list
+        )
+          continue
+        options.push(nodeType)
       }
     }
 
