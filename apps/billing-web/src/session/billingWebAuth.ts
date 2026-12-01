@@ -18,6 +18,7 @@ import type { SignInPort } from '@/auth/useSignInController'
 import { sessionClientPort } from '@/auth/useSignInController'
 import {
   provideHandoffCheckoutUiRead,
+  provideHandoffTopupHostedMethodsRead,
   provideWebSessionCloudRead
 } from '@/config/checkoutUi'
 import { CLOUD_BASE_URL } from '@/config/env'
@@ -210,6 +211,13 @@ provideWebSessionCloudRead(() => {
 provideHandoffCheckoutUiRead(async () => {
   const read = await createModeBillingClient().capabilities.read()
   return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+})
+
+provideHandoffTopupHostedMethodsRead(async () => {
+  const read = await createModeBillingClient().capabilities.read()
+  return read.status === 'ok'
+    ? read.value.billingWebTopupHostedMethods
+    : undefined
 })
 
 export function createModeBillingClient(): BillingWebClient {

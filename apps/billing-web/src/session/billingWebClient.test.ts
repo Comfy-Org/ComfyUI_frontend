@@ -562,6 +562,25 @@ describe('createHandoffBillingClient', () => {
     return client
   }
 
+  it('offers hosted methods from the active handoff capability without another identity', async () => {
+    openHandoffTab()
+    respondToFetch(/\/api\/billing\/capabilities$/, () =>
+      Response.json({ ...CAN_TOP_UP, billing_web_topup_hosted_methods: true })
+    )
+    await import('@/session/billingWebAuth')
+    const { awaitTopupHostedMethods } = await import('@/config/checkoutUi')
+
+    await expect(awaitTopupHostedMethods()).resolves.toBe(true)
+
+    const reads = fetchRequests(/\/api\/billing\/capabilities$/)
+    expect(reads).toHaveLength(1)
+    expect(reads[0].headers.get('Authorization')).toBe(
+      'Bearer comfy-scoped-session-1'
+    )
+    expect(fetchRequests()).toHaveLength(1)
+    expect(fetchRequests(/\/api\/features$/)).toHaveLength(0)
+  })
+
   function howTheSessionEnds(): HandoffState | undefined {
     endHandoffSession(sessionTabStorage)
     return handoffTab.value
