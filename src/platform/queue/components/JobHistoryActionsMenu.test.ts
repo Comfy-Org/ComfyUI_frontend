@@ -28,7 +28,7 @@ describe('JobHistoryActionsMenu', () => {
         'Comfy.Queue.ShowRunProgressBar': true
       }
     })
-    vi.mocked(useSettingStore().set).mockResolvedValue(undefined)
+    vi.mocked(useSettingStore().set).mockResolvedValue({ status: 'saved' })
     vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
   })
 

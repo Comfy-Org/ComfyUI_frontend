@@ -34,6 +34,7 @@ import { promptBuildErrorFingerprint } from '@/platform/workflow/execution/promp
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
   promptErrorHasLockedCredits,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   resolveAccountPrecondition,
   withRefusalReason
@@ -429,6 +430,10 @@ export class QueueSubmission {
                   ...(promptError?.type &&
                     promptError.type !== 'error' && {
                       refusalType: promptError.type
+                    }),
+                  ...(error instanceof PromptExecutionError &&
+                    promptErrorNeedsGoogleSignIn(error.response.error) && {
+                      googleSignInRequired: true
                     })
                 }
               )
