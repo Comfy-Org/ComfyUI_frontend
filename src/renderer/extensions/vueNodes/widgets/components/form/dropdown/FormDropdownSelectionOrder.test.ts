@@ -11,12 +11,8 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      widgets: {
-        uploadSelect: {
-          nextSelectionSlot: '{index}. Empty',
-          removeSelection: 'Remove {name}'
-        }
-      }
+      g: { remove: 'Remove' },
+      widgets: { uploadSelect: { nextSelectionSlot: '{index}. Empty' } }
     }
   }
 })
@@ -62,14 +58,26 @@ describe('FormDropdownSelectionOrder', () => {
     expect(onReorder.mock.lastCall).toEqual(expected && [expected])
   })
 
-  it('deselects the entry whose remove button is clicked', async () => {
-    const user = userEvent.setup()
-    const { onDeselect, onReorder } = renderOrder()
+  it('deselects a dragged entry dropped on the remove zone', async () => {
+    const { onDeselect, onReorder, entries } = renderOrder()
+    expect(screen.queryByText('Remove')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Remove b.png' }))
+    await fireEvent.dragStart(entries[1])
+    await fireEvent.drop(screen.getByText('Remove'))
 
     expect(onDeselect).toHaveBeenCalledExactlyOnceWith('b.png')
     expect(onReorder).not.toHaveBeenCalled()
+    expect(screen.queryByText('Remove')).not.toBeInTheDocument()
+  })
+
+  it('deselects an entry from its context menu', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
+    const { onDeselect, entries } = renderOrder()
+
+    await user.pointer({ keys: '[MouseRight]', target: entries[1] })
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove' }))
+
+    expect(onDeselect).toHaveBeenCalledExactlyOnceWith('b.png')
   })
 
   it('moves a dragged entry to the slot it is dropped on', async () => {
