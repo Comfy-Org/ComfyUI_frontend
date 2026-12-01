@@ -78,7 +78,8 @@ export function useAgentDockMount(): AgentDockMount {
         acceptanceRefreshKey(type.value, identity, count),
         readBillingFresh,
         false,
-        reportBillingRefreshError
+        reportBillingRefreshError,
+        settle
       )
       agentPanelStore.recordAcceptanceBillingRefresh(
         type.value,
@@ -222,7 +223,9 @@ export function useAgentDockMount(): AgentDockMount {
               if (retryAdopted) accepted.settle()
             }, accepted.settle)
           },
-          () => refreshOnOpen(identity, epoch, readBillingFresh, false)
+          () => {
+            void refreshOnOpen(identity, epoch, readBillingFresh, false)
+          }
         )
         return
       }

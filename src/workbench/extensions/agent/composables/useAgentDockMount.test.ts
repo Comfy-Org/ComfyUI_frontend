@@ -850,6 +850,36 @@ describe('useAgentDockMount', () => {
         }
       })
 
+      it('releases the hold when a timed-out acceptance read adopts late', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+          let finishAcceptance = (_adopted: boolean): void => {}
+          fetchStatusFresh.mockImplementationOnce(
+            () =>
+              new Promise<boolean>((resolve) => {
+                finishAcceptance = resolve
+              })
+          )
+          fetchStatusFresh.mockImplementationOnce(() => new Promise(() => {}))
+
+          consent.confirmedAcceptances += 1
+          await nextTick()
+          store.isOpen = true
+          await nextTick()
+          await vi.advanceTimersByTimeAsync(15_000)
+
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          finishAcceptance(true)
+          await vi.advanceTimersByTimeAsync(0)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
       it('leaves an unrelated later open its own read when acceptance never opened the panel', async () => {
         const now = vi.spyOn(Date, 'now')
         now.mockReturnValue(1_000)
