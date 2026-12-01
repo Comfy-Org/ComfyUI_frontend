@@ -181,13 +181,11 @@ onMounted(async () => {
 
   try {
     const logs = await api.getLogs()
-    const workflow = useApp().rootGraphOrUndefined?.serialize()
-    if (!workflow) return
 
     reportContent.value = generateErrorReport({
       systemStats: systemStatsStore.systemStats!,
       serverLogs: logs,
-      workflow,
+      workflow: useApp().rootGraphOrUndefined?.serialize(),
       exceptionType: error.exceptionType,
       exceptionMessage: error.exceptionMessage,
       traceback: error.traceback,

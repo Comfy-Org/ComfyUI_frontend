@@ -7,7 +7,7 @@ export interface ErrorReportData {
   exceptionMessage: string
   systemStats: SystemStats
   serverLogs: string
-  workflow: ISerialisedGraph
+  workflow?: ISerialisedGraph
 
   traceback?: string
   nodeId?: SerializedNodeId
@@ -22,9 +22,10 @@ export interface ErrorReportData {
 export function generateErrorReport(error: ErrorReportData): string {
   // The default JSON workflow has about 3000 characters.
   const MAX_JSON_LENGTH = 20000
-  const workflowJSONString = JSON.stringify(error.workflow)
-  const workflowText =
-    workflowJSONString.length > MAX_JSON_LENGTH
+  const workflowJSONString = error.workflow && JSON.stringify(error.workflow)
+  const workflowText = !workflowJSONString
+    ? 'No workflow loaded.'
+    : workflowJSONString.length > MAX_JSON_LENGTH
       ? 'Workflow too large. Please manually upload the workflow from local file system.'
       : workflowJSONString
   const systemStats = error.systemStats

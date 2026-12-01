@@ -957,10 +957,16 @@ describe(checkCloudCompatibility, () => {
     })
   })
 
-  it('reports a workflow it cannot read as unreadable', async () => {
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockImplementation(() => {
-      throw new Error('broken graph')
-    })
+  it.for([
+    {
+      when: 'it cannot read the workflow',
+      mock: () => {
+        throw new Error('broken graph')
+      }
+    },
+    { when: 'no workflow is loaded yet', mock: () => undefined }
+  ])('reports unreadable when $when', async ({ mock }) => {
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockImplementation(mock)
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',

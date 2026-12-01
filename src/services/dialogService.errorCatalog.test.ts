@@ -55,7 +55,7 @@ beforeEach(() => {
     },
     devices: []
   })
-  vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(new LGraph())
+  vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(new LGraph())
 })
 
 function renderOpenedDialog() {

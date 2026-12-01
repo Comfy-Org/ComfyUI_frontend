@@ -49,4 +49,14 @@ describe('generateErrorReport', () => {
     expect(report).toContain('"entries"')
     expect(report).toContain('"msg": "hello"')
   })
+
+  it('still reports the error when no workflow is loaded', () => {
+    const report = generateErrorReport({
+      ...buildError('logs'),
+      workflow: undefined
+    })
+
+    expect(report).toContain('**Exception Message:** boom')
+    expect(report).toContain('No workflow loaded.')
+  })
 })
