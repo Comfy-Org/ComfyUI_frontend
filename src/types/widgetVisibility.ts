@@ -217,12 +217,7 @@ export function setWidgetAdvanced(
   }
 }
 
-/**
- * Effective visibility of a promoted host widget the user hid on one subgraph
- * instance (Hide input): every `shown` surface reads as `advanced`. A read-time
- * view over the stored tiers, which stay the widget's own policy, so Show,
- * reload and later policy writes never need a snapshot.
- */
+/** Reads shown surfaces as advanced without changing stored visibility or suppression. */
 export function withUserHiddenOverride(
   visibility: WidgetVisibilityComponent
 ): WidgetVisibilityComponent {

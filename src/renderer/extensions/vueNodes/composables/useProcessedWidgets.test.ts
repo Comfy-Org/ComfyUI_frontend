@@ -595,7 +595,8 @@ describe('promoted subgraph widgets', () => {
   function processHostWidget(
     graph: LGraph,
     hostNode: SubgraphNode,
-    explicitWidgetIds = true
+    explicitWidgetIds = true,
+    showAdvanced = false
   ) {
     const id = hostNode.widgets[0]?.widgetId ?? hostNode.inputs[0]?.widgetId
     if (!id) throw new Error('Expected the promoted host widget to be keyed')
@@ -603,7 +604,7 @@ describe('promoted subgraph widgets', () => {
       nodeData: hostNode._state,
       widgetIds: explicitWidgetIds ? [id] : undefined,
       graphId: graph.id,
-      showAdvanced: false,
+      showAdvanced,
       isGraphReady: true,
       rootGraph: graph,
       ui: testUi
@@ -689,18 +690,8 @@ describe('promoted subgraph widgets', () => {
     expect(processHostWidget(graph, hostNode).visible).toBe(true)
 
     hostNode.hideInput(inputName)
-    const id = hostNode.inputs[0]?.widgetId
-    if (!id) throw new Error('Expected the promoted host widget to be keyed')
     const processWithAdvanced = (showAdvanced: boolean) =>
-      computeProcessedWidgets({
-        nodeData: hostNode._state,
-        widgetIds: [id],
-        graphId: graph.id,
-        showAdvanced,
-        isGraphReady: true,
-        rootGraph: graph,
-        ui: noopUi
-      })[0]
+      processHostWidget(graph, hostNode, true, showAdvanced)
 
     expect(processWithAdvanced(false).visible).toBe(false)
     expect(processWithAdvanced(true).visible).toBe(true)

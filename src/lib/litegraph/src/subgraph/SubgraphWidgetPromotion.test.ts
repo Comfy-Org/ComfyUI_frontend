@@ -204,7 +204,6 @@ describe('Hide input', () => {
 
     expect(a.host.isInputHidden('value')).toBe(true)
     expect(b.host.isInputHidden('value')).toBe(false)
-    // Hidden is a read-time override; the stored tiers are not written.
     expect(hostSurfaces(a.hostWidgetId)).toEqual({
       canvas: 'shown',
       vueNode: 'shown',
@@ -263,6 +262,9 @@ describe('Hide input', () => {
     subgraph.inputNode.slots[0].connect(socketInput, socketNode)
     const a = addHost(subgraph, 'edited-73')
     const before = await promptInputs(subgraph.rootGraph)
+    expect(before[`${a.host.id}:${socketNode.id}`]).toEqual({
+      text: 'edited-73'
+    })
 
     a.host.hideInput('value')
     expect(subgraph.inputs[0].linkIds).toHaveLength(2)
@@ -449,9 +451,9 @@ describe('Hide input', () => {
     const { subgraph } = createTextSubgraph()
     const a = addHost(subgraph, 'edited-73')
     a.host.hideInput('value')
-    const visibility = useWidgetValueStore().getWidgetVisibility(a.hostWidgetId)
-    assert.exists(visibility)
-    visibility.surfaces.panel = 'never'
+    expect(
+      useWidgetValueStore().updateOptions(a.hostWidgetId, { hideInPanel: true })
+    ).toBe(true)
 
     a.host.showInput('value')
 

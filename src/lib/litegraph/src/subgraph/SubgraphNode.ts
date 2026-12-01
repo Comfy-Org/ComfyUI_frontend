@@ -139,36 +139,23 @@ export class SubgraphNode extends LGraphNode implements BaseLGraph {
    */
   invalidatePromotedViews(): void {}
 
-  /**
-   * Names of promoted inputs the user hid on this instance. Hiding moves the
-   * host widget to the advanced tier on every surface; the input, its links
-   * and its value are untouched. Serialized as `properties.hiddenInputs`.
-   * Reactive so Vue-rendered surfaces re-evaluate on Hide/Show.
-   */
   private readonly _hiddenInputNames = shallowReactive(new Set<string>())
 
   isInputHidden(name: string): boolean {
     return this._hiddenInputNames.has(name)
   }
 
-  /**
-   * Hides or shows one promoted input on this instance only. Changes the host
-   * widget's visibility tier and nothing else, so the execution prompt is the
-   * same before, while and after hidden.
-   */
   hideInput(name: string): void {
     if (this._hiddenInputNames.has(name)) return
     this._hiddenInputNames.add(name)
     this._reapplyInputVisibility(name)
   }
 
-  /** Reverses {@link hideInput}: restores the host widget's own tiers. */
   showInput(name: string): void {
     if (!this._hiddenInputNames.delete(name)) return
     this._reapplyInputVisibility(name)
   }
 
-  /** Hidden is read at render time; stored tiers are never written. */
   private _reapplyInputVisibility(name: string): void {
     const input = this.inputs.find((candidate) => candidate.name === name)
     const widget = input ? this._projectPromotedWidget(input) : undefined
