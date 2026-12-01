@@ -4789,6 +4789,50 @@ describe('ComfyApp', () => {
           })
         }
       )
+
+      const budgetCheckOutage = {
+        error_type: 'budget_check_unavailable',
+        denied_reason: 'budget_check_unavailable',
+        error: {
+          type: 'SERVICE_UNAVAILABLE',
+          message: 'Budget check unavailable',
+          details: ''
+        },
+        node_errors: {}
+      }
+
+      it('opens the budget check outage dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false }
+        ],
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+      ] as const)(
+        'keeps a budget check outage in the run error %s',
+        async ([, gate]) => {
+          refuseRun(budgetCheckOutage, gate, 503)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+            type: 'SERVICE_UNAVAILABLE'
+          })
+        }
+      )
     })
   })
 
