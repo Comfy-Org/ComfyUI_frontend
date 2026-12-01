@@ -1,4 +1,4 @@
-# ADR-NODE-OUTPUTS-0059: Subgraph Node Outputs Are Kept Per Instance
+# ADR-NODE-OUTPUTS-0067: Subgraph Node Outputs Are Kept Per Instance
 
 Date: 2026-11-17
 
@@ -33,12 +33,14 @@ collapsed.
 
 ## Decision
 
-### Two maps
+### Two layers
 
-`nodeOutputStore` keeps its locator-keyed `nodeOutputs` and
-`nodePreviewImages` unchanged, and adds two internal maps for nodes inside
-subgraphs: per-instance outputs and per-instance live preview URLs, grouped by
-locator and keyed by execution ID.
+`nodeOutputStore` keeps outputs and live preview URLs as one
+`NodeOutputLayers` pair each. The `shared` layer is keyed by locator. The
+`instances` layer holds entries for nodes inside subgraphs, grouped by locator
+and keyed by execution ID. The store's `nodeOutputs` and `nodePreviewImages`
+are shallow read-only views of the `shared` layers; the `instances` layers stay
+internal.
 
 An execution ID is per instance when it **resolves** into a subgraph.
 Counting colons is not enough: `insert_workflow` node IDs contain colons and
@@ -49,7 +51,14 @@ still sit at the root.
 - **From execution** (`executed`, `b_preview_with_metadata`, queue history
   load, change-tracker restore): write the locator entry as before, and for
   nodes inside subgraphs also the instance entry. `merge` and input-preview
-  preservation apply to that instance's previous value.
+  preservation apply to that instance's previous value. When the write
+  replaces the locator entry's uploaded input preview, every instance of the
+  definition without an entry of its own gets that preview as its entry, so a
+  copy that has not run keeps showing the upload.
+- **An `executed` message without output** writes nothing, except that it
+  clears the text preview of `PreviewAny` and `SaveText`. The store and the
+  change tracker's `executed` listener share this rule (`executedWrite`) and
+  both resolve `display_node` before `node`.
 - **From the node itself** (upload widget, mask editor, clipspace, widget
   select, GLSL and webcam previews): write the locator entry and clear that
   locator's instance entries. Interior widget values belong to the definition,
@@ -77,23 +86,26 @@ only that entry and keeps the group, even when it is left empty, so the
 remaining hosts show nothing rather than the removed host's result.
 
 Readers that hold only a node object, such as `getNodeOutputs(node)`, the
-canvas, and extensions, keep reading the locator entry, which is the last
-writer for interior nodes.
+canvas's own node previews, and extensions, keep reading the locator entry,
+which is the last writer for interior nodes. A subgraph node's activity
+preview, on the canvas and in Vue nodes, reads the instance entries under its
+own execution path.
 
 ### Lifecycle
 
-- Removing a subgraph node from any graph, on screen or not, prunes the
-  instance entries whose execution path no longer resolves and releases their
-  blob URLs. The store listens for the `remove_node` graph intent. `LGraph.remove`
+- Removing any node from any graph, on screen or not, prunes the instance
+  entries whose execution path no longer resolves and releases their blob URLs.
+  Removing a subgraph node drops its instances; removing an interior node drops
+  that node's entries in every instance. The store listens for the `remove_node` graph intent. `LGraph.remove`
   emits it for every graph after the node has left the graph, so the pruning
   does not depend on a renderer.
 - Removing a node's outputs, unpacking a subgraph, resetting, and stashing or
-  restoring previews on a workflow switch cover both maps. Adding live
+  restoring previews on a workflow switch cover both layers. Adding live
   previews to a stash, and restoring it, decide per locator: a locator written
   from the node itself while the workflow was off the canvas keeps that write,
-  and its stashed instance frames are released. A restore then prunes instances that no longer resolve, as a
-  removal does.
-- `snapshotOutputs` returns the two maps as separate fields, `shared` and
+  and its stashed instance frames are released. A restore then prunes
+  instances that no longer resolve, as a removal does.
+- `snapshotOutputs` returns the two layers as separate fields, `shared` and
   `instances`. The change tracker's `executed` listener writes later runs into
   both with the same rule as the store, so `restoreOutputs` copies the fields
   back without resolving keys or depending on their order. A locator and an
@@ -104,7 +116,7 @@ writer for interior nodes.
 
 `app.nodeOutputs`, `app.nodePreviewImages`, the `onNodeOutputsUpdated` payload,
 `node.onExecuted`, and the node's canvas fields keep their keys and meaning.
-The new maps are not reachable from extensions.
+The `instances` layers are not reachable from extensions.
 
 Every store write echoes back through the `app.nodeOutputs` mutation view, so
 the legacy write path cannot tell an extension write from the store's own.
@@ -133,7 +145,7 @@ import cycle through the workflow store.
 
 ADR-GRAPH-DOCUMENT-0026 keys runtime state by document session uid,
 `${uid}:${locator}`. The uid answers which document; this decision answers
-which instance within a document. They compose: when the uid lands, both maps
+which instance within a document. They compose: when the uid lands, both layers
 move under it, giving `${uid}:${locator}` and `${uid}:${executionId}`.
 
 ## Alternatives considered
@@ -158,9 +170,10 @@ move under it, giving `${uid}:${locator}` and `${uid}:${executionId}`.
 ## Open questions
 
 1. **Instance context when entering a subgraph.** Showing interior nodes per
-   instance needs the host the user entered from. PR #23291 tracks it. What to
-   show when a subgraph is entered without a host (URL hash, reload) is
-   undecided.
+   instance needs the host the user entered from.
+   `subgraphNavigationStore.currentHost` (#23291) now names it, but the store
+   does not read it yet. What to show when a subgraph is entered without a host
+   (URL hash, reload) is undecided.
 2. **Promoted per-host values on interior input previews**, such as a
    promoted `LoadImage.image`. The upload preview is written per node, so the
    interior preview shows one host's file. Undecided.
