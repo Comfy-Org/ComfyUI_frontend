@@ -244,9 +244,24 @@ export function useAgentWorkflowResolver({
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
-      return matches.length === 1 ? matches[0] : null
+      return matches.length === 1 && !boundElsewhere(matches[0], workflowId)
+        ? matches[0]
+        : null
     }
     return null
+  }
+
+  function boundElsewhere(
+    workflow: ComfyWorkflow,
+    workflowId: string
+  ): boolean {
+    if (!workflows.openWorkflows.includes(workflow)) return false
+    const bound = boundCloudIdFor(workflow)
+    return (
+      bound !== undefined &&
+      bound !== workflowId &&
+      !bindingIsStale(bound, workflow)
+    )
   }
 
   function boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
