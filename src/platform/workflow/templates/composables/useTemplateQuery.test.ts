@@ -87,6 +87,7 @@ describe('nextTemplateQueryState', () => {
     from: TemplateQueryState
     event: TemplateQueryEvent
     to: (from: TemplateQueryState) => Partial<TemplateQueryState>
+    same?: boolean
   }>([
     {
       name: 'a new query keeps the old cards while it loads',
@@ -108,7 +109,8 @@ describe('nextTemplateQueryState', () => {
       name: 'the answer to an older query changes nothing',
       from: { mode: 'server', status: 'loading', query: search },
       event: { type: 'answer', query: browse, page: answer(['x']) },
-      to: (from) => from
+      to: (from) => from,
+      same: true
     },
     {
       name: 'an empty first page with no search and no filter moves to the static list',
@@ -129,7 +131,8 @@ describe('nextTemplateQueryState', () => {
         page: { ...readyPage, nextCursor: undefined }
       },
       event: { type: 'load_more' },
-      to: (from) => from
+      to: (from) => from,
+      same: true
     },
     {
       name: 'asking for more with a cursor starts loading more',
@@ -147,10 +150,66 @@ describe('nextTemplateQueryState', () => {
       name: 'the static list stays for the session',
       from: { mode: 'browser', reason: 'http' },
       event: { type: 'query', query: search },
-      to: (from) => from
+      to: (from) => from,
+      same: true
     }
-  ])('$name', ({ from, event, to }) => {
-    expect(nextTemplateQueryState(from, event)).toMatchObject(to(from))
+  ])('$name', ({ from, event, to, same }) => {
+    const next = nextTemplateQueryState(from, event)
+    if (same) expect(next).toBe(from)
+    else expect(next).toMatchObject(to(from))
+  })
+
+  it('shows the cards of the answer to the current query', () => {
+    const next = nextTemplateQueryState(
+      { mode: 'server', status: 'loading', query: search },
+      { type: 'answer', query: search, page: answer(['x', 'y']) }
+    )
+
+    expect(
+      next.mode === 'server' && next.status === 'ready'
+        ? next.page.items.map(({ name }) => name)
+        : []
+    ).toEqual(['x', 'y'])
+  })
+
+  it.for<{ name: string; query: TemplateQuery; mode: 'browser' | 'server' }>([
+    {
+      name: 'the Popular sidebar item',
+      query: { ...browse, category: 'popular' },
+      mode: 'browser'
+    },
+    {
+      name: 'a sort change',
+      query: { ...browse, sort: 'newest' },
+      mode: 'browser'
+    },
+    {
+      name: 'a category',
+      query: { ...browse, category: 'foundation-image' },
+      mode: 'server'
+    },
+    {
+      name: 'the Node graph tab',
+      query: { ...browse, isApp: false },
+      mode: 'server'
+    },
+    {
+      name: 'a model filter',
+      query: { ...browse, models: ['Flux'] },
+      mode: 'server'
+    },
+    {
+      name: 'a runs-on filter',
+      query: { ...browse, runsOn: ['ComfyUI'] },
+      mode: 'server'
+    }
+  ])('an empty first page with $name gives $mode mode', ({ query, mode }) => {
+    expect(
+      nextTemplateQueryState(
+        { mode: 'server', status: 'loading', query },
+        { type: 'answer', query, page: answer([]) }
+      ).mode
+    ).toBe(mode)
   })
 
   it('appends the next page and drops names already shown', () => {
@@ -173,7 +232,7 @@ describe('nextTemplateQueryState', () => {
 describe('useTemplateQuery', () => {
   let scope: EffectScope
 
-  function start() {
+  function start(locale = ref<'en' | 'ja'>('en')) {
     const filters = ref<Omit<TemplateQuery, 'q'>>({
       category: 'all',
       models: [],
@@ -183,11 +242,9 @@ describe('useTemplateQuery', () => {
     })
     const searchText = ref('')
     scope = effectScope()
-    const query = scope.run(() =>
-      useTemplateQuery(filters, searchText, ref('en'))
-    )
+    const query = scope.run(() => useTemplateQuery(filters, searchText, locale))
     if (!query) throw new Error('useTemplateQuery returned nothing')
-    return { ...query, filters, searchText }
+    return { ...query, filters, searchText, locale }
   }
 
   function requestedQueries(): string[] {
@@ -270,6 +327,63 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it('does not ask again when the query does not change', async () => {
+    const { filters, searchText } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    filters.value = { ...filters.value }
+    searchText.value = '   '
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(requestedQueries()).toHaveLength(1)
+  })
+
+  it('asks again in the new language when the locale changes', async () => {
+    const { locale } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    locale.value = 'ja'
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(requestedQueries()).toHaveLength(2)
+    expect(requestedQueries()[1]).toContain('locale=ja')
+  })
+
+  it('moves to the static list when the first page is empty', async () => {
+    vi.mocked(fetch).mockImplementation(async () => Response.json(answer([])))
+    const { state } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.value).toEqual({ mode: 'browser', reason: 'empty' })
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('empty')
+  })
+
+  it.for(['a new query', 'closing the dialog'])(
+    'stops a next-page call on %s',
+    async (stop) => {
+      const signals: AbortSignal[] = []
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json(answer(['a'], 'cursor-1')))
+        .mockImplementation(
+          (_input, init) =>
+            new Promise(() => {
+              if (init?.signal) signals.push(init.signal)
+            })
+        )
+      const { loadMore, filters } = start()
+      await vi.advanceTimersByTimeAsync(0)
+      loadMore()
+      await nextTick()
+
+      if (stop === 'a new query') {
+        filters.value = { ...filters.value, category: 'foundation-video' }
+        await nextTick()
+      } else {
+        scope.stop()
+      }
+
+      expect(signals[0].aborted).toBe(true)
+    }
+  )
 
   it('loads the next page with the cursor and appends it', async () => {
     vi.mocked(fetch)

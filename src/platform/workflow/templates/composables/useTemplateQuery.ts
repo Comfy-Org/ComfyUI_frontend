@@ -1,4 +1,5 @@
 import { refDebounced } from '@vueuse/core'
+import { isEqual } from 'es-toolkit'
 import { computed, onScopeDispose, readonly, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 
@@ -32,7 +33,7 @@ export interface TemplatePage {
   logoUrls?: CatalogTemplatesPage['logoUrls']
 }
 
-export type FallbackReason =
+type FallbackReason =
   | 'flag_off'
   | Exclude<CatalogFetchFailure['reason'], 'aborted'>
   | 'empty'
@@ -160,7 +161,7 @@ function endpointQuery(
   }
 }
 
-/** Server query state for the Templates dialog: typing waits 250 ms, each new query stops the one in flight, and any failure moves the session to the static list. */
+/** Server query state for the Templates dialog. Any failure moves the page session to the static list. */
 export function useTemplateQuery(
   filters: Ref<Omit<TemplateQuery, 'q'>>,
   searchText: Ref<string>,
@@ -179,7 +180,7 @@ export function useTemplateQuery(
   const debouncedSearch = refDebounced(searchText, SEARCH_DEBOUNCE_MS)
   const query = computed<TemplateQuery>(() => ({
     ...filters.value,
-    q: debouncedSearch.value
+    q: debouncedSearch.value.trim()
   }))
   let controller: AbortController | undefined
 
@@ -211,8 +212,13 @@ export function useTemplateQuery(
       dispatch({ type: 'failed', reason: result.failure.reason })
   }
 
+  let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined
+
   function runQuery(target: TemplateQuery) {
     if (state.value.mode === 'browser') return
+    const next = { query: target, locale: locale.value }
+    if (isEqual(next, lastRequest)) return
+    lastRequest = next
     dispatch({ type: 'query', query: target })
     void request(target, undefined, (page) => ({
       type: 'answer',
@@ -233,7 +239,7 @@ export function useTemplateQuery(
     }))
   }
 
-  watch(query, runQuery, { immediate: true, deep: true })
+  watch([query, locale], () => runQuery(query.value), { immediate: true })
   onScopeDispose(() => controller?.abort())
 
   return { state: readonly(state), loadMore }
