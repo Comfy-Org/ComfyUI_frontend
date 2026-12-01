@@ -123,9 +123,11 @@ describe('evaluateInput', () => {
   test.for<[string, string[]]>([
     ['1,000,000', ['fr-FR']],
     ['1.000,5', ['fr-FR']],
-    ['1.2.3', ['en-US']]
+    ['1.2.3', ['en-US']],
+    [',', ['en-US']],
+    ['\u200e', ['fa']]
   ])(
-    'rejects "%s" in %j, which is not grouped for those locales',
+    'rejects "%s" in %j, which is not a number in those locales',
     ([input, locales]) => {
       expect(evaluateInput(input, locales)).toBeUndefined()
     }

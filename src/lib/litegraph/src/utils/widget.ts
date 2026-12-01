@@ -112,6 +112,7 @@ export function evaluateInput(
   locales: readonly string[] = navigator.languages
 ): number | undefined {
   const input = toAsciiNumber(rawInput, locales)
+  if (input.trim() === '' && rawInput.trim() !== '') return undefined
   const result = evaluateMathExpression(input)
   if (result !== undefined) {
     if (!isFinite(result)) return undefined

@@ -88,11 +88,12 @@ describe('WidgetInputNumberInput Value Binding', () => {
   })
 
   it.for([
-    { typed: '1.000', expected: 1000 },
-    { typed: '1.000.000', expected: 1000000 }
+    { typed: '1.000', emitted: [[1000]] },
+    { typed: '1.000.000', emitted: [[1000000]] },
+    { typed: '.', emitted: undefined }
   ])(
-    'reads grouped "$typed" in a German UI as $expected',
-    async ({ typed, expected }) => {
+    'commits grouped "$typed" in a German UI as $emitted',
+    async ({ typed, emitted: expected }) => {
       const user = userEvent.setup()
       const { emitted } = render(WidgetInputNumberInput, {
         global: {
@@ -101,11 +102,11 @@ describe('WidgetInputNumberInput Value Binding', () => {
           ]
         },
         props: {
-          widgetId: createNumberInputWidget(0, 'int', {
+          widgetId: createNumberInputWidget(5, 'int', {
             useGrouping: true,
             max: 10_000_000
           }),
-          modelValue: 0
+          modelValue: 5
         }
       })
       const input = screen.getByRole('spinbutton')
@@ -113,7 +114,7 @@ describe('WidgetInputNumberInput Value Binding', () => {
       await user.clear(input)
       await user.type(input, `${typed}{Enter}`)
 
-      expect(emitted()['update:modelValue']).toEqual([[expected]])
+      expect(emitted()['update:modelValue']).toEqual(expected)
     }
   )
 

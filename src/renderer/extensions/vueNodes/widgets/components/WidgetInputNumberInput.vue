@@ -63,6 +63,7 @@ function parseValue(raw: string): number | undefined {
   const separator = displayGroupSeparator.value
   const ungrouped =
     useGrouping.value && separator ? raw.replaceAll(separator, '') : raw
+  if (ungrouped.trim() === '' && raw.trim() !== '') return undefined
   return evaluateInput(ungrouped, [locale.value, ...navigator.languages])
 }
 
