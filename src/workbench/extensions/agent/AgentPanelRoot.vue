@@ -3224,8 +3224,10 @@ start({
     (agentPanelStore.view.selection.status === 'idle' &&
       threadId.value === agentPanelStore.view.previousThreadId)
 })
+// The draft key joins the trigger so a new chat that replaces a pending one
+// on the same tab (same thread id and path) still claims its saved draft.
 watch(
-  [threadId, activeBlankChatTabPath],
+  [threadId, activeBlankChatTabPath, chatDrafts.draftKey],
   ([id, tabPath]) => composerStore.trackDraftThread(id, tabPath),
   { immediate: true, flush: 'sync' }
 )
