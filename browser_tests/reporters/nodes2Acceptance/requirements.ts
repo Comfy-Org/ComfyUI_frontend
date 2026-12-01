@@ -16,6 +16,7 @@ export interface Requirement {
   ticket?: string
   notGating?: string
   punted?: string
+  nodeTypes?: string[]
 }
 
 const t = (title: string, context?: string): TestRef => ({ title, context })
@@ -436,6 +437,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Reroute: Shift+Z move shortcut',
+    nodeTypes: ['Reroute (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4442',
     tests: [t('Reroute moves with the pointer while Shift+Z is held')]
@@ -443,6 +445,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Reroute: label',
+    nodeTypes: ['Reroute (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
     tests: [t('Reroute draws its title as a label when showLabel is set')]
@@ -450,6 +453,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Mute / Bypass Relay: status text',
+    nodeTypes: ['Mute / Bypass Relay (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
     tests: [
@@ -461,6 +465,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Label: double-click opens properties',
+    nodeTypes: ['Label (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4447',
     tests: [t('Label opens its properties panel on double-click')]
@@ -476,6 +481,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Fast Groups Bypasser toggle',
+    nodeTypes: ['Fast Groups Bypasser (rgthree)'],
     priority: 'MUST',
     tests: [
       t(
@@ -596,6 +602,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Slider and Slider 2D',
+    nodeTypes: ['mxSlider', 'mxSlider2D'],
     priority: 'SHOULD',
     ticket: 'FRONT-4441, FRONT-4442',
     tests: [
@@ -606,6 +613,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Seed and Stop title buttons',
+    nodeTypes: ['mxSeed', 'mxStop'],
     priority: 'SHOULD',
     ticket: 'FRONT-4441',
     tests: [
@@ -712,6 +720,11 @@ const PACKS: Requirement[] = [
   {
     group: 'deno-custom-nodes',
     text: 'Multi-LoRA, Image Compare, Resize Box layout',
+    nodeTypes: [
+      'DenoMultiLoraLoader',
+      'DenoImageCompare',
+      'DenoResolutionSetup'
+    ],
     priority: 'MUST',
     ticket: 'FRONT-4443',
     tests: [
@@ -725,6 +738,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-easy-use',
     text: 'Image Chooser (Always Pause): pick an image and confirm',
+    nodeTypes: ['easy imageChooser'],
     priority: 'MUST',
     ticket: 'FRONT-4444',
     tests: [
@@ -764,6 +778,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-kjnodes',
     text: 'Help "?" button',
+    nodeTypes: ['BlockifyMask'],
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
     tests: [t('clicking the centre of the help "?" opens the node description')]
@@ -780,6 +795,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-videohelpersuite',
     text: 'Drag the node by its video preview',
+    nodeTypes: ['VHS_LoadVideo'],
     priority: 'MUST',
     ticket: 'FRONT-4445',
     tests: [t('dragging the video preview moves the node')]

@@ -1,133 +1,62 @@
-import { findingText } from '@e2e/reporters/nodes2Acceptance/layout'
-import type { TriagedNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import type { Row, Section } from '@e2e/reporters/nodes2Acceptance/report'
 import type { Priority } from '@e2e/reporters/nodes2Acceptance/requirements'
 
-type Gate = 'blocks' | 'unverified' | 'passes' | 'punted' | 'exempt'
+type Outcome = 'PASS' | 'FAIL' | 'NO RESULT'
 
-interface VerdictItem {
-  area: string
+interface Criterion {
+  section: string
   group: string
-  description: string
-  priority?: Priority
+  text: string
+  priority: Priority
+  outcome: Outcome
+  detail: string
   ticket?: string
-  result: string
-  gate: Gate
-  reason?: string
-  cloudUsers?: number
+  nodeTypes: string[]
 }
 
-const CUSTOM_NODE_SECTION = 'Popular node packs'
-const LAYOUT_AREA = 'Custom node layout survey'
-const PRIORITY_ORDER: Priority[] = ['MUST', 'SHOULD', 'NICE', 'TBD']
-
-const isOpen = (item: VerdictItem) =>
-  item.gate === 'blocks' || item.gate === 'unverified'
-
-const holdsNodes2 = (priority: Priority | undefined) =>
-  priority === 'MUST' || priority === 'SHOULD'
-
-function rowGate(area: string, row: Row): Gate | null {
-  const { requirement } = row
-  const customNode = area === CUSTOM_NODE_SECTION
-  if (!customNode && !holdsNodes2(requirement.priority)) return null
-  if (row.nodes2 === 'pass') return 'passes'
-  if (customNode && row.nodes2 === 'notTested' && requirement.notTested)
-    return null
-  if (requirement.punted) return 'punted'
-  if (requirement.notGating) return 'exempt'
-  return row.nodes2 === 'fail' ? 'blocks' : 'unverified'
+export interface Screenshots {
+  classic: string | null
+  nodes2: string | null
 }
 
-function rowItem(area: string, row: Row): VerdictItem[] {
-  const gate = rowGate(area, row)
-  if (!gate) return []
-  const { requirement } = row
-  return [
-    {
-      area,
-      group: row.group,
-      description: row.description,
-      priority: requirement.priority ?? 'TBD',
-      ticket: requirement.ticket,
-      result: row.result,
-      gate,
-      reason: requirement.punted ?? requirement.notGating
-    }
-  ]
+const SECTION_ORDER = ['Popular node packs', 'Node inputs', 'Performance']
+
+const isRequired = (row: Row) => {
+  const { priority, punted, notGating } = row.requirement
+  return (priority === 'MUST' || priority === 'SHOULD') && !punted && !notGating
 }
 
-function layoutItem(triaged: TriagedNode): VerdictItem[] {
-  const confirmed = triaged.findings.filter(
-    (item) => item.status === 'stillBroken'
-  )
-  const unconfirmed = triaged.findings.filter((item) => item.status === 'new')
-  const openConfirmed = confirmed.filter((item) => !item.entry?.punted)
-  if (confirmed.length + unconfirmed.length + triaged.unmeasured.length === 0)
-    return [
-      {
-        area: LAYOUT_AREA,
-        group: triaged.pack,
-        description: triaged.node.type,
-        result: 'Behaves the same on Nodes 2.0',
-        gate: 'passes',
-        cloudUsers: triaged.node.cloudUsers
-      }
-    ]
-  const gate: Gate = openConfirmed.length
-    ? 'blocks'
-    : unconfirmed.length || triaged.unmeasured.length
-      ? 'unverified'
-      : 'punted'
-  const summaries = [
-    ...confirmed.map((item) => item.entry?.summary ?? ''),
-    ...triaged.unmeasured.map(
-      (entry) => `${entry.summary} (not measurable this run)`
-    ),
-    ...unconfirmed.map((item) => `Needs triage: ${findingText(item.finding)}`)
-  ]
-  const tickets = [
-    ...new Set(
-      [...confirmed.map((item) => item.entry), ...triaged.unmeasured].flatMap(
-        (entry) => (entry?.ticket ? [entry.ticket] : [])
-      )
-    )
-  ]
-  return [
-    {
-      area: LAYOUT_AREA,
-      group: triaged.pack,
-      description: triaged.node.type,
-      ticket: tickets.join(', ') || undefined,
-      result: [...new Set(summaries.filter(Boolean))].join(' · '),
-      gate,
-      reason: confirmed.find((item) => item.entry?.punted)?.entry?.punted,
-      cloudUsers: triaged.node.cloudUsers
-    }
-  ]
+function outcomeOf(row: Row): Outcome {
+  if (row.nodes2 === 'pass') return 'PASS'
+  return row.nodes2 === 'fail' ? 'FAIL' : 'NO RESULT'
 }
 
-const missingLayoutSurvey: VerdictItem = {
-  area: LAYOUT_AREA,
-  group: 'All surveyed packs',
-  description: 'Layout survey results',
-  result: 'The layout survey has no results in this run.',
-  gate: 'unverified'
+function criterion(section: string, row: Row): Criterion {
+  return {
+    section,
+    group: row.group,
+    text: row.description,
+    priority: row.requirement.priority ?? 'TBD',
+    outcome: outcomeOf(row),
+    detail: row.result,
+    ticket: row.requirement.ticket,
+    nodeTypes: row.requirement.nodeTypes ?? []
+  }
 }
 
-/** Every criterion and custom-node breakage the verdict judges, with its gate. */
-export function verdictItems(
-  sections: Section[],
-  triaged: TriagedNode[] | null
-): VerdictItem[] {
-  return [
-    ...sections
-      .filter((section) => !section.historical)
+/** The required (MUST and SHOULD, not punted or exempted) criteria of the acceptance page, in its order and grouped by category. */
+export function verdictCriteria(sections: Section[]): Criterion[] {
+  return SECTION_ORDER.flatMap((title) => {
+    const items = sections
+      .filter((section) => section.title === title && !section.historical)
       .flatMap((section) =>
-        section.rows.flatMap((row) => rowItem(section.title, row))
-      ),
-    ...(triaged ? triaged.flatMap(layoutItem) : [missingLayoutSurvey])
-  ]
+        section.rows.filter(isRequired).map((row) => criterion(title, row))
+      )
+    const groups = [...new Set(items.map((item) => item.group))]
+    return items.toSorted(
+      (a, b) => groups.indexOf(a.group) - groups.indexOf(b.group)
+    )
+  })
 }
 
 const escapeHtml = (text: string) =>
@@ -137,118 +66,142 @@ const escapeHtml = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
+const word = (pass: boolean) =>
+  pass ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>'
+
 const ticketLinks = (ticket: string | undefined) =>
-  ticket
-    ? ticket
-        .split(', ')
-        .map(
-          (id) =>
-            `<a href="https://linear.app/comfyorg/issue/${escapeHtml(id)}">${escapeHtml(id)}</a>`
-        )
-        .join(', ')
-    : 'none yet'
+  (ticket ?? '')
+    .split(', ')
+    .filter(Boolean)
+    .map(
+      (id) =>
+        `<a href="https://linear.app/comfyorg/issue/${escapeHtml(id)}">${escapeHtml(id)}</a>`
+    )
+    .join(', ')
 
-const priorityRank = (item: VerdictItem) =>
-  item.priority ? PRIORITY_ORDER.indexOf(item.priority) : PRIORITY_ORDER.length
+const image = (path: string | null, label: string) =>
+  path
+    ? `<figure><img src="${escapeHtml(path)}" alt="${escapeHtml(label)}"><figcaption>${escapeHtml(label)}</figcaption></figure>`
+    : ''
 
-function sorted(items: VerdictItem[], areas: string[]) {
-  return items.toSorted(
-    (a, b) =>
-      areas.indexOf(a.area) - areas.indexOf(b.area) ||
-      priorityRank(a) - priorityRank(b) ||
-      (b.cloudUsers ?? 0) - (a.cloudUsers ?? 0)
-  )
+function comparisonRow(
+  item: Criterion,
+  screenshots: ReadonlyMap<string, Screenshots>
+) {
+  if (item.outcome !== 'FAIL') return ''
+  const pairs = item.nodeTypes.flatMap((type) => {
+    const shots = screenshots.get(type)
+    return shots
+      ? [
+          `<div class="pair"><b>${escapeHtml(type)}</b>${image(shots.classic, 'Litegraph')}${image(shots.nodes2, 'Nodes 2.0')}</div>`
+        ]
+      : []
+  })
+  if (pairs.length === 0) return ''
+  return `\n<tr class="failing"><td colspan="5"><small>The node as drawn on each renderer, from the layout survey:</small>${pairs.join('')}</td></tr>`
 }
 
-function itemTable(
-  title: string,
-  items: VerdictItem[],
-  areas: string[],
-  detail: (item: VerdictItem) => string
+function groupedRows(
+  items: Criterion[],
+  columns: number,
+  cells: (item: Criterion) => string,
+  extra: (item: Criterion) => string = () => ''
 ) {
-  if (items.length === 0) return ''
-  const rows = sorted(items, areas)
-    .map(
-      (item) =>
-        `<tr><td>${escapeHtml(item.area)}<br><small>${escapeHtml(item.group)}</small></td><td>${escapeHtml(item.description)}${item.cloudUsers ? `<br><small>${item.cloudUsers} Comfy Cloud users</small>` : ''}</td><td>${item.priority ?? '—'}</td><td>${ticketLinks(item.ticket)}</td><td>${escapeHtml(detail(item))}</td></tr>`
-    )
+  return items
+    .map((item, index) => {
+      const heading =
+        index === 0 || items[index - 1].group !== item.group
+          ? `<tr><th colspan="${columns}" class="group">${escapeHtml(item.group)}</th></tr>\n`
+          : ''
+      return `${heading}<tr${item.outcome === 'FAIL' ? ' class="failing"' : ''}>${cells(item)}</tr>${extra(item)}`
+    })
     .join('\n')
-  return `<h2>${escapeHtml(title)} (${items.length})</h2>
+}
+
+const resultCell = (item: Criterion) =>
+  item.outcome === 'PASS'
+    ? '<td class="pass">PASS</td>'
+    : '<td class="fail">FAIL</td>'
+
+function sectionHtml(
+  title: string,
+  items: Criterion[],
+  screenshots: ReadonlyMap<string, Screenshots>
+) {
+  const passing = items.filter((item) => item.outcome === 'PASS').length
+  const rows = groupedRows(
+    items,
+    5,
+    (item) =>
+      `<td>${escapeHtml(item.text)}</td><td>${item.priority}</td>${resultCell(item)}<td>${escapeHtml(item.detail)}</td><td>${ticketLinks(item.ticket)}</td>`,
+    (item) => comparisonRow(item, screenshots)
+  )
+  return `<h2>${escapeHtml(title)}: ${passing} of ${items.length} pass</h2>
 <table>
-<tr><th>Area</th><th>Criterion or node</th><th>Priority</th><th>Ticket</th><th>Detail</th></tr>
+<tr><th>Requirement</th><th>Priority</th><th>Nodes 2.0</th><th>Measured</th><th>Ticket</th></tr>
 ${rows}
 </table>`
 }
 
-function countRow(area: string, items: VerdictItem[]) {
-  const count = (gate: Gate) =>
-    items.filter((item) => item.gate === gate).length
-  return `<tr><td>${escapeHtml(area)}</td><td class="fail">${count('blocks')}</td><td class="warn">${count('unverified')}</td><td class="pass">${count('passes')}</td><td>${count('punted')}</td><td>${count('exempt')}</td></tr>`
+function untestedHtml(items: Criterion[]) {
+  if (items.length === 0) return ''
+  const rows = items
+    .map(
+      (item) =>
+        `<tr><td>${escapeHtml(item.section)} · ${escapeHtml(item.group)}</td><td>${escapeHtml(item.text)}</td><td>${item.priority}</td><td>${escapeHtml(item.detail)}</td></tr>`
+    )
+    .join('\n')
+  return `<h2>Required but without a working test yet (${items.length})</h2>
+<p>These are required, but this run has no valid result for them, so they cannot count as passing. Each needs its test written or fixed.</p>
+<table>
+<tr><th>Category</th><th>Requirement</th><th>Priority</th><th>Why there is no result</th></tr>
+${rows}
+</table>`
 }
 
-const verdictWord = (open: VerdictItem[]) =>
-  open.length === 0
-    ? '<span class="pass">PASS</span>'
-    : '<span class="fail">FAIL</span>'
-
-/** One page that says whether Nodes 2.0 meets the acceptance criteria, and lists what stops it. */
+/** One page: PASS or FAIL for Nodes 2.0, then every required criterion we test, one row each, grouped by category. */
 export function renderVerdict(
-  items: VerdictItem[],
+  criteria: Criterion[],
   builds: string[],
-  generatedAt: string
+  generatedAt: string,
+  screenshots: ReadonlyMap<string, Screenshots> = new Map()
 ) {
-  const areas = [...new Set(items.map((item) => item.area))]
-  const open = items.filter(isOpen)
-  const shouldPunted = open.filter(
-    (item) =>
-      item.area === CUSTOM_NODE_SECTION ||
-      item.area === LAYOUT_AREA ||
-      item.priority !== 'SHOULD'
-  )
-  const of = (gate: Gate) => items.filter((item) => item.gate === gate)
+  const tested = criteria.filter((item) => item.outcome !== 'NO RESULT')
+  const untested = criteria.filter((item) => item.outcome === 'NO RESULT')
+  const failing = tested.filter((item) => item.outcome === 'FAIL')
+  const failingMust = failing.filter((item) => item.priority === 'MUST')
+  const untestedMust = untested.filter((item) => item.priority === 'MUST')
+  const sections = SECTION_ORDER.map((title) => ({
+    title,
+    items: tested.filter((item) => item.section === title)
+  })).filter((section) => section.items.length > 0)
+  const ships = failing.length + untested.length === 0
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Nodes 2.0 acceptance verdict</title>
+<title>Nodes 2.0 acceptance</title>
 <style>
-body { font-family: system-ui, sans-serif; font-size: 12pt; margin: 24px; }
-table { border-collapse: collapse; width: 100%; margin-bottom: 16px; }
+body { font-family: system-ui, sans-serif; font-size: 12pt; margin: 24px; max-width: 1200px; }
+table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
 th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
-.pass { color: #080; font-weight: bold; }
-.fail { color: #c00; font-weight: bold; }
-.warn { color: #a60; font-weight: bold; }
-h1 span { font-size: 1.3em; }
+th.group { background: #eee; }
+td.pass, .pass { color: #080; font-weight: bold; white-space: nowrap; }
+td.fail, .fail { color: #c00; font-weight: bold; white-space: nowrap; }
+tr.failing td { background: #fdecec; }
+.pair { display: inline-block; margin: 8px 16px 0 0; vertical-align: top; }
+figure { display: inline-block; margin: 4px 8px 0 0; }
+figure img { max-width: 320px; border: 1px solid #ccc; }
+figcaption { font-size: 10pt; color: #555; }
 </style>
 </head>
 <body>
-<h1>Nodes 2.0 acceptance: ${verdictWord(open)}</h1>
+<h1>Nodes 2.0 acceptance: ${word(ships)}</h1>
 <p>Frontend ${escapeHtml([...new Set(builds)].join(', '))} · generated ${escapeHtml(generatedAt)}</p>
-<p><b>Rule:</b> Nodes 2.0 passes when every MUST and SHOULD criterion for node inputs and performance passes, and every confirmed bug in a popular custom node pack is fixed. A bug or criterion stops counting only when the team punts it (one at a time or in groups) or the GTM gate exempts it. A criterion with no valid result is unverified and also stops a pass.</p>
-<p><b>${open.length} open:</b> ${of('blocks').length} blocking, ${of('unverified').length} unverified. With every SHOULD fix in node inputs and performance punted: ${verdictWord(shouldPunted)}${shouldPunted.length ? ` (${shouldPunted.length} open)` : ''}.</p>
-<table>
-<tr><th>Area</th><th>Blocking</th><th>Unverified</th><th>Passing</th><th>Punted</th><th>Not gating</th></tr>
-${areas
-  .map((area) =>
-    countRow(
-      area,
-      items.filter((item) => item.area === area)
-    )
-  )
-  .join('\n')}
-${countRow('Total', items)}
-</table>
-${itemTable('Blocking', of('blocks'), areas, (item) => item.result)}
-${itemTable('Unverified', of('unverified'), areas, (item) => item.result)}
-${itemTable('Punted by the team', of('punted'), areas, (item) => item.reason ?? '')}
-${itemTable('Not gating', of('exempt'), areas, (item) => `${item.reason ?? ''} Result: ${item.result}`)}
-${itemTable(
-  'Passing',
-  of('passes').filter((item) => item.area !== LAYOUT_AREA),
-  areas,
-  (item) => item.result
-)}
-<p>Also passing: ${of('passes').filter((item) => item.area === LAYOUT_AREA).length} surveyed custom node types behave the same on Nodes 2.0 (listed in layout.html).</p>
+<p><b>${tested.length - failing.length} of ${tested.length} required criteria we test pass.</b> ${ships ? 'Nodes 2.0 can ship.' : `To ship: fix the ${failing.length} red rows (${failingMust.length} MUST, ${failing.length - failingMust.length} SHOULD)${untested.length ? `, and give the ${untested.length === 1 ? 'requirement' : `${untested.length} requirements`} at the end a working test` : ''}.`}</p>
+<p>The requirements are the MUST and SHOULD items on the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>, grouped by its categories. Items the team has removed, marked NICE or TBD, punted, or exempted under the GTM gate are not listed. If the SHOULD items are punted: ${word(failingMust.length + untestedMust.length === 0)}.</p>
+${sections.map((section) => sectionHtml(section.title, section.items, screenshots)).join('\n')}
+${untestedHtml(untested)}
 </body>
 </html>
 `

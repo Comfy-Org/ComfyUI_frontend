@@ -16,10 +16,7 @@ import type {
 } from '@e2e/reporters/nodes2Acceptance/report'
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
-import {
-  readBaseline,
-  triageNode
-} from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import { readBaseline } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   isAcceptanceProject,
@@ -42,7 +39,7 @@ import type {
 import { renderRunIndex } from '@e2e/reporters/nodes2Acceptance/runIndex'
 import {
   renderVerdict,
-  verdictItems
+  verdictCriteria
 } from '@e2e/reporters/nodes2Acceptance/verdict'
 
 function currentCommit() {
@@ -110,23 +107,26 @@ function writeLayoutGallery() {
   return true
 }
 
-function writeVerdict(generatedAt: string) {
+function writeAcceptancePage(generatedAt: string) {
   const projects = readAllProjectData()
   const layout = readJsonFiles<LayoutData>(
     path.join(OUTPUT_DIR, 'layout', 'data')
   )
-  const baseline = readBaseline(layoutBaseline)
-  const triaged = layout.length
-    ? layout.flatMap((data) =>
-        data.nodes.map((node) => triageNode(data.pack, node, baseline))
-      )
-    : null
+  const screenshots = new Map(
+    layout.flatMap((data) =>
+      data.nodes.map((node) => [
+        node.type,
+        { classic: node.classic.image, nodes2: node.nodes2.image }
+      ])
+    )
+  )
   writeReportFile(
-    path.join(OUTPUT_DIR, 'verdict.html'),
+    path.join(OUTPUT_DIR, 'acceptance.html'),
     renderVerdict(
-      verdictItems(orderedSections(projects, currentCommit()), triaged),
+      verdictCriteria(orderedSections(projects, currentCommit())),
       [...projects, ...layout].map((data) => data.commit).filter(Boolean),
-      generatedAt
+      generatedAt,
+      screenshots
     )
   )
 }
@@ -153,7 +153,7 @@ function runPage(root: string, folder: string): RunPage {
     folder,
     report: fs.existsSync(path.join(absolute, 'report.html')),
     gallery: fs.existsSync(path.join(absolute, 'layout.html')),
-    verdict: fs.existsSync(path.join(absolute, 'verdict.html')),
+    acceptance: fs.existsSync(path.join(absolute, 'acceptance.html')),
     builds: buildsIn(absolute)
   }
 }
@@ -246,7 +246,7 @@ export default class Nodes2AcceptanceReporter implements Reporter {
         writeReport(finishedAt)
       }
       if (wroteGallery || this.byProject.size > 0) {
-        writeVerdict(
+        writeAcceptancePage(
           `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
         )
         writeRunIndex()

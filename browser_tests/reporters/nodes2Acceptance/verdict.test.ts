@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
-import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
-import { surveyed } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 import type {
   Nodes2Status,
   Row,
@@ -11,7 +8,7 @@ import type {
 import type { Requirement } from '@e2e/reporters/nodes2Acceptance/requirements'
 import {
   renderVerdict,
-  verdictItems
+  verdictCriteria
 } from '@e2e/reporters/nodes2Acceptance/verdict'
 
 const INPUTS = 'Node inputs'
@@ -43,128 +40,104 @@ const section = (title: string, rows: Row[]): Section => ({
   leftOut: []
 })
 
-const brokenNode = (punted?: string) => {
-  const entry: BaselineEntry = {
-    pack: 'some-pack',
-    type: 'Broken Node',
-    kind: 'notRendered',
-    status: 'broken',
-    summary: 'The node never appears.',
-    ticket: 'FRONT-1',
-    punted
-  }
-  return triageNode(
-    'some-pack',
-    { ...surveyed({}, { rendered: false }), type: 'Broken Node' },
-    [entry]
-  )
-}
+const page = (sections: Section[]) =>
+  renderVerdict(verdictCriteria(sections), ['main abc'], 'now')
 
-const gates = (sections: Section[], triaged = [brokenNode('later')]) =>
-  verdictItems(sections, triaged).map((item) => [item.description, item.gate])
-
-const verdictOf = (sections: Section[], triaged = [brokenNode('later')]) =>
-  renderVerdict(verdictItems(sections, triaged), ['main abc'], 'now').match(
+const headline = (sections: Section[]) =>
+  page(sections).match(
     /<h1>Nodes 2.0 acceptance: <span class="\w+">(\w+)<\/span>/
   )?.[1]
 
-describe('verdictItems', () => {
-  it.for([
-    ['a failing MUST input', INPUTS, 'fail', { priority: 'MUST' }, 'blocks'],
-    [
-      'a failing SHOULD input',
-      INPUTS,
-      'fail',
-      { priority: 'SHOULD' },
-      'blocks'
-    ],
-    [
-      'an unmeasured MUST input',
-      INPUTS,
-      'notTested',
-      { priority: 'MUST' },
-      'unverified'
-    ],
-    [
-      'a failing NICE custom node feature',
-      PACKS,
-      'fail',
-      { priority: 'NICE' },
-      'blocks'
-    ],
-    [
-      'a punted custom node feature',
-      PACKS,
-      'fail',
-      { punted: 'Later' },
-      'punted'
-    ],
-    [
-      'a criterion the GTM gate exempts',
-      INPUTS,
-      'fail',
-      { priority: 'MUST', notGating: 'GTM' },
-      'exempt'
-    ]
-  ] as const)('judges %s', ([, area, nodes2, requirement, gate]) => {
-    expect(gates([section(area, [row(nodes2, requirement)])])).toContainEqual([
-      'A criterion',
-      gate
+describe('verdictCriteria', () => {
+  it('keeps only required criteria, packs first as on the acceptance page', () => {
+    const criteria = verdictCriteria([
+      section(INPUTS, [
+        row('fail', { text: 'must input', priority: 'MUST' }),
+        row('fail', { text: 'nice input', priority: 'NICE' }),
+        row('fail', { text: 'punted', priority: 'MUST', punted: 'Later' }),
+        row('fail', { text: 'exempt', priority: 'MUST', notGating: 'GTM' })
+      ]),
+      section(PACKS, [
+        row('fail', { text: 'should pack', priority: 'SHOULD' }),
+        row('fail', { text: 'tbd pack', priority: 'TBD' })
+      ])
+    ])
+
+    expect(criteria.map((item) => item.text)).toEqual([
+      'should pack',
+      'must input'
     ])
   })
 
-  it('ignores NICE and TBD inputs, and pack features that were never meant to be tested', () => {
-    const items = verdictItems(
-      [
-        section(INPUTS, [row('fail', { priority: 'NICE' })]),
-        section(PACKS, [row('notTested', { notTested: 'Source read only' })])
-      ],
-      []
-    )
-
-    expect(items).toEqual([])
-  })
-
-  it('blocks on a confirmed custom node breakage until it is punted', () => {
-    expect(gates([], [brokenNode()])).toEqual([['Broken Node', 'blocks']])
-    expect(gates([], [brokenNode('Pack is rarely used')])).toEqual([
-      ['Broken Node', 'punted']
+  it('keeps each group together when a later criterion returns to an earlier group', () => {
+    const criteria = verdictCriteria([
+      section(INPUTS, [
+        row('pass', { group: 'Values', text: 'first', priority: 'MUST' }),
+        row('pass', { group: 'Events', text: 'second', priority: 'MUST' }),
+        row('pass', { group: 'Values', text: 'third', priority: 'MUST' })
+      ])
     ])
-  })
 
-  it('counts a surveyed custom node with no problems as passing', () => {
-    const clean = triageNode('some-pack', surveyed(), [])
-
-    expect(verdictItems([], [clean])).toMatchObject([{ gate: 'passes' }])
-  })
-
-  it('treats a missing layout survey as unverified', () => {
-    expect(verdictItems([], null)).toMatchObject([{ gate: 'unverified' }])
+    expect(criteria.map((item) => item.text)).toEqual([
+      'first',
+      'third',
+      'second'
+    ])
   })
 })
 
 describe('renderVerdict', () => {
-  it('passes only when nothing blocks and nothing is unverified', () => {
+  it('passes only when every required criterion has a passing result', () => {
     expect(
-      verdictOf([section(INPUTS, [row('pass', { priority: 'MUST' })])])
+      headline([section(INPUTS, [row('pass', { priority: 'MUST' })])])
     ).toBe('PASS')
     expect(
-      verdictOf([section(INPUTS, [row('fail', { priority: 'MUST' })])])
+      headline([section(INPUTS, [row('fail', { priority: 'SHOULD' })])])
+    ).toBe('FAIL')
+    expect(
+      headline([section(INPUTS, [row('notTested', { priority: 'MUST' })])])
     ).toBe('FAIL')
   })
 
-  it('says whether punting every SHOULD input fix would pass', () => {
-    const html = renderVerdict(
-      verdictItems(
-        [section(INPUTS, [row('fail', { priority: 'SHOULD' })])],
-        []
-      ),
-      ['main abc'],
-      'now'
-    )
+  it('says what is left to fix before shipping', () => {
+    const html = page([
+      section(INPUTS, [
+        row('fail', { priority: 'MUST' }),
+        row('fail', { priority: 'SHOULD' }),
+        row('notTested', { text: 'untested', priority: 'MUST' })
+      ])
+    ])
 
     expect(html).toContain(
-      'With every SHOULD fix in node inputs and performance punted: <span class="pass">PASS</span>'
+      'To ship: fix the 2 red rows (1 MUST, 1 SHOULD), and give the requirement at the end a working test.'
     )
+    expect(html).toMatch(
+      /Required but without a working test yet \(1\)[\s\S]*untested/
+    )
+  })
+
+  it('shows the Litegraph and Nodes 2.0 screenshots under a failing custom node criterion', () => {
+    const html = renderVerdict(
+      verdictCriteria([
+        section(PACKS, [
+          row('fail', { priority: 'MUST', nodeTypes: ['Broken Node'] }),
+          row('pass', {
+            text: 'passing',
+            priority: 'MUST',
+            nodeTypes: ['Fine Node']
+          })
+        ])
+      ]),
+      ['main abc'],
+      'now',
+      new Map([
+        ['Broken Node', { classic: 'a.classic.png', nodes2: 'a.nodes2.png' }],
+        ['Fine Node', { classic: 'b.classic.png', nodes2: 'b.nodes2.png' }]
+      ])
+    )
+
+    expect(html).toContain('src="a.classic.png"')
+    expect(html).toContain('src="a.nodes2.png"')
+    expect(html).not.toContain('b.classic.png')
   })
 })

@@ -115,7 +115,7 @@ nodes2-acceptance-report/
   index.html
   2026-11-23_132840/
     about.txt      optional description shown in the index
-    verdict.html   PASS or FAIL for Nodes 2.0, with everything that blocks it
+    acceptance.html  PASS or FAIL for Nodes 2.0: every required criterion, one row each; fix the red rows to ship
     report.html    one row per requirement in the criteria document
     layout.html    the layout survey's flagged nodes, with Litegraph and Nodes 2.0 screenshots
     data/          results per project, as JSON; the report is rebuilt from these
@@ -123,12 +123,7 @@ nodes2-acceptance-report/
     logs/          build and Playwright output
 ```
 
-`verdict.html` says **PASS** only when every MUST and SHOULD criterion for node inputs and performance passes and every confirmed bug in a popular custom node pack is fixed. Each criterion's priority and ticket come from the acceptance criteria page and live on its entry in `requirements.ts`. Anything without a valid result counts as unverified, which also stops a pass. To punt something:
-
-- A criterion: add `punted: '<who decided, and why>'` to its entry in `requirements.ts`.
-- A custom node breakage from the layout survey: add `"punted": "<who decided, and why>"` to its entry in `nodes2LayoutBaseline.json`.
-
-Punted items and items the GTM gate exempts (`notGating`) are listed on the page but don't stop a pass.
+`acceptance.html` lists every required criterion we test (the MUST and SHOULD items on the acceptance criteria page, not punted or exempted by the GTM gate), one row each, grouped by category, with PASS or FAIL, what was measured and its ticket. Failing custom node criteria show the node's Litegraph and Nodes 2.0 screenshots from the layout survey. Required criteria without a working test are listed at the end. The page says **PASS** only when every row passes and nothing is left at the end. Each criterion's priority, ticket and node types live on its entry in `requirements.ts`. To punt a criterion, add `punted: '<who decided, and why>'` to it; it then leaves the page.
 
 In `report.html`:
 
