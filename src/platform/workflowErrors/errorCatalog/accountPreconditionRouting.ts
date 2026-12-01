@@ -218,6 +218,26 @@ export function ownerBudgetRefusal(
   }
 }
 
+/** Cloud refused the run because it could not check a hard budget, not because one is used up. */
+export function isBudgetCheckUnavailable(response: unknown): boolean {
+  return (
+    isPlainObject(response) &&
+    response.error_type === 'budget_check_unavailable'
+  )
+}
+
+/** Seconds to wait before trying again, from a `Retry-After` header given in seconds or as an HTTP date. */
+export function retryAfterSeconds(
+  retryAfter: string | undefined,
+  now: number = Date.now()
+): number {
+  if (retryAfter === undefined) return 0
+  const seconds = Number(retryAfter)
+  if (Number.isFinite(seconds)) return Math.max(0, Math.ceil(seconds))
+  const date = Date.parse(retryAfter)
+  return Number.isNaN(date) ? 0 : Math.max(0, Math.ceil((date - now) / 1000))
+}
+
 function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
   if (!isPlainObject(error)) return undefined
   const scope = [...BUDGET_CAP_SCOPE_BY_REASON.values()].find(

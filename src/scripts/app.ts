@@ -126,12 +126,17 @@ import {
 } from '@/scripts/rootGraphDomWidgets'
 import type { BaseDOMWidget } from '@/types/domWidget'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
+import {
+  showBudgetCheckUnavailableDialog,
+  showOwnerBudgetRefusalDialog
+} from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import {
   promptErrorHasLockedCredits,
   promptRefusalPrecondition,
+  isBudgetCheckUnavailable,
   ownerBudgetRefusal,
+  retryAfterSeconds,
   servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
@@ -275,16 +280,26 @@ import {
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
-function servedOwnerBudgetRefusal(error: unknown) {
+function servedBudgetRefusal(error: unknown): PromptExecutionError | undefined {
   const { flags } = useFeatureFlags()
-  if (
-    !isCloud ||
-    !flags.billingNewUxEnabled ||
-    !flags.workspaceBudgetsHardCapsEnabled ||
-    !(error instanceof PromptExecutionError)
-  )
-    return undefined
-  return ownerBudgetRefusal(error.response)
+  return isCloud &&
+    flags.billingNewUxEnabled &&
+    flags.workspaceBudgetsHardCapsEnabled &&
+    error instanceof PromptExecutionError
+    ? error
+    : undefined
+}
+
+function servedOwnerBudgetRefusal(error: unknown) {
+  const refusal = servedBudgetRefusal(error)
+  return refusal && ownerBudgetRefusal(refusal.response)
+}
+
+function servedBudgetCheckOutage(error: unknown): number | undefined {
+  const refusal = servedBudgetRefusal(error)
+  return refusal && isBudgetCheckUnavailable(refusal.response)
+    ? retryAfterSeconds(refusal.retryAfter)
+    : undefined
 }
 
 function servedRefusal(error: unknown): unknown {
@@ -2257,6 +2272,20 @@ export class ComfyApp implements IComfyApp {
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
+              break
+            }
+            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            if (outageRetryAfterSeconds !== undefined) {
+              const remainingBatchCount = batchCount - i
+              showBudgetCheckUnavailableDialog({
+                retryAfterSeconds: outageRetryAfterSeconds,
+                onTryAgain: () =>
+                  void this.queuePrompt(number, remainingBatchCount, {
+                    queueNodeIds,
+                    intent: workflowQueueIntent
+                  })
+              })
+              console.error(error)
               break
             }
             const ownerRefusal = servedOwnerBudgetRefusal(error)
