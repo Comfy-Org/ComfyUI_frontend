@@ -827,19 +827,93 @@ describe('composer draft persistence (PM-2002)', () => {
     return useAgentComposerStore()
   }
 
-  it('PD-16: saves only the draft of the chat that is open', async () => {
+  it("keeps each chat's unsent draft across a reload, not just the open one", async () => {
     const store = useAgentComposerStore()
     store.activateDraft('thread:a')
     store.trackDraftThread('a')
     store.setText('only for a')
+    await nextTick()
     store.activateDraft('thread:b')
     store.trackDraftThread('b')
     store.setText('only for b')
 
     const reloaded = await reloadPage()
-    reloaded.trackDraftThread('a')
+    reloaded.activateDraft('thread:b')
+    reloaded.trackDraftThread('b')
+    expect(reloaded.draft).toBe('only for b')
 
+    reloaded.activateDraft('thread:a')
+    reloaded.trackDraftThread('a')
+    expect(reloaded.draft).toBe('only for a')
+  })
+
+  it('restores a blank-tab draft typed before switching tabs and reloading on the other tab', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('blank:tab-a')
+    store.trackDraftThread(null, 'workflows/a.json')
+    store.setText('Draft on workflow A')
+    await nextTick()
+    store.activateDraft('blank:tab-b')
+    store.trackDraftThread(null, 'workflows/b.json')
+    expect(store.hasDraft).toBe(false)
+
+    const reloadedOnB = await reloadPage()
+    reloadedOnB.activateDraft('blank:tab-b')
+    reloadedOnB.trackDraftThread(null, 'workflows/b.json')
+    expect(reloadedOnB.hasDraft).toBe(false)
+    await nextTick()
+
+    reloadedOnB.activateDraft('blank:tab-a')
+    reloadedOnB.trackDraftThread(null, 'workflows/a.json')
+    expect(reloadedOnB.draft).toBe('Draft on workflow A')
+  })
+
+  it('moves a saved new-chat draft to the thread that chat became, so the new-chat screen does not restore it', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('blank:tab-a')
+    store.trackDraftThread(null, 'workflows/a.json')
+    store.setText('typed after the first send')
+    await nextTick()
+    store.activateDraft('blank:tab-b')
+    store.trackDraftThread(null, 'workflows/b.json')
+    await nextTick()
+    store.rekeySavedDraft('blank:tab-a', 'th-a')
+
+    const reloaded = await reloadPage()
+    reloaded.activateDraft('blank:tab-a')
+    reloaded.trackDraftThread(null, 'workflows/a.json')
     expect(reloaded.hasDraft).toBe(false)
+
+    reloaded.activateDraft('thread:th-a')
+    reloaded.trackDraftThread('th-a')
+    expect(reloaded.draft).toBe('typed after the first send')
+  })
+
+  it('forgets a background chat draft once the chat is cleared or discarded', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('thread:a')
+    store.trackDraftThread('a')
+    store.setText('draft for a')
+    await nextTick()
+    store.activateDraft('thread:b')
+    store.trackDraftThread('b')
+    store.setText('draft for b')
+    await nextTick()
+    store.discardSavedDraftForThread('a')
+
+    const reloaded = await reloadPage()
+    reloaded.activateDraft('thread:a')
+    reloaded.trackDraftThread('a')
+    expect(reloaded.hasDraft).toBe(false)
+
+    reloaded.activateDraft('thread:b')
+    reloaded.trackDraftThread('b')
+    expect(reloaded.draft).toBe('draft for b')
+    reloaded.clearDraft()
+
+    const reloadedAgain = await reloadPage()
+    reloadedAgain.trackDraftThread('b')
+    expect(reloadedAgain.hasDraft).toBe(false)
   })
 
   it('does not restore a draft into a different chat', async () => {
