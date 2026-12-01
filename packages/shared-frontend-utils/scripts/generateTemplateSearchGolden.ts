@@ -16,6 +16,19 @@ import type {
 } from '../src/templateSearchGolden'
 import queries from './templateSearchGoldenQueries.json'
 
+const COLLATION_LOCALE = 'en-US'
+const BROWSE_SORTS: GoldenSort[] = [
+  'default',
+  'recommended',
+  'popular',
+  'newest',
+  'alphabetical',
+  'size'
+]
+const FILTER_SORTS: GoldenSort[] = ['default', 'popular']
+const SEARCH_SORTS: GoldenSort[] = ['relevance', 'popular']
+const TOP_NAMES = 50
+
 const { values } = parseArgs({
   options: {
     corpus: { type: 'string' },
@@ -25,33 +38,34 @@ const { values } = parseArgs({
 })
 if (!values.corpus || !values.out) {
   throw new Error(
-    'Usage: tsx scripts/generateTemplateSearchGolden.ts --corpus <dir with index.json and index.<locale>.json> --out <dir> [--now <ISO time>]'
+    'Usage: golden:template-search --corpus <dir with index.json and index.<locale>.json> --out <dir> [--now <ISO time>]'
+  )
+}
+const collation = new Intl.Collator().resolvedOptions()
+if (collation.locale !== COLLATION_LOCALE) {
+  throw new Error(
+    `The alphabetical sort uses the default collation, which is ${collation.locale} here. Run with LC_ALL=en_US.UTF-8.`
   )
 }
 const corpusDir = values.corpus
 const outDir = values.out
 const now = Date.parse(values.now)
 
-const BROWSE_SORTS: GoldenSort[] = [
-  'default',
-  'recommended',
-  'popular',
-  'newest',
-  'alphabetical',
-  'size'
-]
-const TOP_NAMES = 50
-
 interface GoldenCase {
-  id: string
   locale: string
   source: string
   query: GoldenQuery
 }
 
+function isGoldenSort(sort: string): sort is GoldenSort {
+  return [...BROWSE_SORTS, 'relevance'].includes(sort)
+}
+
 function readIndex(locale: string): IndexCategory[] {
   const file = locale === 'en' ? 'index.json' : `index.${locale}.json`
-  return JSON.parse(readFileSync(join(corpusDir, file), 'utf8'))
+  const index: unknown = JSON.parse(readFileSync(join(corpusDir, file), 'utf8'))
+  if (!Array.isArray(index)) throw new Error(`${file} is not a category list`)
+  return index
 }
 
 function query(changes: Partial<GoldenQuery>): GoldenQuery {
@@ -65,13 +79,27 @@ function query(changes: Partial<GoldenQuery>): GoldenQuery {
   }
 }
 
+function caseId({ locale, source, query }: GoldenCase): string {
+  const digest = createHash('sha256')
+    .update(JSON.stringify(query))
+    .digest('hex')
+    .slice(0, 12)
+  return `${locale}:${source.split('@')[0]}:${digest}`
+}
+
+function reachableInDialog({ query }: GoldenCase): boolean {
+  if (query.sort === 'default' && !query.q) return false
+  if (query.category === 'popular' && !query.q) return query.sort === 'popular'
+  return true
+}
+
 function mostUsed(corpus: CorpusTemplate[], field: 'models' | 'tags') {
   const counts = new Map<string, number>()
   for (const value of corpus.flatMap((template) => template[field] ?? [])) {
     counts.set(value, (counts.get(value) ?? 0) + 1)
   }
   return [...counts]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
     .slice(0, 8)
     .map(([value]) => value)
 }
@@ -80,7 +108,6 @@ function browseCases(
   english: IndexCategory[],
   corpus: CorpusTemplate[]
 ): GoldenCase[] {
-  const keys = sidebarKeys(english)
   const [modelA, modelB] = mostUsed(corpus, 'models')
   const [tagA] = mostUsed(corpus, 'tags')
   const filters: Partial<GoldenQuery>[] = [
@@ -95,58 +122,53 @@ function browseCases(
     { is_app: true, tag: [tagA] }
   ]
   return [
-    ...keys.flatMap((category) =>
+    ...sidebarKeys(english).flatMap((category) =>
       BROWSE_SORTS.map((sort) => ({
+        locale: 'en',
         source: 'browse',
         query: query({ category, sort })
       }))
     ),
     ...filters.flatMap((filter) =>
-      ['default', 'popular'].map((sort) => ({
+      FILTER_SORTS.map((sort) => ({
+        locale: 'en',
         source: 'filter',
-        query: query({ ...filter, sort: sort as GoldenSort })
+        query: query({ ...filter, sort })
       }))
     )
-  ].map((entry, index) => ({
-    id: `en-browse-${index}`,
-    locale: 'en',
-    ...entry
-  }))
+  ]
 }
 
-function searchCases(
-  corpusByLocale: Map<string, CorpusTemplate[]>
-): GoldenCase[] {
-  const english = corpusByLocale.get('en') ?? []
-  const exact = english
-    .filter((_, index) => index % 50 === 0)
-    .flatMap((template) => [template.name, template.title ?? template.name])
+function searchCases(englishCorpus: CorpusTemplate[]): GoldenCase[] {
+  const exact = new Set(
+    englishCorpus
+      .filter((_, index) => index % 50 === 0)
+      .flatMap((template) => [template.name, template.title ?? template.name])
+  )
   const searches = [
     ...queries.searches.map(({ locale, q }) => ({
       locale,
       q,
       source: 'search'
     })),
-    ...exact.map((q) => ({ locale: 'en', q, source: 'exact-name-or-title' }))
-  ]
-  const fromSearches = searches.flatMap(({ locale, q, source }, index) =>
-    (['relevance', 'popular'] as GoldenSort[]).map((sort) => ({
-      id: `${locale}-search-${index}-${sort}`,
-      locale,
-      source,
-      query: query({ q, sort })
-    }))
-  )
-  const fromEvals = queries.mcpEvals.map(({ case: name, q, tag, sort }) => ({
-    id: `mcp-eval-${name}`,
-    locale: 'en',
-    source: `mcp-eval:${name}@${queries.evalsCommit}`,
-    query: query({
+    ...[...exact].map((q) => ({
+      locale: 'en',
       q,
-      tag: tag ?? [],
-      sort: (sort ?? (q ? 'relevance' : 'default')) as GoldenSort
-    })
-  }))
+      source: 'exact-name-or-title'
+    }))
+  ]
+  const fromSearches = searches.flatMap(({ locale, q, source }) =>
+    SEARCH_SORTS.map((sort) => ({ locale, source, query: query({ q, sort }) }))
+  )
+  const fromEvals = queries.mcpEvals.map(({ case: name, q, tag, sort }) => {
+    const evalSort = sort ?? (q ? 'relevance' : 'default')
+    if (!isGoldenSort(evalSort)) throw new Error(`Unknown sort ${evalSort}`)
+    return {
+      locale: 'en',
+      source: `mcp-eval:${name}@${queries.evalsCommit}`,
+      query: query({ q, tag: tag ?? [], sort: evalSort })
+    }
+  })
   return [...fromSearches, ...fromEvals]
 }
 
@@ -160,7 +182,7 @@ const corpusByLocale = new Map(
 const englishCorpus = corpusByLocale.get('en') ?? []
 const cases = [
   ...browseCases(english, englishCorpus),
-  ...searchCases(corpusByLocale)
+  ...searchCases(englishCorpus)
 ]
 
 mkdirSync(outDir, { recursive: true })
@@ -174,16 +196,31 @@ const answers = cases.map((golden) => {
   const corpus = corpusByLocale.get(golden.locale) ?? englishCorpus
   const { names, facets } = goldenAnswer(corpus, english, golden.query, now)
   return {
+    id: caseId(golden),
     ...golden,
+    reachable: reachableInDialog(golden) ? 'dialog' : 'api',
     total: names.length,
     top: names.slice(0, TOP_NAMES),
     namesSha256: createHash('sha256').update(names.join('\n')).digest('hex'),
     facets
   }
 })
+const ids = new Set(answers.map(({ id }) => id))
+if (ids.size !== answers.length) throw new Error('Two cases have the same id')
 writeFileSync(
   join(outDir, 'cases.json'),
-  `${JSON.stringify({ now: values.now, surface: 'cloud', sidebar: sidebarKeys(english), cases: answers })}\n`
+  `${JSON.stringify({
+    now: values.now,
+    surface: 'cloud',
+    collation: {
+      locale: collation.locale,
+      numeric: true,
+      sensitivity: 'base',
+      icu: process.versions.icu
+    },
+    sidebar: sidebarKeys(english),
+    cases: answers
+  })}\n`
 )
 process.stdout.write(
   `Wrote ${answers.length} cases for ${locales.join(', ')} to ${outDir}\n`
