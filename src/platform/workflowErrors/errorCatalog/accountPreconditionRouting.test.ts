@@ -4,7 +4,7 @@ import {
   isAccountPreconditionCatalogId,
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
-  promptRefusalMessageKey,
+  budgetCapRefusalMessage,
   promptRefusalPrecondition,
   servedRunRefusal,
   withRefusalReason,
@@ -266,7 +266,14 @@ describe('withRefusalReason', () => {
 })
 
 describe('servedRunRefusal', () => {
-  const capRefusal = (deniedReason: string) => ({
+  const capRefusal = (
+    deniedReason: string,
+    budget: Record<string, unknown> = {
+      scope_kind: 'workspace',
+      resets_at: '2026-12-01T00:00:00Z',
+      set_by: 'u1'
+    }
+  ) => ({
     error_type: 'budget_exceeded',
     denied_reason: deniedReason,
     error: {
@@ -274,35 +281,57 @@ describe('servedRunRefusal', () => {
       reason: 'budget_exceeded',
       message: 'A workspace budget has been reached.'
     },
-    budget: {
-      scope_kind: 'workspace',
-      resets_at: '2026-12-01T00:00:00Z',
-      set_by: 'u1'
-    }
+    budget
   })
+  const readBudgetCaps = (response: unknown) =>
+    budgetCapRefusalMessage(
+      withRefusalReason(
+        { type: 'PAYMENT_REQUIRED', message: '', details: '' },
+        servedRunRefusal(response, { readsBudgetCaps: true })
+      )
+    )
 
   it.for([
-    ['workspace_cap_exceeded', 'subscription.plansLink.runRefusedWorkspaceCap'],
-    ['user_cap_exceeded', 'subscription.plansLink.runRefusedUserCap'],
-    ['api_key_cap_exceeded', undefined],
-    ['deployment_cap_exceeded', undefined]
+    [
+      'workspace_cap_exceeded',
+      'subscription.plansLink.budgetRefused.workspace'
+    ],
+    ['user_cap_exceeded', 'subscription.plansLink.budgetRefused.user'],
+    ['api_key_cap_exceeded', 'subscription.plansLink.budgetRefused.apiKey']
   ] as const)(
-    'reads the hard cap %s from denied_reason when budget caps are read',
-    ([deniedReason, messageKey]) => {
-      expect(
-        promptRefusalMessageKey(
-          servedRunRefusal(capRefusal(deniedReason), { readsBudgetCaps: true })
-        )
-      ).toBe(messageKey)
+    'names the %s sentence and its reset date',
+    ([deniedReason, key]) => {
+      expect(readBudgetCaps(capRefusal(deniedReason))).toEqual({
+        key,
+        resetsAt: '2026-12-01T00:00:00Z'
+      })
     }
   )
 
-  it('keeps the served error.reason when budget caps are not read', () => {
+  it('names the deployment sentence without a reset date', () => {
+    expect(readBudgetCaps(capRefusal('deployment_cap_exceeded'))).toEqual({
+      key: 'subscription.plansLink.budgetRefused.deployment'
+    })
+  })
+
+  it('drops the reset date from the sentence when the budget has none', () => {
+    expect(
+      readBudgetCaps(
+        capRefusal('workspace_cap_exceeded', { scope_kind: 'workspace' })
+      )
+    ).toEqual({ key: 'subscription.plansLink.budgetRefused.workspaceNoDate' })
+  })
+
+  it('keeps the served error when budget caps are not read', () => {
     expect(
       servedRunRefusal(capRefusal('workspace_cap_exceeded'), {
         readsBudgetCaps: false
       })
     ).toEqual(capRefusal('workspace_cap_exceeded').error)
+  })
+
+  it('serves no budget sentence for a cap reason it does not know', () => {
+    expect(readBudgetCaps(capRefusal('project_cap_exceeded'))).toBeUndefined()
   })
 
   it('passes a refusal that is not a hard cap through unchanged', () => {
@@ -320,11 +349,7 @@ describe('servedRunRefusal', () => {
     [null],
     ['a plain string body'],
     [{ error_type: 'budget_exceeded' }]
-  ])('serves no refusal reason for %o', ([response]) => {
-    expect(
-      promptRefusalMessageKey(
-        servedRunRefusal(response, { readsBudgetCaps: true })
-      )
-    ).toBe(undefined)
+  ])('serves no budget sentence for %o', ([response]) => {
+    expect(readBudgetCaps(response)).toBeUndefined()
   })
 })

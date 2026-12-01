@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+
+import { resolvePromptErrorMessage } from './promptErrorResolver'
+
+const budgetCapError = {
+  type: 'PAYMENT_REQUIRED',
+  message: 'A workspace budget has been reached.',
+  details: '',
+  budget_cap: 'workspace',
+  budget_resets_at: '2026-12-15T12:00:00Z'
+}
+
+describe('resolvePromptErrorMessage for a hard-cap refusal', () => {
+  it('names the budget, its reset date and that running jobs finish on Cloud', () => {
+    expect(
+      resolvePromptErrorMessage(budgetCapError, { isCloud: true })
+    ).toEqual({
+      displayTitle: "Your workflow didn't run",
+      displayMessage:
+        'This workspace has used its budget for this month. You can run again on Dec 15, or contact a workspace owner to raise it. Jobs that are already running will finish.'
+    })
+  })
+
+  it('keeps the deployment sentence free of a reset date', () => {
+    const deploymentCapError = { ...budgetCapError, budget_cap: 'deployment' }
+    expect(
+      resolvePromptErrorMessage(deploymentCapError, { isCloud: true })
+        .displayMessage
+    ).toBe(
+      "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again. Jobs that are already running will finish."
+    )
+  })
+
+  it('does not use the budget sentence off Cloud', () => {
+    expect(
+      resolvePromptErrorMessage(budgetCapError, { isCloud: false }).displayTitle
+    ).toBeUndefined()
+  })
+})
