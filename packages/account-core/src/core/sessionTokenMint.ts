@@ -12,6 +12,7 @@ import {
 import { isCredentialFresh } from './credentialCache'
 import { COMFY_CLIENT } from './requestAuth'
 import { timedSignal } from './requestTimeout'
+import { clockSkewMs } from './serverClock'
 import { SSO_REQUIRED_SERVER_CODE } from './ssoRequired'
 import type {
   AccountCredential,
@@ -197,10 +198,11 @@ export function createSessionTokenMint({
         ),
         signal
       })
+      const skewMs = clockSkewMs(response, now())
       const body = await readJson(response)
       if (signal?.aborted) return failure('SESSION_UNAVAILABLE')
       return response.ok
-        ? credentialFrom(session, response.status, body)
+        ? credentialFrom(session, response.status, body, skewMs)
         : classifyFailure(response, body, now())
     } catch {
       return failure('SESSION_UNAVAILABLE')
@@ -212,11 +214,12 @@ export function createSessionTokenMint({
   function credentialFrom(
     session: WebSession,
     status: number,
-    body: unknown
+    body: unknown,
+    skewMs: number
   ): SessionTokenResult {
     const parsed = zExchangeTokenResponse.safeParse(body)
     const expiresAt = parsed.success
-      ? Date.parse(parsed.data.expires_at)
+      ? Date.parse(parsed.data.expires_at) + skewMs
       : Number.NaN
     if (!parsed.success || parsed.data.token === '' || !(expiresAt > now())) {
       return failure('SESSION_UNAVAILABLE', status)
