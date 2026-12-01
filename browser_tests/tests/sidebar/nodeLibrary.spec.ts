@@ -55,6 +55,14 @@ async function holdNextBookmarksSave(page: Page) {
   return { heldSave }
 }
 
+async function settingSaveAnswered(page: Page, settingId: string) {
+  await page.waitForResponse(
+    (r) =>
+      r.request().method() === 'POST' &&
+      r.url().endsWith(`/api/settings/${settingId}`)
+  )
+}
+
 async function startFolderRename(
   comfyPage: ComfyPage,
   folderName: string,
@@ -458,7 +466,6 @@ test.describe('Node library bookmark folder edits while saving', () => {
     comfyPage
   }) => {
     const tab = comfyPage.menu.nodeLibraryTab
-    const renameInput = comfyPage.page.locator('input.editable-text')
     const { heldSave } = await holdNextBookmarksSave(comfyPage.page)
 
     await startFolderRename(comfyPage, 'foo', 'bar')
@@ -478,8 +485,12 @@ test.describe('Node library bookmark folder edits while saving', () => {
     })
 
     await test.step('The same delete succeeds once the rename is saved', async () => {
+      const renameSaved = Promise.all([
+        settingSaveAnswered(comfyPage.page, bookmarksSettingId),
+        settingSaveAnswered(comfyPage.page, bookmarksCustomizationSettingId)
+      ])
       await renameSave.fallback()
-      await expect(renameInput).toBeHidden()
+      await renameSaved
 
       await tab.getFolder('baz').click({ button: 'right' })
       await comfyPage.page.getByLabel('Delete').click()
@@ -493,15 +504,18 @@ test.describe('Node library bookmark folder edits while saving', () => {
     comfyPage
   }) => {
     const tab = comfyPage.menu.nodeLibraryTab
-    const renameInput = comfyPage.page.locator('input.editable-text')
     const { heldSave } = await holdNextBookmarksSave(comfyPage.page)
 
     await startFolderRename(comfyPage, 'foo', 'bar')
     const renameSave = await heldSave
 
     await test.step('A 413 answer restores the old folder name', async () => {
+      const refusalReceived = settingSaveAnswered(
+        comfyPage.page,
+        bookmarksSettingId
+      )
       await renameSave.fulfill({ status: 413 })
-      await expect(renameInput).toBeHidden()
+      await refusalReceived
 
       await expect(tab.getFolder('foo')).toBeVisible()
       await expect(tab.getFolder('bar')).toHaveCount(0)
