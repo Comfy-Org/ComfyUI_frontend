@@ -228,7 +228,7 @@ describe('Composer skill selection', () => {
     expect(listSkillPacks).toHaveBeenCalledTimes(2)
   })
 
-  it('shows the local host instruction in the slash menu', async () => {
+  it('shows the local host instruction without Retry in the slash menu', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError(
         'Open http://127.0.0.1:8188 to use the agent.',
@@ -246,7 +246,7 @@ describe('Composer skill selection', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Open http://127.0.0.1:8188 to use the agent.'
     )
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it.for([404, 503])(
@@ -1023,7 +1023,7 @@ describe('Composer skill selection', () => {
       expect(screen.getByRole('menuitem', { name: 'Back' })).toBeVisible()
     })
 
-    it('shows why the local agent refused the page in the skills submenu', async () => {
+    it('shows why the local agent refused the page without Retry in the skills submenu', async () => {
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
         new SkillPacksApiError(
           'Open http://127.0.0.1:8188 to use the agent.',
@@ -1039,7 +1039,7 @@ describe('Composer skill selection', () => {
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Open http://127.0.0.1:8188 to use the agent.'
       )
-      expect(screen.getByRole('menuitem', { name: 'Retry' })).toBeVisible()
+      expect(screen.queryByRole('menuitem', { name: 'Retry' })).toBeNull()
     })
 
     it('says there are no skills yet for an empty list it already confirmed, including while it refreshes', async () => {

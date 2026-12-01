@@ -3,13 +3,19 @@ import { computed } from 'vue'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
-export type SkillCatalogStatus = 'loading' | 'empty' | 'failed' | 'unavailable'
+export type SkillCatalogStatus =
+  | 'loading'
+  | 'empty'
+  | 'failed'
+  | 'refused'
+  | 'unavailable'
 export type BuiltinSkillCatalogStatus = 'loading' | 'failed' | 'refused'
 
 export const SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.skillsLoading',
   empty: 'agent.noSkillsYet',
   failed: 'agent.skillsLoadError',
+  refused: 'agent.skillsLoadError',
   unavailable: 'agent.skillsUnavailable'
 } as const satisfies Record<SkillCatalogStatus, string>
 
@@ -25,7 +31,9 @@ export function useSkillCatalogStatus() {
   return computed<SkillCatalogStatus | undefined>(() => {
     if (skills.packs.length > 0) return undefined
     if (skills.loading) return skills.catalogConfirmed ? 'empty' : 'loading'
-    if (skills.loadFailed) return 'failed'
+    if (skills.loadFailed) {
+      return skills.loadFailureReason ? 'refused' : 'failed'
+    }
     if (skills.catalogUnavailable) return 'unavailable'
     return skills.catalogConfirmed ? 'empty' : 'loading'
   })

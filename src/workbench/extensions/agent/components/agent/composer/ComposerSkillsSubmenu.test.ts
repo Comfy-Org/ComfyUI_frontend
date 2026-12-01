@@ -451,7 +451,7 @@ describe('Composer skills submenu groups', () => {
     expect(userRowAfter).toHaveFocus()
   })
 
-  it('shows the host loopback refusal once with no Comfy group when both catalogs return 403 agent_loopback_only', async () => {
+  it('shows the host loopback refusal once without a Retry item and with no Comfy group when both catalogs return 403 agent_loopback_only', async () => {
     const hostReason =
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listSkillPacks).mockRejectedValue(
@@ -475,7 +475,39 @@ describe('Composer skills submenu groups', () => {
 
     await waitFor(() => expect(screen.getAllByRole('status')).toHaveLength(1))
     expect(screen.getByRole('status')).toHaveTextContent(hostReason)
+    expect(screen.queryByRole('menuitem', { name: 'Retry' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Comfy skills' })).toBeNull()
+  })
+
+  it('shows the host loopback refusal without a Retry item when only user skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    const { skills } = mountComposer({ userPacks: [] })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+
+    await openSkillsSubmenu()
+
+    const userGroup = await screen.findByRole('group', {
+      name: 'Your skills'
+    })
+    await waitFor(() =>
+      expect(within(userGroup).getByRole('status')).toHaveTextContent(
+        hostReason
+      )
+    )
+    expect(
+      within(userGroup).queryByRole('menuitem', { name: 'Retry' })
+    ).toBeNull()
+    expect(
+      within(screen.getByRole('group', { name: 'Comfy skills' })).getByRole(
+        'menuitem',
+        { name: 'batch-generation' }
+      )
+    ).toBeVisible()
   })
 
   it('shows the host loopback refusal without a Retry item when only Comfy skills return 403 agent_loopback_only', async () => {

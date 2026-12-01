@@ -38,6 +38,11 @@ describe('useSkillCatalogStatus', () => {
       when: 'a refresh failed after a confirmed listing',
       state: { catalogConfirmed: true, loadFailed: true },
       status: 'failed'
+    },
+    {
+      when: 'the listing was refused by the loopback-only fence',
+      state: { loadFailed: true, loadFailureReason: 'Open 127.0.0.1' },
+      status: 'refused'
     }
   ] as const)('is $status when $when', ({ state, status }) => {
     Object.assign(useSkillPacksStore(), state)

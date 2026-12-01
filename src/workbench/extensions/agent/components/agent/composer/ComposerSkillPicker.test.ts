@@ -408,7 +408,7 @@ describe('Composer slash skill picker groups', () => {
     expect(within(menu).queryByRole('status')).toBeNull()
   })
 
-  it('shows the loopback refusal once in the slash picker when both catalogs return 403 agent_loopback_only', async () => {
+  it('shows the loopback refusal once without Retry in the slash picker when both catalogs return 403 agent_loopback_only', async () => {
     const hostReason =
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listSkillPacks).mockRejectedValue(
@@ -435,6 +435,29 @@ describe('Composer slash skill picker groups', () => {
       expect(within(menu).getAllByRole('status')).toHaveLength(1)
     )
     expect(within(menu).getByRole('status')).toHaveTextContent(hostReason)
+    expect(within(menu).queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('shows the host loopback refusal without Retry in the slash picker when only user skills return 403 agent_loopback_only', async () => {
+    const hostReason =
+      'The agent only works when ComfyUI is opened on this computer.'
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+    )
+    const { skills } = mountComposer({ userPacks: [] })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+
+    await typeInComposer('/')
+
+    const menu = screen.getByRole('menu', { name: 'Skills' })
+    expect(
+      within(menu).getByRole('menuitem', { name: 'batch-generation' })
+    ).toBeVisible()
+    expect(await within(menu).findByRole('status')).toHaveTextContent(
+      hostReason
+    )
+    expect(within(menu).queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
   it('shows the host loopback refusal without Retry in the slash picker when only Comfy skills return 403 agent_loopback_only', async () => {
