@@ -161,6 +161,10 @@ export async function withFullResolutionTextures<T>(
     return copy
   }
 
+  const originals = new Map<
+    THREE.Mesh | THREE.Points | THREE.Line,
+    THREE.Material | THREE.Material[]
+  >()
   try {
     for (const child of renderablesOf(model)) {
       const materials = Array.isArray(child.material)
@@ -170,10 +174,12 @@ export async function withFullResolutionTextures<T>(
       for (const material of materials) {
         restored.push(await restoreMaterial(material))
       }
+      originals.set(child, child.material)
       child.material = Array.isArray(child.material) ? restored : restored[0]
     }
     return await task()
   } finally {
+    for (const [child, material] of originals) child.material = material
     for (const bitmap of restoredImages.values()) bitmap.close()
   }
 }

@@ -205,6 +205,47 @@ describe('withFullResolutionTextures', () => {
     expect(createImageBitmapMock).toHaveBeenCalledOnce()
   })
 
+  it.for([
+    { outcome: 'the task resolves', failDecode: false, failTask: false },
+    { outcome: 'the task rejects', failDecode: false, failTask: true },
+    { outcome: 'a later decode fails', failDecode: true, failTask: false }
+  ])(
+    'puts the original materials back when $outcome',
+    async ({ failDecode, failTask }) => {
+      fetchMock.mockImplementation(async () => imageResponse(4096, 4096))
+      const parser = await textureParser(['a.jpg', 'b.jpg'])
+      const materials = [
+        new THREE.MeshStandardMaterial({ map: await parser.loadTexture(0) }),
+        new THREE.MeshStandardMaterial({ map: await parser.loadTexture(1) })
+      ]
+      const meshes = materials.map(
+        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material)
+      )
+      const model = new THREE.Group().add(...meshes)
+      const decoded: FakeImageBitmap[] = []
+      createImageBitmapMock.mockClear()
+      createImageBitmapMock.mockImplementation(async () => {
+        if (failDecode && decoded.length === 1) throw new Error('decode failed')
+        const bitmap = new FakeImageBitmap(4096, 4096)
+        decoded.push(bitmap)
+        return bitmap
+      })
+
+      const [settled] = await Promise.allSettled([
+        withFullResolutionTextures(model, async () => {
+          if (failTask) throw new Error('export failed')
+        })
+      ])
+
+      expect(settled.status).toBe(
+        failDecode || failTask ? 'rejected' : 'fulfilled'
+      )
+      expect(meshes[0].material).toBe(materials[0])
+      expect(meshes[1].material).toBe(materials[1])
+      for (const bitmap of decoded) expect(bitmap.close).toHaveBeenCalledOnce()
+    }
+  )
+
   it('runs the task unchanged when no texture was downsized', async () => {
     const material = new THREE.MeshStandardMaterial({
       map: new THREE.Texture()
