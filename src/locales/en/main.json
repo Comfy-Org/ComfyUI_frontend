@@ -6517,7 +6517,25 @@
     "partner": "Partner",
     "results": "Template and agent results",
     "loadFailed": "Couldn't load templates.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "recents": "Recents",
+    "seeAll": "See all",
+    "editedAgo": "Edited {time}",
+    "justNow": "just now",
+    "prototypeStates": {
+      "title": "Prototype states",
+      "show": "Show prototype states",
+      "hide": "Hide prototype states",
+      "user": "User",
+      "realUser": "Real data",
+      "returningUser": "Returning",
+      "newUser": "New",
+      "search": "Search",
+      "emptyQuery": "Empty",
+      "strongMatch": "Strong match",
+      "partialMatch": "Partial",
+      "noMatch": "No match"
+    }
   },
   "agent": {
     "previewAsset": "Preview {name}",

@@ -1,5 +1,5 @@
 <template>
-  <section class="mt-4 flex w-full flex-col gap-2">
+  <section class="flex w-full flex-col gap-2">
     <Button
       variant="link"
       size="link"
