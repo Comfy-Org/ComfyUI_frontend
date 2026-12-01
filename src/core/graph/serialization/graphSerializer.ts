@@ -15,20 +15,14 @@ import type {
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
 import { serialisableLinkType } from '@/lib/litegraph/src/LLink'
-import {
-  compactLinkPresentation,
-  useLinkPresentationStore
-} from '@/stores/linkPresentationStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
   SerialisableGraph,
-  SerialisableLLink,
   SerialisableReroute
 } from '@comfyorg/graph-model/serialisation'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -214,15 +208,15 @@ function writeLinkExtensions(
 
 function writeLinkPresentation(
   extra: LGraphExtra,
-  documentLinks: SerialisableLLink[] | undefined,
-  linkIds: ReadonlySet<LinkId>
+  graph: LGraph,
+  links: LLink[]
 ): LGraphExtra {
+  const presentationStore = useLinkPresentationStore()
+  const scope = graphScopeOf(graph)
   const linkPresentation = Object.fromEntries(
-    (documentLinks ?? []).flatMap((link): [string, LinkPresentation][] => {
-      const presentation = compactLinkPresentation(link)
-      return presentation && linkIds.has(toLinkId(link.id))
-        ? [[String(link.id), presentation]]
-        : []
+    links.flatMap((link): [string, LinkPresentation][] => {
+      const presentation = presentationStore.getPresentation(scope, link.id)
+      return presentation ? [[String(link.id), { ...presentation }]] : []
     })
   )
   if (!Object.keys(linkPresentation).length) return extra
@@ -288,7 +282,6 @@ export function serializeWorkflow(
     state,
     groups,
     nodes,
-    links: documentLinks,
     reroutes,
     extra: documentExtra,
     extensions,
@@ -303,8 +296,8 @@ export function serializeWorkflow(
   )
   const withPresentation = writeLinkPresentation(
     withLinkExtensions,
-    documentLinks,
-    new Set(graph.links.keys())
+    graph,
+    linkArray
   )
   const extra = writeReroutes(withPresentation, reroutes)
 
