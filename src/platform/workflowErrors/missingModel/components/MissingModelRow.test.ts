@@ -297,6 +297,33 @@ describe('MissingModelRow', () => {
       expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
     })
 
+    it('keeps the model path intact in the accessible name', () => {
+      mockIsCloud.value = false
+      const model = makeUnresolvableModel()
+      model.name = 'SD1.5/model.safetensors'
+
+      renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
+
+      // i18n runs with escapeParameter: true, which turns "/" into "&#x2F;" in a
+      // plain-text attribute unless the call opts out.
+      expect(
+        screen.getByTestId('missing-model-ask-agent')
+      ).toHaveAccessibleName('Ask agent about SD1.5/model.safetensors')
+    })
+
+    it('stays out of the way of an available replacement', () => {
+      mockIsCloud.value = false
+      const model = makeUnresolvableModel()
+      model.replacements = ['other-model.safetensors']
+
+      renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
+
+      expect(
+        screen.getByTestId('missing-model-use-replacement')
+      ).toBeInTheDocument()
+      expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
+    })
+
     it('offers nothing when the agent is unavailable', () => {
       mockIsCloud.value = false
 

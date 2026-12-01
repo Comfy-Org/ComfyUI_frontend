@@ -588,6 +588,8 @@ const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
 /**
  * Stated as the absence of the other actions rather than a restatement of their
  * inputs, so adding or loosening a remedy suppresses this one automatically.
+ * Replacements count as a remedy even though they render below the action row:
+ * a row offering `Use <replacement>` already has a working fix.
  * The cases that reach it: a cloud install that cannot import, and a local
  * install whose model has no URL, no directory, a URL outside the download
  * allowlist, or a filename we cannot validate.
@@ -597,11 +599,16 @@ const showAskAgentAction = computed(
     canAskAgent.value &&
     !showImportAction.value &&
     !showDownloadAction.value &&
-    !showGatedRepoAction.value
+    !showGatedRepoAction.value &&
+    !model.replacements?.length
 )
 
 const askAgentLabel = computed(() =>
-  t('rightSidePanel.askAgentAbout', { title: model.name })
+  t(
+    'rightSidePanel.askAgentAbout',
+    { title: model.name },
+    { escapeParameter: false }
+  )
 )
 
 function handleAskAgent() {
