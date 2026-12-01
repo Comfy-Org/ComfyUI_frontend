@@ -33,4 +33,11 @@ describe('entryPointAskKey', () => {
     expect(i18n.global.t(key, 1)).toBe('Why did this download fail?')
     expect(i18n.global.t(key, 2)).toBe('Why did these downloads fail?')
   })
+
+  it('asks to fix one issue or several', () => {
+    const key = entryPointAskKey('workflow_issues', 'local')
+
+    expect(i18n.global.t(key, 1)).toBe('Fix this issue.')
+    expect(i18n.global.t(key, 3)).toBe('Fix these issues.')
+  })
 })

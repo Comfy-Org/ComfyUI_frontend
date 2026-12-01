@@ -59,6 +59,19 @@ describe('useAskAgentAboutIssues', () => {
     expect(panel.pendingErrorContext).toMatchObject(CONTEXT)
   })
 
+  it('routes an issues ask through the workflow issues entry point so it pre-fills', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT)
+
+    expect(panel.pendingErrorContext).toMatchObject({
+      ...CONTEXT,
+      entryPoint: 'workflow_issues'
+    })
+  })
+
   it('leaves the skills screen so the attached context is visible', async () => {
     const panel = useAgentPanelStore()
     panel.enabled = true
