@@ -7,10 +7,11 @@ import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAskAgentAboutJob } from '@/components/queue/job/useAskAgentAboutJob'
+import {
+  openJobWorkflowInNewTab,
+  useAskAgentAboutJob
+} from '@/components/queue/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
@@ -38,8 +39,6 @@ export function useJobMenu(
   currentMenuItem: () => JobListItem | null = () => null,
   onInspectAsset?: (item: JobListItem) => void
 ) {
-  const workflowStore = useWorkflowStore()
-  const workflowService = useWorkflowService()
   const queueStore = useQueueStore()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
@@ -54,15 +53,8 @@ export function useJobMenu(
   const openJobWorkflow = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    const data = await getJobWorkflow(target.id)
-    if (!data) return
-    const filename = `Job ${target.id}.json`
-    const temp = workflowStore.createTemporary(filename, data)
     try {
-      await workflowService.openWorkflow(temp, {
-        initiator: 'user',
-        opening: 'brought_in'
-      })
+      await openJobWorkflowInNewTab(target.id)
     } catch (error) {
       useDialogService().showErrorDialog(error, {
         title: t('errorDialog.queueOpenWorkflowFailedTitle'),

@@ -8,6 +8,18 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
+/** Opens a job's workflow in a new tab; false when the job has none. */
+export async function openJobWorkflowInNewTab(jobId: string): Promise<boolean> {
+  const data = await getJobWorkflow(jobId)
+  if (!data) return false
+  const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
+  await useWorkflowService().openWorkflow(temp, {
+    initiator: 'user',
+    opening: 'brought_in'
+  })
+  return true
+}
+
 /**
  * Asks the agent about a failed job in the chat of the workflow the job ran:
  * its open tab, or a new tab with the job's workflow.
@@ -27,14 +39,9 @@ export function useAskAgentAboutJob() {
       await workflowService.openWorkflow(open)
       return true
     }
-    const data = await getJobWorkflow(task.jobId)
-    if (!data) return workflowId === undefined
-    const temp = workflowStore.createTemporary(`Job ${task.jobId}.json`, data)
-    await workflowService.openWorkflow(temp, {
-      initiator: 'user',
-      opening: 'brought_in'
-    })
-    return true
+    return (
+      (await openJobWorkflowInNewTab(task.jobId)) || workflowId === undefined
+    )
   }
 
   async function ask(task: TaskItemImpl, label: string): Promise<void> {
