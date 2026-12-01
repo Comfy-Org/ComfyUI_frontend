@@ -1,11 +1,5 @@
 import type { MessageEnvelope, MessageExposure } from './messageArbiter'
 
-/**
- * Lifecycle events come from the arbiter path, never from a vendor's
- * eligibility callback. One attempt is one try to show one message version:
- * it starts when the decision is made and ends with exactly one final
- * outcome.
- */
 type LifecycleKind =
   | 'eligible'
   | 'shown'
@@ -18,7 +12,6 @@ type LifecycleKind =
   | 'expired'
   | 'displaced'
 
-/** Final outcomes that need the message to have rendered first. */
 const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
   'dismissed',
   'actioned',
@@ -27,11 +20,6 @@ const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
   'displaced'
 ])
 
-/**
- * Whether a step may follow the attempt's state. `shown` comes once; every
- * other step is final, and render outcomes need `shown` while `deferred`,
- * `suppressed` and `collision` need its absence.
- */
 function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
   if (kind === 'shown') return !shown
   return AFTER_SHOWN.has(kind) === shown
@@ -67,11 +55,7 @@ export interface AttemptTracker {
     message: Pick<MessageEnvelope, 'id' | 'version'>,
     at: number
   ) => LifecycleEvent
-  /**
-   * Records one step. Returns null, and emits nothing, for an unknown
-   * attempt, a second final outcome, a second `shown`, or a step out of
-   * order.
-   */
+  /** Records one step; null for an unknown attempt or a step out of order. */
   record: (
     attemptId: string,
     kind: Exclude<LifecycleKind, 'eligible'>,
@@ -135,10 +119,8 @@ export function createAttemptTracker(
 }
 
 /**
- * Applies one event to the message's exposure. `shown` counts a showing;
- * dismissed, actioned and completed make it done, except that a dismissed
- * critical message only closes for this session. `displaced`, `expired`,
- * `collision`, `deferred` and `suppressed` never count toward done.
+ * Applies one event to exposure. Only dismissed, actioned and completed count
+ * toward done; a dismissed critical message closes for this session only.
  */
 export function applyLifecycleEvent(
   exposure: MessageExposure | undefined,

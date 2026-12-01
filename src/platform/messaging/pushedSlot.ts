@@ -1,13 +1,3 @@
-/**
- * One pushed-message slot across every tab of this origin.
- *
- * A tab that wants to render a pushed message claims the slot first. The
- * claim is a Web Lock, so the browser releases it when the tab closes or
- * crashes. The day's push is spent only when the caller confirms the message
- * actually rendered, and the budget is re-read under the lock so two tabs
- * that both decided from a stale "nothing pushed today" cannot both spend it.
- */
-
 const SLOT_LOCK_NAME = 'Comfy.Messaging.PushedSlot'
 const DEFAULT_RENDER_TIMEOUT_MS = 5_000
 
@@ -48,11 +38,7 @@ export interface SlotRequest {
 }
 
 interface SlotClaim {
-  /**
-   * Spends the budget. Returns false if the claim already ended, was already
-   * confirmed, or the budget could not be saved (then nothing changes and
-   * the caller may retry or release).
-   */
+  /** Spends the budget; false if the claim ended or the spend was not saved. */
   confirmRender: () => boolean
   /** Frees the slot. Safe to call more than once. */
   release: () => void
@@ -103,12 +89,7 @@ function budgetBlock(
   }
 }
 
-/**
- * Tries to take the slot without waiting. A held slot or a budget already
- * spent today returns the reason; the caller defers the message. A budget
- * that cannot be read refuses budget-using claims rather than risk a second
- * push.
- */
+/** Tries to take the slot without waiting; otherwise returns why not. */
 export function claimPushedSlot(
   locks: SlotLocks,
   store: BudgetStore,
