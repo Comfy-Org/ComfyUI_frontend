@@ -57,5 +57,11 @@ const label = computed(() =>
       </div>
       <div v-text="label" />
     </div>
+    <div
+      v-if="!hasInvalidNodes"
+      class="mt-1 text-center text-xs text-muted-foreground"
+      data-testid="free-tier-max-duration"
+      v-text="t('actionbar.freeTierMaxDuration')"
+    />
   </div>
 </template>

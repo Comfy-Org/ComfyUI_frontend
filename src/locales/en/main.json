@@ -5217,6 +5217,7 @@
     "feedbackTooltip": "Feedback",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} runs left",
     "freeTierPartner": "Partner nodes need a paid plan",
+    "freeTierMaxDuration": "Free runs stop after @:subscription.maxDuration.free",
     "partnerRunGate": {
       "signInCaption": "Partner nodes require an account",
       "signInToRun": "Sign in to run"
