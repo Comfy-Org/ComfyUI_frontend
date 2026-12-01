@@ -48,7 +48,7 @@ export const CORE_SETTINGS: SettingParams[] = [
       'V15 shows template cards and a Blank canvas card under the prompt. V16 shows a blank canvas link and a template band at the bottom.',
     type: 'combo',
     options: ['V15', 'V16'],
-    defaultValue: 'V16',
+    defaultValue: 'V15',
     experimental: true
   },
   {

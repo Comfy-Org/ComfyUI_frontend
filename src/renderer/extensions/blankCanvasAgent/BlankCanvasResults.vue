@@ -116,6 +116,7 @@ const {
   isSearching: boolean
   canAskAgent: boolean
   isOpeningAgent: boolean
+  /** The option Enter acts on: the first one, or the one picked with the arrow keys. */
   activeTarget: BlankCanvasTarget | null
   loadingTemplateId?: string | null
 }>()
