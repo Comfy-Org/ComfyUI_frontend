@@ -487,6 +487,21 @@ describe('Composer', () => {
     expect(useAgentComposerStore().prompt.text).toBe('draft!')
   })
 
+  it('a focus request made before the draft is restored lands at the end of the restored draft', async () => {
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    useAgentComposerStore().applyEditorPrompt({ text: 'hello', references: [] })
+    useAgentPanelStore().open('topbar_button')
+    await nextTick()
+
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('hello!')
+  })
+
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'
     const props = {

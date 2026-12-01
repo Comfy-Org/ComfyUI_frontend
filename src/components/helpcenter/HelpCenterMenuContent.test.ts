@@ -1,3 +1,4 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import axios from 'axios'
@@ -17,6 +18,7 @@ import { useManagerState } from '@/platform/customNodes/manager/composables/useM
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { useTelemetry } from '@comfyorg/telemetry'
+import type { TelemetryDispatcher } from '@comfyorg/telemetry/types'
 
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
@@ -66,7 +68,7 @@ function mockTelemetry() {
     trackHelpCenterClosed: vi.fn()
   }
   vi.mocked(useTelemetry).mockReturnValue(
-    telemetry as unknown as ReturnType<typeof useTelemetry>
+    fromPartial<TelemetryDispatcher>(telemetry)
   )
   return telemetry
 }

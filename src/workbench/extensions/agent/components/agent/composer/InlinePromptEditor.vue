@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
 import type {
-  ComposerInsertionPoint,
+  ComposerCaretRequest,
   ComposerPrompt
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
@@ -78,7 +78,7 @@ const {
   editableWorkflowId?: string
   skillScope?: string
   searchHint?: string
-  caretRequest?: ComposerInsertionPoint | null
+  caretRequest?: ComposerCaretRequest | null
 }>()
 const model = defineModel<ComposerPrompt>({
   default: () => ({ text: '', references: [] })
@@ -416,6 +416,7 @@ function nodeReferenceView(
 
 function requestedCaret(doc: Node): number | undefined {
   if (!caretRequest) return
+  if (caretRequest === 'end') return doc.content.size
   return promptInsertionPosition(doc, caretRequest)
 }
 
