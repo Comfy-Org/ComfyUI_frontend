@@ -151,7 +151,11 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnAccepted, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  onTargetRefused?: (clientMessageId?: string) => void
+  /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
+  onTurnDispatched?: (
+    clientMessageId: string | undefined,
+    workflowId: string | null
+  ) => void
   isDeletedThread?: (threadId: string) => boolean
   onAgentEvent?: (event: AgentWsEvent) => void
   onThreadActivated?: (threadId: string | null) => void
@@ -558,7 +562,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onBackgroundTurnAccepted,
     onBlankTurnAccepted,
     onOffscreenBlankSendFailed,
-    onTargetRefused,
+    onTurnDispatched,
     isDeletedThread,
     onAgentEvent,
     onThreadActivated,
@@ -1818,7 +1822,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     clientMessageId: string | undefined,
     noticeKey: string
   ): void {
-    onTargetRefused?.(clientMessageId)
     trackSendRefused('target_unavailable', clientMessageId, origin)
     recordFailedPendingSend(sendId, origin, {
       kind: 'target_unavailable',
@@ -1871,10 +1874,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function postTurn(
     threadId: string,
     input: PostMessageInput,
-    wfContext: WorkflowTurnContext | undefined
+    workflowId: string | undefined
   ): Promise<AgentTurnAccepted> {
-    if (wfContext?.id === undefined) return rest.postMessage(threadId, input)
-    return rest.postMessage(threadId, { ...input, workflowId: wfContext.id })
+    if (workflowId === undefined) return rest.postMessage(threadId, input)
+    return rest.postMessage(threadId, { ...input, workflowId })
   }
 
   function buildPostInput(
@@ -2945,7 +2948,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend
       )
       conversationStore.capturePendingSendCanvasBaseline(sendId)
-      const ack = await postTurn(threadAtSend, input, wfContext)
+      const postedWorkflowId = wfContext?.id
+      onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
+      const ack = await postTurn(threadAtSend, input, postedWorkflowId)
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
