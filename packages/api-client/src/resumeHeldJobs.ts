@@ -17,8 +17,10 @@ export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
   | { ok: false; reason: 'rejected' | 'malformed'; status: number }
 
+type FetchApi = (url: string, init?: RequestInit) => Promise<Response>
+
 async function postResume(
-  fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
+  fetchApi: FetchApi,
   body: BudgetHeldJobsResumeRequest
 ) {
   const res = await fetchApi('/billing/budgets/held-jobs/resume', {
@@ -37,35 +39,47 @@ async function postResume(
     : ({ ok: false, reason: 'malformed', status: res.status } as const)
 }
 
+type ResumePage = Awaited<ReturnType<typeof postResume>>
+
+async function* pagesForIds(fetchApi: FetchApi, jobIds: string[]) {
+  for (const ids of chunk(jobIds, RESUME_BATCH_LIMIT)) {
+    yield await postResume(fetchApi, { job_ids: ids })
+  }
+}
+
+async function* pagesForAllHeld(fetchApi: FetchApi) {
+  let cursor: string | undefined
+  do {
+    const page = await postResume(fetchApi, cursor ? { cursor } : {})
+    yield page
+    cursor = page.ok && page.more_held ? page.next_cursor : undefined
+  } while (cursor)
+}
+
+async function collectPages(
+  pages: AsyncIterable<ResumePage>
+): Promise<HeldJobsResumeOutcome> {
+  const resumedPages: HeldJobsResumed[] = []
+  for await (const page of pages) {
+    if (!page.ok) return page
+    resumedPages.push(page)
+  }
+  return {
+    ok: true,
+    resumed: resumedPages.flatMap((page) => page.resumed),
+    not_resumed: resumedPages.flatMap((page) => page.not_resumed)
+  }
+}
+
 /**
  * Resumes the given held jobs, or with no ids every held job the caller may
  * resume, following `next_cursor` while `more_held`.
  */
-export async function resumeHeldJobs(
-  fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
+export function resumeHeldJobs(
+  fetchApi: FetchApi,
   jobIds?: string[]
 ): Promise<HeldJobsResumeOutcome> {
-  const pages: HeldJobsResumed[] = []
-
-  if (jobIds?.length) {
-    for (const ids of chunk(jobIds, RESUME_BATCH_LIMIT)) {
-      const page = await postResume(fetchApi, { job_ids: ids })
-      if (!page.ok) return page
-      pages.push(page)
-    }
-  } else {
-    let cursor: string | undefined
-    do {
-      const page = await postResume(fetchApi, cursor ? { cursor } : {})
-      if (!page.ok) return page
-      pages.push(page)
-      cursor = page.more_held ? page.next_cursor : undefined
-    } while (cursor)
-  }
-
-  return {
-    ok: true,
-    resumed: pages.flatMap((page) => page.resumed),
-    not_resumed: pages.flatMap((page) => page.not_resumed)
-  }
+  return collectPages(
+    jobIds?.length ? pagesForIds(fetchApi, jobIds) : pagesForAllHeld(fetchApi)
+  )
 }
