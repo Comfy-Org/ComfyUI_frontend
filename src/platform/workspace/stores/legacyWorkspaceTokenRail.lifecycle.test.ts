@@ -746,7 +746,10 @@ describe('refreshToken', () => {
     )
   })
 
-  it('reports an exhausted refresh that had no token left to keep', async () => {
+  // The error here is not a transient one, so it skips the retry chain and
+  // settles terminally on the first attempt. That is a different route into the
+  // same reporting branch than exhausting the retries, and both need covering.
+  it('reports a non-transient refresh error that settles without retrying', async () => {
     const { rail, deps } = createRail()
     await rail.switchLegacyWorkspace('workspace-123')
     const failure = new Error('network down')
@@ -756,11 +759,33 @@ describe('refreshToken', () => {
     await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
     await refreshing
 
+    expect(deps.switchWorkspace).toHaveBeenCalledOnce()
     expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
       failure,
       'legacy_refresh_exhausted'
     )
     expect(deps.endWorkspaceSession).toHaveBeenCalled()
+  })
+
+  // The case the stage is named for: transient failures all the way through the
+  // retry chain, with nothing left to keep at the end. A held token that is
+  // still valid takes the preserve branch instead and must not report.
+  it('reports retries exhausted with no token left to keep', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+    vi.setSystemTime(Date.now() + expiresInMs + 1)
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(fetch).toHaveBeenCalledTimes(5)
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' }),
+      'legacy_refresh_exhausted'
+    )
+    expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
   })
 
   it('does not call a transient exhaustion that kept its token permanent', async () => {

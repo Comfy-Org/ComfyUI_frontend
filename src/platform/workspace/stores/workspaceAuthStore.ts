@@ -112,7 +112,17 @@ function readTabWorkspaceId(): string | null {
   }
 }
 
-function surfacePermanentAuthError(err: WorkspaceAuthError): void {
+/**
+ * `stage` names the rail and moment that produced the failure, so stage-based
+ * queries can tell a unified login refusal from a legacy recovery one. Omit it
+ * where the caller has already reported the same failure itself: this function
+ * is shared by paths that do and paths that do not, and reporting here
+ * unconditionally emitted two error events for one lost session.
+ */
+function surfacePermanentAuthError(
+  err: WorkspaceAuthError,
+  stage?: string
+): void {
   if (
     err.code === 'SSO_REQUIRED' &&
     presentSsoRequired('session_refused', {
@@ -125,7 +135,7 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
   // handled is a normal sign-in prompt the user can complete, not a lost
   // session, so it is not reported. One that nothing handled falls through to
   // here and is, because then nothing surfaced it either.
-  reportPermanentAuthFailure(err, 'unified_session_refused')
+  if (stage) reportPermanentAuthFailure(err, stage)
   console.error('Unified workspace auth revoked or invalid:', err)
   useToast().error(t('g.error'), {
     description: t(
@@ -153,6 +163,19 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
  * the same request, so this needs no once-per-streak bounding.
  */
 function reportPermanentAuthFailure(err: unknown, stage: string): void {
+  // An `SSO_REQUIRED` refusal is routed to the SSO screen wherever SSO is
+  // enabled, which makes it a prompt the user can complete rather than a
+  // session they lost. `surfacePermanentAuthError` returns before reporting for
+  // the same reason, but the legacy refresh path reports without going through
+  // it and never asks about SSO, so the rule lives here too. `presentSsoRequired`
+  // declines only when the flag is off, so the flag is the whole of that decision.
+  if (
+    err instanceof WorkspaceAuthError &&
+    err.code === 'SSO_REQUIRED' &&
+    useFeatureFlags().flags.ssoEnabled
+  ) {
+    return
+  }
   reportError(err, {
     surface: 'auth',
     errorType: 'workspace_auth_permanent_failure',
@@ -398,11 +421,15 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   // Guard the toast on a one-shot flag reset by the next successful mint, so
   // concurrent permanent failures across the proactive + reactive paths alarm
   // the user once, not once per caller.
-  function surfaceUnifiedPermanentFailure(code: SessionErrorCode): void {
+  function surfaceUnifiedPermanentFailure(
+    code: SessionErrorCode,
+    stage?: string
+  ): void {
     if (unifiedPermanentFailureSurfaced) return
     unifiedPermanentFailureSurfaced = true
     surfacePermanentAuthError(
-      new WorkspaceAuthError(t(sessionErrorMessageKey(code)), code)
+      new WorkspaceAuthError(t(sessionErrorMessageKey(code)), code),
+      stage
     )
   }
 
@@ -465,6 +492,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
         logToConsole: false
       }
     )
+    // No stage: the `failure_refreshing_unified_auth_permanent` report above is
+    // this failure's one report. Same reason as `logToConsole: false` there.
     surfaceUnifiedPermanentFailure(code)
     endWorkspaceSession(
       unifiedSelectionInvalid(code)
@@ -649,7 +678,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     }
     if (result?.status === 'error') {
       if (isPermanentSessionError(result.code)) {
-        surfaceUnifiedPermanentFailure(result.code)
+        // The transient branch below reports; this one reported nothing.
+        surfaceUnifiedPermanentFailure(result.code, 'unified_login_refused')
       } else {
         reportError(new Error(`Unified login mint failed: ${result.code}`), {
           surface: 'auth',
@@ -700,7 +730,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return getUnifiedToken() ?? null
     }
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
-      surfaceUnifiedPermanentFailure(result.code)
+      surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
       endWorkspaceSession(
         unifiedSelectionInvalid(result.code)
           ? (currentWorkspace.value?.id ?? undefined)

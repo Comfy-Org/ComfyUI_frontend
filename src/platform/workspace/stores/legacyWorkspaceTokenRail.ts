@@ -165,7 +165,7 @@ export interface LegacyWorkspaceTokenRailDeps {
   ) => boolean
   persistWorkspaceIdentity: (workspace: WorkspaceIdentity) => void
   clearSessionStorage: () => void
-  surfacePermanentAuthError: (err: WorkspaceAuthError) => void
+  surfacePermanentAuthError: (err: WorkspaceAuthError, stage?: string) => void
   reportTransientRecoveryFailure: (err: unknown) => void
   reportPermanentAuthFailure: (err: unknown, stage: string) => void
 }
@@ -523,7 +523,7 @@ export function createLegacyWorkspaceTokenRail({
         err.code
       )
       if (hadContext) {
-        surfacePermanentAuthError(err)
+        surfacePermanentAuthError(err, 'legacy_recovery_refused')
       }
     } else {
       reportTransientRecoveryFailureOncePerStreak(err)
