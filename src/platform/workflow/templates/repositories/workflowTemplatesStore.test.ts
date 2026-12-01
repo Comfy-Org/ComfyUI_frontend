@@ -19,7 +19,7 @@ vi.mock(
   })
 )
 
-vi.mock(import('@/scripts/api'), () => ({
+vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     fileURL: (route: string) => `https://cloud.example${route}`,
     getWorkflowTemplates: async () => ({}),
