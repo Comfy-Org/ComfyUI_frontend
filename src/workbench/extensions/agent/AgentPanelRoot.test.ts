@@ -17762,6 +17762,21 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('does not bind a replacement tab at the origin path when the bound origin closes before the ack', async () => {
+    const origin = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, { instanceId: 'replacement' })
+    workflowStore.activeWorkflow = replacement
+    releaseAck()
+    await settleFollow()
+
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)
+    ).not.toBe('wf-42')
+  })
+
   it('remembers the chat for a minted workflow whose tab was saved and backgrounded in flight', async () => {
     const origin = makeTab()
     Object.assign(origin, { isTemporary: true })
