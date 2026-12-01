@@ -35,6 +35,7 @@ import {
   nodePositionView,
   nodeSizeBuffer,
   nodeSizeView,
+  readNodePosition,
   readNodeRenderingSize,
   refreshNodeGeometry,
   setNodePosition,
@@ -54,6 +55,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import {
   connect,
@@ -162,7 +164,10 @@ import {
   outputAsSerialisable
 } from './node/slotUtils'
 import type { NodeLike } from './types/NodeLike'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type {
+  CanvasMouseEvent,
+  CanvasPointerEvent
+} from '@comfyorg/graph-model/events'
 import {
   LGraphEventMode,
   NodeSlotType,
@@ -194,6 +199,7 @@ import { layoutNodeBody } from './utils/nodeBodyLayout'
 import {
   getWidgetSizing,
   minRowHeight,
+  publishWidgetRenderFacts,
   widgetRowSizings
 } from './utils/widgetLayout'
 import { truncateText } from './utils/textUtils'
@@ -878,22 +884,31 @@ export class LGraphNode
 
   /** @inheritdoc {@link boundingRect} */
   private _boundingRect: Rectangle = new Rectangle()
+  private _measuredPos: Point | undefined
   /**
    * Cached node position & area as `x, y, width, height`.  Includes changes made by {@link onBounding}, if present.
    *
-   * Determines the node hitbox and other rendering effects.  Calculated once at the start of every frame.
+   * Determines the node hitbox and other rendering effects.  Measured once at the start of every frame, and moved with the node until the next measure.
    */
   get boundingRect(): ReadOnlyRectangle {
-    return this._boundingRect
+    const bounds = this._boundingRect
+    const measured = this._measuredPos
+    if (!measured) return bounds
+    const pos = readNodePosition(this)
+    const x = pos[0]
+    const y = pos[1]
+    bounds[0] += x - measured[0]
+    bounds[1] += y - measured[1]
+    measured[0] = x
+    measured[1] = y
+    return bounds
   }
 
   /** The offset from {@link pos} to the top-left of {@link boundingRect}. */
   get boundingOffset(): Readonly<Point> {
-    const {
-      pos: [posX, posY],
-      boundingRect: [bX, bY]
-    } = this
-    return [posX - bX, posY - bY]
+    const { boundingRect } = this
+    const pos = readNodePosition(this)
+    return [pos[0] - boundingRect[0], pos[1] - boundingRect[1]]
   }
 
   get _posSize(): Rectangle {
@@ -1168,7 +1183,7 @@ export class LGraphNode
   /** @param pos Offset from {@link LGraphNode.pos}. */
   onDblClick?(
     this: LGraphNode,
-    e: CanvasPointerEvent,
+    e: CanvasMouseEvent,
     pos: Point,
     canvas: LGraphCanvas
   ): void
@@ -1405,8 +1420,7 @@ export class LGraphNode
         )
         reportNamedValuesShadowDiff(
           this,
-          diffNamedValuesShadow(namedValues, legacyShadow),
-          Boolean(info.widgets_values_named)
+          diffNamedValuesShadow(namedValues, legacyShadow)
         )
       }
     } finally {
@@ -2567,6 +2581,7 @@ export class LGraphNode
   updateArea(ctx?: CanvasRenderingContext2D): void {
     const bounds = this._boundingRect
     this.measure(bounds, ctx)
+    this._measuredPos = [this.pos[0], this.pos[1]]
     this.onBounding?.(bounds)
 
     const renderArea = this._renderArea
@@ -3185,21 +3200,38 @@ export class LGraphNode
     slot: number | string,
     target_node: LGraphNode | number | null,
     target_slot: number | string,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
+    options?: { requestedId: LinkId }
   ): LLink | null {
-    return connect(this, slot, target_node, target_slot, afterRerouteId)
+    return connect(
+      this,
+      slot,
+      target_node,
+      target_slot,
+      afterRerouteId,
+      options
+    )
   }
 
   connectSlots(
     output: INodeOutputSlot,
     inputNode: LGraphNode,
     input: INodeInputSlot,
-    afterRerouteId: RerouteId | undefined
+    afterRerouteId: RerouteId | undefined,
+    options?: { requestedId: LinkId }
   ): LLink | null | undefined {
     const { graph } = this
     if (!graph) throw new NullGraphError()
 
-    return connectSlots(graph, this, output, inputNode, input, afterRerouteId)
+    return connectSlots(
+      graph,
+      this,
+      output,
+      inputNode,
+      input,
+      afterRerouteId,
+      options
+    )
   }
 
   connectFloatingReroute(
@@ -4094,12 +4126,17 @@ export class LGraphNode
     const startY =
       this.widgets_start_y ?? (this.widgets_up ? 0 : widgetStartY) + 2
     const visibleWidgets = this.getLayoutWidgets()
+    const sizings = visibleWidgets.map((widget) =>
+      getWidgetSizing(widget, this)
+    )
+    visibleWidgets.forEach((widget, i) =>
+      publishWidgetRenderFacts(this, widget, sizings[i])
+    )
     const layout = layoutNodeBody(
       bodyHeight,
       startY,
       widgetRowSizings(
-        visibleWidgets,
-        this,
+        sizings,
         LiteGraph.NODE_WIDGET_HEIGHT,
         LiteGraph.NODE_WIDGET_GAP
       )

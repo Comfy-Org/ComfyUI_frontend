@@ -2,6 +2,8 @@ export type FrameMessage =
   | { type: 'ready'; signedIn: false }
   | { type: 'ready'; signedIn: true; userId: string | null }
   | { type: 'token-wanted'; userId: string }
+  | { type: 'step-shown'; step: 'models' }
+  | { type: 'content-height'; height: number | null }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -10,6 +12,7 @@ export type FrameMessage =
       version: number
       deploymentId: string
       deploymentName: string
+      buildName?: string
     }
   | {
       type: 'build-progress'
@@ -61,6 +64,11 @@ function readReady(data: Fields): FrameMessage | null {
   return { type: 'ready', signedIn: true, userId }
 }
 
+function namedBuild(buildName: unknown): { buildName?: string } {
+  const trimmed = typeof buildName === 'string' ? buildName.trim() : ''
+  return trimmed ? { buildName: trimmed } : {}
+}
+
 function readBuildStarted(data: Fields): FrameMessage | null {
   const kind = data.kind
   if (kind !== 'new' && kind !== 'update') return null
@@ -76,8 +84,16 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     version: Number(data.version),
     deploymentId: String(data.deploymentId),
-    deploymentName: String(data.deploymentName)
+    deploymentName: String(data.deploymentName),
+    ...namedBuild(data.buildName)
   }
+}
+
+function readContentHeight(data: Fields): FrameMessage | null {
+  const height = data.height
+  if (height === null) return { type: 'content-height', height }
+  if (!counts(data, 'height') || Number(height) <= 0) return null
+  return { type: 'content-height', height: Number(height) }
 }
 
 function readBuildProgress(data: Fields): FrameMessage | null {
@@ -123,6 +139,12 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
       return strings(data, 'userId')
         ? { type: 'token-wanted', userId: String(data.userId) }
         : null
+    case 'step-shown':
+      return data.step === 'models'
+        ? { type: 'step-shown', step: 'models' }
+        : null
+    case 'content-height':
+      return readContentHeight(data)
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':
