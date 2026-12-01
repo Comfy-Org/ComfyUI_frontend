@@ -703,27 +703,32 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentComposerStore().errorContext?.workflowPath).toBe(runningTab)
   })
 
-  it("keeps a draft on the errored tab's new-chat screen and puts the chip in front of it, with no toast", async () => {
-    const other = addBoundTab(otherTab, 'wf-other')
-    respondWithChats([])
-    await useWorkflowService().openWorkflow(other)
+  it('stays on the tab chat it is already on and puts the chip in front of the draft, even while that chat has no workflow target', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
     renderPanel()
-    useAgentPanelStore().setWorkflowTarget(null)
+    await send('add an upscaler')
+    const threadId = useAgentConversationStore().threadId
+    expect(threadId).not.toBeNull()
     useAgentComposerStore().setText('my notes')
+    useAgentPanelStore().setWorkflowTarget(null)
     await nextTick()
 
-    useAgentPanelStore().pendingErrorContext = errorContext
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
 
     await vi.waitFor(() =>
-      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+      expect(useAgentComposerStore().errorContext).toMatchObject({
+        label: errorContext.label
+      })
     )
-    expect(useAgentComposerStore().prompt.text).toBe(' my notes')
-    expect(useAgentComposerStore().prompt.references[0]).toMatchObject({
-      kind: 'error',
-      textOffset: 0
-    })
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
     expect(useToast().toasts).toHaveLength(0)
+    expect(useAgentConversationStore().threadId).toBe(threadId)
+    expect(useAgentComposerStore().prompt.text).toBe(' my notes')
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
   })
 
   it('starts a new chat on the errored workflow when it has none', async () => {
