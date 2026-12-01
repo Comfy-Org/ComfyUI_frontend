@@ -1,4 +1,8 @@
-import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  createTimeoutSignal,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 import { computed, onScopeDispose, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -34,6 +38,7 @@ import {
   zLegacyLoadableWorkflow
 } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
+import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import type { ComfyApp } from '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -72,6 +77,8 @@ function updateTemplateEducation(
     educationStore.retireCard()
   }
 }
+
+const CATALOG_GRAPH_TIMEOUT_MS = 10_000
 
 export function useTemplateWorkflows() {
   const { t } = useI18n()
@@ -123,14 +130,16 @@ export function useTemplateWorkflows() {
     return category !== null
   }
 
-  /**
-   * Gets template thumbnail URL
-   */
   const getTemplateThumbnailUrl = (
     template: TemplateInfo,
     sourceModule: string,
     index = '1'
   ) => {
+    const catalogThumbnail =
+      sourceModule === 'default'
+        ? catalogMediaUrl(template.thumbnailUrls?.[Number(index) - 1])
+        : undefined
+    if (catalogThumbnail) return catalogThumbnail
     const basePath =
       sourceModule === 'default'
         ? api.fileURL(`/templates/${template.name}`)
@@ -449,20 +458,45 @@ export function useTemplateWorkflows() {
     return openPreparedWorkflowTemplate(prepared)
   }
 
+  async function fetchTemplateResponse(
+    id: string,
+    sourceModule: string,
+    signal: AbortSignal
+  ): Promise<Response> {
+    const staticUrl =
+      sourceModule === 'default'
+        ? api.fileURL(`/templates/${id}.json`)
+        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
+    const catalogUrl =
+      sourceModule === 'default'
+        ? catalogMediaUrl(
+            workflowTemplatesStore.getTemplateByName(id)?.workflowUrl
+          )
+        : undefined
+    if (!catalogUrl) return fetch(staticUrl, { signal })
+    try {
+      const response = await fetch(catalogUrl, {
+        credentials: 'omit',
+        signal: combineAbortSignals([
+          signal,
+          createTimeoutSignal(CATALOG_GRAPH_TIMEOUT_MS)
+        ])
+      })
+      if (response.status < 500) return response
+    } catch (error) {
+      if (signal.aborted) throw error
+    }
+    return fetch(staticUrl, { signal })
+  }
+
   async function fetchTemplateJson(
     id: string,
     sourceModule: string,
     signal: AbortSignal
   ): Promise<FetchedTemplate | null> {
-    // Default templates provided by frontend are served on this separate endpoint
-    const url =
-      sourceModule === 'default'
-        ? api.fileURL(`/templates/${id}.json`)
-        : api.apiURL(`/workflow_templates/${sourceModule}/${id}.json`)
-
     const tags = { template_id: id, source_module: sourceModule }
 
-    const response = await fetch(url, { signal })
+    const response = await fetchTemplateResponse(id, sourceModule, signal)
     if (!response.ok) {
       reportError(`Failed to fetch workflow template ${id}`, {
         surface: 'graph',

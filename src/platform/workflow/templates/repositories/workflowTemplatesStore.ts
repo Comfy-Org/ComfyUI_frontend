@@ -4,6 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { i18n, st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
+import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import type {
   NavGroupData,
   NavItemData
@@ -77,6 +78,7 @@ export const useWorkflowTemplatesStore = defineStore(
     const coreTemplates = shallowRef<WorkflowTemplates[]>([])
     const englishTemplates = shallowRef<WorkflowTemplates[]>([])
     const logoIndex = shallowRef<LogoIndex>({})
+    const catalogLogoUrls = shallowRef<Record<string, string>>({})
     const isLoaded = ref(false)
     const knownTemplateNames = ref(new Set<string>())
 
@@ -499,7 +501,13 @@ export const useWorkflowTemplatesStore = defineStore(
       }
     }
 
+    function setCatalogLogoUrls(urls: Record<string, string>) {
+      catalogLogoUrls.value = urls
+    }
+
     function getLogoUrl(provider: string): string {
+      const catalogLogo = catalogMediaUrl(catalogLogoUrls.value[provider])
+      if (catalogLogo) return catalogLogo
       const logoPath = logoIndex.value[provider]
       if (!logoPath) return ''
 
@@ -558,7 +566,8 @@ export const useWorkflowTemplatesStore = defineStore(
       knownTemplateNames,
       getTemplateByName,
       getEnglishMetadata,
-      getLogoUrl
+      getLogoUrl,
+      setCatalogLogoUrls
     }
   }
 )
