@@ -6641,6 +6641,9 @@
     "placeholder": "Describe what you want to create",
     "placeholderWithoutSkills": "Describe what you want to create",
     "entryPoints": {
+      "workflow_issues": {
+        "ask": "Fix this issue. | Fix these issues."
+      },
       "job_failure": {
         "ask": "Why did this fail?",
         "label": "Failed job"

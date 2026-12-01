@@ -2402,7 +2402,10 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
   composerStore.setErrorContext(
     context,
     context.entryPoint
-      ? t(entryPointAskKey(context.entryPoint, isCloud ? 'cloud' : 'local'))
+      ? t(
+          entryPointAskKey(context.entryPoint, isCloud ? 'cloud' : 'local'),
+          context.count
+        )
       : undefined
   )
 }
