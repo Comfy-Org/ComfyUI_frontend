@@ -483,15 +483,12 @@ describe('LGraphCanvas selectOnly', () => {
       graph.on_change = vi.fn()
       canvas.dirty_canvas = false
       canvas.dirty_bgcanvas = false
-      const event = new KeyboardEvent(type, { key: 'ArrowRight' })
+      const press = () =>
+        canvas.processKey(new KeyboardEvent(type, { key: 'ArrowRight' }))
 
-      canvas.processKey(event)
-      canvas.processKey(
-        new KeyboardEvent(type, { key: 'ArrowRight', repeat: true })
-      )
-      canvas.processKey(
-        new KeyboardEvent(type, { key: 'ArrowRight', repeat: true })
-      )
+      press()
+      press()
+      press()
 
       expect(firstNode.title).toBe('Changed before failure')
       expect(secondNode.title).toBe('Second Node!!!')
@@ -508,8 +505,8 @@ describe('LGraphCanvas selectOnly', () => {
       secondNode[callback] = () => {
         throw new Error(cause.message)
       }
-      canvas.processKey(event)
-      canvas.processKey(event)
+      press()
+      press()
 
       expect(reportError).toHaveBeenCalledTimes(2)
       expect(reportError).toHaveBeenLastCalledWith(cause, {
