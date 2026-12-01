@@ -12867,6 +12867,178 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('reports workflow_id null when preparation times out and the cloud listing resolves while POST is in flight', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    makeTab()
+    const bodies: Record<string, unknown>[] = []
+    let workflowRequests = 0
+    let resolveLateListing!: (response: Response) => void
+    let resolvePost!: (response: Response) => void
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+          return new Promise<Response>((resolve) => {
+            resolvePost = resolve
+          })
+        }
+        if (url.includes('/workflows')) {
+          workflowRequests++
+          if (workflowRequests > 1) {
+            return new Promise<Response>((resolve) => {
+              resolveLateListing = resolve
+            })
+          }
+          return json(200, {
+            data: [],
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          })
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return new Response('{}', { status: 200 })
+      }
+    )
+
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await vi.waitFor(() => expect(workflowRequests).toBe(1))
+
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(workflowRequests).toBe(2))
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+
+    resolveLateListing(
+      json(200, {
+        data: [{ id: 'wf-77', name: 'current' }],
+        pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+      })
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    resolvePost(json(202, ack('wf-fresh')))
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+
+    expect(bodies[0]).not.toHaveProperty('workflow_id')
+    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
+      [
+        [
+          {
+            attachment_count: 0,
+            node_tag_count: 0,
+            skill_count: 0,
+            thread_id: null,
+            workflow_id: null,
+            client_message_id: 'client-message-1',
+            input_method: 'typed',
+            starter_prompt_id: null,
+            starter_prompt_click_id: null
+          }
+        ]
+      ]
+    )
+  })
+
+  it('reports workflow_id null on an unbound temporary tab even after the ack adopts a minted workflow', async () => {
+    const tab = Object.assign(makeTab(), { isTemporary: true })
+    const bodies = mockMessagesEndpoint('wf-minted', [])
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    await sendFromComposer('build me a workflow')
+
+    expect(bodies[0]).not.toHaveProperty('workflow_id')
+    expect(bodies[0]).toMatchObject({ current_tab_unbound: true })
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-minted'
+    )
+    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
+      [
+        [
+          {
+            attachment_count: 0,
+            node_tag_count: 0,
+            skill_count: 0,
+            thread_id: null,
+            workflow_id: null,
+            client_message_id: 'client-message-1',
+            input_method: 'typed',
+            starter_prompt_id: null,
+            starter_prompt_click_id: null
+          }
+        ]
+      ]
+    )
+  })
+
+  it('keeps the posted workflow_id on telemetry when the originating tab closes while POST is in flight', async () => {
+    const tab = makeTab('wf-42')
+    const bodies: Record<string, unknown>[] = []
+    let resolvePost!: (response: Response) => void
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+          return new Promise<Response>((resolve) => {
+            resolvePost = resolve
+          })
+        }
+        if (url.includes('/workflows')) {
+          return json(200, {
+            data: [{ id: 'wf-42', name: 'current' }],
+            pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+          })
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return new Response('{}', { status: 200 })
+      }
+    )
+
+    vi.mocked(useTelemetry())!.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('build me a workflow')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(bodies).toHaveLength(1))
+
+    await workflowStore.closeWorkflow(tab)
+
+    resolvePost(json(202, ack('wf-42')))
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentMessageSent).toHaveBeenCalledTimes(1)
+    )
+
+    expect(bodies[0]).toMatchObject({ workflow_id: 'wf-42' })
+    expect(vi.mocked(useTelemetry())!.trackAgentMessageSent.mock.calls).toEqual(
+      [
+        [
+          {
+            attachment_count: 0,
+            node_tag_count: 0,
+            skill_count: 0,
+            thread_id: null,
+            workflow_id: 'wf-42',
+            client_message_id: 'client-message-1',
+            input_method: 'typed',
+            starter_prompt_id: null,
+            starter_prompt_click_id: null
+          }
+        ]
+      ]
+    )
+  })
+
   function setupWorkflowContext({
     targetId,
     references

@@ -1164,41 +1164,20 @@ function trackWorkflowOpenFailure(
   })
 }
 
-const pendingTelemetry = new Map<
-  string,
-  {
-    metadata: AgentMessageSentMetadata
-    origin: TurnOrigin
-  }
->()
+const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
-/**
- * A freshly opened tab has no cloud id until `refreshCloudWorkflowIds()` lands,
- * and the turn is posted with the id resolved by that refresh (QAF-19).
- * Reporting before it would file the first send of a session — the one the
- * activation funnel is measuring — against no workflow at all.
- *
- * Resolved through the turn's own origin rather than the live selection,
- * because `performSend` posts the origin tab's id: switching target or
- * starting a new chat while the refresh is in flight must not retarget the
- * report at a workflow the turn was never sent against.
- */
-function reportPendingSend(clientMessageId?: string): void {
-  const keys =
-    clientMessageId !== undefined
-      ? pendingTelemetry.has(clientMessageId)
-        ? [clientMessageId]
-        : []
-      : [...pendingTelemetry.keys()]
-  for (const key of keys) {
-    const sent = pendingTelemetry.get(key)
-    pendingTelemetry.delete(key)
-    if (!sent) continue
-    useTelemetry()?.trackAgentMessageSent({
-      ...sent.metadata,
-      workflow_id: targetWorkflowTurnContext(sent.origin)?.id ?? null
-    })
-  }
+function reportDispatchedSend(
+  clientMessageId: string | undefined,
+  workflowId: string | null
+): void {
+  if (clientMessageId === undefined) return
+  const metadata = pendingTelemetry.get(clientMessageId)
+  if (!metadata) return
+  pendingTelemetry.delete(clientMessageId)
+  useTelemetry()?.trackAgentMessageSent({
+    ...metadata,
+    workflow_id: workflowId
+  })
 }
 
 function registerAgentRunJobOwner(event: AgentWsEvent): void {
@@ -1295,9 +1274,7 @@ const {
     }
   },
   onOffscreenBlankSendFailed: notifyOffscreenBlankSendFailed,
-  onTargetRefused: (clientMessageId) => {
-    if (clientMessageId !== undefined) pendingTelemetry.delete(clientMessageId)
-  },
+  onTurnDispatched: reportDispatchedSend,
   isDeletedThread: history.isDeleted,
   onAgentEvent: observeAgentEvent,
   onThreadActivated: (id) => history.setActive(id),
@@ -2547,26 +2524,21 @@ async function signedInForSend(
 }
 
 function recordSendTelemetry(
-  turnOrigin: TurnOrigin,
   originThreadId: string | null,
   attachmentsCount: number,
   nodesCount: number,
   meta: SubmissionMeta
 ): void {
-  const originContext = targetWorkflowTurnContext(turnOrigin)
   pendingTelemetry.set(meta.clientMessageId, {
-    metadata: {
-      attachment_count: attachmentsCount,
-      node_tag_count: nodesCount,
-      skill_count: meta.skillCount,
-      thread_id: originThreadId,
-      workflow_id: originContext?.id ?? null,
-      client_message_id: meta.clientMessageId,
-      input_method: meta.inputMethod,
-      starter_prompt_id: meta.starterPrompt?.id ?? null,
-      starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
-    },
-    origin: originContext === undefined ? null : turnOrigin
+    attachment_count: attachmentsCount,
+    node_tag_count: nodesCount,
+    skill_count: meta.skillCount,
+    thread_id: originThreadId,
+    workflow_id: null,
+    client_message_id: meta.clientMessageId,
+    input_method: meta.inputMethod,
+    starter_prompt_id: meta.starterPrompt?.id ?? null,
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
   })
 }
 
@@ -2632,7 +2604,6 @@ async function sendTurn(
       stagedTarget ?? selectionWorkflow ?? undefined
     )
     recordSendTelemetry(
-      turnOrigin,
       originThreadId,
       attachments.length,
       sentNodes.length,
@@ -2661,9 +2632,9 @@ async function sendTurn(
       return sent ? 'sent' : 'failed'
     } finally {
       if (proactive.scope.value === sentUsageScope) void proactive.refresh()
-      reportPendingSend(meta.clientMessageId)
     }
   } finally {
+    pendingTelemetry.delete(meta.clientMessageId)
     pendingSendChatVersions.delete(meta.clientMessageId)
   }
 }
@@ -2822,8 +2793,7 @@ function retryablePendingSend(clientMessageId: string) {
 
 function buildRetryMetadata(
   retryClientMessageId: string,
-  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>,
-  workflowId: string | null
+  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
 ): AgentMessageSentMetadata {
   const starter = retried.starterPrompt
   return {
@@ -2832,7 +2802,7 @@ function buildRetryMetadata(
     skill_count: retried.skillReference ? 1 : 0,
     thread_id:
       retried.origin.kind === 'thread' ? retried.origin.threadId : null,
-    workflow_id: workflowId,
+    workflow_id: null,
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
@@ -2859,14 +2829,11 @@ function pendingSendTurnOrigin(
 function recordRetryTelemetry(
   retryClientMessageId: string,
   retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
-): TurnOrigin {
-  const turnOrigin = pendingSendTurnOrigin(retried)
-  const workflowId = targetWorkflowTurnContext(turnOrigin)?.id ?? null
-  pendingTelemetry.set(retryClientMessageId, {
-    metadata: buildRetryMetadata(retryClientMessageId, retried, workflowId),
-    origin: turnOrigin
-  })
-  return turnOrigin
+): void {
+  pendingTelemetry.set(
+    retryClientMessageId,
+    buildRetryMetadata(retryClientMessageId, retried)
+  )
 }
 
 async function dispatchRetryPendingSend(
@@ -2895,9 +2862,9 @@ async function dispatchRetryPendingSend(
       )
     )
   } finally {
+    pendingTelemetry.delete(retryClientMessageId)
     pendingSendChatVersions.delete(retryClientMessageId)
     if (proactive.scope.value === sentUsageScope) void proactive.refresh()
-    reportPendingSend(retryClientMessageId)
     if (!conversationStore.getPendingSend(retryClientMessageId))
       composerStore.releaseRetainedAssets(
         pendingAssetOwnerKey(retryClientMessageId)
