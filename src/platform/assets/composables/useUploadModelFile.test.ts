@@ -15,11 +15,13 @@ import {
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
   DeploymentModelUploadResult
 } from '@/platform/workspace/api/deploymentModelUploadApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { app as comfyApp } from '@/scripts/app'
@@ -927,7 +929,7 @@ describe('useUploadModelFile', () => {
         sent: 4
       })
 
-      server.finish({ ok: true, modelId: 'model-1' })
+      server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
       await expect(result).resolves.toEqual({
         filename: lora.name,
         modelType: 'loras',
@@ -961,7 +963,7 @@ describe('useUploadModelFile', () => {
         upload.choose(lora)
 
         const result = upload.upload()
-        server.finish({ ok: true, modelId: 'model-1' })
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
         await result
         server.settle(outcome)
 
@@ -984,7 +986,7 @@ describe('useUploadModelFile', () => {
       const server = pendingDeploymentUpload()
       mounted.upload.choose(lora)
       const first = mounted.upload.upload()
-      server.finish({ ok: true, modelId: 'model-1' })
+      server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
       await first
       server.settle('failed')
       await vi.waitFor(() =>
@@ -1015,7 +1017,7 @@ describe('useUploadModelFile', () => {
       expect(server.spy).toHaveBeenCalledOnce()
       answerClear(true)
       await vi.waitFor(() => expect(server.spy).toHaveBeenCalledTimes(2))
-      server.finish({ ok: true, modelId: 'model-2' })
+      server.finish({ ok: true, modelId: 'model-2', blobId: 'blob-1' })
 
       await expect(retry).resolves.toMatchObject({ status: 'processing' })
       expect(upload.state.value).toEqual({ status: 'adding', file: lora })
@@ -1049,7 +1051,7 @@ describe('useUploadModelFile', () => {
 
       const retry = upload.upload()
       await vi.waitFor(() => expect(server.spy).toHaveBeenCalledTimes(2))
-      server.finish({ ok: true, modelId: 'model-2' })
+      server.finish({ ok: true, modelId: 'model-2', blobId: 'blob-1' })
 
       await expect(retry).resolves.toMatchObject({ status: 'processing' })
       expect(server.options().freshUpload).toBe(true)
@@ -1080,7 +1082,7 @@ describe('useUploadModelFile', () => {
 
       const again = upload.upload()
       await vi.waitFor(() => expect(server.spy).toHaveBeenCalledTimes(3))
-      server.finish({ ok: true, modelId: 'model-2' })
+      server.finish({ ok: true, modelId: 'model-2', blobId: 'blob-1' })
 
       await expect(again).resolves.toMatchObject({ status: 'processing' })
       expect(server.options().freshUpload).toBe(true)
@@ -1138,7 +1140,7 @@ describe('useUploadModelFile', () => {
       upload.choose(lora)
 
       const result = upload.upload()
-      server.finish({ ok: true, modelId: 'model-1' })
+      server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
       await result
       server.settle(undefined)
       await vi.waitFor(() =>
@@ -1260,6 +1262,154 @@ describe('useUploadModelFile', () => {
         file: lora,
         error: 'Upload canceled.'
       })
+    })
+
+    describe('also to the build', () => {
+      const deploymentWithBuild = {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        build_id: 'build-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+
+      beforeEach(() => {
+        Object.assign(useDeploymentPickStore(), {
+          bootDeployment: deploymentWithBuild
+        })
+      })
+
+      async function uploadTicked() {
+        const mounted = await setupOnDeployment()
+        const server = pendingDeploymentUpload()
+        mounted.upload.choose(lora)
+        mounted.upload.alsoToBuild.value = true
+        const result = mounted.upload.upload()
+        return { ...mounted, server, result }
+      }
+
+      it.for([
+        { to: 'deployment' as const, buildId: 'build-1', offered: true },
+        { to: 'deployment' as const, buildId: undefined, offered: false },
+        { to: 'library' as const, buildId: 'build-1', offered: false }
+      ])(
+        'offers adding to the build on $to with build $buildId: $offered',
+        ({ to, buildId, offered }) => {
+          Object.assign(useDeploymentPickStore(), {
+            bootDeployment: { ...deploymentWithBuild, build_id: buildId }
+          })
+
+          const { upload } = setup(to)
+
+          expect(upload.canAddToBuild.value).toBe(offered)
+        }
+      )
+
+      it('adds the same upload to the build once the deployment has it, for the deployment picked when Upload was pressed', async () => {
+        let answer!: (release: { releaseId: string }) => void
+        const addToBuild = vi
+          .spyOn(workspaceApi, 'addDeploymentBuildModel')
+          .mockReturnValue(
+            new Promise((resolve) => {
+              answer = resolve
+            })
+          )
+        const { upload, server, result } = await uploadTicked()
+        Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
+        Object.assign(useDeploymentPickStore(), {
+          bootDeployment: { ...deploymentWithBuild, deployment_id: 'dep-2' }
+        })
+        expect(addToBuild).not.toHaveBeenCalled()
+
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+        await result
+
+        expect(addToBuild).toHaveBeenCalledExactlyOnceWith('ws-1', 'dep-1', {
+          blobId: 'blob-9',
+          type: 'loras',
+          filename: lora.name
+        })
+        expect(upload.buildAdd.value).toEqual({ status: 'adding' })
+        answer({ releaseId: 'release-2' })
+        await vi.waitFor(() =>
+          expect(upload.buildAdd.value).toEqual({ status: 'added' })
+        )
+        server.settle('ready')
+        await vi.waitFor(() =>
+          expect(upload.state.value).toMatchObject({ status: 'done' })
+        )
+        expect(addToBuild).toHaveBeenCalledOnce()
+      })
+
+      it('adds nothing to the build when the box is left unticked', async () => {
+        const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
+        const { upload } = await setupOnDeployment()
+        const server = pendingDeploymentUpload()
+        upload.choose(lora)
+
+        const result = upload.upload()
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+        await result
+        server.settle('ready')
+
+        await vi.waitFor(() =>
+          expect(upload.state.value).toMatchObject({ status: 'done' })
+        )
+        expect(addToBuild).not.toHaveBeenCalled()
+        expect(upload.buildAdd.value).toBeUndefined()
+      })
+
+      it.for([
+        {
+          answer: 'a taken name',
+          error: new WorkspaceApiError(
+            'The build already has another loras/my_style_v2.safetensors.',
+            409,
+            'MODEL_NAME_TAKEN'
+          ),
+          shown:
+            "Couldn't add this model to the build. The build already has another loras/my_style_v2.safetensors.",
+          reported: false
+        },
+        {
+          answer: 'an outage',
+          error: new WorkspaceApiError('Service unavailable', 503),
+          shown: "Couldn't add this model to the build.",
+          reported: true
+        }
+      ])(
+        'says the build was not changed after $answer, and still ends ready on the deployment',
+        async ({ error, shown, reported }) => {
+          vi.spyOn(workspaceApi, 'addDeploymentBuildModel').mockRejectedValue(
+            error
+          )
+          const { upload, server, result } = await uploadTicked()
+
+          server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+          await result
+          await vi.waitFor(() =>
+            expect(upload.buildAdd.value).toEqual({
+              status: 'failed',
+              error: shown
+            })
+          )
+          server.settle('ready')
+
+          await vi.waitFor(() =>
+            expect(upload.state.value).toEqual({
+              status: 'done',
+              file: lora,
+              modelType: 'loras',
+              onDeployment: true
+            })
+          )
+          const reportedErrors = vi
+            .mocked(reportError)
+            .mock.calls.map(([cause]) => cause)
+          expect(reportedErrors.includes(error)).toBe(reported)
+        }
+      )
     })
   })
 

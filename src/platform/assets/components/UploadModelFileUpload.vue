@@ -29,7 +29,12 @@
         {{ state.error }}
       </p>
 
-      <UploadModelDestination v-if="showDestination" v-model="destination" />
+      <UploadModelDestination
+        v-if="showDestination"
+        v-model="destination"
+        v-model:also-to-build="alsoToBuild"
+        :can-add-to-build="canAddToBuild"
+      />
 
       <div
         v-if="state.status === 'chosen' || state.status === 'failed'"
@@ -65,6 +70,7 @@
       </div>
 
       <p v-if="transferEstimate" class="m-0">{{ transferEstimate }}</p>
+      <UploadModelBuildLine :build-add="buildAdd" />
       <p role="status" :class="cn('m-0', !statusLine && 'sr-only')">
         {{ statusLine }}
       </p>
@@ -155,9 +161,11 @@ import { useI18n } from 'vue-i18n'
 
 import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import Button from '@comfyorg/design-system/button/Button'
+import UploadModelBuildLine from '@/platform/assets/components/UploadModelBuildLine.vue'
 import UploadModelDestination from '@/platform/assets/components/UploadModelDestination.vue'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import type {
+  BuildModelAdd,
   ModelFileUpload,
   UploadDestination
 } from '@/platform/assets/composables/useUploadModelFile'
@@ -166,17 +174,22 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 const {
   state,
   folders,
-  canChooseDestination = false
+  canChooseDestination = false,
+  canAddToBuild = false,
+  buildAdd
 } = defineProps<{
   state: Exclude<ModelFileUpload, { status: 'idle' }>
   folders: readonly string[]
   canChooseDestination?: boolean
+  canAddToBuild?: boolean
+  buildAdd?: BuildModelAdd
 }>()
 
 const modelType = defineModel<string>({ required: true })
 const destination = defineModel<UploadDestination>('destination', {
   default: 'library'
 })
+const alsoToBuild = defineModel<boolean>('alsoToBuild', { default: false })
 
 const emit = defineEmits<{
   upload: []

@@ -8,8 +8,10 @@ import type {
   AcceptInviteResponse,
   CreateInviteRequest,
   CreateWorkspaceRequest,
+  AddDeploymentBuildModelRequest,
   AddDeploymentModelRequest,
   CurrentWorkspaceResponse,
+  DeploymentBuildModelRelease,
   DeploymentCompatibility,
   DeploymentCompatibilityRequest,
   DeploymentModelUpload,
@@ -31,6 +33,7 @@ import type {
   WorkspaceWithRole
 } from '@comfyorg/ingest-types'
 import {
+  zDeploymentBuildModelRelease,
   zDeploymentCompatibility,
   zDeploymentModel,
   zDeploymentModelList,
@@ -319,6 +322,25 @@ export const workspaceApi = {
     } catch (err) {
       if (isModelsSwitchOff(err)) return 'notOn'
       handleAxiosError(err, 'addDeploymentModel')
+    }
+  },
+  async addDeploymentBuildModel(
+    workspaceId: WorkspaceId,
+    deploymentId: string,
+    payload: AddDeploymentBuildModelRequest,
+    signal?: AbortSignal
+  ): Promise<DeploymentBuildModelRelease> {
+    try {
+      const data = await postToDeployment(
+        workspaceId,
+        deploymentId,
+        '/build-models',
+        payload,
+        signal
+      )
+      return zDeploymentBuildModelRelease.parse(data)
+    } catch (err) {
+      handleAxiosError(err, 'addDeploymentBuildModel')
     }
   },
   async listDeploymentModels(

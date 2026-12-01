@@ -11,18 +11,21 @@ import {
 } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
 import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
+import type { AddDeploymentBuildModelRequest } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   isDownloadCancelled,
   useAssetDownloadStore
 } from '@/platform/assets/stores/assetDownloadStore'
 import type { AssetDownloadStatus } from '@/platform/assets/stores/assetDownloadStore'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
   DeploymentModelTarget,
   DeploymentModelUploadResult
 } from '@/platform/workspace/api/deploymentModelUploadApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useApp } from '@/scripts/appInstance'
@@ -76,6 +79,11 @@ export type ModelFileUpload =
       freshUpload?: true
     }
 
+export type BuildModelAdd =
+  | { status: 'adding' }
+  | { status: 'added' }
+  | { status: 'failed'; error: string }
+
 type ReadyToSend = Extract<ModelFileUpload, { status: 'chosen' | 'failed' }>
 
 type FailedUpload = Extract<ModelFileUpload, { status: 'failed' }>
@@ -128,6 +136,12 @@ export function useUploadModelFile(
   const typeFolders = computed(() =>
     goesToDeployment.value ? deploymentFolders.value : uploadFolders.value
   )
+  const canAddToBuild = computed(
+    () =>
+      goesToDeployment.value && Boolean(deploymentPick.bootDeployment?.build_id)
+  )
+  const alsoToBuild = ref(false)
+  const buildAdd = shallowRef<BuildModelAdd>()
 
   function defaultModelType() {
     return typeFolders.value.includes(DEFAULT_MODEL_TYPE)
@@ -157,6 +171,7 @@ export function useUploadModelFile(
     generation++
     controller?.abort()
     stopFollowing()
+    buildAdd.value = undefined
   }
 
   onScopeDispose(stop)
@@ -462,6 +477,42 @@ export function useUploadModelFile(
     )
   }
 
+  function buildFailure(error: unknown): string {
+    if (error instanceof WorkspaceApiError && error.status === 409) {
+      return t('assetBrowser.fileUpload.notAddedToBuildBecause', {
+        message: error.message
+      })
+    }
+    reportError(error, {
+      surface: 'assets',
+      errorType: 'error_adding_model_to_build',
+      level: 'warning'
+    })
+    return t('assetBrowser.fileUpload.notAddedToBuild')
+  }
+
+  async function addToBuild(
+    asked: boolean,
+    target: DeploymentModelTarget,
+    model: AddDeploymentBuildModelRequest,
+    run: number
+  ) {
+    if (!asked) return
+    buildAdd.value = { status: 'adding' }
+    try {
+      await workspaceApi.addDeploymentBuildModel(
+        target.workspaceId,
+        target.deploymentId,
+        model
+      )
+      if (run === generation) buildAdd.value = { status: 'added' }
+    } catch (error) {
+      if (run === generation) {
+        buildAdd.value = { status: 'failed', error: buildFailure(error) }
+      }
+    }
+  }
+
   async function clearListedModel(
     failed: FailedUpload,
     target: DeploymentModelTarget,
@@ -493,6 +544,7 @@ export function useUploadModelFile(
     current: ReadyToSend,
     type: string,
     target: DeploymentModelTarget,
+    toBuild: boolean,
     run: number,
     signal: AbortSignal
   ): Promise<UploadModelSuccess | null> {
@@ -530,6 +582,12 @@ export function useUploadModelFile(
     }
     state.value = { status: 'adding', file }
     void followDeploymentModel(target, result.modelId, file, type, run)
+    void addToBuild(
+      toBuild,
+      target,
+      { blobId: result.blobId, type, filename: file.name },
+      run
+    )
     return { filename: file.name, modelType: type, status: 'processing' }
   }
 
@@ -572,13 +630,15 @@ export function useUploadModelFile(
     const { run, signal } = beginAttempt()
     const type = modelType.value
     const target = goesToDeployment.value ? deploymentTarget.value : undefined
+    const toBuild = canAddToBuild.value && alsoToBuild.value
+    buildAdd.value = undefined
     const followed = followedTaskOf(current)
     if (followed && !(await settleFollowedTask(followed, run, signal))) {
       return null
     }
     stopFollowing()
     if (!target) return uploadToLibrary(current, type, run, signal)
-    return uploadToDeployment(current, type, target, run, signal)
+    return uploadToDeployment(current, type, target, toBuild, run, signal)
   }
 
   function cancel() {
@@ -597,6 +657,9 @@ export function useUploadModelFile(
     canChooseDestination,
     destination,
     goesToDeployment,
+    canAddToBuild,
+    alsoToBuild,
+    buildAdd,
     state,
     modelType,
     choose,

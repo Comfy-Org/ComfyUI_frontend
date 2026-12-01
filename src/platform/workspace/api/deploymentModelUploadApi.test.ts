@@ -176,7 +176,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const { result, onProgress, onSending } = upload(file)
     for (let i = 0; i < parts.length; i++) await finishNext()
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(onSending).toHaveBeenCalledOnce()
     expect(ingest.create).toHaveBeenCalledWith(
       'ws-1',
@@ -238,7 +242,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     StorageRequest.sent[2].finish(200)
     StorageRequest.sent[3].finish(200)
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(ingest.renew).toHaveBeenCalledOnce()
     expect(ingest.renew).toHaveBeenCalledWith(
       'ws-1',
@@ -257,7 +265,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const { result } = upload(modelFile(1))
     await finishNext(403)
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(StorageRequest.sent).toHaveLength(1)
     expect(ingest.complete).toHaveBeenCalledOnce()
   })
@@ -274,7 +286,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     await finishNext()
     await finishNext()
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(ingest.renew).toHaveBeenCalledOnce()
     expect(StorageRequest.sent.map((request) => request.url)).toEqual([
       piece(1).uploadUrl,
@@ -314,7 +330,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const { result } = upload(file, new AbortController().signal, true)
     await finishNext()
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(ingest.create).toHaveBeenCalledWith(
       'ws-1',
       'dep-1',
@@ -501,7 +521,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const { result } = upload(modelFile(1))
     await finishNext()
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(ingest.complete).toHaveBeenCalledTimes(2)
     expect(ingest.remove).not.toHaveBeenCalled()
   })
@@ -513,7 +537,11 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
     const { result } = upload(modelFile(1))
     await finishNext()
 
-    await expect(result).resolves.toEqual({ ok: true, modelId: MODEL_ID })
+    await expect(result).resolves.toEqual({
+      ok: true,
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
+    })
     expect(ingest.remove).not.toHaveBeenCalled()
   })
 
