@@ -2700,6 +2700,8 @@ function applyProperties(
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
+  if (node.isSubgraphNode() && properties?.hiddenInputs === undefined)
+    node.setProperty('hiddenInputs', [])
 }
 
 function applyAppearance(
