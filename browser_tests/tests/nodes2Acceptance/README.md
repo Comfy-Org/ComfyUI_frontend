@@ -129,6 +129,8 @@ In `report.html`:
 - **TEST FAILED**: required results are missing, the Litegraph control failed, the test timed out, or attempts disagreed across retries or repeated runs. The row says nothing about Nodes 2.0.
 - **NOT TESTED**: there is no reliable test for the requirement yet; the row says why.
 
+Criteria the acceptance review marked SKIP (not important), CHANGE (an intended Nodes 2.0 change) or DONE (behaviour accepted) are left out of the results and totals and listed under **Left out by team decision** at the end. Record a decision with `decision` on the requirement in `browser_tests/reporters/nodes2Acceptance/requirements.ts`; its tests still run.
+
 `layout.html` opens with the share of Comfy Cloud use of the surveyed nodes Litegraph could render, weighted by distinct users, that behaves the same on Nodes 2.0 as on Litegraph. Each problem is then compared with the triaged baseline in `browser_tests/fixtures/data/nodes2LayoutBaseline.json`:
 
 - **New, needs triage**: not in the baseline. Confirm it from the screenshots, then add it as `broken` (with its ticket) or `by-design`.

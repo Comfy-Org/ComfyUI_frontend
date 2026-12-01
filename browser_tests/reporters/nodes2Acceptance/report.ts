@@ -43,6 +43,13 @@ export interface Section {
   finishedAt: string
   historical: boolean
   rows: Row[]
+  leftOut: LeftOut[]
+}
+
+export interface LeftOut {
+  group: string
+  description: string
+  decision: string
 }
 
 const ACCEPTANCE_CRITERIA_URL =
@@ -277,19 +284,24 @@ function unmappedRows(project: string, tests: RecordedTest[]): Row[] {
 /** One row per document requirement, plus any test not mapped to one. */
 export function buildSection(data: ProjectData): Section {
   const config = SECTIONS[data.project]
+  const requirements = REQUIREMENTS[data.project] ?? []
   const rows = [
-    ...(REQUIREMENTS[data.project] ?? []).map((requirement) =>
-      rowFor(requirement, data.tests)
-    ),
+    ...requirements
+      .filter((requirement) => !requirement.decision)
+      .map((requirement) => rowFor(requirement, data.tests)),
     ...unmappedRows(data.project, data.tests)
   ]
+  const leftOut = requirements.flatMap(({ group, text, decision }) =>
+    decision ? [{ group, description: text, decision }] : []
+  )
   return {
     title: config.title,
     note: config.note,
     commit: data.commit,
     finishedAt: data.finishedAt,
     historical: false,
-    rows
+    rows,
+    leftOut
   }
 }
 
@@ -359,6 +371,22 @@ ${body}
 </table>`
 }
 
+function leftOutHtml(sections: Section[]) {
+  const rows = sections.flatMap((section) =>
+    section.leftOut.map(
+      (item) =>
+        `<tr><td>${escapeHtml(section.title)} · ${escapeHtml(item.group)}</td><td>${escapeHtml(item.description)}</td><td>${escapeHtml(item.decision)}</td></tr>`
+    )
+  )
+  if (rows.length === 0) return ''
+  return `<h2>Left out by team decision (${rows.length})</h2>
+<p>The acceptance review marked these criteria as not important or as intended Nodes 2.0 changes, so they are not part of the results or totals above.</p>
+<table>
+<tr><th>Section</th><th>Criterion</th><th>Decision</th></tr>
+${rows.join('\n')}
+</table>`
+}
+
 function summaryRow(title: string, t: ReturnType<typeof totals>) {
   return `<tr><td>${escapeHtml(title)}</td><td>${t.total}</td><td class="pass">✅ ${t.passes}</td><td class="fail">❌ ${t.failures}</td><td class="warn">${t.testFailures ? `⚠️ ${t.testFailures}` : '0'}</td><td class="none">${t.notTested ? `⏭️ ${t.notTested}` : '0'}</td><td>✅ ${t.litegraphPasses} / ❌ ${t.litegraphFailures}</td></tr>`
 }
@@ -391,7 +419,7 @@ tr.total td { font-weight: bold; }
 <h1>Nodes 2.0 acceptance test report</h1>
 <p>Frontend ${escapeHtml([...new Set(commits)].join(', '))} · generated ${escapeHtml(generatedAt)}</p>
 <p>Acceptance criteria: <a href="${ACCEPTANCE_CRITERIA_URL}">Acceptance Tests for Nodes 2.0</a></p>
-<p>This report tests the <b>current</b> acceptance criteria, nothing more and nothing less. If an item isn’t worth testing, or something we need is missing, comment on the <a href="${ACCEPTANCE_CRITERIA_URL}">acceptance criteria page</a> or bring it to #proj-frontend, and we will remove or add it. Items we can’t yet test reliably are listed as ⏭️ NOT TESTED with the reason, so nothing is silently left out.</p>
+<p>This report tests the <b>current</b> acceptance criteria, nothing more and nothing less. If an item isn’t worth testing, or something we need is missing, comment on the <a href="${ACCEPTANCE_CRITERIA_URL}">acceptance criteria page</a> or bring it to #proj-frontend, and we will remove or add it. Items we can’t yet test reliably are listed as ⏭️ NOT TESTED with the reason, and criteria the team decided not to hold Nodes 2.0 to are listed at the end, so nothing is silently left out.</p>
 <p><b>Entire test: ${totalsText(overall)}</b></p>
 ${sections.map(sectionHtml).join('\n')}
 <h2>Totals</h2>
@@ -400,6 +428,7 @@ ${sections.map(sectionHtml).join('\n')}
 ${current.map((section) => summaryRow(section.title, totals(section.rows))).join('\n')}
 ${summaryRow('Entire test', overall)}
 </table>
+${leftOutHtml(current)}
 </body>
 </html>
 `

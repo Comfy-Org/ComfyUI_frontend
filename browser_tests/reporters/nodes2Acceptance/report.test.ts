@@ -17,10 +17,13 @@ import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
 
 const ROW_HEIGHT_TEST = 'widget rows are 20 px tall'
 const ROW_HEIGHT_REQUIREMENT = 'Widget row height is 20 px'
-const COMBO_UP_TEST =
-  'arrow up from the first option of an open combo list wraps to the last'
-const COMBO_RIGHT_TEST =
-  'arrow right in an open combo list jumps to the last option'
+const SLIDER_TEST =
+  'Slider draws its knob and commits the dragged value on release'
+const SLIDER_2D_TEST =
+  'Slider 2D draws its knob and commits the dragged point on release'
+const SLIDERS_REQUIREMENT = 'Slider and Slider 2D'
+const DECIDED_TEST = 'a disabled number hides its value'
+const DECIDED_REQUIREMENT = 'A disabled widget hides its value'
 
 function recorded(overrides: Partial<RecordedTest>): RecordedTest {
   return {
@@ -64,11 +67,32 @@ const rowNamed = (all: Row[], text: string) =>
   all.find((row) => row.description === text)!
 
 describe('buildSection', () => {
-  it('has one row per document requirement, in document order', () => {
+  it('has one row per document requirement the team holds Nodes 2.0 to, in document order', () => {
     const texts = rows([]).map((row) => row.description)
 
     expect(texts).toEqual(
-      REQUIREMENTS['nodes2-acceptance'].map((requirement) => requirement.text)
+      REQUIREMENTS['nodes2-acceptance']
+        .filter((requirement) => !requirement.decision)
+        .map((requirement) => requirement.text)
+    )
+  })
+
+  it('leaves a criterion the team decided against out of the rows, without listing its test under Other tests', () => {
+    const section = buildSection({
+      project: 'nodes2-acceptance',
+      commit: 'abc',
+      finishedAt: '',
+      tests: pair({ title: DECIDED_TEST }, { status: 'failed' })
+    })
+
+    expect(section.rows.map((row) => row.description)).not.toContain(
+      DECIDED_REQUIREMENT
+    )
+    expect(section.rows.map((row) => row.description)).not.toContain(
+      DECIDED_TEST
+    )
+    expect(section.leftOut).toContainEqual(
+      expect.objectContaining({ description: DECIDED_REQUIREMENT })
     )
   })
 
@@ -136,23 +160,18 @@ describe('buildSection', () => {
 
   it.for([
     ['no results', [], 'none', 'notTested'],
-    [
-      'one pair passes',
-      pair({ title: COMBO_UP_TEST }, {}),
-      'pass',
-      'testFailed'
-    ],
+    ['one pair passes', pair({ title: SLIDER_TEST }, {}), 'pass', 'testFailed'],
     [
       'one pair fails',
-      pair({ title: COMBO_UP_TEST }, { status: 'failed' }),
+      pair({ title: SLIDER_TEST }, { status: 'failed' }),
       'pass',
       'testFailed'
     ],
     [
       'a sibling has only a passing control',
       [
-        ...pair({ title: COMBO_UP_TEST }, {}),
-        recorded({ title: COMBO_RIGHT_TEST })
+        ...pair({ title: SLIDER_TEST }, {}),
+        recorded({ title: SLIDER_2D_TEST })
       ],
       'pass',
       'testFailed'
@@ -160,8 +179,8 @@ describe('buildSection', () => {
     [
       'a sibling has only a failed control',
       [
-        ...pair({ title: COMBO_UP_TEST }, {}),
-        recorded({ title: COMBO_RIGHT_TEST, status: 'failed' })
+        ...pair({ title: SLIDER_TEST }, {}),
+        recorded({ title: SLIDER_2D_TEST, status: 'failed' })
       ],
       'fail',
       'testFailed'
@@ -169,8 +188,8 @@ describe('buildSection', () => {
     [
       'a sibling lacks its control',
       [
-        ...pair({ title: COMBO_UP_TEST }, {}),
-        recorded({ title: COMBO_RIGHT_TEST, renderer: 'nodes2' })
+        ...pair({ title: SLIDER_TEST }, {}),
+        recorded({ title: SLIDER_2D_TEST, renderer: 'nodes2' })
       ],
       'pass',
       'testFailed'
@@ -178,8 +197,8 @@ describe('buildSection', () => {
     [
       'both pairs pass',
       [
-        ...pair({ title: COMBO_UP_TEST }, {}),
-        ...pair({ title: COMBO_RIGHT_TEST }, {})
+        ...pair({ title: SLIDER_TEST }, {}),
+        ...pair({ title: SLIDER_2D_TEST }, {})
       ],
       'pass',
       'pass'
@@ -187,8 +206,8 @@ describe('buildSection', () => {
     [
       'a sibling is a single-session comparison',
       [
-        ...pair({ title: COMBO_UP_TEST }, {}),
-        recorded({ title: COMBO_RIGHT_TEST, renderer: 'both' })
+        ...pair({ title: SLIDER_TEST }, {}),
+        recorded({ title: SLIDER_2D_TEST, renderer: 'both' })
       ],
       'pass',
       'pass'
@@ -197,8 +216,8 @@ describe('buildSection', () => {
     'requires every referenced test: %s',
     ([, runs, litegraph, nodes2]) => {
       const row = rowNamed(
-        rows([...runs]),
-        'Combo list keys: ↑ wraps, → selects last'
+        rows([...runs], 'nodes2-acceptance-packs'),
+        SLIDERS_REQUIREMENT
       )
 
       expect(row).toMatchObject({ litegraph, nodes2 })
@@ -393,5 +412,16 @@ describe('renderReport', () => {
     expect(html).toContain(
       'href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8"'
     )
+  })
+
+  it('lists the criteria the team decided against after the totals', () => {
+    const html = renderReport(orderedSections([]), ['abc'], 'now')
+    const leftOut = html.slice(html.indexOf('Left out by team decision'))
+
+    expect(html.indexOf('<h2>Totals</h2>')).toBeLessThan(
+      html.indexOf('Left out by team decision')
+    )
+    expect(leftOut).toContain(DECIDED_REQUIREMENT)
+    expect(leftOut).toContain('Marked SKIP')
   })
 })

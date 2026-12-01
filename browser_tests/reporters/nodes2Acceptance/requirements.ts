@@ -8,9 +8,15 @@ export interface Requirement {
   text: string
   tests?: TestRef[]
   notTested?: string
+  decision?: string
 }
 
 const t = (title: string, context?: string): TestRef => ({ title, context })
+
+const NOT_IMPORTANT = 'Marked SKIP: the team agreed this is not important.'
+const INTENDED =
+  'Marked CHANGE: Nodes 2.0 changes this on purpose; the difference is accepted.'
+const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
 
 const DECIDE =
   'Nodes 2.0 differs in a way that may be better; tested once the team records whether to accept it.'
@@ -135,27 +141,32 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Number arrows have a 40 px hit zone at each end',
+    decision: NOT_IMPORTANT,
     notTested:
       'The Nodes 2.0 button edge is 1–3 px from the boundary, too close to test without false results.'
   },
   {
     group: 'Value behaviour',
     text: 'Clicking away from a number being typed discards the edit',
+    decision: NOT_IMPORTANT,
     tests: [t('clicking away from a number being typed keeps the old value')]
   },
   {
     group: 'Value behaviour',
     text: 'A typed number may be a maths expression',
+    decision: NOT_IMPORTANT,
     tests: [t('typing a maths expression into a number stores its result')]
   },
   {
     group: 'Value behaviour',
     text: 'Number fields have no arrow-key or Page Up/Down stepping',
+    decision: ACCEPTED,
     notTested: DECIDE
   },
   {
     group: 'Value behaviour',
     text: 'Numbers display with toFixed at their precision',
+    decision: INTENDED,
     tests: [t('a number shows its value formatted by toFixed at its precision')]
   },
   {
@@ -176,6 +187,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Read-only slider ignores drags',
+    decision: INTENDED,
     tests: [t('a read-only slider ignores drags')]
   },
   {
@@ -191,6 +203,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'From an invalid value, previous combo arrow goes to the first option',
+    decision: NOT_IMPORTANT,
     tests: [
       t('stepping back from an invalid combo value selects the first option')
     ]
@@ -198,17 +211,23 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Combo list filter matches labels only',
+    decision: ACCEPTED,
     notTested: DECIDE
   },
   {
     group: 'Value behaviour',
-    text: 'Combo list keys: ↑ wraps, → selects last',
+    text: 'Combo list keys: ↑ on the first option wraps to the last',
     tests: [
       t(
         'arrow up from the first option of an open combo list wraps to the last'
-      ),
-      t('arrow right in an open combo list jumps to the last option')
+      )
     ]
+  },
+  {
+    group: 'Value behaviour',
+    text: 'Combo list keys: → selects the last option',
+    decision: INTENDED,
+    tests: [t('arrow right in an open combo list jumps to the last option')]
   },
   {
     group: 'Value behaviour',
@@ -218,6 +237,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Single-line text reports its value once, on commit',
+    decision: INTENDED,
     tests: [
       t(
         'a single-line text widget reports its value once, when typing is committed'
@@ -241,6 +261,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Upload combos step through files with previous/next arrows',
+    decision: ACCEPTED,
     tests: [t('Load Image steps to the next file with its next arrow')]
   },
   {
@@ -264,11 +285,13 @@ const INPUTS: Requirement[] = [
   {
     group: 'Events, states and menus',
     text: 'A disabled widget hides its value',
+    decision: NOT_IMPORTANT,
     tests: [t('a disabled number hides its value')]
   },
   {
     group: 'Events, states and menus',
     text: 'A linked widget keeps its 24 px row',
+    decision: NOT_IMPORTANT,
     tests: [t('a linked widget keeps a 24 px row pitch')]
   },
   {
@@ -286,6 +309,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Events, states and menus',
     text: 'Tooltip shows the widget description only',
+    decision: INTENDED,
     notTested: DECIDE
   },
   ...[
@@ -301,7 +325,11 @@ const INPUTS: Requirement[] = [
       group: 'Value behaviour',
       text: 'Numbers below the minimum are clamped to the minimum'
     },
-    { group: 'Value behaviour', text: 'Read-only slider ignores clicks' },
+    {
+      group: 'Value behaviour',
+      text: 'Read-only slider ignores clicks',
+      decision: INTENDED
+    },
     { group: 'Value behaviour', text: 'Knob can be dragged' },
     {
       group: 'Value behaviour',
@@ -309,13 +337,23 @@ const INPUTS: Requirement[] = [
     },
     {
       group: 'Value behaviour',
-      text: 'From an invalid value, next combo arrow selects the first option'
+      text: 'From an invalid value, next combo arrow selects the first option',
+      decision: NOT_IMPORTANT
     },
     {
       group: 'Value behaviour',
-      text: 'Combo list keys: ↓ wraps, ← selects first'
+      text: 'Combo list keys: ↓ on the last option wraps to the first'
     },
-    { group: 'Events, states and menus', text: 'Linked widget name is dimmed' }
+    {
+      group: 'Value behaviour',
+      text: 'Combo list keys: ← selects the first option',
+      decision: INTENDED
+    },
+    {
+      group: 'Events, states and menus',
+      text: 'Linked widget name is dimmed',
+      decision: NOT_IMPORTANT
+    }
   ].map((requirement) => ({
     ...requirement,
     notTested: 'No scenario exercises this complementary behavior yet.'
