@@ -326,17 +326,35 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
       const beforePan = await comfyPage.canvasOps.getOffset()
 
       const start = { x: box.x + box.width / 4, y: box.y + box.height / 2 }
-      const offset = { x: box.width / 10, y: 0 }
-      if (input === 'touch')
-        await comfyPage.canvasOps.panWithTouch(offset, start, 8)
-      else await comfyPage.canvasOps.pan(offset, start)
+      if (input === 'touch') {
+        await comfyPage.canvasOps.panWithTouch(
+          { x: box.width / 10, y: 0 },
+          start,
+          8
+        )
+        await expect
+          .poll(() => getClipPathInsetRightPercent(beforeImage))
+          .toBeGreaterThan(60)
+      } else {
+        const { mouse } = comfyPage.page
+        await mouse.move(start.x, start.y)
+        await expect
+          .poll(() => getClipPathInsetRightPercent(beforeImage))
+          .toBeCloseTo(75, -1)
+        await mouse.down()
+        try {
+          await mouse.move(box.x + box.width * 0.65, start.y)
+          await expect
+            .poll(() => getClipPathInsetRightPercent(beforeImage))
+            .toBeCloseTo(35, -1)
+        } finally {
+          await mouse.up()
+        }
+      }
 
       await expect
         .poll(() => comfyPage.canvasOps.getOffset())
         .not.toEqual(beforePan)
-      await expect
-        .poll(() => getClipPathInsetRightPercent(beforeImage))
-        .toBeGreaterThan(60)
     })
   }
 
