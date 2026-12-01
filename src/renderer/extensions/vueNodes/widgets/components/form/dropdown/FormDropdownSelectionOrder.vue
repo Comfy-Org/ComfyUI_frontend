@@ -51,7 +51,14 @@ function dropAtEnd() {
 
 <template>
   <div class="px-4 pt-2" data-testid="form-dropdown-selection-order">
-    <p v-if="items.length > 1" class="mb-1 text-xs text-muted-foreground">
+    <p
+      :class="
+        cn(
+          'mb-1 text-xs text-muted-foreground',
+          items.length < 2 && 'invisible'
+        )
+      "
+    >
       {{ $t('widgets.uploadSelect.reorderHint') }}
     </p>
     <ol
