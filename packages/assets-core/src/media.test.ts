@@ -33,8 +33,28 @@ describe('asset media classification', () => {
       metadata: { content_type: 'image/png' },
       name: 'photo.png',
       expected: 'audio'
+    },
+    {
+      name: 'photo.png',
+      expected: 'other'
+    },
+    {
+      metadata: { kind: 'video' },
+      name: 'opaque-id',
+      expected: 'video'
+    },
+    {
+      metadata: { kind: 'mesh' },
+      name: 'opaque-id',
+      expected: '3D'
+    },
+    {
+      mime_type: 'audio/wav',
+      metadata: { kind: 'image' },
+      name: 'photo.png',
+      expected: 'audio'
     }
-  ])('uses server media metadata for $name', ({ expected, ...asset }) => {
+  ])('classifies asset metadata for $name', ({ expected, ...asset }) => {
     expect(getAssetMediaType(asset)).toBe(expected)
   })
 })
@@ -106,22 +126,26 @@ describe('media filtering and sorting', () => {
     const assets: AssetItem[] = [
       fromPartial({
         id: 'old',
-        name: 'old.glb',
+        name: 'old.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: boundary - 1 }
       }),
       fromPartial({
         id: 'boundary',
-        name: 'boundary.glb',
+        name: 'boundary.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: boundary }
       }),
       fromPartial({
         id: 'recent',
-        name: 'recent.glb',
+        name: 'recent.png',
+        mime_type: 'model/gltf-binary',
         user_metadata: { create_time: now }
       }),
       fromPartial({
         id: 'video',
-        name: 'clip.mp4',
+        name: 'clip.glb',
+        mime_type: 'video/mp4',
         user_metadata: { create_time: now }
       })
     ]

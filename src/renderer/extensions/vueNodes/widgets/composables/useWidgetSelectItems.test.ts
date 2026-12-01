@@ -4,6 +4,8 @@ import { computed, nextTick, ref } from 'vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { mapInputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { OwnershipOption } from '@comfyorg/assets-core/filtering'
 import { useWidgetSelectActions } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'
@@ -12,6 +14,8 @@ import type { UseWidgetSelectItemsOptions } from '@/renderer/extensions/vueNodes
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import { isPaged, pagedItems } from '@/utils/pagedList'
+
+vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock(import('@/platform/assets/composables/useAssetFilterOptions'), () => ({
   useAssetFilterOptions: () => ({
@@ -280,16 +284,30 @@ describe('useWidgetSelectItems', () => {
       expect(pagedItems(dropdownItems.value)[0].name).toBe('img_001.png')
     })
 
-    it('falls back to the filename media type when metadata.kind is absent', () => {
+    it('uses normalized kinds from the legacy file adapter', () => {
       storeAssets.input = [
-        makeAsset('img-0', 'legacy.png', { tags: ['input'], metadata: {} }),
-        makeAsset('mesh-0', 'legacy.glb', { tags: ['input'], metadata: {} })
+        mapInputFileToAssetItem('legacy.png', 0),
+        mapInputFileToAssetItem('legacy.glb', 1)
       ]
       const { dropdownItems } = useWidgetSelectItems(
         createDefaultOptions({ modelValue: ref(undefined) })
       )
       expect(pagedItems(dropdownItems.value).map((i) => i.name)).toEqual([
         'legacy.png'
+      ])
+    })
+
+    it('filters by MIME before legacy kind or filename', () => {
+      storeAssets.input = [
+        makeAsset('video', 'photo.png', { mime_type: 'video/mp4' }),
+        makeAsset('image', 'clip.mp4', { mime_type: 'image/png' })
+      ]
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({ modelValue: ref(undefined) })
+      )
+
+      expect(pagedItems(dropdownItems.value).map((item) => item.id)).toEqual([
+        'image'
       ])
     })
 
@@ -355,6 +373,18 @@ describe('useWidgetSelectItems', () => {
   })
 
   describe('missing value fallback', () => {
+    it('does not infer a preview from an unmatched value with assets enabled', () => {
+      vi.mocked(useFeatureFlags().flags).assetsEnabled = true
+      const { dropdownItems } = useWidgetSelectItems(
+        createDefaultOptions({ modelValue: ref('unknown.mp4 [output]') })
+      )
+
+      expect(pagedItems(dropdownItems.value)[0]).toMatchObject({
+        name: 'unknown.mp4 [output]',
+        preview: { src: undefined, mediaType: 'other' }
+      })
+    })
+
     it('retains a selected media value removed by kind filtering', () => {
       storeAssets.input = [makeAsset('legacy', 'legacy.tga', { metadata: {} })]
       const { dropdownItems, selectedSet } = useWidgetSelectItems(

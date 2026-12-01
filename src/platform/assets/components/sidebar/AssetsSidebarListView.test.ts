@@ -68,6 +68,7 @@ const buildAsset = (id: string, name: string): AssetItem =>
   fromPartial({
     id,
     name,
+    mime_type: 'image/png',
     tags: []
   })
 

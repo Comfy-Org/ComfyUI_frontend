@@ -30,6 +30,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const asset: AssetItem = fromPartial({
   id: 'a',
   name: 'a.png',
+  mime_type: 'image/png',
   tags: [],
   preview_url: '/preview.png',
   user_metadata: {
@@ -60,6 +61,7 @@ const jobGroupedVideo = groupByJob(
     id: videoAssetId,
     job_id: '22222222-2222-4222-a222-222222222222',
     name: 'agent_generated_video.mp4',
+    mime_type: 'video/mp4',
     tags: ['output'],
     created_at: '2026-09-18T00:00:00.000Z'
   })
@@ -70,6 +72,7 @@ const jobGroupedImage = groupByJob(
     id: imageAssetId,
     job_id: '44444444-4444-4444-a444-444444444444',
     name: 'c6cadcee57dd.png',
+    mime_type: 'image/png',
     tags: ['output'],
     created_at: '2026-09-18T00:00:00.000Z',
     preview_url: '/api/view?filename=c6cadcee57dd.png'
@@ -79,6 +82,7 @@ const jobGroupedImage = groupByJob(
 const modelWithThumbnail: AssetItem = fromPartial({
   id: 'model',
   name: 'model.glb',
+  mime_type: 'model/gltf-binary',
   tags: ['output'],
   preview_id: 'model-thumbnail'
 })
@@ -86,6 +90,7 @@ const modelWithThumbnail: AssetItem = fromPartial({
 const historyImage: AssetItem = fromPartial({
   id: 'history-job',
   name: 'a.png',
+  metadata: { kind: 'image' },
   tags: ['output'],
   preview_url: '/api/view?filename=a.png&type=output&subfolder='
 })
@@ -305,7 +310,7 @@ describe('MediaAssetCard', () => {
 
   it('inspects a video asset on double click', async () => {
     const user = userEvent.setup()
-    const videoAsset = { ...asset, name: 'clip.mp4' }
+    const videoAsset = { ...asset, name: 'clip.mp4', mime_type: 'video/mp4' }
     const { emitted } = renderCard({ loading: false, asset: videoAsset })
     const video = await screen.findByTestId('media-asset-video')
 
@@ -318,7 +323,7 @@ describe('MediaAssetCard', () => {
     const user = userEvent.setup()
     const { container, emitted } = renderCard({
       loading: false,
-      asset: { ...asset, name: 'model.glb' }
+      asset: { ...asset, name: 'model.glb', mime_type: 'model/gltf-binary' }
     })
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- verifies the preview event boundary independently of its async media component
     const preview = container.querySelector('.aspect-square')!
@@ -339,7 +344,7 @@ describe('MediaAssetCard', () => {
       const user = userEvent.setup()
       const { container, emitted } = renderCard({
         loading: false,
-        asset: { ...asset, name: 'clip.mp4' }
+        asset: { ...asset, name: 'clip.mp4', mime_type: 'video/mp4' }
       })
       const video = await vi.waitFor(() => {
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- <video> has no ARIA role in happy-dom
@@ -398,6 +403,7 @@ describe('MediaAssetCard', () => {
         asset: {
           ...asset,
           name: 'clip.mp4',
+          mime_type: 'video/mp4',
           preview_url: '/api/assets/clip-id/content'
         }
       })
@@ -421,7 +427,7 @@ describe('MediaAssetCard', () => {
     const user = userEvent.setup()
     const { container } = renderCard({
       loading: false,
-      asset: { ...asset, name: 'clip.mp4' },
+      asset: { ...asset, name: 'clip.mp4', mime_type: 'video/mp4' },
       showNativeVideoControls: false
     })
     const video = await vi.waitFor(() => {
@@ -456,7 +462,7 @@ describe('MediaAssetCard', () => {
     const user = userEvent.setup()
     const { container } = renderCard({
       loading: false,
-      asset: { ...asset, name: 'clip.mp4' },
+      asset: { ...asset, name: 'clip.mp4', mime_type: 'video/mp4' },
       showNativeVideoControls: false
     })
     const video = await vi.waitFor(() => {
@@ -579,6 +585,7 @@ describe('MediaAssetCard', () => {
       asset: {
         ...asset,
         name: 'clip.mp4',
+        mime_type: 'video/mp4',
         size: 1048576
       }
     })
@@ -590,16 +597,18 @@ describe('MediaAssetCard', () => {
     {
       kind: 'video',
       name: 'agent_generated_video.mp4',
+      mime_type: 'video/mp4',
       testId: 'media-asset-video'
     },
     {
       kind: 'audio',
       name: 'agent_generated_audio.mp3',
+      mime_type: 'audio/mpeg',
       testId: 'wave-audio-media'
     }
   ])(
     'plays a $kind asset with no server preview from its inline content url',
-    async ({ name, testId }) => {
+    async ({ name, mime_type, testId }) => {
       vi.mocked(useFeatureFlags().flags).assetsEnabled = true
 
       renderCard({
@@ -608,6 +617,7 @@ describe('MediaAssetCard', () => {
           ...asset,
           id: 'agent-media',
           name,
+          mime_type,
           preview_url: undefined,
           thumbnail_url: undefined
         }
@@ -626,16 +636,18 @@ describe('MediaAssetCard', () => {
     {
       kind: 'video',
       name: 'cloud_video.mp4',
+      mime_type: 'video/mp4',
       testId: 'media-asset-video'
     },
     {
       kind: 'audio',
       name: 'cloud_audio.mp3',
+      mime_type: 'audio/mpeg',
       testId: 'wave-audio-media'
     }
   ])(
     'plays a hashed $kind asset on cloud from a cookie-compatible /view url',
-    async ({ name, testId }) => {
+    async ({ name, mime_type, testId }) => {
       mockIsCloud.value = true
       vi.mocked(useFeatureFlags().flags).assetsEnabled = true
 
@@ -645,6 +657,7 @@ describe('MediaAssetCard', () => {
           ...asset,
           id: 'cloud-media',
           name,
+          mime_type,
           hash: 'abc123.mp4',
           tags: ['output'],
           preview_url: undefined,
@@ -672,6 +685,7 @@ describe('MediaAssetCard', () => {
         ...asset,
         id: 'no-hash',
         name: 'clip.mp4',
+        mime_type: 'video/mp4',
         hash: undefined,
         preview_url: undefined,
         thumbnail_url: undefined

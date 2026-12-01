@@ -1,8 +1,5 @@
 import type { MediaType } from '@comfyorg/shared-frontend-utils/formatUtil'
-import {
-  MEDIA_TYPES,
-  getMediaTypeFromFilename
-} from '@comfyorg/shared-frontend-utils/formatUtil'
+import { MEDIA_TYPES } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { sortBy } from 'es-toolkit'
 import { z } from 'zod'
 
@@ -14,11 +11,15 @@ export const zMediaKindSchema = z.enum(MEDIA_TYPES)
 export type MediaKind = MediaType
 
 export function getAssetMediaType(
-  asset: Pick<AssetItem, 'name' | 'mime_type' | 'metadata'>
+  asset: Pick<AssetItem, 'mime_type' | 'metadata'>
 ): MediaKind {
   const contentType = asset.mime_type ?? asset.metadata?.content_type
-  if (typeof contentType !== 'string' || !contentType)
-    return getMediaTypeFromFilename(asset.name)
+  if (typeof contentType !== 'string' || !contentType) {
+    const kind = asset.metadata?.kind
+    return kind === 'mesh'
+      ? '3D'
+      : (zMediaKindSchema.safeParse(kind).data ?? 'other')
+  }
   switch (contentType.split('/')[0].toLowerCase()) {
     case 'image':
       return 'image'
@@ -120,9 +121,7 @@ export function filterMediaAssets<T extends AssetItem>(
   return assets.filter((asset) => {
     const matchesMediaType =
       mediaTypeFilters.length === 0 ||
-      mediaTypeFilters.includes(
-        getMediaTypeFromFilename(asset.name).toLowerCase()
-      )
+      mediaTypeFilters.includes(getAssetMediaType(asset).toLowerCase())
     const matchesDate = threshold === null || getAssetTime(asset) >= threshold
     return matchesMediaType && matchesDate
   })

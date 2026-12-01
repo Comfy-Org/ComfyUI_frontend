@@ -68,10 +68,12 @@ export function isAudioResult(item: AugmentedResultItem): boolean {
 }
 
 export function is3DResult(item: AugmentedResultItem): boolean {
+  if (hasResolvedMediaType(item)) return item.mediaType === '3D'
   return getMediaTypeFromFilename(item.filename) === '3D'
 }
 
 export function isTextResult(item: AugmentedResultItem): boolean {
+  if (hasResolvedMediaType(item)) return item.mediaType === 'text'
   return (
     item.mediaType === 'text' ||
     getMediaTypeFromFilename(item.filename) === 'text'

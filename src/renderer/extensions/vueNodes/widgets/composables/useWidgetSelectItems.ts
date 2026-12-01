@@ -3,6 +3,7 @@ import { computed, toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { t } from '@/i18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
@@ -85,6 +86,7 @@ export interface UseWidgetSelectItemsOptions {
 
 export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   const { modelValue, assetData } = options
+  const { flags } = useFeatureFlags()
 
   const missingMediaStore = useMissingMediaStore()
   const missingMediaValues = computed<ReadonlySet<string>>(
@@ -136,16 +138,18 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (availableItems.value.some((item) => item.name === currentValue))
       return undefined
 
-    const media = getAnnotatedValueMedia(currentValue)
-    const mediaType = getMediaTypeFromFilename(media.filename)
+    const media =
+      !toValue(options.isAssetMode) && !flags.assetsEnabled
+        ? getAnnotatedValueMedia(currentValue)
+        : undefined
+    const mediaType = media ? getMediaTypeFromFilename(media.filename) : 'other'
     return {
       id: `missing-${currentValue}`,
       preview: {
         mediaType,
         icon: iconForMediaType(mediaType),
         src:
-          !(toValue(options.isAssetMode) && assetData) &&
-          (mediaType === 'image' || mediaType === 'video')
+          media && (mediaType === 'image' || mediaType === 'video')
             ? media.url || undefined
             : undefined
       },
@@ -212,7 +216,6 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     const targetKind = toValue(options.assetKind)
     const targetMediaType = targetKind === 'mesh' ? '3D' : targetKind
     const kindFilter = (asset: AssetItem) =>
-      asset.metadata?.kind === targetKind ||
       getAssetMediaType(asset) === targetMediaType
 
     return pagedItems(baseAssets.value)

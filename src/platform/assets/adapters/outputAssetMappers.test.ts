@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { api } from '@/scripts/api'
+import {
+  isImageResult,
+  isVideoResult,
+  resultItemSupportsPreview
+} from '@/utils/resultItem'
 
 import {
   mapInputFileToAssetItem,
@@ -74,6 +79,40 @@ describe('mapInputFileToAssetItem', () => {
 })
 
 describe('unflattenOutputAssets', () => {
+  it.for([
+    { mime_type: 'model/gltf-binary', name: 'opaque-id', previewable: true },
+    {
+      mime_type: 'application/octet-stream',
+      name: 'model.glb',
+      previewable: false
+    },
+    {
+      mime_type: 'application/octet-stream',
+      name: 'notes.txt',
+      previewable: false
+    }
+  ])(
+    'uses $mime_type to determine preview support for $name',
+    ({ mime_type, name, previewable }) => {
+      const [grouped] = unflattenOutputAssets([
+        {
+          id: 'asset-id',
+          job_id: 'job-id',
+          name,
+          mime_type,
+          size: 1,
+          tags: ['output'],
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z'
+        }
+      ])
+      const output = getOutputAssetMetadata(grouped.user_metadata)
+        ?.allOutputs?.[0]
+
+      expect(output && resultItemSupportsPreview(output)).toBe(previewable)
+    }
+  )
+
   it('preserves each output directory type', () => {
     const asset = {
       job_id: 'job-id',
@@ -111,6 +150,7 @@ describe('unflattenOutputAssets', () => {
     const asset = {
       job_id: 'job-id',
       size: 1,
+      mime_type: 'image/png',
       tags: ['output'],
       updated_at: '2026-01-01T00:00:00Z'
     }
@@ -118,7 +158,7 @@ describe('unflattenOutputAssets', () => {
       {
         ...asset,
         id: 'saved-id',
-        name: 'saved.png',
+        name: 'saved.mp4',
         created_at: '2026-01-01T00:00:00Z'
       },
       {
@@ -138,6 +178,9 @@ describe('unflattenOutputAssets', () => {
       'output',
       'temp'
     ])
+    const saved = metadata?.allOutputs?.[0]
+    expect(saved && isImageResult(saved)).toBe(true)
+    expect(saved && isVideoResult(saved)).toBe(false)
   })
 
   it('keeps the subfolder of an output whose metadata names only the subfolder', () => {
