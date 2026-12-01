@@ -143,6 +143,7 @@ test.describe(
       const decoderInput = comfyPage.page.locator(
         `[data-slot-key="${getSlotKey(decoder.id, 0, true)}"]`
       )
+      const offsetBefore = await comfyPage.canvasOps.getOffset()
 
       await drag(comfyPage, await centerOf(slot), await centerOf(decoderInput))
 
@@ -160,6 +161,7 @@ test.describe(
           )
         )
         .toBe(true)
+      expect(await comfyPage.canvasOps.getOffset()).toEqual(offsetBefore)
     })
 
     test('a node that allows interaction still resizes', async ({
