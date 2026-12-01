@@ -1,7 +1,9 @@
-import { useLocalStorage, useTimestamp } from '@vueuse/core'
+import { useTimestamp } from '@vueuse/core'
+import { orderBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowReactive } from 'vue'
 
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { clearLegacyAgentStorage } from '@/platform/workflow/persistence/base/storageIO'
 import {
   getWorkspaceId,
@@ -15,6 +17,12 @@ export interface ChatSession {
   titleSource: 'server' | 'fallback'
   workflowId?: string
   lastActivityAt?: number
+}
+
+export interface ChatDeleteSnapshot {
+  session?: ChatSession
+  customTitle?: string
+  pending?: boolean
 }
 
 export interface HistoryGroups {
@@ -62,21 +70,34 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
 
   clearLegacyAgentStorage()
 
-  // The server owns thread titles but has no rename or delete endpoint yet
-  // (BE-3130), so renames live in a local overlay applied over the server
-  // titles and deletes in a local tombstone set filtered out of every refresh.
-  const customTitles = useLocalStorage<Partial<Record<string, string>>>(
+  // The server owns thread titles but has no rename endpoint yet (BE-3130),
+  // so renames live in a local overlay applied over the server titles. Deletes
+  // go to the server; the local tombstone set only hides chats the server
+  // could not delete for this browser (no endpoint yet, or already gone).
+  const customTitles = useSafeLocalStorage<Partial<Record<string, string>>>(
     StorageKeys.agentChatTitles(workspaceId),
     {}
   )
-  const deletedIds = useLocalStorage<string[]>(
+  const deletedIds = useSafeLocalStorage<string[]>(
     StorageKeys.agentDeletedThreads(workspaceId),
-    []
+    [],
+    { flush: 'sync' }
   )
+  const pendingDeletes = shallowReactive(new Map<string, string | undefined>())
+  const committedDeletes = shallowReactive(new Set<string>())
+  const deletedWorkflowIds = shallowReactive(new Set<string>())
+
+  function isSessionExcluded(session: ChatSession): boolean {
+    return (
+      isDeleted(session.id) ||
+      (session.workflowId !== undefined &&
+        deletedWorkflowIds.has(session.workflowId))
+    )
+  }
 
   const sessions = computed(() =>
     [...pendingServerSessions.value, ...serverSessions.value].filter(
-      (session) => !deletedIds.value.includes(session.id)
+      (session) => !isSessionExcluded(session)
     )
   )
 
@@ -95,33 +116,131 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     return id === null ? undefined : customTitles.value[id]
   }
 
+  function sessionsFor(workflowId: string): ChatSession[] {
+    return orderBy(
+      titled.value.filter((session) => session.workflowId === workflowId),
+      [({ lastActivityAt }) => lastActivityAt ?? Number.NEGATIVE_INFINITY],
+      ['desc']
+    )
+  }
+
   function rename(id: string, title: string): void {
     const trimmed = title.trim()
     if (trimmed === '') return
     customTitles.value = { ...customTitles.value, [id]: trimmed }
   }
 
-  function remove(id: string): void {
+  function dropSessionFromMemory(id: string): void {
     serverSessions.value = serverSessions.value.filter((item) => item.id !== id)
     pendingServerSessions.value = pendingServerSessions.value.filter(
       (item) => item.id !== id
     )
     const { [id]: _removed, ...rest } = customTitles.value
     customTitles.value = rest
-    if (!deletedIds.value.includes(id))
-      deletedIds.value = [...deletedIds.value, id]
     if (activeId.value === id) activeId.value = null
   }
 
-  function replaceAll(next: ChatSession[]): void {
-    const filtered = next.filter(
-      (session) => !deletedIds.value.includes(session.id)
+  function remove(id: string): void {
+    pendingDeletes.delete(id)
+    committedDeletes.delete(id)
+    dropSessionFromMemory(id)
+    if (!deletedIds.value.includes(id))
+      deletedIds.value = [...deletedIds.value, id]
+  }
+
+  function beginDelete(id: string): ChatDeleteSnapshot {
+    const pendingSession = pendingServerSessions.value.find(
+      (item) => item.id === id
     )
+    const snapshot: ChatDeleteSnapshot = {
+      session:
+        pendingSession ?? serverSessions.value.find((item) => item.id === id),
+      customTitle: customTitles.value[id],
+      pending: pendingSession !== undefined
+    }
+    pendingDeletes.set(id, snapshot.session?.workflowId)
+    dropSessionFromMemory(id)
+    return snapshot
+  }
+
+  function commitDelete(
+    id: string,
+    { tombstone = false }: { tombstone?: boolean } = {}
+  ): void {
+    pendingDeletes.delete(id)
+    if (tombstone) {
+      committedDeletes.delete(id)
+      if (!deletedIds.value.includes(id))
+        deletedIds.value = [...deletedIds.value, id]
+      return
+    }
+    committedDeletes.add(id)
+  }
+
+  function restoreDelete(id: string, snapshot: ChatDeleteSnapshot): boolean {
+    pendingDeletes.delete(id)
+    if (
+      isDeleted(id) ||
+      (snapshot.session?.workflowId !== undefined &&
+        deletedWorkflowIds.has(snapshot.session.workflowId))
+    )
+      return false
+    if (snapshot.customTitle !== undefined) {
+      customTitles.value = {
+        ...customTitles.value,
+        [id]: snapshot.customTitle
+      }
+    }
+    if (
+      snapshot.session !== undefined &&
+      !serverSessions.value.some((item) => item.id === id) &&
+      !pendingServerSessions.value.some((item) => item.id === id)
+    ) {
+      if (snapshot.pending) {
+        pendingServerSessions.value = [
+          snapshot.session,
+          ...pendingServerSessions.value
+        ]
+      } else {
+        serverSessions.value = [snapshot.session, ...serverSessions.value]
+      }
+    }
+    return true
+  }
+
+  function dropByWorkflow(workflowId: string): ChatSession[] {
+    const dropped = sessions.value.filter(
+      (session) => session.workflowId === workflowId
+    )
+    deletedWorkflowIds.add(workflowId)
+    for (const [id, pendingWorkflowId] of pendingDeletes) {
+      if (pendingWorkflowId !== workflowId) continue
+      pendingDeletes.delete(id)
+      committedDeletes.add(id)
+    }
+    if (dropped.length === 0) return []
+    const droppedIds = new Set(dropped.map(({ id }) => id))
+    for (const id of droppedIds) committedDeletes.add(id)
+    serverSessions.value = serverSessions.value.filter(
+      (item) => !droppedIds.has(item.id)
+    )
+    pendingServerSessions.value = pendingServerSessions.value.filter(
+      (item) => !droppedIds.has(item.id)
+    )
+    const remainingTitles: Partial<Record<string, string>> = {}
+    for (const [id, title] of Object.entries(customTitles.value)) {
+      if (!droppedIds.has(id)) remainingTitles[id] = title
+    }
+    customTitles.value = remainingTitles
+    return dropped
+  }
+
+  function replaceAll(next: ChatSession[]): void {
+    const filtered = next.filter((session) => !isSessionExcluded(session))
     const listedIds = new Set(filtered.map((session) => session.id))
     serverSessions.value = filtered
     pendingServerSessions.value = pendingServerSessions.value.filter(
-      (session) =>
-        !deletedIds.value.includes(session.id) && !listedIds.has(session.id)
+      (session) => !isSessionExcluded(session) && !listedIds.has(session.id)
     )
   }
 
@@ -130,11 +249,15 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
   }
 
   function isDeleted(id: string): boolean {
-    return deletedIds.value.includes(id)
+    return (
+      deletedIds.value.includes(id) ||
+      pendingDeletes.has(id) ||
+      committedDeletes.has(id)
+    )
   }
 
   function rememberSession(session: ChatSession): void {
-    if (isDeleted(session.id)) return
+    if (isSessionExcluded(session)) return
     if (
       serverSessions.value.some((item) => item.id === session.id) ||
       pendingServerSessions.value.some((item) => item.id === session.id)
@@ -148,8 +271,13 @@ export const useAgentChatHistoryStore = defineStore('agentChatHistory', () => {
     activeId,
     grouped,
     titleFor,
+    sessionsFor,
     rename,
     remove,
+    beginDelete,
+    commitDelete,
+    restoreDelete,
+    dropByWorkflow,
     replaceAll,
     setActive,
     isDeleted,
