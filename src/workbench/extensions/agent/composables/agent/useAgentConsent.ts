@@ -20,7 +20,10 @@ import {
   writePendingSignInAccept
 } from '@/workbench/extensions/agent/services/agent/pendingSignInAccept'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import type { ConsentCardError } from '@/workbench/extensions/agent/types/consentCardError'
 
@@ -134,7 +137,8 @@ export function useAgentConsent() {
         if (kind === 'save') saveErrorShown = true
         reportError(error, {
           surface: 'agent',
-          errorType: CARD_ERROR_TYPE[kind]
+          errorType: CARD_ERROR_TYPE[kind],
+          tags: agentConsentErrorTags(error)
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
@@ -284,7 +288,8 @@ export function useAgentConsent() {
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_write_failure'
+        errorType: 'agent_consent_setting_write_failure',
+        tags: agentConsentErrorTags(error)
       })
       toast.error(t('g.error'), {
         description: t('agent.consent.saveError')
@@ -323,7 +328,8 @@ export function useAgentConsent() {
           clearPendingSignInAccept()
           reportError(error, {
             surface: 'agent',
-            errorType: 'agent_consent_sign_in_failure'
+            errorType: 'agent_consent_sign_in_failure',
+            tags: agentConsentErrorTags(error)
           })
           cardError = 'signIn'
           continue
@@ -371,7 +377,8 @@ export function useAgentConsent() {
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
+        tags: agentConsentErrorTags(error)
       })
       if (!reading || !decisionIdentity) {
         reportRequestExit('scope_probe_failed', trigger)

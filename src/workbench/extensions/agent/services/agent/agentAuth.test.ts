@@ -12,6 +12,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AuthCredential,
   AuthHeader,
@@ -22,6 +24,7 @@ import {
   agentSocketAuthParams,
   ensureSignedIn,
   agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
   withAgentAuth
 } from './agentAuth'
 
@@ -329,4 +332,37 @@ describe('ensureSignedIn', () => {
       )
     }
   )
+})
+
+describe('agentSettingsCredentialRail', () => {
+  it('names the signed-out rail off Cloud without an account', () => {
+    expect(agentSettingsCredentialRail()).toBe('signed_out')
+  })
+
+  it('names the workspace token rail for a signed-in local account', () => {
+    signInPersonal()
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
+
+  it('names the API key rail when only a stored key signs the tab in', () => {
+    storedApiKey('stored-key')
+    expect(agentSettingsCredentialRail()).toBe('api_key')
+  })
+
+  it('names the workspace token rail on Cloud even with a web session provider', () => {
+    distribution.isCloud = true
+    const restore = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({})
+    )
+    try {
+      expect(agentSettingsCredentialRail()).toBe('workspace_token')
+    } finally {
+      restore()
+    }
+  })
+
+  it('names the workspace token rail on Cloud', () => {
+    distribution.isCloud = true
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
 })

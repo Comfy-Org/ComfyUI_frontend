@@ -44,6 +44,26 @@ export async function agentSettingsAuthHeader(): Promise<AuthHeader | null> {
   }
 }
 
+/** Which credential source Agent-owned Global Settings rows read from now. */
+export type AgentCredentialRail =
+  | 'desktop_host'
+  | 'web_session'
+  | 'api_key'
+  | 'workspace_token'
+  | 'signed_out'
+
+/**
+ * Names the source `agentSettingsAuthHeader` asks, so a missing credential can
+ * be reported with the rail that produced nothing.
+ */
+export function agentSettingsCredentialRail(): AgentCredentialRail {
+  if (isDesktopHostSignedIn()) return 'desktop_host'
+  if (isCloud) return 'workspace_token'
+  if (isApiKeySession()) return 'api_key'
+  if (!useAuthStore().isAuthenticated) return 'signed_out'
+  return 'workspace_token'
+}
+
 export async function withAgentAuth(
   init: AgentRequestInit
 ): Promise<AgentRequestInit> {
