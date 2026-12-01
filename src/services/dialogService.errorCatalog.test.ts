@@ -385,6 +385,21 @@ describe('legacy error dialog catalog', () => {
     }
   )
 
+  it('reports that no workflow is loaded when the root graph is absent', async () => {
+    const user = userEvent.setup()
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(undefined)
+    useDialogService().showExecutionErrorDialog({
+      exception_type: 'RuntimeError',
+      exception_message: 'Sampler failed'
+    })
+    renderOpenedDialog()
+
+    await user.click(screen.getByRole('button', { name: 'Show Report' }))
+    expect(await screen.findByText(/# ComfyUI Error Report/)).toHaveTextContent(
+      'No workflow loaded.'
+    )
+  })
+
   it('updates catalog copy when the locale changes', async () => {
     const originalLocale = i18n.global.locale.value
     onTestFinished(() => {
