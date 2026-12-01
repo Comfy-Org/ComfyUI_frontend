@@ -6,15 +6,15 @@
         {{ $t(NODE_SEARCH_ASK_KEYS.description) }}
       </span>
     </div>
-    <span
-      class="flex h-[18px] shrink-0 items-center gap-1 rounded-full bg-accent/80 px-2"
-    >
+    <Badge variant="pill" severity="secondary" class="bg-accent/80">
       <i aria-hidden="true" class="icon-[lucide--astroid] size-3" />
-      <span class="text-2xs">{{ $t('nodeSearch.askAgent.badge') }}</span>
-    </span>
+      {{ $t('nodeSearch.askAgent.badge') }}
+    </Badge>
   </div>
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+
 import { NODE_SEARCH_ASK_KEYS } from '@/components/searchbox/nodeSearchAgentContext'
 </script>

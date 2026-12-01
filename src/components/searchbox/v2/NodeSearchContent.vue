@@ -362,8 +362,6 @@ const displayedResults = computed<ComfyNodeDefImpl[]>(() => {
   return getCategoryResults(source, category)
 })
 
-// The agent row follows the results whenever there is a query to ask about.
-// With no results it is the only option, so it starts selected.
 const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''

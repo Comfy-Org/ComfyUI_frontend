@@ -20,7 +20,6 @@ export function nodeSearchAgentContext(
   })
 }
 
-// Cloud can't install node packs, so its row asks for an alternative instead.
 export const NODE_SEARCH_ASK_KEYS = isCloud
   ? {
       label: 'nodeSearch.askAgent.findAlternative',
