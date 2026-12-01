@@ -66,8 +66,6 @@ import type { AgentAttachVerdict } from './utils/attachableFiles'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { MinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
-import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 // The composition root injects the renderer-owned layout port; follower core
 // stays independent of renderer and LiteGraph runtime values.
 // oxlint-disable-next-line comfy/no-restricted-paths
@@ -85,13 +83,9 @@ import { isLGraphNode } from '@/utils/litegraphUtil'
 import { createToastId } from '@/types/toastId'
 import type { ToastId } from '@/types/toastId'
 import { useToast } from '@/components/ui/toast/toastStore'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { isCloud } from '@/platform/distribution/types'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
@@ -193,12 +187,13 @@ import {
   useAgentChatDrafts
 } from './composables/agent/useAgentChatDrafts'
 import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
+import { useAgentGraphActivityPresentation } from './composables/agent/useAgentGraphActivityPresentation'
 import { ensureSignedIn, hasAgentCredential } from './services/agent/agentAuth'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type { DraftSnapshot } from './services/agent/agentRestClient'
 import type { AgentPaywallAction } from './services/agent/agentPaywallPresentation'
 import {
   DEFAULT_AGENT_PAYWALL_PRESENTATION,
+  UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
   toAgentPaywallReason
@@ -207,7 +202,6 @@ import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
 import { toolCanClaimCanvasContent } from './services/agent/agentToolClassification'
 import { areAgentWorkflowIdsEquivalent } from './services/agent/agentWorkflowId'
-import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -233,7 +227,7 @@ import { useAgentGraphActivityStore } from './stores/agent/agentGraphActivitySto
 import { startCrdtLog } from './crdt/crdtLog'
 import type { CrdtLogLevel } from './crdt/crdtLogLevel'
 import { attachAgentWriteOverwriteWatch } from './crdt/agentWriteOverwrites'
-import { attachDocOpMinter } from './crdt/docOpMinter'
+import { retainDocOpMinterForPage } from './agentPageOpMinter'
 import {
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower
@@ -286,7 +280,9 @@ const {
 const planCreditLine = usePlanCreditLine()
 const paywallPresentation = computed(() => {
   if (isCloud && !hasResolvedCapabilities.value && !canTopUp.value) {
-    return DEFAULT_AGENT_PAYWALL_PRESENTATION
+    return capabilityReadSettled.value
+      ? DEFAULT_AGENT_PAYWALL_PRESENTATION
+      : UNRESOLVED_AGENT_PAYWALL_PRESENTATION
   }
   return resolveAgentPaywallPresentation({
     distribution: isCloud ? 'cloud' : 'local',
@@ -312,7 +308,13 @@ const rest = createAgentRestClient()
 const authStore = useAuthStore()
 const apiKeyAuthStore = useApiKeyAuthStore()
 const teamWorkspaceStore = useTeamWorkspaceStore()
-const { events, docTransport, onIdentityChange } = useAgentPageSession(() =>
+const {
+  events,
+  docTransport,
+  onIdentityChange,
+  retainIdentity,
+  userId: agentUserId
+} = useAgentPageSession(() =>
   toSocketIdentity(
     authStore.userId,
     apiKeyAuthStore.currentUser?.id,
@@ -321,9 +323,8 @@ const { events, docTransport, onIdentityChange } = useAgentPageSession(() =>
   )
 )
 
-const agentIdentity = resolveAgentIdentity({
+retainIdentity({
   getIdentity: () => rest.getIdentity(),
-  onSocketOpen: (listener) => docTransport.onSocketOpen(listener),
   isRetryable: (error) => isRetryableRequestFailure(error, false),
   onFailure: (error) =>
     reportError(error, {
@@ -332,11 +333,6 @@ const agentIdentity = resolveAgentIdentity({
       level: 'warning'
     })
 })
-onBeforeUnmount(() => agentIdentity.stop())
-
-onBeforeUnmount(onIdentityChange(() => agentIdentity.reset()))
-onBeforeUnmount(onIdentityChange(() => captureOutgoingCredentialForHandoff()))
-
 function onPaywallAction(
   action: AgentPaywallAction,
   surface: AgentPaywallSurface
@@ -651,6 +647,7 @@ const {
   forgetCloudWorkflowId,
   cloudIdFor,
   authoritativeCloudIdFor,
+  cloudIdAmbiguous,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
   openWorkflowFor,
@@ -687,6 +684,9 @@ const agentTabGraph: ComfyWorkflowJSON = {
 
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
+useAgentGraphActivityPresentation({
+  graph: () => canvasStore.canvas?.graph
+})
 const settingStore = useSettingStore()
 const crdtLogLevel = computed({
   get: () => settingStore.get('Comfy.Agent.CrdtDebug.Level'),
@@ -709,51 +709,6 @@ const crdtLogLevel = computed({
   }
 })
 const dialogStore = useDialogStore()
-watch(
-  () => canvasStore.canvas?.graph,
-  (graph, _previous, onCleanup) => {
-    if (!graph?.events) return
-    const events = graph.events as EventTarget
-    const onNodeRemoved: EventListener = (event) => {
-      if (!(event instanceof CustomEvent)) return
-      const nodeId = parseNodeId(String(event.detail.node?.id))
-      if (nodeId) graphActivity.removeNodes([nodeId])
-    }
-    events.addEventListener('node:removed', onNodeRemoved)
-    onCleanup(() => events.removeEventListener('node:removed', onNodeRemoved))
-  },
-  { immediate: true }
-)
-// Claimed on mount rather than in setup so a setup failure cannot leave the id
-// registered with no unmount to release it.
-let agentMinimapLayer: MinimapDecorationLayer | undefined
-function syncAgentMinimapLayer(activity: typeof graphActivity.state): void {
-  if (activity.phase === 'idle') {
-    agentMinimapLayer?.replace([])
-    return
-  }
-  const rootGraphId = toRootGraphId(activity.rootGraphId)
-  agentMinimapLayer?.replace(
-    activity.nodeIds.map((nodeId) => ({
-      target: {
-        rootGraphId,
-        owningGraphId: toOwningGraphId(activity.rootGraphId),
-        nodeId
-      },
-      enter: 'pop'
-    }))
-  )
-  if (
-    activity.phase === 'running' &&
-    !settingStore.get('Comfy.Minimap.Visible')
-  )
-    void settingStore.set('Comfy.Minimap.Visible', true)
-}
-watch(() => graphActivity.state, syncAgentMinimapLayer, { immediate: true })
-onMounted(() => {
-  agentMinimapLayer = registerMinimapDecorationLayer('agent.graph-activity')
-  syncAgentMinimapLayer(graphActivity.state)
-})
 // Teardown must be total. Nothing is re-thrown: an error escaping an unmount
 // hook reaches Vue's logError, which re-throws outside production builds (this
 // app registers no app.config.errorHandler) and aborts both the steps after it
@@ -785,13 +740,6 @@ function runPanelTeardown(
     }
   }
 }
-onBeforeUnmount(() =>
-  runPanelTeardown({
-    disposeMinimapLayer: () => {
-      agentMinimapLayer?.dispose()
-    }
-  })
-)
 const { withConsent } = useAgentConsent()
 const workspaceStore = teamWorkspaceStore
 const onboardingKey = computed(() =>
@@ -1069,6 +1017,12 @@ function serializedCanvas(target: ComfyWorkflow) {
   return target.activeState
 }
 
+function targetWorkflowAmbiguous(origin?: TurnOrigin): boolean {
+  if (origin === undefined && workflowDetached.value) return false
+  const target = originWorkflow(origin)
+  return target !== undefined && cloudIdAmbiguous(target)
+}
+
 function targetWorkflowDraft(origin?: TurnOrigin): DraftSnapshot | undefined {
   if (origin === undefined && workflowDetached.value) return undefined
   const target = originWorkflow(origin)
@@ -1330,6 +1284,9 @@ const {
     }
   },
   onOffscreenBlankSendFailed: notifyOffscreenBlankSendFailed,
+  onTargetRefused: (clientMessageId) => {
+    if (clientMessageId !== undefined) pendingTelemetry.delete(clientMessageId)
+  },
   isDeletedThread: history.isDeleted,
   onAgentEvent: observeAgentEvent,
   onThreadActivated: (id) => history.setActive(id),
@@ -1339,17 +1296,10 @@ const {
   workflow: {
     initialize: agentPanelStore.initializeTargetTracking,
     current: targetWorkflowTurnContext,
+    ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
     restored: restoreChatWorkflow,
-    prepare: async (clientMessageId) => {
-      try {
-        await refreshCloudWorkflowIds()
-      } finally {
-        // In `finally` so a refresh that fails still reports the send, with
-        // whichever id the client already had, rather than losing the event.
-        reportPendingSend(clientMessageId)
-      }
-    },
+    prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
@@ -1426,34 +1376,16 @@ provide(agentBoundWorkflowActiveKey, isBoundWorkflowActive)
 // session's bound workflow while its tab is active. Suspending the background
 // subscription makes reopening pull state-vector catch-up only after the
 // workflow's serialized activeState has hydrated the transient stores.
-const agentUserId = computed(() => {
-  const identity = agentIdentity.state.value
-  return identity.status === 'resolved' ? identity.userId : null
-})
-
-const isFollowerActive = computed(
-  () => isBoundWorkflowActive.value && agentUserId.value !== null
-)
-
 const {
   status: crdtStatus,
   debugSnapshot: crdtDebugSnapshot,
-  enqueueHumanOperations,
-  noteUnboundLocalIntent,
   retrySubscription,
-  docInputNames,
-  docWidgetValue,
-  docPromotedWidgets,
-  mayWritePromotedHost,
-  isPreMintBinding,
-  docHasSubgraphDefinition,
-  notifyWidgetWriteRefused,
-  subscriptionSent,
   canResumeHeldWorkflow
 } = useAgentCrdtFollower(boundWorkflowId, {
   transport: docTransport,
   userId: () => agentUserId.value,
-  isTargetActive: isFollowerActive,
+  identityReady: () => agentUserId.value !== null,
+  isTargetActive: isBoundWorkflowActive,
   // `app.isGraphReady` is a plain getter; reading `canvasStore.canvas` (set
   // right after `app.setup()`) makes the follower's graph watch fire once the
   // root graph exists.
@@ -1517,34 +1449,22 @@ function boundRootGraphId(): RootGraphId | null {
   const id = boundOrOpenWorkflowFor(bound)?.activeState?.id
   return id === undefined ? null : toRootGraphId(id)
 }
-function followerCanDeliver(): boolean {
-  return isFollowerActive.value && subscriptionSent()
+function visibleWorkflowIdFor(rootGraph: LGraph): string | null {
+  return bindingStore.workflowIdForGraph(rootGraph) ?? null
 }
-function noteUnboundVisibleIntent(rootGraph: LGraph): void {
-  const workflowId = bindingStore.workflowIdForGraph(rootGraph)
-  if (workflowId !== undefined) noteUnboundLocalIntent(workflowId)
-}
-const docOpMinter = attachDocOpMinter({
+const docOpMinter = retainDocOpMinterForPage(docTransport, {
   isEnabled: () => agentPanelStore.enabled,
-  isDocBound: followerCanDeliver,
-  onUnboundLocalIntent: noteUnboundLocalIntent,
-  onUnboundVisibleIntent: noteUnboundVisibleIntent,
+  isTargetActive: () =>
+    isBoundWorkflowActive.value && agentUserId.value !== null,
+  visibleWorkflowIdFor,
   isBoundWorkflow: (workflow) => {
     const bound = boundWorkflowId.value
     return (
       bound !== null && boundOrOpenWorkflowFor(bound)?.path === workflow.path
     )
   },
-  enqueue: enqueueHumanOperations,
   getGraph: () => (useApp().isGraphReady ? useApp().rootGraph : null),
-  boundRootGraphId,
-  docInputNames,
-  docWidgetValue,
-  docPromotedWidgets,
-  mayWritePromotedHost,
-  isPreMintBinding,
-  docHasSubgraphDefinition,
-  onWidgetWriteRefused: notifyWidgetWriteRefused
+  boundRootGraphId
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
   docOpMinter.deliverHeldRestores()
@@ -2098,9 +2018,6 @@ onBeforeUnmount(() => {
             cancelled.revision
           )
       }
-    },
-    detachDocOpMinter: () => {
-      docOpMinter.detach()
     },
     detachAgentWriteOverwriteWatch: () => {
       agentWriteOverwriteWatch.detach()
@@ -3660,7 +3577,6 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
       :editable-workflow-id="editableWorkflowId"
       :active-tab="selectedTargetTab"
       :visible-tab-path="workflowStore.activeWorkflow?.path ?? null"
-      :follows-visible-workflow="agentPanelStore.followsVisibleWorkflow"
       :workflow-detached="workflowDetached"
       :target-restoring="
         agentPanelStore.canRestoreWorkflow ||

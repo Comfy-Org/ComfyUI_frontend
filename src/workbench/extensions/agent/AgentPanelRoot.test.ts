@@ -341,8 +341,13 @@ import { useAgentWorkflowTabBindingStore } from './stores/agent/agentWorkflowTab
 import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import { destroyAgentPageSession } from './agentPageSession'
+import { withAgentAuth } from './services/agent/agentAuth'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
+import {
+  rememberPreviousCredentialForHandoff,
+  takePendingPreviousCredential
+} from './services/agent/agentOwnerHandoff'
 import { attachDocOpMinter } from './crdt/docOpMinter'
 import {
   hasUnsyncedHumanOps,
@@ -741,6 +746,16 @@ async function renderAndSend(text: string): Promise<void> {
   await sendFromComposer(text)
 }
 
+async function renderAndRefuseAmbiguousTarget(text: string): Promise<void> {
+  renderWithSelectedTarget()
+  const textbox = screen.getByRole('textbox')
+  await userEvent.click(textbox)
+  await userEvent.keyboard('{ArrowRight}')
+  await userEvent.paste(text)
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+  await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+}
+
 async function activateTabAsUser(tab: ComfyWorkflow): Promise<void> {
   await useWorkflowService().openWorkflow(tab, { initiator: 'user' })
 }
@@ -1098,6 +1113,47 @@ describe('AgentPanelRoot onboarding', () => {
       await screen.findByRole('dialog', { name: 'Meet your Comfy Agent' })
     ).toBeInTheDocument()
     expect(useTelemetry()!.trackAgentOnboardingShown).toHaveBeenCalledTimes(1)
+  })
+
+  it('P7-03: tour steps through intro, per-tab workflow, and chat history cards alongside the composer and history button', async () => {
+    localStorage.setItem(SCOPED_KEY, 'true')
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.takeTour') })
+    )
+
+    const intro = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachTitle')
+    })
+    await userEvent.click(
+      within(intro).getByRole('button', { name: i18n.global.t('g.next') })
+    )
+
+    const workflowStep = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachWorkflowTitle')
+    })
+    expect(workflowStep).toHaveTextContent(
+      i18n.global.t('agent.coachWorkflowBody')
+    )
+    expect(screen.getByRole('textbox')).toBeInTheDocument()
+    await userEvent.click(
+      within(workflowStep).getByRole('button', {
+        name: i18n.global.t('g.next')
+      })
+    )
+
+    const historyStep = await screen.findByRole('dialog', {
+      name: i18n.global.t('agent.coachHistoryTitle')
+    })
+    expect(historyStep).toHaveTextContent(
+      i18n.global.t('agent.coachHistoryBody')
+    )
+    expect(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    ).toBeInTheDocument()
   })
 
   it('holds a replay requested while App Mode has the coach deferred', async () => {
@@ -11538,13 +11594,8 @@ describe('AgentPanelRoot lifecycle', () => {
 
   it('resets the canvas sync gate when an earlier teardown step throws', () => {
     const errorHandler = vi.fn()
-    vi.mocked(attachDocOpMinter).mockImplementationOnce((deps) => {
-      docOpMinterDeps.current = deps
-      return fromPartial<DocOpMinter>({
-        detach: vi.fn(() => {
-          throw new Error('detach failed')
-        })
-      })
+    vi.spyOn(canvasStore, 'stopNodePicking').mockImplementationOnce(() => {
+      throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
       global: { plugins: [i18n], config: { errorHandler } }
@@ -11559,8 +11610,6 @@ describe('AgentPanelRoot lifecycle', () => {
 
     panel.unmount()
 
-    // PM-1575: the gate is reset to the always-safe default even though a
-    // step three places ahead of it threw.
     expect(setCanvasSyncGate).toHaveBeenCalledOnce()
     const [gate] = setCanvasSyncGate.mock.lastCall ?? []
     expect(gate?.()).toBe('none')
@@ -11568,7 +11617,7 @@ describe('AgentPanelRoot lifecycle', () => {
       expect.objectContaining({ message: 'detach failed' }),
       expect.objectContaining({
         errorType: 'failure_tearing_down_agent_panel',
-        tags: { step: 'detachDocOpMinter' }
+        tags: { step: 'exitNodeSelectionMode' }
       })
     )
     expect(errorHandler).not.toHaveBeenCalled()
@@ -11576,13 +11625,8 @@ describe('AgentPanelRoot lifecycle', () => {
 
   it('resets the canvas sync gate when reporting a failed teardown step throws', () => {
     const errorHandler = vi.fn()
-    vi.mocked(attachDocOpMinter).mockImplementationOnce((deps) => {
-      docOpMinterDeps.current = deps
-      return fromPartial<DocOpMinter>({
-        detach: vi.fn(() => {
-          throw new Error('detach failed')
-        })
-      })
+    vi.spyOn(canvasStore, 'stopNodePicking').mockImplementationOnce(() => {
+      throw new Error('detach failed')
     })
     const panel = render(AgentPanelRoot, {
       global: { plugins: [i18n], config: { errorHandler } }
@@ -14610,14 +14654,21 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('hides the active workflow in history and restores it on return', async () => {
-    makeTab('wf-42')
+  it('hides the mismatch notice in history and restores it on return', async () => {
+    const {
+      references: [other]
+    } = setupWorkflowContext({
+      targetId: 'wf-42',
+      references: [{ path: 'workflows/other.json', workflowId: 'wf-other' }]
+    })
     mockMessagesEndpoint('wf-42')
 
     renderWithSelectedTarget()
     await sendFromComposer('edit current')
+    workflowStore.activeWorkflow = other
+    await nextTick()
     expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
+      i18n.global.t('agent.viewingDifferentWorkflow')
     )
 
     await userEvent.click(
@@ -14636,7 +14687,7 @@ describe('AgentPanelRoot workflow binding', () => {
       })
     )
     expect(await screen.findByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
+      i18n.global.t('agent.viewingDifferentWorkflow')
     )
   })
 
@@ -14672,7 +14723,7 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('T1-20: shows no edit card while following the visible tab, then shows the updated edit card after sending', async () => {
+  it('T1-20 P7-01: shows no edit card naming the bound workflow before or after sending and never writes dismissal storage', async () => {
     makeTab('wf-42')
     mockMessagesEndpoint('wf-42')
 
@@ -14682,9 +14733,11 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await sendFromComposer('start editing')
 
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit current. It works on 1 workflow at a time.'
-    )
+    expect(screen.queryByRole('note')).toBeNull()
+    expect(screen.queryByText(/The agent can now edit/i)).toBeNull()
+    expect(
+      localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed')
+    ).toBeNull()
   })
 
   it('TS-05 transitions the bound tab from editing to unseen when the turn completes in the background', async () => {
@@ -16063,17 +16116,21 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not resolve two same-named open saved tabs to one cloud id', async () => {
+  it('refuses a send it cannot resolve between two same-named open saved tabs', async () => {
     const current = makeTab()
     const archived = addTab('workflows/archive/current.json')
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-cloud-current', name: 'current' }
     ])
 
-    await renderAndSend('first message')
+    vi.mocked(useTelemetry()!.trackAgentMessageSent).mockClear()
+    await renderAndRefuseAmbiguousTarget('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(bodies).toEqual([])
+    expect(screen.getByTestId('user-message-bubble')).toHaveTextContent(
+      'first message'
+    )
+    expect(useTelemetry()!.trackAgentMessageSent).not.toHaveBeenCalled()
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(current.path)
     ).toBeUndefined()
@@ -16082,18 +16139,78 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
   })
 
-  it('excludes ambiguous and nameless cloud records from resolution', async () => {
+  it('sends from two same-named saved tabs when the cloud listing has no match', async () => {
     makeTab()
+    addTab('workflows/archive/current.json')
+    const bodies = mockMessagesEndpoint('wf-fresh', [])
+
+    await renderAndSend('first message')
+
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).not.toHaveProperty('workflow_id')
+  })
+
+  it('refuses a send whose target name is duplicated in the cloud index', async () => {
+    const tab = makeTab()
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-a', name: 'current' },
       { id: 'wf-b', name: 'current' },
       { id: 'wf-nameless' } as { id: string; name: string }
     ])
 
-    await renderAndSend('first message')
+    await renderAndRefuseAmbiguousTarget('first message')
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(bodies).toEqual([])
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
+    ).toBeUndefined()
+  })
+
+  it('refuses an origin-identified ambiguous send after the selected target is cleared', async () => {
+    makeTab()
+    const bodies: unknown[] = []
+    let workflowRequests = 0
+    let resolveListing!: (response: Response) => void
+    const pendingListing = new Promise<Response>((resolve) => {
+      resolveListing = resolve
+    })
+    const duplicateListing = {
+      data: [
+        { id: 'wf-a', name: 'current' },
+        { id: 'wf-b', name: 'current' }
+      ],
+      pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+    }
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          return json(202, ack('wf-fresh'))
+        }
+        if (url.includes('/workflows')) {
+          workflowRequests++
+          return workflowRequests === 1
+            ? json(200, duplicateListing)
+            : pendingListing
+        }
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        return json(200, [])
+      }
+    )
+
+    renderWithSelectedTarget()
+    await vi.waitFor(() => expect(workflowRequests).toBe(1))
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.paste('first message')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await vi.waitFor(() => expect(workflowRequests).toBe(2))
+    useAgentPanelStore().setWorkflowTarget(null)
+    resolveListing(json(200, duplicateListing))
+
+    await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    expect(bodies).toEqual([])
   })
 
   it('falls back to bindings when the cloud index request fails', async () => {
@@ -16125,7 +16242,7 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not adopt a minted workflow when a saved tab cloud lookup fails', async () => {
+  it('sends from a saved tab whose cloud lookup failed without minting', async () => {
     const tab = makeTab()
     const bodies: unknown[] = []
     vi.mocked(fetch).mockImplementation(
@@ -16144,6 +16261,7 @@ describe('AgentPanelRoot workflow binding', () => {
 
     await renderAndSend('first message')
 
+    expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('workflow_id')
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)
@@ -19235,13 +19353,15 @@ describe('AgentPanelRoot agent socket', () => {
   })
 
   it('reconnects on an account switch made while the panel is closed', async () => {
+    const reset = vi.fn()
+    const stop = vi.fn()
     vi.mocked(resolveAgentIdentity).mockReturnValue({
       state: ref<AgentIdentityState>({
         status: 'resolved',
         userId: 'account-a'
       }),
-      reset: vi.fn(),
-      stop: () => {}
+      reset,
+      stop
     })
     signInAs({ firebase: 'account-a', apiKeyUser: null })
     const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -19249,11 +19369,13 @@ describe('AgentPanelRoot agent socket', () => {
     panel.unmount()
     await nextTick()
     agentSocket.reconnect.mockClear()
+    expect(stop).not.toHaveBeenCalled()
 
     signInAs({ firebase: 'account-b', apiKeyUser: null })
     await nextTick()
 
     expect(agentSocket.reconnect).toHaveBeenCalledOnce()
+    expect(reset).toHaveBeenCalledOnce()
   })
 
   it('handshakes once for a workspace switch that passes through null', async () => {
@@ -19407,6 +19529,45 @@ describe('AgentPanelRoot agent socket identity', () => {
       .filter((frame) => frame.type === 'doc_subscribe')
       .map((frame) => frame.data?.workflow_id ?? '')
   }
+
+  it('keeps the outgoing credential when the new account authenticates before deferred listeners', async () => {
+    distribution.isCloud = false
+    useAuthStore().currentUser = null
+    const apiKeyAuth = useApiKeyAuthStore()
+    apiKeyAuth.currentUser = fromPartial({ id: 'account-a' })
+    let credential = 'credential-a'
+    vi.spyOn(apiKeyAuth, 'getAuthHeader').mockImplementation(() => ({
+      'X-API-KEY': credential
+    }))
+    rememberPreviousCredentialForHandoff(null)
+    respondToFetch(/\/agent\/identity$/, (_input, init) => {
+      const apiKey = new Headers(init?.headers).get('X-API-KEY')
+      return json(200, {
+        workspace_id: 'ws-local',
+        user_id: apiKey === 'credential-a' ? 'account-a' : 'account-b'
+      })
+    })
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await vi.waitFor(() =>
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(1)
+    )
+
+    credential = 'credential-b'
+    const authenticatingNewAccount = withAgentAuth({ method: 'GET' })
+    apiKeyAuth.currentUser = fromPartial({ id: 'account-b' })
+    await authenticatingNewAccount
+    await vi.waitFor(() =>
+      expect(fetchRequests(/\/agent\/identity$/)).toHaveLength(2)
+    )
+    await nextTick()
+
+    expect(
+      fetchRequests(/\/agent\/identity$/).map(({ headers }) =>
+        headers.get('X-API-KEY')
+      )
+    ).toEqual(['credential-a', 'credential-b'])
+    expect(takePendingPreviousCredential()).toBe('credential-a')
+  })
 
   it('retries a failed identity lookup and activates the follower once it resolves', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
