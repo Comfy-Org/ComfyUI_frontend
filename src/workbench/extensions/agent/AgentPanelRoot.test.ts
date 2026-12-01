@@ -17648,6 +17648,102 @@ describe('AgentPanelRoot workflow binding', () => {
     ])
   })
 
+  function holdMintAck(): { posted: () => boolean; release: () => void } {
+    let posted = false
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (url.includes('/messages') && init?.method === 'POST') {
+          posted = true
+          await held
+          return json(202, ack('wf-fresh', 'm-1'))
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        if (url.includes('/workflows'))
+          return json(200, {
+            data: [],
+            pagination: { offset: 0, limit: 100, total: 0, has_more: false }
+          })
+        return new Response('{}', { status: 200 })
+      }
+    )
+    return { posted: () => posted, release: () => release() }
+  }
+
+  async function sendWhileMintAckIsHeld(): Promise<() => void> {
+    const ackHold = holdMintAck()
+    renderWithSelectedTarget()
+    await sendFromComposer('build a graph')
+    await vi.waitFor(() => expect(ackHold.posted()).toBe(true))
+    return ackHold.release
+  }
+
+  it('does not bind a replacement tab at the origin path when a stale mint ack arrives', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, {
+      instanceId: 'replacement',
+      isTemporary: true
+    })
+    workflowStore.activeWorkflow = replacement
+    releaseAck()
+    await settleFollow()
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(origin.path)
+    ).toBeUndefined()
+    expect(
+      socketSend.mock.calls.some(([frame]) =>
+        String(frame).includes('doc_subscribe')
+      )
+    ).toBe(false)
+  })
+
+  it('follows the same temporary tab instance when it is saved before the ack', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(tab, 'workflows/saved.json')
+    Object.assign(tab, { isTemporary: false })
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
+        'workflows/saved.json'
+      )
+    )
+  })
+
+  it('does not adopt a minted workflow when the originating tab acquired a binding while the message was in flight', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    releaseAck()
+    await settleFollow()
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-other')).toBe(
+      tab.path
+    )
+  })
+
   it('does not subscribe a minted workflow after its tab is backgrounded', async () => {
     const origin = makeTab()
     Object.assign(origin, { isTemporary: true })
