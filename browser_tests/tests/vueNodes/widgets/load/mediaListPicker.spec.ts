@@ -118,13 +118,14 @@ test.describe(
     test('queues an empty list once every image is deselected', async ({
       comfyPage
     }) => {
-      const { trigger, menu, order } = getPicker(comfyPage)
+      const { trigger, menu, order, entry } = getPicker(comfyPage)
       await expect(trigger).toContainText(SAVED_IMAGE)
       await trigger.click()
 
       await menu.getByText(SAVED_IMAGE, { exact: true }).click()
 
-      await expect(order).toBeHidden()
+      await expect(order.getByRole('listitem')).toHaveCount(1)
+      await expect(entry(1, 'Empty')).toBeVisible()
       await expect(trigger).toContainText(
         enMessages.widgets.uploadSelect.placeholderImage
       )
