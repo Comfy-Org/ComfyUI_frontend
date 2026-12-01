@@ -27,7 +27,6 @@ describe('flatAndCategorizeSelectedItems', () => {
     expect(result.all).toEqual([])
     expect(result.nodes).toEqual([])
     expect(result.groups).toEqual([])
-    expect(result.others).toEqual([])
     expect(result.nodeToParentGroup.size).toBe(0)
   })
 
@@ -37,7 +36,6 @@ describe('flatAndCategorizeSelectedItems', () => {
     expect(result.all).toEqual([testNode1])
     expect(result.nodes).toEqual([testNode1])
     expect(result.groups).toEqual([])
-    expect(result.others).toEqual([])
     expect(result.nodeToParentGroup.size).toBe(0)
   })
 
@@ -47,7 +45,6 @@ describe('flatAndCategorizeSelectedItems', () => {
     expect(result.all).toEqual([testGroup1])
     expect(result.nodes).toEqual([])
     expect(result.groups).toEqual([testGroup1])
-    expect(result.others).toEqual([])
   })
 
   it('should flatten group with child nodes', () => {
@@ -107,7 +104,7 @@ describe('flatAndCategorizeSelectedItems', () => {
     expect(result.nodeToParentGroup.get(testNode1)).toBe(testGroup1)
   })
 
-  it('should handle non-node/non-group items as others', () => {
+  it('drops items that are neither nodes nor groups', () => {
     const unknownItem: Positionable = {
       id: toGroupId(99),
       pos: [0, 0],
@@ -124,7 +121,6 @@ describe('flatAndCategorizeSelectedItems', () => {
 
     expect(result.nodes).toEqual([testNode1])
     expect(result.groups).toEqual([testGroup1])
-    expect(result.others).toEqual([unknownItem])
     expect(result.all).not.toContain(unknownItem)
   })
 })

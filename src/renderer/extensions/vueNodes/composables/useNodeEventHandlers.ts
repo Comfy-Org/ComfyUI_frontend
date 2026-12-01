@@ -4,6 +4,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useNodeZIndex } from '@/renderer/extensions/vueNodes/composables/useNodeZIndex'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { renameGraphItem } from '@/utils/nodeTitleUtil'
 
 function useNodeEventHandlersIndividual() {
   const canvasStore = useCanvasStore()
@@ -31,23 +32,13 @@ function useNodeEventHandlersIndividual() {
     }
   }
 
-  /**
-   * Handle node title updates
-   * Updates the title in LiteGraph for persistence across sessions
-   */
   function handleNodeTitleUpdate(nodeId: NodeId, newTitle: string) {
     if (!shouldHandleNodePointerEvents.value) return
 
     const node = getNode(nodeId)
     if (!node) return
 
-    // Update the node title in LiteGraph for persistence
-    node.title = newTitle
-
-    // If this is a subgraph node, sync the subgraph name for breadcrumb reactivity
-    if (node.isSubgraphNode()) {
-      node.subgraph.name = newTitle
-    }
+    renameGraphItem(node, newTitle)
   }
 
   /**

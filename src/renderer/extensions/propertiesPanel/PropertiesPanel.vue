@@ -14,12 +14,12 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { renameGraphItem, resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import type { PropertiesPanelTab } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import ReturnToPromptButton from '@/renderer/extensions/textEditor/promptPanel/ReturnToPromptButton.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import TabInfo from './info/TabInfo.vue'
@@ -62,7 +62,6 @@ const sidebarLocation = computed<'left' | 'right'>(() =>
   settingStore.get('Comfy.Sidebar.Location')
 )
 
-// Panel is on the left when sidebar is on the right, and vice versa
 const panelIcon = computed(() =>
   sidebarLocation.value === 'right'
     ? 'icon-[lucide--panel-left]'
@@ -72,15 +71,14 @@ const panelIcon = computed(() =>
 const { flattedItems, selectedNodes, selectedGroups, nodeToParentGroup } =
   useFlatAndCategorizeSelectedItems(directlySelectedItems)
 
-const shouldShowGroupNames = computed(() => {
-  return !(
+const isSingleTitledItem = computed(
+  () =>
     directlySelectedItems.value.length === 1 &&
     (selectedGroups.value.length === 1 || selectedNodes.value.length === 1)
-  )
-})
+)
 
 provide(GetNodeParentGroupKey, (node: LGraphNode) => {
-  if (!shouldShowGroupNames.value) return null
+  if (isSingleTitledItem.value) return null
   return (
     nodeToParentGroup.value.get(node) ??
     findParentGroup(canvasStore.canvas?.graph?.groups ?? [], node)
@@ -95,9 +93,11 @@ const selectedSingleNode = computed(() => {
     : null
 })
 
-const isSingleSubgraphNode = computed(() => {
-  return selectedSingleNode.value instanceof SubgraphNode
-})
+const selectedSubgraphNode = computed(() =>
+  selectedSingleNode.value instanceof SubgraphNode
+    ? selectedSingleNode.value
+    : null
+)
 
 const workflowKey = computed(() => workflowStore.activeWorkflow?.path ?? '')
 
@@ -203,7 +203,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
   }
 
   if (hasSelection.value) {
-    if (selectedSingleNode.value && !isSingleSubgraphNode.value) {
+    if (selectedSingleNode.value && !selectedSubgraphNode.value) {
       list.push({
         label: () => t('rightSidePanel.info'),
         value: 'info'
@@ -225,7 +225,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
 function isActiveTabAvailable() {
   return (
     tabs.value.some((tab) => tab.value === activeTab.value) ||
-    (activeTab.value === 'subgraph' && isSingleSubgraphNode.value)
+    (activeTab.value === 'subgraph' && selectedSubgraphNode.value !== null)
   )
 }
 
@@ -263,27 +263,11 @@ watchEffect(() => (panelTitle.value = resolveTitle()))
 
 const isEditing = ref(false)
 
-const allowTitleEdit = computed(() => {
-  return (
-    directlySelectedItems.value.length === 1 &&
-    (selectedGroups.value.length === 1 || selectedNodes.value.length === 1)
-  )
-})
-
 function handleTitleEdit(newTitle: string) {
   isEditing.value = false
 
-  const trimmedTitle = newTitle.trim()
-  if (!trimmedTitle) return
-
-  const node = selectedGroups.value[0] || selectedNodes.value[0]
-  if (!node) return
-
-  if (trimmedTitle === node.title) return
-
-  node.title = trimmedTitle
-  panelTitle.value = trimmedTitle
-  canvasStore.canvas?.setDirty(true, true)
+  const item = selectedGroups.value[0] ?? selectedNodes.value[0]
+  if (item && renameGraphItem(item, newTitle)) panelTitle.value = item.title
 }
 
 function handleTitleCancel() {
@@ -293,11 +277,10 @@ function handleTitleCancel() {
 
 <template>
   <div data-testid="properties-panel" :class="panelClass">
-    <!-- Panel Header -->
     <section class="pt-1">
       <div class="flex items-center justify-between pr-3 pl-4">
         <h3 class="my-3.5 line-clamp-2 cursor-default text-sm font-semibold">
-          <template v-if="allowTitleEdit">
+          <template v-if="isSingleTitledItem">
             <EditableText
               :model-value="panelTitle"
               :is-editing="isEditing"
@@ -326,7 +309,7 @@ function handleTitleCancel() {
         <div class="flex gap-2">
           <ReturnToPromptButton />
           <Button
-            v-if="isSingleSubgraphNode"
+            v-if="selectedSubgraphNode"
             variant="secondary"
             size="icon"
             data-testid="subgraph-editor-toggle"
@@ -373,7 +356,6 @@ function handleTitleCancel() {
       </nav>
     </section>
 
-    <!-- Panel Content -->
     <div class="flex-1 scrollbar-thin overflow-y-auto">
       <TabErrors
         v-if="activeTab === 'errors'"
@@ -389,15 +371,15 @@ function handleTitleCancel() {
         <TabGlobalSettings v-else-if="activeTab === 'settings'" />
       </template>
       <SubgraphEditor
-        v-else-if="isSingleSubgraphNode && isEditingSubgraph"
+        v-else-if="selectedSubgraphNode && isEditingSubgraph"
         :key="singleSubgraphKey"
-        :node="selectedSingleNode"
+        :node="selectedSubgraphNode"
       />
       <template v-else>
         <TabSubgraphInputs
-          v-if="activeTab === 'parameters' && isSingleSubgraphNode"
+          v-if="activeTab === 'parameters' && selectedSubgraphNode"
           :key="singleSubgraphKey"
-          :node="selectedSingleNode as SubgraphNode"
+          :node="selectedSubgraphNode"
         />
         <TabNormalInputs
           v-else-if="activeTab === 'parameters'"
@@ -408,7 +390,8 @@ function handleTitleCancel() {
         <TabInfo v-else-if="activeTab === 'info'" :nodes="selectedNodes" />
         <TabSettings
           v-else-if="activeTab === 'settings'"
-          :nodes="flattedItems"
+          :nodes="selectedNodes"
+          :groups="selectedGroups"
         />
       </template>
     </div>

@@ -1458,6 +1458,7 @@
           "src/utils/fuseUtil.ts",
           "src/utils/fuseUtil.test.ts",
           "src/utils/nodeTitleUtil.ts",
+          "src/utils/nodeTitleUtil.test.ts",
           "src/platform/workflowErrors/nodeReplacement/**",
           "src/extensions/core/nodeTemplates.ts",
           "src/extensions/core/nodeTemplates.test.ts",

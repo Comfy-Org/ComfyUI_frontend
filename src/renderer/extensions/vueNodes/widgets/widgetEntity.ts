@@ -9,6 +9,7 @@ import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { AdvancedWidgetRingKey } from '@/types/widgetTypes'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -314,7 +315,7 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
-/** Writes a value from the UI: store, live widget callback, and stale errors. */
+/** Writes a value from the UI: store, live widget callback, canvas redraw, and stale errors. */
 export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
   const store = widgetStore()
   if (!store.getWidget(id)) return
@@ -326,6 +327,7 @@ export function setWidgetValue(id: WidgetId, value: WidgetValue): void {
     live.widget.callback?.(normalized, useApp().canvas, live.node)
     live.node.widgets?.forEach((w) => w.triggerDraw?.())
   }
+  useCanvasStore().canvas?.setDirty(true, true)
 
   const { min, max } = widgetOptions(id)
   const executionErrorStore = useExecutionErrorStore()

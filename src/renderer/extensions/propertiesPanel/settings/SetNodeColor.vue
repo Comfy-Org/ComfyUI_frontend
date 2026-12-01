@@ -6,19 +6,18 @@ import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import {
+  NO_COLOR_OPTION_NAME,
+  applyColorOption,
+  getNodeColorOptions
+} from '@/composables/graph/useNodeCustomization'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ColorOption } from '@/lib/litegraph/src/litegraph'
 import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { getItemsColorOption } from '@/utils/litegraphUtil'
 
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 
-/**
- * Good design limits dependencies and simplifies the interface of the abstraction layer.
- * Here, we only care about the getColorOption and setColorOption methods,
- * and do not concern ourselves with other methods.
- */
 type PickedNode = Pick<LGraphNode, 'getColorOption' | 'setColorOption'>
 
 const { nodes } = defineProps<{ nodes: PickedNode[] }>()
@@ -26,18 +25,7 @@ const emit = defineEmits<{ (e: 'changed'): void }>()
 
 const { t } = useI18n()
 
-type NodeColorOption = {
-  name: string
-  localizedName: () => string
-  value: {
-    swatch: string
-    ring: string
-  }
-}
-
-const nodeColorEntries = Object.entries(LGraphCanvas.node_colors)
-
-function getColorValue(color: string): NodeColorOption['value'] {
+function getSwatchColors(color: string) {
   const adjusted = (lightness: number) => adjustColor(color, { lightness })
   return {
     swatch: `light-dark(${adjusted(0.4)}, ${adjusted(0.3)})`,
@@ -45,54 +33,32 @@ function getColorValue(color: string): NodeColorOption['value'] {
   }
 }
 
-const NO_COLOR_OPTION: NodeColorOption = {
-  name: 'noColor',
-  localizedName: () => t('color.noColor'),
-  value: getColorValue(LiteGraph.NODE_DEFAULT_BGCOLOR)
-}
+const nodeColorOptions = getNodeColorOptions()
 
-const colorOptions: NodeColorOption[] = [
-  NO_COLOR_OPTION,
-  ...nodeColorEntries.map(([name, color]) => ({
-    name,
-    localizedName: () => t(`color.${name}`),
-    value: getColorValue(color.bgcolor)
-  }))
-]
+const colorOptions = nodeColorOptions.map(({ name, bgcolor }) => ({
+  name,
+  localizedName: () => t(`color.${name}`),
+  value: getSwatchColors(bgcolor)
+}))
 
-const nodeColor = computed<NodeColorOption['name'] | null>({
+const nodeColor = computed<string | null>({
   get() {
     if (nodes.length === 0) return null
-    const theColorOptions = nodes.map((item) => item.getColorOption())
-
-    let colorOption: ColorOption | null | false = theColorOptions[0]
-    if (!theColorOptions.every((option) => option === colorOption)) {
-      colorOption = false
+    const colorOption = getItemsColorOption(nodes)
+    if (colorOption === null) {
+      return nodes.every((node) => node.getColorOption() === null)
+        ? NO_COLOR_OPTION_NAME
+        : null
     }
-
-    if (colorOption === false) return null
-    if (colorOption == null || (!colorOption.bgcolor && !colorOption.color))
-      return NO_COLOR_OPTION.name
+    if (!colorOption.bgcolor && !colorOption.color) return NO_COLOR_OPTION_NAME
     return (
-      nodeColorEntries.find(
-        ([_, color]) =>
-          color.bgcolor === colorOption.bgcolor &&
-          color.color === colorOption.color
-      )?.[0] ?? null
+      nodeColorOptions.find((option) => option.bgcolor === colorOption.bgcolor)
+        ?.name ?? null
     )
   },
   set(colorName) {
     if (colorName === null) return
-
-    const canvasColorOption =
-      colorName === NO_COLOR_OPTION.name
-        ? null
-        : LGraphCanvas.node_colors[colorName]
-
-    for (const item of nodes) {
-      item.setColorOption(canvasColorOption)
-    }
-
+    applyColorOption(nodes, colorName)
     emit('changed')
   }
 })
@@ -116,7 +82,7 @@ const nodeColor = computed<NodeColorOption['name'] | null>({
             @click="nodeColor = option.name"
           >
             <div
-              :class="cn('size-4 rounded-full ring-2 ring-gray-500/10')"
+              class="size-4 rounded-full ring-2 ring-border"
               :style="{
                 backgroundColor: option.value.swatch,
                 '--tw-ring-color':
