@@ -1,5 +1,6 @@
 import { ref, toValue } from 'vue'
 
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import MultiSelectWidget from '@/components/graph/widgets/MultiSelectWidget.vue'
 import { registerComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
 import { syncPromotedComboHostOptions } from '@/core/graph/widgets/syncPromotedComboHostOptions'
@@ -224,6 +225,9 @@ const addMediaListWidget = (
   )
   widget.value = toMediaSelection(inputSpec.default)
   widget.serializeValue = () => toMediaSelection(widget.value)
+  node.onConfigure = useChainCallback(node.onConfigure, () => {
+    widget.value = toMediaSelection(widget.value)
+  })
   return widget
 }
 
