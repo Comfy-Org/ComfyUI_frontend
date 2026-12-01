@@ -115,24 +115,44 @@ test.describe(
       await expect(entry(1, ADDED_IMAGE)).toBeFocused()
     })
 
-    test('deselects an image from the selection strip', async ({
+    test('deselects an image dragged onto the remove zone', async ({
       comfyPage
     }) => {
       const { trigger, menu, order, entry } = getPicker(comfyPage)
       await trigger.click()
       await menu.getByText(ADDED_IMAGE, { exact: true }).click()
-      await expect(entry(2, ADDED_IMAGE)).toBeVisible()
+      const removeZone = menu.getByText(enMessages.g.remove, { exact: true })
+      const mouse = comfyPage.page.mouse
 
-      await entry(1, SAVED_IMAGE)
-        .getByRole('button', { name: `Remove ${SAVED_IMAGE}` })
-        .click()
+      await entry(1, SAVED_IMAGE).hover()
+      await mouse.down()
+      await mouse.move(0, 0, { steps: 2 })
+      await removeZone.hover()
+      await mouse.up()
 
-      await expect(order.getByRole('listitem')).toHaveCount(2)
       await expect(entry(1, ADDED_IMAGE)).toBeVisible()
       await expect(entry(2, 'Empty')).toBeVisible()
+      await expect(removeZone).toBeHidden()
+      await expect(order.getByRole('listitem')).toHaveCount(2)
       expect(await queuePrompt(comfyPage)).toMatchObject({
         prompt: { '10': { inputs: { image: { __value__: [ADDED_IMAGE] } } } }
       })
+    })
+
+    test('deselects an image from its context menu', async ({ comfyPage }) => {
+      const { trigger, menu, entry } = getPicker(comfyPage)
+      await trigger.click()
+      await menu.getByText(ADDED_IMAGE, { exact: true }).click()
+
+      await entry(2, ADDED_IMAGE).click({ button: 'right' })
+      await comfyPage.page
+        .getByRole('menuitem', { name: enMessages.g.remove })
+        .click()
+
+      await expect(entry(1, SAVED_IMAGE)).toBeVisible()
+      await expect(entry(2, 'Empty')).toBeVisible()
+      await expect(trigger).toContainText(SAVED_IMAGE)
+      await expect(trigger).not.toContainText(ADDED_IMAGE)
     })
 
     test('queues an empty list once every image is deselected', async ({
