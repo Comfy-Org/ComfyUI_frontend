@@ -62,23 +62,6 @@ function resetTextWhenReferencesCleared(
   return references.length === 0 && text.trim() === '' ? '' : text
 }
 
-function reusesErrorChipSlot(
-  existing: ComposerReference,
-  references: ComposerReference[],
-  text: string,
-  insertion: ComposerInsertionPoint
-): boolean {
-  const index = references.indexOf(existing)
-  return (
-    insertion.textOffset === existing.textOffset + 1 &&
-    insertion.referenceIndex > index &&
-    references
-      .slice(index + 1, insertion.referenceIndex)
-      .every((item) => item.textOffset === existing.textOffset) &&
-    text[existing.textOffset] === ' '
-  )
-}
-
 function composerReferencePosition(reference: ComposerReference): string {
   return `${composerReferenceKey(reference)}@${reference.textOffset}`
 }
@@ -144,6 +127,7 @@ interface KeptDraft {
   attachmentIds: string[]
   origin: AgentInputMethod
   starterPrompt: AgentStarterPromptSource | null
+  prefill: PrefillState
 }
 
 interface CapturedReferenceInsertion {
@@ -211,11 +195,19 @@ function emptyKeptDraft(): KeptDraft {
     prompt: { text: '', references: [] },
     attachmentIds: [],
     origin: 'typed',
-    starterPrompt: null
+    starterPrompt: null,
+    prefill: NO_PREFILL
   }
 }
 
-type PrefillState = { status: 'none' } | { status: 'prefilled'; text: string }
+// The entry point ask the store wrote after its chip. The draft counts as the
+// store's own (and is replaced by the next entry point) only while that chip
+// and that text are still exactly what it wrote.
+type PrefillState =
+  | { status: 'none' }
+  | { status: 'prefilled'; text: string; chipId: string }
+
+const NO_PREFILL: PrefillState = { status: 'none' }
 
 function isUntouchedPrefill(
   state: PrefillState,
@@ -224,8 +216,46 @@ function isUntouchedPrefill(
   return (
     state.status === 'prefilled' &&
     current.text === state.text &&
+    current.references.length === 1 &&
+    current.references[0].kind === 'error' &&
+    current.references[0].id === state.chipId
+  )
+}
+
+function isBlankDraft(current: ComposerPrompt): boolean {
+  return (
+    current.text.trim() === '' &&
     current.references.every((item) => item.kind === 'error')
   )
+}
+
+// A new chip goes in front of the person's text; a chip already in the draft
+// is swapped in place so a repeat click doesn't move it.
+function placeErrorChip(
+  current: ComposerPrompt,
+  chip: Extract<ComposerReference, { kind: 'error' }>
+): ComposerPrompt {
+  const index = current.references.findIndex((item) => item.kind === 'error')
+  if (index === -1)
+    return insertComposerReference(current, chip, {
+      textOffset: 0,
+      referenceIndex: 0
+    }).prompt
+  return {
+    text: current.text,
+    references: current.references.flatMap(
+      (item, itemIndex): ComposerReference[] => {
+        if (itemIndex === index)
+          return [{ ...chip, textOffset: item.textOffset }]
+        return item.kind === 'error' ? [] : [item]
+      }
+    )
+  }
+}
+
+function withAsk(prompt: ComposerPrompt, ask: string): ComposerPrompt {
+  const separator = prompt.text.endsWith(' ') ? '' : ' '
+  return { ...prompt, text: `${prompt.text}${separator}${ask}` }
 }
 
 export const useAgentComposerStore = defineStore('agentComposer', () => {
@@ -284,7 +314,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     referenceIndex: 0
   })
   const pendingCaret = shallowRef<ComposerInsertionPoint | null>(null)
-  const prefill = shallowRef<PrefillState>({ status: 'none' })
+  const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
   const thumbnailJobs = new Map<
     string,
@@ -466,69 +496,34 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
-  function withPrefilledAsk(
-    inserted: { prompt: ComposerPrompt; insertion: ComposerInsertionPoint },
-    ask: string | undefined,
-    typed: string
-  ): { prompt: ComposerPrompt; insertion: ComposerInsertionPoint } {
-    if (!ask || typed.trim() !== '') return inserted
-    const text = `${inserted.prompt.text.trimEnd()} ${ask}`
-    return {
-      prompt: { ...inserted.prompt, text },
-      insertion: {
-        textOffset: text.length,
-        referenceIndex: inserted.prompt.references.length
-      }
-    }
-  }
-
   function setErrorContext(context: AgentErrorContext, ask?: string): void {
-    const untouched = isUntouchedPrefill(prefill.value, prompt.value)
-    const current: ComposerPrompt = untouched
-      ? { text: '', references: [] }
-      : prompt.value
-    const existing = current.references.find((item) => item.kind === 'error')
-    const references = current.references.filter(
-      (item) => item.kind !== 'error'
-    )
-    const text = current.text
-    const caret = untouched
-      ? { textOffset: 0, referenceIndex: 0 }
-      : insertionPoint.value
-    const reusedSlot =
-      existing !== undefined &&
-      reusesErrorChipSlot(existing, current.references, text, caret)
-        ? existing
-        : undefined
-    const insertion = reusedSlot
-      ? {
-          textOffset: reusedSlot.textOffset,
-          referenceIndex: current.references
-            .slice(0, current.references.indexOf(reusedSlot))
-            .filter((item) => item.kind !== 'error').length
-        }
-      : {
-          textOffset: caret.textOffset,
-          referenceIndex: current.references
-            .slice(0, caret.referenceIndex)
-            .filter((item) => item.kind !== 'error').length
-        }
-    const inserted = insertComposerReference(
-      { text, references },
-      { kind: 'error', id: uuidv4(), context, textOffset: 0 },
-      insertion
-    )
-    const prefilled = withPrefilledAsk(inserted, ask, text)
-    prefill.value =
-      ask && text.trim() === ''
-        ? { status: 'prefilled', text: prefilled.prompt.text }
-        : { status: 'none' }
-    insertionPoint.value = prefilled.insertion
+    const current: ComposerPrompt =
+      isUntouchedPrefill(prefill.value, prompt.value) ||
+      isBlankDraft(prompt.value)
+        ? { text: '', references: [] }
+        : prompt.value
+    const chip = {
+      kind: 'error' as const,
+      id: uuidv4(),
+      context,
+      textOffset: 0
+    }
+    const placed = placeErrorChip(current, chip)
+    const prefills = ask !== undefined && current.text.trim() === ''
+    const next = prefills ? withAsk(placed, ask) : placed
+    prefill.value = prefills
+      ? { status: 'prefilled', text: next.text, chipId: chip.id }
+      : NO_PREFILL
+    const end = {
+      textOffset: next.text.length,
+      referenceIndex: next.references.length
+    }
+    insertionPoint.value = end
     promptOrigin.value = 'error_context'
     starterPrompt.value = null
     resetPromptHistory()
-    pendingCaret.value = prefilled.insertion
-    updateDraft(prefilled.prompt)
+    pendingCaret.value = end
+    updateDraft(next)
   }
 
   function clearPendingCaret(): void {
@@ -540,7 +535,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       (item) => item.kind !== 'error'
     )
     if (references.length === prompt.value.references.length) return
-    prefill.value = { status: 'none' }
+    prefill.value = NO_PREFILL
     if (promptOrigin.value === 'error_context') promptOrigin.value = 'typed'
     resetPromptHistory()
     updateDraft({
@@ -964,6 +959,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     rejectedDraft.value = null
     promptOrigin.value = 'typed'
     starterPrompt.value = null
+    prefill.value = NO_PREFILL
     attachmentIds.value = []
     updateDraft({ text: '', references: [] })
     insertionPoint.value = { textOffset: 0, referenceIndex: 0 }
@@ -1003,7 +999,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       prompt: keptPrompt,
       attachmentIds: ids,
       origin: promptOrigin.value,
-      starterPrompt: starterPrompt.value
+      starterPrompt: starterPrompt.value,
+      prefill: prefill.value
     })
     trimKeptDrafts(preserveAssetIds)
   }
@@ -1016,6 +1013,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     )
     promptOrigin.value = kept.origin
     starterPrompt.value = kept.starterPrompt
+    prefill.value = kept.prefill
     insertionPoint.value = {
       textOffset: prompt.value.text.length,
       referenceIndex: prompt.value.references.length
@@ -1058,7 +1056,8 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       prompt: toKeptPrompt(snapshot.prompt),
       attachmentIds: snapshot.attachments.map(({ id }) => id),
       origin: snapshot.promptOrigin,
-      starterPrompt: snapshot.starterPrompt
+      starterPrompt: snapshot.starterPrompt,
+      prefill: NO_PREFILL
     })
     trimKeptDrafts()
   }

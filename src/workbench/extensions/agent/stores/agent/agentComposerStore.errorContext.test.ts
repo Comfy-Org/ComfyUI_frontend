@@ -41,12 +41,11 @@ function errorContext(
 }
 
 describe('agentComposerStore error context', () => {
-  it('keeps references in text order when a new chip replaces the old one', () => {
+  it('swaps an existing chip in place, keeping references in text order', () => {
     const store = useAgentComposerStore()
     store.setErrorContext(errorContext({ label: 'First' }))
-    const typed = ' Can you fix this'
     store.applyEditorPrompt({
-      text: typed,
+      text: ' Can you fix this',
       references: [
         ...store.prompt.references,
         { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 }
@@ -58,125 +57,55 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(' Can you fix this')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Second' }, textOffset: 4 },
+      { kind: 'error', context: { label: 'Second' }, textOffset: 0 },
       { kind: 'workflow', id: 'wf-ref', name: 'other', textOffset: 17 }
     ])
   })
 
-  it('reuses the chip slot on repeated clicks even when text follows the chip', () => {
+  it('puts the chip in front of a typed draft wherever the caret is', () => {
     const store = useAgentComposerStore()
-    store.applyEditorPrompt({ text: 'ab', references: [] })
-    store.setInsertionPoint({ textOffset: 1, referenceIndex: 0 })
-
-    store.setErrorContext(errorContext({ label: 'First' }))
-    expect(store.prompt.text).toBe('a b')
-    expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'First' }, textOffset: 1 }
-    ])
-
-    store.setErrorContext(errorContext({ label: 'Second' }))
-    expect(store.prompt.text).toBe('a b')
-    expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Second' }, textOffset: 1 }
-    ])
-
-    store.setErrorContext(errorContext({ label: 'Third' }))
-    expect(store.prompt.text).toBe('a b')
-    expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Third' }, textOffset: 1 }
-    ])
-  })
-
-  it('inserts between two references at the same offset when the caret is between them', () => {
-    const store = useAgentComposerStore()
-    store.applyEditorPrompt({
-      text: '',
-      references: [
-        { kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 0 },
-        { kind: 'workflow', id: 'wf-b', name: 'b', textOffset: 0 }
-      ]
-    })
-    store.setInsertionPoint({ textOffset: 0, referenceIndex: 1 })
+    store.applyEditorPrompt({ text: 'my own words', references: [] })
+    store.setInsertionPoint({ textOffset: 3, referenceIndex: 0 })
 
     store.setErrorContext(errorContext())
 
-    expect(store.prompt.references.map((item) => item.kind)).toEqual([
-      'workflow',
-      'error',
-      'workflow'
+    expect(store.prompt.text).toBe(' my own words')
+    expect(store.prompt.references).toMatchObject([
+      { kind: 'error', textOffset: 0 }
     ])
-    expect(store.prompt.references[0]).toMatchObject({ id: 'wf-a' })
-
-    store.setErrorContext(errorContext({ label: 'Second' }))
-
-    expect(store.prompt.references.map((item) => item.kind)).toEqual([
-      'workflow',
-      'error',
-      'workflow'
-    ])
-    expect(store.prompt.references[0]).toMatchObject({ id: 'wf-a' })
-    expect(store.prompt.references[2]).toMatchObject({ id: 'wf-b' })
+    expect(store.pendingCaret).toEqual({ textOffset: 13, referenceIndex: 1 })
   })
 
-  it('reuses the chip slot when a later reference shares the same separator', () => {
+  it('puts the chip before other references in the draft', () => {
     const store = useAgentComposerStore()
     store.applyEditorPrompt({
-      text: 'a b',
-      references: [
-        {
-          kind: 'error',
-          id: 'err-1',
-          context: errorContext({ label: 'First' }),
-          textOffset: 1
-        },
-        { kind: 'workflow', id: 'wf-ref', name: 'wf', textOffset: 1 }
-      ]
+      text: 'use  here',
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 4 }]
     })
-    store.setInsertionPoint({ textOffset: 2, referenceIndex: 2 })
+    store.setInsertionPoint({ textOffset: 9, referenceIndex: 1 })
 
-    store.setErrorContext(errorContext({ label: 'Second' }))
+    store.setErrorContext(errorContext())
 
-    expect(store.prompt.text).toBe('a b')
+    expect(store.prompt.text).toBe(' use  here')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Second' }, textOffset: 1 },
-      { kind: 'workflow', id: 'wf-ref', textOffset: 1 }
+      { kind: 'error', textOffset: 0 },
+      { kind: 'workflow', id: 'wf-a', textOffset: 5 }
     ])
-    expect(store.insertionPoint).toEqual({ textOffset: 2, referenceIndex: 2 })
+  })
 
+  it('swaps the chip in place on repeated clicks', () => {
+    const store = useAgentComposerStore()
+    store.applyEditorPrompt({ text: 'ab', references: [] })
+
+    store.setErrorContext(errorContext({ label: 'First' }))
+    store.setInsertionPoint({ textOffset: 2, referenceIndex: 1 })
+    store.setErrorContext(errorContext({ label: 'Second' }))
     store.setErrorContext(errorContext({ label: 'Third' }))
 
-    expect(store.prompt.text).toBe('a b')
+    expect(store.prompt.text).toBe(' ab')
     expect(store.prompt.references).toMatchObject([
-      { kind: 'error', context: { label: 'Third' }, textOffset: 1 },
-      { kind: 'workflow', id: 'wf-ref', textOffset: 1 }
+      { kind: 'error', context: { label: 'Third' }, textOffset: 0 }
     ])
-    expect(store.insertionPoint).toEqual({ textOffset: 2, referenceIndex: 2 })
-  })
-
-  it('reinserts at the requested slot when the caret moves past a later reference before repeat attachment', () => {
-    const store = useAgentComposerStore()
-    store.applyEditorPrompt({
-      text: 'a  b',
-      references: [
-        {
-          kind: 'error',
-          id: 'err-1',
-          context: errorContext({ label: 'First' }),
-          textOffset: 1
-        },
-        { kind: 'workflow', id: 'wf-ref', name: 'wf', textOffset: 2 }
-      ]
-    })
-    store.setInsertionPoint({ textOffset: 2, referenceIndex: 2 })
-
-    store.setErrorContext(errorContext({ label: 'Second' }))
-
-    expect(store.prompt.text).toBe('a  b')
-    expect(store.prompt.references.map((item) => item.kind)).toEqual([
-      'workflow',
-      'error'
-    ])
-    expect(store.errorContext?.label).toBe('Second')
   })
 
   it('attaches the context as an inline reference and marks the origin', () => {
@@ -300,5 +229,63 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).not.toContain(ASKS.job_failure)
     expect(store.prompt.text).toContain('my own words')
+  })
+  it('treats a whitespace-only draft as empty and prefills the ask', () => {
+    const store = useAgentComposerStore()
+    store.applyEditorPrompt({ text: '  ', references: [] })
+    store.setInsertionPoint({ textOffset: 2, referenceIndex: 0 })
+
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+
+    expect(store.prompt.text).toBe(` ${ASKS.job_failure}`)
+    expect(store.prompt.references).toMatchObject([
+      { kind: 'error', textOffset: 0 }
+    ])
+  })
+
+  it('keeps reference offsets when the ask follows a draft of only references', () => {
+    const store = useAgentComposerStore()
+    store.applyEditorPrompt({
+      text: '  ',
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 1 }]
+    })
+
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+
+    const { text, references } = store.prompt
+    expect(text.endsWith(ASKS.job_failure)).toBe(true)
+    expect(references).toMatchObject([
+      { kind: 'error', textOffset: 0 },
+      { kind: 'workflow', id: 'wf-a' }
+    ])
+    expect(references[1].textOffset).toBeLessThan(
+      text.length - ASKS.job_failure.length
+    )
+  })
+
+  it('does not treat retyped ask text in a cleared draft as the prefill', () => {
+    const store = useAgentComposerStore()
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+    const prefilledText = store.prompt.text
+    store.clearDraft()
+    store.applyEditorPrompt({ text: prefilledText, references: [] })
+
+    store.setErrorContext(...askFor('node_search', 'ipadapter'))
+
+    expect(store.prompt.text).toContain(ASKS.job_failure)
+    expect(store.prompt.text).not.toContain(ASKS.node_search)
+  })
+
+  it('remembers an untouched prefill per chat across chat switches', () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('chat-a')
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+    store.activateDraft('chat-b')
+    store.setErrorContext(...askFor('node_search', 'controlnet'))
+    store.activateDraft('chat-a')
+
+    store.setErrorContext(...askFor('node_search', 'ipadapter'))
+
+    expect(store.prompt.text).toBe(` ${ASKS.node_search}`)
   })
 })
