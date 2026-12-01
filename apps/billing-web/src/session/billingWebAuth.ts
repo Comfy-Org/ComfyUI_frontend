@@ -37,7 +37,8 @@ import type { BillingWebClient } from '@/session/billingWebClient'
 import {
   createBillingWebClient,
   createHandoffBillingClient,
-  createWebSessionBillingClient
+  createWebSessionBillingClient,
+  disposeBillingWebClient
 } from '@/session/billingWebClient'
 import {
   billingWebSessionClient,
@@ -209,15 +210,25 @@ provideWebSessionCloudRead(() => {
 })
 
 provideHandoffCheckoutUiRead(async () => {
-  const read = await createModeBillingClient().capabilities.read()
-  return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok' ? read.value.billingWebCheckoutUi : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
 })
 
 provideHandoffTopupHostedMethodsRead(async () => {
-  const read = await createModeBillingClient().capabilities.read()
-  return read.status === 'ok'
-    ? read.value.billingWebTopupHostedMethods
-    : undefined
+  const client = createModeBillingClient()
+  try {
+    const read = await client.capabilities.read()
+    return read.status === 'ok'
+      ? read.value.billingWebTopupHostedMethods
+      : undefined
+  } finally {
+    disposeBillingWebClient(client)
+  }
 })
 
 export function createModeBillingClient(): BillingWebClient {

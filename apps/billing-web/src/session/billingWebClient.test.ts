@@ -581,6 +581,59 @@ describe('createHandoffBillingClient', () => {
     expect(fetchRequests(/\/api\/features$/)).toHaveLength(0)
   })
 
+  it.for(['success', 'error'] as const)(
+    'releases temporary handoff capability listeners after %s',
+    async (outcome) => {
+      vi.resetModules()
+      const handoff = await import('@/handoff/handoffTab')
+      const sessions = await import('@/handoff/handoffBillingSession')
+      const createSession = sessions.createHandoffBillingSession
+      handoff.handoffTab.value = LIVE_HANDOFF
+      onTestFinished(() => {
+        handoff.handoffTab.value = undefined
+      })
+      let listeners = 0
+      let peakListeners = 0
+      vi.spyOn(sessions, 'createHandoffBillingSession').mockImplementation(
+        (...args) => {
+          const session = createSession(...args)
+          return {
+            ...session,
+            subscribe(listener) {
+              listeners += 1
+              peakListeners = Math.max(peakListeners, listeners)
+              const stop = session.subscribe(listener)
+              return () => {
+                stop()
+                listeners -= 1
+              }
+            }
+          }
+        }
+      )
+      respondToFetch(/\/api\/billing\/capabilities$/, () =>
+        outcome === 'success'
+          ? Response.json({
+              ...CAN_TOP_UP,
+              billing_web_topup_hosted_methods: true
+            })
+          : new Response(null, { status: 500 })
+      )
+      await import('@/session/billingWebAuth')
+      const checkoutUi = await import('@/config/checkoutUi')
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(
+        outcome === 'success'
+      )
+      expect(listeners).toBe(0)
+      await expect(checkoutUi.awaitCheckoutUiVariant()).resolves.toBe(
+        outcome === 'success' ? 'full_page' : 'embedded'
+      )
+      expect(peakListeners).toBeGreaterThan(0)
+      expect(listeners).toBe(0)
+    }
+  )
+
   function howTheSessionEnds(): HandoffState | undefined {
     endHandoffSession(sessionTabStorage)
     return handoffTab.value
