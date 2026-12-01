@@ -8,7 +8,10 @@ type FlagCallback = (
 
 const mocks = vi.hoisted(() => ({
   isCloud: true,
-  isFeatureEnabled: vi.fn<(key: string) => boolean | undefined>(),
+  isFeatureEnabled:
+    vi.fn<
+      (key: string, options?: { fresh?: boolean }) => boolean | undefined
+    >(),
   onFeatureFlags: vi.fn<(callback: FlagCallback) => void>()
 }))
 
@@ -32,7 +35,8 @@ async function loadSource() {
 
 function deliverFlag(enabled: boolean, context = { errorsLoading: false }) {
   mocks.isFeatureEnabled.mockImplementation(
-    (key) => key === 'catalog_templates_enabled' && enabled
+    (key, options) =>
+      options?.fresh === true && key === 'catalog_templates_enabled' && enabled
   )
   for (const [callback] of mocks.onFeatureFlags.mock.calls) {
     callback([], {}, context)
@@ -79,6 +83,20 @@ describe('useCatalogTemplateSource', () => {
     }
 
     expect(useCatalogTemplateSource().source()).toBe(expected)
+  })
+
+  it('uses the static list when PostHog replays a flag saved in an earlier session', async () => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    mocks.isFeatureEnabled.mockImplementation((_key, options) =>
+      options?.fresh ? undefined : true
+    )
+    for (const [callback] of mocks.onFeatureFlags.mock.calls) {
+      callback([], {})
+    }
+
+    expect(useCatalogTemplateSource().source()).toBe('static')
   })
 
   it('uses the static list outside Cloud, even when the flag is on', async () => {

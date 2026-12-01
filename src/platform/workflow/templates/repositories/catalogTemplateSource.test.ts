@@ -143,6 +143,28 @@ describe('catalogTemplateSource', () => {
     expect(timeoutSpy).toHaveBeenCalledWith(5000)
   })
 
+  it.for([
+    { name: 'the caller stops it', stop: 'caller', reason: 'aborted' },
+    { name: 'the 5 s timeout ends it', stop: 'timeout', reason: 'timeout' }
+  ])(
+    'reports $reason when $name during the body read',
+    async ({ stop, reason }) => {
+      const caller = new AbortController()
+      const timeout = new AbortController()
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
+      const response = new Response('{}')
+      vi.spyOn(response, 'json').mockImplementation(async () => {
+        ;(stop === 'caller' ? caller : timeout).abort()
+        throw new DOMException('The operation was aborted.', 'AbortError')
+      })
+      fetchMock.mockResolvedValue(response)
+
+      await expect(
+        fetchCatalogTemplatePage({}, 'en', caller.signal)
+      ).resolves.toEqual({ ok: false, failure: { reason } })
+    }
+  )
+
   it('reports aborted when the caller stops the request', async () => {
     const caller = new AbortController()
     fetchMock.mockImplementation((_input, init) => {

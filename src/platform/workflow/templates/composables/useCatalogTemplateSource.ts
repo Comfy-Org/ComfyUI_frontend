@@ -1,6 +1,9 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
+import {
+  CATALOG_TEMPLATES_USAGE_SOURCE,
+  catalogTemplatesEndpoint
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 
 const CATALOG_TEMPLATES_FLAG = 'catalog_templates_enabled'
 
@@ -16,7 +19,9 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
     const { default: posthog } = await import('posthog-js')
     posthog.onFeatureFlags((_flags, _variants, context) => {
       if (context?.errorsLoading) return
-      flagEnabled = posthog.isFeatureEnabled(CATALOG_TEMPLATES_FLAG) === true
+      flagEnabled =
+        posthog.isFeatureEnabled(CATALOG_TEMPLATES_FLAG, { fresh: true }) ===
+        true
     })
   } catch (error) {
     reportError(error, {
@@ -40,7 +45,7 @@ export function useCatalogTemplateSource() {
   return {
     source,
     fallBackToStatic,
-    endpointUrl: api.fileURL('/api/v1/catalog/templates'),
-    usageSource: 'comfy-cloud'
+    endpointUrl: catalogTemplatesEndpoint(),
+    usageSource: CATALOG_TEMPLATES_USAGE_SOURCE
   }
 }
