@@ -19,11 +19,15 @@ vi.mock(
   })
 )
 
+const apiMocks = vi.hoisted(() => ({
+  getCoreWorkflowTemplates: vi.fn(async (): Promise<unknown[]> => [])
+}))
+
 vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     fileURL: (route: string) => `https://cloud.example${route}`,
     getWorkflowTemplates: async () => ({}),
-    getCoreWorkflowTemplates: async () => []
+    getCoreWorkflowTemplates: apiMocks.getCoreWorkflowTemplates
   }
 }))
 
@@ -141,3 +145,134 @@ describe('workflowTemplatesStore templates by name', () => {
     expect(sourceMocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http')
   })
 })
+
+describe('workflowTemplatesStore in catalog mode', () => {
+  it('reads index_logo.json but not the static template index', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockResolvedValue(Response.json({}))
+    const store = useWorkflowTemplatesStore()
+
+    await store.loadWorkflowTemplates()
+
+    expect(apiMocks.getCoreWorkflowTemplates).not.toHaveBeenCalled()
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain(
+      '/templates/index_logo.json'
+    )
+    expect(store.isLoaded).toBe(true)
+  })
+
+  it('gives telemetry the English metadata of a catalog template', async () => {
+    sourceMocks.source = 'catalog'
+    const { i18n } = await import('@/i18n')
+    i18n.global.locale.value = 'ja'
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({
+        snapshot_id: 's',
+        total: 1,
+        items: [{ ...catalogItemEn, tags: ['Image'], models: ['Flux'] }]
+      })
+    )
+    const store = useWorkflowTemplatesStore()
+
+    await store.resolveEnglishTemplates(['catalog-only'])
+
+    expect(
+      new URL(
+        String(vi.mocked(fetch).mock.calls[0]?.[0]),
+        'https://x'
+      ).searchParams.get('locale')
+    ).toBe('en')
+    expect(store.getEnglishMetadata('catalog-only')).toMatchObject({
+      category: 'Image',
+      tags: ['Image'],
+      models: ['Flux']
+    })
+    i18n.global.locale.value = 'en'
+  })
+
+  it('asks once for the English record of a template opened twice at once', async () => {
+    sourceMocks.source = 'catalog'
+    const { i18n } = await import('@/i18n')
+    i18n.global.locale.value = 'ja'
+    vi.mocked(fetch).mockImplementation(async () =>
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItemEn] })
+    )
+    const store = useWorkflowTemplatesStore()
+
+    await Promise.all([
+      store.resolveEnglishTemplates(['catalog-only']),
+      store.resolveEnglishTemplates(['catalog-only'])
+    ])
+
+    expect(fetch).toHaveBeenCalledOnce()
+    i18n.global.locale.value = 'en'
+  })
+
+  it('loads the static index once when the dialog opens after a fallback elsewhere', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}))
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    const store = useWorkflowTemplatesStore()
+    await store.loadWorkflowTemplates()
+
+    sourceMocks.source = 'static'
+    await store.loadWorkflowTemplates()
+    await store.loadWorkflowTemplates()
+
+    expect(apiMocks.getCoreWorkflowTemplates).toHaveBeenCalledOnce()
+    expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
+
+  it('keeps the static list when a catalog-mode load ends after it', async () => {
+    sourceMocks.source = 'catalog'
+    let finishCatalogLogos: (response: Response) => void = () => {}
+    vi.mocked(fetch)
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finishCatalogLogos = resolve
+          })
+      )
+      .mockImplementation(async () => Response.json({}))
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    const store = useWorkflowTemplatesStore()
+    const catalogLoad = store.loadWorkflowTemplates()
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+
+    sourceMocks.source = 'static'
+    await store.loadStaticTemplates()
+    finishCatalogLogos(Response.json({}))
+    await catalogLoad
+
+    expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
+})
+
+const staticIndex = [
+  {
+    moduleName: 'default',
+    title: 'Static',
+    templates: [
+      {
+        name: 'static-one',
+        description: 'From the static index',
+        mediaType: 'image',
+        mediaSubtype: 'webp'
+      }
+    ]
+  }
+]
+
+const catalogItemEn = {
+  name: 'catalog-only',
+  title: 'Catalog only',
+  description: 'From the catalog',
+  mediaType: 'image',
+  mediaSubtype: 'webp',
+  workflowUrl: '/api/v1/catalog/media/uid/1',
+  workflowSha256: 'sha',
+  thumbnailUrls: [],
+  inputUrls: {},
+  inputSha256: {},
+  category: { key: 'foundation-image', title: 'Image' }
+}

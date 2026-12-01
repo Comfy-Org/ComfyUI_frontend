@@ -89,6 +89,13 @@ export function useServerTemplateBrowse(input: {
     if (shown.logoUrls) store.setCatalogLogoUrls(shown.logoUrls)
   })
 
+  watch(
+    () => state.value.mode,
+    (mode) => {
+      if (mode === 'browser') void store.loadStaticTemplates()
+    }
+  )
+
   const view = computed(() => {
     const current = state.value
     if (current.mode === 'browser') return undefined
