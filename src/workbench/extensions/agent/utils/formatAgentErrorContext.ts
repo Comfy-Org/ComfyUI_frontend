@@ -10,7 +10,9 @@ const CATEGORY_LABELS: Record<AgentErrorCategory, string> = {
   missing_media: 'Missing media',
   missing_node: 'Missing node',
   validation: 'Validation error',
-  execution_failure: 'Execution failure'
+  execution_failure: 'Execution failure',
+  search_no_results: 'No search results',
+  download_failure: 'Download failure'
 }
 
 const SCOPE_NOTES: Record<AgentErrorContextScope, string> = {
@@ -96,9 +98,11 @@ export function formatAgentErrorContext(
   userText = ''
 ): string {
   const header: string[] = [
-    `I need help with ${context.count} workflow ${
-      context.count === 1 ? 'issue' : 'issues'
-    } (${SCOPE_NOTES[context.scope]}).`
+    context.intro?.trim()
+      ? singleLine(context.intro)
+      : `I need help with ${context.count} workflow ${
+          context.count === 1 ? 'issue' : 'issues'
+        } (${SCOPE_NOTES[context.scope]}).`
   ]
   const workflowLine = context.workflowName?.trim()
     ? [`Workflow: ${singleLine(context.workflowName)}`]

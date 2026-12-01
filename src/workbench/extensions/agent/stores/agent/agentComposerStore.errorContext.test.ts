@@ -221,4 +221,30 @@ describe('agentComposerStore error context', () => {
 
     expect(store.errorContext).toBeNull()
   })
+
+  it('prefills the short ask after the chip when the composer is empty', () => {
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(errorContext({ ask: 'Why did this fail?' }))
+
+    expect(store.prompt.text).toBe(' Why did this fail?')
+    expect(store.prompt.references).toMatchObject([
+      { kind: 'error', textOffset: 0 }
+    ])
+    expect(store.pendingCaret).toEqual({
+      textOffset: ' Why did this fail?'.length,
+      referenceIndex: 1
+    })
+  })
+
+  it('keeps the typed draft and adds only the chip when text exists', () => {
+    const store = useAgentComposerStore()
+    store.applyEditorPrompt({ text: 'my own words', references: [] })
+    store.setInsertionPoint({ textOffset: 12, referenceIndex: 0 })
+
+    store.setErrorContext(errorContext({ ask: 'Why did this fail?' }))
+
+    expect(store.prompt.text).not.toContain('Why did this fail?')
+    expect(store.prompt.text).toContain('my own words')
+  })
 })

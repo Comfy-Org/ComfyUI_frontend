@@ -6,6 +6,8 @@ export type AgentErrorCategory =
   | 'missing_node'
   | 'validation'
   | 'execution_failure'
+  | 'search_no_results'
+  | 'download_failure'
 
 export interface AgentErrorProblem {
   category: AgentErrorCategory
@@ -37,4 +39,10 @@ export interface AgentErrorContext {
    * knows the pack but can't install it from here, or has no entry for it.
    */
   reason?: 'manager_unavailable' | 'not_in_registry'
+  /** Short, editable ask prefilled after the chip when the composer is empty. */
+  ask?: string
+  /** Chip icon class; defaults to the severity icon. */
+  icon?: string
+  /** First line of the sent context; defaults to the workflow-issue count. */
+  intro?: string
 }

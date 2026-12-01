@@ -41,7 +41,9 @@ const ERROR_CATEGORIES: readonly unknown[] = [
   'missing_media',
   'missing_node',
   'validation',
-  'execution_failure'
+  'execution_failure',
+  'search_no_results',
+  'download_failure'
 ]
 const MISSING_PACK_REASONS: readonly unknown[] = [
   'manager_unavailable',
@@ -84,7 +86,11 @@ const CONTEXT_FIELDS: FieldChecks<AgentErrorContext> = {
   workflowName: isOptionalString,
   workflowPath: isOptionalString,
   packId: (value) => value === null || isOptionalString(value),
-  reason: (value) => value === undefined || MISSING_PACK_REASONS.includes(value)
+  reason: (value) =>
+    value === undefined || MISSING_PACK_REASONS.includes(value),
+  ask: isOptionalString,
+  icon: isOptionalString,
+  intro: isOptionalString
 }
 
 function isErrorContext(value: unknown): value is AgentErrorContext {

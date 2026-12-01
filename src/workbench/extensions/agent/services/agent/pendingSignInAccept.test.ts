@@ -52,6 +52,22 @@ describe('pendingSignInAccept error context', () => {
     expect(takePendingSignInAccept()).toEqual({ draft: 'help', errorContext })
   })
 
+  it('round-trips an entry point context with its ask, icon and intro', () => {
+    const errorContext: AgentErrorContext = {
+      ...contextWithProblem({
+        category: 'search_no_results',
+        message: 'Query: ipadapter'
+      }),
+      ask: 'Find the node pack for this and install it.',
+      icon: 'icon-[lucide--search]',
+      intro: 'I searched the node library and found nothing.'
+    }
+
+    writePendingSignInAccept({ draft: '', errorContext })
+
+    expect(takePendingSignInAccept()).toEqual({ draft: '', errorContext })
+  })
+
   it.for([
     ['catalogId', 42],
     ['jobId', { id: 'prompt-123' }]

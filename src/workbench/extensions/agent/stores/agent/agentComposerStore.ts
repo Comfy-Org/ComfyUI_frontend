@@ -452,6 +452,22 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     starterPrompt.value = source ?? null
   }
 
+  function withPrefilledAsk(
+    inserted: { prompt: ComposerPrompt; insertion: ComposerInsertionPoint },
+    ask: string | undefined,
+    typed: string
+  ): { prompt: ComposerPrompt; insertion: ComposerInsertionPoint } {
+    if (!ask || typed.trim() !== '') return inserted
+    const text = `${inserted.prompt.text.trimEnd()} ${ask}`
+    return {
+      prompt: { ...inserted.prompt, text },
+      insertion: {
+        textOffset: text.length,
+        referenceIndex: inserted.prompt.references.length
+      }
+    }
+  }
+
   function setErrorContext(context: AgentErrorContext): void {
     const existing = prompt.value.references.find(
       (item) => item.kind === 'error'
@@ -488,12 +504,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       { kind: 'error', id: uuidv4(), context, textOffset: 0 },
       insertion
     )
-    insertionPoint.value = inserted.insertion
+    const prefilled = withPrefilledAsk(inserted, context.ask, text)
+    insertionPoint.value = prefilled.insertion
     promptOrigin.value = 'error_context'
     starterPrompt.value = null
     resetPromptHistory()
-    pendingCaret.value = inserted.insertion
-    updateDraft(inserted.prompt)
+    pendingCaret.value = prefilled.insertion
+    updateDraft(prefilled.prompt)
   }
 
   function clearPendingCaret(): void {

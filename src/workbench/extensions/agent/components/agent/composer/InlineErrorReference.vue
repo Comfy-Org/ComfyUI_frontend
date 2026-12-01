@@ -38,9 +38,10 @@ const problemList = computed(() =>
       :class="
         cn(
           'size-3',
-          isError
-            ? 'icon-[lucide--circle-alert]'
-            : 'icon-[lucide--triangle-alert]'
+          context.icon ??
+            (isError
+              ? 'icon-[lucide--circle-alert]'
+              : 'icon-[lucide--triangle-alert]')
         )
       "
     />

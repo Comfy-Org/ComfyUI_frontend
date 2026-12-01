@@ -25,6 +25,33 @@ function context(
 }
 
 describe('formatAgentErrorContext', () => {
+  it('opens with the entry point intro instead of the issue count', () => {
+    const block = formatAgentErrorContext(
+      context({
+        intro: 'I searched the node library and found nothing.',
+        problems: [
+          { category: 'search_no_results', message: 'Query: ipadapter' }
+        ]
+      })
+    )
+
+    expect(
+      block.startsWith('I searched the node library and found nothing.')
+    ).toBe(true)
+    expect(block).not.toContain('workflow issue')
+    expect(block).toContain('1. [No search results]')
+  })
+
+  it('labels a failed download', () => {
+    const block = formatAgentErrorContext(
+      context({
+        problems: [{ category: 'download_failure', message: 'HTTP 403' }]
+      })
+    )
+
+    expect(block).toContain('1. [Download failure]')
+  })
+
   it('includes scope, count, workflow, node reference, and the message', () => {
     const block = formatAgentErrorContext(
       context({ workflowName: 'My Workflow' })
