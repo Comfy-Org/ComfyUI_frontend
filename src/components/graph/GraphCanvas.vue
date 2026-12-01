@@ -15,7 +15,7 @@
       @pointerdown.capture="forwardPointerDownPanEvent"
       @pointerup.capture="forwardPointerUpPanEvent"
       @pointermove.capture="forwardPointerMovePanEvent"
-      @keydown="forwardNodeKeyEvent"
+      @keydown="forwardKeyDownToCanvas"
     >
       <LGraphNode
         v-for="nodeData in allNodes"
@@ -207,7 +207,6 @@ import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftTypes'
 import { useFirstRunEntry } from '@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'
 import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
-import { forwardNodeKeyEvent } from '@/renderer/extensions/vueNodes/utils/nodeKeyEvents'
 import LGraphNode from '@/renderer/extensions/vueNodes/components/LGraphNode.vue'
 import { UnauthorizedError } from '@comfyorg/api-client/ComfyApi'
 import { useApp } from '@/scripts/appInstance'
@@ -751,6 +750,19 @@ function forwardPointerMovePanEvent(e: PointerEvent) {
 
 function forwardPointerUpPanEvent(e: PointerEvent) {
   forwardPanEvent(e, isMiddleButtonEvent)
+}
+
+function forwardKeyDownToCanvas(e: KeyboardEvent) {
+  const target = e.target
+  if (
+    e.defaultPrevented ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest('input, textarea, select, button')))
+  )
+    return
+
+  comfyApp.canvas?.processKey(e)
 }
 
 function forwardPanEvent(
