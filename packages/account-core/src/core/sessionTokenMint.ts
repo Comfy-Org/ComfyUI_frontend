@@ -203,7 +203,7 @@ export function createSessionTokenMint({
       if (signal?.aborted) return failure('SESSION_UNAVAILABLE')
       return response.ok
         ? credentialFrom(session, response.status, body, skewMs)
-        : classifyFailure(response, body, now())
+        : classifyFailure(response, body, now() - skewMs)
     } catch {
       return failure('SESSION_UNAVAILABLE')
     } finally {
