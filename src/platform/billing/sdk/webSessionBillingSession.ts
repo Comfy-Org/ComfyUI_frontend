@@ -11,6 +11,7 @@ import type {
 } from '@comfyorg/account-core/session'
 import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
 import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
+import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
 import { watch } from 'vue'
 
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
@@ -121,10 +122,10 @@ export function createWebSessionBillingSession(
       options?: SessionRequestOptions
     ): Promise<SessionResult | undefined> => {
       const signal = options?.signal
-      signal?.throwIfAborted()
+      throwIfAborted(signal)
       const scope = await observeUntilAborted(requests.scope(), signal)
       if (!scope) return undefined
-      signal?.throwIfAborted()
+      throwIfAborted(signal)
       return sessionResult(
         await observeUntilAborted(
           mint({ ...scope, workspaceId: options?.workspaceId }),
