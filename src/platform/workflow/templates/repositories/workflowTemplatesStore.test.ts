@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
-vi.mock(import('@/scripts/api'), () => ({
+vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     fileURL: (route: string) => `https://cloud.example${route}`,
     getWorkflowTemplates: async () => ({}),
