@@ -14,6 +14,8 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AuthCredential,
   AuthHeader,
@@ -451,6 +453,18 @@ describe('agentSettingsCredentialRail', () => {
   it('names the API key rail when only a stored key signs the tab in', () => {
     storedApiKey('stored-key')
     expect(agentSettingsCredentialRail()).toBe('api_key')
+  })
+
+  it('names the workspace token rail on Cloud even with a web session provider', () => {
+    distribution.isCloud = true
+    const restore = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({})
+    )
+    try {
+      expect(agentSettingsCredentialRail()).toBe('workspace_token')
+    } finally {
+      restore()
+    }
   })
 
   it('names the workspace token rail on Cloud', () => {

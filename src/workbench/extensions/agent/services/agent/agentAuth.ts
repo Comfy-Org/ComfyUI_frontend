@@ -71,10 +71,10 @@ export type AgentCredentialRail =
  */
 export function agentSettingsCredentialRail(): AgentCredentialRail {
   if (isDesktopHostSignedIn()) return 'desktop_host'
-  if (webSessionRequests()) return 'web_session'
   if (isCloud) return 'workspace_token'
   if (isApiKeySession()) return 'api_key'
-  return useAuthStore().isAuthenticated ? 'workspace_token' : 'signed_out'
+  if (!useAuthStore().isAuthenticated) return 'signed_out'
+  return webSessionRequests() ? 'web_session' : 'workspace_token'
 }
 
 export async function withAgentAuth(
