@@ -74,7 +74,7 @@
           {{ $t('g.imageFailedToLoad') }}
         </p>
         <p class="mt-1 text-xs">
-          {{ items[currentIndex].filename }}
+          {{ currentItem?.filename }}
         </p>
       </div>
       <!-- Loading State -->
@@ -363,8 +363,13 @@ const imageKeys = computed(() =>
 const gridUrls = computed(() =>
   items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
 )
+// The imageKeys watcher resets currentIndex after a shrinking batch, but
+// other pre-flush watchers can read this first, while the index is stale.
+const currentItem = computed<AugmentedResultItem | undefined>(
+  () => items[currentIndex.value]
+)
 const isHdr = computed(
-  () => items.length > 0 && isHdrResult(items[currentIndex.value])
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>

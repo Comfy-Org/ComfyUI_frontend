@@ -783,6 +783,53 @@ describe('ImagePreview', () => {
     )
   })
 
+  describe('batch shrinking under the selected image', () => {
+    it.for([
+      { downscale: true, fullResolution: false },
+      { downscale: false, fullResolution: false },
+      { downscale: true, fullResolution: true }
+    ])(
+      'keeps rendering when the selected image is dropped from the batch %o',
+      async ({ downscale, fullResolution }) => {
+        useSettingStore().settingValues['Comfy.Node.DownscaleImagePreviews'] =
+          downscale
+        const errorHandler = vi.fn()
+        const { rerender } = render(ImagePreview, {
+          props: { fullResolution, items: [outputItem('first.png')] },
+          global: {
+            plugins: [getActivePinia()!, i18n],
+            config: { errorHandler }
+          }
+        })
+        await rerender({
+          fullResolution,
+          items: [
+            outputItem('old1.png'),
+            outputItem('old2.png'),
+            outputItem('old3.png')
+          ]
+        })
+        const user = userEvent.setup()
+        const thumbnails = screen.getAllByRole('button', {
+          name: /^View image/
+        })
+        await user.click(thumbnails[2])
+        await nextTick()
+
+        await rerender({ fullResolution, items: [outputItem('new.png')] })
+        await nextTick()
+
+        expect(errorHandler).not.toHaveBeenCalled()
+        await vi.waitFor(() =>
+          expect(screen.getByRole('img')).toHaveAttribute(
+            'src',
+            viewUrl('new.png')
+          )
+        )
+      }
+    )
+  })
+
   describe('legacy node image sync', () => {
     it('syncs the loaded image onto its node', async () => {
       const sync = vi.spyOn(useNodeOutputStore(), 'syncLegacyNodeImgs')
