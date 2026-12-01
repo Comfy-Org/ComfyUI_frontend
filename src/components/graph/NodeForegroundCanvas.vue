@@ -40,6 +40,22 @@ function inStackingOrder(canvas: LGraphCanvas): LGraphNode[] {
   )
 }
 
+function renderedOpacity(node: LGraphNode) {
+  return vueNodeOpacity(
+    { mode: node.mode, ghost: node.flags.ghost },
+    LiteGraph.nodeOpacity
+  )
+}
+
+function hideBehind(ctx: CanvasRenderingContext2D, node: LGraphNode) {
+  const [x, y, width, height] = node.boundingRect
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.globalAlpha = renderedOpacity(node)
+  ctx.fillStyle = '#000'
+  ctx.fillRect(x, y, width, height)
+  ctx.globalCompositeOperation = 'source-over'
+}
+
 function drawForeground(
   ctx: CanvasRenderingContext2D,
   canvas: LGraphCanvas,
@@ -47,10 +63,7 @@ function drawForeground(
 ) {
   ctx.save()
   ctx.translate(node.pos[0], node.pos[1])
-  ctx.globalAlpha = vueNodeOpacity(
-    { mode: node.mode, ghost: node.flags.ghost },
-    LiteGraph.nodeOpacity
-  )
+  ctx.globalAlpha = renderedOpacity(node)
   ctx.font = canvas.inner_text_font
   ctx.strokeStyle = LiteGraph.NODE_BOX_OUTLINE_COLOR
   canvas.current_node = node
@@ -75,26 +88,24 @@ function drawForegrounds(
 ): boolean {
   const element = ctx.canvas
   const drawing = canvas.visible_nodes.some(hasForeground)
+  ctx.resetTransform()
   if (painted || drawing) ctx.clearRect(0, 0, element.width, element.height)
   if (!drawing) return false
 
   const scale = element.width / (element.clientWidth || 1)
-  ctx.save()
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   canvas.ds.toCanvasContext(ctx)
+  const graphSpace = ctx.getTransform()
   const previousNode = canvas.current_node
   let drewBelow = false
   for (const node of inStackingOrder(canvas)) {
-    if (drewBelow) {
-      const [x, y, width, height] = node.boundingRect
-      ctx.clearRect(x, y, width, height)
-    }
+    ctx.setTransform(graphSpace)
+    if (drewBelow) hideBehind(ctx, node)
     if (!hasForeground(node)) continue
     drawForeground(ctx, canvas, node)
     drewBelow = true
   }
   canvas.current_node = previousNode
-  ctx.restore()
   return true
 }
 

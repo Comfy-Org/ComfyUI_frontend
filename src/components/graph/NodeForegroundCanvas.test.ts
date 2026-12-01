@@ -24,7 +24,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 type Matrix = [number, number, number, number, number, number]
 type Operation =
   | { kind: 'text'; text: string; at: [number, number]; alpha: number }
-  | { kind: 'clear'; rect: [number, number, number, number] }
+  | { kind: 'clear'; rect: [number, number, number, number]; coverage: number }
 
 const DEVICE_PIXEL_RATIO = 2
 const CSS_WIDTH = 800
@@ -44,21 +44,52 @@ function multiply(m: Matrix, n: Matrix): Matrix {
 function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
   const operations: Operation[] = []
   let matrix: Matrix = [1, 0, 0, 1, 0, 0]
-  const saved: { matrix: Matrix; alpha: number }[] = []
+  const saved: {
+    matrix: Matrix
+    alpha: number
+    composite: GlobalCompositeOperation
+  }[] = []
   const toDevice = (x: number, y: number): [number, number] => [
     matrix[0] * x + matrix[2] * y + matrix[4],
     matrix[1] * x + matrix[3] * y + matrix[5]
   ]
+  const recordClear = (
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    coverage: number
+  ) => {
+    const [left, top] = toDevice(x, y)
+    const [right, bottom] = toDevice(x + width, y + height)
+    operations.push({
+      kind: 'clear',
+      rect: [left, top, right - left, bottom - top],
+      coverage
+    })
+  }
   const ctx: CanvasRenderingContext2D = createMockCanvasRenderingContext2D({
     canvas: element,
     save: () => {
-      saved.push({ matrix, alpha: ctx.globalAlpha })
+      saved.push({
+        matrix,
+        alpha: ctx.globalAlpha,
+        composite: ctx.globalCompositeOperation
+      })
     },
     restore: () => {
       const state = saved.pop()
       if (!state) return
       matrix = state.matrix
       ctx.globalAlpha = state.alpha
+      ctx.globalCompositeOperation = state.composite
+    },
+    resetTransform: () => {
+      matrix = [1, 0, 0, 1, 0, 0]
+    },
+    getTransform: () => {
+      const [a, b, c, d, e, f] = matrix
+      return fromPartial<DOMMatrix>({ a, b, c, d, e, f })
     },
     setTransform: (...args: Matrix | [DOMMatrix2DInit?]) => {
       if (args.length === 6) {
@@ -89,14 +120,13 @@ function createDeviceSpaceRecorder(element: HTMLCanvasElement) {
         alpha: ctx.globalAlpha
       })
     },
-    clearRect: (x: number, y: number, width: number, height: number) => {
-      const [left, top] = toDevice(x, y)
-      const [right, bottom] = toDevice(x + width, y + height)
-      operations.push({
-        kind: 'clear',
-        rect: [left, top, right - left, bottom - top]
-      })
-    }
+    clearRect: (x: number, y: number, width: number, height: number) =>
+      recordClear(x, y, width, height, 1),
+    fillRect: (x: number, y: number, width: number, height: number) => {
+      if (ctx.globalCompositeOperation === 'destination-out')
+        recordClear(x, y, width, height, ctx.globalAlpha)
+    },
+    globalCompositeOperation: 'source-over'
   })
   return { ctx, operations }
 }
@@ -185,7 +215,8 @@ it('draws hooks in device space under the camera, including above the node body,
         0,
         CSS_WIDTH * DEVICE_PIXEL_RATIO,
         CSS_HEIGHT * DEVICE_PIXEL_RATIO
-      ]
+      ],
+      coverage: 1
     }
   ])
   expect(frame()).toEqual([])
@@ -199,12 +230,29 @@ it('draws hooks in device space under the camera, including above the node body,
 })
 
 it.for([
-  { case: 'a node stacked above hides it', above: true },
-  { case: 'a node stacked below leaves it', above: false }
-])('$case', async ({ above }) => {
+  {
+    case: 'a node stacked above hides it',
+    above: true,
+    mode: LGraphEventMode.ALWAYS,
+    coverage: 1
+  },
+  {
+    case: 'a bypassed node stacked above hides it by its opacity',
+    above: true,
+    mode: LGraphEventMode.BYPASS,
+    coverage: 0.5
+  },
+  {
+    case: 'a node stacked below leaves it',
+    above: false,
+    mode: LGraphEventMode.ALWAYS,
+    coverage: 1
+  }
+])('$case', async ({ above, mode, coverage }) => {
   const { graph, frame } = await renderOverlay()
   const labelled = addNode(graph, 'labelled', [100, 100])
   const other = addNode(graph, 'other', [150, 120])
+  other.mode = mode
   labelled.onDrawForeground = (context) => context.fillText('label', 0, 0)
   stackNodes(above ? [labelled, other] : [other, labelled])
 
@@ -217,7 +265,8 @@ it.for([
       DEVICE_PIXEL_RATIO * (120 - LiteGraph.NODE_TITLE_HEIGHT),
       DEVICE_PIXEL_RATIO * 200,
       DEVICE_PIXEL_RATIO * (100 + LiteGraph.NODE_TITLE_HEIGHT)
-    ]
+    ],
+    coverage
   }
   const label = operations.findIndex((operation) => operation.kind === 'text')
   expect(label).toBeGreaterThan(-1)
@@ -226,24 +275,54 @@ it.for([
   )
 })
 
-it('reports a throwing hook once and keeps drawing the others', async () => {
+it('reports a throwing hook once and keeps drawing the others in place', async () => {
   const { graph, frame } = await renderOverlay()
   const failure = new Error('extension failed')
   const broken = addNode(graph, 'broken', [100, 100])
   const brokenDraws = vi.fn((context: CanvasRenderingContext2D) => {
+    context.save()
+    context.translate(1000, 1000)
     context.fillText('partial', 0, 0)
     throw failure
   })
   broken.onDrawForeground = brokenDraws
   const healthy = addNode(graph, 'healthy', [400, 100])
   healthy.onDrawForeground = (context) => context.fillText('healthy', 0, 0)
+  const healthyDrawing = {
+    kind: 'text',
+    text: 'healthy',
+    at: [DEVICE_PIXEL_RATIO * 400, DEVICE_PIXEL_RATIO * 100],
+    alpha: 1
+  }
 
-  frame()
-  const texts = frame()
-    .filter((operation) => operation.kind === 'text')
-    .map((operation) => operation.text)
-
-  expect(texts).toEqual(['healthy'])
+  expect(frame()).toEqual(
+    expect.arrayContaining([
+      {
+        kind: 'clear',
+        rect: [
+          DEVICE_PIXEL_RATIO * 400,
+          DEVICE_PIXEL_RATIO * (100 - LiteGraph.NODE_TITLE_HEIGHT),
+          DEVICE_PIXEL_RATIO * 200,
+          DEVICE_PIXEL_RATIO * (100 + LiteGraph.NODE_TITLE_HEIGHT)
+        ],
+        coverage: 1
+      },
+      healthyDrawing
+    ])
+  )
+  expect(frame()).toEqual([
+    {
+      kind: 'clear',
+      rect: [
+        0,
+        0,
+        CSS_WIDTH * DEVICE_PIXEL_RATIO,
+        CSS_HEIGHT * DEVICE_PIXEL_RATIO
+      ],
+      coverage: 1
+    },
+    healthyDrawing
+  ])
   expect(brokenDraws).toHaveBeenCalledOnce()
   expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
     surface: 'graph',
