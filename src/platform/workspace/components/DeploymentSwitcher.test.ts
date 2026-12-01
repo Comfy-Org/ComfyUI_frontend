@@ -2865,6 +2865,27 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     }
   )
 
+  it.for(['failed', 'stopped'] as const)(
+    'keeps the listing status on a %s row the editor still follows',
+    async (status) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: listing.items.map((item) =>
+          item.deployment_id === D2
+            ? { ...item, status, can_start: true }
+            : item
+        )
+      })
+      following('building', null)
+      const user = renderSwitcher()
+      await openList(user)
+
+      expect(screen.getByTestId(`deployment-row-${D2}`)).not.toHaveTextContent(
+        'Building'
+      )
+    }
+  )
+
   it('keeps Starting on the listed row once the build has failed', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,

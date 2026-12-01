@@ -10,6 +10,7 @@ import { useDeploymentCompatibility } from '@/platform/workspace/composables/use
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import {
   COMFY_CLOUD_ROW,
+  deploymentStatusTone,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import type {
@@ -274,7 +275,7 @@ export function useDeploymentRows() {
       startOffered: flags.deploymentStartEnabled
     })
     const isStarting = start?.phase === 'requested'
-    const followedBuild = followedBuildOf(deployment)
+    const followedBuild = start ? null : followedBuildOf(deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
@@ -315,7 +316,11 @@ export function useDeploymentRows() {
     deployment: WorkspaceDeployment
   ): FollowedBuild | null {
     const build = frames.build
-    if (!build || !isInFlight(build) || deployment.status === 'ready') {
+    if (
+      !build ||
+      !isInFlight(build) ||
+      deploymentStatusTone(deployment.status) !== 'pending'
+    ) {
       return null
     }
     return deployment.deployment_id === buildingValue.value ? build : null
