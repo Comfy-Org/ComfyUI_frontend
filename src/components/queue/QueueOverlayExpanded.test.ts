@@ -232,6 +232,7 @@ describe('QueueOverlayExpanded', () => {
     }
 
     beforeEach(() => {
+      localStorage.clear()
       lastResult.value = null
       heldJobActions.resumeJobs.mockClear()
     })
@@ -277,8 +278,11 @@ describe('QueueOverlayExpanded', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('stays dismissed until the held set changes', async () => {
-      const { user, rerender } = renderCard([heldItem('held-1', true)])
+    it('stays dismissed until a new job is held, across remounts', async () => {
+      const { user, rerender, unmount } = renderCard([
+        heldItem('held-1', true),
+        heldItem('held-2', true)
+      ])
 
       await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
@@ -286,6 +290,17 @@ describe('QueueOverlayExpanded', () => {
       await rerender({
         displayedJobGroups: groupsOf([heldItem('held-1', true)])
       })
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+
+      unmount()
+      renderCard([heldItem('held-1', true)])
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+    })
+
+    it('comes back after a dismiss when a new job is held', async () => {
+      const { user, rerender } = renderCard([heldItem('held-1', true)])
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
 
       await rerender({

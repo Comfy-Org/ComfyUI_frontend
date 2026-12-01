@@ -66,6 +66,7 @@ import type {
 } from '@/composables/queue/useJobList'
 import { useHeldJobResume } from '@/components/queue/useHeldJobResume'
 import { useJobMenu } from '@/composables/queue/useJobMenu'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
@@ -112,17 +113,18 @@ const selectedResumableJobIds = computed(() =>
   selectedHeldJobIds.value.filter((id) => resumableJobIds.value.includes(id))
 )
 
-const heldSetKey = computed(() => [...heldJobIds.value].sort().join(','))
-const dismissedHeldSetKey = ref<string | null>(null)
+const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
+  'Comfy.Queue.DismissedHeldJobIds',
+  []
+)
 const showHeldCard = computed(
   () =>
     lastResult.value !== null ||
-    (heldJobIds.value.length > 0 &&
-      heldSetKey.value !== dismissedHeldSetKey.value)
+    heldJobIds.value.some((id) => !dismissedHeldJobIds.value.includes(id))
 )
 
 function dismissHeldCard() {
-  dismissedHeldSetKey.value = heldSetKey.value
+  dismissedHeldJobIds.value = heldJobIds.value
   lastResult.value = null
 }
 
