@@ -222,8 +222,6 @@ export const useSubscriptionDialog = () => {
       const trackEntry = () =>
         trackPaywallEntry(reason, paymentIntentSource, refusalType)
 
-      // The Plans page alone cannot say why free runs were refused, so this
-      // case always explains it, with or without the new billing UX.
       if (options?.runRefused && options.googleSignInRequired) {
         await showPlansLinkDialog(googleSignInCopy())
         trackEntry()
