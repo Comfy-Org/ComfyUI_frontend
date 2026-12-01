@@ -46,7 +46,7 @@ export interface Section {
   leftOut: LeftOut[]
 }
 
-export interface LeftOut {
+interface LeftOut {
   group: string
   description: string
   decision: string
