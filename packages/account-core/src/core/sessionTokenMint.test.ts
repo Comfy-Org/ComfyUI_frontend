@@ -865,6 +865,40 @@ describe('createSessionTokenMint', () => {
     }
   )
 
+  it('counts a slow 429 body against the HTTP-date Retry-After', async () => {
+    const { mint } = setup({
+      respond: () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                clock.now += 10_000
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({ code: 'rate_limited', message: 'x' })
+                  )
+                )
+                controller.close()
+              }
+            },
+            { highWaterMark: 0 }
+          ),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              Date: new Date(T0).toUTCString(),
+              'Retry-After': new Date(T0 + 45_000).toUTCString()
+            }
+          }
+        )
+    })
+
+    const limited = await mint.mint()
+
+    expect(limited.status === 'error' && limited.retryAfterMs).toBe(35_000)
+  })
+
   it('rejects getWorkspaceToken with the coded failure', async () => {
     const { mint } = setup({
       respond: () => json(403, { code: 'csrf_invalid', message: 'x' })
