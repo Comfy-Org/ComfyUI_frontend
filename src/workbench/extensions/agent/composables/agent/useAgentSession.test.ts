@@ -120,6 +120,7 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
       status: 'answered',
       selected: []
     })),
+    deleteThread: vi.fn(async () => undefined),
     refreshCredential: vi.fn(async () => {}),
     uploadImage: vi.fn(async (): Promise<UploadImageResponse> => ({
       name: 'n',
@@ -15833,4 +15834,113 @@ describe('useAgentSession onTurnDispatched', () => {
     expect(await first).toBe(true)
     session.stop()
   })
+})
+
+describe('useAgentSession discardThread', () => {
+  it('aborts active turn recovery and stops further /messages fetches when discardThread is called', async () => {
+    let recoverySignal: AbortSignal | undefined
+    const getMessages = vi
+      .fn<AgentRestClient['getMessages']>()
+      .mockResolvedValueOnce([
+        historyRow(1, 'user', 'turn-1', 'add an audio output node'),
+        {
+          ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
+          content: {},
+          status: 'streaming'
+        }
+      ])
+      .mockImplementationOnce((threadId, options) => {
+        recoverySignal = options?.signal
+        return hangingGetMessages(threadId, options)
+      })
+    const conversation = useAgentConversationStore()
+    conversation.setThreadId('th-1')
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: source
+    })
+    session.start()
+    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
+    assert.exists(recoverySignal)
+    expect(recoverySignal.aborted).toBe(false)
+
+    vi.useFakeTimers()
+    try {
+      session.discardThread('th-1')
+      expect(recoverySignal.aborted).toBe(true)
+      expect(conversation.liveTurns()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(getMessages).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      session.stop()
+    }
+  })
+
+  it.for([
+    {
+      name: 'marked deleted in history',
+      markDeleted: (
+        deleted: Set<string>,
+        _session: ReturnType<typeof useAgentSession>
+      ) => {
+        deleted.add('th-follow')
+      }
+    },
+    {
+      name: 'discarded via discardThread',
+      markDeleted: (
+        _deleted: Set<string>,
+        session: ReturnType<typeof useAgentSession>
+      ) => {
+        session.discardThread('th-follow')
+      }
+    }
+  ])(
+    'refuses to activate or hydrate a pending workflow-follow load when the chat is $name before GET finishes',
+    async ({ markDeleted }) => {
+      let resolveMessages!: (messages: AgentMessages) => void
+      const getMessages = vi.fn<AgentRestClient['getMessages']>(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            resolveMessages = resolve
+          })
+      )
+      const deleted = new Set<string>()
+      const onThreadActivated = vi.fn()
+      const conversation = useAgentConversationStore()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: fakeEvents().source,
+        isDeletedThread: (id) => deleted.has(id),
+        onThreadActivated
+      })
+      session.start()
+      onThreadActivated.mockClear()
+
+      const loading = session.loadThread('th-follow', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
+      expect(conversation.threadId).toBeNull()
+
+      markDeleted(deleted, session)
+
+      resolveMessages([
+        historyRow(1, 'user', 'turn-1', 'Deleted chat prompt'),
+        historyRow(2, 'assistant', 'turn-1', 'Deleted chat reply', 'msg-1')
+      ])
+
+      expect(await loading).toBe(false)
+      expect(conversation.threadId).toBeNull()
+      expect(conversation.messages).toEqual([])
+      expect(onThreadActivated).not.toHaveBeenCalled()
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('personal'))
+      ).toBeNull()
+      session.stop()
+    }
+  )
 })
