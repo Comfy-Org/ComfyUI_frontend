@@ -25,10 +25,11 @@
 
     <div
       v-if="beforeImage || afterImage"
+      ref="viewport"
       data-media-overlay
       data-testid="image-compare-viewport"
       class="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-node py-4"
-      @pointermove.passive="moveSlider"
+      @pointermove.passive="onPointerMove"
     >
       <img
         v-if="afterImage"
@@ -80,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { useImageCompareImages } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareImages'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -102,20 +103,50 @@ const node = useWidgetHostNode(
 
 const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
 
+const viewport = useTemplateRef('viewport')
 const sliderPosition = ref(50)
 const beforeIndex = ref(0)
 const afterIndex = ref(0)
 
-function moveSlider(event: PointerEvent) {
-  if (!(event.currentTarget instanceof HTMLElement)) return
-  const { left, width } = event.currentTarget.getBoundingClientRect()
+function updateSlider(clientX: number, left: number, width: number) {
   if (width > 0) {
     sliderPosition.value = Math.max(
       0,
-      Math.min(100, ((event.clientX - left) / width) * 100)
+      Math.min(100, ((clientX - left) / width) * 100)
     )
   }
 }
+
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType === 'touch' || !viewport.value) return
+  const { left, width } = viewport.value.getBoundingClientRect()
+  updateSlider(event.clientX, left, width)
+}
+
+watch(viewport, (element, _, onCleanup) => {
+  const target = element?.ownerDocument.defaultView
+  if (!element || !target) return
+
+  const trackTouch = (event: TouchEvent) => {
+    const touch = event.touches[0]
+    if (!touch) return
+    const { left, right, top, bottom, width } = element.getBoundingClientRect()
+    if (
+      touch.clientX >= left &&
+      touch.clientX <= right &&
+      touch.clientY >= top &&
+      touch.clientY <= bottom
+    ) {
+      updateSlider(touch.clientX, left, width)
+    }
+  }
+
+  const controller = new AbortController()
+  const options = { passive: true, capture: true, signal: controller.signal }
+  target.addEventListener('touchstart', trackTouch, options)
+  target.addEventListener('touchmove', trackTouch, options)
+  onCleanup(() => controller.abort())
+})
 
 const showBatchNav = computed(
   () => beforeImages.value.length > 1 || afterImages.value.length > 1

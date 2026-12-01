@@ -291,6 +291,37 @@ test.describe('Image Compare', { tag: ['@widget', '@vue-nodes'] }, () => {
     }
   )
 
+  test('Touch follows the comparison while panning in hand mode', async ({
+    comfyPage
+  }) => {
+    await setSavedImages(comfyPage, {
+      beforeImages: [testImage('Before', '#c00')],
+      afterImages: [testImage('After', '#00c')]
+    })
+    const node = comfyPage.vueNodes.getNodeLocator(IMAGE_COMPARE_NODE_ID)
+    const viewport = node.getByTestId(TestIds.imageCompare.viewport)
+    const beforeImage = viewport.getByRole('img', { name: 'Before image' })
+    await expect(beforeImage).toBeVisible()
+    await comfyPage.command.executeCommand('Comfy.Canvas.Lock')
+    await expect.poll(() => comfyPage.canvasOps.isReadOnly()).toBe(true)
+    const box = await viewport.boundingBox()
+    if (!box) throw new Error('Comparison viewport has no layout box')
+    const beforePan = await comfyPage.canvasOps.getOffset()
+
+    await comfyPage.canvasOps.panWithTouch(
+      { x: 48, y: 0 },
+      { x: box.x + box.width / 4, y: box.y + box.height / 2 },
+      8
+    )
+
+    await expect
+      .poll(() => comfyPage.canvasOps.getOffset())
+      .not.toEqual(beforePan)
+    await expect
+      .poll(() => getClipPathInsetRightPercent(beforeImage))
+      .toBeGreaterThan(60)
+  })
+
   test('Slider preserves last position when mouse leaves widget', async ({
     comfyPage
   }) => {
