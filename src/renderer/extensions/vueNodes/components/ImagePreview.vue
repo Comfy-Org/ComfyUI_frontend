@@ -394,15 +394,19 @@ const currentDisplayImage = computed(() =>
     : undefined
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
+const loadedOriginal = ref<string>()
 const mainImageSrc = computed(() =>
   isHdr.value || showFullResolution.value
     ? currentImageUrl.value
-    : currentDisplayImage.value?.blob
-      ? displayImageUrl.value
-      : currentDisplayImage.value?.source
+    : ((currentDisplayImage.value?.blob
+        ? displayImageUrl.value
+        : currentDisplayImage.value?.source) ??
+      (loadedOriginal.value === imageKeys.value[currentIndex.value]
+        ? currentImageUrl.value
+        : undefined))
 )
 const isDownscaled = computed(
-  () => !showFullResolution.value && !!currentDisplayImage.value?.blob
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
 )
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
@@ -478,6 +482,8 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  if (img.getAttribute('src') === currentImageUrl.value)
+    loadedOriginal.value = imageKeys.value[currentIndex.value]
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false
