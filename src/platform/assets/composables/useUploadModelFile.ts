@@ -499,9 +499,11 @@ export function useUploadModelFile(
 
   function buildFailure(error: unknown): string {
     if (error instanceof WorkspaceApiError && error.status === 409) {
-      return t('assetBrowser.fileUpload.notAddedToBuildBecause', {
-        message: error.message
-      })
+      return t(
+        'assetBrowser.fileUpload.notAddedToBuildBecause',
+        { message: error.message },
+        { escapeParameter: false }
+      )
     }
     reportError(error, {
       surface: 'assets',
