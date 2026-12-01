@@ -99,11 +99,10 @@ export function formatAgentErrorContext(
   userText = ''
 ): string {
   const header: string[] = [
-    context.entryPoint
-      ? ENTRY_POINTS[context.entryPoint].intro
-      : `I need help with ${context.count} workflow ${
-          context.count === 1 ? 'issue' : 'issues'
-        } (${SCOPE_NOTES[context.scope ?? 'all']}).`
+    (context.entryPoint && ENTRY_POINTS[context.entryPoint].intro) ??
+      `I need help with ${context.count} workflow ${
+        context.count === 1 ? 'issue' : 'issues'
+      } (${SCOPE_NOTES[context.scope ?? 'all']}).`
   ]
   const workflowLine = context.workflowName?.trim()
     ? [`Workflow: ${singleLine(context.workflowName)}`]

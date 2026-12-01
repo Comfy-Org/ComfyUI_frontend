@@ -10,7 +10,8 @@ export const AGENT_ENTRY_POINTS: readonly AgentEntryPoint[] = [
   'node_search',
   'template_search',
   'model_search',
-  'download_failure'
+  'download_failure',
+  'workflow_issues'
 ]
 
 const ENTRY_POINT_CATEGORIES: Record<AgentEntryPoint, AgentErrorCategory> = {
@@ -18,7 +19,8 @@ const ENTRY_POINT_CATEGORIES: Record<AgentEntryPoint, AgentErrorCategory> = {
   node_search: 'search_no_results',
   template_search: 'search_no_results',
   model_search: 'search_no_results',
-  download_failure: 'download_failure'
+  download_failure: 'download_failure',
+  workflow_issues: 'validation'
 }
 
 interface EntryPointInput {

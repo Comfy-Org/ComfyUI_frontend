@@ -731,6 +731,21 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
   })
 
+  it('pre-fills the plural issues ask for several issues', async () => {
+    renderPanel()
+    await nextTick()
+
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      count: 2,
+      entryPoint: 'workflow_issues'
+    }
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().prompt.text).toBe(' Fix these issues.')
+    )
+  })
+
   it('starts a new chat on the errored workflow when it has none', async () => {
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([
