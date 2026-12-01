@@ -5,8 +5,6 @@ type AskDistribution = 'local' | 'cloud'
 interface EntryPointPresentation {
   icon: string
   askKey: string
-  // Where Cloud can't do what the local ask offers (install a node pack,
-  // download a model), it asks for an alternative instead.
   cloudAskKey?: string
   intro: string
 }
