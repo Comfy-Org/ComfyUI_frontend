@@ -2409,6 +2409,13 @@ export type BillingCapabilities = {
  */
 export type BillingCapabilitiesResponse = {
   /**
+   * Whether billing-web may offer hosted methods for a one-off top-up.
+   * Evaluated for the authenticated actor; missing or failed evaluation
+   * is false. Does not grant payment permission or guarantee wallet availability.
+   *
+   */
+  billing_web_topup_hosted_methods?: boolean
+  /**
    * Whether auto top-up is rolled out to this user: the auto_top_up_enabled
    * rollout flag, evaluated by ingest the same way GET /api/features
    * evaluates it. Any evaluation failure reads as false. It gates
