@@ -50,7 +50,7 @@ export function useAskAgentAboutJob() {
     try {
       if (!(await showJobWorkflow(task))) {
         showOpenFailed(
-          new Error(`Could not open the workflow of job ${task.jobId}.`)
+          new Error(t('errorDialog.jobWorkflowUnavailableForAgent'))
         )
         return
       }

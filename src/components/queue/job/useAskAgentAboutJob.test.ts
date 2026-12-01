@@ -104,7 +104,12 @@ describe('useAskAgentAboutJob', () => {
 
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
-    expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledWith(
+      new Error(
+        "Couldn't open the workflow this job ran, so the agent can't look at it."
+      ),
+      expect.objectContaining({ title: 'Failed to Open Workflow' })
+    )
     expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
   })
 
