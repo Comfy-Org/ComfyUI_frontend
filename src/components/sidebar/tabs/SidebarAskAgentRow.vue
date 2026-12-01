@@ -10,7 +10,7 @@
         class="icon-[lucide--astroid] text-muted-foreground"
       />
       <span class="min-w-0 flex-1 truncate text-left">
-        {{ $t(NODE_SEARCH_ASK_KEYS.label) }}
+        {{ label }}
       </span>
     </button>
   </div>
@@ -20,8 +20,9 @@
 import { treeItemClass } from '@comfyorg/design-system/lib/tree/treeStyles'
 import { cn } from '@comfyorg/tailwind-utils'
 
-import { NODE_SEARCH_ASK_KEYS } from '@/components/searchbox/nodeSearchAgentContext'
-
-const { divided = false } = defineProps<{ divided?: boolean }>()
+const { label, divided = false } = defineProps<{
+  label: string
+  divided?: boolean
+}>()
 const emit = defineEmits<{ click: [] }>()
 </script>

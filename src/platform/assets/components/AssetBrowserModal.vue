@@ -77,7 +77,26 @@
         @asset-deleted="refreshAssets"
         @asset-show-info="handleShowInfo"
         @click="focusedAssetId = null"
-      />
+      >
+        <template v-if="agentQuery" #emptyAction>
+          <i18n-t
+            keypath="assetBrowser.askAgent.orAsk"
+            tag="p"
+            class="mt-1 text-center text-sm"
+          >
+            <template #askAgent>
+              <Button
+                variant="link"
+                size="unset"
+                class="font-normal text-foreground underline opacity-70 hover:opacity-100"
+                @click="askAgentAboutSearch"
+              >
+                {{ $t(ASSET_SEARCH_ASK_KEY) }}
+              </Button>
+            </template>
+          </i18n-t>
+        </template>
+      </AssetGrid>
     </template>
 
     <template #rightPanel>
@@ -93,6 +112,9 @@
 </template>
 
 <script setup lang="ts">
+import { modelSearchAgentContext } from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
+import { isCloud } from '@/platform/distribution/types'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -256,6 +278,21 @@ const emptyMessage = computed(() => {
 function handleClose() {
   props.onClose?.()
   emit('close')
+}
+
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+)
+// Cloud can't import models, so it asks for a similar one instead.
+const ASSET_SEARCH_ASK_KEY = isCloud
+  ? 'assetBrowser.askAgent.findSimilar'
+  : 'assetBrowser.askAgent.findAndDownload'
+
+function askAgentAboutSearch() {
+  const query = agentQuery.value
+  handleClose()
+  void askAgentPort.askAgentAboutIssues(modelSearchAgentContext(query))
 }
 
 function handleAssetFocus(asset: AssetDisplayItem) {
