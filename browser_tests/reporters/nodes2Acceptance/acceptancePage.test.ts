@@ -131,6 +131,60 @@ describe('acceptanceItems', () => {
     }
   )
 
+  it('lists a pack once, its feature tests followed by its broken node types, even when the names are spelt differently', () => {
+    const entry = broken({ pack: 'Comfy_Some_Pack' })
+    const items = acceptanceItems(
+      [
+        section(PACKS, [
+          row('fail', {
+            group: 'comfy-some-pack',
+            text: 'feature',
+            priority: 'MUST'
+          })
+        ])
+      ],
+      [],
+      [entry]
+    )
+
+    expect(items.map((item) => [item.group, item.text])).toEqual([
+      ['comfy-some-pack', 'feature'],
+      ['comfy-some-pack', 'Broken Node']
+    ])
+  })
+
+  it('splits node inputs into the acceptance page categories', () => {
+    const items = acceptanceItems(
+      [
+        section(INPUTS, [
+          row('fail', {
+            group: 'Events, states and menus',
+            text: 'event',
+            priority: 'MUST'
+          }),
+          row('fail', {
+            group: 'Size and layout',
+            text: 'size',
+            priority: 'TBD'
+          }),
+          row('fail', {
+            group: 'Value behaviour',
+            text: 'value',
+            priority: 'MUST'
+          })
+        ])
+      ],
+      [],
+      []
+    )
+
+    expect(items.map((item) => [item.category, item.text])).toEqual([
+      ['Node inputs: size and layout', 'size'],
+      ['Node inputs: value behaviour', 'value'],
+      ['Node inputs: events, states and menus', 'event']
+    ])
+  })
+
   it('shows a known broken node the survey did not reach as having no result', () => {
     expect(outcomes([], [], [broken()])).toEqual([
       ['Broken Node', 'NO RESULT', true]
@@ -139,6 +193,21 @@ describe('acceptanceItems', () => {
 })
 
 describe('renderAcceptance', () => {
+  it('embeds the screenshots through the image source it is given', () => {
+    const entry = broken()
+    const html = renderAcceptance(
+      [],
+      [nodeRun(true, [entry])],
+      [entry],
+      ['main abc'],
+      'now',
+      (path) => `data:image/png;base64,${path.length}`
+    )
+
+    expect(html).toContain('src="data:image/png;base64,')
+    expect(html).not.toContain('src="layout/img/')
+  })
+
   it('summarises every test and shows the A/B screenshots of a broken node', () => {
     const entry = broken()
     const html = renderAcceptance(
