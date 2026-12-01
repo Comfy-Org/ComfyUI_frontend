@@ -30,11 +30,10 @@ function isDistribution(
 export function toCatalogTemplateInfo(
   item: CatalogTemplateItem
 ): CatalogTemplateInfo {
-  const { size, io, includeOnDistributions, category, ...template } = item
+  const { io, includeOnDistributions, category, ...template } = item
   const parsedIo = zTemplateIo.safeParse(io)
   return {
     ...template,
-    ...(size !== undefined && { size: Number(size) }),
     ...(io !== undefined && parsedIo.success && { io: parsedIo.data }),
     ...(includeOnDistributions && {
       includeOnDistributions: includeOnDistributions.filter(isDistribution)
