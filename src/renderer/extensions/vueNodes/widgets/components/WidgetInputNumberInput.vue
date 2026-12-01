@@ -36,18 +36,6 @@ function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
   return new Intl.NumberFormat(locale.value, options).format(value)
 }
 
-const decimalSeparator = computed(() =>
-  formatNumber(1.1).replace(/\p{Number}/gu, '')
-)
-const groupSeparator = computed(() =>
-  formatNumber(11111).replace(/\p{Number}/gu, '')
-)
-function unformatValue(value: string) {
-  return value
-    .replaceAll(groupSeparator.value, '')
-    .replaceAll(decimalSeparator.value, '.')
-}
-
 const modelValue = defineModel<number>({ default: 0 })
 
 const displayValue = computed(() => {
@@ -65,7 +53,7 @@ const displayValue = computed(() => {
 })
 
 function parseValue(raw: string): number | undefined {
-  return evaluateInput(unformatValue(raw))
+  return evaluateInput(raw, [locale.value, ...navigator.languages])
 }
 
 interface NumericWidgetOptions {

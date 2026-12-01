@@ -43,7 +43,46 @@ export function formatNumericWidgetValue(
   return coerceNumericWidgetValue(value).toFixed(precision)
 }
 
-export function evaluateInput(input: string): number | undefined {
+function localeNumberSymbols(locale: string) {
+  const format = new Intl.NumberFormat(locale)
+  const parts = format.formatToParts(-1111111.1)
+  const symbol = (type: Intl.NumberFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value
+  return {
+    digits: Array.from({ length: 10 }, (_, digit) => format.format(digit)),
+    decimal: symbol('decimal') ?? '.',
+    group: symbol('group') ?? '',
+    minusSign: symbol('minusSign') ?? '-',
+    bidiMarks: parts
+      .filter((part) => part.type === 'literal')
+      .map((part) => part.value)
+  }
+}
+
+function toAsciiNumber(input: string, locales: readonly string[]) {
+  const symbols = locales.map(localeNumberSymbols)
+  const decimals = ['.', ...symbols.map(({ decimal }) => decimal)]
+  const replacements = new Map([
+    ...symbols.flatMap(({ digits, group, minusSign, bidiMarks }) => [
+      ...digits.map<[string, string]>((digit, value) => [digit, `${value}`]),
+      ...bidiMarks.map<[string, string]>((mark) => [mark, '']),
+      [minusSign, '-'] satisfies [string, string],
+      [group, ''] satisfies [string, string]
+    ]),
+    ...decimals.map<[string, string]>((decimal) => [decimal, '.'])
+  ])
+  return Array.from(input, (char) => replacements.get(char) ?? char).join('')
+}
+
+/**
+ * Parses a typed number or arithmetic expression, also accepting the digits,
+ * decimal and group separators, and minus sign of each of `locales`.
+ */
+export function evaluateInput(
+  rawInput: string,
+  locales: readonly string[] = navigator.languages
+): number | undefined {
+  const input = toAsciiNumber(rawInput, locales)
   const result = evaluateMathExpression(input)
   if (result !== undefined) {
     if (!isFinite(result)) return undefined

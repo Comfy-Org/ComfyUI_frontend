@@ -72,6 +72,21 @@ describe('WidgetInputNumberInput Value Binding', () => {
     expect(emitted()['update:modelValue']).toEqual([[123456789]])
   })
 
+  it("accepts the browser locale's decimal comma when the UI is English", async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE'])
+    const user = userEvent.setup()
+    const { emitted } = renderComponent(
+      createNumberInputWidget(0, 'float', { precision: 2 }),
+      0
+    )
+    const input = screen.getByRole('spinbutton')
+
+    await user.clear(input)
+    await user.type(input, '1,25{Enter}')
+
+    expect(emitted()['update:modelValue']).toEqual([[1.25]])
+  })
+
   it.for([
     {
       pointer: 'MouseLeft',

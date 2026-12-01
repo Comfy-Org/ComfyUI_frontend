@@ -101,6 +101,22 @@ describe('evaluateInput', () => {
     expect(evaluateInput(input)).toBe(expected)
   })
 
+  test.for<[string, string[], number]>([
+    ['1,25', ['de-DE'], 1.25],
+    ['1.25', ['de-DE'], 1.25],
+    ['1,5*2', ['de-DE'], 3],
+    ['1\u202f000,5', ['fr-FR'], 1000.5],
+    ['1,000.5', ['en-US'], 1000.5],
+    ['1,25', ['en-US', 'nl-NL'], 1.25],
+    ['۱۲٫۷۵', ['fa'], 12.75],
+    ['۱٬۰۰۰', ['fa'], 1000],
+    ['\u200e−۳٫۵', ['fa'], -3.5],
+    ['۲*۴', ['fa'], 8],
+    ['\u200e-5', ['he'], -5]
+  ])('"%s" in %j = %d', ([input, locales, expected]) => {
+    expect(evaluateInput(input, locales)).toBe(expected)
+  })
+
   test('empty string returns 0 (Number("") === 0)', () => {
     expect(evaluateInput('')).toBe(0)
   })
