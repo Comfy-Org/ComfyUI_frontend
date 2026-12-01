@@ -17,6 +17,7 @@ import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/u
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSafeSessionStorage } from '@/platform/storage/useSafeStorage'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { createToastId } from '@/types/toastId'
 
 import type {
   FilterOption,
@@ -333,13 +334,18 @@ function handleFileChange(event: Event) {
   target.value = ''
 }
 
+const selectionLimitToastId = createToastId()
+function warnSelectionLimit(title: string) {
+  toast.warning(title, { id: selectionLimitToastId, duration: 3000 })
+}
+
 function handleSelection(item: FormDropdownItem, index: number) {
   if (disabled) return
   const itemIsSelected = internalIsSelected(item, index)
   const sel = selected.value
   if (itemIsSelected && sel.size <= minSelectable.value) {
     if (isSingleSelect.value) closeDropdown({ restoreFocus: true })
-    else toast.warning(t('widgets.uploadSelect.minSelectionReached'))
+    else warnSelectionLimit(t('widgets.uploadSelect.minSelectionReached'))
     return
   }
 
@@ -352,7 +358,7 @@ function handleSelection(item: FormDropdownItem, index: number) {
       sel.clear()
       sel.add(item.id)
     } else {
-      toast.warning(t('widgets.uploadSelect.maxSelectionReached'))
+      warnSelectionLimit(t('widgets.uploadSelect.maxSelectionReached'))
       return
     }
   }
