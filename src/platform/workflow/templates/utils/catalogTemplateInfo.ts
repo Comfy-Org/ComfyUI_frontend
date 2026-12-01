@@ -7,7 +7,7 @@ import type { CatalogTemplatesPage } from '@/platform/workflow/templates/reposit
 
 type CatalogTemplateItem = CatalogTemplatesPage['items'][number]
 
-export interface CatalogTemplateInfo extends TemplateInfo {
+interface CatalogTemplateInfo extends TemplateInfo {
   sourceModule: 'default'
   category: string
   categoryKey: string

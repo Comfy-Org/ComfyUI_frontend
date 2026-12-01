@@ -91,13 +91,22 @@ export const useWorkflowTemplatesStore = defineStore(
 
     const catalogTemplates = shallowRef(new Map<string, EnhancedTemplate>())
 
+    const MAX_NAME_LENGTH = 200
+    const MAX_NAMES_PER_REQUEST = 50
+
+    function catalogTemplate(name: string): EnhancedTemplate | undefined {
+      return useCatalogTemplateSource().source() === 'catalog'
+        ? catalogTemplates.value.get(name)
+        : undefined
+    }
+
     const getTemplateByName = (name: string): EnhancedTemplate | undefined =>
-      catalogTemplates.value.get(name) ??
+      catalogTemplate(name) ??
       enhancedTemplates.value.find((template) => template.name === name)
 
     function getDefaultTemplate(name: string): EnhancedTemplate | undefined {
       return (
-        catalogTemplates.value.get(name) ??
+        catalogTemplate(name) ??
         enhancedTemplates.value.find(
           (template) =>
             template.name === name && template.sourceModule === 'default'
@@ -119,16 +128,18 @@ export const useWorkflowTemplatesStore = defineStore(
 
     async function resolveTemplatesByName(names: readonly string[]) {
       const source = useCatalogTemplateSource()
-      const missing = names.filter((name) => !catalogTemplates.value.has(name))
+      const missing = [...new Set(names)].filter(
+        (name) =>
+          name.length <= MAX_NAME_LENGTH && !catalogTemplates.value.has(name)
+      )
       if (missing.length === 0 || source.source() !== 'catalog') return
       const result = await fetchCatalogTemplatePage(
-        { name: missing.slice(0, 50) },
+        { name: missing.slice(0, MAX_NAMES_PER_REQUEST) },
         toCatalogLocale(i18n.global.locale.value),
         new AbortController().signal
       )
       if (result.ok) rememberCatalogTemplates(result.value.items)
-      else if (result.failure.reason !== 'aborted')
-        source.fallBackToStatic(result.failure.reason)
+      else source.fallBackToStatic(result.failure.reason)
     }
 
     const categoryFilters = computed(() =>

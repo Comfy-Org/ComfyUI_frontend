@@ -105,6 +105,32 @@ describe('workflowTemplatesStore templates by name', () => {
     expect(store.isKnownTemplateName('catalog-only')).toBe(true)
   })
 
+  it('asks once for each name and leaves out names the endpoint refuses', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ snapshot_id: 's', total: 0, items: [] })
+    )
+    const store = useWorkflowTemplatesStore()
+
+    await store.resolveTemplatesByName(['a', 'a', 'b', 'x'.repeat(201)])
+
+    expect(requestedNames()).toEqual([['a', 'b']])
+  })
+
+  it('stops reading catalog templates after the session falls back', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockResolvedValue(
+      Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
+    )
+    const store = useWorkflowTemplatesStore()
+    await store.resolveTemplatesByName(['catalog-only'])
+
+    sourceMocks.source = 'static'
+
+    expect(store.getTemplateByName('catalog-only')).toBeUndefined()
+    expect(store.getDefaultTemplate('catalog-only')).toBeUndefined()
+  })
+
   it('moves the session to the static list when the name lookup fails', async () => {
     sourceMocks.source = 'catalog'
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
