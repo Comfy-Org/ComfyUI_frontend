@@ -10729,6 +10729,96 @@ describe('AgentPanelRoot history', () => {
         ).toEqual([])
       })
 
+      it('dismisses the delete-failure toast and ignores stale Retry after workflow deletion removes the chat', async () => {
+        const target = addTab('workflows/target.json', {
+          delete: vi.fn(async () => {})
+        })
+        const other = addTab('workflows/other.json')
+        workflowStore.activeWorkflow = other
+        useAgentWorkflowTabBindingStore().bind('wf-1', target.path)
+        useAgentWorkflowTabBindingStore().bind('wf-other', other.path)
+        stubWorkflowBoundHistory([
+          agentThread({
+            id: 'th-wf-1',
+            title: 'Target chat',
+            last_message_at: '2026-09-22T10:00:00Z',
+            workflow_id: 'wf-1'
+          })
+        ])
+        const delegate = vi.mocked(fetch).getMockImplementation()!
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+          if (String(input).includes('/api/workflows')) {
+            return json(200, {
+              data: [
+                { id: 'wf-1', name: 'target' },
+                { id: 'wf-other', name: 'other' }
+              ],
+              pagination: { offset: 0, limit: 100, total: 2, has_more: false }
+            })
+          }
+          if (
+            init?.method === 'DELETE' &&
+            String(input).endsWith('/api/agent/threads/th-wf-1')
+          ) {
+            return json(500, { error: 'boom' })
+          }
+          return delegate(input, init)
+        })
+
+        renderWithSelectedTarget()
+        await activateTabAsUser(target)
+        await vi.waitFor(() =>
+          expect(useAgentConversationStore().threadId).toBe('th-wf-1')
+        )
+
+        await userEvent.click(
+          screen.getByRole('button', {
+            name: i18n.global.t('agent.chatOptions')
+          })
+        )
+        await userEvent.click(
+          await screen.findByRole('menuitem', {
+            name: i18n.global.t('g.delete')
+          })
+        )
+
+        await vi.waitFor(() =>
+          expect(useToast().toasts).toContainEqual(
+            expect.objectContaining({
+              kind: 'error',
+              title: "Couldn't delete the chat"
+            })
+          )
+        )
+        const failureToast = useToast().toasts.find(
+          (toast) => toast.title === "Couldn't delete the chat"
+        )!
+        expect(
+          fetchRequests({
+            method: 'DELETE',
+            url: /\/api\/agent\/threads\/th-wf-1$/
+          })
+        ).toHaveLength(1)
+
+        await workflowStore.closeWorkflow(target)
+        await workflowStore.deleteWorkflow(target)
+
+        expect(
+          useToast().toasts.find(
+            (toast) => toast.title === "Couldn't delete the chat"
+          )
+        ).toBeUndefined()
+
+        failureToast.actions[0].onClick()
+        await Promise.resolve()
+        expect(
+          fetchRequests({
+            method: 'DELETE',
+            url: /\/api\/agent\/threads\/th-wf-1$/
+          })
+        ).toHaveLength(1)
+      })
+
       it('P2-07: keeps pre-existing tombstones hidden without sending DELETE requests', async () => {
         localStorage.setItem(
           StorageKeys.agentDeletedThreads('personal'),

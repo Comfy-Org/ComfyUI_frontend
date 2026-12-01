@@ -122,41 +122,52 @@ export function useAgentChatDeletion({
     )
   }
 
+  async function runDeleteLoop(
+    id: string,
+    snapshot: ChatDeleteSnapshot
+  ): Promise<void> {
+    for (
+      let retryCount = 0;
+      retryCount <= MAX_RETRY_AFTER_RETRIES;
+      retryCount += 1
+    ) {
+      const outcome = await tryDeleteOnce(id, retryCount)
+      if (outcome.kind === 'deleted') {
+        history.commitDelete(id)
+        onCommitDelete?.(id)
+        return
+      }
+      if (outcome.kind === 'tombstone') {
+        history.commitDelete(id, { tombstone: true })
+        onCommitDelete?.(id)
+        return
+      }
+      if (outcome.kind === 'failed') {
+        handleFailure(id, snapshot, outcome.error)
+        return
+      }
+      if (await waitForRetryDelay(outcome.delayMs, disposeController.signal)) {
+        if (!history.restoreDelete(id, snapshot)) onCommitDelete?.(id)
+        return
+      }
+    }
+  }
+
   async function deleteChat(id: string): Promise<void> {
     if (isDisposed() || inFlight.has(id)) return
     inFlight.add(id)
     const previousActiveId = history.activeId
     const snapshot = history.beginDelete(id)
-    onOptimisticDelete(id, { previousActiveId })
+    try {
+      onOptimisticDelete(id, { previousActiveId })
+    } catch (error) {
+      inFlight.delete(id)
+      handleFailure(id, snapshot, error)
+      return
+    }
 
     try {
-      for (
-        let retryCount = 0;
-        retryCount <= MAX_RETRY_AFTER_RETRIES;
-        retryCount += 1
-      ) {
-        const outcome = await tryDeleteOnce(id, retryCount)
-        if (outcome.kind === 'deleted') {
-          history.commitDelete(id)
-          onCommitDelete?.(id)
-          return
-        }
-        if (outcome.kind === 'tombstone') {
-          history.commitDelete(id, { tombstone: true })
-          onCommitDelete?.(id)
-          return
-        }
-        if (outcome.kind === 'failed') {
-          handleFailure(id, snapshot, outcome.error)
-          return
-        }
-        if (
-          await waitForRetryDelay(outcome.delayMs, disposeController.signal)
-        ) {
-          if (!history.restoreDelete(id, snapshot)) onCommitDelete?.(id)
-          return
-        }
-      }
+      await runDeleteLoop(id, snapshot)
     } finally {
       inFlight.delete(id)
     }

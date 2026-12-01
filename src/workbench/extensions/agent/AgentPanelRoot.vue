@@ -2930,10 +2930,20 @@ function onRenameHistory(id: string, title: string): void {
   history.rename(id, title)
 }
 
+const deleteFailureToastIds = new Map<string, ToastId>()
+
+function dismissDeleteFailureToast(id: string): void {
+  const failureToastId = deleteFailureToastIds.get(id)
+  if (failureToastId === undefined) return
+  deleteFailureToastIds.delete(id)
+  toast.dismiss(failureToastId)
+}
+
 function forgetChatLocally(
   id: string,
   { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
 ): void {
+  dismissDeleteFailureToast(id)
   forgetChat(id)
   if (discardLiveThread) {
     for (const clientMessageId of discardThread(id)) {
@@ -2945,8 +2955,6 @@ function forgetChatLocally(
   chatDrafts.discardChatDraft(id)
 }
 
-const deleteFailureToastIds = new Map<string, ToastId>()
-
 onBeforeUnmount(() => {
   for (const toastId of deleteFailureToastIds.values()) toast.dismiss(toastId)
   deleteFailureToastIds.clear()
@@ -2956,11 +2964,7 @@ const { deleteChat } = useAgentChatDeletion({
   deleteThread: (id) => rest.deleteThread(id),
   history,
   onOptimisticDelete: (id, { previousActiveId }) => {
-    const failureToastId = deleteFailureToastIds.get(id)
-    if (failureToastId !== undefined) {
-      deleteFailureToastIds.delete(id)
-      toast.dismiss(failureToastId)
-    }
+    dismissDeleteFailureToast(id)
     const isCurrent =
       id === previousActiveId ||
       (previousActiveId === null && id === threadId.value)
@@ -2997,9 +3001,10 @@ function notifyDeleteChatFailed(id: string, retry: () => void): void {
     action: {
       label: t('g.retry'),
       onClick: () => {
-        if (deleteFailureToastIds.get(id) === toastId)
-          deleteFailureToastIds.delete(id)
+        const isCurrentToast = deleteFailureToastIds.get(id) === toastId
+        if (isCurrentToast) deleteFailureToastIds.delete(id)
         toast.dismiss(toastId)
+        if (!isCurrentToast || history.isDeleted(id)) return
         retry()
       }
     }

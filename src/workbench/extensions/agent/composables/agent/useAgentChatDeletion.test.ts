@@ -387,4 +387,48 @@ describe('useAgentChatDeletion', () => {
     expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
     expect(onDeleteFailed).not.toHaveBeenCalled()
   })
+
+  it('restores the chat, clears in-flight state, and offers Retry if onOptimisticDelete throws', async () => {
+    const deleteThread = vi.fn(async () => {})
+    let shouldThrow = true
+    const optimisticError = new Error('optimistic boom')
+    const onOptimisticDelete = vi.fn(() => {
+      if (shouldThrow) throw optimisticError
+    })
+    const onDeleteFailed = vi.fn()
+    const onCommitDelete = vi.fn()
+    const history = useAgentChatHistoryStore()
+    history.replaceAll([makeSession('th-1')])
+
+    const scope = effectScope()
+    const deletion = scope.run(() =>
+      useAgentChatDeletion({
+        deleteThread,
+        history,
+        onOptimisticDelete,
+        onCommitDelete,
+        onDeleteFailed
+      })
+    )!
+    onTestFinished(() => scope.stop())
+
+    await deletion.deleteChat('th-1')
+
+    expect(deleteThread).not.toHaveBeenCalled()
+    expect(history.sessions.map(({ id }) => id)).toEqual(['th-1'])
+    expect(onDeleteFailed).toHaveBeenCalledExactlyOnceWith(
+      'th-1',
+      expect.any(Function),
+      optimisticError
+    )
+
+    shouldThrow = false
+    const retry = onDeleteFailed.mock.calls[0][1] as () => void
+    retry()
+    await vi.waitFor(() =>
+      expect(onCommitDelete).toHaveBeenCalledExactlyOnceWith('th-1')
+    )
+    expect(deleteThread).toHaveBeenCalledExactlyOnceWith('th-1')
+    expect(history.sessions).toEqual([])
+  })
 })
