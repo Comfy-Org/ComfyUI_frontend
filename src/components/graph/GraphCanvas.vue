@@ -758,7 +758,7 @@ function forwardKeyDownToCanvas(e: KeyboardEvent) {
     e.defaultPrevented ||
     (target instanceof HTMLElement &&
       (target.isContentEditable ||
-        target.closest('input, textarea, select, button')))
+        target.closest('input, textarea, select, button, video, audio')))
   )
     return
 
