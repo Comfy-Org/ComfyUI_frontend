@@ -398,7 +398,7 @@ export type CatalogTemplate = {
    */
   workflowSha256: string
   /**
-   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. When it is not empty, it holds every thumbnail that catalog media can deliver, in order: the thumbnail, then the comparison image.
+   * Paths to the one or two thumbnails in catalog media. On `cloud_templates` it is empty when the record has no thumbnail or each thumbnail is still the imported file, and the client uses the static path. On `local_templates` it always holds the catalog paths. It is positional: the thumbnail, then the comparison image. When the first cannot be delivered, it is empty.
    */
   thumbnailUrls: Array<string>
   inputUrls: CatalogTemplateFileUrls
@@ -436,6 +436,10 @@ export type CatalogTemplatesPage = {
    * Templates that match the query
    */
   total: number
+  /**
+   * First page only. Templates in the selected category and `is_app` scope (and `distribution` on `local_templates`) before the search and the filters: the modal's "Showing n of total".
+   */
+  scope_total?: number
   items: Array<CatalogTemplatePageItem>
   /**
    * Absent on the last page
@@ -446,7 +450,7 @@ export type CatalogTemplatesPage = {
 }
 
 /**
- * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key. A real category also carries its title, type, icon and group.
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
  */
 export type CatalogTemplateFacets = {
   categories: Array<{
@@ -455,7 +459,7 @@ export type CatalogTemplateFacets = {
     type?: string
     icon?: string
     /**
-     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. Virtual items carry none.
+     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. All, Popular, Basics and Partner Nodes carry none.
      */
     group?: {
       key: string
@@ -23041,7 +23045,7 @@ export type ListCatalogTemplatesData = {
      */
     q?: string
     /**
-     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key.
+     * Query mode. One sidebar key from `facets.categories`, for example `all`, `popular` or a category key. A category key comes from the English group and title, so it is the same in every language. An unknown key lists every template and an unknown `basics-` key lists none, as in the dialog. `popular` lists every template in the order of `sort`; the dialog sends `sort=popular` with it.
      */
     category?: string
     /**
@@ -23069,7 +23073,7 @@ export type ListCatalogTemplatesData = {
      */
     is_app?: boolean
     /**
-     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`.
+     * Query mode. The order. `relevance` needs `q` and returns 400 without it. With `q`, the default is `relevance`, and `default` gives the same order. The dialog always sends its own sort (`popular` for a new search). `alphabetical` compares titles in the `locale` language.
      */
     sort?:
       | 'default'
@@ -23084,7 +23088,7 @@ export type ListCatalogTemplatesData = {
      */
     limit?: number
     /**
-     * Query mode. The `next_cursor` of the previous page. It holds a position, not a snapshot, so it works on every pod and after a publish. A caller drops names it already has.
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. After a publish a page can repeat a template but never skips one; a caller drops names it already has. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
      */
     cursor?: string
   }
@@ -23097,7 +23101,7 @@ export type ListCatalogTemplatesErrors = {
    */
   400: ErrorResponse
   /**
-   * Sent by the edge, not the origin, to a public caller over the per-IP limit, in the same JSON error format
+   * Sent by the edge to a public caller over the per-IP limit, or by the origin when its search lane is full (a request with `q`), in the same JSON error format
    */
   429: ErrorResponse
   /**

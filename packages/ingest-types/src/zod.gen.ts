@@ -421,7 +421,7 @@ export const zCatalogTemplateFacetValues = z.array(
 )
 
 /**
- * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key. A real category also carries its title, type, icon and group.
+ * The sidebar items and the values of the three filter menus, each with a count. All, Popular and Partner Nodes carry only a key. A Basics item also carries its category's translated title and icon, and no group. A grouped category also carries its title, type, icon and group.
  */
 export const zCatalogTemplateFacets = z.object({
   categories: z.array(
@@ -450,6 +450,7 @@ export const zCatalogTemplateFacets = z.object({
 export const zCatalogTemplatesPage = z.object({
   snapshot_id: z.string(),
   total: z.int(),
+  scope_total: z.int().optional(),
   items: z.array(zCatalogTemplatePageItem),
   next_cursor: z.string().optional(),
   logoUrls: zCatalogTemplateLogoUrls.optional(),
