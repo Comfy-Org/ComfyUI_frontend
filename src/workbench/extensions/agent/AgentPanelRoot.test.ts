@@ -17783,6 +17783,46 @@ describe('AgentPanelRoot workflow binding', () => {
   })
 
   it.for([
+    {
+      binding: 'unlisted',
+      workflows: [{ id: 'wf-42', name: 'current' }]
+    },
+    {
+      binding: 'stale',
+      workflows: [
+        { id: 'wf-42', name: 'current' },
+        { id: 'wf-old', name: 'elsewhere' }
+      ]
+    }
+  ])(
+    'adopts the listed workflow over a tab binding that was $binding before the send',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-old')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+      const framesBeforeAck = socketSend.mock.calls.length
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(
+        tab.path
+      )
+      await vi.waitFor(() =>
+        expect(
+          socketSend.mock.calls
+            .slice(framesBeforeAck)
+            .map(
+              ([frame]) =>
+                JSON.parse(String(frame)) as {
+                  type: string
+                  data: { workflow_id?: string }
+                }
+            )
+            .map(({ type, data }) => [type, data.workflow_id])
+        ).toContainEqual(['doc_subscribe', 'wf-42'])
+      )
+    }
+  )
+
+  it.for([
     { listing: 'listed', workflows: [{ id: 'wf-42', name: 'current' }] },
     { listing: 'unlisted', workflows: [] }
   ])(

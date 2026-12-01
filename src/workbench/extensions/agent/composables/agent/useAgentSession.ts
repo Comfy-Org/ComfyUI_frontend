@@ -113,6 +113,7 @@ export interface WorkflowTurnContext {
   id?: string
   tabPath: string
   tabInstanceId?: string
+  boundIdAtSend?: string
   canMint?: boolean
 }
 

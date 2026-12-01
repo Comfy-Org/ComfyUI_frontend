@@ -1013,13 +1013,14 @@ function targetWorkflowTurnContext(
   const target = originWorkflow(origin)
   if (!target) return undefined
   const id = cloudIdFor(target)
+  const pinned = {
+    tabPath: target.path,
+    tabInstanceId: target.instanceId,
+    boundIdAtSend: bindingStore.workflowIdFor(target.path)
+  }
   return id === undefined
-    ? {
-        tabPath: target.path,
-        tabInstanceId: target.instanceId,
-        canMint: target.isTemporary
-      }
-    : { id, tabPath: target.path, tabInstanceId: target.instanceId }
+    ? { ...pinned, canMint: target.isTemporary }
+    : { id, ...pinned }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -1106,7 +1107,12 @@ function onWorkflowAdopted(
   const tab = originWorkflow(sent)
   if (tab === undefined) return
   const reboundTo = bindingStore.workflowIdFor(tab.path)
-  if (reboundTo !== undefined && reboundTo !== workflowId) return
+  if (
+    reboundTo !== undefined &&
+    reboundTo !== workflowId &&
+    reboundTo !== sent.boundIdAtSend
+  )
+    return
   const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
