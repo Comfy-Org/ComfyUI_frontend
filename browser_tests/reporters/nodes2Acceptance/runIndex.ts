@@ -2,6 +2,7 @@ export interface RunPage {
   folder: string
   report: boolean
   gallery: boolean
+  verdict?: boolean
   builds: string[]
 }
 
@@ -18,8 +19,11 @@ const escapeHtml = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
 
-function pageItem({ folder, report, gallery, builds }: RunPage) {
+function pageItem({ folder, report, gallery, verdict, builds }: RunPage) {
   const links = [
+    ...(verdict
+      ? [`<a href="${escapeHtml(folder)}/verdict.html">verdict</a>`]
+      : []),
     ...(report
       ? [`<a href="${escapeHtml(folder)}/report.html">report</a>`]
       : []),

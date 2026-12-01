@@ -29,6 +29,7 @@ export type Nodes2Status = 'pass' | 'fail' | 'testFailed' | 'notTested'
 export type LitegraphStatus = 'pass' | 'fail' | 'none'
 
 export interface Row {
+  requirement: Requirement
   group: string
   description: string
   result: string
@@ -250,7 +251,11 @@ function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
 }
 
 function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
-  const base = { group: requirement.group, description: requirement.text }
+  const base = {
+    requirement,
+    group: requirement.group,
+    description: requirement.text
+  }
   const refs = requirement.tests ?? []
   const tested = testedRuns(refs, tests)
   if (

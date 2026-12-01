@@ -4,12 +4,18 @@ export interface TestRef {
   litegraphConstant?: boolean
 }
 
+export type Priority = 'MUST' | 'SHOULD' | 'NICE' | 'TBD'
+
 export interface Requirement {
   group: string
   text: string
   tests?: TestRef[]
   notTested?: string
   decision?: string
+  priority?: Priority
+  ticket?: string
+  notGating?: string
+  punted?: string
 }
 
 const t = (title: string, context?: string): TestRef => ({ title, context })
@@ -25,6 +31,8 @@ const ACCEPTED = 'Marked DONE: the team accepted the Nodes 2.0 behaviour.'
 const DOES_NOT_MATTER =
   'Marked DON’T CARE: the team agreed this difference does not matter.'
 const KNOB_NOT_USED = 'Marked SKIP: knob widgets are not used.'
+const GTM_LOAD_AND_MEMORY =
+  'GTM gate (1 Dec): load time and memory on large graphs are reported but do not block GTM.'
 
 const DECIDE =
   'Nodes 2.0 differs in a way that may be better; tested once the team records whether to accept it.'
@@ -144,16 +152,19 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Number drag moves one step per screen pixel, at any value and zoom',
+    priority: 'MUST',
     tests: [t('dragging a number moves it one step per screen pixel')]
   },
   {
     group: 'Value behaviour',
     text: 'Number drag starts from the first pixel (no threshold)',
+    priority: 'NICE',
     notTested: DECIDE
   },
   {
     group: 'Value behaviour',
     text: 'Double-click window is 300 ms',
+    priority: 'NICE',
     notTested:
       'Depends on exact event timing; a browser test cannot measure it without false results.'
   },
@@ -196,6 +207,8 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'A wrong decimal separator is rejected',
+    priority: 'MUST',
+    ticket: 'FRONT-4449',
     tests: [t('typing a comma decimal in English leaves the number unchanged')]
   },
   {
@@ -219,6 +232,7 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Next combo arrow stops at the last option',
+    priority: 'MUST',
     tests: [t('the next arrow on the last combo option keeps the last option')]
   },
   {
@@ -238,6 +252,8 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Combo list keys: ↑ on the first option wraps to the last',
+    priority: 'SHOULD',
+    ticket: 'FRONT-4452',
     tests: [
       t(
         'arrow up from the first option of an open combo list wraps to the last'
@@ -268,11 +284,13 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Disabled toggle ignores clicks',
+    priority: 'MUST',
     tests: [t('a disabled toggle with on/off labels ignores clicks')]
   },
   {
     group: 'Value behaviour',
     text: 'Button keeps its value and passes position and event to its callback',
+    priority: 'MUST',
     tests: [
       t(
         'a button keeps its value and passes the click position and event to its callback'
@@ -282,11 +300,14 @@ const INPUTS: Requirement[] = [
   {
     group: 'Value behaviour',
     text: 'Upload combos step through files with previous/next arrows',
+    priority: 'NICE',
     tests: [t('Load Image steps to the next file with its next arrow')]
   },
   {
     group: 'Value behaviour',
     text: 'Control after generate shows the stored mode',
+    priority: 'MUST',
+    ticket: 'FRONT-4450',
     tests: [
       t(
         'control after generate set to increment-wrap is not shown as randomize'
@@ -296,6 +317,8 @@ const INPUTS: Requirement[] = [
   {
     group: 'Events, states and menus',
     text: 'A value change calls onWidgetChanged, bumps the graph version and syncs the bound property',
+    priority: 'MUST',
+    ticket: 'FRONT-4448',
     tests: [
       t(
         'a value change notifies the node, bumps the graph version and syncs the bound property'
@@ -317,6 +340,8 @@ const INPUTS: Requirement[] = [
   {
     group: 'Events, states and menus',
     text: 'Dragging a link over a node reveals compatible widget sockets',
+    priority: 'MUST',
+    ticket: 'FRONT-4451',
     tests: [t('dragging a link over a node reveals a compatible widget socket')]
   },
   {
@@ -333,54 +358,59 @@ const INPUTS: Requirement[] = [
     decision: INTENDED,
     notTested: DECIDE
   },
-  ...[
-    {
-      group: 'Size and layout',
-      text: 'Highlighted socket dot is 10 px across'
-    },
-    {
-      group: 'Size and layout',
-      text: 'Save and reopen in the other renderer preserves links',
-      decision: DOES_NOT_MATTER
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Numbers below the minimum are clamped to the minimum'
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Read-only slider ignores clicks',
-      decision: INTENDED
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Knob can be dragged',
-      decision: KNOB_NOT_USED
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Previous combo arrow stops at the first option'
-    },
-    {
-      group: 'Value behaviour',
-      text: 'From an invalid value, next combo arrow selects the first option',
-      decision: NOT_IMPORTANT
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Combo list keys: ↓ on the last option wraps to the first'
-    },
-    {
-      group: 'Value behaviour',
-      text: 'Combo list keys: ← selects the first option',
-      decision: INTENDED
-    },
-    {
-      group: 'Events, states and menus',
-      text: 'Linked widget name is dimmed',
-      decision: NOT_IMPORTANT
-    }
-  ].map((requirement) => ({
+  ...(
+    [
+      {
+        group: 'Size and layout',
+        text: 'Highlighted socket dot is 10 px across'
+      },
+      {
+        group: 'Size and layout',
+        text: 'Save and reopen in the other renderer preserves links',
+        decision: DOES_NOT_MATTER
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Numbers below the minimum are clamped to the minimum'
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Read-only slider ignores clicks',
+        decision: INTENDED
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Knob can be dragged',
+        decision: KNOB_NOT_USED
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Previous combo arrow stops at the first option',
+        priority: 'MUST'
+      },
+      {
+        group: 'Value behaviour',
+        text: 'From an invalid value, next combo arrow selects the first option',
+        decision: NOT_IMPORTANT
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Combo list keys: ↓ on the last option wraps to the first',
+        priority: 'SHOULD',
+        ticket: 'FRONT-4452'
+      },
+      {
+        group: 'Value behaviour',
+        text: 'Combo list keys: ← selects the first option',
+        decision: INTENDED
+      },
+      {
+        group: 'Events, states and menus',
+        text: 'Linked widget name is dimmed',
+        decision: NOT_IMPORTANT
+      }
+    ] satisfies Omit<Requirement, 'notTested'>[]
+  ).map((requirement) => ({
     ...requirement,
     notTested: 'No scenario exercises this complementary behavior yet.'
   }))
@@ -393,6 +423,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Image Comparer: Slide and Click modes',
+    priority: 'MUST',
     tests: [
       t(
         'Image Comparer (run output delivered by an `executed` message) shows image B left of the hovered point'
@@ -405,16 +436,22 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Reroute: Shift+Z move shortcut',
+    priority: 'MUST',
+    ticket: 'FRONT-4442',
     tests: [t('Reroute moves with the pointer while Shift+Z is held')]
   },
   {
     group: 'rgthree-comfy',
     text: 'Reroute: label',
+    priority: 'MUST',
+    ticket: 'FRONT-4441',
     tests: [t('Reroute draws its title as a label when showLabel is set')]
   },
   {
     group: 'rgthree-comfy',
     text: 'Mute / Bypass Relay: status text',
+    priority: 'MUST',
+    ticket: 'FRONT-4441',
     tests: [
       t(
         'Mute / Bypass Relay draws its mode mapping when it differs from the default'
@@ -424,11 +461,14 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Label: double-click opens properties',
+    priority: 'MUST',
+    ticket: 'FRONT-4447',
     tests: [t('Label opens its properties panel on double-click')]
   },
   {
     group: 'rgthree-comfy',
     text: 'Power LoRA toggle and strength arrows',
+    priority: 'MUST',
     tests: [
       t('Power Lora Loader row toggles off and steps strength up when clicked')
     ]
@@ -436,6 +476,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Fast Groups Bypasser toggle',
+    priority: 'MUST',
     tests: [
       t(
         'Fast Groups Bypasser bypasses the nodes of a group when its toggle is clicked'
@@ -445,6 +486,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Fast Muter toggle',
+    priority: 'MUST',
     notTested:
       'Covered by the shared toggle code in the Fast Groups Bypasser test; no test of its own yet.'
   },
@@ -470,6 +512,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-custom-scripts',
     text: 'Preset Text missing-preset warning',
+    priority: 'NICE',
     tests: [
       t('Preset Text marks itself red when its preset is missing at queue time')
     ]
@@ -484,6 +527,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-impact-pack',
     text: 'Progress badge',
+    priority: 'NICE',
     tests: [
       t(
         'Iterative upscale shows a progress badge (status from an `impact/update_status` message)'
@@ -493,12 +537,15 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-impact-pack',
     text: 'Red X on SEGM output',
+    priority: 'NICE',
+    ticket: 'FRONT-4441',
     notTested:
       'Only drawn for a node in Impact-Subpack, which needs ultralytics (too large to install for the suite).'
   },
   {
     group: 'comfyui-mixlab-nodes',
     text: 'Grid Input and SVG Image overlays',
+    priority: 'NICE',
     tests: [
       t('Grid Input overlay buttons sit inside the node and follow a pan'),
       t('SVG Image overlay upload field sits inside the node and follows a pan')
@@ -507,6 +554,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mixlab-nodes',
     text: 'Mixlab badge',
+    priority: 'NICE',
     tests: [t('Node badge with the node id is drawn above the node')]
   },
   {
@@ -517,6 +565,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui_custom_nodes_alekpet',
     text: 'IDE type labels',
+    priority: 'NICE',
     tests: [t('IDE node labels its slots with their types')]
   },
   {
@@ -547,6 +596,8 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Slider and Slider 2D',
+    priority: 'SHOULD',
+    ticket: 'FRONT-4441, FRONT-4442',
     tests: [
       t('Slider draws its knob and commits the dragged value on release'),
       t('Slider 2D draws its knob and commits the dragged point on release')
@@ -555,6 +606,8 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Seed and Stop title buttons',
+    priority: 'SHOULD',
+    ticket: 'FRONT-4441',
     tests: [
       t('Seed title button is drawn and a click picks a new seed and queues'),
       t('Stop title button is drawn and a click queues the workflow')
@@ -587,6 +640,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfy-mtb',
     text: 'Help "?" popup',
+    priority: 'NICE',
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
   {
@@ -602,6 +656,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui_fill-nodes',
     text: 'Bullet Hell and Tetris games',
+    priority: 'NICE',
     tests: [
       t('Bullet Hell draws its game field with the ship and enemies'),
       t('Tetris draws its playfield with a falling piece')
@@ -657,6 +712,8 @@ const PACKS: Requirement[] = [
   {
     group: 'deno-custom-nodes',
     text: 'Multi-LoRA, Image Compare, Resize Box layout',
+    priority: 'MUST',
+    ticket: 'FRONT-4443',
     tests: [
       t('Multi-LoRA keeps the backend widgets it hides out of the layout'),
       t('Image Compare keeps the backend widgets it hides out of the layout'),
@@ -668,6 +725,8 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-easy-use',
     text: 'Image Chooser (Always Pause): pick an image and confirm',
+    priority: 'MUST',
+    ticket: 'FRONT-4444',
     tests: [
       t(
         'Image Chooser paused in Always Pause (`easyuse-image-choose` event) lets the user pick an image and confirm it'
@@ -705,6 +764,8 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-kjnodes',
     text: 'Help "?" button',
+    priority: 'SHOULD',
+    ticket: 'FRONT-4446',
     tests: [t('clicking the centre of the help "?" opens the node description')]
   },
   {
@@ -719,11 +780,15 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-videohelpersuite',
     text: 'Drag the node by its video preview',
+    priority: 'MUST',
+    ticket: 'FRONT-4445',
     tests: [t('dragging the video preview moves the node')]
   },
   {
     group: 'comfyui-videohelpersuite',
     text: '"?" help button',
+    priority: 'NICE',
+    ticket: 'FRONT-4441',
     tests: [
       t('clicking the "?" at the right end of the title opens the node help')
     ]
@@ -760,16 +825,19 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-inspire-pack',
     text: 'Progress badge above node',
+    priority: 'NICE',
     notTested: NOT_INSTALLED
   },
   {
     group: 'comfyui-wd14-tagger',
     text: 'Status badge',
+    priority: 'NICE',
     notTested: NOT_INSTALLED
   },
   {
     group: 'comfyui-tooling-nodes',
     text: 'Decorative node icon',
+    priority: 'NICE',
     notTested: NOT_INSTALLED
   },
   {
@@ -796,6 +864,8 @@ const PERF: Requirement[] = [
   {
     group: 'Load and memory',
     text: 'Load at 1,000 nodes: time to interactive and heap within 1.5× classic',
+    priority: 'MUST',
+    notGating: GTM_LOAD_AND_MEMORY,
     tests: [
       t(
         'loading reaches interactive within 1.5x classic time and heap',
@@ -806,6 +876,7 @@ const PERF: Requirement[] = [
   {
     group: 'Load and memory',
     text: 'Load at 200 nodes: time to interactive and heap within 1.5× classic',
+    priority: 'MUST',
     tests: [
       t(
         'loading reaches interactive within 1.5x classic time and heap',
@@ -816,6 +887,8 @@ const PERF: Requirement[] = [
   {
     group: 'Load and memory',
     text: 'Visit the whole graph then return: heap within 1.5× classic at 1,000 nodes',
+    priority: 'MUST',
+    notGating: GTM_LOAD_AND_MEMORY,
     tests: [
       t(
         'heap after visiting the whole graph and returning is within 1.5x classic',
@@ -826,6 +899,7 @@ const PERF: Requirement[] = [
   {
     group: 'Load and memory',
     text: 'Visit the whole graph then return: heap within 1.5× classic at 200 nodes',
+    priority: 'MUST',
     tests: [
       t(
         'heap after visiting the whole graph and returning is within 1.5x classic',
@@ -841,6 +915,7 @@ const PERF: Requirement[] = [
   {
     group: 'Responsiveness',
     text: 'Typing key-to-paint within 1.2× classic at 1,000 nodes',
+    priority: 'MUST',
     tests: [
       t(
         'typing in a prompt paints each key within 1.2x classic latency',
@@ -851,6 +926,7 @@ const PERF: Requirement[] = [
   {
     group: 'Responsiveness',
     text: 'Typing key-to-paint within 1.2× classic at 200 nodes',
+    priority: 'MUST',
     tests: [
       t(
         'typing in a prompt paints each key within 1.2x classic latency',
@@ -861,6 +937,7 @@ const PERF: Requirement[] = [
   {
     group: 'Responsiveness',
     text: 'Idle main-thread busy within 1.5× classic at 1,000 nodes',
+    priority: 'MUST',
     tests: [
       t('idle main-thread busy time is within 1.5x classic', '1000 nodes')
     ]
@@ -868,12 +945,14 @@ const PERF: Requirement[] = [
   {
     group: 'Responsiveness',
     text: 'Idle main-thread busy within 1.5× classic at 200 nodes',
+    priority: 'MUST',
     notTested:
       'Both renderers idle at 1.5–2.3 % here, so the ratio of two tiny numbers sits on the 1.5× bar; needs an absolute floor.'
   },
   {
     group: 'Frame times',
     text: 'Pan at working zoom: p95 ≤ 33 ms at 1,000 nodes',
+    priority: 'SHOULD',
     tests: [
       t(
         'panning at working zoom keeps p95 frame time within 33 ms',
@@ -884,6 +963,7 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Pan at working zoom: p95 ≤ 33 ms at 200 nodes',
+    priority: 'SHOULD',
     tests: [
       t(
         'panning at working zoom keeps p95 frame time within 33 ms',
@@ -894,6 +974,7 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Pan zoomed out to fit the whole graph: p95 ≤ 33 ms at 200 nodes',
+    priority: 'MUST',
     tests: [
       t(
         'panning with the whole graph in view keeps p95 frame time within 33 ms',
@@ -904,11 +985,13 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Pan zoomed out to fit the whole graph: p95 ≤ 33 ms at 1,000 nodes',
+    priority: 'MUST',
     notTested: ZOOMED_OUT_1000
   },
   {
     group: 'Frame times',
     text: 'Zoom sweep across the zoomed-out threshold: worst frame ≤ 50 ms at 200 nodes',
+    priority: 'MUST',
     tests: [
       t(
         'a zoom sweep across the low-quality threshold has no frame over 50 ms',
@@ -919,11 +1002,13 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Zoom sweep at 1,000 nodes: worst frame ≤ 50 ms',
+    priority: 'MUST',
     notTested: ZOOMED_OUT_1000
   },
   {
     group: 'Frame times',
     text: 'Drag one node: p95 ≤ 33 ms at 200 nodes (working zoom and zoomed out)',
+    priority: 'MUST',
     tests: [
       t(
         'dragging one node at working zoom keeps p95 frame time within 33 ms',
@@ -938,6 +1023,7 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Drag 50 selected nodes: p95 ≤ 33 ms at 200 nodes (working zoom and zoomed out)',
+    priority: 'MUST',
     tests: [
       t(
         'dragging 50 selected nodes at working zoom keeps p95 frame time within 33 ms',
@@ -952,17 +1038,20 @@ const PERF: Requirement[] = [
   {
     group: 'Frame times',
     text: 'Drag one node and drag 50 at 1,000 nodes: p95 ≤ 33 ms',
+    priority: 'MUST',
     notTested:
       'Nodes 2.0 p95 sits on the 33/50 ms refresh boundary, so the verdict flips between runs; needs a main-thread time ratio.'
   },
   {
     group: 'Frame times',
     text: 'Select all and drag, zoomed out: median ≥ 30 FPS',
+    priority: 'NICE',
     notTested: ZOOMED_OUT_1000
   },
   {
     group: 'Frame times',
     text: 'Execution progress updates: p95 ≤ 33 ms',
+    priority: 'MUST',
     notTested: 'No test written yet.'
   }
 ]

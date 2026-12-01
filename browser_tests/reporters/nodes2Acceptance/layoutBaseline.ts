@@ -15,6 +15,7 @@ export interface BaselineEntry {
   status: 'broken' | 'by-design'
   summary: string
   ticket?: string | null
+  punted?: string
 }
 
 export type FindingStatus = 'new' | 'stillBroken' | 'byDesign' | 'unavailable'
@@ -59,7 +60,8 @@ function isBaselineEntry(value: unknown): value is BaselineEntry {
     typeof entry.kind === 'string' &&
     FINDING_KINDS.has(entry.kind) &&
     (entry.status === 'broken' || entry.status === 'by-design') &&
-    typeof entry.summary === 'string'
+    typeof entry.summary === 'string' &&
+    (entry.punted === undefined || typeof entry.punted === 'string')
   )
 }
 

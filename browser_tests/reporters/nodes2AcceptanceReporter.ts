@@ -16,7 +16,10 @@ import type {
 } from '@e2e/reporters/nodes2Acceptance/report'
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
-import { readBaseline } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import {
+  readBaseline,
+  triageNode
+} from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   isAcceptanceProject,
@@ -37,6 +40,10 @@ import type {
   RunPage
 } from '@e2e/reporters/nodes2Acceptance/runIndex'
 import { renderRunIndex } from '@e2e/reporters/nodes2Acceptance/runIndex'
+import {
+  renderVerdict,
+  verdictItems
+} from '@e2e/reporters/nodes2Acceptance/verdict'
 
 function currentCommit() {
   if (process.env.NODES2_ACCEPTANCE_BUILD)
@@ -103,6 +110,27 @@ function writeLayoutGallery() {
   return true
 }
 
+function writeVerdict(generatedAt: string) {
+  const projects = readAllProjectData()
+  const layout = readJsonFiles<LayoutData>(
+    path.join(OUTPUT_DIR, 'layout', 'data')
+  )
+  const baseline = readBaseline(layoutBaseline)
+  const triaged = layout.length
+    ? layout.flatMap((data) =>
+        data.nodes.map((node) => triageNode(data.pack, node, baseline))
+      )
+    : null
+  writeReportFile(
+    path.join(OUTPUT_DIR, 'verdict.html'),
+    renderVerdict(
+      verdictItems(orderedSections(projects, currentCommit()), triaged),
+      [...projects, ...layout].map((data) => data.commit).filter(Boolean),
+      generatedAt
+    )
+  )
+}
+
 const subfolders = (folder: string) =>
   fs.existsSync(folder)
     ? fs
@@ -125,6 +153,7 @@ function runPage(root: string, folder: string): RunPage {
     folder,
     report: fs.existsSync(path.join(absolute, 'report.html')),
     gallery: fs.existsSync(path.join(absolute, 'layout.html')),
+    verdict: fs.existsSync(path.join(absolute, 'verdict.html')),
     builds: buildsIn(absolute)
   }
 }
@@ -216,7 +245,12 @@ export default class Nodes2AcceptanceReporter implements Reporter {
         writeProjectData(this.byProject, currentCommit(), finishedAt)
         writeReport(finishedAt)
       }
-      if (wroteGallery || this.byProject.size > 0) writeRunIndex()
+      if (wroteGallery || this.byProject.size > 0) {
+        writeVerdict(
+          `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
+        )
+        writeRunIndex()
+      }
     })
   }
 }
