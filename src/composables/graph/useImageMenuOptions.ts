@@ -178,8 +178,8 @@ export function useImageMenuOptions() {
     return node.flags.fullResolutionPreview
       ? {
           id: 'previewResolution',
-          label: t('contextMenu.Show Downscaled Preview'),
-          icon: 'icon-[lucide--image-down]',
+          label: t('contextMenu.Use Automatic Preview'),
+          icon: 'icon-[lucide--image]',
           action: () => toggleFullResolutionPreview(node)
         }
       : {

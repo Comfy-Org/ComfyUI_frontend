@@ -1,4 +1,5 @@
 vi.mock(import('firebase/auth'))
+import type { AgentCredentialRail } from '@/platform/auth/agentAuth'
 import type { GlobalSetting } from '@comfyorg/ingest-types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -11,19 +12,24 @@ import type {
   WebSessionRequests
 } from '@comfyorg/api-client/webSessionFetch'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useAgentConsentStore } from './agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore
+} from './agentConsentStore'
 
 const accountApi = vi.hoisted(() => ({
   get: vi.fn(),
   set: vi.fn(),
-  header: vi.fn()
+  header: vi.fn(),
+  rail: vi.fn<() => AgentCredentialRail>(() => 'workspace_token')
 }))
 vi.mock(import('@/platform/settings/globalSettingsApi'), () => ({
   getGlobalSetting: accountApi.get,
   setGlobalSetting: accountApi.set
 }))
 vi.mock(import('@/platform/auth/agentAuth'), () => ({
-  agentSettingsAuthHeader: accountApi.header
+  agentSettingsAuthHeader: accountApi.header,
+  agentSettingsCredentialRail: accountApi.rail
 }))
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
@@ -79,6 +85,27 @@ describe('agentConsentStore', () => {
     await expect(store.load()).rejects.toThrow('authentication is required')
     expect(store.checkFailed).toBe(true)
     expect(store).toMatchObject({ isChecking: false })
+  })
+
+  it('names the credential rail that left the check without auth', async () => {
+    accountApi.header.mockResolvedValueOnce(null)
+    accountApi.rail.mockReturnValueOnce('desktop_host')
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentErrorTags(error)).toEqual({
+      credential_rail: 'desktop_host'
+    })
+  })
+
+  it('adds no rail tag to a failure that is not a missing credential', async () => {
+    accountApi.get.mockRejectedValueOnce(new Error('offline'))
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentErrorTags(error)).toBeUndefined()
   })
 
   it('settles a failed scope probe, so a direct caller is not reported as still checking', async () => {

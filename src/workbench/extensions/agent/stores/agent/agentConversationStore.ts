@@ -27,6 +27,7 @@ import type {
   ToolPart
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
+  askExpiresAtMsOf,
   askIdOf,
   askKindOf,
   createAssistantMessage,
@@ -2154,6 +2155,51 @@ export const useAgentConversationStore = defineStore(
         revokeUnownedBlobPreviews(entry.attachments, owned)
     }
 
+    function dropBackgroundTurnsForThread(targetThreadId: string): void {
+      for (const [turnId, entry] of backgroundTurns) {
+        if (entry.threadId !== targetThreadId) continue
+        rememberDepartedTurn(
+          entry.threadId,
+          entry.messageId,
+          entry.settled ? 'settled-turn' : 'no-live-turn'
+        )
+        entry.transport.settle()
+        entry.transport.dispose()
+        backgroundTurns.delete(turnId)
+      }
+    }
+
+    function dropPendingSendsForThread(targetThreadId: string): string[] {
+      const removedIds: string[] = []
+      for (const [sendId, send] of pendingSends) {
+        if (
+          send.origin.kind === 'thread' &&
+          send.origin.threadId === targetThreadId
+        ) {
+          pendingSends.delete(sendId)
+          removedIds.push(sendId)
+        }
+      }
+      return removedIds
+    }
+
+    function dropAsksForThread(targetThreadId: string): void {
+      retiredAsks.delete(targetThreadId)
+      provisionalRetiredAsks.delete(targetThreadId)
+      for (const [askId, submitted] of submittedAskAnswers) {
+        if (submitted.owner === targetThreadId)
+          submittedAskAnswers.delete(askId)
+      }
+    }
+
+    function dropTurnsForThread(targetThreadId: string): string[] {
+      if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
+      dropBackgroundTurnsForThread(targetThreadId)
+      const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
+      dropAsksForThread(targetThreadId)
+      return removedPendingSendIds
+    }
+
     function liveTurns(): LiveTurn[] {
       const background = Array.from(backgroundTurns.values())
         .filter((entry) => !entry.settled)
@@ -2766,6 +2812,18 @@ export const useAgentConversationStore = defineStore(
         settled ? [] : pendingAskIds
       )
     ])
+    /** The server's answer deadline (epoch ms) for a pending ask, when it sent one. */
+    function askExpiresAtMs(askId: string): number | undefined {
+      const messages = [
+        ...(activeMessage.value ? [activeMessage.value] : []),
+        ...[...backgroundTurns.values()].map(({ message }) => message)
+      ]
+      for (const message of messages) {
+        const expiresAtMs = askExpiresAtMsOf(message.parts, askId)
+        if (expiresAtMs !== undefined) return expiresAtMs
+      }
+      return undefined
+    }
     const turnTabs = computed<AgentTurnTab[]>(() => {
       const activePath = activeTurnTabPath.value
       const background = [...backgroundTurns.values()].flatMap(
@@ -3466,6 +3524,7 @@ export const useAgentConversationStore = defineStore(
       turnTabs,
       awaitingApproval,
       pendingAskIds,
+      askExpiresAtMs,
       onTurnCompleted: turnCompleted.on,
       onSnapshotTurnSettled: snapshotTurnSettled.on,
       onPendingSendsReconciled: pendingSendsReconciled.on,
@@ -3539,6 +3598,7 @@ export const useAgentConversationStore = defineStore(
       resumeBackgroundTurn,
       settleBackgroundTurn,
       dropBackgroundTurns,
+      dropTurnsForThread,
       liveTurns,
       liveTurnMessageId,
       turnUsesSkill,

@@ -4245,6 +4245,35 @@ describe('ComfyApp', () => {
       })
     })
 
+    it('tells the subscription dialog when free runs need Google sign-in', async () => {
+      prepareEmptyPromptQueue()
+      const refusal = {
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        message: 'A cloud subscription is required to queue workflows.',
+        details: '',
+        credits_locked: false,
+        reason: 'google_sign_in_required'
+      }
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError({ error: refusal, node_errors: {} })
+      )
+      vi.mocked(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).mockResolvedValueOnce(true)
+
+      await app.queuePrompt(0)
+
+      expect(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'subscription_required',
+        runRefused: true,
+        creditsLocked: false,
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        googleSignInRequired: true
+      })
+    })
+
     it('still reports a rejected submission once the dialog takes over', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(

@@ -44,7 +44,7 @@ The panel speaks one contract on the cloud and on the local agent:
   definitions after `refresh_catalog`.
 - **Saved workflows, `GET /api/workflows`**. Saved tabs resolve through the
   saved-workflow index on every backend.
-- **Credential** (`services/agent/agentAuth.ts`). In the cloud, agent requests
+- **Credential** (`src/platform/auth/agentAuth.ts`). In the cloud, agent requests
   authenticate through `api.fetchApi` like every other request. Elsewhere they
   carry the signed-in user's auth header, or the stored API key when no one is
   signed in, and a running turn re-sends it. A signed-out send opens the sign-in
