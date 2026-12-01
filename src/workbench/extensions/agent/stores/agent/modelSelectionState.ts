@@ -7,12 +7,17 @@ import type {
 
 type ModelSelectionSource = 'thread' | 'saved_default' | 'default'
 
+type RefusedSelectionScope =
+  | { readonly kind: 'selection'; readonly id: string }
+  | { readonly kind: 'all' }
+
 interface ModelSelectionData {
   readonly selections: readonly AgentModelFeatureSelection[]
   readonly groups: readonly AgentModelFeatureGroup[]
   readonly defaultSelectionId: string
   readonly selectedId: string
   readonly selectionSource: ModelSelectionSource
+  readonly refusedSelection?: RefusedSelectionScope
 }
 
 export type ModelSelectionState =
@@ -44,6 +49,10 @@ export type ModelSelectionEvent =
   | { readonly type: 'load_unavailable'; readonly threadId: string | null }
   | { readonly type: 'load_retryable_error'; readonly threadId: string | null }
   | { readonly type: 'load_restored' }
+  | {
+      readonly type: 'override_refused'
+      readonly scope: RefusedSelectionScope
+    }
   | {
       readonly type: 'selection_saved'
       readonly selectionId: string
@@ -78,6 +87,28 @@ function previousDataForThread(
 ): ModelSelectionData | null {
   if (state.threadId !== threadId) return null
   return activeModelSelectionData(state)
+}
+
+function withRefusedSelection(
+  state: ModelSelectionState,
+  scope: RefusedSelectionScope
+): ModelSelectionState {
+  if (state.phase === 'ready') {
+    return {
+      ...state,
+      data: { ...state.data, refusedSelection: scope }
+    }
+  }
+  if (
+    (state.phase === 'loading' || state.phase === 'error') &&
+    state.previous !== null
+  ) {
+    return {
+      ...state,
+      previous: { ...state.previous, refusedSelection: scope }
+    }
+  }
+  return state
 }
 
 function resolveFeaturesData(
@@ -147,6 +178,8 @@ export function reduceModelSelection(
         data: state.previous
       }
     }
+    case 'override_refused':
+      return withRefusedSelection(state, event.scope)
     case 'selection_saved': {
       const existing = activeModelSelectionData(state)
       if (
@@ -160,7 +193,8 @@ export function reduceModelSelection(
         data: {
           ...existing,
           selectedId: event.selectionId,
-          selectionSource: state.threadId === null ? 'saved_default' : 'thread'
+          selectionSource: state.threadId === null ? 'saved_default' : 'thread',
+          refusedSelection: undefined
         }
       }
     }
@@ -178,8 +212,14 @@ export function resolveTurnModelSelection(
 ): AgentModelSelection | undefined {
   const data = activeModelSelectionData(state)
   if (!data) return undefined
-  const { selections, defaultSelectionId, selectedId } = data
+  const { selections, defaultSelectionId, selectedId, refusedSelection } = data
   if (selectedId === defaultSelectionId) return undefined
+  if (refusedSelection?.kind === 'all') return undefined
+  if (
+    refusedSelection?.kind === 'selection' &&
+    refusedSelection.id === selectedId
+  )
+    return undefined
   const match = selections.find((option) => option.id === selectedId)
   if (!match) return undefined
   return {

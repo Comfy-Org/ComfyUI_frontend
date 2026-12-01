@@ -320,6 +320,24 @@ describe('agentRestClient route + method', () => {
       ok: false,
       cause: expect.objectContaining({ status: 404 })
     })
+
+    const callsBeforeInvalid = vi.mocked(api.fetchApi).mock.calls.length
+    await expect(
+      client.putModelPreference({ model_id: 'opus-5-5-v1', option_id: '' })
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ name: 'ZodError' })
+    })
+    await expect(
+      client.putThreadModelSelection('t1', {
+        model_id: 'opus-5-5-v1',
+        option_id: ''
+      })
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ name: 'ZodError' })
+    })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBeforeInvalid)
   })
 
   it('cancelMessage POSTs the cancel path with an empty JSON body', async () => {

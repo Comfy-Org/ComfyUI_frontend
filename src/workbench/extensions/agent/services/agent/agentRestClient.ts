@@ -256,12 +256,17 @@ function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
 
-export function isRetryableFeaturesError(error: unknown): boolean {
+export function isRetryableHttpFeaturesError(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    (error.status >= 500 || error.status === 429)
+  )
+}
+
+export function isNetworkFeaturesError(error: unknown): boolean {
   if (isAbortError(error)) return false
-  if (error instanceof AgentApiError) {
-    return error.status >= 500 || error.status === 429
-  }
   if (
+    error instanceof AgentApiError ||
     error instanceof AgentResponseUnreadableError ||
     error instanceof z.ZodError
   ) {
@@ -1113,10 +1118,12 @@ export function createAgentRestClient() {
   async function putModelPreference(
     selection: AgentModelSelectionSend
   ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelectionSend.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
     return requestOutcome(
       'put_model_preference',
       '/agent/model-preference',
-      jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),
+      jsonInit('PUT', parsed.data),
       zAgentModelSelectionSaved
     )
   }
@@ -1125,10 +1132,12 @@ export function createAgentRestClient() {
     threadId: string,
     selection: AgentModelSelectionSend
   ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    const parsed = zAgentModelSelectionSend.safeParse(selection)
+    if (!parsed.success) return { ok: false, cause: parsed.error }
     return requestOutcome(
       'put_thread_model_selection',
       `/agent/threads/${encodeURIComponent(threadId)}/model-selection`,
-      jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),
+      jsonInit('PUT', parsed.data),
       zAgentModelSelectionSaved
     )
   }
