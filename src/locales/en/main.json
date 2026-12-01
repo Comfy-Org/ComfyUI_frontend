@@ -4612,8 +4612,8 @@
     "linkDestinations": {
       "goTo": "Go to {node}",
       "goToLinkedNode": "Go to a linked node",
-      "subgraphInputs": "Subgraph Inputs",
-      "subgraphOutputs": "Subgraph Outputs"
+      "subgraphInputs": "Subgraph inputs",
+      "subgraphOutputs": "Subgraph outputs"
     },
     "executeButton": {
       "tooltip": "Execute to selected output nodes (Highlighted with orange border)",
