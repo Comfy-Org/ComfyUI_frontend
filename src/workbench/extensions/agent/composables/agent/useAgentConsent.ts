@@ -16,6 +16,7 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import {
@@ -391,7 +392,7 @@ export function useAgentConsent() {
     ) {
       const panelStore = useAgentPanelStore()
       panelStore.view = { screen: 'chat' }
-      panelStore.open(errorContext.entryPoint ?? 'error_context')
+      panelStore.open(entryPointPanelSource(errorContext.entryPoint))
       panelStore.pendingErrorContext = errorContext
     }
     if (errorContext && saved && identity.value !== saved) return
