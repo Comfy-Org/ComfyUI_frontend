@@ -71,6 +71,11 @@
       "types": "./dist-types/templateRanking.d.ts",
       "default": "./src/templateRanking.ts"
     },
+    "./templateSearchGolden": {
+      "@comfyorg/shared-frontend-utils": "./src/templateSearchGolden.ts",
+      "types": "./dist-types/templateSearchGolden.d.ts",
+      "default": "./src/templateSearchGolden.ts"
+    },
     "./templateSearch": {
       "@comfyorg/shared-frontend-utils": "./src/templateSearch.ts",
       "types": "./dist-types/templateSearch.d.ts",
