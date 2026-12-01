@@ -4,6 +4,7 @@ import path from 'node:path'
 import cloudUsage from '@e2e/fixtures/data/nodes2CloudNodeUsage.json' with { type: 'json' }
 
 type SelectionReason =
+  | 'known broken on Nodes 2.0'
   | 'frontend-only'
   | 'named in pack scripts'
   | 'most used on Cloud'
@@ -21,6 +22,7 @@ export interface SelectionInput {
   scriptStrings: ReadonlySet<string>
   cloudUsers: ReadonlyMap<string, number>
   hasScripts: boolean
+  knownBroken?: ReadonlySet<string>
 }
 
 const MOST_USED_PER_PACK = 10
@@ -44,6 +46,8 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
       (input.cloudUsers.get(b) ?? 0) - (input.cloudUsers.get(a) ?? 0) ||
       a.localeCompare(b)
   )
+  for (const type of input.types)
+    if (input.knownBroken?.has(type)) add(type, 'known broken on Nodes 2.0')
   for (const type of input.frontendOnly)
     if (input.types.includes(type)) add(type, 'frontend-only')
   for (const type of byUsage)
@@ -53,7 +57,11 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
   const wantsSample = input.hasScripts
     ? chosen.size === 0 ||
       [...chosen.values()].every((entry) =>
-        entry.reasons.every((reason) => reason === 'most used on Cloud')
+        entry.reasons.every(
+          (reason) =>
+            reason === 'most used on Cloud' ||
+            reason === 'known broken on Nodes 2.0'
+        )
       )
     : chosen.size === 0
   if (wantsSample)

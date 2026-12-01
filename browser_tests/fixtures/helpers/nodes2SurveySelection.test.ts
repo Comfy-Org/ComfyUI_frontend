@@ -48,6 +48,20 @@ describe('selectSurveyTypes', () => {
     })
   })
 
+  it('always surveys the node types known to be broken, so they stay measured from run to run', () => {
+    const selected = selectSurveyTypes(
+      input({
+        scriptStrings: new Set(['Beta']),
+        knownBroken: new Set(['Zeta'])
+      })
+    )
+
+    expect(selected[0]).toMatchObject({
+      type: 'Zeta',
+      reasons: ['known broken on Nodes 2.0']
+    })
+  })
+
   it('samples a pack whose scripts name none of its nodes', () => {
     const selected = selectSurveyTypes(input())
 

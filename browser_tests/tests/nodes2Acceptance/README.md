@@ -123,7 +123,13 @@ nodes2-acceptance-report/
     logs/          build and Playwright output
 ```
 
-`acceptance.html` lists every required criterion we test (the MUST and SHOULD items on the acceptance criteria page, not punted or exempted by the GTM gate), one row each, grouped by category, with PASS or FAIL, what was measured and its ticket. Failing custom node criteria show the node's Litegraph and Nodes 2.0 screenshots from the layout survey. Required criteria without a working test are listed at the end. The page says **PASS** only when every row passes and nothing is left at the end. Each criterion's priority, ticket and node types live on its entry in `requirements.ts`. To punt a criterion, add `punted: '<who decided, and why>'` to it; it then leaves the page.
+`acceptance.html` opens with PASS or FAIL and a summary of every test, then one row per test, grouped by category in the acceptance criteria page's order:
+
+- **Popular node packs:** every pack feature test, shown PASS once fixed.
+- **Broken custom nodes (layout survey):** every node the baseline records as broken, always surveyed and always listed. FAIL while broken, PASS once fixed, SKIP once the team accepts the difference, NO RESULT if this run could not measure it. New differences appear as NO RESULT, needing triage, until they are added to the baseline.
+- **Node inputs, Performance:** every required (MUST or SHOULD) criterion, passing or not, and any other test that fails.
+
+A row blocks shipping, and is red, when a required criterion fails or has no result, or a popular custom node has a bug. Failing custom node rows show the node's Litegraph and Nodes 2.0 screenshots. Criteria the review removed, and items the GTM gate exempts, are not listed. To accept a custom node difference (SKIP), add `"punted": "<who decided, and why>"` to its baseline entry, or `punted: '...'` to its criterion in `requirements.ts`.
 
 In `report.html`:
 

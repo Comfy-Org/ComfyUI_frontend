@@ -16,7 +16,10 @@ import type {
 } from '@e2e/reporters/nodes2Acceptance/report'
 import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
-import { readBaseline } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
+import {
+  readBaseline,
+  triageNode
+} from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   isAcceptanceProject,
@@ -37,10 +40,7 @@ import type {
   RunPage
 } from '@e2e/reporters/nodes2Acceptance/runIndex'
 import { renderRunIndex } from '@e2e/reporters/nodes2Acceptance/runIndex'
-import {
-  renderVerdict,
-  verdictCriteria
-} from '@e2e/reporters/nodes2Acceptance/verdict'
+import { renderAcceptance } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
 
 function currentCommit() {
   if (process.env.NODES2_ACCEPTANCE_BUILD)
@@ -112,21 +112,20 @@ function writeAcceptancePage(generatedAt: string) {
   const layout = readJsonFiles<LayoutData>(
     path.join(OUTPUT_DIR, 'layout', 'data')
   )
-  const screenshots = new Map(
-    layout.flatMap((data) =>
-      data.nodes.map((node) => [
-        node.type,
-        { classic: node.classic.image, nodes2: node.nodes2.image }
-      ])
-    )
-  )
+  const baseline = readBaseline(layoutBaseline)
+  const triaged = layout.length
+    ? layout.flatMap((data) =>
+        data.nodes.map((node) => triageNode(data.pack, node, baseline))
+      )
+    : null
   writeReportFile(
     path.join(OUTPUT_DIR, 'acceptance.html'),
-    renderVerdict(
-      verdictCriteria(orderedSections(projects, currentCommit())),
+    renderAcceptance(
+      orderedSections(projects, currentCommit()),
+      triaged,
+      baseline,
       [...projects, ...layout].map((data) => data.commit).filter(Boolean),
-      generatedAt,
-      screenshots
+      generatedAt
     )
   )
 }

@@ -1,5 +1,6 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
+import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
 import {
   measureSurveyNode,
   packNodeTypes,
@@ -36,12 +37,18 @@ function typesToSurvey(
       cloudUsers: cloudUsersByType.get(type) ?? 0
     }))
   const { strings, hasScripts } = packScriptStrings(directory)
+  const knownBroken = new Set(
+    layoutBaseline.entries
+      .filter((entry) => entry.pack === directory && entry.status === 'broken')
+      .map((entry) => entry.type)
+  )
   return selectSurveyTypes({
     types,
     frontendOnly,
     scriptStrings: strings,
     cloudUsers: cloudUsersByType,
-    hasScripts
+    hasScripts,
+    knownBroken
   })
 }
 const surveyedPacks = packData.packs.filter(
