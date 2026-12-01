@@ -37,6 +37,7 @@ export class AgentPanel {
   public readonly consentRejectButton: Locator
   public readonly conversation: Locator
   public readonly conversationNewChatButton: Locator
+  public readonly conversationScroll: Locator
   public readonly copiedButton: Locator
   public readonly copyReportButton: Locator
   public readonly creditsExhaustedPaywall: Locator
@@ -51,6 +52,7 @@ export class AgentPanel {
   public readonly historyButton: Locator
   public readonly hostFenceNotice: Locator
   public readonly inlinePaywallCard: Locator
+  public readonly latestButton: Locator
   public readonly loadFailedMessage: Locator
   public readonly loadRetryButton: Locator
   public readonly newChatButton: Locator
@@ -118,6 +120,9 @@ export class AgentPanel {
       name: enMessages.agent.newChat,
       exact: true
     })
+    this.conversationScroll = this.root.getByTestId(
+      TestIds.agent.conversationScroll
+    )
     this.copiedButton = this.root.getByRole('button', { name: 'Copied' })
     this.copyReportButton = this.root.getByRole('button', {
       name: 'Copy full report'
@@ -146,6 +151,9 @@ export class AgentPanel {
     this.hostFenceNotice = this.root.getByTestId('agent-host-fence-notice')
     this.inlinePaywallCard = this.conversation.getByRole('alert').filter({
       hasText: enMessages.agent.paywall.title
+    })
+    this.latestButton = this.root.getByRole('button', {
+      name: enMessages.agent.latest
     })
     this.loadFailedMessage = this.dockedPanelShell.getByText(
       enMessages.agent.loadFailed
@@ -511,9 +519,39 @@ export class AgentPanel {
     })
   }
 
+  async workSummaryTop(): Promise<number> {
+    const box = await this.workSummary.boundingBox()
+    if (!box) throw new Error('Worked summary is not rendered')
+    return box.y
+  }
+
+  async waitForAnimationsToFinish(): Promise<void> {
+    await expect
+      .poll(() =>
+        this.conversationScroll.evaluate(
+          (element) =>
+            element
+              .getAnimations({ subtree: true })
+              .filter(
+                (animation) =>
+                  animation.playState === 'running' &&
+                  animation.effect?.getTiming().iterations !== Infinity
+              ).length
+        )
+      )
+      .toBe(0)
+  }
+
   async openWorkSummary(): Promise<void> {
     await this.workSummary.click()
     await expect(this.workSummary).toHaveAttribute('aria-expanded', 'true')
+    await this.waitForAnimationsToFinish()
+  }
+
+  async closeWorkSummary(): Promise<void> {
+    await this.workSummary.click()
+    await expect(this.workSummary).toHaveAttribute('aria-expanded', 'false')
+    await this.waitForAnimationsToFinish()
   }
 
   async reload(): Promise<void> {
