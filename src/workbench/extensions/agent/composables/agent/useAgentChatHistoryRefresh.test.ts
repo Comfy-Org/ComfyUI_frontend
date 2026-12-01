@@ -449,4 +449,24 @@ describe('useAgentChatHistoryRefresh', () => {
       expect(listThreads).toHaveBeenCalledTimes(1)
     }
   )
+
+  it('does not admit chats from a list request started before their workflow was dropped', async () => {
+    const { history, listThreads, refreshHistory } = setup()
+    const pending = deferredListing()
+    listThreads.mockReturnValueOnce(pending.promise)
+
+    const refresh = refreshHistory()
+    expect(history.dropByWorkflow('wf-deleted')).toEqual([])
+
+    pending.resolve({
+      status: 'complete',
+      threads: [
+        thread('th-deleted-wf', 'wf-deleted', 'Deleted workflow chat'),
+        thread('th-keep-wf', 'wf-keep', 'Kept workflow chat')
+      ]
+    })
+    await expect(refresh).resolves.toBe('complete')
+
+    expect(history.sessions.map(({ id }) => id)).toEqual(['th-keep-wf'])
+  })
 })

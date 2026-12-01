@@ -151,7 +151,11 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnAccepted, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  onTargetRefused?: (clientMessageId?: string) => void
+  /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
+  onTurnDispatched?: (
+    clientMessageId: string | undefined,
+    workflowId: string | null
+  ) => void
   isDeletedThread?: (threadId: string) => boolean
   onAgentEvent?: (event: AgentWsEvent) => void
   onThreadActivated?: (threadId: string | null) => void
@@ -331,6 +335,17 @@ type SocketConnection = 'initial' | 'live' | 'dropped'
 
 function recoveryKey(turn: LiveTurn): string {
   return JSON.stringify([turn.threadId, turn.messageId])
+}
+
+function recoveryKeyThreadId(key: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(key)
+    return Array.isArray(parsed) && typeof parsed[0] === 'string'
+      ? parsed[0]
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function turnOutcomeFromError(error: unknown): TurnOutcome {
@@ -558,7 +573,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onBackgroundTurnAccepted,
     onBlankTurnAccepted,
     onOffscreenBlankSendFailed,
-    onTargetRefused,
+    onTurnDispatched,
     isDeletedThread,
     onAgentEvent,
     onThreadActivated,
@@ -619,6 +634,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const sendGateStore = useAgentSendGateStore()
   const skillPacks = useSkillPacksStore()
   const deletedThreads = new Set<string>()
+  const threadDiscardVersion = new Map<string, number>()
   const skillTurnUsage = new Map<string, { scope: string; used: boolean }>()
   watch(
     () => skillPacks.scope,
@@ -1865,7 +1881,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     clientMessageId: string | undefined,
     noticeKey: string
   ): void {
-    onTargetRefused?.(clientMessageId)
     trackSendRefused('target_unavailable', clientMessageId, origin)
     recordFailedPendingSend(sendId, origin, {
       kind: 'target_unavailable',
@@ -1918,10 +1933,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function postTurn(
     threadId: string,
     input: PostMessageInput,
-    wfContext: WorkflowTurnContext | undefined
+    workflowId: string | undefined
   ): Promise<AgentTurnAccepted> {
-    if (wfContext?.id === undefined) return rest.postMessage(threadId, input)
-    return rest.postMessage(threadId, { ...input, workflowId: wfContext.id })
+    if (workflowId === undefined) return rest.postMessage(threadId, input)
+    return rest.postMessage(threadId, { ...input, workflowId })
   }
 
   function buildPostInput(
@@ -2989,7 +3004,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend
       )
       conversationStore.capturePendingSendCanvasBaseline(sendId)
-      const ack = await postTurn(threadAtSend, input, wfContext)
+      const postedWorkflowId = wfContext?.id
+      onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
+      const ack = await postTurn(threadAtSend, input, postedWorkflowId)
       if (
         accountGenerationAtSend !== accountGeneration ||
         scope.value !== owner.value
@@ -3710,6 +3727,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     keepOpenChatUntilLoaded: boolean,
     generation: () => number,
     openThread: () => void,
+    ownsGeneration: () => boolean,
     isLoadCurrent: () => boolean,
     isNavigationCurrent: () => boolean,
     isCurrent: () => boolean,
@@ -3717,9 +3735,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     previousBlankChatId: string | undefined
   ): Promise<boolean> {
     const ownsUnloadedThread = () =>
-      isLoadCurrent() && conversationStore.threadId === threadId
+      ownsGeneration() && conversationStore.threadId === threadId
     const stillOwned = () =>
-      ownsUnloadedThread() && (isNavigationCurrent() || keepOpenChatUntilLoaded)
+      isLoadCurrent() &&
+      conversationStore.threadId === threadId &&
+      (isNavigationCurrent() || keepOpenChatUntilLoaded)
 
     function clearUnloadedThread(): void {
       if (ownsUnloadedThread()) clearUnactivatedThread(previousBlankChatId)
@@ -3769,7 +3789,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           stashedTurn,
           keepOpenChatUntilLoaded,
           openThread,
-          isLoadCurrent,
+          ownsGeneration,
           isCurrent,
           outlivedItsNavigation,
           previousBlankChatId,
@@ -3857,7 +3877,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stashedTurn: () => boolean,
     keepOpenChatUntilLoaded: boolean,
     openThread: () => void,
-    isLoadCurrent: () => boolean,
+    ownsGeneration: () => boolean,
     isCurrent: () => boolean,
     outlivedItsNavigation: () => boolean,
     previousBlankChatId: string | undefined,
@@ -3871,7 +3891,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<boolean> {
     if (!alreadyOpened && !keepOpenChatUntilLoaded) openThread()
     const onRestoreFailed = () => {
-      if (!isLoadCurrent() || conversationStore.threadId !== threadId) return
+      if (!ownsGeneration() || conversationStore.threadId !== threadId) return
       invalidateChat(threadId)
       clearUnactivatedThread(previousBlankChatId)
     }
@@ -3930,10 +3950,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isNavigationCurrent: () => boolean = () => true,
     { keepOpenChatUntilLoaded = false } = {}
   ): Promise<boolean> {
+    if (isDeletedThread?.(threadId)) return false
     const previousBlankChatId =
       conversationStore.threadId === null
         ? conversationStore.activeBlankChatId
         : undefined
+    const discardVersion = threadDiscardVersion.get(threadId) ?? 0
     const load = {
       generation: loadGeneration,
       stashedTurn: false,
@@ -3944,9 +3966,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.threadId !== threadId,
       keepOpenChatUntilLoaded
     )
-    const isLoadCurrent = () =>
+    const ownsGeneration = () =>
       load.generation === loadGeneration &&
       ownedGeneration === sessionGeneration
+    const isLoadCurrent = () =>
+      ownsGeneration() &&
+      !isDeletedThread?.(threadId) &&
+      (threadDiscardVersion.get(threadId) ?? 0) === discardVersion
     const isCurrent = () => isLoadCurrent() && isNavigationCurrent()
     const outlivedItsNavigation = () =>
       load.switched &&
@@ -3975,6 +4001,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         keepOpenChatUntilLoaded,
         () => load.generation,
         openThread,
+        ownsGeneration,
         isLoadCurrent,
         isNavigationCurrent,
         isCurrent,
@@ -3986,7 +4013,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       () => load.stashedTurn,
       keepOpenChatUntilLoaded,
       openThread,
-      isLoadCurrent,
+      ownsGeneration,
       isCurrent,
       outlivedItsNavigation,
       previousBlankChatId
@@ -5055,6 +5082,31 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function discardThread(targetThreadId: string): string[] {
+    threadDiscardVersion.set(
+      targetThreadId,
+      (threadDiscardVersion.get(targetThreadId) ?? 0) + 1
+    )
+    for (const [key, running] of recoveringTurns) {
+      if (recoveryKeyThreadId(key) !== targetThreadId) continue
+      running.controller.abort()
+      recoveringTurns.delete(key)
+    }
+    for (const key of recoveryPendingAskObservations.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryPendingAskObservations.delete(key)
+    }
+    for (const key of recoveryThreadMissingCounts.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryThreadMissingCounts.delete(key)
+    }
+    clearLateAskReports(targetThreadId)
+    const removedPendingSendIds =
+      conversationStore.dropTurnsForThread(targetThreadId)
+    pruneSkillTurns()
+    return removedPendingSendIds
+  }
+
   function forgetDeletedThread(turn: LiveTurn): void {
     invalidateChat(turn.threadId)
     deletedThreads.add(turn.threadId)
@@ -5121,6 +5173,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     loadThread,
     isThreadDeleted: (id: string) => deletedThreads.has(id),
     forgetChat,
+    discardThread,
     entries: computed(() => conversationStore.entries),
     status: computed(() => conversationStore.status),
     isStreaming: computed(() => conversationStore.isStreaming),
