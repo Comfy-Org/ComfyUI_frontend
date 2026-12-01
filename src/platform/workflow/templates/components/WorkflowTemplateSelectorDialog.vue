@@ -410,7 +410,7 @@
         {{
           $t('templateWorkflows.resultsCount', {
             count: serverView?.total ?? filteredCount,
-            total: serverView?.total ?? totalCount
+            total: serverView?.scopeTotal ?? totalCount
           })
         }}
       </div>

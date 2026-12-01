@@ -139,6 +139,7 @@ export function useServerTemplateBrowse(input: {
       hasMore: current.status !== 'loading' && !!shown?.nextCursor,
       templates: (shown?.items ?? []).map(toCatalogTemplateInfo),
       total: shown?.total ?? 0,
+      scopeTotal: shown?.scopeTotal ?? shown?.total ?? 0,
       navItems: facets ? navFromFacets(facets.categories) : [],
       models: facets?.models.map(({ value }) => value) ?? [],
       tags: facets?.tags.map(({ value }) => value) ?? [],

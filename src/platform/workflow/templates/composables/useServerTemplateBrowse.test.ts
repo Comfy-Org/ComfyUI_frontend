@@ -46,6 +46,7 @@ function item(name: string) {
 const firstPage = {
   snapshot_id: 's',
   total: 2,
+  scope_total: 9,
   items: [item('a'), item('b')],
   next_cursor: 'cursor-1',
   logoUrls: { OpenAI: '/api/v1/catalog/media/logo/1' },
@@ -53,7 +54,12 @@ const firstPage = {
     categories: [
       { key: 'all', count: 2 },
       { key: 'popular', count: 2 },
-      { key: 'basics-product-&-ads', title: '製品と広告', count: 1 },
+      {
+        key: 'basics-product-&-ads',
+        title: '製品と広告',
+        icon: 'icon-[lucide--shopping-bag]',
+        count: 1
+      },
       {
         key: 'foundation-image',
         title: '画像',
@@ -164,7 +170,8 @@ describe('useServerTemplateBrowse', () => {
       expect.objectContaining({ id: 'popular' }),
       expect.objectContaining({
         id: 'basics-product-&-ads',
-        label: '製品と広告'
+        label: '製品と広告',
+        icon: 'icon-[lucide--shopping-bag]'
       }),
       {
         title: '基礎',
@@ -180,6 +187,7 @@ describe('useServerTemplateBrowse', () => {
       tags: ['Image'],
       runsOn: ['ComfyUI'],
       total: 2,
+      scopeTotal: 9,
       hasMore: true
     })
     expect(view.value?.templates.map(({ name }) => name)).toEqual(['a', 'b'])
