@@ -126,7 +126,11 @@ export function useJobMenu(
     void askAgentPort.askAgentAboutIssues(
       jobFailureAgentContext(
         task,
-        st('agent.entryPoints.job_failure.label', 'Failed job')
+        st('agent.entryPoints.job_failure.label', 'Failed job'),
+        {
+          id: workflowStore.activeWorkflow?.activeState.id,
+          name: workflowStore.activeWorkflow?.filename ?? ''
+        }
       )
     )
   }

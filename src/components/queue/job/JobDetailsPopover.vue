@@ -366,7 +366,10 @@ function askAgentAboutFailure(): void {
   const task = taskForJob.value
   if (!task) return
   void askAgentPort.askAgentAboutIssues(
-    jobFailureAgentContext(task, t('agent.entryPoints.job_failure.label'))
+    jobFailureAgentContext(task, t('agent.entryPoints.job_failure.label'), {
+      id: workflowStore.activeWorkflow?.activeState?.id,
+      name: workflowStore.activeWorkflow?.filename ?? ''
+    })
   )
 }
 </script>

@@ -17,6 +17,7 @@ function renderFailedJob(canAskAgent = true) {
       status: 'failed',
       priority: 1,
       create_time: 0,
+      workflow_id: 'wf-9',
       execution_error: {
         node_id: '4',
         node_type: 'KSampler',
@@ -52,6 +53,7 @@ describe('JobDetailsPopover on a failed job', () => {
       expect.objectContaining({
         entryPoint: 'job_failure',
         label: 'Failed job',
+        workflowName: 'wf-9',
         problems: [
           expect.objectContaining({
             jobId: 'job-3',

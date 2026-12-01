@@ -5,13 +5,17 @@ import { TaskItemImpl } from '@/stores/queueStore'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
-function failedTask(execution_error?: JobListItem['execution_error']) {
+function failedTask(
+  execution_error?: JobListItem['execution_error'],
+  workflow_id?: string
+) {
   return new TaskItemImpl({
     id: 'job-7',
     status: 'failed',
     create_time: 0,
     priority: 0,
-    execution_error
+    execution_error,
+    workflow_id
   })
 }
 
@@ -57,5 +61,22 @@ describe('jobFailureAgentContext', () => {
         message: 'The job failed without an error message.'
       }
     ])
+  })
+
+  it('names the workflow the job ran, which may not be the open tab', () => {
+    const task = failedTask(undefined, 'wf-42')
+
+    expect(
+      jobFailureAgentContext(task, 'Failed job', {
+        id: 'wf-1',
+        name: 'open.json'
+      }).workflowName
+    ).toBe('wf-42')
+    expect(
+      jobFailureAgentContext(task, 'Failed job', {
+        id: 'wf-42',
+        name: 'portrait.json'
+      }).workflowName
+    ).toBe('portrait.json')
   })
 })
