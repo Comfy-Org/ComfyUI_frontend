@@ -718,7 +718,7 @@ const searchInput = ref(searchQuery.value)
 const serverBrowse = useServerTemplateBrowse({
   navItem: selectedNavItem,
   type: selectedType,
-  search: searchInput,
+  search: searchQuery,
   models: selectedModels,
   tags: selectedUseCases,
   runsOn: selectedRunsOn,
@@ -1008,12 +1008,11 @@ const loadingMoreTemplates = computed(
   () => serverView.value?.loadingMore ?? isLoadingMore.value
 )
 
-// Set up intersection observer for lazy loading
 useIntersectionObserver(loadTrigger, (entries) => {
   if (!entries.some((entry) => entry.isIntersecting)) return
 
   if (serverView.value) {
-    if (serverView.value.hasMore) serverBrowse.loadMore()
+    serverBrowse.loadMore()
     return
   }
   if (
@@ -1598,8 +1597,7 @@ const activeDetailCloudUrl = computed(() => {
   return url.toString()
 })
 
-// Initialize templates loading with useAsyncState
-const { isLoading } = useAsyncState(
+const { isLoading: isLoadingTemplates } = useAsyncState(
   async () => {
     await Promise.all([
       loadTemplates(),
@@ -1607,10 +1605,15 @@ const { isLoading } = useAsyncState(
     ])
     return true
   },
-  false, // initial state
-  {
-    immediate: true // Start loading immediately
-  }
+  false,
+  { immediate: true }
+)
+
+const isLoading = computed(
+  () =>
+    isLoadingTemplates.value ||
+    workflowTemplatesStore.loadingStaticTemplates ||
+    serverView.value?.firstLoad === true
 )
 
 onBeforeUnmount(() => {

@@ -130,22 +130,30 @@ export const useWorkflowTemplatesStore = defineStore(
       new Map<string, EnhancedTemplate>()
     )
 
+    const englishNamesInFlight = new Set<string>()
+
     async function resolveEnglishTemplates(names: readonly string[]) {
       const source = useCatalogTemplateSource()
-      const missing = names.filter(
-        (name) => !englishCatalogTemplates.value.has(name)
-      )
+      const missing = [...new Set(names)]
+        .filter(
+          (name) =>
+            !englishCatalogTemplates.value.has(name) &&
+            !englishNamesInFlight.has(name)
+        )
+        .slice(0, MAX_NAMES_PER_REQUEST)
       if (
         missing.length === 0 ||
         source.source() !== 'catalog' ||
-        i18n.global.locale.value === 'en'
+        toCatalogLocale(i18n.global.locale.value) === 'en'
       )
         return
+      for (const name of missing) englishNamesInFlight.add(name)
       const result = await fetchCatalogTemplatePage(
-        { name: missing.slice(0, MAX_NAMES_PER_REQUEST) },
+        { name: missing },
         'en',
         new AbortController().signal
       )
+      for (const name of missing) englishNamesInFlight.delete(name)
       if (!result.ok) return
       const next = new Map(englishCatalogTemplates.value)
       for (const item of result.value.items)
@@ -526,9 +534,13 @@ export const useWorkflowTemplatesStore = defineStore(
       return items
     })
 
+    let staticIndexRequested = false
+    const loadingStaticTemplates = ref(false)
+
     async function fetchCoreTemplates() {
       const locale = i18n.global.locale.value
       const useStatic = useCatalogTemplateSource().source() === 'static'
+      if (useStatic) staticIndexRequested = true
       const [coreResult, englishResult, logoIndexResult] = await Promise.all([
         useStatic ? api.getCoreWorkflowTemplates(locale) : Promise.resolve([]),
         useStatic && isCloud && locale !== 'en'
@@ -537,8 +549,10 @@ export const useWorkflowTemplatesStore = defineStore(
         fetchLogoIndex()
       ])
 
-      coreTemplates.value = coreResult
-      englishTemplates.value = englishResult
+      if (useStatic) {
+        coreTemplates.value = coreResult
+        englishTemplates.value = englishResult
+      }
       logoIndex.value = logoIndexResult
 
       const coreNames = coreTemplates.value.flatMap((category) =>
@@ -554,9 +568,28 @@ export const useWorkflowTemplatesStore = defineStore(
           customTemplates.value = await api.getWorkflowTemplates()
           await fetchCoreTemplates()
           isLoaded.value = true
+        } else {
+          await loadStaticTemplates()
         }
       } catch (error) {
         console.error('Error fetching workflow templates:', error)
+      }
+    }
+
+    async function loadStaticTemplates() {
+      if (
+        staticIndexRequested ||
+        useCatalogTemplateSource().source() !== 'static'
+      )
+        return
+      loadingStaticTemplates.value = true
+      try {
+        await fetchCoreTemplates()
+      } catch (error) {
+        staticIndexRequested = false
+        console.error('Error loading the static template list:', error)
+      } finally {
+        loadingStaticTemplates.value = false
       }
     }
 
@@ -668,7 +701,8 @@ export const useWorkflowTemplatesStore = defineStore(
       rememberCatalogTemplates,
       resolveTemplatesByName,
       resolveEnglishTemplates,
-      loadStaticTemplates: fetchCoreTemplates
+      loadStaticTemplates,
+      loadingStaticTemplates
     }
   }
 )

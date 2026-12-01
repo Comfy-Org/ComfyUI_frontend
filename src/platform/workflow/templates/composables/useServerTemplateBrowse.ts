@@ -136,7 +136,7 @@ export function useServerTemplateBrowse(input: {
       firstLoad: current.status === 'loading' && !shown,
       refreshing: current.status === 'loading' && !!shown,
       loadingMore: current.status === 'loading_more',
-      hasMore: current.status === 'ready' && !!shown?.nextCursor,
+      hasMore: current.status !== 'loading' && !!shown?.nextCursor,
       templates: (shown?.items ?? []).map(toCatalogTemplateInfo),
       total: shown?.total ?? 0,
       navItems: facets ? navFromFacets(facets.categories) : [],
