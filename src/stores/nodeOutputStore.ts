@@ -1,5 +1,5 @@
 import { useTimeoutFn } from '@vueuse/core'
-import { isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
+import { groupBy, isEqual, mapKeys, mapValues, pickBy } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowReadonly, toRaw } from 'vue'
 
@@ -24,6 +24,7 @@ import { clone } from '@/scripts/utils'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   createNodeLocatorId,
+  parseNodeExecutionId,
   parseNodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import type {
@@ -253,17 +254,27 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       : undefined
   }
 
+  const instancePreviewsByRootHost = computed(() =>
+    groupBy(
+      Object.values(previewLayers.value.instances)
+        .flatMap((instances) => Object.entries(instances ?? {}))
+        .flatMap(([executionId, urls]) =>
+          urls?.length ? [{ executionId, urls }] : []
+        )
+        .sort((a, b) => a.executionId.localeCompare(b.executionId)),
+      ({ executionId }) => String(parseNodeExecutionId(executionId)?.[0])
+    )
+  )
+
   /** Live previews of the nodes inside the instance at `executionId`, ordered by execution ID. */
   function getPreviewImagesInside(
     executionId: NodeExecutionId
   ): Array<{ executionId: string; urls: string[] }> {
     const prefix = `${executionId}:`
-    return Object.values(previewLayers.value.instances)
-      .flatMap((instances) => Object.entries(instances ?? {}))
-      .flatMap(([id, urls]) =>
-        id.startsWith(prefix) && urls?.length ? [{ executionId: id, urls }] : []
-      )
-      .sort((a, b) => a.executionId.localeCompare(b.executionId))
+    const rootHost = String(parseNodeExecutionId(executionId)?.[0])
+    return (instancePreviewsByRootHost.value[rootHost] ?? []).filter((entry) =>
+      entry.executionId.startsWith(prefix)
+    )
   }
 
   /** A node's outputs and previews as one instance sees them; the shared entries when `executionId` does not run this node. */
