@@ -628,6 +628,8 @@ export type {
   DeleteWorkspaceResponses,
   DeploymentCompatibility,
   DeploymentCompatibilityRequest,
+  DeploymentModel,
+  DeploymentModelList,
   DeploymentModelsDeploymentId,
   DeploymentModelsForbiddenBody,
   DeploymentModelsRefusalBody,
