@@ -28,6 +28,7 @@ vi.mock(import('@/scripts/app'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
+  escapeParameter: true,
   messages: { en: enMessages },
   missingWarn: false,
   fallbackWarn: false
@@ -326,6 +327,29 @@ describe('UploadModelDialog destination', () => {
     expect(screen.getByText(copy.findInLoader)).toBeInTheDocument()
     expect(screen.queryByText(copy.addedToBuild)).not.toBeInTheDocument()
   })
+
+  it.for([
+    {
+      case: 'this deployment from a build',
+      destination: 'deployment' as const,
+      linkShown: false
+    },
+    {
+      case: 'the workspace library',
+      destination: 'library' as const,
+      linkShown: true
+    }
+  ])(
+    'shows the build link only where the build box is not offered, for $case',
+    ({ destination, linkShown }) => {
+      pickDeployment('build-1')
+      vi.spyOn(usePlatformFrameStore(), 'isAvailable').mockReturnValue(true)
+      renderDialog({ initialDestination: destination })
+
+      const link = screen.queryByRole('button', { name: copy.addToBuild })
+      expect(link !== null).toBe(linkShown)
+    }
+  )
 
   it('offers no build link with no deployment picked', () => {
     renderDialog()

@@ -7,7 +7,7 @@
       :model-value="destination"
       :aria-labelledby="labelId"
       :disabled="disabled"
-      class="flex-wrap gap-4"
+      class="flex-col"
       data-attr="upload-model-destination"
       @update:model-value="choose"
     >
@@ -22,7 +22,7 @@
     </RadioGroup>
     <label
       v-if="canAddToBuild"
-      class="flex cursor-pointer items-center gap-2 self-start text-foreground"
+      class="flex cursor-pointer items-center gap-2 self-start pl-6 text-foreground"
     >
       <Checkbox
         v-model="alsoToBuild"
@@ -32,7 +32,7 @@
       {{ $t('assetBrowser.fileUpload.alsoToBuild') }}
     </label>
     <Button
-      v-if="buildOffered"
+      v-if="buildOffered && !canAddToBuild"
       variant="link"
       size="link"
       class="self-start"
