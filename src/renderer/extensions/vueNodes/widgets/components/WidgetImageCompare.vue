@@ -25,10 +25,10 @@
 
     <div
       v-if="beforeImage || afterImage"
-      ref="containerRef"
       data-media-overlay
       data-testid="image-compare-viewport"
       class="relative min-h-0 flex-1 overflow-hidden rounded-lg bg-node py-4"
+      @pointermove.passive="moveSlider"
     >
       <img
         v-if="afterImage"
@@ -80,7 +80,6 @@
 </template>
 
 <script setup lang="ts">
-import { useMouseInElement } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
 import { useImageCompareImages } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareImages'
@@ -103,18 +102,20 @@ const node = useWidgetHostNode(
 
 const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
 
-const containerRef = ref<HTMLElement | null>(null)
 const sliderPosition = ref(50)
 const beforeIndex = ref(0)
 const afterIndex = ref(0)
 
-const { elementX, elementWidth, isOutside } = useMouseInElement(containerRef)
-
-watch([elementX, elementWidth, isOutside], ([x, width, outside]) => {
-  if (!outside && width > 0) {
-    sliderPosition.value = Math.max(0, Math.min(100, (x / width) * 100))
+function moveSlider(event: PointerEvent) {
+  if (!(event.currentTarget instanceof HTMLElement)) return
+  const { left, width } = event.currentTarget.getBoundingClientRect()
+  if (width > 0) {
+    sliderPosition.value = Math.max(
+      0,
+      Math.min(100, ((event.clientX - left) / width) * 100)
+    )
   }
-})
+}
 
 const showBatchNav = computed(
   () => beforeImages.value.length > 1 || afterImages.value.length > 1
