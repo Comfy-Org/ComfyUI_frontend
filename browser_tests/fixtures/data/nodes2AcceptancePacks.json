@@ -754,7 +754,7 @@
         "sox",
         "silentcipher",
         "pydub",
-        "audioop-lts",
+        "audioop-lts; python_version >= '3.13'",
         "sounddevice",
         "easydict",
         "decorator",
