@@ -91,7 +91,9 @@ const SKELETON = 'h-3 animate-pulse rounded-sm bg-secondary'
 const loading = computed(() => state.kind === 'loading')
 const plan = computed(() => (state.kind === 'plan' ? state : null))
 const pendingUsage = computed(() =>
-  pendingUsageLine(plan.value?.pendingChargesCents, copy, locale)
+  state.kind === 'plan' || state.kind === 'noPlan'
+    ? pendingUsageLine(state.pendingChargesCents, copy, locale)
+    : undefined
 )
 
 const credits = (cents: number) =>

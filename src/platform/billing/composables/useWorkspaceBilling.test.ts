@@ -749,20 +749,20 @@ describe('useWorkspaceBilling', () => {
 
   describe('fetchBalance / computed balance', () => {
     it.for([
-      { fields: { pending_charges_cents: 135.5 }, expected: 135.5 },
-      { fields: { pending_charges_micros: 135 }, expected: 135 }
+      { field: 'pending_charges_cents', amount: 135.5 },
+      { field: 'pending_charges_micros', amount: 135 }
     ])(
-      'keeps the pending charge amount in cents',
-      async ({ fields, expected }) => {
+      'keeps the pending charge amount from $field in cents',
+      async ({ field, amount }) => {
         mockWorkspaceApi.getBillingBalance.mockResolvedValue({
           ...positiveBalance,
-          ...fields
+          [field]: amount
         })
 
         const billing = setupBilling()
         await billing.fetchBalance()
 
-        expect(billing.balance.value?.pendingChargesCents).toBe(expected)
+        expect(billing.balance.value?.pendingChargesCents).toBe(amount)
       }
     )
 
