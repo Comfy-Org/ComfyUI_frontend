@@ -5093,7 +5093,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     if (this.dirty_canvas || force_canvas) {
       this.drawFrontCanvas(nodesForFrontPass, graphForFrontPass)
-      runCanvasFramePhase(this, 'draw', this._maximumFrameGap)
     }
 
     runCanvasFramePhase(this, 'present', this._maximumFrameGap)
