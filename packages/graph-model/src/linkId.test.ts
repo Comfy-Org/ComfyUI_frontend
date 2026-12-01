@@ -5,7 +5,7 @@ import { canonicalLinkIdPattern, parseLinkId } from './linkId'
 describe('canonicalLinkIdPattern', () => {
   const max = Number.MAX_SAFE_INTEGER
   const boundaryValues = [0, 1, 9, 10, 99, max, max - 1, max - 10, 10 ** 15]
-  const samples = [
+  const samples = new Set([
     ...boundaryValues.flatMap((n) => [String(n), String(-n), String(n + 1)]),
     String(max + 1),
     '9007199254740999',
@@ -21,9 +21,9 @@ describe('canonicalLinkIdPattern', () => {
     ' 1',
     'NaN',
     'Infinity'
-  ]
+  ])
 
-  it.for(samples)('accepts %j exactly when parseLinkId does', (value) => {
+  it.for([...samples])('accepts %j exactly when parseLinkId does', (value) => {
     expect(canonicalLinkIdPattern.test(value)).toBe(
       parseLinkId(value) !== undefined
     )
