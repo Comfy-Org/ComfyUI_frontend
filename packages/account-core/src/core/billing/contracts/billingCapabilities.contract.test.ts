@@ -73,6 +73,7 @@ expectTypeOf<keyof CapabilitiesResponse>().toEqualTypeOf<
   | 'auto_top_up_setup'
   | 'billing_notice_audience'
   | 'billing_web_checkout_ui'
+  | 'billing_web_topup_hosted_methods'
   | 'cancel_takes_effect_immediately'
   | 'capabilities'
   | 'denied_reason_params'
