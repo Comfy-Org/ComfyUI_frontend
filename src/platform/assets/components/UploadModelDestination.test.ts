@@ -6,11 +6,13 @@ import { createI18n } from 'vue-i18n'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
   DeploymentModelUploadResult
 } from '@/platform/workspace/api/deploymentModelUploadApi'
+import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -43,11 +45,12 @@ function renderDialog(
   })
 }
 
-function pickDeployment() {
+function pickDeployment(buildId?: string) {
   Object.assign(useDeploymentPickStore(), {
     bootDeployment: {
       deployment_id: 'dep-1',
       release_id: 'release-1',
+      build_id: buildId,
       status: 'ready',
       can_start: false,
       created_at: '2026-10-01T00:00:00Z'
@@ -139,7 +142,7 @@ describe('UploadModelDialog destination', () => {
     await user.click(screen.getByRole('button', { name: copy.upload }))
 
     expect(await screen.findByText(copy.checking)).toBeInTheDocument()
-    finish({ ok: true, modelId: 'model-1' })
+    finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
     expect(await screen.findByText(copy.addingToDeployment)).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: enMessages.g.close })
@@ -229,6 +232,99 @@ describe('UploadModelDialog destination', () => {
     expect(
       screen.queryByRole('button', { name: copy.uploadToLibrary })
     ).not.toBeInTheDocument()
+  })
+
+  it.for([
+    {
+      case: 'this deployment with a build',
+      buildId: 'build-1',
+      destination: 'deployment' as const,
+      shown: true
+    },
+    {
+      case: 'this deployment without a build',
+      buildId: undefined,
+      destination: 'deployment' as const,
+      shown: false
+    },
+    {
+      case: 'the workspace library',
+      buildId: 'build-1',
+      destination: 'library' as const,
+      shown: false
+    }
+  ])(
+    'offers adding to the build, unticked, only for $case',
+    ({ buildId, destination, shown }) => {
+      pickDeployment(buildId)
+      renderDialog({ initialDestination: destination })
+
+      const uncheckedBox = screen.queryByRole('checkbox', {
+        name: copy.alsoToBuild,
+        checked: false
+      })
+      expect(uncheckedBox !== null).toBe(shown)
+    }
+  )
+
+  async function uploadAlsoToBuild() {
+    pickDeployment('build-1')
+    let finish!: (result: DeploymentModelUploadResult) => void
+    vi.spyOn(
+      deploymentModelUploadApi,
+      'uploadModelToDeployment'
+    ).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    vi.spyOn(
+      deploymentModelUploadApi,
+      'waitForDeploymentModel'
+    ).mockResolvedValue('ready')
+    const user = userEvent.setup()
+    renderDialog({ initialDestination: 'deployment' })
+
+    await user.click(screen.getByRole('checkbox', { name: copy.alsoToBuild }))
+    await user.upload(screen.getByTestId('upload-model-file-input'), lora)
+    const uploadButton = screen.getByRole('button', { name: copy.upload })
+    await vi.waitFor(() => expect(uploadButton).toBeEnabled())
+    await user.click(uploadButton)
+    finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+  }
+
+  it('says the build is getting a new version once the deployment has the file', async () => {
+    const addToBuild = vi
+      .spyOn(workspaceApi, 'addDeploymentBuildModel')
+      .mockResolvedValue({ releaseId: 'release-2' })
+
+    await uploadAlsoToBuild()
+
+    expect(await screen.findByText(copy.ready)).toBeInTheDocument()
+    expect(await screen.findByText(copy.addedToBuild)).toBeInTheDocument()
+    expect(addToBuild).toHaveBeenCalledExactlyOnceWith('ws-1', 'dep-1', {
+      blobId: 'blob-9',
+      type: 'loras',
+      filename: lora.name
+    })
+  })
+
+  it("says the build wasn't changed on its own line and still shows the deployment ready", async () => {
+    const message =
+      'The build already has another loras/my_style_v2.safetensors.'
+    vi.spyOn(workspaceApi, 'addDeploymentBuildModel').mockRejectedValue(
+      new WorkspaceApiError(message, 409, 'MODEL_NAME_TAKEN')
+    )
+
+    await uploadAlsoToBuild()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      `${copy.notAddedToBuild} ${message}`
+    )
+    expect(await screen.findByText(copy.ready)).toBeInTheDocument()
+    expect(screen.getByText(copy.findInLoader)).toBeInTheDocument()
+    expect(screen.queryByText(copy.addedToBuild)).not.toBeInTheDocument()
   })
 
   it('offers no build link with no deployment picked', () => {

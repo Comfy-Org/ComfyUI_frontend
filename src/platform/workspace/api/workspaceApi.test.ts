@@ -721,6 +721,60 @@ describe('workspaceApi', () => {
       ).rejects.toMatchObject({ status: 409, message })
     })
 
+    it("addDeploymentBuildModel() sends POST /workspaces/:id/deployments/:deployment/build-models with the upload, its folder and its name, and reads the new version's id", async () => {
+      mockAxiosInstance.post.mockResolvedValue({
+        data: { releaseId: 'release-2' }
+      })
+      const payload = {
+        blobId: 'blob-1',
+        type: 'loras',
+        filename: 'my_style_v2.safetensors'
+      }
+
+      await expect(
+        workspaceApi.addDeploymentBuildModel('ws-1', 'dep-1', payload)
+      ).resolves.toEqual({ releaseId: 'release-2' })
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/api/workspaces/ws-1/deployments/dep-1/build-models',
+        payload,
+        { headers: AUTH_HEADER }
+      )
+    })
+
+    it('addDeploymentBuildModel() turns a taken name into a WorkspaceApiError with its code and sentence', async () => {
+      const message =
+        'The build already has another loras/my_style_v2.safetensors.'
+      mockAxiosInstance.post.mockRejectedValue(
+        axiosRejection(409, { code: 'MODEL_NAME_TAKEN', message })
+      )
+
+      await expect(
+        workspaceApi.addDeploymentBuildModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras',
+          filename: 'my_style_v2.safetensors'
+        })
+      ).rejects.toMatchObject({
+        name: 'WorkspaceApiError',
+        status: 409,
+        code: 'MODEL_NAME_TAKEN',
+        message,
+        operation: 'addDeploymentBuildModel'
+      })
+    })
+
+    it('addDeploymentBuildModel() rejects an answer without the new version', async () => {
+      mockAxiosInstance.post.mockResolvedValue({ data: {} })
+
+      await expect(
+        workspaceApi.addDeploymentBuildModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras',
+          filename: 'my_style_v2.safetensors'
+        })
+      ).rejects.toMatchObject({ name: 'ZodError' })
+    })
+
     it('listDeploymentModels() reads GET /workspaces/:id/deployments/:deployment/models', async () => {
       mockAxiosInstance.get.mockResolvedValue({
         data: { addEnabled: true, models: [modelEntryBody('ready')] }

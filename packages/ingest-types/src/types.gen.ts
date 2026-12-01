@@ -100,6 +100,24 @@ export type AccessEventsPagination = {
 }
 
 /**
+ * The upload to add to the models of the deployment's Build.
+ */
+export type AddDeploymentBuildModelRequest = {
+  /**
+   * The blobId the model upload route answered.
+   */
+  blobId: string
+  /**
+   * The file name in that folder, a relative path with no `..`.
+   */
+  filename: string
+  /**
+   * The model folder, for example `loras` or `checkpoints`.
+   */
+  type: string
+}
+
+/**
  * The upload to add to the deployment, passed to comfy-deploy as written.
  */
 export type AddDeploymentModelRequest = {
@@ -5626,6 +5644,16 @@ export type DeployToCloudError = {
    * Human-readable detail, present for invalid_body and builder_rejected.
    */
   message?: string
+}
+
+/**
+ * The version cut with the model added.
+ */
+export type DeploymentBuildModelRelease = {
+  /**
+   * comfy-builder's id of the new Release.
+   */
+  releaseId: string
 }
 
 /**
@@ -26061,6 +26089,74 @@ export type ListWorkspaceDeploymentsResponses = {
 
 export type ListWorkspaceDeploymentsResponse =
   ListWorkspaceDeploymentsResponses[keyof ListWorkspaceDeploymentsResponses]
+
+export type AddWorkspaceDeploymentBuildModelData = {
+  body: AddDeploymentBuildModelRequest
+  path: {
+    /**
+     * Workspace ID (w-{uuid} format)
+     */
+    id: string
+    /**
+     * One of the workspace's deployments (dep-{uuid} format)
+     */
+    deployment_id: string
+  }
+  query?: never
+  url: '/api/workspaces/{id}/deployments/{deployment_id}/build-models'
+}
+
+export type AddWorkspaceDeploymentBuildModelErrors = {
+  /**
+   * `code` `INVALID_REQUEST`: a field is empty or the filename is not a safe relative path; or comfy-builder's own refusal of the save or the cut, with its status and body unchanged; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: DeploymentModelsRefusalBody
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  402: PlatformPassthroughBody
+  /**
+   * An API key (these routes need a signed-in session), or the rollout flag is off for this account, as `code` and `message`; or the platform's own 403, unchanged. For a web session, `code` may also be one of the SessionWriteForbidden refusals. A credential these routes never take, such as `X-ComfyAPI-Secret`, and the session while `web_session_enabled` is off for the user, get ingest's authentication refusal instead, AuthTypeNotAllowedError with `accepted` and no `code`, before any other check. See DeploymentModelsForbiddenBody.
+   */
+  403: DeploymentModelsForbiddenBody
+  /**
+   * Workspace not found, the caller is not a member, the deployment id is not one, the deployment is deleted, or comfy-builder does not name the Build its Release was cut from: ingest's own refusal, `code` `NOT_FOUND`. Or the platform's own 404, its body unchanged and without `code`.
+   */
+  404: DeploymentModelsRefusalBody
+  /**
+   * `code` `MODEL_NAME_TAKEN`: the Build already lists a model with this type and filename from another upload. Or comfy-builder's own 409, unchanged: the save found the Build changed twice, or the workspace has reached its release limit.
+   */
+  409: DeploymentModelsRefusalBody
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  429: PlatformPassthroughBody
+  /**
+   * Ingest could not read the workspace or mint the caller's token (`code` `INTERNAL_ERROR` and `message`, before any platform call); or the platform's own 500, unchanged, which need not carry a `code`: comfy-builder answers a storage or database failure with only `message`.
+   */
+  500: PlatformPassthroughBody
+  /**
+   * comfy-deploy or comfy-builder could not be asked, refused the token ingest minted (its 401), or is not configured in this environment, as `code` and `message`; or the platform's own 503, unchanged, such as comfy-deploy's `{error, message}` for a request that ran past its deadline.
+   */
+  503: PlatformPassthroughBody
+}
+
+export type AddWorkspaceDeploymentBuildModelError =
+  AddWorkspaceDeploymentBuildModelErrors[keyof AddWorkspaceDeploymentBuildModelErrors]
+
+export type AddWorkspaceDeploymentBuildModelResponses = {
+  /**
+   * The new version was cut; poll it by its releaseId
+   */
+  200: DeploymentBuildModelRelease
+}
+
+export type AddWorkspaceDeploymentBuildModelResponse =
+  AddWorkspaceDeploymentBuildModelResponses[keyof AddWorkspaceDeploymentBuildModelResponses]
 
 export type CreateWorkspaceDeploymentModelUploadData = {
   body: DeploymentModelUploadRequest

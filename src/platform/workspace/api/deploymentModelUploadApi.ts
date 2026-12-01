@@ -21,7 +21,7 @@ export interface DeploymentModelTarget {
 }
 
 export type DeploymentModelUploadResult =
-  | { ok: true; modelId: string }
+  | { ok: true; modelId: string; blobId: string }
   | {
       ok: false
       reason: 'notOn' | 'refused' | 'cancelled' | 'failed'
@@ -296,7 +296,7 @@ async function addToDeployment(
   )
   if (added === 'notOn') return { ok: false, reason: 'notOn' }
   const stopped = await fillUpload(file, target, created, options)
-  if (!stopped) return { ok: true, modelId: added.id }
+  if (!stopped) return { ok: true, modelId: added.id, blobId: created.blobId }
   if (!created.parts) return { ...stopped, mayBeListed: true }
   return removeAfter(target, added.id, stopped)
 }

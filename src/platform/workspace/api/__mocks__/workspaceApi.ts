@@ -54,6 +54,7 @@ export const workspaceApi = vi.mockObject<typeof realWorkspaceApi>(
       status: 'adding',
       type
     }),
+    addDeploymentBuildModel: async () => ({ releaseId: 'release-2' }),
     listDeploymentModels: async () => [],
     removeDeploymentModel: async () => {},
     setDefaultDeployment: async () => {},

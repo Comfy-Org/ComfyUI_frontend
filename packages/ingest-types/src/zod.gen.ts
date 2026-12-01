@@ -75,6 +75,15 @@ export const zAccessEventsPagination = z.object({
 })
 
 /**
+ * The upload to add to the models of the deployment's Build.
+ */
+export const zAddDeploymentBuildModelRequest = z.object({
+  blobId: z.string(),
+  filename: z.string(),
+  type: z.string()
+})
+
+/**
  * The upload to add to the deployment, passed to comfy-deploy as written.
  */
 export const zAddDeploymentModelRequest = z.object({
@@ -3032,6 +3041,13 @@ export const zDeployToCloudError = z.object({
     'builder_busy'
   ]),
   message: z.string().optional()
+})
+
+/**
+ * The version cut with the model added.
+ */
+export const zDeploymentBuildModelRelease = z.object({
+  releaseId: z.string()
 })
 
 /**
@@ -9936,6 +9952,20 @@ export const zListWorkspaceDeploymentsQuery = z.object({
  * The workspace's live deployments, newest first
  */
 export const zListWorkspaceDeploymentsResponse = zWorkspaceDeploymentList
+
+export const zAddWorkspaceDeploymentBuildModelBody =
+  zAddDeploymentBuildModelRequest
+
+export const zAddWorkspaceDeploymentBuildModelPath = z.object({
+  id: z.string(),
+  deployment_id: z.string()
+})
+
+/**
+ * The new version was cut; poll it by its releaseId
+ */
+export const zAddWorkspaceDeploymentBuildModelResponse =
+  zDeploymentBuildModelRelease
 
 export const zCreateWorkspaceDeploymentModelUploadBody =
   zDeploymentModelUploadRequest
