@@ -1,4 +1,4 @@
-# ADR-NODE-PREVIEW-0060: Preview display is a widget component
+# ADR-NODE-PREVIEW-0065: Preview display is a widget component
 
 Date: 2026-11-17
 
