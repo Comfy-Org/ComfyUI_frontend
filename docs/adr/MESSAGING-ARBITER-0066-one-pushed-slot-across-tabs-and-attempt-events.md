@@ -51,8 +51,10 @@ attempt.
 
 ## Consequences
 
-Where Web Locks are missing, the slot falls back to one tab only; the
-budget re-check under the claim still prevents a double spend in the common
-case but is not a cross-tab guarantee there. Producer adapters (onboarding,
+The adapter step passes `navigator.locks`; where Web Locks are missing it
+passes `createTabLocalLocks()`, which holds the slot for one tab only. The
+budget re-check under the claim still stops a second spend once one tab has
+confirmed a render, but two tabs claiming at the same instant are not
+excluded there. Producer adapters (onboarding,
 What's New/release, CMS, PostHog, custom) are still next on #22003; until
 one exists, nothing calls these modules.

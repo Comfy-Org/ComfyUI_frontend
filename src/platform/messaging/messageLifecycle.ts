@@ -6,7 +6,7 @@ import type { MessageEnvelope, MessageExposure } from './messageArbiter'
  * it starts when the decision is made and ends with exactly one final
  * outcome.
  */
-export type LifecycleKind =
+type LifecycleKind =
   | 'eligible'
   | 'shown'
   | 'deferred'
@@ -18,17 +18,6 @@ export type LifecycleKind =
   | 'expired'
   | 'displaced'
 
-const FINAL_KINDS: ReadonlySet<LifecycleKind> = new Set([
-  'deferred',
-  'suppressed',
-  'collision',
-  'dismissed',
-  'actioned',
-  'completed',
-  'expired',
-  'displaced'
-])
-
 /** Final outcomes that need the message to have rendered first. */
 const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
   'dismissed',
@@ -38,12 +27,15 @@ const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
   'displaced'
 ])
 
-/** Final outcomes that only make sense before a render. */
-const BEFORE_SHOWN: ReadonlySet<LifecycleKind> = new Set([
-  'deferred',
-  'suppressed',
-  'collision'
-])
+/**
+ * Whether a step may follow the attempt's state. `shown` comes once; every
+ * other step is final, and render outcomes need `shown` while `deferred`,
+ * `suppressed` and `collision` need its absence.
+ */
+function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
+  if (kind === 'shown') return !shown
+  return AFTER_SHOWN.has(kind) === shown
+}
 
 export interface MessageIdentity {
   installId: string
@@ -67,7 +59,6 @@ export interface LifecycleEvent {
 interface Attempt {
   message: Pick<MessageEnvelope, 'id' | 'version'>
   shown: boolean
-  final: boolean
 }
 
 export interface AttemptTracker {
@@ -123,24 +114,15 @@ export function createAttemptTracker(
   return {
     begin(message, at) {
       const attemptId = newId()
-      const attempt: Attempt = { message, shown: false, final: false }
+      const attempt: Attempt = { message, shown: false }
       attempts.set(attemptId, attempt)
       return event(attemptId, attempt, 'eligible', at)
     },
     record(attemptId, kind, at, reason) {
       const attempt = attempts.get(attemptId)
-      if (!attempt || attempt.final) return null
-      if (kind === 'shown') {
-        if (attempt.shown) return null
-        attempt.shown = true
-        return event(attemptId, attempt, kind, at, reason)
-      }
-      if (AFTER_SHOWN.has(kind) && !attempt.shown) return null
-      if (BEFORE_SHOWN.has(kind) && attempt.shown) return null
-      if (FINAL_KINDS.has(kind)) {
-        attempt.final = true
-        attempts.delete(attemptId)
-      }
+      if (!attempt || !stepAllowed(attempt.shown, kind)) return null
+      if (kind === 'shown') attempt.shown = true
+      else attempts.delete(attemptId)
       return event(attemptId, attempt, kind, at, reason)
     },
     setIdentity(next) {

@@ -11,7 +11,7 @@
 const SLOT_LOCK_NAME = 'Comfy.Messaging.PushedSlot'
 const DEFAULT_RENDER_TIMEOUT_MS = 5_000
 
-export type BudgetUse = 'none' | 'daily' | 'tester'
+type BudgetUse = 'none' | 'daily' | 'tester'
 
 export interface DailyBudget {
   /** The caller's local day, for example `2026-12-01`. */
@@ -45,7 +45,7 @@ export interface SlotRequest {
   renderTimeoutMs?: number
 }
 
-export interface SlotClaim {
+interface SlotClaim {
   /** Spends the budget. Returns false if the claim already ended. */
   confirmRender: () => boolean
   /** Frees the slot. Safe to call more than once. */
@@ -158,16 +158,6 @@ export function createTabLocalLocks(): SlotLocks {
         held.delete(name)
       }
     }
-  }
-}
-
-/** The origin's Web Locks, or a one-tab fallback where they are missing. */
-export function browserSlotLocks(): SlotLocks {
-  const locks = globalThis.navigator?.locks
-  if (!locks) return createTabLocalLocks()
-  return {
-    request: (name, options, callback) =>
-      locks.request(name, options, (lock) => callback(lock))
   }
 }
 
