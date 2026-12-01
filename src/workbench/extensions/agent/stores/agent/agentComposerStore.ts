@@ -500,6 +500,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     pendingCaret.value = null
   }
 
+  function focusAtEnd(): void {
+    pendingCaret.value = {
+      textOffset: draft.value.length,
+      referenceIndex: prompt.value.references.length
+    }
+  }
+
   function clearErrorContext(): void {
     const references = prompt.value.references.filter(
       (item) => item.kind !== 'error'
@@ -1446,6 +1453,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     gateHold,
     draftRevision: computed(() => revision.value),
     pendingCaret,
+    focusAtEnd,
     clearPendingCaret,
     rejectedDraftUnchanged,
     markRejectedDraft,

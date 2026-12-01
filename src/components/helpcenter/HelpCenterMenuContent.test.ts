@@ -14,6 +14,9 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useManagerState } from '@/platform/customNodes/manager/composables/useManagerState'
 
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+
 import HelpCenterMenuContent from './HelpCenterMenuContent.vue'
 
 beforeEach(() => {
@@ -45,6 +48,16 @@ vi.mock(import('@/platform/distribution/types'), () => ({
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
+
+const agent = vi.hoisted(() => ({
+  withConsent: vi.fn(async (_trigger: string, onAccept: () => void) =>
+    onAccept()
+  )
+}))
+vi.mock<unknown>(
+  import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
+  () => ({ useAgentConsent: () => ({ withConsent: agent.withConsent }) })
+)
 
 vi.mock<unknown>(import('@/utils/envUtil'), () => ({
   electronAPI: () => null
@@ -285,5 +298,60 @@ describe('HelpCenterMenuContent ComfyUI update', () => {
     expect(useToast().toasts).not.toContainEqual(
       expect.objectContaining({ kind: 'success' })
     )
+  })
+})
+
+describe('HelpCenterMenuContent ask agent item', () => {
+  beforeEach(() => {
+    distribution.isCloud = false
+    useAgentPanelStore().enabled = true
+    agent.withConsent.mockClear()
+  })
+
+  it('sits between Give Feedback and Help & Support', () => {
+    renderComponent()
+
+    const labels = screen
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent.trim())
+      .slice(0, 3)
+    expect(labels).toEqual(['Give Feedback', 'Ask agent', 'Help & Support'])
+  })
+
+  it('opens the agent panel after consent and closes the help center', async () => {
+    const { user, emitted } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
+
+    expect(agent.withConsent).toHaveBeenCalledWith(
+      'button_click',
+      expect.any(Function)
+    )
+    expect(useAgentPanelStore().isVisible).toBe(true)
+    expect(emitted('close')).toHaveLength(1)
+  })
+
+  it('asks the composer to take focus when the panel opens', async () => {
+    const { user } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
+
+    expect(useAgentComposerStore().pendingCaret).toEqual({
+      textOffset: 0,
+      referenceIndex: 0
+    })
+  })
+
+  it.for([
+    { name: 'on Cloud', isCloud: true, enabled: true },
+    { name: 'when the agent is off', isCloud: false, enabled: false }
+  ])('is hidden $name', ({ isCloud, enabled }) => {
+    distribution.isCloud = isCloud
+    useAgentPanelStore().enabled = enabled
+    renderComponent()
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'Ask agent' })
+    ).not.toBeInTheDocument()
   })
 })
