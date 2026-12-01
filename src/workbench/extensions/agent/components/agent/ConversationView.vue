@@ -6,7 +6,7 @@ import {
   useIntersectionObserver,
   useResizeObserver
 } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -25,6 +25,7 @@ import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agen
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
 
+import { conversationFollowKey } from './conversationFollow'
 import AgentMessage from './message/AgentMessage.vue'
 import UserMessage from './message/UserMessage.vue'
 
@@ -95,9 +96,14 @@ watch([() => skills.enabled, () => skills.scope], () => {
   if (hasSkills.value) refreshSkills()
 })
 
+type FollowIntent =
+  | { kind: 'latest' }
+  | { kind: 'reading' }
+  | { kind: 'paused'; traceId: string }
+
 const scrollContainer = ref<HTMLElement>()
 const content = ref<HTMLElement>()
-const shouldFollowLatest = ref(true)
+const followIntent = ref<FollowIntent>({ kind: 'latest' })
 const atBottom = ref(true)
 const bottomGracePx = 16
 const followIntentTolerancePx = 1
@@ -117,26 +123,67 @@ function clearPendingProgrammaticScroll(): void {
   pendingProgrammaticScroll = undefined
 }
 
-useEventListener(scrollContainer, 'pointerdown', clearPendingProgrammaticScroll)
-useEventListener(scrollContainer, 'keydown', clearPendingProgrammaticScroll)
-useEventListener(scrollContainer, 'wheel', clearPendingProgrammaticScroll, {
+function distanceFromBottom(element: HTMLElement): number {
+  return element.scrollHeight - element.scrollTop - element.clientHeight
+}
+
+function isAtBottom(element: HTMLElement): boolean {
+  return distanceFromBottom(element) <= bottomGracePx
+}
+
+function followIntentAt(element: HTMLElement): FollowIntent {
+  return {
+    kind:
+      distanceFromBottom(element) <= followIntentTolerancePx
+        ? 'latest'
+        : 'reading'
+  }
+}
+
+function resolvePausedFollow(element: HTMLElement): void {
+  followIntent.value = { kind: isAtBottom(element) ? 'latest' : 'reading' }
+}
+
+function handleUserScrollInput(event: Event): void {
+  clearPendingProgrammaticScroll()
+  const element = scrollContainer.value
+  if (followIntent.value.kind !== 'paused' || !element) return
+  if (event.type === 'pointerdown' && event.target !== element) return
+  resolvePausedFollow(element)
+}
+
+useEventListener(scrollContainer, 'pointerdown', handleUserScrollInput)
+useEventListener(scrollContainer, 'keydown', handleUserScrollInput)
+useEventListener(scrollContainer, 'wheel', handleUserScrollInput, {
   passive: true
 })
-useEventListener(
-  scrollContainer,
-  'touchstart',
-  clearPendingProgrammaticScroll,
-  {
-    passive: true
-  }
-)
+useEventListener(scrollContainer, 'touchstart', handleUserScrollInput, {
+  passive: true
+})
 
 onBeforeUnmount(clearPendingProgrammaticScroll)
+
+function pauseForTrace(traceId: string): void {
+  followIntent.value = { kind: 'paused', traceId }
+}
+
+function settleTrace(traceId: string): void {
+  const element = scrollContainer.value
+  if (
+    followIntent.value.kind !== 'paused' ||
+    followIntent.value.traceId !== traceId ||
+    !element
+  )
+    return
+  resolvePausedFollow(element)
+}
+
+provide(conversationFollowKey, { pauseForTrace, settleTrace })
 
 function scrollToLatest(): void {
   const element = scrollContainer.value
   if (!element) return
-  shouldFollowLatest.value = true
+  followIntent.value = { kind: 'latest' }
   atBottom.value = true
   const target = Math.max(0, element.scrollHeight - element.clientHeight)
   clearPendingProgrammaticScroll()
@@ -154,9 +201,7 @@ function scrollToLatest(): void {
 useEventListener(scrollContainer, 'scroll', () => {
   const element = scrollContainer.value
   if (!element) return
-  atBottom.value =
-    element.scrollHeight - element.scrollTop - element.clientHeight <=
-    bottomGracePx
+  atBottom.value = isAtBottom(element)
   if (
     pendingProgrammaticScroll &&
     Math.abs(element.scrollTop - pendingProgrammaticScroll.target) <=
@@ -165,23 +210,26 @@ useEventListener(scrollContainer, 'scroll', () => {
     clearPendingProgrammaticScroll()
     return
   }
-  shouldFollowLatest.value =
-    element.scrollHeight - element.scrollTop - element.clientHeight <=
-    followIntentTolerancePx
+  if (followIntent.value.kind !== 'paused')
+    followIntent.value = followIntentAt(element)
   clearPendingProgrammaticScroll()
 })
 
 function followLatestAfterResize(): void {
   const element = scrollContainer.value
   if (!element || element.clientHeight === 0) return
-  atBottom.value =
-    element.scrollHeight - element.scrollTop - element.clientHeight <=
-    bottomGracePx
-  if (shouldFollowLatest.value) scrollToLatest()
+  atBottom.value = isAtBottom(element)
+  if (followIntent.value.kind === 'latest') scrollToLatest()
 }
 
 useResizeObserver(content, followLatestAfterResize)
 useResizeObserver(scrollContainer, followLatestAfterResize)
+
+const showLatest = computed(
+  () =>
+    followIntent.value.kind === 'reading' ||
+    (followIntent.value.kind === 'paused' && !atBottom.value)
+)
 
 const latestContentSignal = computed(() => {
   const last = entries.at(-1)
@@ -201,7 +249,7 @@ watch(
   (current, previous) => {
     if (current == null || previous == null) return
     pendingConversationId = current
-    shouldFollowLatest.value = true
+    followIntent.value = { kind: 'latest' }
   }
 )
 
@@ -210,7 +258,7 @@ watch(
   async () => {
     if (entries.length === 0) {
       pendingConversationId = undefined
-      shouldFollowLatest.value = true
+      followIntent.value = { kind: 'latest' }
       return
     }
     if (
@@ -219,7 +267,7 @@ watch(
     )
       return
     pendingConversationId = undefined
-    shouldFollowLatest.value = true
+    followIntent.value = { kind: 'latest' }
     await nextTick()
     scrollToLatest()
   }
@@ -228,9 +276,9 @@ watch(
 watch(
   latestContentSignal,
   async () => {
-    if (!shouldFollowLatest.value) return
+    if (followIntent.value.kind !== 'latest') return
     await nextTick()
-    if (!shouldFollowLatest.value) return
+    if (followIntent.value.kind !== 'latest') return
     scrollToLatest()
   },
   { flush: 'post', immediate: true }
@@ -246,7 +294,8 @@ watch(
         cn(
           'h-full overflow-y-auto',
           !atTop && 'mask-t-from-[calc(100%-2rem)]',
-          !atBottom && 'mask-b-from-[calc(100%-2rem)]'
+          !atBottom && 'mask-b-from-[calc(100%-2rem)]',
+          followIntent.kind === 'paused' && '[overflow-anchor:none]'
         )
       "
     >
@@ -310,7 +359,7 @@ watch(
     </div>
 
     <Button
-      v-if="!shouldFollowLatest"
+      v-if="showLatest"
       :tooltip="t('agent.latest')"
       type="button"
       variant="secondary"
