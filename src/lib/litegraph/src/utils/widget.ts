@@ -51,7 +51,7 @@ function localeNumberSymbols(locale: string) {
   return {
     digits: Array.from({ length: 10 }, (_, digit) => format.format(digit)),
     decimal: symbol('decimal') ?? '.',
-    group: symbol('group') ?? '',
+    group: symbol('group'),
     minusSign: symbol('minusSign') ?? '-',
     bidiMarks: parts
       .filter((part) => part.type === 'literal')
@@ -59,19 +59,43 @@ function localeNumberSymbols(locale: string) {
   }
 }
 
+function escapeForCharacterClass(chars: string) {
+  return chars.replace(/[\\\]^-]/g, '\\$&')
+}
+
+function resolveSeparators(
+  numberToken: string,
+  decimals: ReadonlySet<string>,
+  groups: ReadonlySet<string>
+) {
+  const chars = Array.from(numberToken)
+  const decimalIndex = chars.findLastIndex((char) => decimals.has(char))
+  return chars
+    .map((char, index) =>
+      index === decimalIndex ? '.' : groups.has(char) ? '' : char
+    )
+    .join('')
+}
+
 function toAsciiNumber(input: string, locales: readonly string[]) {
   const symbols = locales.map(localeNumberSymbols)
-  const decimals = ['.', ...symbols.map(({ decimal }) => decimal)]
-  const replacements = new Map([
-    ...symbols.flatMap(({ digits, group, minusSign, bidiMarks }) => [
+  const decimals = new Set(['.', ...symbols.map(({ decimal }) => decimal)])
+  const groups = new Set(
+    symbols.flatMap(({ group }) => (group === undefined ? [] : [group]))
+  )
+  const replacements = new Map(
+    symbols.flatMap(({ digits, minusSign, bidiMarks }) => [
       ...digits.map<[string, string]>((digit, value) => [digit, `${value}`]),
       ...bidiMarks.map<[string, string]>((mark) => [mark, '']),
-      [minusSign, '-'] satisfies [string, string],
-      [group, ''] satisfies [string, string]
-    ]),
-    ...decimals.map<[string, string]>((decimal) => [decimal, '.'])
-  ])
-  return Array.from(input, (char) => replacements.get(char) ?? char).join('')
+      [minusSign, '-'] satisfies [string, string]
+    ])
+  )
+  const separators = escapeForCharacterClass([...decimals, ...groups].join(''))
+  return Array.from(input, (char) => replacements.get(char) ?? char)
+    .join('')
+    .replace(new RegExp(`[\\d${separators}]+`, 'gu'), (numberToken) =>
+      resolveSeparators(numberToken, decimals, groups)
+    )
 }
 
 /**
