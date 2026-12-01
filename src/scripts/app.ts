@@ -794,6 +794,10 @@ export class ComfyApp implements IComfyApp {
           const totalMedia =
             imageFiles.length + audioFiles.length + videoFiles.length
           const hasMultipleMedia = totalMedia > 1
+          // Holding Alt (Option on macOS) loads dropped media into Load
+          // nodes in the current workflow instead of opening a workflow
+          // embedded in the file.
+          const dropAsMedia = event.altKey && totalMedia > 0
 
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
@@ -804,7 +808,7 @@ export class ComfyApp implements IComfyApp {
             }
           }
 
-          if (hasMultipleMedia) {
+          if (hasMultipleMedia || dropAsMedia) {
             if (imageFiles.length > 0) {
               await this.handleFileList(imageFiles)
             }
