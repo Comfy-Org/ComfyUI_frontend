@@ -998,60 +998,6 @@ export class GroupNodeHandler {
           }
         }
 
-        const replacedOutputTargets: {
-          groupOutputId: number
-          targetNode: LGraphNode
-          targetSlot: number
-        }[] = []
-        const reconnectOutputs = () => {
-          for (
-            let groupOutputId = 0;
-            groupOutputId < node.outputs.length;
-            groupOutputId++
-          ) {
-            const links = outputLinks(graph, node.id, groupOutputId)
-            for (const link of links) {
-              const slot = newToOldOutputMap[groupOutputId]
-              if (!slot) continue
-              const targetNode = graph.getNodeById(link.target_id)
-              const newNode = createdNodes.at(slot.node.index ?? 0)
-              if (targetNode) {
-                try {
-                  newNode?.connect(slot.slot, targetNode, link.target_slot)
-                } finally {
-                  const replacement =
-                    targetNode.graph === graph
-                      ? targetNode.getInputLink(link.target_slot)
-                      : null
-                  if (
-                    newNode &&
-                    replacement?.origin_id === newNode.id &&
-                    replacement.origin_slot === slot.slot
-                  ) {
-                    replacedOutputTargets.push({
-                      groupOutputId,
-                      targetNode,
-                      targetSlot: link.target_slot
-                    })
-                  }
-                }
-              }
-            }
-          }
-        }
-        const restoreOutputs = () => {
-          for (const {
-            groupOutputId,
-            targetNode,
-            targetSlot
-          } of replacedOutputTargets) {
-            if (graph.getNodeById(node.id) !== node) continue
-            if (graph.getNodeById(targetNode.id) !== targetNode) continue
-            if (targetNode.getInputLink(targetSlot)) continue
-            node.connect(groupOutputId, targetNode, targetSlot)
-          }
-        }
-
         for (const [
           sourceIndex,
           sourceSlot,
@@ -1070,10 +1016,46 @@ export class GroupNodeHandler {
         }
         yield { phase: 'widgets', apply: updateWidgets }
         yield { phase: 'reconnect', apply: reconnectInputs }
-        yield {
-          phase: 'reconnect',
-          apply: reconnectOutputs,
-          compensate: restoreOutputs
+        // Keep each external output replacement as its own lifecycle step so
+        // expansion ownership is revalidated before the next original link is
+        // touched. A connection callback can invalidate a member synchronously.
+        for (
+          let groupOutputId = 0;
+          groupOutputId < node.outputs.length;
+          groupOutputId++
+        ) {
+          for (const link of outputLinks(graph, node.id, groupOutputId)) {
+            const slot = newToOldOutputMap[groupOutputId]
+            if (!slot) continue
+            const targetNode = graph.getNodeById(link.target_id)
+            const newNode = createdNodes.at(slot.node.index ?? 0)
+            if (!targetNode || !newNode) continue
+
+            let replacedOutput = false
+            yield {
+              phase: 'reconnect',
+              apply: () => {
+                try {
+                  newNode.connect(slot.slot, targetNode, link.target_slot)
+                } finally {
+                  const replacement =
+                    targetNode.graph === graph
+                      ? targetNode.getInputLink(link.target_slot)
+                      : null
+                  replacedOutput =
+                    replacement?.origin_id === newNode.id &&
+                    replacement.origin_slot === slot.slot
+                }
+              },
+              compensate: () => {
+                if (!replacedOutput) return
+                if (graph.getNodeById(node.id) !== node) return
+                if (graph.getNodeById(targetNode.id) !== targetNode) return
+                if (targetNode.getInputLink(link.target_slot)) return
+                node.connect(groupOutputId, targetNode, link.target_slot)
+              }
+            }
+          }
         }
       }
     })
