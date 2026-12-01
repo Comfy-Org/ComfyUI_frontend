@@ -17,7 +17,7 @@ import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { useWidgetFavoriteStore } from '@/stores/widgetFavoriteStore'
-import { collectAllNodes } from '@/utils/graphTraversalUtil'
+import { collectAllNodes, getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
 interface FavoritedWidget {
   nodeLocatorId: NodeLocatorId
@@ -201,8 +201,8 @@ export function adoptSavedFavoritedWidgets(graph: LGraph): void {
   if (favorites.entries(graph.id).length) return
   const ids = uniq(
     savedFavorites(graph, stored).flatMap(({ nodeLocatorId, widgetName }) => {
-      const parsed = parseNodeLocatorId(nodeLocatorId)
-      return parsed ? [widgetId(graph.id, parsed.localNodeId, widgetName)] : []
+      const node = getNodeByLocatorId(graph, nodeLocatorId)
+      return node ? [widgetId(graph.id, node.id, widgetName)] : []
     })
   )
   ids.forEach((id, rank) => favorites.set(id, { rank }))

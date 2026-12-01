@@ -290,6 +290,23 @@ describe('useFavoritedWidgetsStore', () => {
       ])
     })
 
+    it('drops a subgraph-scoped favorite whose interior node is missing instead of matching a root node with the same id', () => {
+      const { subgraph } = createPromotingSubgraph()
+      const sampler = addNode(3, 'KSampler', ['seed'])
+
+      adoptIntoLiveGraph({
+        version: 2,
+        favorites: [{ nodeLocatorId: `${subgraph.id}:3`, widgetName: 'seed' }]
+      })
+
+      expect(
+        useFavoritedWidgetsStore().isFavorited(
+          sampler,
+          widgetOf(sampler, 'seed')
+        )
+      ).toBe(false)
+    })
+
     it('moves an unversioned favorite on a promoted interior source to its host input', () => {
       const { subgraph, interior } = createPromotingSubgraph()
       const host = addHost(subgraph, 5)
