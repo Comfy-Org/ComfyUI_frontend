@@ -40,6 +40,14 @@ describe('InlineErrorReference', () => {
     expect(icon).not.toHaveClass('icon-[lucide--circle-alert]')
   })
 
+  it('keeps the severity icon for the workflow issues entry point', () => {
+    renderChip(context({ entryPoint: 'workflow_issues' }))
+
+    expect(screen.getByTestId('error-reference-icon')).toHaveClass(
+      'icon-[lucide--circle-alert]'
+    )
+  })
+
   it('shows the label for error severity', () => {
     renderChip(context())
 
