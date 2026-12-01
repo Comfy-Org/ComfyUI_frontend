@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, nextTick, ref, useTemplateRef } from 'vue'
 
+import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { AssetKindKey } from './types'
@@ -13,6 +14,7 @@ const { items, max } = defineProps<{
 
 const emit = defineEmits<{
   reorder: [ids: string[]]
+  deselect: [id: string]
 }>()
 
 const assetKind = inject(AssetKindKey)
@@ -113,6 +115,19 @@ function dropAtEnd() {
         >
           {{ index + 1 }}
         </span>
+        <Button
+          variant="inverted"
+          size="unset"
+          :aria-label="
+            $t('widgets.uploadSelect.removeSelection', {
+              name: item.label ?? item.name
+            })
+          "
+          class="absolute top-0.5 right-0.5 size-4 rounded-full"
+          @click.stop="emit('deselect', item.id)"
+        >
+          <i class="icon-[lucide--x] size-3" />
+        </Button>
       </li>
       <li
         v-if="items.length < max"

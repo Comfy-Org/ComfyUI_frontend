@@ -10,7 +10,14 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { widgets: { uploadSelect: { nextSelectionSlot: '{index}. Empty' } } }
+    en: {
+      widgets: {
+        uploadSelect: {
+          nextSelectionSlot: '{index}. Empty',
+          removeSelection: 'Remove {name}'
+        }
+      }
+    }
   }
 })
 
@@ -21,11 +28,12 @@ const items: FormDropdownItem[] = ['a.png', 'b.png', 'c.png'].map((name) => ({
 
 function renderOrder({ max = items.length } = {}) {
   const onReorder = vi.fn()
+  const onDeselect = vi.fn()
   render(FormDropdownSelectionOrder, {
-    props: { items, max, onReorder },
+    props: { items, max, onReorder, onDeselect },
     global: { plugins: [i18n] }
   })
-  return { onReorder, entries: screen.getAllByRole('listitem') }
+  return { onReorder, onDeselect, entries: screen.getAllByRole('listitem') }
 }
 
 describe('FormDropdownSelectionOrder', () => {
@@ -52,6 +60,16 @@ describe('FormDropdownSelectionOrder', () => {
     await user.keyboard(key)
 
     expect(onReorder.mock.lastCall).toEqual(expected && [expected])
+  })
+
+  it('deselects the entry whose remove button is clicked', async () => {
+    const user = userEvent.setup()
+    const { onDeselect, onReorder } = renderOrder()
+
+    await user.click(screen.getByRole('button', { name: 'Remove b.png' }))
+
+    expect(onDeselect).toHaveBeenCalledExactlyOnceWith('b.png')
+    expect(onReorder).not.toHaveBeenCalled()
   })
 
   it('moves a dragged entry to the slot it is dropped on', async () => {

@@ -60,6 +60,7 @@ const emit = defineEmits<{
   (e: 'search-enter'): void
   (e: 'show-picker'): void
   (e: 'reorder', ids: string[]): void
+  (e: 'deselect', id: string): void
 }>()
 
 const filterSelected = defineModel<string>('filterSelected')
@@ -170,6 +171,7 @@ const onWheel = (event: WheelEvent) => {
       :items="selectedItems"
       :max="maxSelectable"
       @reorder="emit('reorder', $event)"
+      @deselect="emit('deselect', $event)"
     />
     <div
       v-if="menuItems.length === 0 && !hasMore"

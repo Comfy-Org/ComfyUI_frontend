@@ -55,6 +55,7 @@ const MockFormDropdownMenu = {
       </button>
       <button type="button" @click="$emit('search-enter')">Search enter</button>
       <button type="button" @click="$emit('reorder', selectedItems.map((item) => item.id).reverse())">Reverse selection</button>
+      <button type="button" @click="$emit('deselect', 'first')">Deselect first</button>
     </div>`
 }
 
@@ -386,6 +387,36 @@ describe('FormDropdown', () => {
 
     expect([...onUpdateSelected.mock.lastCall![0]]).toEqual(['first', 'third'])
   })
+
+  it.for([
+    { name: 'removes it', minSelected: 0, expected: ['third'] },
+    { name: 'refuses below min', minSelected: 2, expected: undefined }
+  ])(
+    '$name when an item is deselected from the selection strip',
+    async ({ minSelected, expected }) => {
+      const onUpdateSelected = vi.fn()
+      const { user } = mountDropdown(
+        [
+          createItem('first', 'first.png'),
+          createItem('second', 'second.png'),
+          createItem('third', 'third.png')
+        ],
+        {
+          multiple: 3,
+          minSelected,
+          selected: new Set(['first', 'third']),
+          onUpdateSelected
+        }
+      )
+      await openDropdown(user)
+
+      await user.click(screen.getByRole('button', { name: 'Deselect first' }))
+
+      expect(onUpdateSelected.mock.lastCall).toEqual(
+        expected && [new Set(expected)]
+      )
+    }
+  )
 
   it('ignores a rearranged selection once the dropdown is disabled', async () => {
     const onUpdateSelected = vi.fn()
