@@ -785,6 +785,25 @@ describe('useAgentConsent', () => {
     expect(panel.pendingCloudHandoff).toBe('Run on Cloud')
   })
 
+  it('sends the hand-off prompt instead of pre-filling it in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('blank_canvas'))
+    assert.exists(opener)
+
+    await expect(
+      opener.open('A knitted octopus', () => true, 'send')
+    ).resolves.toBe(true)
+
+    expect(panel.pendingSendPrompt).toBe('A knitted octopus')
+    expect(panel.pendingCloudHandoff).toBeNull()
+  })
+
   it('does not show consent when the panel becomes unavailable during the consent read', async ({
     onTestFinished
   }) => {

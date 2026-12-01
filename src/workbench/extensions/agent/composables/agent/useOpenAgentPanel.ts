@@ -14,15 +14,21 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
     isActive = false
   })
 
+  /** `mode: 'send'` sends the prompt as the next message instead of pre-filling the composer. */
   async function open(
     prompt?: string,
-    isStillWanted: () => boolean = () => true
+    isStillWanted: () => boolean = () => true,
+    mode: 'prefill' | 'send' = 'prefill'
   ): Promise<boolean> {
+    const handOff = (text: string) => {
+      if (mode === 'send') panel.pendingSendPrompt = text
+      else panel.pendingCloudHandoff = text
+    }
     const canOpen = () => isActive && enabled.value && isStillWanted()
     if (isOpening.value || !canOpen()) return false
     if (panel.isVisible) {
       panel.view = { screen: 'chat' }
-      if (prompt) panel.pendingCloudHandoff = prompt
+      if (prompt) handOff(prompt)
       return true
     }
     isOpening.value = true
@@ -35,7 +41,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
           if (!canOpen()) return
           panel.view = { screen: 'chat' }
           panel.open(source)
-          if (prompt) panel.pendingCloudHandoff = prompt
+          if (prompt) handOff(prompt)
           opened = true
         },
         { canShow: canOpen }
