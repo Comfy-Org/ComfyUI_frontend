@@ -4991,6 +4991,7 @@
       "mayBeListed": "Upload canceled. The file may still be on the deployment, where you can remove it.",
       "notAddedToBuild": "Couldn't add this model to the build.",
       "notAddedToBuildBecause": "Couldn't add this model to the build. {message}",
+      "notAddedToBuildNotReady": "This model wasn't added to the build, because the deployment hadn't finished adding it.",
       "notAddedToDeployment": "{name} was not added to this deployment. Try again to replace it.",
       "notSafetensors": "Only .safetensors files can be uploaded.",
       "notStopped": "Couldn't confirm the earlier upload stopped, so the file wasn't sent again.",

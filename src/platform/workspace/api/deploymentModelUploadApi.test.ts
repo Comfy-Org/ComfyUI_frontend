@@ -308,7 +308,8 @@ describe('deploymentModelUploadApi.uploadModelToDeployment', () => {
 
     await expect(upload(modelFile(2)).result).resolves.toEqual({
       ok: true,
-      modelId: MODEL_ID
+      modelId: MODEL_ID,
+      blobId: BLOB_ID
     })
     expect(ingest.add).toHaveBeenCalledWith('ws-1', 'dep-1', {
       blobId: BLOB_ID,

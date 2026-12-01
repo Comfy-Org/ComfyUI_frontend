@@ -3,6 +3,7 @@ import { createApp, nextTick } from 'vue'
 import type { App } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
@@ -1265,6 +1266,11 @@ describe('useUploadModelFile', () => {
     })
 
     describe('also to the build', () => {
+      interface PendingBuildSave {
+        resolve: (release: { releaseId: string }) => void
+        reject: (error: unknown) => void
+      }
+
       const deploymentWithBuild = {
         deployment_id: 'dep-1',
         release_id: 'release-1',
@@ -1324,7 +1330,13 @@ describe('useUploadModelFile', () => {
 
         server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
         await result
+        expect(addToBuild).not.toHaveBeenCalled()
+        expect(upload.buildAdd.value).toBeUndefined()
 
+        server.settle('ready')
+        await vi.waitFor(() =>
+          expect(upload.state.value).toMatchObject({ status: 'done' })
+        )
         expect(addToBuild).toHaveBeenCalledExactlyOnceWith('ws-1', 'dep-1', {
           blobId: 'blob-9',
           type: 'loras',
@@ -1335,11 +1347,90 @@ describe('useUploadModelFile', () => {
         await vi.waitFor(() =>
           expect(upload.buildAdd.value).toEqual({ status: 'added' })
         )
+        expect(useToast().toasts).toEqual([])
+      })
+
+      it('adds only the fresh upload to the build, once, after the first add ended failed and Try again ended ready', async () => {
+        const addToBuild = vi
+          .spyOn(workspaceApi, 'addDeploymentBuildModel')
+          .mockResolvedValue({ releaseId: 'release-2' })
+        vi.spyOn(
+          deploymentModelUploadApi,
+          'clearDeploymentModel'
+        ).mockResolvedValue(true)
+        const { upload, server, result } = await uploadTicked()
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
+        await result
+        server.settle('failed')
+        await vi.waitFor(() =>
+          expect(upload.state.value).toMatchObject({ status: 'failed' })
+        )
+
+        const retry = upload.upload()
+        await vi.waitFor(() => expect(server.spy).toHaveBeenCalledTimes(2))
+        server.finish({ ok: true, modelId: 'model-2', blobId: 'blob-2' })
+        await retry
+        expect(addToBuild).not.toHaveBeenCalled()
+        server.settle('ready')
+
+        await vi.waitFor(() =>
+          expect(upload.buildAdd.value).toEqual({ status: 'added' })
+        )
+        expect(addToBuild).toHaveBeenCalledExactlyOnceWith('ws-1', 'dep-1', {
+          blobId: 'blob-2',
+          type: 'loras',
+          filename: lora.name
+        })
+      })
+
+      it('adds the upload to the build once Check again finds the deployment has it', async () => {
+        const addToBuild = vi
+          .spyOn(workspaceApi, 'addDeploymentBuildModel')
+          .mockResolvedValue({ releaseId: 'release-2' })
+        const { upload, server, result } = await uploadTicked()
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+        await result
+        server.settle(undefined)
+        await vi.waitFor(() =>
+          expect(upload.state.value).toMatchObject({ status: 'stillAdding' })
+        )
+        expect(addToBuild).not.toHaveBeenCalled()
+
+        upload.checkAgain()
+        server.settle('ready')
+
+        await vi.waitFor(() =>
+          expect(upload.buildAdd.value).toEqual({ status: 'added' })
+        )
+        expect(addToBuild).toHaveBeenCalledExactlyOnceWith('ws-1', 'dep-1', {
+          blobId: 'blob-9',
+          type: 'loras',
+          filename: lora.name
+        })
+      })
+
+      it('tells the person the model was not added to the build when the dialog closes before the deployment has it', async () => {
+        const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
+        const { app, server, result } = await uploadTicked()
+        server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+        await result
+
+        app.unmount()
+        mountedApps.splice(0)
         server.settle('ready')
         await vi.waitFor(() =>
-          expect(upload.state.value).toMatchObject({ status: 'done' })
+          expect(comfyApp.refreshComboInNodes).toHaveBeenCalledOnce()
         )
-        expect(addToBuild).toHaveBeenCalledOnce()
+
+        expect(addToBuild).not.toHaveBeenCalled()
+        expect(useToast().toasts).toMatchObject([
+          {
+            kind: 'warning',
+            title:
+              "This model wasn't added to the build, because the deployment hadn't finished adding it.",
+            description: lora.name
+          }
+        ])
       })
 
       it('adds nothing to the build when the box is left unticked', async () => {
@@ -1388,26 +1479,99 @@ describe('useUploadModelFile', () => {
 
           server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
           await result
+          server.settle('ready')
+
           await vi.waitFor(() =>
             expect(upload.buildAdd.value).toEqual({
               status: 'failed',
               error: shown
             })
           )
-          server.settle('ready')
-
-          await vi.waitFor(() =>
-            expect(upload.state.value).toEqual({
-              status: 'done',
-              file: lora,
-              modelType: 'loras',
-              onDeployment: true
-            })
-          )
+          expect(upload.state.value).toEqual({
+            status: 'done',
+            file: lora,
+            modelType: 'loras',
+            onDeployment: true
+          })
           const reportedErrors = vi
             .mocked(reportError)
             .mock.calls.map(([cause]) => cause)
           expect(reportedErrors.includes(error)).toBe(reported)
+        }
+      )
+
+      it.for([
+        {
+          answer: 'a taken name',
+          respond: (build: PendingBuildSave) =>
+            build.reject(
+              new WorkspaceApiError(
+                'The build already has another loras/my_style_v2.safetensors.',
+                409,
+                'MODEL_NAME_TAKEN'
+              )
+            ),
+          toast: {
+            kind: 'error',
+            title:
+              "Couldn't add this model to the build. The build already has another loras/my_style_v2.safetensors."
+          },
+          reports: 0
+        },
+        {
+          answer: 'an outage',
+          respond: (build: PendingBuildSave) =>
+            build.reject(new WorkspaceApiError('Service unavailable', 503)),
+          toast: {
+            kind: 'error',
+            title: "Couldn't add this model to the build."
+          },
+          reports: 1
+        },
+        {
+          answer: 'a new build version',
+          respond: (build: PendingBuildSave) =>
+            build.resolve({ releaseId: 'release-2' }),
+          toast: {
+            kind: 'success',
+            title: 'The build is getting a new version with this model.'
+          },
+          reports: 0
+        }
+      ])(
+        'tells the person about $answer in a notice when the dialog closed while the build save was pending',
+        async ({ respond, toast, reports }) => {
+          let build!: PendingBuildSave
+          vi.spyOn(workspaceApi, 'addDeploymentBuildModel').mockImplementation(
+            () =>
+              new Promise((resolve, reject) => {
+                build = { resolve, reject }
+              })
+          )
+          const { app, server, result } = await uploadTicked()
+          server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
+          await result
+          server.settle('ready')
+          await vi.waitFor(() =>
+            expect(workspaceApi.addDeploymentBuildModel).toHaveBeenCalledOnce()
+          )
+
+          app.unmount()
+          mountedApps.splice(0)
+          respond(build)
+
+          await vi.waitFor(() =>
+            expect(useToast().toasts).toMatchObject([
+              { ...toast, description: lora.name }
+            ])
+          )
+          const buildReports = vi
+            .mocked(reportError)
+            .mock.calls.filter(
+              ([, options]) =>
+                options.errorType === 'error_adding_model_to_build'
+            )
+          expect(buildReports).toHaveLength(reports)
         }
       )
     })
