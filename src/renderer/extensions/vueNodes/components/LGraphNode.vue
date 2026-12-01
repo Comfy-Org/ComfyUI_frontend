@@ -36,7 +36,6 @@
       ...nodeSizeStyle,
       '--min-node-width': `${minNodeWidth}px`,
       '--collapsed-node-max-width': `${MIN_NODE_WIDTH}px`,
-      '--node-header-height': `${VUE_NODE_BODY.headerHeight}px`,
       transform: nodeTransform,
       zIndex: zIndex,
       opacity: nodeOpacity
@@ -202,7 +201,12 @@
               >
                 <LivePreview :image-url="region.media.url" />
               </div>
-              <NodeContent v-else :node-data :media="region.media" />
+              <NodeContent
+                v-else
+                :node-id
+                :media="region.media"
+                :full-resolution
+              />
               <GrowableRegionHandle
                 :name="region.name"
                 :label="
@@ -279,8 +283,10 @@ import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -366,8 +372,9 @@ import {
   NODE_CONTENT_GAP
 } from './imagePreviewLayout'
 
-const { nodeData } = defineProps<{
+const { nodeData, autoFullResolution = false } = defineProps<{
   nodeData: NodeState
+  autoFullResolution?: boolean
 }>()
 
 const { t } = useI18n()
@@ -404,10 +411,12 @@ const showErrorsTabEnabled = computed(() =>
 )
 
 const displayHeader = computed(() => nodeData.titleMode !== TitleMode.NO_TITLE)
+const themeTokens = computed(() => themeStore.activeTheme.cssTokens)
 const bodyTop = computed(
   () =>
-    (displayHeader.value ? VUE_NODE_BODY.headerHeight : 0) -
-    LiteGraph.NODE_TITLE_HEIGHT
+    (displayHeader.value
+      ? themePx(themeTokens.value, 'node-header-height')
+      : 0) - LiteGraph.NODE_TITLE_HEIGHT
 )
 
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
@@ -448,7 +457,8 @@ const nodeOpacity = computed(() => {
 const hasInputs = computed(() => nonWidgetedInputs(nodeData.inputs).length > 0)
 
 // Use canvas interactions for proper wheel event handling and pointer event capture control
-const { handleWheel, shouldHandleNodePointerEvents } = useCanvasInteractions()
+const { handleWheel, forwardEventToCanvas, shouldHandleNodePointerEvents } =
+  useCanvasInteractions()
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)
@@ -608,6 +618,10 @@ const handleResizePointerDown = (
   corner: CompassCorners
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
+  if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
+    forwardEventToCanvas(event)
+    return
+  }
   const element = nodeRef.value
   if (element)
     startResize(event, corner, {
@@ -638,6 +652,17 @@ const mediaRegions = computed(() => [
     growsIntoLeftover: false
   }))
 ])
+
+const fullResolution = computed(
+  () =>
+    nodeData.flags.fullResolutionPreview ||
+    (autoFullResolution &&
+      mediaRegions.value.reduce(
+        (count, { media }) =>
+          count + (media.type === 'image' ? media.items.length : 0),
+        0
+      ) === 1)
+)
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,
@@ -1001,7 +1026,12 @@ const bodyLayout = computed<VueNodeBodyLayout | undefined>((previous) => {
       ? { ...item, contentHeight: contentHeights.get(item.key) }
       : item
   )
-  const next = layoutVueNodeBody(bodyWidth.value, bodyHeight.value, items)
+  const next = layoutVueNodeBody(
+    bodyWidth.value,
+    bodyHeight.value,
+    items,
+    themeTokens.value
+  )
   return previous && isEqual(previous, next) ? previous : next
 })
 

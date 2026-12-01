@@ -136,7 +136,8 @@ function toHostTelemetryProperties(
 }
 
 export async function enrollHostProactiveGreeting(
-  metadata: ProactiveGreetingEnrolledMetadata
+  metadata: ProactiveGreetingEnrolledMetadata,
+  signal?: AbortSignal
 ): Promise<boolean> {
   const telemetry = getHostProactiveGreetingBridge()
   if (!telemetry) return false
@@ -149,7 +150,7 @@ export async function enrollHostProactiveGreeting(
     })
     return admitted === true
   } catch {
-    reportHostProactiveGreetingFailure('enroll')
+    if (!signal?.aborted) reportHostProactiveGreetingFailure('enroll')
     return false
   }
 }

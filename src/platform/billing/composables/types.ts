@@ -64,6 +64,8 @@ export interface SubscriptionDialogOptions {
   resumingCheckout?: boolean
   /** A run was refused without a click, so a dialog explains why and links to the Plans page. */
   runRefused?: boolean
+  /** The refused run's free allowance was withheld because the session did not sign in with Google. */
+  googleSignInRequired?: boolean
   /** Opened on page load, so the Plans page replaces this tab. */
   sameTab?: boolean
 }

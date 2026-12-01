@@ -10,6 +10,7 @@ import type {
 } from '@comfyorg/graph-model/slots'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -369,6 +370,39 @@ describe('Vue slot geometry', () => {
 
     expect(getSlotPosition(node, 0, true)).toEqual([300, 384])
     expect(getSlotPosition(node, 0, false)).toEqual([380, 384])
+  })
+
+  it('places collapsed and unanchored slots by the active theme geometry', () => {
+    useThemeStore().activePresetId = 'classic'
+    const collapsed = makeNode({
+      inputs: [makeInput()],
+      collapsed: true,
+      position: [300, 400],
+      renderingSize: [80, 30]
+    })
+    const unanchored = makeNode({
+      inputs: [makeInput()],
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(collapsed, 0, true)).toEqual([300, 385])
+    expect(getSlotPosition(unanchored, 0, true)).toEqual([310, 414])
+  })
+
+  it('insets unanchored reroute slots by the active theme slot inset', () => {
+    useThemeStore().activePresetId = 'classic'
+    const reroute = makeNode({
+      inputs: [makeInput()],
+      outputs: [makeOutput()],
+      titleMode: TitleMode.NO_TITLE,
+      type: 'Reroute',
+      position: [300, 400],
+      size: [240, 160]
+    })
+
+    expect(getSlotPosition(reroute, 0, true)).toEqual([310, 380])
+    expect(getSlotPosition(reroute, 0, false)).toEqual([530, 380])
   })
 
   it('ignores expanded slot anchors after the node collapses', () => {

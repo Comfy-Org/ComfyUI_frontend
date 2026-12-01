@@ -968,6 +968,28 @@ describe('proactive greeting host delivery', () => {
     }
   }
 
+  it('does not warn when an aborted enrollment request later rejects', async () => {
+    let rejectEnrollment!: (error: Error) => void
+    const enroll = vi.fn(
+      () =>
+        new Promise<boolean>((_resolve, reject) => {
+          rejectEnrollment = reject
+        })
+    )
+    installProactiveGreetingBridge(vi.fn(), enroll)
+    const controller = new AbortController()
+    const enrollment = enrollHostProactiveGreeting(
+      { ...context, canvas_state: 'empty' },
+      controller.signal
+    )
+
+    controller.abort()
+    rejectEnrollment(new Error('closed panel'))
+
+    await expect(enrollment).resolves.toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it.for([
     {
       behavior: 'denial',

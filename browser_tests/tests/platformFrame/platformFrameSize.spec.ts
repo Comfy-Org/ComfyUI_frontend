@@ -82,4 +82,126 @@ test.describe('Platform frame dialog size', { tag: '@cloud' }, () => {
         })
     })
   })
+
+  test.describe('for the Review and update step', () => {
+    const REVIEW_HEIGHT = 786
+
+    test.describe('on a 1440x1072 screen', () => {
+      test.use({ viewport: { width: 1440, height: 1072 } })
+
+      test('fits the height Platform asks for, centred, at full width', async ({
+        platformFrame
+      }) => {
+        await platformFrame.openReviewAndUpdate()
+        await platformFrame.askForHeight(REVIEW_HEIGHT)
+
+        await expect
+          .poll(() => platformFrame.dialogBox())
+          .toEqual({
+            x: (1440 - SIZE.maxWidth) / 2,
+            y: (1072 - REVIEW_HEIGHT) / 2,
+            width: SIZE.maxWidth,
+            height: REVIEW_HEIGHT
+          })
+      })
+
+      test('goes back to the full frame once Platform clears the height', async ({
+        platformFrame
+      }) => {
+        await platformFrame.openReviewAndUpdate()
+        await platformFrame.askForHeight(REVIEW_HEIGHT)
+        await expect
+          .poll(async () => (await platformFrame.dialogBox())?.height)
+          .toBe(REVIEW_HEIGHT)
+
+        await platformFrame.askForHeight(null)
+
+        await expect
+          .poll(async () => (await platformFrame.dialogBox())?.height)
+          .toBe(SIZE.maxHeight)
+      })
+    })
+
+    test.describe('on a 1280x800 laptop', () => {
+      test.use({ viewport: { width: 1280, height: 800 } })
+
+      test('stays inside the 24px margin when the step is taller than the screen', async ({
+        platformFrame
+      }) => {
+        await platformFrame.openReviewAndUpdate()
+        await platformFrame.askForHeight(REVIEW_HEIGHT)
+
+        await expect
+          .poll(() => platformFrame.dialogBox())
+          .toEqual({
+            x: (1280 - SIZE.maxWidth) / 2,
+            y: SIZE.margin,
+            width: SIZE.maxWidth,
+            height: 800 - 2 * SIZE.margin
+          })
+      })
+    })
+  })
+
+  test.describe('for the build limit screen', () => {
+    const LIMIT_HEIGHT = 546
+
+    test.describe('on a 1440x1072 screen', () => {
+      test.use({ viewport: { width: 1440, height: 1072 } })
+
+      test('goes 720 wide and fits the height Platform asks for, centred', async ({
+        platformFrame
+      }) => {
+        await platformFrame.openBuildWizard()
+        await platformFrame.showLimit(true)
+        await platformFrame.askForHeight(LIMIT_HEIGHT)
+
+        await expect
+          .poll(() => platformFrame.dialogBox())
+          .toEqual({
+            x: (1440 - SIZE.preinstallWidth) / 2,
+            y: (1072 - LIMIT_HEIGHT) / 2,
+            width: SIZE.preinstallWidth,
+            height: LIMIT_HEIGHT
+          })
+      })
+
+      test('fits the versions list, taller than the pre-install cap', async ({
+        platformFrame
+      }) => {
+        const versionsHeight = 786
+        await platformFrame.openBuildWizard()
+        await platformFrame.showLimit(true)
+        await platformFrame.askForHeight(versionsHeight)
+
+        await expect
+          .poll(() => platformFrame.dialogBox())
+          .toMatchObject({
+            width: SIZE.preinstallWidth,
+            height: versionsHeight
+          })
+      })
+
+      test('goes back to the full frame once the limit screen goes', async ({
+        platformFrame
+      }) => {
+        await platformFrame.openBuildWizard()
+        await platformFrame.showLimit(true)
+        await platformFrame.askForHeight(LIMIT_HEIGHT)
+        await expect
+          .poll(async () => (await platformFrame.dialogBox())?.width)
+          .toBe(SIZE.preinstallWidth)
+
+        await platformFrame.showLimit(false)
+        await platformFrame.askForHeight(null)
+
+        await expect
+          .poll(() => platformFrame.dialogBox())
+          .toMatchObject({
+            width: SIZE.maxWidth,
+            height: SIZE.maxHeight
+          })
+      })
+    })
+  })
 })
