@@ -22,9 +22,14 @@ import Button from '@comfyorg/design-system/button/Button'
 import { getVisibleJobTabs, jobTabLabelKeys } from '@/composables/queue/jobTabs'
 import type { JobTab } from '@/composables/queue/jobTabs'
 
-const { selectedJobTab, hasFailedJobs } = defineProps<{
+const {
+  selectedJobTab,
+  hasFailedJobs,
+  hasHeldJobs = false
+} = defineProps<{
   selectedJobTab: JobTab
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
 }>()
 
 defineEmits<{
@@ -33,5 +38,7 @@ defineEmits<{
 
 const { t } = useI18n()
 
-const visibleJobTabs = computed(() => getVisibleJobTabs(hasFailedJobs))
+const visibleJobTabs = computed(() =>
+  getVisibleJobTabs({ hasFailedJobs, hasHeldJobs })
+)
 </script>

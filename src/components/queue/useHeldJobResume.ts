@@ -1,5 +1,6 @@
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
 import { isPlainObject } from 'es-toolkit'
+import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -27,6 +28,7 @@ export function useHeldJobResume() {
   const toast = useToast()
   const queueStore = useQueueStore()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
+  const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
 
   function budgetRefusalSentence(stayed: BudgetHeldJobNotResumed) {
     const scope =
@@ -62,8 +64,13 @@ export function useHeldJobResume() {
     if (!jobIds.length) return
     const outcome = await api.resumeHeldJobs(jobIds)
     await queueStore.update()
-    if (outcome.ok) showRefusal(outcome.not_resumed)
-    else toast.error(t('queue.held.resumeFailed'))
+    if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
+    else if (outcome.resumed.length)
+      lastResult.value = {
+        resumed: outcome.resumed.length,
+        stillHeld: outcome.not_resumed.length
+      }
+    else showRefusal(outcome.not_resumed)
     return outcome
   })
 
@@ -72,5 +79,5 @@ export function useHeldJobResume() {
     await queueStore.update()
   })
 
-  return { resumeJobs, cancelJobs }
+  return { resumeJobs, cancelJobs, lastResult }
 }

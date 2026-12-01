@@ -12,12 +12,22 @@
       :selected-workflow-filter="selectedWorkflowFilter"
       :selected-sort-mode="selectedSortMode"
       :has-failed-jobs="hasFailedJobs"
+      :has-held-jobs="hasHeldJobs"
       @show-assets="$emit('showAssets')"
       @update:selected-job-tab="onUpdateSelectedJobTab"
       @update:selected-workflow-filter="
         $emit('update:selectedWorkflowFilter', $event)
       "
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
+    />
+
+    <HeldJobsCard
+      v-if="showHeldCard"
+      :held-count="heldJobIds.length"
+      :can-resume-all="resumableJobIds.length > 0"
+      :result="lastResult"
+      @dismiss="dismissHeldCard"
+      @resume-all="resumeJobs(resumableJobIds)"
     />
 
     <div class="relative min-h-0 flex-1">
@@ -60,6 +70,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
 import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
+import HeldJobsCard from './job/HeldJobsCard.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
 
@@ -71,6 +82,7 @@ const { displayedJobGroups } = defineProps<{
   selectedSortMode: JobSortMode
   displayedJobGroups: JobGroup[]
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -85,16 +97,34 @@ const emit = defineEmits<{
   (e: 'viewItem', item: JobListItem): void
 }>()
 
-const { resumeJobs, cancelJobs } = useHeldJobResume()
+const { resumeJobs, cancelJobs, lastResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
-const selectedResumableJobIds = computed(() => {
-  const resumable = new Set(
-    displayedJobGroups.flatMap((group) =>
-      group.items.filter((item) => item.canResume).map((item) => item.id)
-    )
+const heldJobs = computed(() =>
+  displayedJobGroups.flatMap((group) =>
+    group.items.filter((item) => item.state === 'held')
   )
-  return selectedHeldJobIds.value.filter((id) => resumable.has(id))
-})
+)
+const heldJobIds = computed(() => heldJobs.value.map((item) => item.id))
+const resumableJobIds = computed(() =>
+  heldJobs.value.filter((item) => item.canResume).map((item) => item.id)
+)
+const selectedResumableJobIds = computed(() =>
+  selectedHeldJobIds.value.filter((id) => resumableJobIds.value.includes(id))
+)
+
+const heldSetKey = computed(() => [...heldJobIds.value].sort().join(','))
+const dismissedHeldSetKey = ref<string | null>(null)
+const showHeldCard = computed(
+  () =>
+    lastResult.value !== null ||
+    (heldJobIds.value.length > 0 &&
+      heldSetKey.value !== dismissedHeldSetKey.value)
+)
+
+function dismissHeldCard() {
+  dismissedHeldSetKey.value = heldSetKey.value
+  lastResult.value = null
+}
 
 async function resumeSelected() {
   const jobIds = selectedResumableJobIds.value

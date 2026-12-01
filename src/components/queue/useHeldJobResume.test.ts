@@ -63,6 +63,26 @@ describe('useHeldJobResume', () => {
     expect(useToast().toasts).toEqual([])
   })
 
+  it('reports a mixed result instead of the refusal when some jobs moved', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: ['held-1', 'held-2'],
+      not_resumed: [
+        {
+          job_id: 'held-3',
+          reason: 'budget_exceeded',
+          denied_reason: 'workspace_cap_exceeded'
+        }
+      ]
+    })
+    const { resumeJobs, lastResult } = setupComposable()
+
+    await resumeJobs(['held-1', 'held-2', 'held-3'])
+
+    expect(lastResult.value).toEqual({ resumed: 2, stillHeld: 1 })
+    expect(useToast().toasts).toEqual([])
+  })
+
   it('shows the budget refusal sentence when a cap still holds the job', async () => {
     resumeHeldJobs.mockResolvedValue({
       ok: true,
