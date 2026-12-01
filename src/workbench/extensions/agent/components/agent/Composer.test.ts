@@ -1193,9 +1193,7 @@ describe('Composer', () => {
     it('opens from the mode control with the ask mode selected by default', async () => {
       mount()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
 
       const menu = await screen.findByRole('menu')
       const runGroup = within(menu).getByRole('group', {
@@ -1222,9 +1220,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1235,7 +1231,7 @@ describe('Composer', () => {
 
       expect(screen.queryByRole('menu')).toBeNull()
       expect(
-        await screen.findByRole('button', { name: 'Default | Auto' })
+        await screen.findByRole('button', { name: 'Auto' })
       ).toBeInTheDocument()
       expect(store.creditLimit).toBeNull()
       expect(
@@ -1249,9 +1245,7 @@ describe('Composer', () => {
     it('rewrites the active mode when it is picked again', async () => {
       mount()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Ask first/
@@ -1272,9 +1266,7 @@ describe('Composer', () => {
       fetchApi.mockResolvedValueOnce(jsonResponse(500, { error: 'failed' }))
       mount()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1310,9 +1302,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1347,9 +1337,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       const auto = await screen.findByRole('menuitemradio', {
         name: /Auto-run/
       })
@@ -1365,9 +1353,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await screen.findByRole('menu')
       screen
         .getByRole('menuitemradio', {
@@ -1397,9 +1383,7 @@ describe('Composer', () => {
       const store = useAgentRunModeStore()
       const load = store.load()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Auto' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Auto' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1419,26 +1403,16 @@ describe('Composer', () => {
 
       mount()
 
+      expect(screen.getByRole('button', { name: 'Auto' })).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Default | Auto' })
-      ).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Default | Auto (limited)' })
+        screen.queryByRole('button', { name: 'Auto (limited)' })
       ).not.toBeInTheDocument()
     })
 
     it.for([
-      ['ask_approval', 'Default | Ask', 'Change model · Ask for permission'],
-      [
-        'auto',
-        'Default | Auto',
-        'Change model · Run workflow without permission'
-      ],
-      [
-        'auto_limited',
-        'Default | Auto (limited)',
-        'Change model · Ask when credit limit is reached'
-      ]
+      ['ask_approval', 'Ask', 'Ask for permission'],
+      ['auto', 'Auto', 'Run workflow without permission'],
+      ['auto_limited', 'Auto (limited)', 'Ask when credit limit is reached']
     ] as const)(
       'shows the %s mode tooltip copy',
       async ([mode, triggerName, tooltipCopy]) => {
@@ -1465,9 +1439,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1476,9 +1448,7 @@ describe('Composer', () => {
       await userEvent.keyboard('{Escape}')
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       expect(await screen.findByRole('menu')).toBeInTheDocument()
 
       resolvePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
@@ -1492,9 +1462,7 @@ describe('Composer', () => {
       mount()
       const store = useAgentRunModeStore()
 
-      await userEvent.click(
-        screen.getByRole('button', { name: 'Default | Ask' })
-      )
+      await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/
@@ -1502,9 +1470,7 @@ describe('Composer', () => {
       )
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
 
-      await userEvent.click(
-        await screen.findByRole('button', { name: 'Default | Auto' })
-      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Auto' }))
       expect(
         await screen.findByRole('menuitemradio', {
           name: /Auto-run/

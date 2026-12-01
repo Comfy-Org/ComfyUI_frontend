@@ -34,7 +34,7 @@ import type {
   AgentActiveTabData,
   AgentAnswerReceipt,
   AgentMessages,
-  AgentTurnAccepted,
+  AgentTurnReceipt,
   AgentWsEvent,
   TurnId
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -52,9 +52,11 @@ import {
   describeAgentRequestFailure
 } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
 import type { AgentRequestFailureDiagnostics } from '@/workbench/extensions/agent/services/agent/agentRequestFailure'
+import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
-  AgentResponseUnreadableError
+  AgentResponseUnreadableError,
+  isModelUnavailableRefusal
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type {
   AgentRestClient,
@@ -146,12 +148,12 @@ export interface AgentSessionDeps {
   onThreadStarted?: (source: AgentSessionThreadStartSource) => void
   onBlankSendAccepted?: (blankChatId: string, threadId: string) => void
   onBackgroundTurnAccepted?: (
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     text: string,
     workflowId: string | undefined,
     sendId: string
   ) => void
-  onBlankTurnAccepted?: (ack: AgentTurnAccepted, blankChatId: string) => void
+  onBlankTurnAccepted?: (ack: AgentTurnReceipt, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
   /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
   onTurnDispatched?: (
@@ -163,6 +165,8 @@ export interface AgentSessionDeps {
   onThreadActivated?: (threadId: string | null) => void
   onAskResolved?: (askId: string) => void
   onBackgroundTranscriptSettled?: (threadId: string) => void
+  modelSelection?: () => AgentModelSelection | undefined
+  onModelUnavailable?: (threadId: string | null) => void
   /**
    * Re-send the user's credential on an interval while a turn runs, so a long
    * local turn never outlives its token. Off in the cloud, where fetchApi
@@ -602,6 +606,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onThreadActivated,
     onAskResolved,
     onBackgroundTranscriptSettled,
+    modelSelection,
+    onModelUnavailable,
     refreshCredentialDuringTurns = false,
     workspaceId,
     workflow
@@ -1967,7 +1973,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadId: string,
     input: PostMessageInput,
     workflowId: string | undefined
-  ): Promise<AgentTurnAccepted> {
+  ): Promise<AgentTurnReceipt> {
     if (workflowId === undefined) return rest.postMessage(threadId, input)
     return rest.postMessage(threadId, { ...input, workflowId })
   }
@@ -1989,6 +1995,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const tabs = workflow?.tabs?.(origin)
     const unboundTarget = isUnboundTarget(wfContext, boundAtSend, draft, tabs)
     const selectedWorkflowId = selectionWorkflowId?.()
+    const selectedModel = modelSelection?.()
     return {
       content: serializeWorkflowReferences(text, workflowReferences ?? []),
       tabs,
@@ -2004,6 +2011,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       ),
       attachments: attachments?.map((attachment) => attachment.ref),
       clientMessageId,
+      ...(selectedModel !== undefined ? { modelSelection: selectedModel } : {}),
       ...buildTargetFields(threadId, wfContext, draft, unboundTarget)
     }
   }
@@ -2230,7 +2238,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function acceptTurn(
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     origin: PendingSendOrigin,
     text: string,
     wfContext: WorkflowTurnContext | undefined,
@@ -2321,7 +2329,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function resolveAcceptedTabWorkflowId(
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     wfContext: WorkflowTurnContext | undefined
   ): string | undefined {
     if (wfContext === undefined) return undefined
@@ -2383,7 +2391,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     clientMessageId
   }: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     origin: PendingSendOrigin
     turnOrigin: TurnOrigin
     text: string
@@ -2461,6 +2469,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function classifyApiFailure(error: AgentApiError): PendingSendFailure {
+    if (isModelUnavailableRefusal(error)) {
+      return {
+        kind: 'request',
+        message: i18n.global.t('agent.modelUnavailableOnSend')
+      }
+    }
     if (isUncertainGatewaySendStatus(error)) {
       return {
         kind: 'request',
@@ -2681,6 +2695,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     generation: number
   }): Promise<false> {
     releaseDisownedWorkflow(sentContext, error)
+    if (isModelUnavailableRefusal(error)) {
+      onModelUnavailable?.(threadAtSend === 'new' ? null : threadAtSend)
+    }
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
@@ -2766,7 +2783,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     threadSourceAtSend
   }: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     input: PostMessageInput
     text: string
     origin: PendingSendOrigin
@@ -2821,7 +2838,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function dropDeletedAcceptedAck(
     origin: PendingSendOrigin,
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     onScreen: boolean,
     stoppedRequest: NonNullable<
       ReturnType<typeof conversationStore.takePendingSend>
@@ -2860,7 +2877,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function adoptBlankChatFailures(
     origin: PendingSendOrigin,
-    ack: AgentTurnAccepted,
+    ack: AgentTurnReceipt,
     pending: ReturnType<typeof conversationStore.takePendingSend>
   ): void {
     if (origin.kind !== 'blank') return
@@ -2878,7 +2895,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function routeAcceptedAck(params: {
     sendId: string
-    ack: AgentTurnAccepted
+    ack: AgentTurnReceipt
     input: PostMessageInput
     origin: PendingSendOrigin
     turnOrigin: TurnOrigin

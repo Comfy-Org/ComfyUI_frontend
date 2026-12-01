@@ -9,6 +9,7 @@ import {
   zAgentExtensionChangedData as zGeneratedAgentExtensionChangedData,
   zAgentIdentity as zGeneratedAgentIdentity,
   zAgentMessage as zGeneratedAgentMessage,
+  zAgentModelReceipt as zGeneratedAgentModelReceipt,
   zAgentPendingAskBase,
   zAgentRunMode as zGeneratedAgentRunMode,
   zAgentThreadListResponse as zGeneratedAgentThreadListResponse,
@@ -52,11 +53,20 @@ const zTurnId = z.string().brand<'TurnId'>()
 export type TurnId = z.infer<typeof zTurnId>
 export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
-export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted
+const zTolerantAgentModelReceipt = zGeneratedAgentModelReceipt
+  .partial({ profile_revision: true })
   .extend({
-    workflow_id: z.string().optional()
+    wire: z.string()
   })
   .passthrough()
+
+export const zAgentTurnAccepted = zGeneratedAgentTurnAccepted
+  .extend({
+    workflow_id: z.string().optional(),
+    model_selection: zTolerantAgentModelReceipt.optional()
+  })
+  .passthrough()
+export type AgentTurnReceipt = z.infer<typeof zAgentTurnAccepted>
 export type AgentTurnAccepted = GeneratedAgentTurnAccepted & {
   workflow_id?: string
 }

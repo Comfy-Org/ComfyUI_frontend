@@ -10,11 +10,13 @@ import {
   vi
 } from 'vitest'
 import { nextTick } from 'vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
 
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { api } from '@/scripts/api'
+import type { AgentModelFeatures } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores/agent/agentModelSelectionStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
 import ComposerModelRunControl from './ComposerModelRunControl.vue'
@@ -36,11 +38,59 @@ function jsonResponse(status: number, body: unknown): Response {
   })
 }
 
-function mountControl(
-  props: ComponentProps<typeof ComposerModelRunControl> = {}
-) {
+function dialFeatures(
+  overrides: Partial<AgentModelFeatures> = {}
+): AgentModelFeatures {
+  return {
+    schema: 1,
+    max_age_s: 300,
+    stale_max_s: 86400,
+    target: 'cloud',
+    enabled: true,
+    default_selection: 'default',
+    selections: [
+      {
+        id: 'default',
+        kind: 'option',
+        label: 'Default',
+        description: 'Recommended, high intelligence',
+        send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+      },
+      {
+        id: 'fast',
+        kind: 'option',
+        label: 'Fast',
+        description: '90% cheaper',
+        send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+      },
+      {
+        id: 'opus-5-5',
+        kind: 'model',
+        label: 'Claude Opus 5.5',
+        send: { model_id: 'opus-5-5-v1', option_id: 'opus-5-5' }
+      },
+      {
+        id: 'sonnet-5-5',
+        kind: 'model',
+        label: 'Claude Sonnet 5.5',
+        send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
+      },
+      {
+        id: 'deepseek-flash',
+        kind: 'model',
+        label: 'DeepSeek v4.1 Flash',
+        send: {
+          model_id: 'deepseek-v4.1-flash-v1',
+          option_id: 'deepseek-flash'
+        }
+      }
+    ],
+    ...overrides
+  }
+}
+
+function mountControl() {
   const rendered = render(ComposerModelRunControl, {
-    props,
     global: { plugins: [i18n] }
   })
   onTestFinished(async () => {
@@ -50,9 +100,34 @@ function mountControl(
   return rendered
 }
 
+async function seedEnabledModels(
+  features: AgentModelFeatures = dialFeatures(),
+  threadId: string | null = null
+) {
+  fetchApi.mockImplementation(async (route, init) => {
+    if (typeof route === 'string' && route.startsWith('/agent/features')) {
+      return jsonResponse(200, features)
+    }
+    if (
+      typeof route === 'string' &&
+      (route === '/agent/model-preference' ||
+        route.endsWith('/model-selection')) &&
+      init?.method === 'PUT'
+    ) {
+      const body = JSON.parse(String(init.body)) as { option_id: string }
+      return jsonResponse(200, { selection: body.option_id })
+    }
+    return jsonResponse(404, { error: 'not found' })
+  })
+  const modelStore = useAgentModelSelectionStore()
+  await modelStore.load(threadId, { force: true })
+  return modelStore
+}
+
 describe('ComposerModelRunControl', () => {
   beforeEach(() => {
     localStorage.clear()
+    useToast().dismissAll()
     fetchApi.mockReset()
     fetchApi.mockImplementation(async () =>
       jsonResponse(404, { error: 'not found' })
@@ -60,24 +135,38 @@ describe('ComposerModelRunControl', () => {
     telemetry.trackAgentRunModeChanged.mockClear()
   })
 
-  it('renders a text trigger label with pipe separator and is not icon-only', () => {
+  it('falls back to run-permissions-only when model features are unavailable (404)', async () => {
+    const user = userEvent.setup()
+    await useAgentModelSelectionStore().load(null)
+    mountControl()
+
+    const trigger = screen.getByRole('button', { name: 'Ask' })
+    expect(trigger).toBeVisible()
+    expect(within(trigger).queryByText('|')).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu).queryByRole('group', { name: 'Model' })
+    ).not.toBeInTheDocument()
+    expect(
+      within(menu).getByRole('group', { name: 'Run permissions' })
+    ).toBeVisible()
+  })
+
+  it('renders a combined text trigger and both Model and Run permissions groups when features are enabled', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels()
     mountControl()
 
     const trigger = screen.getByRole('button', { name: 'Default | Ask' })
     expect(trigger).toBeVisible()
-    expect(trigger).toHaveTextContent('Default | Ask')
     expect(within(trigger).getByText('Default')).toBeVisible()
     expect(within(trigger).getByText('|')).toBeVisible()
     expect(within(trigger).getByText('Ask')).toBeVisible()
     expect(within(trigger).getByTestId('model-run-chevron')).toBeInTheDocument()
-  })
 
-  it('shows both model and run-permissions groups with check-only selection when opened', async () => {
-    const user = userEvent.setup()
-    mountControl()
-
-    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
-
+    await user.click(trigger)
     const menu = await screen.findByRole('menu')
     expect(menu).toHaveClass('bg-background')
     expect(menu).not.toHaveClass('bg-secondary')
@@ -107,43 +196,80 @@ describe('ComposerModelRunControl', () => {
     expect(within(fastItem).getByTestId('menu-item-indicator')).toHaveClass(
       'invisible'
     )
-    expect(defaultItem).not.toHaveClass('bg-muted', 'bg-secondary')
 
     const runGroup = within(menu).getByRole('group', {
       name: 'Run permissions'
     })
-    const runItems = within(runGroup).getAllByRole('menuitemradio')
-    expect(runItems.map((item) => item.textContent.trim())).toEqual([
+    expect(
+      within(runGroup)
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent.trim())
+    ).toEqual([
       'Ask firstApprove each workflow run',
       'Auto-runRuns workflows without asking'
     ])
-    expect(
-      within(runGroup).queryByRole('menuitemradio', {
-        name: /Auto-run with limits/
-      })
-    ).not.toBeInTheDocument()
-
-    const askItem = within(runGroup).getByRole('menuitemradio', {
-      name: /Ask first/
-    })
-    const autoItem = within(runGroup).getByRole('menuitemradio', {
-      name: /Auto-run/
-    })
-    expect(askItem).toBeChecked()
-    expect(autoItem).not.toBeChecked()
-    expect(within(askItem).getByTestId('menu-item-indicator')).not.toHaveClass(
-      'invisible'
-    )
-    expect(within(autoItem).getByTestId('menu-item-indicator')).toHaveClass(
-      'invisible'
-    )
-    expect(askItem).not.toHaveClass('bg-muted', 'bg-secondary')
   })
 
-  it('selecting a fixture model updates only the trigger and check without calling the backend or run-mode store', async () => {
+  it('renders named groups from features.groups with ungrouped selections first and show_model subtitles', async () => {
     const user = userEvent.setup()
+    await seedEnabledModels(
+      dialFeatures({
+        groups: [
+          { id: 'recommended', label: 'Recommended' },
+          { id: 'models', label: 'Models' }
+        ],
+        selections: [
+          {
+            id: 'default',
+            kind: 'option',
+            label: 'Default',
+            show_model: true,
+            model_label: 'Claude Opus 5.5',
+            send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+          },
+          {
+            id: 'fast',
+            kind: 'option',
+            label: 'Fast',
+            description: '90% cheaper',
+            group: 'recommended',
+            send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+          },
+          {
+            id: 'sonnet-5-5',
+            kind: 'model',
+            label: 'Claude Sonnet 5.5',
+            group: 'models',
+            send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
+          }
+        ]
+      })
+    )
     mountControl()
-    const store = useAgentRunModeStore()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByText('Model')).toBeVisible()
+    expect(within(menu).getByText('Recommended')).toBeVisible()
+    expect(within(menu).getByText('Models')).toBeVisible()
+
+    const radioTexts = within(menu)
+      .getAllByRole('menuitemradio')
+      .slice(0, 3)
+      .map((item) => item.textContent.trim())
+    expect(radioTexts).toEqual([
+      'DefaultClaude Opus 5.5',
+      'Fast90% cheaper',
+      'Claude Sonnet 5.5'
+    ])
+  })
+
+  it('persists a model pick via PUT /agent/model-preference and updates trigger and turnModelSelection without calling run-mode', async () => {
+    const user = userEvent.setup()
+    const modelStore = await seedEnabledModels()
+    fetchApi.mockClear()
+    mountControl()
+    const runModeStore = useAgentRunModeStore()
 
     await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
     await user.click(
@@ -158,27 +284,211 @@ describe('ComposerModelRunControl', () => {
     expect(
       screen.getByRole('button', { name: 'DeepSeek v4.1 Flash | Ask' })
     ).toBeVisible()
-    expect(store.mode).toBe('ask_approval')
-    expect(fetchApi).not.toHaveBeenCalled()
-    expect(telemetry.trackAgentRunModeChanged).not.toHaveBeenCalled()
-
-    await user.click(
-      screen.getByRole('button', { name: 'DeepSeek v4.1 Flash | Ask' })
-    )
-    expect(
-      await screen.findByRole('menuitemradio', {
-        name: /DeepSeek v4\.1 Flash/
+    expect(modelStore.turnModelSelection).toEqual({
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'deepseek-flash'
+    })
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/agent/model-preference',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          model_id: 'deepseek-v4.1-flash-v1',
+          option_id: 'deepseek-flash'
+        })
       })
-    ).toBeChecked()
-    expect(
-      screen.getByRole('menuitemradio', { name: /Default/ })
-    ).not.toBeChecked()
+    )
+    expect(runModeStore.mode).toBe('ask_approval')
+    expect(telemetry.trackAgentRunModeChanged).not.toHaveBeenCalled()
   })
 
-  it('persists Auto-run and Ask first through the run-mode store while keeping the selected fixture model', async () => {
+  it('blocks concurrent model picks with busy feedback while a model save is in flight', async () => {
     const user = userEvent.setup()
-    mountControl({ modelId: 'deepseek-v4.1-flash' })
-    const store = useAgentRunModeStore()
+    await seedEnabledModels()
+    let resolvePut!: (response: Response) => void
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/model-preference' && init?.method === 'PUT') {
+        return new Promise<Response>((resolve) => {
+          resolvePut = resolve
+        })
+      }
+      return jsonResponse(404, { error: 'not found' })
+    })
+    fetchApi.mockClear()
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    const fast = await screen.findByRole('menuitemradio', { name: /Fast/ })
+    const sonnet = screen.getByRole('menuitemradio', {
+      name: /Claude Sonnet 5\.5/
+    })
+    await user.click(fast)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Saving')
+    expect(fast).toHaveAttribute('aria-busy', 'true')
+    expect(fast).toHaveAttribute('aria-disabled', 'true')
+    expect(sonnet).toHaveAttribute('aria-disabled', 'true')
+    await user.click(sonnet)
+    expect(fetchApi).toHaveBeenCalledTimes(1)
+
+    resolvePut(jsonResponse(200, { selection: 'fast' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    )
+    expect(screen.getByRole('button', { name: 'Fast | Ask' })).toBeVisible()
+  })
+
+  it('shows a toast and refreshes options when a model pick returns 422 model_unavailable', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels()
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/model-preference' && init?.method === 'PUT') {
+        return jsonResponse(422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      }
+      if (typeof route === 'string' && route.startsWith('/agent/features')) {
+        return jsonResponse(
+          200,
+          dialFeatures({
+            selections: [
+              {
+                id: 'default',
+                kind: 'option',
+                label: 'Default',
+                description: 'Recommended, high intelligence',
+                send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+              }
+            ]
+          })
+        )
+      }
+      return jsonResponse(404, { error: 'not found' })
+    })
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: /Fast/ }))
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          title: i18n.global.t('agent.modelUnavailable')
+        })
+      )
+    )
+    expect(screen.getByRole('menu')).toBeVisible()
+    expect(
+      screen.queryByRole('menuitemradio', { name: /Fast/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a toast and collapses to run permissions when a model pick returns 422 model_selection_disabled', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels()
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/model-preference' && init?.method === 'PUT') {
+        return jsonResponse(422, {
+          code: 'model_selection_disabled',
+          error: 'model selection is not enabled for this caller'
+        })
+      }
+      if (typeof route === 'string' && route.startsWith('/agent/features')) {
+        return jsonResponse(200, {
+          schema: 1,
+          enabled: false,
+          selections: []
+        })
+      }
+      return jsonResponse(404, { error: 'not found' })
+    })
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: /Fast/ }))
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          title: i18n.global.t('agent.modelSelectionDisabled')
+        })
+      )
+    )
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeVisible()
+  })
+
+  it('shows a generic error toast and keeps the prior model when save fails with 500', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels()
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/model-preference' && init?.method === 'PUT') {
+        return jsonResponse(500, { error: 'internal error' })
+      }
+      return jsonResponse(404, { error: 'not found' })
+    })
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: /Fast/ }))
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          title: i18n.global.t('agent.modelSaveFailed')
+        })
+      )
+    )
+    expect(screen.getByRole('menu')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Default | Ask' })).toBeVisible()
+  })
+
+  it('shows a loading state while features are loading and a retryable error state on 503', async () => {
+    const user = userEvent.setup()
+    let resolveLoad!: (response: Response) => void
+    fetchApi.mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        resolveLoad = resolve
+      })
+    )
+    const modelStore = useAgentModelSelectionStore()
+    const loading = modelStore.load(null)
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Ask' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByText('Loading models...')).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading models...')
+
+    resolveLoad(jsonResponse(503, { error: 'temporarily unavailable' }))
+    await loading
+
+    expect(await within(menu).findByText('Could not load models')).toBeVisible()
+    const retryItem = within(menu).getByRole('menuitem', { name: 'Retry' })
+    expect(retryItem).toBeVisible()
+
+    fetchApi.mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
+    await user.click(retryItem)
+
+    expect(
+      await screen.findByRole('button', { name: 'Default | Ask' })
+    ).toBeVisible()
+    expect(screen.getByRole('menuitemradio', { name: /Default/ })).toBeChecked()
+  })
+
+  it('persists Auto-run and Ask first through the run-mode store while keeping the selected model', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels(
+      dialFeatures({
+        selected: { selection: 'deepseek-flash', source: 'thread' }
+      }),
+      'thread-1'
+    )
+    mountControl()
+    const runModeStore = useAgentRunModeStore()
 
     await user.click(
       screen.getByRole('button', { name: 'DeepSeek v4.1 Flash | Ask' })
@@ -187,7 +497,7 @@ describe('ComposerModelRunControl', () => {
       await screen.findByRole('menuitemradio', { name: /Auto-run/ })
     )
 
-    await waitFor(() => expect(store.mode).toBe('auto'))
+    await waitFor(() => expect(runModeStore.mode).toBe('auto'))
     expect(
       await screen.findByRole('button', {
         name: 'DeepSeek v4.1 Flash | Auto'
@@ -205,7 +515,7 @@ describe('ComposerModelRunControl', () => {
       await screen.findByRole('menuitemradio', { name: /Ask first/ })
     )
 
-    await waitFor(() => expect(store.mode).toBe('ask_approval'))
+    await waitFor(() => expect(runModeStore.mode).toBe('ask_approval'))
     expect(
       await screen.findByRole('button', {
         name: 'DeepSeek v4.1 Flash | Ask'
@@ -230,13 +540,14 @@ describe('ComposerModelRunControl', () => {
       'Change model · Ask when credit limit is reached'
     ]
   ] as const)(
-    'shows the trigger label and tooltip copy for %s',
+    'shows the combined trigger label and tooltip copy for %s when models are enabled',
     async ([mode, triggerName, tooltipCopy]) => {
       const user = userEvent.setup()
       await useAgentRunModeStore().save(
         mode,
         mode === 'auto_limited' ? 450 : null
       )
+      await seedEnabledModels()
       mountControl()
 
       await user.hover(screen.getByRole('button', { name: triggerName }))

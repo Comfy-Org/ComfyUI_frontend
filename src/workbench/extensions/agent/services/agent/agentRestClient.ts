@@ -1,5 +1,6 @@
 import type {
   AgentAnswerRequest,
+  AgentModelSelection,
   AgentUsageStatusResponse,
   AgentPostMessageRequest,
   PaginationInfo,
@@ -53,13 +54,25 @@ import {
   zCredentialNotOwnerError,
   zLoopbackOnlyRefusal
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import {
+  zAgentModelFeatures,
+  zAgentModelSelectionDisabled,
+  zAgentModelSelectionSaved,
+  zAgentModelSelectionSend,
+  zAgentModelUnavailable
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+import type {
+  AgentModelFeatures,
+  AgentModelSelectionSaved,
+  AgentModelSelectionSend
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import type {
   AgentAnswerReceipt,
   AgentCancelAccepted,
   AgentMessages,
   AgentRunModePreference,
   AgentThreadSummary,
-  AgentTurnAccepted,
+  AgentTurnReceipt,
   CloudWorkflowEntry
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -102,13 +115,16 @@ type AgentApiOperation =
   | 'get_workflow_content'
   | 'get_workflow_draft'
   | 'get_workflow_sidebar_file'
+  | 'get_model_features'
   | 'get_run_mode'
   | 'get_thread_messages'
   | 'hand_off_owner'
   | 'list_cloud_workflows'
   | 'list_threads'
   | 'post_thread_message'
+  | 'put_model_preference'
   | 'put_run_mode'
+  | 'put_thread_model_selection'
   | 'refresh_credential'
   | 'upload_image'
 
@@ -220,6 +236,26 @@ export function isCredentialNotOwnerRefusal(
   )
 }
 
+export function isModelUnavailableRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelUnavailable.safeParse(error.body).success
+  )
+}
+
+export function isModelSelectionDisabledRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentApiError &&
+    error.status === 422 &&
+    zAgentModelSelectionDisabled.safeParse(error.body).success
+  )
+}
+
+export function isRetryableFeaturesError(error: unknown): boolean {
+  return error instanceof AgentApiError && error.status === 503
+}
+
 /**
  * The handoff this request attempted (`POST /agent/owner`, triggered by a
  * `credential_not_owner` refusal) was itself refused. The previous account's
@@ -317,15 +353,8 @@ export interface PostMessageInput {
    * presenting the turn to the model as having no workflow selected.
    */
   currentTabUnbound?: boolean
-  /**
-   * The uuid this send already reports on its own `app:agent_message_sent`
-   * event. Sent so the server can echo it onto `agent_turn_started`, which is
-   * the only way to tell which message started which turn - `turn_id` is minted
-   * server-side after the request arrives, so it cannot be on the client event.
-   * Optional: when absent the correlation is unknown for that turn, which is a
-   * gap in the funnel read, never a failed send.
-   */
   clientMessageId?: string
+  modelSelection?: AgentModelSelection
 }
 
 const CLIENT_VERSION = `${__COMFYUI_FRONTEND_VERSION__}+${__COMFYUI_FRONTEND_COMMIT__}`
@@ -914,7 +943,7 @@ export function createAgentRestClient() {
   async function postMessage(
     threadId: string,
     req: PostMessageInput
-  ): Promise<AgentTurnAccepted> {
+  ): Promise<AgentTurnReceipt> {
     const body = withoutUndefined<PostMessageBody>({
       content: req.content,
       ask_kinds: [...RENDERED_ASK_KINDS],
@@ -928,10 +957,7 @@ export function createAgentRestClient() {
       draft: req.draft && { content: req.draft.content },
       current_tab_unbound: req.currentTabUnbound,
       client_message_id: req.clientMessageId,
-      // Not `client_message_id`'s sibling: this is THIS TAB's ComfyUI socket
-      // id, which local agent runs are submitted under so their execution
-      // events reach this canvas (PM-1875). Read ambiently rather than taken
-      // from `req` because it belongs to the socket, not to the message.
+      model_selection: req.modelSelection,
       client_id: api.clientId,
       client_version: CLIENT_VERSION
     })
@@ -1036,6 +1062,44 @@ export function createAgentRestClient() {
       '/agent/run-mode',
       jsonInit('PUT', preference),
       zAgentRunMode
+    )
+  }
+
+  async function getModelFeatures(
+    options: { threadId?: string; signal?: AbortSignal } = {}
+  ): Promise<AgentModelFeatures> {
+    const threadQuery =
+      options.threadId === undefined
+        ? ''
+        : `?thread_id=${encodeURIComponent(options.threadId)}`
+    return request(
+      'get_model_features',
+      `/agent/features${threadQuery}`,
+      { method: 'GET', signal: options.signal },
+      zAgentModelFeatures
+    )
+  }
+
+  async function putModelPreference(
+    selection: AgentModelSelectionSend
+  ): Promise<AgentModelSelectionSaved> {
+    return request(
+      'put_model_preference',
+      '/agent/model-preference',
+      jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),
+      zAgentModelSelectionSaved
+    )
+  }
+
+  async function putThreadModelSelection(
+    threadId: string,
+    selection: AgentModelSelectionSend
+  ): Promise<AgentModelSelectionSaved> {
+    return request(
+      'put_thread_model_selection',
+      `/agent/threads/${encodeURIComponent(threadId)}/model-selection`,
+      jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),
+      zAgentModelSelectionSaved
     )
   }
 
@@ -1168,6 +1232,9 @@ export function createAgentRestClient() {
     getIdentity,
     getRunMode,
     putRunMode,
+    getModelFeatures,
+    putModelPreference,
+    putThreadModelSelection,
     listCloudWorkflows,
     getCloudWorkflow,
     getWorkflowDraft,

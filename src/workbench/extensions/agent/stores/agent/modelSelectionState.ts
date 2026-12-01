@@ -1,0 +1,180 @@
+import type {
+  AgentModelFeatureGroup,
+  AgentModelFeatureSelection,
+  AgentModelFeatures,
+  AgentModelSelection
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+
+type ModelSelectionSource = 'thread' | 'saved_default' | 'default'
+
+interface ModelSelectionData {
+  readonly selections: readonly AgentModelFeatureSelection[]
+  readonly groups: readonly AgentModelFeatureGroup[]
+  readonly defaultSelectionId: string
+  readonly selectedId: string
+  readonly selectionSource: ModelSelectionSource
+}
+
+export type ModelSelectionState =
+  | { readonly phase: 'idle'; readonly threadId: string | null }
+  | {
+      readonly phase: 'loading'
+      readonly threadId: string | null
+      readonly previous: ModelSelectionData | null
+    }
+  | {
+      readonly phase: 'ready'
+      readonly threadId: string | null
+      readonly data: ModelSelectionData
+    }
+  | { readonly phase: 'unavailable'; readonly threadId: string | null }
+  | {
+      readonly phase: 'error'
+      readonly threadId: string | null
+      readonly previous: ModelSelectionData | null
+    }
+
+export type ModelSelectionEvent =
+  | { readonly type: 'load_started'; readonly threadId: string | null }
+  | {
+      readonly type: 'load_succeeded'
+      readonly threadId: string | null
+      readonly features: AgentModelFeatures
+    }
+  | { readonly type: 'load_unavailable'; readonly threadId: string | null }
+  | { readonly type: 'load_retryable_error'; readonly threadId: string | null }
+  | {
+      readonly type: 'selection_saved'
+      readonly threadId: string | null
+      readonly selectionId: string
+    }
+  | { readonly type: 'thread_adopted'; readonly threadId: string }
+  | { readonly type: 'reset' }
+
+export const INITIAL_MODEL_SELECTION_STATE: ModelSelectionState = {
+  phase: 'idle',
+  threadId: null
+}
+
+export function normalizeModelThreadId(
+  threadId: string | null | undefined
+): string | null {
+  if (!threadId || threadId === 'new') return null
+  return threadId
+}
+
+export function activeModelSelectionData(
+  state: ModelSelectionState
+): ModelSelectionData | null {
+  if (state.phase === 'ready') return state.data
+  if (state.phase === 'loading' || state.phase === 'error')
+    return state.previous
+  return null
+}
+
+function previousDataForThread(
+  state: ModelSelectionState,
+  threadId: string | null
+): ModelSelectionData | null {
+  if (state.threadId !== threadId) return null
+  return activeModelSelectionData(state)
+}
+
+function resolveFeaturesData(
+  features: AgentModelFeatures
+): ModelSelectionData | null {
+  if (!features.enabled || features.selections.length === 0) return null
+
+  const hasSelection = (id: string) =>
+    features.selections.some((option) => option.id === id)
+
+  const defaultSelectionId =
+    features.default_selection && hasSelection(features.default_selection)
+      ? features.default_selection
+      : features.selections[0].id
+
+  const serverSelected = features.selected
+  if (serverSelected && hasSelection(serverSelected.selection)) {
+    return {
+      selections: features.selections,
+      groups: features.groups ?? [],
+      defaultSelectionId,
+      selectedId: serverSelected.selection,
+      selectionSource: serverSelected.source
+    }
+  }
+
+  return {
+    selections: features.selections,
+    groups: features.groups ?? [],
+    defaultSelectionId,
+    selectedId: defaultSelectionId,
+    selectionSource: 'default'
+  }
+}
+
+export function reduceModelSelection(
+  state: ModelSelectionState,
+  event: ModelSelectionEvent
+): ModelSelectionState {
+  switch (event.type) {
+    case 'load_started':
+      return {
+        phase: 'loading',
+        threadId: event.threadId,
+        previous: previousDataForThread(state, event.threadId)
+      }
+    case 'load_succeeded': {
+      const data = resolveFeaturesData(event.features)
+      if (data === null) {
+        return { phase: 'unavailable', threadId: event.threadId }
+      }
+      return { phase: 'ready', threadId: event.threadId, data }
+    }
+    case 'load_unavailable':
+      return { phase: 'unavailable', threadId: event.threadId }
+    case 'load_retryable_error':
+      return {
+        phase: 'error',
+        threadId: event.threadId,
+        previous: previousDataForThread(state, event.threadId)
+      }
+    case 'selection_saved': {
+      const existing = activeModelSelectionData(state)
+      if (
+        !existing ||
+        !existing.selections.some((option) => option.id === event.selectionId)
+      )
+        return state
+      return {
+        phase: 'ready',
+        threadId: event.threadId,
+        data: {
+          ...existing,
+          selectedId: event.selectionId,
+          selectionSource: event.threadId === null ? 'saved_default' : 'thread'
+        }
+      }
+    }
+    case 'thread_adopted': {
+      if (state.threadId !== null) return state
+      return { ...state, threadId: event.threadId }
+    }
+    case 'reset':
+      return INITIAL_MODEL_SELECTION_STATE
+  }
+}
+
+export function resolveTurnModelSelection(
+  state: ModelSelectionState
+): AgentModelSelection | undefined {
+  if (state.phase !== 'ready') return undefined
+  const { selections, defaultSelectionId, selectedId } = state.data
+  if (selectedId === defaultSelectionId) return undefined
+  const match = selections.find((option) => option.id === selectedId)
+  if (!match) return undefined
+  return {
+    model_id: match.send.model_id,
+    option_id: match.send.option_id
+  }
+}

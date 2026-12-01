@@ -98,6 +98,17 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
         preference: AgentRunModePreference
       ): Promise<AgentRunModePreference> => preference
     ),
+    getModelFeatures: vi.fn(async () => ({
+      schema: 1 as const,
+      enabled: false,
+      selections: []
+    })),
+    putModelPreference: vi.fn(async ({ option_id }) => ({
+      selection: option_id
+    })),
+    putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
+      selection: option_id
+    })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
       complete: true
@@ -16444,6 +16455,77 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
       'th-a'
     )
+    session.stop()
+  })
+
+  it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel
+    })
+
+    await session.sendMessage('run fast')
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'run fast',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    selectedModel = undefined
+    await session.sendMessage('run default')
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    session.stop()
+  })
+
+  it('notifies onModelUnavailable and records a localized failure when postMessage returns 422 model_unavailable', async () => {
+    const onModelUnavailable = vi.fn()
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+      throw new AgentApiError('the requested model is not available', 422, {
+        code: 'model_unavailable',
+        error: 'the requested model is not available'
+      })
+    })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('try removed model')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith(null)
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'try removed model',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: enMessages.agent.modelUnavailableOnSend
+          }
+        }
+      }
+    ])
     session.stop()
   })
 })

@@ -228,6 +228,69 @@ describe('agentRestClient route + method', () => {
     await expect(createAgentRestClient().getRunMode()).rejects.toThrow()
   })
 
+  it('gets model features with optional thread_id and puts model preferences and thread selections', async () => {
+    const features = {
+      schema: 1,
+      max_age_s: 300,
+      enabled: true,
+      default_selection: 'default',
+      selected: { selection: 'fast', source: 'thread' },
+      selections: [
+        {
+          id: 'default',
+          kind: 'option',
+          label: 'Default',
+          send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+        },
+        {
+          id: 'fast',
+          kind: 'option',
+          label: 'Fast',
+          send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+        }
+      ],
+      unknown_server_field: true
+    }
+    const client = createAgentRestClient()
+
+    respond(jsonResponse(200, features))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      enabled: true,
+      default_selection: 'default'
+    })
+    expect(lastCall()).toMatchObject({
+      route: '/agent/features',
+      init: { method: 'GET' }
+    })
+
+    respond(jsonResponse(200, features))
+    await client.getModelFeatures({ threadId: 't1/x' })
+    expect(lastCall()).toMatchObject({
+      route: '/agent/features?thread_id=t1%2Fx',
+      init: { method: 'GET' }
+    })
+
+    const sendPayload = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    respond(jsonResponse(200, { selection: 'fast' }))
+    await expect(client.putModelPreference(sendPayload)).resolves.toEqual({
+      selection: 'fast'
+    })
+    expect(lastCall().route).toBe('/agent/model-preference')
+    expect(lastCall().init.method).toBe('PUT')
+    expect(JSON.parse(String(lastCall().init.body))).toEqual(sendPayload)
+
+    respond(jsonResponse(200, { selection: 'fast' }))
+    await expect(
+      client.putThreadModelSelection('t1/x', sendPayload)
+    ).resolves.toEqual({ selection: 'fast' })
+    expect(lastCall().route).toBe('/agent/threads/t1%2Fx/model-selection')
+    expect(lastCall().init.method).toBe('PUT')
+    expect(JSON.parse(String(lastCall().init.body))).toEqual(sendPayload)
+  })
+
   it('cancelMessage POSTs the cancel path with an empty JSON body', async () => {
     respond(jsonResponse(202, { status: 'cancelling' }))
     await makeClient().cancelMessage('t7/x', 'm3/y')
@@ -816,6 +879,29 @@ describe('postMessage wire body', () => {
     ).not.toContain('client_message_id')
   })
 
+  it('sends model_selection when provided and omits it when absent', async () => {
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', {
+      content: 'build it',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(JSON.parse(String(lastCall().init.body))).toMatchObject({
+      model_selection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', { content: 'build it' })
+    expect(
+      Object.keys(JSON.parse(String(lastCall().init.body)) as object)
+    ).not.toContain('model_selection')
+  })
+
   // ComfyUI delivers a prompt's execution events only to the socket that
   // submitted it, so a local run the agent starts on our behalf has to be
   // submitted as THIS tab or the canvas shows no node highlights, no progress
@@ -919,6 +1005,29 @@ describe('success response parsing', () => {
     expect(result.message_id).toBe('m1')
     expect(result.thread_id).toBe('t1')
     expect((result as Record<string, unknown>).workflow_id).toBe('w1')
+  })
+
+  it('parses a D6 v8 postMessage 202 receipt without profile_revision and on openai_responses wire', async () => {
+    respond(
+      jsonResponse(202, {
+        ...turnAccepted,
+        model_selection: {
+          contract: 'v1',
+          model_id: 'gpt-6.1-sol-v1',
+          requested: { model_id: 'gpt-6.1-sol-v1' },
+          source: 'request',
+          strategy: 'anthropic',
+          wire: 'openai_responses'
+        }
+      })
+    )
+
+    const result = await makeClient().postMessage('t1', { content: 'hi' })
+
+    expect(result.model_selection).toMatchObject({
+      model_id: 'gpt-6.1-sol-v1',
+      wire: 'openai_responses'
+    })
   })
 
   it.for([

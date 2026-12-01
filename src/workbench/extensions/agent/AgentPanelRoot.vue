@@ -141,6 +141,7 @@ import type {
   TurnTab
 } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
 import { useAgentRunModeStore } from './stores/agent/agentRunModeStore'
 import type {
   OffscreenBlankSendFailure,
@@ -1224,6 +1225,8 @@ function recordSendChatVersion(
   )
 }
 
+const modelSelectionStore = useAgentModelSelectionStore()
+
 const {
   sendMessage,
   stopTurn,
@@ -1252,9 +1255,14 @@ const {
 } = useAgentSession({
   rest,
   events,
+  modelSelection: () => modelSelectionStore.turnModelSelection,
+  onModelUnavailable: (failedThreadId) => {
+    void modelSelectionStore.load(failedThreadId, { force: true })
+  },
   onThreadStarted: (source) =>
     useTelemetry()?.trackAgentThreadStarted({ source }),
   onBlankSendAccepted: (blankChatId, acceptedThreadId) => {
+    modelSelectionStore.adoptThread(acceptedThreadId)
     chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
     rekeySavingReference(
       blankChatId,
@@ -1676,6 +1684,16 @@ watch(
 watch([threadId, boundWorkflowId], () => {
   completedTurnClaimedCanvasContent.value = false
 })
+watch(
+  [threadId, () => workspaceStore.activeWorkspaceId],
+  ([nextThreadId, nextWorkspaceId], previous) => {
+    const previousWorkspaceId = previous?.[1]
+    void modelSelectionStore.load(nextThreadId, {
+      force: previous !== undefined && nextWorkspaceId !== previousWorkspaceId
+    })
+  },
+  { immediate: true }
+)
 
 const executionErrorStore = useExecutionErrorStore()
 

@@ -4,16 +4,14 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
-import { COMPOSER_MODEL_FIXTURE } from '@/workbench/extensions/agent/components/agent/composer/composerModelFixture'
 import type { AgentRunModePreference } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
-const defaultModelLabel = COMPOSER_MODEL_FIXTURE[0].label
-const askTriggerLabel = `${defaultModelLabel} | ${enMessages.agent.runModeTriggerAsk}`
-const autoTriggerLabel = `${defaultModelLabel} | ${enMessages.agent.runModeTriggerAuto}`
+const askTriggerLabel = enMessages.agent.runModeTriggerAsk
+const autoTriggerLabel = enMessages.agent.runModeTriggerAuto
 
 test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
   test.use({ connectWebSocketToServer: false })
