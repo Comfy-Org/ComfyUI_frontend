@@ -255,8 +255,11 @@ describe('agentRestClient route + method', () => {
 
     respond(jsonResponse(200, features))
     await expect(client.getModelFeatures()).resolves.toMatchObject({
-      enabled: true,
-      default_selection: 'default'
+      ok: true,
+      value: {
+        enabled: true,
+        default_selection: 'default'
+      }
     })
     expect(lastCall()).toMatchObject({
       route: '/agent/features',
@@ -276,7 +279,8 @@ describe('agentRestClient route + method', () => {
     }
     respond(jsonResponse(200, { selection: 'fast' }))
     await expect(client.putModelPreference(sendPayload)).resolves.toEqual({
-      selection: 'fast'
+      ok: true,
+      value: { selection: 'fast' }
     })
     expect(lastCall().route).toBe('/agent/model-preference')
     expect(lastCall().init.method).toBe('PUT')
@@ -285,10 +289,37 @@ describe('agentRestClient route + method', () => {
     respond(jsonResponse(200, { selection: 'fast' }))
     await expect(
       client.putThreadModelSelection('t1/x', sendPayload)
-    ).resolves.toEqual({ selection: 'fast' })
+    ).resolves.toEqual({ ok: true, value: { selection: 'fast' } })
     expect(lastCall().route).toBe('/agent/threads/t1%2Fx/model-selection')
     expect(lastCall().init.method).toBe('PUT')
     expect(JSON.parse(String(lastCall().init.body))).toEqual(sendPayload)
+
+    respond(jsonResponse(503, { error: 'unavailable' }))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 503 })
+    })
+
+    respond(
+      jsonResponse(422, {
+        code: 'model_unavailable',
+        error: 'model not available'
+      })
+    )
+    await expect(client.putModelPreference(sendPayload)).resolves.toMatchObject(
+      {
+        ok: false,
+        cause: expect.objectContaining({ status: 422 })
+      }
+    )
+
+    respond(jsonResponse(404, { error: 'not found' }))
+    await expect(
+      client.putThreadModelSelection('t1', sendPayload)
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 404 })
+    })
   })
 
   it('cancelMessage POSTs the cancel path with an empty JSON body', async () => {

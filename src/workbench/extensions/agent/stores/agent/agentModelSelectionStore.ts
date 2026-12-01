@@ -2,6 +2,7 @@ import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 
+import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
   createAgentRestClient,
@@ -24,11 +25,12 @@ import {
 } from './modelSelectionState'
 
 type SaveModelSelectionOutcome =
-  | 'saved'
-  | 'superseded'
-  | 'unavailable'
-  | 'disabled'
-  | 'not_supported'
+  | { readonly status: 'saved' }
+  | { readonly status: 'superseded' }
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'disabled' }
+  | { readonly status: 'not_supported' }
+  | { readonly status: 'failed'; readonly cause: unknown }
 
 const DEFAULT_CACHE_MS = 30_000
 
@@ -44,9 +46,16 @@ export const useAgentModelSelectionStore = defineStore(
 
     let activeLoadController: AbortController | null = null
     let activeLoadRequestId = 0
+    let contextEpoch = 0
     let saveRevision = 0
     let appliedSaveRevision = 0
+    let pendingSaveCount = 0
     let cacheExpiresAtMs = 0
+
+    function advanceContextEpoch(): void {
+      contextEpoch += 1
+      pendingSaveCount = 0
+    }
 
     function dispatch(event: ModelSelectionEvent): void {
       state.value = reduceModelSelection(state.value, event)
@@ -80,54 +89,68 @@ export const useAgentModelSelectionStore = defineStore(
       options: { force?: boolean } = {}
     ): Promise<void> {
       const normalizedThreadId = normalizeModelThreadId(nextThreadId)
-      if (canReuseCache(normalizedThreadId, options.force === true)) return
+      const threadChanged = state.value.threadId !== normalizedThreadId
+
+      if (canReuseCache(normalizedThreadId, options.force === true)) {
+        if (threadChanged) {
+          advanceContextEpoch()
+          dispatch({
+            type: 'load_unavailable',
+            threadId: normalizedThreadId
+          })
+        }
+        return
+      }
+
+      if (threadChanged) advanceContextEpoch()
 
       activeLoadController?.abort()
       const controller = new AbortController()
       activeLoadController = controller
       const requestId = ++activeLoadRequestId
-      const revision = saveRevision
+      const loadContextEpoch = contextEpoch
       const appliedRevision = appliedSaveRevision
 
       dispatch({ type: 'load_started', threadId: normalizedThreadId })
 
-      try {
-        const features = await api.getModelFeatures({
-          threadId: normalizedThreadId ?? undefined,
-          signal: controller.signal
-        })
-        if (requestId !== activeLoadRequestId) return
-        if (
-          revision !== saveRevision ||
-          appliedRevision !== appliedSaveRevision
-        )
-          return
-        cacheExpiresAtMs = Date.now() + cacheDurationMs(features.max_age_s)
+      const result = await api.getModelFeatures({
+        threadId: normalizedThreadId ?? undefined,
+        signal: controller.signal
+      })
+
+      if (activeLoadController === controller) activeLoadController = null
+
+      if (
+        requestId !== activeLoadRequestId ||
+        loadContextEpoch !== contextEpoch
+      )
+        return
+      if (appliedRevision !== appliedSaveRevision || pendingSaveCount > 0)
+        return
+
+      if (result.ok) {
+        cacheExpiresAtMs = Date.now() + cacheDurationMs(result.value.max_age_s)
         dispatch({
           type: 'load_succeeded',
           threadId: normalizedThreadId,
-          features
+          features: result.value
         })
-      } catch (error) {
-        if (requestId !== activeLoadRequestId || isAbortError(error)) return
-        if (
-          revision !== saveRevision ||
-          appliedRevision !== appliedSaveRevision
-        )
-          return
-        if (isRetryableFeaturesError(error)) {
-          cacheExpiresAtMs = 0
-          dispatch({
-            type: 'load_retryable_error',
-            threadId: normalizedThreadId
-          })
-          return
-        }
-        cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
-        dispatch({ type: 'load_unavailable', threadId: normalizedThreadId })
-      } finally {
-        if (activeLoadController === controller) activeLoadController = null
+        return
       }
+
+      if (isAbortError(result.cause)) return
+
+      if (isRetryableFeaturesError(result.cause)) {
+        cacheExpiresAtMs = 0
+        dispatch({
+          type: 'load_retryable_error',
+          threadId: normalizedThreadId
+        })
+        return
+      }
+
+      cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
+      dispatch({ type: 'load_unavailable', threadId: normalizedThreadId })
     }
 
     async function retry(): Promise<void> {
@@ -139,45 +162,69 @@ export const useAgentModelSelectionStore = defineStore(
     ): Promise<SaveModelSelectionOutcome> {
       const data = activeModelSelectionData(state.value)
       const match = data?.selections.find((option) => option.id === selectionId)
-      if (!match) return 'unavailable'
+      if (!match) return { status: 'unavailable' }
 
-      const targetThreadId = state.value.threadId
+      const startContextEpoch = contextEpoch
       const revision = ++saveRevision
       const sendGate = useAgentSendGateStore()
       if (sendGate.isSending) await until(() => sendGate.isSending).toBe(false)
-      if (revision !== saveRevision) return 'superseded'
+      if (revision !== saveRevision || startContextEpoch !== contextEpoch)
+        return { status: 'superseded' }
 
+      const targetThreadId = state.value.threadId
+      pendingSaveCount += 1
+      let result: Awaited<ReturnType<typeof api.putModelPreference>>
       try {
-        const saved =
+        result =
           targetThreadId === null
             ? await api.putModelPreference(match.send)
             : await api.putThreadModelSelection(targetThreadId, match.send)
-        if (revision <= appliedSaveRevision) return 'superseded'
+      } finally {
+        if (startContextEpoch === contextEpoch) pendingSaveCount -= 1
+      }
+
+      if (startContextEpoch !== contextEpoch) return { status: 'superseded' }
+
+      if (result.ok) {
+        if (revision <= appliedSaveRevision) return { status: 'superseded' }
         appliedSaveRevision = revision
         dispatch({
           type: 'selection_saved',
-          threadId: targetThreadId,
-          selectionId: saved.selection
+          selectionId: result.value.selection
         })
-        return 'saved'
-      } catch (error) {
-        if (isModelUnavailableRefusal(error)) {
-          cacheExpiresAtMs = 0
-          await load(targetThreadId, { force: true })
-          return 'unavailable'
-        }
-        if (isModelSelectionDisabledRefusal(error)) {
-          cacheExpiresAtMs = 0
-          await load(targetThreadId, { force: true })
-          return 'disabled'
-        }
-        if (error instanceof AgentApiError && error.status === 404) {
-          cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
-          dispatch({ type: 'load_unavailable', threadId: targetThreadId })
-          return 'not_supported'
-        }
-        throw error
+        return { status: 'saved' }
       }
+
+      const cause = result.cause
+      if (isModelUnavailableRefusal(cause)) {
+        cacheExpiresAtMs = 0
+        await load(state.value.threadId, { force: true })
+        return { status: 'unavailable' }
+      }
+      if (isModelSelectionDisabledRefusal(cause)) {
+        cacheExpiresAtMs = 0
+        await load(state.value.threadId, { force: true })
+        return { status: 'disabled' }
+      }
+      if (cause instanceof AgentApiError && cause.status === 404) {
+        cacheExpiresAtMs = Date.now() + DEFAULT_CACHE_MS
+        dispatch({ type: 'load_unavailable', threadId: state.value.threadId })
+        return { status: 'not_supported' }
+      }
+
+      if (
+        pendingSaveCount === 0 &&
+        state.value.phase === 'loading' &&
+        activeLoadController === null
+      ) {
+        if (state.value.previous !== null) {
+          dispatch({ type: 'load_restored' })
+        } else {
+          void load(state.value.threadId, { force: true })
+        }
+      }
+
+      return { status: 'failed', cause }
     }
 
     function adoptThread(newThreadId: string): void {
@@ -190,10 +237,19 @@ export const useAgentModelSelectionStore = defineStore(
       activeLoadController?.abort()
       activeLoadController = null
       activeLoadRequestId += 1
+      advanceContextEpoch()
       saveRevision += 1
       appliedSaveRevision = saveRevision
       cacheExpiresAtMs = 0
       dispatch({ type: 'reset' })
+    }
+
+    function turnModelSelectionForThread(
+      targetThreadId: string | null
+    ): AgentModelSelection | undefined {
+      if (state.value.threadId !== normalizeModelThreadId(targetThreadId))
+        return undefined
+      return resolveTurnModelSelection(state.value)
     }
 
     const activeData = computed(() => activeModelSelectionData(state.value))
@@ -233,6 +289,7 @@ export const useAgentModelSelectionStore = defineStore(
       selectedModel,
       hasModels,
       turnModelSelection,
+      turnModelSelectionForThread,
       load,
       retry,
       save,

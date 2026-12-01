@@ -252,8 +252,22 @@ export function isModelSelectionDisabledRefusal(error: unknown): boolean {
   )
 }
 
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
+}
+
 export function isRetryableFeaturesError(error: unknown): boolean {
-  return error instanceof AgentApiError && error.status === 503
+  if (isAbortError(error)) return false
+  if (error instanceof AgentApiError) {
+    return error.status >= 500 || error.status === 429
+  }
+  if (
+    error instanceof AgentResponseUnreadableError ||
+    error instanceof z.ZodError
+  ) {
+    return false
+  }
+  return true
 }
 
 /**
@@ -867,6 +881,22 @@ export function createAgentRestClient() {
       throw rememberAgentRequestFailure(responseResult.cause, route)
   }
 
+  async function requestOutcome<T>(
+    operation: AgentApiOperation,
+    route: string,
+    init: Parameters<typeof api.fetchApi>[1],
+    schema: z.ZodType<T>
+  ): Promise<RequestResult<T>> {
+    const result = await requestResult(operation, route, init, schema)
+    if (!result.ok) {
+      return {
+        ok: false,
+        cause: rememberAgentRequestFailure(result.cause, route)
+      }
+    }
+    return result
+  }
+
   async function request<T>(
     operation: AgentApiOperation,
     route: string,
@@ -1067,12 +1097,12 @@ export function createAgentRestClient() {
 
   async function getModelFeatures(
     options: { threadId?: string; signal?: AbortSignal } = {}
-  ): Promise<AgentModelFeatures> {
+  ): Promise<RequestResult<AgentModelFeatures>> {
     const threadQuery =
       options.threadId === undefined
         ? ''
         : `?thread_id=${encodeURIComponent(options.threadId)}`
-    return request(
+    return requestOutcome(
       'get_model_features',
       `/agent/features${threadQuery}`,
       { method: 'GET', signal: options.signal },
@@ -1082,8 +1112,8 @@ export function createAgentRestClient() {
 
   async function putModelPreference(
     selection: AgentModelSelectionSend
-  ): Promise<AgentModelSelectionSaved> {
-    return request(
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    return requestOutcome(
       'put_model_preference',
       '/agent/model-preference',
       jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),
@@ -1094,8 +1124,8 @@ export function createAgentRestClient() {
   async function putThreadModelSelection(
     threadId: string,
     selection: AgentModelSelectionSend
-  ): Promise<AgentModelSelectionSaved> {
-    return request(
+  ): Promise<RequestResult<AgentModelSelectionSaved>> {
+    return requestOutcome(
       'put_thread_model_selection',
       `/agent/threads/${encodeURIComponent(threadId)}/model-selection`,
       jsonInit('PUT', zAgentModelSelectionSend.parse(selection)),

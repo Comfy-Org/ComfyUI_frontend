@@ -43,9 +43,9 @@ export type ModelSelectionEvent =
     }
   | { readonly type: 'load_unavailable'; readonly threadId: string | null }
   | { readonly type: 'load_retryable_error'; readonly threadId: string | null }
+  | { readonly type: 'load_restored' }
   | {
       readonly type: 'selection_saved'
-      readonly threadId: string | null
       readonly selectionId: string
     }
   | { readonly type: 'thread_adopted'; readonly threadId: string }
@@ -139,6 +139,14 @@ export function reduceModelSelection(
         threadId: event.threadId,
         previous: previousDataForThread(state, event.threadId)
       }
+    case 'load_restored': {
+      if (state.phase !== 'loading' || state.previous === null) return state
+      return {
+        phase: 'ready',
+        threadId: state.threadId,
+        data: state.previous
+      }
+    }
     case 'selection_saved': {
       const existing = activeModelSelectionData(state)
       if (
@@ -148,11 +156,11 @@ export function reduceModelSelection(
         return state
       return {
         phase: 'ready',
-        threadId: event.threadId,
+        threadId: state.threadId,
         data: {
           ...existing,
           selectedId: event.selectionId,
-          selectionSource: event.threadId === null ? 'saved_default' : 'thread'
+          selectionSource: state.threadId === null ? 'saved_default' : 'thread'
         }
       }
     }
@@ -168,8 +176,9 @@ export function reduceModelSelection(
 export function resolveTurnModelSelection(
   state: ModelSelectionState
 ): AgentModelSelection | undefined {
-  if (state.phase !== 'ready') return undefined
-  const { selections, defaultSelectionId, selectedId } = state.data
+  const data = activeModelSelectionData(state)
+  if (!data) return undefined
+  const { selections, defaultSelectionId, selectedId } = data
   if (selectedId === defaultSelectionId) return undefined
   const match = selections.find((option) => option.id === selectedId)
   if (!match) return undefined

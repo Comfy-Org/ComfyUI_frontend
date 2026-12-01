@@ -165,7 +165,7 @@ export interface AgentSessionDeps {
   onThreadActivated?: (threadId: string | null) => void
   onAskResolved?: (askId: string) => void
   onBackgroundTranscriptSettled?: (threadId: string) => void
-  modelSelection?: () => AgentModelSelection | undefined
+  modelSelection?: (threadId: string | null) => AgentModelSelection | undefined
   onModelUnavailable?: (threadId: string | null) => void
   /**
    * Re-send the user's credential on an interval while a turn runs, so a long
@@ -1990,12 +1990,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     selectionWorkflowId?: () => string | undefined,
     clientMessageId?: string,
     canvasNodeIds?: string[],
-    boundAtSend: string | null = boundWorkflowId.value
+    boundAtSend: string | null = boundWorkflowId.value,
+    selectedModel?: AgentModelSelection
   ): PostMessageInput {
     const tabs = workflow?.tabs?.(origin)
     const unboundTarget = isUnboundTarget(wfContext, boundAtSend, draft, tabs)
     const selectedWorkflowId = selectionWorkflowId?.()
-    const selectedModel = modelSelection?.()
     return {
       content: serializeWorkflowReferences(text, workflowReferences ?? []),
       tabs,
@@ -3023,6 +3023,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const generation = loadGeneration
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
+    const sendModelThreadId = origin.kind === 'thread' ? origin.threadId : null
+    const modelSelectionAtSend = conversationStore.isOriginOnScreen(origin)
+      ? modelSelection?.(sendModelThreadId)
+      : undefined
     const canvasNodeIds = workflow?.canvasSelection?.(resolved.turnOrigin)
     const boundAtSend = boundWorkflowId.value
     const threadSourceAtSend = readThreadSource(origin)
@@ -3066,7 +3070,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         selectionWorkflowId,
         clientMessageId,
         canvasNodeIds,
-        boundAtSend
+        boundAtSend,
+        modelSelectionAtSend
       )
       conversationStore.capturePendingSendCanvasBaseline(sendId)
       const postedWorkflowId = wfContext?.id

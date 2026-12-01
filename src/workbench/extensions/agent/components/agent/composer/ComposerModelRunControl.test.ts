@@ -420,6 +420,31 @@ describe('ComposerModelRunControl', () => {
     expect(screen.getByRole('button', { name: 'Ask' })).toBeVisible()
   })
 
+  it('shows a toast and collapses to run permissions when a model pick returns 404 not_supported', async () => {
+    const user = userEvent.setup()
+    await seedEnabledModels()
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/model-preference' && init?.method === 'PUT') {
+        return jsonResponse(404, { error: 'not found' })
+      }
+      return jsonResponse(404, { error: 'not found' })
+    })
+    mountControl()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: /Fast/ }))
+
+    await waitFor(() =>
+      expect(useToast().toasts).toContainEqual(
+        expect.objectContaining({
+          kind: 'error',
+          title: i18n.global.t('agent.modelSelectionDisabled')
+        })
+      )
+    )
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeVisible()
+  })
+
   it('shows a generic error toast and keeps the prior model when save fails with 500', async () => {
     const user = userEvent.setup()
     await seedEnabledModels()

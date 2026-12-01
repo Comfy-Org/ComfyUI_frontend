@@ -99,15 +99,20 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
       ): Promise<AgentRunModePreference> => preference
     ),
     getModelFeatures: vi.fn(async () => ({
-      schema: 1 as const,
-      enabled: false,
-      selections: []
+      ok: true as const,
+      value: {
+        schema: 1 as const,
+        enabled: false,
+        selections: []
+      }
     })),
     putModelPreference: vi.fn(async ({ option_id }) => ({
-      selection: option_id
+      ok: true as const,
+      value: { selection: option_id }
     })),
     putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
-      selection: option_id
+      ok: true as const,
+      value: { selection: option_id }
     })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
@@ -16526,6 +16531,56 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
         }
       }
     ])
+    session.stop()
+  })
+
+  it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    let resolvePrepare!: () => void
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrepare = resolve
+        })
+    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel,
+      workflow: {
+        current: () => undefined,
+        adopted: vi.fn(),
+        prepare
+      }
+    })
+
+    const sending = session.sendMessage('captured before prepare')
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+
+    selectedModel = {
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    }
+    resolvePrepare()
+    await sending
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'captured before prepare',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
     session.stop()
   })
 })

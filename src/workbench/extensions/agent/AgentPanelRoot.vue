@@ -142,6 +142,7 @@ import type {
 } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
 import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
+import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import { useAgentRunModeStore } from './stores/agent/agentRunModeStore'
 import type {
   OffscreenBlankSendFailure,
@@ -1255,14 +1256,25 @@ const {
 } = useAgentSession({
   rest,
   events,
-  modelSelection: () => modelSelectionStore.turnModelSelection,
+  modelSelection: (targetThreadId) =>
+    modelSelectionStore.turnModelSelectionForThread(targetThreadId),
   onModelUnavailable: (failedThreadId) => {
+    if (
+      normalizeModelThreadId(failedThreadId) !==
+      normalizeModelThreadId(threadId.value)
+    )
+      return
     void modelSelectionStore.load(failedThreadId, { force: true })
   },
   onThreadStarted: (source) =>
     useTelemetry()?.trackAgentThreadStarted({ source }),
   onBlankSendAccepted: (blankChatId, acceptedThreadId) => {
-    modelSelectionStore.adoptThread(acceptedThreadId)
+    if (
+      threadId.value === null &&
+      conversationStore.activeBlankChatId === blankChatId
+    ) {
+      modelSelectionStore.adoptThread(acceptedThreadId)
+    }
     chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
     rekeySavingReference(
       blankChatId,

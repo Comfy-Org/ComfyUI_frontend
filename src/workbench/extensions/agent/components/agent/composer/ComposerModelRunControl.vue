@@ -53,23 +53,27 @@ async function onSelectModel(value: unknown): Promise<void> {
   savingModelId.value = value
   try {
     const outcome = await modelStore.save(value)
-    if (outcome === 'saved') {
-      if (openedAs === openCount) open.value = false
-      return
+    switch (outcome.status) {
+      case 'saved':
+        if (openedAs === openCount) open.value = false
+        return
+      case 'superseded':
+        return
+      case 'unavailable':
+        toast.error(t('agent.modelUnavailable'))
+        return
+      case 'disabled':
+      case 'not_supported':
+        toast.error(t('agent.modelSelectionDisabled'))
+        return
+      case 'failed':
+        reportError(outcome.cause, {
+          surface: 'agent',
+          errorType: 'agent_model_selection_save_failure'
+        })
+        toast.error(t('agent.modelSaveFailed'))
+        return
     }
-    if (outcome === 'unavailable') {
-      toast.error(t('agent.modelUnavailable'))
-      return
-    }
-    if (outcome === 'disabled') {
-      toast.error(t('agent.modelSelectionDisabled'))
-    }
-  } catch (error) {
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'agent_model_selection_save_failure'
-    })
-    toast.error(t('agent.modelSaveFailed'))
   } finally {
     savingModelId.value = null
   }

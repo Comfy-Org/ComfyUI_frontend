@@ -60,7 +60,7 @@ function dialFeatures(
 }
 
 describe('resolveTurnModelSelection', () => {
-  it('omits model_selection when not ready or when Default is active', () => {
+  it('omits model_selection when not ready with data or when Default is active', () => {
     expect(resolveTurnModelSelection(INITIAL_MODEL_SELECTION_STATE)).toBe(
       undefined
     )
@@ -72,11 +72,11 @@ describe('resolveTurnModelSelection', () => {
     })
     expect(resolveTurnModelSelection(readyDefault)).toBeUndefined()
 
-    const loadingState = reduceModelSelection(readyDefault, {
+    const loadingOtherThread = reduceModelSelection(readyDefault, {
       type: 'load_started',
       threadId: 'thread-1'
     })
-    expect(resolveTurnModelSelection(loadingState)).toBeUndefined()
+    expect(resolveTurnModelSelection(loadingOtherThread)).toBeUndefined()
 
     const unavailableState = reduceModelSelection(readyDefault, {
       type: 'load_unavailable',
@@ -84,11 +84,11 @@ describe('resolveTurnModelSelection', () => {
     })
     expect(resolveTurnModelSelection(unavailableState)).toBeUndefined()
 
-    const errorState = reduceModelSelection(readyDefault, {
+    const coldErrorState = reduceModelSelection(INITIAL_MODEL_SELECTION_STATE, {
       type: 'load_retryable_error',
       threadId: null
     })
-    expect(resolveTurnModelSelection(errorState)).toBeUndefined()
+    expect(resolveTurnModelSelection(coldErrorState)).toBeUndefined()
   })
 
   it('returns the opaque send payload verbatim for a non-default selection and omits again when switched back to Default', () => {
@@ -106,7 +106,6 @@ describe('resolveTurnModelSelection', () => {
 
     const backToDefault = reduceModelSelection(readyFast, {
       type: 'selection_saved',
-      threadId: 'thread-1',
       selectionId: 'default'
     })
     expect(resolveTurnModelSelection(backToDefault)).toBeUndefined()
@@ -136,7 +135,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.turnModelSelection).toBeUndefined()
   })
 
-  it('loads features scoped to a thread and honors server selected state', async () => {
+  it('loads features scoped to a thread and scopes turnModelSelectionForThread to the active thread', async () => {
     fetchApi.mockResolvedValueOnce(
       jsonResponse(
         200,
@@ -161,6 +160,12 @@ describe('agentModelSelectionStore', () => {
       model_id: 'sonnet-5-5-v1',
       option_id: 'sonnet-5-5'
     })
+    expect(store.turnModelSelectionForThread('thread-42')).toEqual({
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    })
+    expect(store.turnModelSelectionForThread('thread-other')).toBeUndefined()
+    expect(store.turnModelSelectionForThread(null)).toBeUndefined()
   })
 
   it.for([
@@ -199,15 +204,43 @@ describe('agentModelSelectionStore', () => {
     }
   )
 
-  it('falls back to unavailable on network failure', async () => {
-    fetchApi.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  it('retains the last valid catalog on a transient network refresh error and allows ordinary loads to retry', async () => {
+    fetchApi
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        )
+      )
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'thread' }
+          })
+        )
+      )
     const store = useAgentModelSelectionStore()
 
-    await store.load(null)
+    await store.load('thread-1')
+    expect(store.selectedId).toBe('fast')
 
-    expect(store.phase).toBe('unavailable')
-    expect(store.hasModels).toBe(false)
-    expect(store.turnModelSelection).toBeUndefined()
+    await store.load('thread-1', { force: true })
+    expect(store.phase).toBe('error')
+    expect(store.hasModels).toBe(true)
+    expect(store.selectedId).toBe('fast')
+    expect(store.turnModelSelection).toEqual({
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
+
+    await store.load('thread-1')
+    expect(store.phase).toBe('ready')
+    expect(store.selectedId).toBe('sonnet-5-5')
+    expect(fetchApi).toHaveBeenCalledTimes(3)
   })
 
   it('treats 503 as a retryable error instead of unavailable and recovers on retry', async () => {
@@ -251,7 +284,7 @@ describe('agentModelSelectionStore', () => {
     const store = useAgentModelSelectionStore()
     await store.load(null)
 
-    expect(await store.save('fast')).toBe('saved')
+    expect(await store.save('fast')).toEqual({ status: 'saved' })
     expect(store.selectedId).toBe('fast')
     expect(store.selectionSource).toBe('saved_default')
     expect(store.turnModelSelection).toEqual({
@@ -269,7 +302,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.threadId).toBe('thread-9')
     expect(store.selectedId).toBe('fast')
 
-    expect(await store.save('sonnet-5-5')).toBe('saved')
+    expect(await store.save('sonnet-5-5')).toEqual({ status: 'saved' })
     expect(store.selectedId).toBe('sonnet-5-5')
     expect(store.selectionSource).toBe('thread')
     const threadCall = fetchApi.mock.calls.at(-1)
@@ -279,9 +312,186 @@ describe('agentModelSelectionStore', () => {
       option_id: 'sonnet-5-5'
     })
 
-    expect(await store.save('default')).toBe('saved')
+    expect(await store.save('default')).toEqual({ status: 'saved' })
     expect(store.selectedId).toBe('default')
     expect(store.turnModelSelection).toBeUndefined()
+  })
+
+  it('re-targets a parked blank-chat pick to the adopted thread without resetting threadId to null', async () => {
+    fetchApi.mockImplementation(async (route, init) => {
+      if (init?.method === 'GET') return jsonResponse(200, dialFeatures())
+      if (
+        route === '/agent/threads/thread-adopted/model-selection' &&
+        init?.method === 'PUT'
+      ) {
+        const body = JSON.parse(String(init.body)) as { option_id: string }
+        return jsonResponse(200, { selection: body.option_id })
+      }
+      return jsonResponse(404, { error: 'unexpected route' })
+    })
+
+    const store = useAgentModelSelectionStore()
+    await store.load(null)
+    fetchApi.mockClear()
+
+    const releaseSend = useAgentSendGateStore().begin()
+    const pendingPick = store.save('fast')
+    await Promise.resolve()
+    expect(fetchApi).not.toHaveBeenCalled()
+
+    store.adoptThread('thread-adopted')
+    releaseSend()
+
+    expect(await pendingPick).toEqual({ status: 'saved' })
+    expect(store.threadId).toBe('thread-adopted')
+    expect(store.selectedId).toBe('fast')
+    expect(store.selectionSource).toBe('thread')
+    expect(fetchApi).toHaveBeenCalledWith(
+      '/agent/threads/thread-adopted/model-selection',
+      expect.objectContaining({ method: 'PUT' })
+    )
+  })
+
+  it('ignores a save completion and refusal reload from a previous thread after switching threads', async () => {
+    let resolveThreadAPut!: (response: Response) => void
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/features?thread_id=thread-a') {
+        return jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'default', source: 'thread' }
+          })
+        )
+      }
+      if (route === '/agent/features?thread_id=thread-b') {
+        return jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'thread' }
+          })
+        )
+      }
+      if (
+        route === '/agent/threads/thread-a/model-selection' &&
+        init?.method === 'PUT'
+      ) {
+        return new Promise<Response>((resolve) => {
+          resolveThreadAPut = resolve
+        })
+      }
+      return jsonResponse(404, { error: 'unexpected route' })
+    })
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-a')
+
+    const savingA = store.save('fast')
+    await store.load('thread-b')
+    expect(store.threadId).toBe('thread-b')
+    expect(store.selectedId).toBe('sonnet-5-5')
+
+    resolveThreadAPut(jsonResponse(200, { selection: 'fast' }))
+    expect(await savingA).toEqual({ status: 'superseded' })
+    expect(store.threadId).toBe('thread-b')
+    expect(store.selectedId).toBe('sonnet-5-5')
+  })
+
+  it('ignores a 422 model_unavailable refusal reload from a previous thread after switching threads', async () => {
+    let resolveThreadAPut!: (response: Response) => void
+    fetchApi.mockImplementation(async (route, init) => {
+      if (route === '/agent/features?thread_id=thread-a') {
+        return jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'default', source: 'thread' }
+          })
+        )
+      }
+      if (route === '/agent/features?thread_id=thread-b') {
+        return jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'thread' }
+          })
+        )
+      }
+      if (
+        route === '/agent/threads/thread-a/model-selection' &&
+        init?.method === 'PUT'
+      ) {
+        return new Promise<Response>((resolve) => {
+          resolveThreadAPut = resolve
+        })
+      }
+      return jsonResponse(404, { error: 'unexpected route' })
+    })
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-a')
+    const savingA = store.save('fast')
+    await store.load('thread-b')
+    fetchApi.mockClear()
+
+    resolveThreadAPut(
+      jsonResponse(422, {
+        code: 'model_unavailable',
+        error: 'the requested model is not available'
+      })
+    )
+    expect(await savingA).toEqual({ status: 'superseded' })
+    expect(fetchApi).not.toHaveBeenCalled()
+    expect(store.threadId).toBe('thread-b')
+    expect(store.selectedId).toBe('sonnet-5-5')
+  })
+
+  it('does not leave phase stuck in loading when an overlapping save fails with HTTP 500', async () => {
+    let resolveRefresh!: (response: Response) => void
+    let resolvePut!: (response: Response) => void
+    fetchApi
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        )
+      )
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolveRefresh = resolve
+        })
+      )
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolvePut = resolve
+        })
+      )
+
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-1')
+
+    const refreshing = store.load('thread-1', { force: true })
+    const saving = store.save('sonnet-5-5')
+
+    resolveRefresh(
+      jsonResponse(
+        200,
+        dialFeatures({
+          selected: { selection: 'fast', source: 'thread' }
+        })
+      )
+    )
+    await refreshing
+
+    resolvePut(jsonResponse(500, { error: 'internal error' }))
+    expect(await saving).toMatchObject({ status: 'failed' })
+
+    expect(store.phase).toBe('ready')
+    expect(store.selectedId).toBe('fast')
+    expect(store.turnModelSelection).toEqual({
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
   })
 
   it('re-fetches features when switching threads and reuses fresh cache on the same thread', async () => {
@@ -367,8 +577,8 @@ describe('agentModelSelectionStore', () => {
     expect(fetchApi).not.toHaveBeenCalled()
 
     releaseSend()
-    expect(await firstSave).toBe('superseded')
-    expect(await secondSave).toBe('saved')
+    expect(await firstSave).toEqual({ status: 'superseded' })
+    expect(await secondSave).toEqual({ status: 'saved' })
     expect(fetchApi).toHaveBeenCalledTimes(1)
     expect(store.selectedId).toBe('sonnet-5-5')
   })
@@ -397,7 +607,7 @@ describe('agentModelSelectionStore', () => {
     const store = useAgentModelSelectionStore()
     await store.load(null)
 
-    expect(await store.save('fast')).toBe('unavailable')
+    expect(await store.save('fast')).toEqual({ status: 'unavailable' })
     expect(store.selections.map((option) => option.id)).toEqual(['default'])
     expect(store.selectedId).toBe('default')
 
@@ -412,7 +622,7 @@ describe('agentModelSelectionStore', () => {
         jsonResponse(200, { schema: 1, enabled: false, selections: [] })
       )
 
-    expect(await store.save('default')).toBe('disabled')
+    expect(await store.save('default')).toEqual({ status: 'disabled' })
     expect(store.phase).toBe('unavailable')
     expect(store.hasModels).toBe(false)
   })
@@ -424,7 +634,7 @@ describe('agentModelSelectionStore', () => {
     const store = useAgentModelSelectionStore()
     await store.load(null)
 
-    expect(await store.save('fast')).toBe('not_supported')
+    expect(await store.save('fast')).toEqual({ status: 'not_supported' })
     expect(store.phase).toBe('unavailable')
     expect(store.hasModels).toBe(false)
   })
