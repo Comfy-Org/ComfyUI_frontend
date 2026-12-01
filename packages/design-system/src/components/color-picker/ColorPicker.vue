@@ -101,17 +101,9 @@ watch(
 
 const baseRgb = computed(() => hexToRgb(withHexPrefix(exactHex.value)))
 
-const previewColor = computed(() => {
-  const hex = rgbToHex(baseRgb.value)
-  const a = hsva.value.a / 100
-  if (a < 1) {
-    const alphaHex = Math.round(a * 255)
-      .toString(16)
-      .padStart(2, '0')
-    return `${hex}${alphaHex}`
-  }
-  return hex
-})
+const previewColor = computed(() =>
+  applyAlpha(rgbToHex(baseRgb.value), hsva.value.a)
+)
 
 const displayHex = computed(() => rgbToHex(baseRgb.value).toLowerCase())
 

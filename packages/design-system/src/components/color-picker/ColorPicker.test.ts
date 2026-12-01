@@ -40,7 +40,8 @@ describe('ColorPicker', () => {
     expect(screen.getByRole('spinbutton', { name: 'Blue' })).toHaveValue(221)
   })
 
-  it('preserves a hashless externally supplied color', () => {
+  it('preserves a hashless externally supplied color', async () => {
+    const user = userEvent.setup()
     render(ColorPicker, {
       props: {
         modelValue: 'ff0000',
@@ -49,6 +50,8 @@ describe('ColorPicker', () => {
     })
 
     expect(screen.getByRole('button')).toHaveAccessibleName('#ff0000 100%')
+    await user.click(screen.getByRole('button'))
+    expect(screen.getByRole('textbox', { name: 'Hex' })).toHaveValue('#ff0000')
   })
 
   it('publishes an explicit opacity edit that rounds to the displayed value', async () => {
@@ -88,10 +91,10 @@ describe('ColorPicker', () => {
     await user.pointer({
       keys: '[MouseLeft>]',
       target: saturationBrightness,
-      coords: { clientX: 50, clientY: 50 }
+      coords: { clientX: 25, clientY: 60 }
     })
 
-    expect(emitted('update:modelValue')).toEqual([['#7f3f3f']])
+    expect(emitted('update:modelValue')).toEqual([['#664c4c']])
   })
 
   it('labels the trigger and panel controls with caller text', async () => {
