@@ -16465,6 +16465,31 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
   })
 
+  it('agent_active_tab leaves a restore that starts during the move in the same chat', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    useAgentPanelStore().beginWorkflowRestoration()
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+        workflow_id: 'wf-new',
+        target: 'active_tab_open'
+      })
+    )
+    expect(useAgentConversationStore().threadId).toBe('th-1')
+    expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
+  })
+
   it('agent_active_tab without a thread leaves the target', async () => {
     const first = makeTab('wf-42')
     const other = addTab('workflows/other.json')
