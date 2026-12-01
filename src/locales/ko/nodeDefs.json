@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "ByteDance Seed Audio 1.5를 사용하여 하나의 프롬프트로 음성, 다화자 대화, 가사가 있는 노래와 그에 어울리는 배경음, 음향 효과 및 음악을 생성합니다. 클립에서 최대 6개의 음성을 복제하거나, 사전 설정 음성을 사용하거나, 캐릭터 이미지가 음성을 선택하게 할 수 있습니다. 오디오는 최대 6분까지 지원됩니다.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "반음 단위의 피치 이동입니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "말하거나 부를 정확한 단어를 따옴표 안에 작성하세요. 모델은 음성 단어가 없는 프롬프트를 거부하므로 음향 효과나 음악만 포함된 프롬프트는 실패합니다. 따옴표 밖에 음성, 감정 및 소리를 설명하세요. 소켓 순서대로 음성 클립을 @Audio1, @Audio2, ...로 참조하세요. 길이를 정하려면 [0.0s:5.0s]와 같은 타임스탬프를 사용하거나 나머지 부분을 무엇이 채우는지 지정하세요(예: '음악이 끝까지 계속됨'). 그렇지 않으면 모델이 횡설수설할 수 있습니다. 최대 6분."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "완성된 음성의 속도를 높이거나(양수) 낮춥니다(음수)."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "자막",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "ByteDance Seed Audio 1.5를 사용하여 오디오(2초 - 6분)를 보컬, 음향 효과 및 음악으로 분리합니다. 대화, 영화 및 비디오에서 가장 잘 작동하며, 노래는 ByteDance의 콘텐츠 필터에 의해 거부되는 경우가 많습니다.",
+    "display_name": "ByteDance Seed Audio 1.5 스템 분리",
+    "inputs": {
+      "audio": {
+        "name": "오디오"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "보컬",
+        "tooltip": null
+      },
+      "1": {
+        "name": "효과",
+        "tooltip": null
+      },
+      "2": {
+        "name": "음악",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "ByteDance Seed Audio 1.5를 사용하여 비디오에 음성을 입힙니다. 영상 타이밍에 맞춘 음성과 그에 어울리는 배경음, 음향 효과 및 음악을 생성합니다. 클립에서 최대 6개의 음성을 복제하거나 사전 설정 음성을 사용할 수 있습니다. 새 사운드트랙이 적용된 비디오, 사운드트랙만, 그리고 자막을 반환합니다.",
+    "display_name": "ByteDance Seed Audio 1.5 비디오-오디오 변환",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "반음 단위의 피치 이동입니다."
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "말하거나 부를 정확한 단어를 따옴표 안에 작성하세요. 모델은 음성 단어가 없는 프롬프트를 거부하므로 음향 효과나 음악만 포함된 프롬프트는 실패합니다. 따옴표 밖에 음성, 감정 및 소리를 설명하세요. 소켓 순서대로 음성 클립을 @Audio1, @Audio2, ...로 참조하세요. 누군가 말하는 비디오에서는 그 사람이 하는 말을 작성하세요. 그 사람은 자신의 음성을 유지합니다. 오디오는 비디오와 같은 길이입니다."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "video": {
+        "name": "비디오",
+        "tooltip": "4초에서 6분. 1920x1080보다 큰 비디오는 축소되며, 출력 비디오는 해당 크기를 유지합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "자막",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "ByteDance Seed Audio 1.5를 사용하여 화자의 음성, 배경 음악 및 음향 효과를 유지하면서 비디오의 음성을 다른 언어로 번역합니다. 더빙된 비디오, 새 사운드트랙, 대상 언어 및 원본 언어 자막을 반환합니다.",
+    "display_name": "ByteDance Seed Audio 1.5 비디오 번역",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "dialogue_enhancement": {
+        "name": "대화 강조",
+        "tooltip": "배경 음악보다 더빙 음성을 높입니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "번역"
+      },
+      "video": {
+        "name": "비디오",
+        "tooltip": "음성이 들리는 4초에서 6분 길이의 비디오입니다. 1920x1080보다 큰 비디오는 축소되며, 출력 비디오는 해당 크기를 유지합니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "자막",
+        "tooltip": null
+      },
+      "3": {
+        "name": "원본 자막",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "ByteDance의 Seed 2.0 모델로 텍스트 응답을 생성합니다. 텍스트 프롬프트와 선택적으로 하나 이상의 이미지 또는 비디오를 멀티모달 컨텍스트로 제공합니다.",
     "display_name": "ByteDance Seed",
@@ -3477,7 +3627,8 @@
         "tooltip": "색상 변환을 적용할 이미지(들)입니다."
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab: Lab 평균과 분포를 일치시킵니다. mkl_lab: Lab 공분산을 일치시킵니다. histogram: RGB 히스토그램을 일치시킵니다. wavelet: 참조 이미지에서 저주파를 가져오면서 미세한 디테일은 유지합니다. 참조와 동일한 이미지(예: 업스케일링 전 입력)가 필요하며 source_stats는 무시합니다."
       },
       "source_stats": {
         "name": "source_stats",
@@ -14769,6 +14920,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "첫 프레임을 애니메이션화하거나 첫 프레임에서 마지막 프레임으로 전환하여, 네이티브 오디오가 포함된 4~30초 길이의 1080p 비디오를 만듭니다.",
+    "display_name": "MAGI-2 이미지-비디오",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "종횡비",
+        "tooltip": "auto는 첫 프레임에 가장 가까운 비율을 선택합니다. MAGI-2는 프레임을 선택한 비율에 맞게 늘립니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이"
+      },
+      "first_frame": {
+        "name": "첫_프레임"
+      },
+      "generate_audio": {
+        "name": "오디오_생성"
+      },
+      "last_frame": {
+        "name": "마지막_프레임"
+      },
+      "prompt": {
+        "name": "프롬프트"
+      },
+      "resolution": {
+        "name": "해상도"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드를 변경하면 노드가 다시 실행됩니다. 동일한 시드에서도 MAGI-2 결과는 달라질 수 있습니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "참조 이미지, 비디오 및 오디오를 바탕으로 캐릭터, 장소, 카메라 움직임 또는 음성을 일관되게 유지하면서 네이티브 오디오가 포함된 4~30초 길이의 1080p 비디오를 생성합니다.",
+    "display_name": "MAGI-2 참조-비디오",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "종횡비"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "길이"
+      },
+      "generate_audio": {
+        "name": "오디오_생성"
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "참조는 @Image1, @Video1, @Audio1 형식으로 지정합니다(유형별 및 입력 순서별로 번호 지정되며, 배치의 모든 이미지가 각각 계산됨)."
+      },
+      "reference_audios": {
+        "name": "참조_오디오",
+        "tooltip": "30초를 초과하는 클립은 처음 30초로 잘리며, 각 유형의 총 길이도 30초로 잘립니다. 2초보다 짧은 오디오는 무음으로 채워지고, 비디오는 최소 2초 이상이어야 합니다."
+      },
+      "reference_images": {
+        "name": "참조_이미지",
+        "tooltip": "총 최대 10장의 이미지."
+      },
+      "reference_videos": {
+        "name": "참조_비디오",
+        "tooltip": "30초를 초과하는 클립은 처음 30초로 잘리며, 각 유형의 총 길이도 30초로 잘립니다. 2초보다 짧은 오디오는 무음으로 채워지고, 비디오는 최소 2초 이상이어야 합니다."
+      },
+      "resolution": {
+        "name": "해상도"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드를 변경하면 노드가 다시 실행됩니다. 동일한 시드에서도 MAGI-2 결과는 달라질 수 있습니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "텍스트 프롬프트로 네이티브 오디오가 포함된 4~30초 길이의 1080p 비디오를 생성합니다.",
+    "display_name": "MAGI-2 텍스트-비디오",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "종횡비"
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "duration": {
+        "name": "지속 시간"
+      },
+      "generate_audio": {
+        "name": "오디오 생성"
+      },
+      "prompt": {
+        "name": "프롬프트"
+      },
+      "resolution": {
+        "name": "해상도"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드를 변경하면 노드가 다시 실행됩니다. MAGI-2의 결과는 같은 시드에서도 달라집니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "이미지의 조명을 조정하고, 선택적으로 참조 기반의 조명 전송을 적용합니다.",
     "display_name": "Magnific 이미지 리라이트",
@@ -20073,11 +20343,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "`size`가 'Custom'일 때만 사용됩니다. 16의 배수여야 합니다(GPT Image 2 전용)."
+        "tooltip": "`size`가 'Custom'일 때만 사용됩니다. 16의 배수여야 합니다."
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "`size`가 'Custom'일 때만 사용됩니다. 16의 배수여야 합니다(GPT Image 2 전용)."
+        "tooltip": "`size`가 'Custom'일 때만 사용됩니다. 16의 배수여야 합니다."
       },
       "image": {
         "name": "참조 이미지",
@@ -20108,7 +20378,7 @@
       },
       "size": {
         "name": "크기",
-        "tooltip": "이미지 크기"
+        "tooltip": "이미지 크기입니다. 사용자 지정 너비와 높이를 사용하려면 'Custom'을 선택하세요."
       }
     },
     "outputs": {
@@ -22151,7 +22421,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "출력 프레임 레이트입니다. 'source'는 비디오의 프레임 레이트를 최대 60까지 유지합니다. 더 높은 레이트는 보간됩니다. 30 fps를 초과하는 출력은 비용이 두 배입니다."
+        "tooltip": "출력 프레임 레이트입니다. 'source'는 최대 60까지 비디오의 프레임 레이트를 유지합니다. 더 높은 프레임 레이트는 보간됩니다. turbo를 제외하면 30fps를 초과하는 출력은 비용이 두 배입니다."
       },
       "target": {
         "name": "target",
@@ -22159,7 +22429,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "동일한 가격으로 더 부드러운 디테일의 더 빠른 업스케일을 수행합니다."
+        "tooltip": "더 낮은 가격으로 더 부드러운 디테일의 더 빠른 업스케일을 제공합니다."
       },
       "video": {
         "name": "video",
@@ -23504,6 +23774,10 @@
       "image": {
         "name": "image",
         "tooltip": "배경을 제거할 입력 이미지"
+      },
+      "resolution": {
+        "name": "해상도",
+        "tooltip": "추론 전에 이미지 크기를 조정할 정사각형 크기입니다. 모델이 학습된 크기를 사용하세요. 예: BiRefNet은 1024, BiRefNet_HR은 2048입니다."
       }
     },
     "outputs": {
@@ -27676,6 +27950,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6: 이미지에서 모델로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "face_count": {
+        "name": "면 수",
+        "tooltip": "대략적인 목표값이며, 결과는 다를 수 있습니다."
+      },
+      "generate_type": {
+        "name": "생성 유형",
+        "tooltip": "Geometry는 텍스처가 없는 메시를 GLB로만 반환합니다."
+      },
+      "generate_type_bake_lighting": {
+        "name": "조명 베이크"
+      },
+      "generate_type_pbr": {
+        "name": "PBR"
+      },
+      "generate_type_texture_resolution": {
+        "name": "텍스처 해상도"
+      },
+      "image": {
+        "name": "이미지",
+        "tooltip": "정면 뷰."
+      },
+      "image_back": {
+        "name": "뒤쪽 이미지"
+      },
+      "image_left": {
+        "name": "왼쪽 이미지"
+      },
+      "image_right": {
+        "name": "오른쪽 이미지"
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "텍스처 이미지",
+        "tooltip": null
+      },
+      "3": {
+        "name": "메탈릭",
+        "tooltip": null
+      },
+      "4": {
+        "name": "노멀",
+        "tooltip": null
+      },
+      "5": {
+        "name": "거칠기",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6: 텍스트에서 모델로",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "대략적인 목표값이며, 결과는 다를 수 있습니다."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Geometry는 텍스처 없는 메시를 GLB로만 반환합니다."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "프롬프트",
+        "tooltip": "최대 1024자."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 제어합니다. 시드와 관계없이 결과는 비결정적입니다."
+      },
+      "style": {
+        "name": "스타일",
+        "tooltip": "qinghuaci는 청화백자입니다."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "메탈릭",
+        "tooltip": null
+      },
+      "4": {
+        "name": "노멀",
+        "tooltip": null
+      },
+      "5": {
+        "name": "거칠기",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "Tencent의 Hy4 모델로 텍스트 응답을 생성합니다. 텍스트 프롬프트를 제공하고, 선택적으로 문맥을 위한 하나 이상의 이미지를 제공하세요.",
     "display_name": "Tencent HY",
@@ -29297,7 +29702,7 @@
       },
       "face_limit": {
         "name": "얼굴 제한",
-        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응형으로 선택합니다(v3.x standard에서 약 140만 면, detailed에서 200만 면). Tripo는 자동으로 제한합니다: v2.5는 500,000, 쿼드 메시 는 150,000."
+        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.1에서는 약 1.4M면, v3.5에서는 1.9M면, 세부 형상 사용 시 각각 2M 및 4.7M). Tripo는 쿼드 메시를 150,000으로 자동 제한합니다."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29344,6 +29749,10 @@
       },
       "texture_seed": {
         "name": "텍스처 시드"
+      },
+      "upscale": {
+        "name": "업스케일",
+        "tooltip": "생성 전에 입력 이미지를 업스케일합니다(Text to Model에서는 생성된 콘셉트 이미지). 약 256 px 미만 이미지에서는 효과가 크고, 그 이상에서는 효과가 적습니다. model_version v3.5-20261108에서만 사용할 수 있습니다."
       }
     },
     "outputs": {
@@ -29374,7 +29783,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응형으로 선택합니다(v3.x standard에서 약 1.4M면, detailed에서 2M면). Tripo는 자동으로 제한합니다. v2.5는 500,000개, quad 메시는 150,000개입니다."
+        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.1에서는 약 1.4M면, v3.5에서는 1.9M면, 세부 형상 사용 시 각각 2M 및 4.7M). Tripo는 쿼드 메시를 150,000으로 자동 제한합니다."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29417,6 +29826,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "업스케일",
+        "tooltip": "생성 전에 입력 이미지를 업스케일합니다(Text to Model에서는 생성된 콘셉트 이미지). 약 256 px 미만 이미지에서는 효과가 크고, 그 이상에서는 효과가 적습니다. model_version v3.5-20261108에서만 사용할 수 있습니다."
       }
     },
     "outputs": {
@@ -29517,7 +29930,7 @@
       },
       "face_limit": {
         "name": "얼굴 제한",
-        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응형으로 선택합니다(v3.x standard에서 약 140만 면, detailed에서 200만 면). Tripo는 자동으로 제한합니다: v2.5는 500,000, 쿼드 메시는 150,000."
+        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.1에서는 약 1.4M면, v3.5에서는 1.9M면, 세부 형상 사용 시 각각 2M 및 4.7M). Tripo는 쿼드 메시를 150,000으로 자동 제한합니다."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29569,6 +29982,10 @@
       },
       "texture_seed": {
         "name": "텍스처 시드"
+      },
+      "upscale": {
+        "name": "업스케일",
+        "tooltip": "생성 전에 입력 이미지를 업스케일합니다(Text to Model에서는 생성된 콘셉트 이미지). 약 256 px 미만 이미지에서는 효과가 크고, 그 이상에서는 효과가 적습니다. model_version v3.5-20261108에서만 사용할 수 있습니다."
       }
     },
     "outputs": {
@@ -30289,7 +30706,7 @@
       },
       "face_limit": {
         "name": "얼굴 제한",
-        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.x standard에서 약 140만 면, detailed에서 200만 면). Tripo는 자동으로 제한합니다: v2.5는 500,000, 쿼드 메시는 150,000."
+        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.1에서는 약 1.4M면, v3.5에서는 1.9M면, 세부 형상 사용 시 각각 2M 및 4.7M). Tripo는 쿼드 메시를 150,000으로 자동 제한합니다."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30336,6 +30753,10 @@
       },
       "texture_seed": {
         "name": "텍스처 시드"
+      },
+      "upscale": {
+        "name": "업스케일",
+        "tooltip": "생성 전에 입력 이미지를 업스케일합니다(Text to Model에서는 생성된 콘셉트 이미지). 약 256 px 미만 이미지에서는 효과가 크고, 그 이상에서는 효과가 적습니다. model_version v3.5-20261108에서만 사용할 수 있습니다."
       }
     },
     "outputs": {
@@ -30366,7 +30787,7 @@
       },
       "face_limit": {
         "name": "면 제한",
-        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.x standard에서 약 140만 면, detailed에서 200만 면). Tripo는 자동으로 제한합니다. v2.5는 500,000, 쿼드 메시는 150,000입니다."
+        "tooltip": "최대 면 수입니다. -1이면 Tripo가 적응적으로 선택합니다(v3.1에서는 약 1.4M면, v3.5에서는 1.9M면, 세부 형상 사용 시 각각 2M 및 4.7M). Tripo는 쿼드 메시를 150,000으로 자동 제한합니다."
       },
       "geometry_quality": {
         "name": "지오메트리 품질"
@@ -30409,6 +30830,10 @@
       },
       "texture_seed": {
         "name": "텍스처 시드"
+      },
+      "upscale": {
+        "name": "업스케일",
+        "tooltip": "생성 전에 입력 이미지를 업스케일합니다(Text to Model에서는 생성된 콘셉트 이미지). 약 256 px 미만 이미지에서는 효과가 크고, 그 이상에서는 효과가 적습니다. model_version v3.5-20261108에서만 사용할 수 있습니다."
       }
     },
     "outputs": {
@@ -30433,8 +30858,7 @@
         "name": "모델 작업 ID"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "텍스처 모델: v3.x로 생성한 메시에는 v3.0, v2.5로 생성한 메시에는 v2.5를 사용합니다."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30921,7 @@
         "name": "모델 task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "텍스처 모델: v3.x로 생성된 메시에는 v3.0, v2.5로 생성된 메시에는 v2.5를 사용합니다."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -32415,6 +32838,75 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "Viggle을 사용하여 비디오의 움직임은 유지하면서 주인공을 이미지의 캐릭터로 교체합니다. 비용은 출력 길이에 비례합니다.",
+    "display_name": "Viggle 비디오 리믹스",
+    "inputs": {
+      "background": {
+        "name": "배경",
+        "tooltip": "original은 비디오의 장면을 유지하고, solid는 캐릭터 뒤에 단색을 채웁니다."
+      },
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지",
+        "tooltip": "비디오의 주인공을 대체할 캐릭터입니다. 이미지 한 장만 사용할 수 있습니다."
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "V4는 캐릭터의 비율과 디테일을 유지하며, V3는 캐릭터를 사람의 비율에 가깝게 슬림하게 만듭니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 결과는 시드와 관계없이 비결정적입니다."
+      },
+      "video": {
+        "name": "비디오",
+        "tooltip": "움직임 소스입니다. 주인공(앞쪽 중앙)만 교체되며 다른 인물은 유지됩니다. 0.5~90초, 최대 100MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "Viggle을 사용하여 비디오의 주 인물을 이미지 속 캐릭터로 교체하고, 프레임과 캐릭터의 mask를 반환합니다. 투명 비디오를 저장하려면 Join Image with Alpha 및 Save WEBM을 사용하세요. 비용은 출력 길이에 따라 증가합니다.",
+    "display_name": "Viggle 비디오 리믹스(투명)",
+    "inputs": {
+      "control_after_generate": {
+        "name": "생성 후 제어"
+      },
+      "image": {
+        "name": "이미지",
+        "tooltip": "비디오의 주 인물을 대체할 캐릭터입니다. 이미지 하나를 사용합니다."
+      },
+      "model": {
+        "name": "모델",
+        "tooltip": "V4는 캐릭터의 비율과 디테일을 유지하며, V3는 캐릭터를 사람의 비율에 가깝게 슬림하게 만듭니다."
+      },
+      "seed": {
+        "name": "시드",
+        "tooltip": "시드는 노드를 다시 실행할지 여부를 제어합니다. 결과는 시드와 관계없이 비결정적입니다."
+      },
+      "video": {
+        "name": "비디오",
+        "tooltip": "모션 소스입니다. 주(앞쪽, 중앙) 인물만 교체되며 다른 인물은 그대로 유지됩니다. 0.5~60초, 최대 100MB."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "이미지",
+        "tooltip": "25fps 프레임입니다."
+      },
+      "1": {
+        "name": "mask",
+        "tooltip": "배경이 있는 영역에서는 1입니다. 투명 비디오에는 Join Image with Alpha 및 Save WEBM을 사용하고, Image Composite Masked 앞에 Invert Mask를 추가하세요."
       }
     }
   },

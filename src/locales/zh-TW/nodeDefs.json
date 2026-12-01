@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "使用 ByteDance Seed Audio 1.5，僅憑一段提示詞即可生成語音、多人對話與含歌詞的歌曲，並在周圍加入環境音、音效與音樂。可從片段複製最多 6 種聲音、使用預設聲音，或讓角色圖片選擇聲音。音訊最長 6 分鐘。",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "pitch_rate": {
+        "name": "音高調整",
+        "tooltip": "以半音為單位調整音高。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "請將要說出或唱出的精確文字寫在引號內；模型會拒絕不含口語文字的提示詞，因此僅含音效或音樂的提示詞會失敗。請在引號外描述聲音、情緒與音效。依插槽順序將聲音片段稱為 @Audio1、@Audio2、...。若要指定長度，請使用如 [0.0s:5.0s] 的時間戳記，或說明其餘時間要填入什麼內容（例如「音樂持續至結尾」），否則模型可能會語無倫次。最長 6 分鐘。"
+      },
+      "reference_mode": {
+        "name": "參考模式"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具確定性。"
+      },
+      "speech_rate": {
+        "name": "語速",
+        "tooltip": "加快（正值）或減慢（負值）完成後的語音。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "使用 ByteDance Seed Audio 1.5 將音訊（2 秒至 6 分鐘）分離為人聲、音效與音樂。最適合對話、電影和影片；歌曲經常會遭 ByteDance 的內容篩選器拒絕。",
+    "display_name": "ByteDance Seed Audio 1.5 音軌分離",
+    "inputs": {
+      "audio": {
+        "name": "音訊"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具確定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "人聲",
+        "tooltip": null
+      },
+      "1": {
+        "name": "音效",
+        "tooltip": null
+      },
+      "2": {
+        "name": "音樂",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "使用 ByteDance Seed Audio 1.5 為影片配音：語音會配合畫面時間，並搭配相符的環境音、音效與音樂。可從片段複製最多 6 種聲音，或使用預設聲音。會傳回含有新音軌的影片、單獨的音軌及字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 影片轉音訊",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "pitch_rate": {
+        "name": "音高調整",
+        "tooltip": "以半音為單位調整音高。"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "請將要說出或唱出的精確文字寫在引號內；模型會拒絕不含口語文字的提示詞，因此僅含音效或音樂的提示詞會失敗。請在引號外描述聲音、情緒與音效。依插槽順序將聲音片段稱為 @Audio1、@Audio2、...。在有人說話的影片中，請寫出該人所說的話；該人會保留自己的聲音。音訊長度會與影片相同。"
+      },
+      "reference_mode": {
+        "name": "參考模式"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具確定性。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "4 秒至 6 分鐘。大於 1920x1080 的影片會縮小，輸出影片會保留該尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "使用 ByteDance Seed Audio 1.5 將影片中的語音翻譯成另一種語言，同時保留說話者的聲音、背景音樂與音效。會傳回配音後的影片、其新音軌，以及目標語言與原始語言的字幕。",
+    "display_name": "ByteDance Seed Audio 1.5 影片翻譯",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "dialogue_enhancement": {
+        "name": "對白增強",
+        "tooltip": "提高配音相對於背景音樂的音量。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子可控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "target_language": {
+        "name": "目標語言"
+      },
+      "translation": {
+        "name": "翻譯"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "4 秒至 6 分鐘，且須包含可聽見的語音。大於 1920x1080 的影片會縮小，輸出影片會保留該尺寸。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "字幕",
+        "tooltip": null
+      },
+      "3": {
+        "name": "原始字幕",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "使用 ByteDance 的 Seed 2.0 模型生成文字回應。請提供文字提示，並可選擇性地加入一張或多張圖片或影片作為多模態上下文。",
     "display_name": "ByteDance Seed",
@@ -3477,7 +3627,8 @@
         "tooltip": "要套用色彩轉換的圖片。"
       },
       "method": {
-        "name": "method"
+        "name": "method",
+        "tooltip": "reinhard_lab：匹配 Lab 的平均值與分散程度。mkl_lab：匹配 Lab 的共變異數。histogram：匹配 RGB 直方圖。wavelet：從參考影像取得低頻，同時保留精細細節。需要與參考影像相同的圖片（例如放大前的輸入影像），且會忽略 source_stats。"
       },
       "source_stats": {
         "name": "source_stats",
@@ -14769,6 +14920,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "將首幀製作成動畫，或從首幀過渡至末幀，生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 圖片轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "長寬比",
+        "tooltip": "自動會選擇最接近首幀的比例。MAGI-2 會將影格拉伸為所選比例。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "first_frame": {
+        "name": "首幀"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "last_frame": {
+        "name": "末幀"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍會有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "根據參考圖片、影片和音訊生成長度為 4 至 30 秒、具原生音訊的 1080p 影片，以維持角色、場景、鏡頭移動或聲音的一致性。",
+    "display_name": "MAGI-2 參考轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "長寬比"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "請以 @Image1、@Video1、@Audio1 指涉參考素材（各類型分別編號，依輸入順序；批次中的每張圖片皆會計入）。"
+      },
+      "reference_audios": {
+        "name": "參考音訊",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型的總長度會裁切為 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "reference_images": {
+        "name": "參考圖片",
+        "tooltip": "圖片總數最多 10 張。"
+      },
+      "reference_videos": {
+        "name": "參考影片",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型的總長度會裁切為 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍會有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "根據文字提示詞產生長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 文字轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "長寬比"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "產生音訊"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍會有所不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "透過光線調整與可選的參考光線轉移，重新打光圖像。",
     "display_name": "Magnific 圖像重光",
@@ -20073,11 +20343,11 @@
       },
       "custom_height": {
         "name": "custom_height",
-        "tooltip": "僅當「size」為「Custom」時使用。必須為 16 的倍數（僅限 GPT Image 2）。"
+        "tooltip": "僅在 `size` 為「自訂」時使用。必須為 16 的倍數。"
       },
       "custom_width": {
         "name": "custom_width",
-        "tooltip": "僅當「size」為「Custom」時使用。必須為 16 的倍數（僅限 GPT Image 2）。"
+        "tooltip": "僅在 `size` 為「自訂」時使用。必須為 16 的倍數。"
       },
       "image": {
         "name": "參考影像",
@@ -20108,7 +20378,7 @@
       },
       "size": {
         "name": "尺寸",
-        "tooltip": "影像尺寸"
+        "tooltip": "影像尺寸。選取「自訂」以使用自訂寬度與高度。"
       }
     },
     "outputs": {
@@ -22151,7 +22421,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "輸出影格速率。'source' 會保留影片的速率，最高為 60。較高的速率會透過插幀產生。輸出超過 30 fps 的成本為兩倍。"
+        "tooltip": "輸出影格率。「source」會保留影片的影格率，最高為 60。較高的影格率會透過內插產生。輸出超過 30 fps 的費用為兩倍，turbo 除外。"
       },
       "target": {
         "name": "目標",
@@ -22159,7 +22429,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "以較柔和的細節更快速地放大，價格相同。"
+        "tooltip": "以較低價格更快速地放大，但細節會較柔和。"
       },
       "video": {
         "name": "影片",
@@ -23504,6 +23774,10 @@
       "image": {
         "name": "圖像",
         "tooltip": "要移除背景的輸入圖像"
+      },
+      "resolution": {
+        "name": "解析度",
+        "tooltip": "推論前將影像調整為的方形尺寸。請使用模型訓練時的尺寸，例如 BiRefNet 為 1024，BiRefNet_HR 為 2048。"
       }
     },
     "outputs": {
@@ -27676,6 +27950,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6：影像轉模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "face_count": {
+        "name": "面數",
+        "tooltip": "約略目標值；結果可能不同。"
+      },
+      "generate_type": {
+        "name": "生成類型",
+        "tooltip": "幾何模式僅會輸出 GLB 格式的無紋理網格。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "烘焙光照"
+      },
+      "generate_type_pbr": {
+        "name": "PBR"
+      },
+      "generate_type_texture_resolution": {
+        "name": "紋理解析度"
+      },
+      "image": {
+        "name": "影像",
+        "tooltip": "正面視圖。"
+      },
+      "image_back": {
+        "name": "背面影像"
+      },
+      "image_left": {
+        "name": "左側影像"
+      },
+      "image_right": {
+        "name": "右側影像"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆為非決定性。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "紋理影像",
+        "tooltip": null
+      },
+      "3": {
+        "name": "金屬度",
+        "tooltip": null
+      },
+      "4": {
+        "name": "法線",
+        "tooltip": null
+      },
+      "5": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6：文字轉模型",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "face_count": {
+        "name": "face_count",
+        "tooltip": "約略目標；結果可能不同。"
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "幾何只會以 GLB 格式傳回未貼圖的網格。"
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "最多 1024 個字元。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子控制節點是否應重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "style": {
+        "name": "風格",
+        "tooltip": "qinghuaci 是青花瓷。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "金屬度",
+        "tooltip": null
+      },
+      "4": {
+        "name": "法線",
+        "tooltip": null
+      },
+      "5": {
+        "name": "粗糙度",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "使用騰訊的 Hy4 模型生成文字回應。提供文字提示，並可選擇提供一或多張影像作為內容脈絡。",
     "display_name": "騰訊 HY",
@@ -29297,7 +29702,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.1 約 140 萬面，v3.5 約 190 萬面；使用詳細幾何時則為 200 萬面與 470 萬面）。Tripo 會以 150,000 面為上限，靜默限制四邊形網格。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29344,6 +29749,10 @@
       },
       "texture_seed": {
         "name": "紋理種子"
+      },
+      "upscale": {
+        "name": "放大",
+        "tooltip": "生成前放大輸入圖片（在「文字轉模型」中則為生成的概念圖片）。對約 256 px 以下的圖片效果顯著，更高解析度則效果有限。僅適用於 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29374,7 +29783,7 @@
       },
       "face_limit": {
         "name": "面數上限",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會自動限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.1 約 140 萬面，v3.5 約 190 萬面；使用詳細幾何時則為 200 萬面與 470 萬面）。Tripo 會以 150,000 面為上限，靜默限制四邊形網格。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29417,6 +29826,10 @@
       },
       "texture_seed": {
         "name": "紋理種子"
+      },
+      "upscale": {
+        "name": "放大",
+        "tooltip": "生成前放大輸入圖片（在「文字轉模型」中則為生成的概念圖片）。對約 256 px 以下的圖片效果顯著，更高解析度則效果有限。僅適用於 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -29517,7 +29930,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.1 約 140 萬面，v3.5 約 190 萬面；使用詳細幾何時則為 200 萬面與 470 萬面）。Tripo 會以 150,000 面為上限，靜默限制四邊形網格。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29569,6 +29982,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "放大",
+        "tooltip": "生成前放大輸入圖片（在「文字轉模型」中則為生成的概念圖片）。對約 256 px 以下的圖片效果顯著，更高解析度則效果有限。僅適用於 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30289,7 +30706,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約為 140 萬面，detailed 為 200 萬面）。Tripo 會靜默限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.1 約 140 萬面，v3.5 約 190 萬面；使用詳細幾何時則為 200 萬面與 470 萬面）。Tripo 會以 150,000 面為上限，靜默限制四邊形網格。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -30336,6 +30753,10 @@
       },
       "texture_seed": {
         "name": "紋理種子"
+      },
+      "upscale": {
+        "name": "放大",
+        "tooltip": "生成前放大輸入圖片（在「文字轉模型」中則為生成的概念圖片）。對約 256 px 以下的圖片效果顯著，更高解析度則效果有限。僅適用於 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30366,7 +30787,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會無提示地限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.1 約 140 萬面，v3.5 約 190 萬面；使用詳細幾何時則為 200 萬面與 470 萬面）。Tripo 會以 150,000 面為上限，靜默限制四邊形網格。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30409,6 +30830,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "放大",
+        "tooltip": "生成前放大輸入圖片（在「文字轉模型」中則為生成的概念圖片）。對約 256 px 以下的圖片效果顯著，更高解析度則效果有限。僅適用於 model_version v3.5-20261108。"
       }
     },
     "outputs": {
@@ -30433,8 +30858,7 @@
         "name": "模型任務ID"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "貼圖模型：v3.0 用於以 v3.x 產生的網格，v2.5 用於以 v2.5 產生的網格。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30921,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "模型版本",
-        "tooltip": "紋理模型：v3.0 適用於以 v3.x 產生的網格，v2.5 適用於以 v2.5 產生的網格。"
+        "name": "模型版本"
       },
       "part_names": {
         "name": "零件名稱",
@@ -32415,6 +32838,75 @@
     "outputs": {
       "0": {
         "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixNode": {
+    "description": "使用 Viggle 將影片中的主角替換為圖片中的角色，同時保留影片動作。費用會隨輸出時長增加。",
+    "display_name": "Viggle 影片混搭",
+    "inputs": {
+      "background": {
+        "name": "背景",
+        "tooltip": "original 會保留影片場景；solid 會在角色後方填上單一顏色。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "圖片",
+        "tooltip": "取代影片主角的角色。限一張圖片。"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "V4 會保留角色的比例與細節；V3 會使角色身形更趨近人類比例。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子可控制節點是否重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "動作來源。僅會替換主要人物（前方、中央），其他人物會保留。0.5–90 秒，最大 100 MB。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ViggleVideoRemixTransparentNode": {
+    "description": "使用 Viggle 以影像中的角色取代影片中的主要人物，並傳回影格及角色遮罩。使用 Join Image with Alpha 與 Save WEBM 來輸出透明影片。費用會隨輸出時長增加。",
+    "display_name": "Viggle 影片重混（透明）",
+    "inputs": {
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "image": {
+        "name": "影像",
+        "tooltip": "用來取代影片中主要人物的角色。限一張影像。"
+      },
+      "model": {
+        "name": "模型",
+        "tooltip": "V4 會保留角色的比例與細節；V3 會使角色身形更趨近人類比例。"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "種子可控制節點是否重新執行；無論種子為何，結果皆不具決定性。"
+      },
+      "video": {
+        "name": "影片",
+        "tooltip": "動作來源。僅會取代主要人物（前方、中央）；其他人會保留。0.5–60 秒，最大 100 MB。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "影像",
+        "tooltip": "每秒 25 影格。"
+      },
+      "1": {
+        "name": "遮罩",
+        "tooltip": "背景所在處為 1。使用 Join Image with Alpha 與 Save WEBM 製作透明影片；請在 Image Composite Masked 前加入 Invert Mask。"
       }
     }
   },

@@ -59,6 +59,9 @@
     "name": "Afficher la boîte à outils de sélection",
     "tooltip": "Affiche une barre d’outils flottante lorsque des nœuds sont sélectionnés, offrant un accès rapide aux actions courantes."
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Demander avant d’envoyer les noms des nœuds et des modèles pour vérifier la compatibilité avec Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Demander une confirmation lors de l'effacement du flux de travail"
   },
