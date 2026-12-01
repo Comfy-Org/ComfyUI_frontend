@@ -121,7 +121,7 @@ test.describe(
       const { trigger, menu, order, entry } = getPicker(comfyPage)
       await trigger.click()
       await menu.getByText(ADDED_IMAGE, { exact: true }).click()
-      const removeZone = menu.getByText(enMessages.g.remove, { exact: true })
+      const removeZone = menu.getByLabel(enMessages.g.remove, { exact: true })
       const mouse = comfyPage.page.mouse
 
       await entry(1, SAVED_IMAGE).hover()
