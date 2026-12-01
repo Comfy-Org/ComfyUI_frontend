@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watch } from 'vue'
+
 import Button from '@comfyorg/design-system/button/Button'
 
 const { visible = false, canTopUp = false } = defineProps<{
@@ -6,7 +8,15 @@ const { visible = false, canTopUp = false } = defineProps<{
   canTopUp?: boolean
 }>()
 
-const emit = defineEmits<{ addCredits: []; dismiss: [] }>()
+const emit = defineEmits<{ addCredits: []; dismiss: []; shown: [] }>()
+
+watch(
+  () => visible,
+  (isVisible) => {
+    if (isVisible) emit('shown')
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

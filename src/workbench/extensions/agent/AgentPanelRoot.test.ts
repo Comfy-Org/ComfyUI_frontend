@@ -2410,6 +2410,37 @@ describe('AgentPanelRoot low free allowance notice', () => {
 
     expect(screen.queryByTestId(NOTICE)).toBeNull()
   })
+
+  it('does not return after the panel remounts once dismissed', async () => {
+    holdFreeAllowance(12)
+    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    panel.unmount()
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByRole('textbox')
+
+    expect(screen.queryByTestId(NOTICE)).toBeNull()
+  })
+
+  it('reports one impression however often the panel remounts', async () => {
+    holdFreeAllowance(12)
+    const panel = render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    panel.unmount()
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await screen.findByTestId(NOTICE)
+
+    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledExactlyOnceWith({
+      reason: 'no_funds',
+      surface: 'low_allowance'
+    })
+  })
 })
 
 describe('AgentPanelRoot standing credits-exhausted paywall', () => {

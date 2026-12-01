@@ -1628,25 +1628,26 @@ const canvasEmptyAfterTurn = computed(
     boundCanvasNodeCount.value === 0
 )
 
-function refreshAgentBillingAfterTurn(): void {
-  refreshAgentBillingStatus()
+async function refreshAgentBillingAfterTurn(): Promise<void> {
+  const statusAdopted = await refreshBillingStatus().then(
+    () => true,
+    (error: unknown) => {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'error_refreshing_agent_billing_status'
+      })
+      return false
+    }
+  )
   // Only a free-allowance user without shared credits can be warned, so only
-  // they pay for a balance read after each turn.
-  if (!freeUseGrantActive.value || subscription.value?.hasFunds !== false)
-    return
-  void refreshBillingBalance().catch((error: unknown) => {
+  // they pay for a balance read after each turn. Decide on the post-turn funds
+  // state; when that read failed, still read the balance rather than skip.
+  if (!freeUseGrantActive.value) return
+  if (statusAdopted && subscription.value?.hasFunds !== false) return
+  await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
       errorType: 'error_refreshing_agent_billing_balance'
-    })
-  })
-}
-
-function refreshAgentBillingStatus(): void {
-  void refreshBillingStatus().catch((error: unknown) => {
-    reportError(error, {
-      surface: 'agent',
-      errorType: 'error_refreshing_agent_billing_status'
     })
   })
 }
@@ -1671,7 +1672,7 @@ watch(
     }
     if (completedTurn) {
       graphActivity.finishTurn()
-      if (billingType.value === 'workspace') refreshAgentBillingAfterTurn()
+      if (billingType.value === 'workspace') void refreshAgentBillingAfterTurn()
     }
   },
   { immediate: true, flush: 'sync' }
@@ -2077,16 +2078,26 @@ const agentAllowanceLow = computed(
     subscription.value?.hasFunds === false &&
     isAgentAllowanceLow(billingBalance.value?.agentScopedBalanceCents)
 )
-const lowAllowanceDismissedFor = ref<string | null>(null)
 const showLowAllowanceNotice = computed(
   () =>
     agentAllowanceLow.value &&
-    lowAllowanceDismissedFor.value !== billingIdentity.value &&
+    agentPanelStore.lowAllowanceDismissedFor !== billingIdentity.value &&
     !unresolvedPaywallPending.value &&
     !showStandingPaywall.value
 )
 function onDismissLowAllowanceNotice(): void {
-  lowAllowanceDismissedFor.value = billingIdentity.value
+  agentPanelStore.lowAllowanceDismissedFor = billingIdentity.value
+}
+function onLowAllowanceNoticeShown(): void {
+  if (agentPanelStore.reportedLowAllowanceIdentity === billingIdentity.value)
+    return
+  const telemetry = useTelemetry()
+  if (!telemetry) return
+  agentPanelStore.reportedLowAllowanceIdentity = billingIdentity.value
+  telemetry.trackAgentPaywallShown({
+    reason: canTopUp.value ? 'no_funds' : 'member_cannot_pay',
+    surface: 'low_allowance'
+  })
 }
 
 const freeUsePlacement = computed(() =>
@@ -3789,6 +3800,7 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
           data-testid="agent-low-allowance-notice"
           :can-top-up="canTopUp"
           @add-credits="onPaywallAction('addCredits', 'low_allowance')"
+          @shown="onLowAllowanceNoticeShown"
           @dismiss="onDismissLowAllowanceNotice"
         />
       </template>
