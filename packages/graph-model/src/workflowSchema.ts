@@ -32,11 +32,22 @@ const zNodeInputName = z.string()
  * stores, share types) without changing structural typing.
  */
 export type WorkflowId = string
+const PARSE_INT_SPACES = [
+  0x09, 0x0b, 0x0c, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
+  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000, 0xfeff
+]
+  .map((codePoint) => String.fromCodePoint(codePoint))
+  .join('')
+
+const parseIntPrefixPattern = new RegExp(
+  `^[\\n\\r${PARSE_INT_SPACES}]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])`
+)
+
 const zSlotIndex = z.union([
   z.number().int(),
   z
     .string()
-    .regex(/^\s*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])/, 'Invalid number')
+    .regex(parseIntPrefixPattern, 'Invalid number')
     .transform((val) => parseInt(val))
     .refine((val) => !isNaN(val), {
       message: 'Invalid number'

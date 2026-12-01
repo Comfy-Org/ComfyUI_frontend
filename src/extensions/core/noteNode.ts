@@ -9,8 +9,6 @@ import { ComfyWidgets } from '@/scripts/widgets'
 import type { ComfyExtension } from '@/types/comfy'
 import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 
-// Node that add notes to your project
-
 export const noteNodeExtension: ComfyExtension = {
   name: 'Comfy.NoteNode',
   registerCustomNodes() {
@@ -39,8 +37,6 @@ export const noteNodeExtension: ComfyExtension = {
         this.isVirtualNode = true
       }
     }
-
-    // Load default visibility
 
     LiteGraph.registerNodeType(
       FrontendOnlyNodeType.Note,

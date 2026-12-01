@@ -30,8 +30,9 @@
     }
   ],
   "x-frontendOnlyNodes": {
+    "description": "Node types the frontend defines itself. A node set check skips them in top-level nodes and in every definitions.subgraphs[].nodes.",
     "types": ["Note", "MarkdownNote", "Reroute", "PrimitiveNode"],
-    "subgraphDefinitionIds": true
+    "subgraphTypesFrom": "/definitions/subgraphs/*/id"
   },
   "$defs": {
     "workflow1": {
@@ -290,7 +291,7 @@
         },
         "__schema10": {
           "type": "string",
-          "pattern": "^\\s*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])"
+          "pattern": "^[\\n\\r\t\u000b\f                　﻿]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])"
         },
         "__schema11": {},
         "__schema12": {
@@ -1302,7 +1303,7 @@
         },
         "__schema10": {
           "type": "string",
-          "pattern": "^\\s*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])"
+          "pattern": "^[\\n\\r\t\u000b\f                　﻿]*[+-]?(?:0[xX][0-9a-fA-F]|0(?:[^xX]|$)|[1-9])"
         },
         "__schema11": {},
         "__schema12": {

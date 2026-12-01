@@ -284,6 +284,11 @@ describe('parseComfyWorkflow', () => {
   it.for([
     { slot: '7', valid: true },
     { slot: ' 3', valid: true },
+    { slot: '\v3', valid: true },
+    { slot: '\u00a03', valid: true },
+    { slot: '\ufeff3', valid: true },
+    { slot: '0x', valid: false },
+    { slot: '\u20283', valid: false },
     { slot: '+2', valid: true },
     { slot: '0x1F', valid: true },
     { slot: '12abc', valid: true },

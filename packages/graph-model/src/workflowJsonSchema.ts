@@ -39,8 +39,10 @@ export function buildWorkflowJsonSchema(version: number): WorkflowJsonSchema {
       { properties: { version: { not: { const: 1 } } }, $ref: workflow04Id }
     ],
     'x-frontendOnlyNodes': {
+      description:
+        'Node types the frontend defines itself. A node set check skips them in top-level nodes and in every definitions.subgraphs[].nodes.',
       types: Object.values(FrontendOnlyNodeType),
-      subgraphDefinitionIds: true
+      subgraphTypesFrom: '/definitions/subgraphs/*/id'
     },
     $defs: {
       workflow1: embeddedSchema(zComfyWorkflow1, workflow1Id),
