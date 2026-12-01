@@ -315,6 +315,46 @@ describe('usePlatformFrameStore', () => {
     expect(store.isLimitShown).toBe(false)
   })
 
+  it('forgets the previous screen height when the limit screen shows or goes', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'content-height', height: 786 }, frame)
+
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.contentHeight).toBeNull()
+
+    receive({ type: 'content-height', height: 546 }, frame)
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.contentHeight).toBeNull()
+  })
+
+  it('keeps the limit screen height when Platform repeats that it shows', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+    receive({ type: 'content-height', height: 546 }, frame)
+
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    expect(store.contentHeight).toBe(546)
+  })
+
+  it('forgets the limit screen once pre-install moves to the models step', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
   it('forgets the limit screen when the frame closes', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()

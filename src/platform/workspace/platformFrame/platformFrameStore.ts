@@ -494,9 +494,15 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type === 'step-shown') showStep(message.step)
     else if (message.type === 'content-height')
       contentHeight.value = message.height
-    else if (message.type === 'limit-shown') isLimitShown.value = message.shown
+    else if (message.type === 'limit-shown') showLimit(message.shown)
     else if (message.type === 'build-started') startBuild(message)
     else follow(message)
+  }
+
+  function showLimit(shown: boolean) {
+    if (isLimitShown.value === shown) return
+    isLimitShown.value = shown
+    contentHeight.value = null
   }
 
   function showStep(step: 'models') {
@@ -509,6 +515,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       return
     session.value = { ...current, shownStep: step }
     contentHeight.value = null
+    isLimitShown.value = false
   }
 
   function attach(frame: Window) {
