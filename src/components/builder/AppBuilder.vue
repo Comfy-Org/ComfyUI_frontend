@@ -52,7 +52,7 @@ const resolvedInputs = useResolvedSelectedInputs()
 const outputsWithState = computed<[NodeId, string][]>(() =>
   appModeStore.selectedOutputs.map((nodeId) => [
     nodeId,
-    useApp().rootGraph.getNodeById(nodeId)?.title ?? String(nodeId)
+    useApp().rootGraphOrUndefined?.getNodeById(nodeId)?.title ?? String(nodeId)
   ])
 )
 
@@ -76,7 +76,7 @@ function getHovered(
 
 function getNodeBounding(nodeId: NodeId) {
   if (settingStore.get('Comfy.VueNodes.Enabled')) return undefined
-  const node = useApp().rootGraph.getNodeById(nodeId)
+  const node = useApp().rootGraphOrUndefined?.getNodeById(nodeId)
   if (!node) return
 
   const titleOffset =

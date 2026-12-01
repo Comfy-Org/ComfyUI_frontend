@@ -304,7 +304,14 @@ export async function refreshMissingModelPipeline({
 }: RefreshMissingModelPipelineOptions): Promise<MissingModelPipelineResult> {
   await reloadNodeDefs?.()
   await missingModelStore.untilScanEnds()
-  const scannedGraph = graph ?? useApp().rootGraph
+  const scannedGraph = graph ?? useApp().rootGraphOrUndefined
+  if (!scannedGraph) {
+    return {
+      missingModels: [],
+      confirmedCandidates: [],
+      surfaced: Promise.resolve()
+    }
+  }
   const graphData: MissingModelWorkflowData = scannedGraph.serialize()
   const activeWorkflowState =
     useWorkspaceStore().workflow.activeWorkflow?.activeState

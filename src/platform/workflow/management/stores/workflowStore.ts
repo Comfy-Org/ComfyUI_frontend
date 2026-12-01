@@ -718,8 +718,11 @@ export const useWorkflowStore = defineStore('workflow', () => {
     const nodeId = executionPath.at(-1)
     if (nodeId === undefined) return
 
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
+
     const subgraphs = getSubgraphsFromInstanceIds(
-      useApp().rootGraph,
+      rootGraph,
       executionPath.slice(0, -1)
     )
     if (subgraphs?.at(-1) === subgraph) return nodeId
@@ -807,7 +810,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return null
     }
 
-    const path = findSubgraphPath(useApp().rootGraph, subgraphUuid)
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return null
+
+    const path = findSubgraphPath(rootGraph, subgraphUuid)
     if (!path) return null
 
     // If we have a target subgraph, check if the path goes through it
@@ -815,7 +821,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       targetSubgraph &&
       !path.some((_, idx) => {
         const subgraphs = getSubgraphsFromInstanceIds(
-          useApp().rootGraph,
+          rootGraph,
           path.slice(0, idx + 1).map((id) => String(id))
         )
         return subgraphs?.at(-1) === targetSubgraph

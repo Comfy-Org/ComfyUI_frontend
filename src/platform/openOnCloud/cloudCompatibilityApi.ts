@@ -468,7 +468,8 @@ export async function checkCloudCompatibility(
 ): Promise<CloudWorkflowCheckResult> {
   try {
     throwIfAborted(signal)
-    const nodes = checkedNodes(useApp().rootGraph)
+    const rootGraph = useApp().rootGraphOrUndefined
+    const nodes = rootGraph ? checkedNodes(rootGraph) : []
     if (!nodes.length) return { kind: 'emptyWorkflow' }
     const unreadableLoader = nodes.find((node) => node.hasUnreadableModels)
     if (unreadableLoader)

@@ -504,7 +504,8 @@ export function useNodeReplacement() {
     const failedTypes = new Set<string>()
     let replacementFailed: true | undefined
     let anyNodeReplaced = false
-    const graph = useApp().rootGraph
+    const graph = useApp().rootGraphOrUndefined
+    if (!graph) return replacedTypes
     const recordReplacementFailure = (type: string) => {
       replacementFailed = true
       failedTypes.add(type)

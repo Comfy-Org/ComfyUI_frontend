@@ -107,7 +107,8 @@ export function useAssetEditorActions() {
 
 export function reconcileDeletedAssetReferences(deletedVariants: Set<string>) {
   if (!deletedVariants.size) return
-  const rootGraph = useApp().rootGraph
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return
   const nodeOutputStore = useNodeOutputStore()
   markDeletedAssetsAsMissingMedia(rootGraph, deletedVariants)
   clearNodePreviewCacheForValues(rootGraph, deletedVariants, (node) =>

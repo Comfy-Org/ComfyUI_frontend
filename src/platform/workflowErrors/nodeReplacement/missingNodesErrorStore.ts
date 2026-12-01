@@ -124,8 +124,9 @@ export const useMissingNodesErrorStore = defineStore(
 
     /** True if the node has a missing node inside it at any nesting depth. */
     function isContainerWithMissingNode(node: LGraphNode): boolean {
-      if (!useApp().isGraphReady) return false
-      const execId = getExecutionIdByNode(useApp().rootGraph, node)
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return false
+      const execId = getExecutionIdByNode(rootGraph, node)
       if (!execId) return false
       return missingAncestorExecutionIds.value.has(execId)
     }

@@ -83,7 +83,7 @@ describe(checkCloudCompatibility, () => {
     })
     stubFirebaseAuthHarness()
     rootGraph = createTestRootGraph()
-    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(rootGraph)
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue({
       headers: null
     })
@@ -958,7 +958,7 @@ describe(checkCloudCompatibility, () => {
   })
 
   it('reports a workflow it cannot read as unreadable', async () => {
-    vi.spyOn(app, 'rootGraph', 'get').mockImplementation(() => {
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockImplementation(() => {
       throw new Error('broken graph')
     })
 

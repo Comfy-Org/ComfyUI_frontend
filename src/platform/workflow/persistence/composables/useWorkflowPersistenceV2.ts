@@ -149,7 +149,8 @@ export function useWorkflowPersistenceV2() {
 
     const graph = activeWorkflow.changeTracker.hasPreview
       ? activeWorkflow.activeState
-      : useApp().rootGraph.serialize()
+      : useApp().rootGraphOrUndefined?.serialize()
+    if (!graph) return
     const workflowJson = JSON.stringify(graph)
 
     if (workflowJson === lastSavedJsonByPath.value[workflowPath]) return

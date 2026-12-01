@@ -1237,8 +1237,14 @@ describe(useMissingModelDownloadStore, () => {
         directory: model.directory,
         isMissing: true
       })
-    const previousGraph = fromPartial<LGraph>({ serialize: () => ({}) })
-    const loadedGraph = fromPartial<LGraph>({ serialize: () => ({}) })
+    const previousGraph = fromPartial<LGraph>({
+      nodes: [],
+      serialize: () => ({})
+    })
+    const loadedGraph = fromPartial<LGraph>({
+      nodes: [],
+      serialize: () => ({})
+    })
     const loadedCandidate = candidateFor('loaded.safetensors')
     vi.mocked(missingModelScan.scanAllModelCandidates).mockImplementation(
       (graph) =>
@@ -1251,7 +1257,7 @@ describe(useMissingModelDownloadStore, () => {
     )
     vi.spyOn(api, 'getFolderPaths').mockResolvedValue({})
     const rootGraph = vi
-      .spyOn(app, 'rootGraph', 'get')
+      .spyOn(app, 'rootGraphOrUndefined', 'get')
       .mockReturnValue(previousGraph)
     let finishLoad = () => {}
     const load = missingModelStore.whileWorkflowLoads(

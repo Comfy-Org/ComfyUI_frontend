@@ -66,7 +66,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    get rootGraph() {
+    get rootGraphOrUndefined() {
       return hoisted.rootGraph
     },
     get isGraphReady() {

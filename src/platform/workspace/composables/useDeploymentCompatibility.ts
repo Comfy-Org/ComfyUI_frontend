@@ -88,10 +88,8 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   )
 
   function readNodeTypes() {
-    const next =
-      canAsk.value && useApp().isGraphReady
-        ? workflowNodeTypes(useApp().rootGraph)
-        : []
+    const rootGraph = canAsk.value && useApp().rootGraphOrUndefined
+    const next = rootGraph ? workflowNodeTypes(rootGraph) : []
     // graphChanged also fires on moves and resizes; keep the same array then
     // so the request key is not rebuilt.
     if (isEqual(next, nodeTypes.value)) return

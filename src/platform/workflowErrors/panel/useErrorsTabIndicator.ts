@@ -38,11 +38,11 @@ export function useErrorsTabIndicator({
   const { hasAnyError, allErrorExecutionIds } = storeToRefs(executionErrorStore)
 
   const activeMissingNodeGraphIds = computed<Set<string>>(() => {
-    const app = useApp()
-    if (!app.isGraphReady) return new Set()
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return new Set()
     return getActiveGraphNodeIds(
-      app.rootGraph,
-      toValue(currentGraph) ?? app.rootGraph,
+      rootGraph,
+      toValue(currentGraph) ?? rootGraph,
       missingNodesErrorStore.missingAncestorExecutionIds
     )
   })
@@ -77,9 +77,8 @@ export function useErrorsTabIndicator({
   })
 
   const hasPendingErrorScanSelected = computed(() => {
-    const app = useApp()
-    if (!app.isGraphReady) return false
-    const rootGraph = app.rootGraph
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return false
     return someSelectedNode((node) => {
       const executionId = getExecutionIdByNode(rootGraph, node)
       return (

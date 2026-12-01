@@ -174,7 +174,7 @@ const _useWorkflowPacks = () => {
   // Retry on `configured`, not on `isGraphReady`: `setup()` installs an empty
   // graph before the workflow is configured into it.
   useEventListener(
-    () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
+    () => useApp().rootGraphOrUndefined?.events,
     'configured',
     () => {
       if (!fetchDeferredUntilConfigured) return

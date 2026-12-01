@@ -104,7 +104,10 @@ const nodeDefStore = useNodeDefStore()
 const hasMissingNodes = computed(
   () =>
     isMissingWarningVisible('nodes') &&
-    graphHasMissingNodes(useApp().rootGraph, nodeDefStore.nodeDefsByName)
+    graphHasMissingNodes(
+      useApp().rootGraphOrUndefined,
+      nodeDefStore.nodeDefsByName
+    )
 )
 
 const { t } = useI18n()

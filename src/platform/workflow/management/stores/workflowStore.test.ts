@@ -217,6 +217,7 @@ describe('useWorkflowStore', () => {
     const rootGraph = createTestRootGraph()
     const canvas = createCanvas(rootGraph)
     vi.mocked(comfyApp).rootGraph = rootGraph
+    vi.mocked(comfyApp).rootGraphOrUndefined = rootGraph
     vi.mocked(comfyApp).canvas = canvas
     onTestFinished(() => {
       canvas.unbindEvents()
@@ -2033,6 +2034,7 @@ describe('useWorkflowStore', () => {
           createTestSubgraphNode(subgraph, { id: 'insert:op:root:node:3' })
         )
         vi.mocked(comfyApp).rootGraph = rootGraph
+        vi.mocked(comfyApp).rootGraphOrUndefined = rootGraph
 
         expect(
           store.nodeLocatorIdToNodeExecutionId(

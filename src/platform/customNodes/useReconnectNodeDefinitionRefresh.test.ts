@@ -65,7 +65,7 @@ function node(type: string, { missing = false } = {}): LGraphNode {
 function showCanvas(...nodes: LGraphNode[]): LGraph {
   const graph = createTestRootGraph()
   for (const each of nodes) graph.add(each)
-  vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
+  vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
   return graph
 }
 

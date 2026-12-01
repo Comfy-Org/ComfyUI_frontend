@@ -65,7 +65,7 @@ export const useMissingNodes = createSharedComposable(() => {
 
   const graphConfiguredCount = ref(0)
   useEventListener(
-    () => (useApp().isGraphReady ? useApp().rootGraph.events : undefined),
+    () => useApp().rootGraphOrUndefined?.events,
     'configured',
     () => {
       graphConfiguredCount.value++

@@ -163,6 +163,9 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     get rootGraph() {
       return mockAppGraph.value
     },
+    get rootGraphOrUndefined() {
+      return mockAppGraph.value
+    },
     isApiJson: (data: unknown) => !!data && typeof data === 'object',
     loadApiJson: mockLoadApiJson
   }

@@ -38,7 +38,7 @@ LiteGraph.registered_node_types = {}
 vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraph: null },
+  app: { rootGraphOrUndefined: null },
   sanitizeNodeName: (name: string) => name.replace(/[&<>"'`=]/g, '')
 }))
 
@@ -221,7 +221,7 @@ function createNewNode(
 
 function createReplacementGraph(): LGraph {
   const graph = new LGraph()
-  Object.assign(app, { rootGraph: graph })
+  Object.assign(app, { rootGraphOrUndefined: graph })
   return graph
 }
 
@@ -288,7 +288,7 @@ describe('useNodeReplacement', () => {
   describe('replaceNodesInPlace', () => {
     it('should return empty array when no placeholders exist', () => {
       const graph = createMockGraph([])
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       const { replaceNodesInPlace } = useNodeReplacement()
@@ -301,7 +301,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'Load3DAnimation')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -334,7 +334,7 @@ describe('useNodeReplacement', () => {
       }
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode()
       newNode.properties = {
@@ -409,7 +409,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'MissingNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
       const id = widgetId(GRAPH_ID, toNodeId(1), 'stale')
@@ -693,7 +693,7 @@ describe('useNodeReplacement', () => {
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [], [{ name: 'value', value: 0 }])
       const callback = vi.fn()
@@ -734,7 +734,7 @@ describe('useNodeReplacement', () => {
       })
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [{ name: 'removed', links: null }])
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
@@ -766,7 +766,7 @@ describe('useNodeReplacement', () => {
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -809,7 +809,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = [1.5, 'multiplier']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
@@ -862,7 +862,7 @@ describe('useNodeReplacement', () => {
       })
       const graph = createMockGraph([installedNode])
       installedNode.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([installedNode])
 
       const newNode = createNewNode([], [], [{ name: 'scale', value: 1 }])
@@ -888,7 +888,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['saved']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode([], [], [{ name: 'mode', value: '' }])
@@ -915,7 +915,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['portrait', 7]
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
       const newNode = createNewNode(
@@ -953,7 +953,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldType')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder, placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
 
@@ -978,7 +978,7 @@ describe('useNodeReplacement', () => {
 
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1020,7 +1020,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'UnknownNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       vi.mocked(LiteGraph.createNode).mockReturnValue(null)
@@ -1049,7 +1049,7 @@ describe('useNodeReplacement', () => {
         placeholder.onRemoved = vi.fn()
         const graph = createMockGraph([placeholder])
         placeholder.graph = graph
-        Object.assign(app, { rootGraph: graph })
+        Object.assign(app, { rootGraphOrUndefined: graph })
         vi.mocked(collectAllNodes).mockReturnValue([placeholder])
         vi.mocked(LiteGraph.createNode).mockReturnValue(createNewNode())
         vi.mocked(canTransferReplacementOwnership).mockReturnValue(canTransfer)
@@ -1084,7 +1084,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([placeholder1, placeholder2])
       placeholder1.graph = graph
       placeholder2.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder1, placeholder2])
 
@@ -1132,7 +1132,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
       placeholder.order = 6
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1194,7 +1194,7 @@ describe('useNodeReplacement', () => {
 
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1243,7 +1243,7 @@ describe('useNodeReplacement', () => {
 
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1298,7 +1298,7 @@ describe('useNodeReplacement', () => {
 
       const graph = createMockGraph([placeholder], [link, outLink])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1341,7 +1341,7 @@ describe('useNodeReplacement', () => {
       ])
       const graph = createMockGraph([placeholder], [firstLink, secondLink])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -1391,7 +1391,7 @@ describe('useNodeReplacement', () => {
       placeholder.has_errors = false
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1418,7 +1418,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1446,7 +1446,7 @@ describe('useNodeReplacement', () => {
       const unrelatedNode = createPlaceholderNode(1, 'UnrelatedNode')
       const graph = createMockGraph([unrelatedNode])
       unrelatedNode.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1472,7 +1472,7 @@ describe('useNodeReplacement', () => {
         unknown
       >(undefined)
       const graph = createMockGraph([freshNode])
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1520,7 +1520,7 @@ describe('useNodeReplacement', () => {
       const node = createPlaceholderNode(1, 'FallbackType')
       node.last_serialization!.type = fromAny<string, unknown>(undefined)
       const graph = createMockGraph([node])
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1548,7 +1548,7 @@ describe('useNodeReplacement', () => {
       const node = createPlaceholderNode(1, 'OldNodeSpecial')
       node.last_serialization!.type = fromAny<string, unknown>(undefined)
       const graph = createMockGraph([node])
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([])
 
@@ -1575,7 +1575,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1608,7 +1608,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1639,7 +1639,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
@@ -1685,7 +1685,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
@@ -1729,7 +1729,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([firstPlaceholder, secondPlaceholder])
       firstPlaceholder.graph = graph
       secondPlaceholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([
         firstPlaceholder,
@@ -1768,7 +1768,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1802,7 +1802,7 @@ describe('useNodeReplacement', () => {
 
     it('keeps missing node state when no nodes are replaced', () => {
       const graph = createMockGraph([])
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([])
 
       const oldNodeType = makeMissingNodeType('OldNode', {
@@ -1832,7 +1832,7 @@ describe('useNodeReplacement', () => {
       const placeholder = createPlaceholderNode(1, 'OldNode')
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       const newNode = createNewNode()
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
@@ -1870,7 +1870,7 @@ describe('useNodeReplacement', () => {
       const graph = createMockGraph([p1, p2])
       p1.graph = graph
       p2.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([p1, p2])
       vi.mocked(LiteGraph.createNode)
@@ -1917,7 +1917,7 @@ describe('useNodeReplacement', () => {
       const p1 = createPlaceholderNode(1, 'TypeA')
       const graph = createMockGraph([p1])
       p1.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([p1])
       vi.mocked(LiteGraph.createNode).mockReturnValueOnce(createNewNode())
@@ -1966,7 +1966,7 @@ describe('useNodeReplacement', () => {
       ])
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2009,7 +2009,7 @@ describe('useNodeReplacement', () => {
       )
       const graph = createMockGraph([placeholder], [link])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2038,7 +2038,7 @@ describe('useNodeReplacement', () => {
       placeholder.onRemoved = vi.fn()
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2118,7 +2118,7 @@ describe('useNodeReplacement', () => {
         })
         const graph = createMockGraph([placeholder])
         placeholder.graph = graph
-        Object.assign(app, { rootGraph: graph })
+        Object.assign(app, { rootGraphOrUndefined: graph })
         vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
         const newNode = createNewNode(
@@ -2157,7 +2157,7 @@ describe('useNodeReplacement', () => {
       ;(graph as { onNodeAdded?: (n: LGraphNode) => void }).onNodeAdded =
         onNodeAdded
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
 
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
 
@@ -2184,7 +2184,7 @@ describe('useNodeReplacement', () => {
       placeholder.last_serialization!.widgets_values = ['a.safetensors']
       const graph = createMockGraph([placeholder])
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode([], [], [{ name: 'model', value: '' }])
       newNode.widgets![0].callback = () => {
@@ -2219,7 +2219,7 @@ describe('useNodeReplacement', () => {
       })
       const dispatch = vi.spyOn(graph.events, 'dispatch')
       placeholder.graph = graph
-      Object.assign(app, { rootGraph: graph })
+      Object.assign(app, { rootGraphOrUndefined: graph })
       vi.mocked(collectAllNodes).mockReturnValue([placeholder])
       const newNode = createNewNode()
       vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)

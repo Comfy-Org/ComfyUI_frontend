@@ -169,6 +169,9 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     rootGraph: {
       serialize: () => mocks.serializeMock()
     },
+    rootGraphOrUndefined: {
+      serialize: () => mocks.serializeMock()
+    },
     loadGraphData: (...args: unknown[]) => mocks.loadGraphDataMock(...args),
     canvas: {}
   }

@@ -66,7 +66,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       const workflow = (() => {
         try {
-          return useApp().rootGraph.serialize()
+          return useApp().rootGraphOrUndefined?.serialize() ?? null
         } catch (e) {
           console.warn('Failed to serialize workflow for error report:', e)
           return null

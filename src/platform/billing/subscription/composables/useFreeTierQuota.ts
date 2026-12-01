@@ -23,8 +23,8 @@ const useFreeTierQuotaStore = defineStore('freeTierQuota', () => {
 
   const quotaEnabled = computed(() => isCloud && maxAvailable.value > 0)
   const hasInvalidNodes = computed(() => {
-    const app = useApp()
-    return app.isGraphReady && graphCreditsBadges(app.rootGraph).length > 0
+    const rootGraph = useApp().rootGraphOrUndefined
+    return !!rootGraph && graphCreditsBadges(rootGraph).length > 0
   })
   const freeTierExecutionPermitted = computed(
     () => !hasInvalidNodes.value && quotaEnabled.value && available.value > 0

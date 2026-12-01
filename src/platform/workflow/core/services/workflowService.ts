@@ -472,12 +472,13 @@ export const useWorkflowService = () => {
     }
     const file = await getFilename(`${filename}.png`, '.png')
     if (!file) return
+    const graph = useApp().rootGraphOrUndefined
+    if (!graph) return
 
     let json = ''
     let render: WorkflowImageRender
     try {
       const app = useApp()
-      const graph = app.rootGraph
       const activeGraph = app.canvas.graph
       const snapshot = graph.serialize()
       addViewRestore(snapshot)
@@ -485,7 +486,7 @@ export const useWorkflowService = () => {
       const version = graph._version
       const rendering = renderImage()
       const unchanged =
-        app.rootGraph === graph &&
+        app.rootGraphOrUndefined === graph &&
         app.canvas.graph === activeGraph &&
         graph._version === version
       render = await rendering
@@ -569,7 +570,8 @@ export const useWorkflowService = () => {
       }
 
       if (options.isApp !== undefined) {
-        useApp().rootGraph.extra.linearMode = isApp
+        const rootGraph = useApp().rootGraphOrUndefined
+        if (rootGraph) rootGraph.extra.linearMode = isApp
         target.initialMode = isApp ? 'app' : 'graph'
       }
       target.changeTracker?.prepareForSave()

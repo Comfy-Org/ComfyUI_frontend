@@ -40,7 +40,7 @@ export function checkpointWorkflowRecovery(): boolean {
     const snapshots = workflowStore.modifiedWorkflows.map((workflow) => {
       const graph =
         workflow.path === active.path && !active.changeTracker.hasPreview
-          ? useApp().rootGraph.serialize()
+          ? useApp().rootGraphOrUndefined?.serialize()
           : workflow.activeState
       return { workflow, data: graph ? JSON.stringify(graph) : null }
     })

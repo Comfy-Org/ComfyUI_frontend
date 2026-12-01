@@ -42,7 +42,7 @@ const hoisted = vi.hoisted(() => ({
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    get rootGraph() {
+    get rootGraphOrUndefined() {
       hoisted.rootGraphReads++
       return hoisted.rootGraph
     },

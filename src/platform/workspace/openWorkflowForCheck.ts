@@ -9,9 +9,10 @@ import { useApp } from '@/scripts/appInstance'
 
 function graphNodeTypes(): string[] {
   if (!useFeatureFlags().flags.deploymentCompatibilityMarksEnabled) return []
-  if (!useApp().isGraphReady) return []
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return []
   try {
-    return workflowNodeTypes(useApp().rootGraph)
+    return workflowNodeTypes(rootGraph)
   } catch (error) {
     reportError(error, {
       errorType: 'error_reading_workflow_node_types',

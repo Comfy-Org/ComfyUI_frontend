@@ -40,8 +40,10 @@ function isRegistered(type: string): boolean {
 }
 
 function canvasHasRebuildablePlaceholder(): boolean {
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return false
   return reduceAllNodes(
-    useApp().rootGraph,
+    rootGraph,
     (found, node) =>
       found ||
       (node.last_serialization !== undefined && isRegistered(node.type)),
