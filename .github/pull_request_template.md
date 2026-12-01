@@ -15,9 +15,10 @@
 - After release: logs, telemetry or metrics that indicate success or failure.
 -->
 
+<!--
 ## If an agent may approve this
 
-<!-- Only needed when you expect agentic approval rather than a human reviewer.
+Only needed when you expect agentic approval rather than a human reviewer.
 See docs/guidance/agentic-approval.md.
 - Claim: what observable behaviour differs after this change?
 - Evidence: the test, recording or output that shows that specific claim. Not a description of it.
