@@ -1069,7 +1069,7 @@ describe('success response parsing', () => {
     expect((result as Record<string, unknown>).workflow_id).toBe('w1')
   })
 
-  it('parses a D6 v8 postMessage 202 receipt without profile_revision and on openai_responses wire', async () => {
+  it('parses a postMessage 202 model_selection receipt on openai_responses wire', async () => {
     respond(
       jsonResponse(202, {
         ...turnAccepted,

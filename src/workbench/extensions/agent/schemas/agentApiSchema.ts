@@ -54,7 +54,6 @@ export type TurnId = z.infer<typeof zTurnId>
 export const toTurnId = (value: string): TurnId => zTurnId.parse(value)
 
 const zTolerantAgentModelReceipt = zGeneratedAgentModelReceipt
-  .partial({ profile_revision: true })
   .extend({
     wire: z.string()
   })

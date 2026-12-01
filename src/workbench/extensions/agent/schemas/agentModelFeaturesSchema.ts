@@ -1,4 +1,7 @@
-import type { AgentModelSelection } from '@comfyorg/ingest-types'
+import type {
+  AgentModelSelection,
+  AgentModelSelectionSaved
+} from '@comfyorg/ingest-types'
 import {
   zAgentError as zGeneratedAgentError,
   zAgentModelSelection,
@@ -6,7 +9,7 @@ import {
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
-export type { AgentModelSelection }
+export type { AgentModelSelection, AgentModelSelectionSaved }
 export { zAgentModelUnavailable }
 
 export const zAgentModelSelectionSend = zAgentModelSelection.extend({
@@ -66,7 +69,6 @@ export const zAgentModelSelectionSaved = z
     selection: z.string().min(1)
   })
   .passthrough()
-export type AgentModelSelectionSaved = z.infer<typeof zAgentModelSelectionSaved>
 
 export const zAgentModelSelectionDisabled = zGeneratedAgentError
   .extend({
