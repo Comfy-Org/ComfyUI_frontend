@@ -121,6 +121,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -168,6 +169,18 @@ const {
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
+
+const distribution = vi.hoisted(() => ({
+  isCloud: undefined as boolean | undefined
+}))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: __DISTRIBUTION__,
+  isDesktop: __DISTRIBUTION__ === 'desktop',
+  isNightly: __IS_NIGHTLY__,
+  get isCloud() {
+    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
+  }
+}))
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -4698,6 +4711,84 @@ describe('ComfyApp', () => {
 
       await expect(firstQueue).resolves.toBe(true)
       expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    })
+
+    describe('a hard-cap budget refusal', () => {
+      const ownerCapRefusal = {
+        error_type: 'budget_exceeded',
+        denied_reason: 'workspace_cap_exceeded',
+        error: {
+          type: 'PAYMENT_REQUIRED',
+          message: 'A workspace budget has been reached.',
+          details: '',
+          reason: 'budget_exceeded'
+        },
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-15T12:00:00Z',
+          set_by: 'u1',
+          spent_credits: 50000,
+          limit_credits: 50000
+        },
+        node_errors: {}
+      }
+
+      function refuseRun(
+        response: Record<string, unknown>,
+        {
+          onCloud,
+          hardCapsEnabled
+        }: { onCloud: boolean; hardCapsEnabled: boolean },
+        status = 402
+      ) {
+        distribution.isCloud = onCloud
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        useRemoteConfigStore().acceptConfig(
+          {
+            billing_new_ux_enabled: true,
+            workspace_budgets_hard_caps_enabled: hardCapsEnabled
+          },
+          false
+        )
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, status)
+        )
+      }
+
+      const budgetRefusalDialogOpen = () =>
+        useDialogStore().isDialogOpen('budget-refusal')
+
+      it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false }
+        ],
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+      ] as const)(
+        'keeps an Owner refusal in the run error %s',
+        async ([, gate]) => {
+          refuseRun(ownerCapRefusal, gate)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+            type: 'PAYMENT_REQUIRED'
+          })
+        }
+      )
     })
   })
 
