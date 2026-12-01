@@ -57,6 +57,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useWidgetComponents } from '@/stores/widgetComponents'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import {
   connect,
@@ -200,6 +201,7 @@ import { layoutNodeBody } from './utils/nodeBodyLayout'
 import {
   getWidgetSizing,
   minRowHeight,
+  publishWidgetRenderFacts,
   widgetRowSizings
 } from './utils/widgetLayout'
 import { truncateText } from './utils/textUtils'
@@ -453,6 +455,7 @@ export class LGraphNode
   static filter?: string
   static skip_list?: boolean
   static nodeData?: {
+    isCoreNode?: boolean
     dev_only?: boolean
     deprecated?: boolean
     experimental?: boolean
@@ -3203,21 +3206,38 @@ export class LGraphNode
     slot: number | string,
     target_node: LGraphNode | number | null,
     target_slot: number | string,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
+    options?: { requestedId: LinkId }
   ): LLink | null {
-    return connect(this, slot, target_node, target_slot, afterRerouteId)
+    return connect(
+      this,
+      slot,
+      target_node,
+      target_slot,
+      afterRerouteId,
+      options
+    )
   }
 
   connectSlots(
     output: INodeOutputSlot,
     inputNode: LGraphNode,
     input: INodeInputSlot,
-    afterRerouteId: RerouteId | undefined
+    afterRerouteId: RerouteId | undefined,
+    options?: { requestedId: LinkId }
   ): LLink | null | undefined {
     const { graph } = this
     if (!graph) throw new NullGraphError()
 
-    return connectSlots(graph, this, output, inputNode, input, afterRerouteId)
+    return connectSlots(
+      graph,
+      this,
+      output,
+      inputNode,
+      input,
+      afterRerouteId,
+      options
+    )
   }
 
   connectFloatingReroute(
@@ -4112,12 +4132,17 @@ export class LGraphNode
     const startY =
       this.widgets_start_y ?? (this.widgets_up ? 0 : widgetStartY) + 2
     const visibleWidgets = this.getLayoutWidgets()
+    const sizings = visibleWidgets.map((widget) =>
+      getWidgetSizing(widget, this)
+    )
+    visibleWidgets.forEach((widget, i) =>
+      publishWidgetRenderFacts(this, widget, sizings[i])
+    )
     const layout = layoutNodeBody(
       bodyHeight,
       startY,
       widgetRowSizings(
-        visibleWidgets,
-        this,
+        sizings,
         LiteGraph.NODE_WIDGET_HEIGHT,
         LiteGraph.NODE_WIDGET_GAP
       )

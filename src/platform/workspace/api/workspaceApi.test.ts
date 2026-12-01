@@ -55,6 +55,20 @@ beforeEach(() => {
 
 const AUTH_HEADER = { Authorization: 'Bearer test-token' } as const
 
+function modelEntryBody(status: string) {
+  return {
+    id: 'model-1',
+    filename: 'my_style_v2.safetensors',
+    sizeBytes: 12,
+    status,
+    type: 'loras'
+  }
+}
+
+function parsedModelEntry(status: string) {
+  return { ...modelEntryBody(status), sizeBytes: 12n }
+}
+
 function axiosRejection(status: number, data: unknown) {
   return {
     isAxiosError: true,
@@ -556,6 +570,223 @@ describe('workspaceApi', () => {
         message: 'Three deployments are already running.',
         operation: 'startDeployment'
       })
+    })
+
+    it('createDeploymentModelUpload() sends POST /workspaces/:id/deployments/:deployment/model-uploads with the file', async () => {
+      const data = {
+        blobId: 'blob-1',
+        deduplicated: false,
+        parts: [
+          {
+            partNumber: 1,
+            offsetBytes: 0,
+            sizeBytes: 12,
+            uploadUrl: 'https://storage.example.com/blob-1/1?sig=a',
+            expiresAt: '2026-11-20T12:15:00Z'
+          }
+        ]
+      }
+      mockAxiosInstance.post.mockResolvedValue({ data })
+      const payload = {
+        filename: 'my_style_v2.safetensors',
+        sizeBytes: 12,
+        sha256: 'a'.repeat(64),
+        parts: true as const
+      }
+
+      await expect(
+        workspaceApi.createDeploymentModelUpload('ws-1', 'dep-1/x', payload)
+      ).resolves.toEqual(data)
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/api/workspaces/ws-1/deployments/dep-1%2Fx/model-uploads',
+        payload,
+        { headers: AUTH_HEADER }
+      )
+    })
+
+    it('refreshDeploymentModelUploadParts() and completeDeploymentModelUpload() POST no body to the upload', async () => {
+      const fresh = {
+        partNumber: 2,
+        offsetBytes: 12,
+        sizeBytes: 12,
+        uploadUrl: 'https://storage.example.com/blob-1/2?sig=b',
+        expiresAt: '2026-11-20T12:30:00Z'
+      }
+      mockAxiosInstance.post.mockResolvedValueOnce({
+        data: { blobId: 'blob/1', parts: [fresh] }
+      })
+      mockAxiosInstance.post.mockResolvedValueOnce({
+        data: { blobId: 'blob/1', sizeBytes: 24 }
+      })
+      const controller = new AbortController()
+
+      await expect(
+        workspaceApi.refreshDeploymentModelUploadParts(
+          'ws-1',
+          'dep-1',
+          'blob/1',
+          controller.signal
+        )
+      ).resolves.toEqual([fresh])
+      await workspaceApi.completeDeploymentModelUpload(
+        'ws-1',
+        'dep-1',
+        'blob/1',
+        controller.signal
+      )
+
+      expect(mockAxiosInstance.post).toHaveBeenNthCalledWith(
+        1,
+        '/api/workspaces/ws-1/deployments/dep-1/model-uploads/blob%2F1/parts',
+        undefined,
+        { headers: AUTH_HEADER, signal: controller.signal }
+      )
+      expect(mockAxiosInstance.post).toHaveBeenNthCalledWith(
+        2,
+        '/api/workspaces/ws-1/deployments/dep-1/model-uploads/blob%2F1/complete',
+        undefined,
+        { headers: AUTH_HEADER, signal: controller.signal }
+      )
+    })
+
+    it('addDeploymentModel() sends POST /workspaces/:id/deployments/:deployment/models with the upload and its folder', async () => {
+      mockAxiosInstance.post.mockResolvedValue({
+        data: modelEntryBody('adding')
+      })
+      const payload = { blobId: 'blob-1', type: 'loras' }
+
+      await expect(
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', payload)
+      ).resolves.toEqual(parsedModelEntry('adding'))
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
+        '/api/workspaces/ws-1/deployments/dep-1/models',
+        payload,
+        { headers: AUTH_HEADER }
+      )
+    })
+
+    it('addDeploymentModel() reads a 404 without a code as the models switch being off', async () => {
+      mockAxiosInstance.post.mockRejectedValue(
+        axiosRejection(404, { message: 'Not Found' })
+      )
+
+      await expect(
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras'
+        })
+      ).resolves.toBe('notOn')
+    })
+
+    it.for([
+      {
+        body: { code: 'NOT_FOUND', message: 'Workspace not found.' },
+        code: 'NOT_FOUND'
+      },
+      {
+        body: { error: 'UPLOAD_NOT_FOUND', message: 'No such upload.' },
+        code: 'UPLOAD_NOT_FOUND'
+      }
+    ])(
+      'addDeploymentModel() refuses a 404 naming $code instead of reading it as the switch',
+      async ({ body, code }) => {
+        mockAxiosInstance.post.mockRejectedValue(axiosRejection(404, body))
+
+        await expect(
+          workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
+            blobId: 'blob-1',
+            type: 'loras'
+          })
+        ).rejects.toMatchObject({
+          name: 'WorkspaceApiError',
+          status: 404,
+          code,
+          message: body.message,
+          operation: 'addDeploymentModel'
+        })
+      }
+    )
+
+    it("addDeploymentModel() turns comfy-deploy's 409 into a WorkspaceApiError with its sentence", async () => {
+      const message = 'Model storage for this deployment is full.'
+      mockAxiosInstance.post.mockRejectedValue(
+        axiosRejection(409, { error: 'MODEL_STORAGE_EXCEEDED', message })
+      )
+
+      await expect(
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras'
+        })
+      ).rejects.toMatchObject({ status: 409, message })
+    })
+
+    it('listDeploymentModels() reads GET /workspaces/:id/deployments/:deployment/models', async () => {
+      mockAxiosInstance.get.mockResolvedValue({
+        data: { addEnabled: true, models: [modelEntryBody('ready')] }
+      })
+      const controller = new AbortController()
+
+      await expect(
+        workspaceApi.listDeploymentModels('ws-1', 'dep-1', controller.signal)
+      ).resolves.toEqual([parsedModelEntry('ready')])
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/api/workspaces/ws-1/deployments/dep-1/models',
+        { headers: AUTH_HEADER, signal: controller.signal }
+      )
+    })
+
+    it.for([
+      {
+        body: { models: [modelEntryBody('ready')] },
+        reason: 'has no addEnabled'
+      },
+      {
+        body: { addEnabled: true, models: [modelEntryBody('uploading')] },
+        reason: 'has an entry with an unknown status'
+      },
+      {
+        body: {
+          addEnabled: true,
+          models: [
+            { id: 'model-1', filename: 'a.safetensors', status: 'ready' }
+          ]
+        },
+        reason: 'has an entry without its size and folder'
+      }
+    ])(
+      'listDeploymentModels() rejects a list that $reason',
+      async ({ body }) => {
+        mockAxiosInstance.get.mockResolvedValue({ data: body })
+
+        await expect(
+          workspaceApi.listDeploymentModels('ws-1', 'dep-1')
+        ).rejects.toMatchObject({ name: 'ZodError' })
+      }
+    )
+
+    it('addDeploymentModel() rejects an entry with an unknown status', async () => {
+      mockAxiosInstance.post.mockResolvedValue({
+        data: modelEntryBody('uploading')
+      })
+
+      await expect(
+        workspaceApi.addDeploymentModel('ws-1', 'dep-1', {
+          blobId: 'blob-1',
+          type: 'loras'
+        })
+      ).rejects.toMatchObject({ name: 'ZodError' })
+    })
+
+    it('removeDeploymentModel() sends DELETE for the entry', async () => {
+      mockAxiosInstance.delete.mockResolvedValue({ data: {} })
+
+      await workspaceApi.removeDeploymentModel('ws-1', 'dep-1', 'model/1')
+
+      expect(mockAxiosInstance.delete).toHaveBeenCalledWith(
+        '/api/workspaces/ws-1/deployments/dep-1/models/model%2F1',
+        { headers: AUTH_HEADER }
+      )
     })
 
     it('does not dispatch a canceled deployment selection when authorization finishes late', async () => {
@@ -1305,6 +1536,23 @@ describe('workspaceApi', () => {
         },
         { headers: AUTH_HEADER, timeout: 30_000 }
       )
+    })
+
+    it('preserves an above-limit refusal from the legacy top-up transport', async () => {
+      mockAxiosInstance.post.mockRejectedValue(
+        axiosRejection(400, {
+          code: 'INVALID_AMOUNT',
+          message: "Amount is above this workspace's top-up limit.",
+          details: { reason: 'above_max' }
+        })
+      )
+
+      await expect(billingApi.createTopup(500_100)).rejects.toMatchObject({
+        name: 'WorkspaceApiError',
+        status: 400,
+        code: 'INVALID_AMOUNT',
+        details: { reason: 'above_max' }
+      })
     })
 
     it('createTopup() sends POST with amount_cents and idempotency_key', async () => {

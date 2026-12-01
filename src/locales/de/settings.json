@@ -78,6 +78,9 @@
   "Comfy_Canvas_SmartGuides_SnapToWires": {
     "name": "So ausrichten, dass Verbindungen gerade werden"
   },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Vor dem Senden von Node- und Modellnamen zur Überprüfung der Comfy-Cloud-Kompatibilität fragen"
+  },
   "Comfy_ConfirmClear": {
     "name": "Bestätigung beim Leeren des Workflows anfordern"
   },
@@ -456,6 +459,10 @@
   "Comfy_VueNodes_Enabled": {
     "name": "Modernes Node-Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-basiertes Rendering mit verbesserter Interaktivität, nativen Browserfunktionen und aktualisiertem visuellen Design. Klassisch: Herkömmliches Canvas-Rendering."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Erweiterungen .safetensors und .sft ausblenden",
+    "tooltip": "Nur Nodes 2.0. Blenden Sie diese Erweiterungen in geschlossenen Modell-Widgets aus. Andere Erweiterungen bleiben sichtbar; Dropdown-Optionen und gespeicherte Werte behalten vollständige Dateinamen."
   },
   "Comfy_WidgetControlMode": {
     "name": "Widget-Steuerungsmodus",

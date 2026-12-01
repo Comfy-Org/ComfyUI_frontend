@@ -64,6 +64,8 @@ export interface SubscriptionDialogOptions {
   resumingCheckout?: boolean
   /** A run was refused without a click, so a dialog explains why and links to the Plans page. */
   runRefused?: boolean
+  /** The refused run's free allowance was withheld because the session did not sign in with Google. */
+  googleSignInRequired?: boolean
   /** Opened on page load, so the Plans page replaces this tab. */
   sameTab?: boolean
 }
@@ -153,7 +155,7 @@ export interface BillingActions {
   initialize: () => Promise<void>
   fetchStatus: (options?: BillingStatusReadOptions) => Promise<void>
   /** True only when this call's status response was adopted for the active billing scope. */
-  fetchStatusFresh?: () => Promise<boolean>
+  fetchStatusFresh?: (options?: BillingStatusReadOptions) => Promise<boolean>
   fetchBalance: (options?: BillingStatusReadOptions) => Promise<void>
   subscribe: (
     planSlug: string,
