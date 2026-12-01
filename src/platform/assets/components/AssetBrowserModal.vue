@@ -284,7 +284,6 @@ const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
 )
-// Cloud can't import models, so it asks for a similar one instead.
 const ASSET_SEARCH_ASK_KEY = isCloud
   ? 'assetBrowser.askAgent.findSimilar'
   : 'assetBrowser.askAgent.findAndDownload'

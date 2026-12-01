@@ -15,7 +15,6 @@ export function modelSearchAgentContext(query: string): AgentErrorContext {
   })
 }
 
-// Cloud can't import models, so its row asks for a similar one instead.
 export const MODEL_SEARCH_ASK_KEY = isCloud
   ? 'modelSearch.askAgent.findSimilar'
   : 'modelSearch.askAgent.findAndDownload'
