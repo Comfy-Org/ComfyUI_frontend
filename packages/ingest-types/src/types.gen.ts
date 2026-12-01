@@ -364,7 +364,7 @@ export type CatalogTemplate = {
   date?: string
   searchRank?: number
   /**
-   * Download size in bytes
+   * Download size in bytes, a whole number. A plain JSON number, as in the static index.json, so a client sorts it with number math.
    */
   size?: number
   /**
@@ -446,7 +446,7 @@ export type CatalogTemplatesPage = {
 }
 
 /**
- * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key.
+ * The sidebar items and the values of the three filter menus, each with a count. Virtual sidebar items (All, Popular, Basics, Partner Nodes) carry only a key. A real category also carries its title, type, icon and group.
  */
 export type CatalogTemplateFacets = {
   categories: Array<{
@@ -454,6 +454,13 @@ export type CatalogTemplateFacets = {
     title?: string
     type?: string
     icon?: string
+    /**
+     * The sidebar group of a real category: the group's key and its translated title, for example `{"key": "foundation", "title": "基礎"}`. The app shows each category under its group in facet order. Virtual items carry none.
+     */
+    group?: {
+      key: string
+      title: string
+    }
     count: number
   }>
   models: CatalogTemplateFacetValues
