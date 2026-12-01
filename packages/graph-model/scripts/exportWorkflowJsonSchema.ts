@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -15,7 +15,9 @@ const committed: unknown = existsSync(exportPath)
   : undefined
 const next = nextWorkflowJsonSchema(committed)
 
-writeFileSync(exportPath, `${JSON.stringify(next, null, 2)}\n`)
+const draftPath = `${exportPath}.tmp`
+writeFileSync(draftPath, `${JSON.stringify(next, null, 2)}\n`)
+renameSync(draftPath, exportPath)
 process.stdout.write(
   `Wrote workflow JSON Schema v${workflowJsonSchemaVersion(next)} to ${exportPath}\n`
 )
