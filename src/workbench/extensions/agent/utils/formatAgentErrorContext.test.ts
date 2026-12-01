@@ -41,6 +41,14 @@ describe('formatAgentErrorContext', () => {
     expect(block).toContain('1. [No search results]')
   })
 
+  it('keeps the issue count opening for the workflow issues entry point', () => {
+    const block = formatAgentErrorContext(
+      context({ entryPoint: 'workflow_issues' })
+    )
+
+    expect(block.startsWith('I need help with 1 workflow issue')).toBe(true)
+  })
+
   it('labels a failed download', () => {
     const block = formatAgentErrorContext(
       context({
