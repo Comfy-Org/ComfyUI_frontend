@@ -97,7 +97,7 @@ function handleShowInput() {
 function handleHideInput() {
   if (!host || !hostInput.value) return
   host.hideInput(hostInput.value.name)
-  refreshPromotedWidgetRendering([host])
+  host.setDirtyCanvas(true, true)
 }
 
 function handleToggleFavorite() {

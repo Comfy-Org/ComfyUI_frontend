@@ -302,10 +302,6 @@ function nodeWidgets(n: LGraphNode): WidgetItem[] {
   return getPromotableWidgets(n).map((w) => [n, w])
 }
 
-/**
- * Grouped promotions (dynamic combo, autogrow) bind no single host widget, so
- * Hide input does not apply to them; their toggle stays disabled as on main.
- */
 function canToggleHidden(row: PromotedRow): boolean {
   return row.hidden || row.input.widgetId != null
 }
@@ -314,10 +310,15 @@ function togglePromotedRowHidden(row: PromotedRow) {
   const subgraphNode = activeNode.value
   if (!subgraphNode) return
   if (!canToggleHidden(row)) return
-  if (row.hidden) subgraphNode.showInput(row.input.name)
-  else subgraphNode.hideInput(row.input.name)
+  if (row.hidden) {
+    subgraphNode.showInput(row.input.name)
+    refreshPromotedRows()
+    refreshActiveNodeRendering()
+    return
+  }
+  subgraphNode.hideInput(row.input.name)
   refreshPromotedRows()
-  refreshActiveNodeRendering()
+  subgraphNode.setDirtyCanvas(true, true)
 }
 
 function demoteRow(row: ActiveRow) {
