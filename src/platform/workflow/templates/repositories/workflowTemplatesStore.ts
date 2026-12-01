@@ -12,6 +12,7 @@ import {
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
+import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import type {
   NavGroupData,
   NavItemData
@@ -399,17 +400,10 @@ export const useWorkflowTemplatesStore = defineStore(
 
       const items: (NavItemData | NavGroupData)[] = []
 
-      items.push({
-        id: 'all',
-        label: st('templateWorkflows.category.All', 'All Templates'),
-        icon: getCategoryIcon('all')
-      })
-
-      items.push({
-        id: 'popular',
-        label: st('templateWorkflows.category.Popular', 'Popular'),
-        icon: 'icon-[lucide--flame]'
-      })
+      for (const key of ['all', 'popular']) {
+        const item = virtualNavItem(key)
+        if (item) items.push(item)
+      }
 
       const essentialCats = coreTemplates.value.filter(
         (cat) => cat.isEssential && cat.templates.length > 0
@@ -489,16 +483,8 @@ export const useWorkflowTemplatesStore = defineStore(
         (t) => t.isPartnerNode
       ).length
 
-      if (partnerNodeCount > 0) {
-        items.push({
-          id: 'partner-nodes',
-          label: st(
-            'templateWorkflows.category.Partner Nodes',
-            'Partner Nodes'
-          ),
-          icon: 'icon-[lucide--handshake]'
-        })
-      }
+      const partnerNodesItem = virtualNavItem('partner-nodes')
+      if (partnerNodeCount > 0 && partnerNodesItem) items.push(partnerNodesItem)
 
       const extensionCounts = enhancedTemplates.value.filter(
         (t) => t.sourceModule !== 'default'

@@ -7,55 +7,24 @@ import type {
 } from '@comfyorg/design-system/lib/navigation/types'
 import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
-import { i18n, st } from '@/i18n'
+import { i18n } from '@/i18n'
 import { useTemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
 import type { TemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
 import { toCatalogLocale } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
+import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 
 type FacetCategory = NonNullable<
   CatalogTemplatesPage['facets']
 >['categories'][number]
 
-const SERVER_SORT: Record<TemplateSortMode, TemplateQuery['sort']> = {
-  recommended: 'recommended',
-  popular: 'popular',
-  alphabetical: 'alphabetical',
-  newest: 'newest',
-  'model-size-low-to-high': 'size',
-  'vram-low-to-high': 'default',
-  relevance: 'relevance'
-}
-
-const IS_APP: Record<TemplateTypeFilter, boolean | undefined> = {
-  all: undefined,
-  apps: true,
-  nodeGraph: false
-}
-
-function virtualItem(key: string): NavItemData | undefined {
-  if (key === 'all')
-    return {
-      id: key,
-      label: st('templateWorkflows.category.All', 'All Templates'),
-      icon: getCategoryIcon('all')
-    }
-  if (key === 'popular')
-    return {
-      id: key,
-      label: st('templateWorkflows.category.Popular', 'Popular'),
-      icon: 'icon-[lucide--flame]'
-    }
-  if (key === 'partner-nodes')
-    return {
-      id: key,
-      label: st('templateWorkflows.category.Partner Nodes', 'Partner Nodes'),
-      icon: 'icon-[lucide--handshake]'
-    }
-  return undefined
+function serverSort(sort: TemplateSortMode): TemplateQuery['sort'] {
+  if (sort === 'model-size-low-to-high') return 'size'
+  if (sort === 'vram-low-to-high') return 'default'
+  return sort
 }
 
 function navFromFacets(
@@ -64,7 +33,7 @@ function navFromFacets(
   const items: (NavItemData | NavGroupData)[] = []
   const groups = new Map<string, NavGroupData>()
   for (const category of categories) {
-    const item = virtualItem(category.key) ?? {
+    const item = virtualNavItem(category.key) ?? {
       id: category.key,
       label: category.title ?? category.key,
       icon: category.icon ?? getCategoryIcon(category.type ?? 'default')
@@ -99,11 +68,11 @@ export function useServerTemplateBrowse(input: {
   const store = useWorkflowTemplatesStore()
   const filters = computed<Omit<TemplateQuery, 'q'>>(() => ({
     category: input.navItem.value ?? 'all',
-    isApp: IS_APP[input.type.value],
+    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps',
     models: input.models.value,
     tags: input.tags.value,
     runsOn: input.runsOn.value,
-    sort: SERVER_SORT[input.sort.value]
+    sort: serverSort(input.sort.value)
   }))
   const locale = computed(() => toCatalogLocale(i18n.global.locale.value))
   const { state, loadMore } = useTemplateQuery(filters, input.search, locale)
