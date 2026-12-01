@@ -15,5 +15,5 @@ export const HDR_PICKER_INPUT: Asset = {
   id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
   name: 'studio-light.exr',
   mime_type: 'image/x-exr',
-  preview_url: '/api/view?filename=studio-light.exr&type=input'
+  preview_url: undefined
 }

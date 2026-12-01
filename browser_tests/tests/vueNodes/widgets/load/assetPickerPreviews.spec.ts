@@ -57,7 +57,7 @@ modelTest.describe(
     })
 
     modelTest(
-      'selects a model with an explicit preview and retains it after saving and reloading',
+      'selects a model with an explicit preview and retains it after saving and reopening',
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('inputs/checkpoint_loader', {
           nodes: { 4: { widgets_values: [STABLE_CHECKPOINT_2.name] } }
@@ -94,10 +94,21 @@ modelTest.describe(
         )
 
         await modelTest.step(
-          'save and restore the selected model',
+          'save, close and reopen the workflow to restore the selected model',
           async () => {
             await comfyPage.menu.topbar.saveWorkflow('model-picker-preview')
-            await comfyPage.workflow.reloadAndWaitForApp()
+            await comfyPage.menu.topbar.closeWorkflowTab('model-picker-preview')
+            await expect(
+              comfyPage.menu.topbar.getWorkflowTab('model-picker-preview')
+            ).toHaveCount(0)
+            await comfyPage.menu.workflowsTab.open()
+            await comfyPage.menu.workflowsTab
+              .getPersistedItem('model-picker-preview')
+              .dblclick()
+            await comfyPage.menu.workflowsTab.close()
+            await comfyPage.workflow.expectTabOpensAsSaved(
+              'model-picker-preview'
+            )
             await expect(picker.selection).toHaveText(PREVIEW_CHECKPOINT.name)
             const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
               'CheckpointLoaderSimple'
@@ -175,10 +186,21 @@ mediaTest.describe(
         )
 
         await mediaTest.step(
-          'save and restore the output identity',
+          'save, close and reopen the workflow to restore the output identity',
           async () => {
             await comfyPage.menu.topbar.saveWorkflow('video-picker-preview')
-            await comfyPage.workflow.reloadAndWaitForApp()
+            await comfyPage.menu.topbar.closeWorkflowTab('video-picker-preview')
+            await expect(
+              comfyPage.menu.topbar.getWorkflowTab('video-picker-preview')
+            ).toHaveCount(0)
+            await comfyPage.menu.workflowsTab.open()
+            await comfyPage.menu.workflowsTab
+              .getPersistedItem('video-picker-preview')
+              .dblclick()
+            await comfyPage.menu.workflowsTab.close()
+            await comfyPage.workflow.expectTabOpensAsSaved(
+              'video-picker-preview'
+            )
             await expect(picker.selection).toHaveText(AGENT_VIDEO_ASSET.name)
             const [loader] =
               await comfyPage.nodeOps.getNodeRefsByType('LoadVideo')
@@ -194,7 +216,7 @@ mediaTest.describe(
     )
 
     mediaTest(
-      'shows an HDR placeholder without fetching the EXR and retains the chosen input',
+      'shows an image placeholder when no server preview is provided and retains the chosen input',
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow('widgets/load_image_widget', {
           nodes: { 10: { widgets_values: ['', 'image'] } }
@@ -204,17 +226,17 @@ mediaTest.describe(
             .getNodeByTitle('Load Image')
             .getByRole('button', { name: 'image', exact: true })
         )
-        const rawExrRequests: string[] = []
+        const originalContentRequests: string[] = []
         await comfyPage.page.route(
           '**/api/view?filename=studio-light.exr*',
           (route) => {
-            rawExrRequests.push(route.request().url())
+            originalContentRequests.push(route.request().url())
             return route.fulfill({ path: assetPath('test_upload_image.exr') })
           }
         )
 
         await mediaTest.step(
-          'inspect the HDR placeholder without downloading the original',
+          'inspect the image placeholder without downloading the original',
           async () => {
             await picker.open()
             await expect(
@@ -229,7 +251,7 @@ mediaTest.describe(
                 exact: true
               })
             ).toHaveCount(0)
-            expect(rawExrRequests).toEqual([])
+            expect(originalContentRequests).toEqual([])
             await picker.menu
               .getByText(HDR_PICKER_INPUT.name, { exact: true })
               .click()
@@ -239,10 +261,19 @@ mediaTest.describe(
         )
 
         await mediaTest.step(
-          'save and restore the input identity',
+          'save, close and reopen the workflow to restore the input identity',
           async () => {
             await comfyPage.menu.topbar.saveWorkflow('hdr-picker-preview')
-            await comfyPage.workflow.reloadAndWaitForApp()
+            await comfyPage.menu.topbar.closeWorkflowTab('hdr-picker-preview')
+            await expect(
+              comfyPage.menu.topbar.getWorkflowTab('hdr-picker-preview')
+            ).toHaveCount(0)
+            await comfyPage.menu.workflowsTab.open()
+            await comfyPage.menu.workflowsTab
+              .getPersistedItem('hdr-picker-preview')
+              .dblclick()
+            await comfyPage.menu.workflowsTab.close()
+            await comfyPage.workflow.expectTabOpensAsSaved('hdr-picker-preview')
             await expect(picker.selection).toHaveText(HDR_PICKER_INPUT.name)
             const [loader] =
               await comfyPage.nodeOps.getNodeRefsByType('LoadImage')

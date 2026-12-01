@@ -13,6 +13,28 @@ import { assetItemSchema } from './schema'
 export const zMediaKindSchema = z.enum(MEDIA_TYPES)
 export type MediaKind = MediaType
 
+export function getAssetMediaType(
+  asset: Pick<AssetItem, 'name' | 'mime_type' | 'metadata'>
+): MediaKind {
+  const contentType = asset.mime_type ?? asset.metadata?.content_type
+  if (typeof contentType !== 'string' || !contentType)
+    return getMediaTypeFromFilename(asset.name)
+  switch (contentType.split('/')[0].toLowerCase()) {
+    case 'image':
+      return 'image'
+    case 'video':
+      return 'video'
+    case 'audio':
+      return 'audio'
+    case 'model':
+      return '3D'
+    case 'text':
+      return 'text'
+    default:
+      return 'other'
+  }
+}
+
 export const zDimensionsSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive()

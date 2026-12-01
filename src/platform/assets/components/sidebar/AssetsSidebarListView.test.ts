@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
+import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -13,6 +14,7 @@ import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
 
 import AssetsSidebarListView from '@/platform/assets/components/sidebar/AssetsSidebarListView.vue'
+import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -76,7 +78,8 @@ const buildOutputItem = (asset: AssetItem): OutputStackListItem => ({
 
 function renderListView(
   assetItems: OutputStackListItem[] = [],
-  props: Record<string, unknown> = {}
+  props: Record<string, unknown> = {},
+  listItem: Component = AssetsListItemStub
 ) {
   return render(AssetsSidebarListView, {
     props: {
@@ -91,68 +94,62 @@ function renderListView(
       plugins: [i18n],
       stubs: {
         VirtualGrid: VirtualGridStub,
-        AssetsListItem: AssetsListItemStub
+        AssetsListItem: listItem
       }
     }
   })
 }
 
 describe('AssetsSidebarListView', () => {
-  it('shows the stored HDR preview instead of the raw file, matching the grid card', () => {
-    renderListView([
-      buildOutputItem({
-        ...buildAsset('hdr-asset', 'render.exr'),
-        preview_id: 'hdr-poster',
-        preview_url: '/api/view?filename=render.exr&type=output'
-      })
-    ])
-
-    expect(screen.getByTestId('assets-list-item')).toHaveAttribute(
-      'data-preview-url',
-      '/api/assets/hdr-poster/content?disposition=inline'
+  it('shows a stored preview through the real asset consumer', () => {
+    renderListView(
+      [
+        buildOutputItem({
+          ...buildAsset('hdr-asset', 'render.exr'),
+          preview_id: 'hdr-poster',
+          preview_url: '/api/view?filename=render.exr&type=output'
+        })
+      ],
+      {},
+      AssetsListItem
     )
-    expect(screen.getByTestId('assets-list-item')).toHaveAttribute(
-      'data-is-video-preview',
-      'false'
+
+    expect(screen.getByRole('img', { name: 'render.exr' })).toHaveAttribute(
+      'src',
+      '/api/assets/hdr-poster/content?disposition=inline'
     )
   })
 
-  it('marks mp4 assets as video previews', () => {
+  it('renders video from its MIME type despite an image filename', () => {
     const videoAsset = {
-      ...buildAsset('video-asset', 'clip.mp4'),
+      ...buildAsset('video-asset', 'photo.png'),
+      mime_type: 'video/mp4',
       preview_url: '/api/view/clip.mp4',
       user_metadata: {}
     } satisfies AssetItem
 
-    const { container } = renderListView([buildOutputItem(videoAsset)])
+    renderListView([buildOutputItem(videoAsset)], {}, AssetsListItem)
 
-    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
-    const stubs = container.querySelectorAll('[data-testid="assets-list-item"]')
-    const assetListItem = stubs[stubs.length - 1]
-
-    expect(assetListItem).toBeDefined()
-    expect(assetListItem.getAttribute('data-preview-url')).toBe(
+    expect(screen.getByLabelText('photo.png')).toBeInstanceOf(HTMLVideoElement)
+    expect(screen.getByLabelText('photo.png')).toHaveAttribute(
+      'src',
       '/api/view/clip.mp4'
     )
-    expect(assetListItem.getAttribute('data-is-video-preview')).toBe('true')
   })
 
-  it('uses icon fallback for text assets even when preview_url exists', () => {
+  it('displays a server-provided preview for a text asset', () => {
     const textAsset = {
       ...buildAsset('text-asset', 'notes.txt'),
-      preview_url: '/api/view/notes.txt',
+      mime_type: 'text/plain',
+      preview_url: '/api/assets/text-preview/content',
       user_metadata: {}
     } satisfies AssetItem
 
-    renderListView([buildOutputItem(textAsset)])
+    renderListView([buildOutputItem(textAsset)], {}, AssetsListItem)
 
-    const assetListItem = screen.getByTestId('assets-list-item')
-
-    expect(assetListItem.getAttribute('data-preview-url')).toBe('')
-    expect(assetListItem.getAttribute('data-is-video-preview')).toBe('false')
-    expect(assetListItem).toHaveAttribute(
-      'data-icon-name',
-      'icon-[lucide--text]'
+    expect(screen.getByRole('img', { name: 'notes.txt' })).toHaveAttribute(
+      'src',
+      '/api/assets/text-preview/content'
     )
   })
 

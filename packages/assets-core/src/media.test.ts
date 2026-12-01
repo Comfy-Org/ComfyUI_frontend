@@ -4,11 +4,40 @@ import { describe, expect, it } from 'vitest'
 import type { MediaAssetDateFilter, MediaAssetSortOption } from './media'
 import {
   filterMediaAssets,
+  getAssetMediaType,
   getAssetTime,
   getDateThreshold,
   sortMediaAssets
 } from './media'
 import type { AssetItem } from './schema'
+
+describe('asset media classification', () => {
+  it.for([
+    { mime_type: 'image/png', name: 'video.mp4', expected: 'image' },
+    { mime_type: 'video/mp4', name: 'photo.png', expected: 'video' },
+    { mime_type: 'audio/wav', name: 'photo.png', expected: 'audio' },
+    { mime_type: 'model/gltf-binary', name: 'photo.png', expected: '3D' },
+    { mime_type: 'text/plain', name: 'photo.png', expected: 'text' },
+    {
+      mime_type: 'application/octet-stream',
+      name: 'photo.png',
+      expected: 'other'
+    },
+    {
+      metadata: { content_type: 'video/webm' },
+      name: 'photo.png',
+      expected: 'video'
+    },
+    {
+      mime_type: 'audio/wav',
+      metadata: { content_type: 'image/png' },
+      name: 'photo.png',
+      expected: 'audio'
+    }
+  ])('uses server media metadata for $name', ({ expected, ...asset }) => {
+    expect(getAssetMediaType(asset)).toBe(expected)
+  })
+})
 
 describe('media filtering and sorting', () => {
   it.for([

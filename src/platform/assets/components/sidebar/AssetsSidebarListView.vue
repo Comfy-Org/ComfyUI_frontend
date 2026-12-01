@@ -2,7 +2,7 @@
   <div class="flex h-full flex-col">
     <VirtualGrid
       class="flex-1"
-      :items="previewItems"
+      :items="pagedItems(assetItems)"
       :grid-style="listGridStyle"
       :max-columns="1"
       :default-item-height="48"
@@ -23,7 +23,7 @@
             :aria-label="
               t('assetBrowser.ariaLabel.assetCard', {
                 name: getAssetDisplayName(item.asset),
-                type: item.preview.mediaType
+                type: getAssetMediaType(item.asset)
               })
             "
             :class="
@@ -32,10 +32,8 @@
                 item.isChild && 'pl-6'
               )
             "
-            :preview-url="item.preview.src"
+            :asset="item.asset"
             :preview-alt="getAssetDisplayName(item.asset)"
-            :icon-name="item.preview.icon"
-            :is-video-preview="item.preview.mediaType === 'video'"
             :primary-text="getAssetPrimaryText(item.asset)"
             :secondary-text="getAssetSecondaryText(item.asset)"
             :stack-count="getStackCount(item.asset)"
@@ -69,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toValue } from 'vue'
+import { ref, toValue } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
@@ -81,8 +79,7 @@ import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetad
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
-import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
-import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   formatDuration,
@@ -117,22 +114,6 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const hoveredAssetId = ref<string | null>(null)
-const previewItems = computed(() =>
-  pagedItems(assetItems).map((item) => {
-    const preview = assetPreview(item.asset)
-    return {
-      ...item,
-      preview: {
-        ...preview,
-        src:
-          preview.src ??
-          (preview.mediaType === 'video'
-            ? getAssetInlineMediaUrl(item.asset)
-            : undefined)
-      }
-    }
-  })
-)
 
 function loadMore() {
   return isPaged(assetItems) ? assetItems.loadMore() : undefined

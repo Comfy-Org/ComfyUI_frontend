@@ -1,124 +1,85 @@
 import { describe, expect, it } from 'vitest'
 
-import { mapInputFileToAssetItem } from '@/platform/assets/adapters/outputAssetMappers'
-
 import { assetPreview } from './mediaPreviewUtil'
 
 describe('assetPreview', () => {
   it.for([
     {
-      scenario: 'image thumbnail takes precedence over original',
+      scenario: 'server thumbnail takes precedence over original media',
       asset: {
-        name: 'photo.png',
-        thumbnail_url: '/thumb.png',
-        preview_url: '/original.png'
+        name: 'opaque-id',
+        mime_type: 'video/mp4',
+        thumbnail_url: '/thumbnail',
+        preview_url: '/original'
       },
-      expected: { src: '/thumb.png', mediaType: 'image', dimensions: 'unknown' }
+      expected: { src: '/thumbnail', mediaType: 'image', dimensions: 'unknown' }
     },
     {
-      scenario: 'original image permits natural dimensions',
-      asset: { name: 'photo.png', preview_url: '/original.png' },
-      expected: {
-        src: '/original.png',
-        mediaType: 'image',
-        dimensions: undefined
-      }
-    },
-    {
-      scenario:
-        'identical thumbnail and original URL permit natural dimensions',
+      scenario: 'stored preview works for any asset type',
       asset: {
-        name: 'photo.png',
-        thumbnail_url: '/original.png',
-        preview_url: '/original.png'
+        name: 'weights.safetensors',
+        mime_type: 'application/octet-stream',
+        preview_id: 'stored-preview',
+        thumbnail_url: '/thumbnail',
+        preview_url: '/original'
       },
       expected: {
-        src: '/original.png',
-        mediaType: 'image',
-        dimensions: undefined
-      }
-    },
-    {
-      scenario: 'metadata dimensions describe the original behind a thumbnail',
-      asset: {
-        name: 'photo.png',
-        thumbnail_url: '/thumb.png',
-        metadata: { width: 2048, height: 1024 }
-      },
-      expected: {
-        src: '/thumb.png',
-        mediaType: 'image',
-        dimensions: { width: 2048, height: 1024 }
-      }
-    },
-    {
-      scenario: 'video uses playable media rather than its poster',
-      asset: {
-        name: 'clip.mp4',
-        thumbnail_url: '/poster.png',
-        preview_url: '/clip.mp4'
-      },
-      expected: { src: '/clip.mp4', mediaType: 'video', dimensions: undefined }
-    },
-    {
-      scenario: 'HDR stored preview wins over thumbnail',
-      asset: {
-        name: 'sky.exr',
-        preview_id: 'hdr-poster',
-        thumbnail_url: '/thumb.png',
-        preview_url: '/sky.exr'
-      },
-      expected: {
-        src: '/api/assets/hdr-poster/content?disposition=inline',
+        src: '/api/assets/stored-preview/content?disposition=inline',
         mediaType: 'image',
         dimensions: 'unknown'
       }
     },
     {
-      scenario: 'HDR accepts a safe thumbnail',
+      scenario: 'explicit preview works for a non-media asset',
       asset: {
-        name: 'sky.hdr',
-        thumbnail_url: '/thumb.png',
-        preview_url: '/sky.hdr'
+        name: 'opaque-id',
+        mime_type: 'application/octet-stream',
+        preview_url: '/preview'
       },
-      expected: { src: '/thumb.png', mediaType: 'image', dimensions: 'unknown' }
+      expected: { src: '/preview', mediaType: 'other' }
     },
     {
-      scenario: 'HDR skips a raw thumbnail in favor of a safe preview',
+      scenario: 'original media permits natural dimensions',
       asset: {
-        name: 'sky.exr',
-        thumbnail_url: '/api/view?filename=sky.exr',
-        preview_url: '/preview.png'
+        name: 'opaque-id',
+        mime_type: 'image/png',
+        preview_url: '/original'
+      },
+      expected: { src: '/original', mediaType: 'image', dimensions: undefined }
+    },
+    {
+      scenario: 'identical thumbnail and original permit natural dimensions',
+      asset: {
+        name: 'opaque-id',
+        mime_type: 'image/png',
+        thumbnail_url: '/original',
+        preview_url: '/original'
+      },
+      expected: { src: '/original', mediaType: 'image', dimensions: undefined }
+    },
+    {
+      scenario: 'metadata describes the original behind a thumbnail',
+      asset: {
+        name: 'opaque-id',
+        mime_type: 'image/png',
+        thumbnail_url: '/thumbnail',
+        metadata: { width: 2048, height: 1024 }
       },
       expected: {
-        src: '/preview.png',
+        src: '/thumbnail',
         mediaType: 'image',
-        dimensions: undefined
+        dimensions: { width: 2048, height: 1024 }
       }
     },
     {
-      scenario: 'HDR input mapper keeps the raw original out of the preview',
-      asset: mapInputFileToAssetItem('sky.exr', 0),
-      expected: { src: undefined, mediaType: 'image' }
+      scenario: 'audio without a server preview has no image source',
+      asset: { name: 'photo.png', mime_type: 'audio/wav' },
+      expected: { src: undefined, mediaType: 'audio' }
     },
     {
-      scenario: 'HDR rejects raw URLs in both rendition fields',
-      asset: {
-        name: 'sky.exr',
-        thumbnail_url: '/sky.exr',
-        preview_url: '/api/view?filename=sky.hdr'
-      },
-      expected: { src: undefined, mediaType: 'image' }
-    },
-    {
-      scenario: 'mesh does not render its raw file as an image',
-      asset: { name: 'model.glb', preview_url: '/model.glb' },
-      expected: { src: undefined, mediaType: '3D' }
-    },
-    {
-      scenario: 'text does not render its raw file as an image',
-      asset: { name: 'notes.txt', preview_url: '/notes.txt' },
-      expected: { src: undefined, mediaType: 'text' }
+      scenario: 'generic file without a server preview has no image source',
+      asset: { name: 'photo.png', mime_type: 'application/octet-stream' },
+      expected: { src: undefined, mediaType: 'other' }
     }
   ])('$scenario', ({ asset, expected }) => {
     expect(assetPreview(asset)).toMatchObject(expected)

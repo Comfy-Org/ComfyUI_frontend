@@ -19,7 +19,9 @@ import {
   getOutputSubfolder
 } from '@comfyorg/assets-core/metadata'
 import { assetPreview } from '@/platform/assets/utils/mediaPreviewUtil'
-import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
+import { getAssetInlineMediaUrl } from '@/platform/assets/utils/assetUrlUtil'
+import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import type {
   FilterOption,
   OwnershipOption
@@ -135,13 +137,18 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
       return undefined
 
     const media = getAnnotatedValueMedia(currentValue)
+    const mediaType = getMediaTypeFromFilename(media.filename)
     return {
       id: `missing-${currentValue}`,
-      preview: assetPreview({
-        name: media.filename,
-        preview_url:
-          toValue(options.isAssetMode) && assetData ? undefined : media.url
-      }),
+      preview: {
+        mediaType,
+        icon: iconForMediaType(mediaType),
+        src:
+          !(toValue(options.isAssetMode) && assetData) &&
+          (mediaType === 'image' || mediaType === 'video')
+            ? media.url || undefined
+            : undefined
+      },
       name: currentValue,
       label: getDisplayLabel(currentValue, labelFn)
     }
@@ -164,19 +171,19 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
 
   function assetToForm(asset: AssetItem): FormDropdownItem {
     const name = itemNameFor(asset)
-    const preview = assetPreview({
-      ...asset,
-      preview_url: asset.preview_url || getAnnotatedValueMedia(name).url
-    })
-    const modelPreview =
-      toValue(options.isAssetMode) && preview.mediaType === 'other'
-        ? resolveMediaSrc(asset.preview_url) || undefined
-        : undefined
+    const preview = assetPreview(asset)
     return {
       id: asset.id,
       name,
       label: getAssetDisplayName(asset),
-      preview: { ...preview, src: preview.src ?? modelPreview },
+      preview: {
+        ...preview,
+        src:
+          preview.src ??
+          (preview.mediaType === 'video'
+            ? getAssetInlineMediaUrl(asset)
+            : undefined)
+      },
       is_immutable: asset.is_immutable,
       base_models: getAssetBaseModels(asset)
     }
@@ -206,7 +213,7 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     const targetMediaType = targetKind === 'mesh' ? '3D' : targetKind
     const kindFilter = (asset: AssetItem) =>
       asset.metadata?.kind === targetKind ||
-      getMediaTypeFromFilename(asset.name) === targetMediaType
+      getAssetMediaType(asset) === targetMediaType
 
     return pagedItems(baseAssets.value)
       .filter(kindFilter)

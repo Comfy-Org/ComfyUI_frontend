@@ -1,6 +1,5 @@
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
 
 export function iconForMediaType(mediaType: MediaKind): string {
   switch (mediaType) {
@@ -20,7 +19,5 @@ export function iconForMediaType(mediaType: MediaKind): string {
 }
 
 export function iconForFilename(filename: string): string {
-  return isHdrImageFilename(filename)
-    ? 'icon-[lucide--sun]'
-    : iconForMediaType(getMediaTypeFromFilename(filename))
+  return iconForMediaType(getMediaTypeFromFilename(filename))
 }

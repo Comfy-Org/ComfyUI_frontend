@@ -25,8 +25,7 @@
       class="relative aspect-square overflow-hidden"
       @click.stop="handlePreviewClick"
       @dblclick.stop="
-        (fileKind === 'image' || fileKind === 'video' || isHdr) &&
-        handleZoomClick()
+        (fileKind === 'image' || fileKind === 'video') && handleZoomClick()
       "
     >
       <!-- Loading State -->
@@ -166,10 +165,8 @@ import {
   formatDuration,
   formatSize,
   getFilenameDetails,
-  getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
 
 import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
 import { startAssetDrag } from '@/platform/assets/utils/assetDragUtil'
@@ -185,10 +182,9 @@ import {
   resolveDisplayImageDimensions
 } from '@comfyorg/assets-core/metadata'
 import type { MediaKind } from '@comfyorg/assets-core/media'
+import { getAssetMediaType } from '@comfyorg/assets-core/media'
 import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import MediaTitle from '@comfyorg/design-system/media/MediaTitle'
-
-type PreviewKind = ReturnType<typeof getMediaTypeFromFilename>
 
 const mediaComponents = {
   top: {
@@ -201,7 +197,7 @@ const mediaComponents = {
   }
 }
 
-function getTopComponent(kind: PreviewKind) {
+function getTopComponent(kind: MediaKind) {
   return mediaComponents.top[kind] || mediaComponents.top.other
 }
 
@@ -248,21 +244,15 @@ const assetType = computed(() => {
   return getAssetType(asset?.tags)
 })
 
-// Determine file type from extension
 const fileKind = computed((): MediaKind => {
-  return getMediaTypeFromFilename(asset?.name || '')
+  return asset ? getAssetMediaType(asset) : 'other'
 })
 
-const isHdr = computed(() => isHdrImageFilename(asset?.name))
-
-const previewKind = computed((): PreviewKind => {
-  if (asset?.preview_url && isHdr.value) return 'image'
-  return getMediaTypeFromFilename(asset?.name || '')
+const previewKind = computed((): MediaKind => {
+  return asset ? assetPreview(asset).mediaType : 'other'
 })
 
-const canInspect = computed(
-  () => isPreviewableMediaType(fileKind.value) || isHdr.value
-)
+const canInspect = computed(() => isPreviewableMediaType(fileKind.value))
 
 // Get filename without extension
 const fileName = computed(() => {
@@ -276,13 +266,14 @@ const adaptedAsset = computed(() => {
     name: asset.name,
     display_name: asset.display_name,
     kind: fileKind.value,
+    mime_type: asset.mime_type,
     src:
-      fileKind.value === '3D'
+      assetPreview(asset).src ||
+      (fileKind.value === '3D'
         ? getAssetUrl(asset)
-        : assetPreview(asset).src ||
-          (fileKind.value === 'video' || fileKind.value === 'audio'
-            ? getAssetInlineMediaUrl(asset)
-            : ''),
+        : fileKind.value === 'video' || fileKind.value === 'audio'
+          ? getAssetInlineMediaUrl(asset)
+          : ''),
     preview_url: asset.preview_url,
     preview_id: asset.preview_id,
     size: asset.size,

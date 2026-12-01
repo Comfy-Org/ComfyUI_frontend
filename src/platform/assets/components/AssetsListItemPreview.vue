@@ -8,6 +8,7 @@
       <template v-if="!videoFailed">
         <video
           :src="videoSrc"
+          :aria-label="previewAlt"
           preload="metadata"
           muted
           playsinline

@@ -17,6 +17,7 @@ const images: FormDropdownItem[] = Array.from({ length: 24 }, (_, index) => {
     name,
     preview: assetPreview({
       name,
+      mime_type: 'image/png',
       preview_url: '/assets/images/fennec-daisies.png'
     })
   }
@@ -28,6 +29,7 @@ const videos: FormDropdownItem[] = [
     name: 'wide.webm',
     preview: assetPreview({
       name: 'wide.webm',
+      mime_type: 'video/webm',
       preview_url: new URL(
         '../../../../../../../../browser_tests/assets/video/video-preview-wide.webm',
         import.meta.url
@@ -39,6 +41,7 @@ const videos: FormDropdownItem[] = [
     name: 'portrait.webm',
     preview: assetPreview({
       name: 'portrait.webm',
+      mime_type: 'video/webm',
       preview_url: new URL(
         '../../../../../../../../browser_tests/assets/video/video-preview-portrait.webm',
         import.meta.url
@@ -98,10 +101,21 @@ export const UnavailablePreviews: Story = {
     components: { FormDropdownMenuItem },
     setup() {
       const items = [
-        { name: 'studio-light.exr', thumbnail_url: '/studio-light.exr' },
-        { name: 'checkpoint.safetensors' },
-        { name: 'expired-image.png', preview_url: '/unavailable/image.png' },
-        { name: 'expired-video.mp4', preview_url: '/unavailable/video.mp4' }
+        { name: 'studio-light.exr', mime_type: 'image/x-exr' },
+        {
+          name: 'checkpoint.safetensors',
+          mime_type: 'application/octet-stream'
+        },
+        {
+          name: 'expired-image.png',
+          mime_type: 'image/png',
+          preview_url: '/unavailable/image.png'
+        },
+        {
+          name: 'expired-video.mp4',
+          mime_type: 'video/mp4',
+          preview_url: '/unavailable/video.mp4'
+        }
       ].map((asset) => ({ name: asset.name, preview: assetPreview(asset) }))
       return { items }
     },
