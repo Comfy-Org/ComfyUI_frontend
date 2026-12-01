@@ -5,6 +5,13 @@ import { i18n, st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
+import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
+import {
+  fetchCatalogTemplatePage,
+  toCatalogLocale
+} from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import type {
   NavGroupData,
   NavItemData
@@ -82,8 +89,46 @@ export const useWorkflowTemplatesStore = defineStore(
     const isLoaded = ref(false)
     const knownTemplateNames = ref(new Set<string>())
 
-    const getTemplateByName = (name: string): EnhancedTemplate | undefined => {
-      return enhancedTemplates.value.find((template) => template.name === name)
+    const catalogTemplates = shallowRef(new Map<string, EnhancedTemplate>())
+
+    const getTemplateByName = (name: string): EnhancedTemplate | undefined =>
+      catalogTemplates.value.get(name) ??
+      enhancedTemplates.value.find((template) => template.name === name)
+
+    function getDefaultTemplate(name: string): EnhancedTemplate | undefined {
+      return (
+        catalogTemplates.value.get(name) ??
+        enhancedTemplates.value.find(
+          (template) =>
+            template.name === name && template.sourceModule === 'default'
+        )
+      )
+    }
+
+    function isKnownTemplateName(name: string): boolean {
+      return (
+        knownTemplateNames.value.has(name) || catalogTemplates.value.has(name)
+      )
+    }
+
+    function rememberCatalogTemplates(items: CatalogTemplatesPage['items']) {
+      const next = new Map(catalogTemplates.value)
+      for (const item of items) next.set(item.name, toCatalogTemplateInfo(item))
+      catalogTemplates.value = next
+    }
+
+    async function resolveTemplatesByName(names: readonly string[]) {
+      const source = useCatalogTemplateSource()
+      const missing = names.filter((name) => !catalogTemplates.value.has(name))
+      if (missing.length === 0 || source.source() !== 'catalog') return
+      const result = await fetchCatalogTemplatePage(
+        { name: missing.slice(0, 50) },
+        toCatalogLocale(i18n.global.locale.value),
+        new AbortController().signal
+      )
+      if (result.ok) rememberCatalogTemplates(result.value.items)
+      else if (result.failure.reason !== 'aborted')
+        source.fallBackToStatic(result.failure.reason)
     }
 
     const categoryFilters = computed(() =>
@@ -567,7 +612,11 @@ export const useWorkflowTemplatesStore = defineStore(
       getTemplateByName,
       getEnglishMetadata,
       getLogoUrl,
-      setCatalogLogoUrls
+      setCatalogLogoUrls,
+      getDefaultTemplate,
+      isKnownTemplateName,
+      rememberCatalogTemplates,
+      resolveTemplatesByName
     }
   }
 )

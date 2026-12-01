@@ -8,6 +8,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 // oxlint-disable-next-line comfy/no-restricted-paths
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useTemplateWorkflows } from './useTemplateWorkflows'
 
 /**
@@ -108,6 +109,10 @@ export function useTemplateUrlLoader() {
 
     try {
       await templateWorkflows.loadTemplates()
+      if (sourceParam === 'default')
+        await useWorkflowTemplatesStore().resolveTemplatesByName([
+          templateParam
+        ])
 
       const result = await templateWorkflows.loadWorkflowTemplate(
         templateParam,

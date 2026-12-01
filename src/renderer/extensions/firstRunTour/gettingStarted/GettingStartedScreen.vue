@@ -199,6 +199,10 @@ const cards = computed(() =>
 async function loadCatalog() {
   catalogFailed.value = false
   await templatesStore.loadWorkflowTemplates()
+  await templatesStore.resolveTemplatesByName([
+    ...CURATED_TEMPLATE_IDS,
+    ...FALLBACK_TEMPLATE_IDS
+  ])
   catalogFailed.value = !templatesStore.isLoaded
 }
 
