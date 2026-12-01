@@ -119,6 +119,40 @@ const budgetHoldReasonText = (
   return ''
 }
 
+const buildRunningJobDisplay = (
+  state: JobState,
+  ctx: BuildJobDisplayCtx
+): JobDisplay => {
+  if (ctx.isActive) {
+    const total = formatPercent0(ctx.locale, clampPercentInt(ctx.totalPercent))
+    const curr = formatPercent0(
+      ctx.locale,
+      clampPercentInt(ctx.currentNodePercent)
+    )
+    const primary = ctx.t('sideToolbar.queueProgressOverlay.total', {
+      percent: total
+    })
+    const right = ctx.currentNodeName
+      ? `${ctx.currentNodeName} ${ctx.t(
+          'sideToolbar.queueProgressOverlay.colonPercent',
+          { percent: curr }
+        )}`
+      : ''
+    return {
+      iconName: iconForJobState(state),
+      primary,
+      secondary: right,
+      showClear: true
+    }
+  }
+  return {
+    iconName: iconForJobState(state),
+    primary: ctx.t('g.running'),
+    secondary: '',
+    showClear: true
+  }
+}
+
 export const buildJobDisplay = (
   task: TaskItemImpl,
   state: JobState,
@@ -167,39 +201,7 @@ export const buildJobDisplay = (
       showClear: true
     }
   }
-  if (state === 'running') {
-    if (ctx.isActive) {
-      const total = formatPercent0(
-        ctx.locale,
-        clampPercentInt(ctx.totalPercent)
-      )
-      const curr = formatPercent0(
-        ctx.locale,
-        clampPercentInt(ctx.currentNodePercent)
-      )
-      const primary = ctx.t('sideToolbar.queueProgressOverlay.total', {
-        percent: total
-      })
-      const right = ctx.currentNodeName
-        ? `${ctx.currentNodeName} ${ctx.t(
-            'sideToolbar.queueProgressOverlay.colonPercent',
-            { percent: curr }
-          )}`
-        : ''
-      return {
-        iconName: iconForJobState(state),
-        primary,
-        secondary: right,
-        showClear: true
-      }
-    }
-    return {
-      iconName: iconForJobState(state),
-      primary: ctx.t('g.running'),
-      secondary: '',
-      showClear: true
-    }
-  }
+  if (state === 'running') return buildRunningJobDisplay(state, ctx)
   if (state === 'held') {
     return {
       iconName: iconForJobState(state),
@@ -214,7 +216,6 @@ export const buildJobDisplay = (
     const iconImageUrl =
       preview && isImageResult(preview) ? resultItemUrl(preview) : undefined
 
-    // Cloud shows "Completed in Xh Ym Zs", non-cloud shows filename
     const primary = ctx.isCloud
       ? ctx.t('queue.completedIn', {
           duration: formatDuration(task.executionTime ?? 0)
