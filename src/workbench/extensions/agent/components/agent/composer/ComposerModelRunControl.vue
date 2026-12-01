@@ -48,12 +48,14 @@ function onOpenChange(next: boolean): void {
   if (next) openCount += 1
 }
 
-function onSelectModel(value: string): void {
+function onSelectModel(value: unknown): void {
+  if (typeof value !== 'string') return
   if (!models.some((option) => option.id === value)) return
   selectedModelId.value = value
 }
 
-async function onSelectMode(value: string): Promise<void> {
+async function onSelectMode(value: unknown): Promise<void> {
+  if (typeof value !== 'string') return
   const match = runModeOptions.find((option) => option.mode === value)
   if (!match || savingMode.value !== null) return
 
@@ -82,6 +84,13 @@ async function onSelectMode(value: string): Promise<void> {
 const selectedModel = computed(
   () =>
     models.find((option) => option.id === selectedModelId.value) ?? models[0]
+)
+
+const selectedModelLabel = computed(() => selectedModel.value?.label ?? '')
+const selectedModelValue = computed(() => selectedModel.value?.id ?? '')
+const isSaving = computed(() => savingMode.value !== null)
+const statusMessage = computed(() =>
+  savingMode.value === null ? '' : t('g.saving')
 )
 
 const TRIGGER_LABEL_KEYS: Record<AgentRunModeValue, string> = {
@@ -124,6 +133,37 @@ const runModeOptions: {
     description: 'agent.runModeAutoDescription'
   }
 ]
+
+const modelMenuItems = computed(() =>
+  models.map((model) => ({
+    id: model.id,
+    item: {
+      label: model.label,
+      description: model.description,
+      checked: selectedModel.value?.id === model.id
+    }
+  }))
+)
+
+const runModeMenuItems = computed(() =>
+  runModeOptions.map((option) => {
+    const isSavingOption = savingMode.value === option.mode
+    return {
+      mode: option.mode,
+      isSavingOption,
+      ariaBusy: isSavingOption || undefined,
+      item: {
+        label: t(option.title),
+        description: t(option.description),
+        icon: option.icon,
+        trailingIcon: isSavingOption
+          ? 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
+          : undefined,
+        checked: isSavingOption ? undefined : store.mode === option.mode
+      }
+    }
+  })
+)
 </script>
 
 <template>
@@ -136,7 +176,7 @@ const runModeOptions: {
         size="md"
         :class="cn('min-w-0 gap-1.5', open && 'bg-accent')"
       >
-        <span class="truncate">{{ selectedModel?.label }}</span
+        <span class="truncate">{{ selectedModelLabel }}</span
         >&#32;<span class="shrink-0 text-muted-foreground/50">|</span>&#32;<span
           class="shrink-0"
           >{{ runModeTriggerLabel }}</span
@@ -155,28 +195,19 @@ const runModeOptions: {
       class="agent-scope w-72 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
     >
       <DropdownMenuRadioGroup
-        :model-value="selectedModel?.id ?? ''"
-        @update:model-value="
-          typeof $event === 'string' && onSelectModel($event)
-        "
+        :model-value="selectedModelValue"
+        @update:model-value="onSelectModel"
       >
         <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
           {{ t('agent.model') }}
         </DropdownMenuLabel>
         <MenuRadioItem
-          v-for="model in models"
-          :key="model.id"
-          :value="model.id"
+          v-for="entry in modelMenuItems"
+          :key="entry.id"
+          :value="entry.id"
           class="items-start [&>i]:mt-0.5"
         >
-          <MenuItemContent
-            :item="{
-              label: model.label,
-              description: model.description,
-              checked: selectedModel?.id === model.id
-            }"
-            :has-submenu="false"
-          />
+          <MenuItemContent :item="entry.item" :has-submenu="false" />
         </MenuRadioItem>
       </DropdownMenuRadioGroup>
 
@@ -184,46 +215,31 @@ const runModeOptions: {
 
       <DropdownMenuRadioGroup
         :model-value="store.mode"
-        @update:model-value="typeof $event === 'string' && onSelectMode($event)"
+        @update:model-value="onSelectMode"
       >
         <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
           {{ t('agent.runPermissions') }}
         </DropdownMenuLabel>
         <MenuRadioItem
-          v-for="option in runModeOptions"
-          :key="option.mode"
-          :value="option.mode"
-          :disabled="savingMode !== null"
-          :aria-busy="savingMode === option.mode || undefined"
+          v-for="entry in runModeMenuItems"
+          :key="entry.mode"
+          :value="entry.mode"
+          :disabled="isSaving"
+          :aria-busy="entry.ariaBusy"
           :class="
             cn(
               'items-start [&>i]:mt-0.5',
-              savingMode === option.mode && 'data-disabled:opacity-100'
+              entry.isSavingOption && 'data-disabled:opacity-100'
             )
           "
           @select.prevent
         >
-          <MenuItemContent
-            :item="{
-              label: t(option.title),
-              description: t(option.description),
-              icon: option.icon,
-              trailingIcon:
-                savingMode === option.mode
-                  ? 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
-                  : undefined,
-              checked:
-                savingMode === option.mode
-                  ? undefined
-                  : store.mode === option.mode
-            }"
-            :has-submenu="false"
-          />
+          <MenuItemContent :item="entry.item" :has-submenu="false" />
         </MenuRadioItem>
       </DropdownMenuRadioGroup>
     </MenuContent>
     <span v-if="open" role="status" class="sr-only">
-      {{ savingMode === null ? '' : t('g.saving') }}
+      {{ statusMessage }}
     </span>
   </DropdownMenuRoot>
 </template>
