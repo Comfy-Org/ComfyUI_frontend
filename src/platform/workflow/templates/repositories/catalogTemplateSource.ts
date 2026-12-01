@@ -9,39 +9,47 @@ import {
   zCatalogTemplatesFullList,
   zCatalogTemplatesPage
 } from '@comfyorg/ingest-types/zod'
-import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
+import { api } from '@/scripts/api'
 
 const TIMEOUT_MS = 5000
 const SURFACE = 'cloud_templates'
 
+export const CATALOG_TEMPLATES_USAGE_SOURCE = 'comfy-cloud'
+
+export function catalogTemplatesEndpoint(): string {
+  return api.fileURL('/api/v1/catalog/templates')
+}
+
 type EndpointQuery = ListCatalogTemplatesData['query']
 
-export type CatalogTemplateQuery = Omit<
+type CatalogTemplateQuery = Omit<
   EndpointQuery,
   'surface' | 'view' | 'locale' | 'comfyui_version' | 'distribution'
 >
 
-export type CatalogLocale = NonNullable<EndpointQuery['locale']>
+type CatalogLocale = NonNullable<EndpointQuery['locale']>
 
-export type CatalogFetchFailure =
+type CatalogFetchFailure =
   | { reason: 'timeout' | 'offline' | 'parse' | 'aborted' }
   | { reason: 'http'; status: number }
 
-export type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
-export type CatalogTemplatesFullList = z.output<
-  typeof zCatalogTemplatesFullList
->
+type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
+type CatalogTemplatesFullList = z.output<typeof zCatalogTemplatesFullList>
 
-export type CatalogFetchResult<T> =
+type CatalogFetchResult<T> =
   | { ok: true; value: T }
   | { ok: false; failure: CatalogFetchFailure }
 
+function codeUnitOrder(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
 function searchParams(query: Record<string, unknown>): URLSearchParams {
   const params = new URLSearchParams()
-  for (const key of Object.keys(query).sort((a, b) => (a < b ? -1 : 1))) {
+  for (const key of Object.keys(query).sort(codeUnitOrder)) {
     const value = query[key]
     const values = Array.isArray(value)
-      ? value.map(String).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+      ? value.map(String).sort(codeUnitOrder)
       : [value]
     for (const item of values) {
       if (item !== undefined) params.append(key, String(item))
@@ -55,24 +63,34 @@ async function fetchCatalog<T>(
   schema: z.ZodType<T>,
   signal: AbortSignal
 ): Promise<CatalogFetchResult<T>> {
-  const { endpointUrl, usageSource } = useCatalogTemplateSource()
   const timeout = createTimeoutSignal(TIMEOUT_MS)
-  let response: Response
-  try {
-    response = await fetch(`${endpointUrl}?${searchParams(query)}`, {
-      credentials: 'omit',
-      headers: { 'Comfy-Usage-Source': usageSource },
-      signal: combineAbortSignals([signal, timeout])
-    })
-  } catch {
+  const stopped = (): CatalogFetchResult<T> | undefined => {
     if (signal.aborted) return { ok: false, failure: { reason: 'aborted' } }
     if (timeout.aborted) return { ok: false, failure: { reason: 'timeout' } }
-    return { ok: false, failure: { reason: 'offline' } }
+    return undefined
+  }
+  let response: Response
+  try {
+    response = await fetch(
+      `${catalogTemplatesEndpoint()}?${searchParams(query)}`,
+      {
+        credentials: 'omit',
+        headers: { 'Comfy-Usage-Source': CATALOG_TEMPLATES_USAGE_SOURCE },
+        signal: combineAbortSignals([signal, timeout])
+      }
+    )
+  } catch {
+    return stopped() ?? { ok: false, failure: { reason: 'offline' } }
   }
   if (!response.ok) {
     return { ok: false, failure: { reason: 'http', status: response.status } }
   }
-  const body: unknown = await response.json().catch(() => undefined)
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    return stopped() ?? { ok: false, failure: { reason: 'parse' } }
+  }
   const parsed = schema.safeParse(body)
   return parsed.success
     ? { ok: true, value: parsed.data }
