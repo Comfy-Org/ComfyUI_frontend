@@ -493,6 +493,73 @@ describe('createSessionTokenMint', () => {
     expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
   })
 
+  describe('when the browser clock disagrees with the server Date header', () => {
+    const HOUR = 60 * MINUTE
+
+    function serverAnswer(serverNow: number, expiresAt: number, token = 'jwt') {
+      return json(200, tokenBody(token, expiresAt), {
+        Date: new Date(serverNow).toUTCString()
+      })
+    }
+
+    it('accepts and reuses a fresh token when the browser runs an hour fast', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE }
+      })
+      clock.now += 5 * MINUTE
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1' }
+      })
+      expect(sent).toHaveLength(1)
+    })
+
+    it('re-mints before expiry when the browser runs an hour slow', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now + HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now += 14.5 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('still refuses a token the server already let expire', async () => {
+      const { mint } = setup({
+        respond: () => {
+          const serverNow = clock.now - HOUR
+          return serverAnswer(serverNow, serverNow - MINUTE)
+        }
+      })
+
+      expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
+    })
+  })
+
   it('does not cache failures', async () => {
     const statuses = [503, 200]
     const { mint, sent } = setup({
