@@ -117,6 +117,22 @@ const textOf = (testId: string) =>
   screen.queryByTestId(testId)?.textContent.trim() ?? null
 
 describe('ProfileMenuCreditsFlyout', () => {
+  it('explains the difference between the total and the plan and top-up pools', () => {
+    renderFlyout({
+      balance: {
+        ...BALANCE,
+        effectiveBalanceMicros: 965,
+        pendingChargesCents: 135
+      }
+    })
+
+    expect(textOf('credits-breakdown-plan')).toBe('2,110 of 8,440')
+    expect(textOf('credits-breakdown-top-up')).toBe('211')
+    expect(
+      screen.getByText('Pending usage deducted: 285 credits')
+    ).toBeVisible()
+  })
+
   it('lets a workspace that can top up add credits, then closes the menu', async () => {
     const user = userEvent.setup()
     const { onClose } = renderFlyout()
@@ -133,31 +149,35 @@ describe('ProfileMenuCreditsFlyout', () => {
     expect(addCredits()).not.toBeInTheDocument()
   })
 
-  it('dims Add credits with the reason while purchases are stopped', () => {
-    renderFlyout({ canTopUp: false, denial: 'topup_purchases_paused' })
+  it.for([
+    {
+      name: 'purchases are stopped',
+      denial: 'topup_purchases_paused' as const,
+      reason: "Buying credits isn't available right now"
+    },
+    {
+      name: 'paused or payment is due',
+      denial: 'payment_past_due' as const,
+      reason: 'Update your payment method to add credits.'
+    }
+  ])(
+    'dims Add credits with the reason under Top-up and in a tooltip while $name',
+    async ({ denial, reason }) => {
+      const user = userEvent.setup()
+      renderFlyout({ canTopUp: false, denial })
 
-    expect(addCredits()).toBeDisabled()
-    expect(addCredits()).toHaveAccessibleDescription(
-      enMessages.credits.addCreditsRefusal.topupPurchasesPaused
-    )
-  })
+      expect(addCredits()).toBeDisabled()
+      expect(addCredits()).toHaveAccessibleDescription(reason)
+      await user.hover(screen.getByTestId('add-credits-trigger'))
+      expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
+        reason
+      )
+    }
+  )
 
-  it('dims Add credits and says to update payment while paused or payment is due', async () => {
+  it('shows no tooltip on Add credits while it is enabled', async () => {
     const user = userEvent.setup()
-    renderFlyout({ canTopUp: false, denial: 'payment_past_due' })
-    const reason = 'Update your payment method to add credits.'
-
-    expect(addCredits()).toBeDisabled()
-    expect(addCredits()).toHaveAccessibleDescription(reason)
-    await user.hover(screen.getByTestId('add-credits-trigger'))
-    expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      reason
-    )
-  })
-
-  it('shows no tooltip on Add credits while purchases are stopped', async () => {
-    const user = userEvent.setup()
-    renderFlyout({ canTopUp: false, denial: 'topup_purchases_paused' })
+    renderFlyout()
 
     await user.hover(screen.getByTestId('add-credits-trigger'))
     expect(screen.queryByTestId('tooltip-content')).not.toBeInTheDocument()

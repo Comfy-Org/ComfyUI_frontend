@@ -5,6 +5,7 @@
       :title="$t('releaseToast.newVersionAvailable')"
       :subtitle="latestRelease?.version"
       :position
+      class="max-w-[calc(100%-var(--sidebar-default-connected-width)-var(--workspace-inset-right,0px)-2rem)] data-[position=bottom-left]:left-[calc(var(--sidebar-default-connected-width)+1rem)] data-[position=bottom-right]:right-[calc(var(--sidebar-default-connected-width)+var(--workspace-inset-right,0px)+1rem)]"
     >
       <SanitizedHtml
         class="pl-14 text-sm leading-[1.21] font-normal text-muted-foreground"
@@ -89,7 +90,10 @@ const shouldShow = computed(
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
-  const changelogBaseUrl = buildDocsUrl('/changelog', { includeLocale: true })
+  const changelogBaseUrl = buildDocsUrl('/changelog', {
+    campaign: 'release_notification',
+    includeLocale: true
+  })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
     return `${changelogBaseUrl}#${versionAnchor}`
@@ -178,7 +182,10 @@ const handleUpdate = async () => {
   }
 
   window.open(
-    buildDocsUrl('/installation/update_comfyui', { includeLocale: true }),
+    buildDocsUrl('/installation/update_comfyui', {
+      campaign: 'release_notification',
+      includeLocale: true
+    }),
     '_blank'
   )
   dismissToast()

@@ -2,16 +2,13 @@
   <div v-if="renderError" class="node-error p-2 text-sm text-destructive">
     {{ st('nodeErrors.content', 'Node Content Error') }}
   </div>
-  <div
-    v-else
-    class="lg-node-content flex flex-auto grow flex-col [content-visibility:auto]"
-  >
+  <div v-else class="lg-node-content flex min-h-0 flex-1 flex-col">
     <!-- Default slot for custom content -->
     <slot>
       <VideoPreview
         v-if="hasMedia && media?.type === 'video'"
         :image-urls="media.items.map((item) => resultItemPreviewUrl(item))"
-        :node-id="nodeId"
+        :node-id
         class="mt-2 flex-auto"
       />
       <AudioPreview
@@ -22,7 +19,8 @@
       <ImagePreview
         v-else-if="hasMedia && media?.type === 'image'"
         :items="media.items"
-        :node-id="nodeId"
+        :node-id
+        :full-resolution
         class="flex-auto"
         :style="{ marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px` }"
       />
@@ -33,7 +31,7 @@
 <script setup lang="ts">
 import { computed, onErrorCaptured, ref } from 'vue'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
 import type { AugmentedResultItem } from '@/utils/resultItem'
@@ -44,16 +42,13 @@ import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-interface NodeContentProps {
-  nodeData?: NodeState
+const { nodeId, media, fullResolution } = defineProps<{
+  nodeId?: NodeId
   media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
-}
+  fullResolution?: boolean
+}>()
 
-const props = defineProps<NodeContentProps>()
-
-const hasMedia = computed(() => props.media && props.media.items.length > 0)
-
-const nodeId = computed(() => props.nodeData?.id)
+const hasMedia = computed(() => media && media.items.length > 0)
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)

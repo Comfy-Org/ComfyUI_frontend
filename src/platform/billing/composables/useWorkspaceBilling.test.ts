@@ -434,8 +434,7 @@ describe('useWorkspaceBilling', () => {
           ...real,
           flags: new Proxy(real.flags, {
             get: (target, key) =>
-              key === 'billingSdkSubscriptionRailEnabled' ||
-              Reflect.get(target, key)
+              key === 'billingSdkRailEnabled' || Reflect.get(target, key)
           })
         })
         const sdk = useBillingSdkStore()
@@ -749,6 +748,24 @@ describe('useWorkspaceBilling', () => {
   })
 
   describe('fetchBalance / computed balance', () => {
+    it.for([
+      { field: 'pending_charges_cents', amount: 135.5 },
+      { field: 'pending_charges_micros', amount: 135 }
+    ])(
+      'keeps the pending charge amount from $field in cents',
+      async ({ field, amount }) => {
+        mockWorkspaceApi.getBillingBalance.mockResolvedValue({
+          ...positiveBalance,
+          [field]: amount
+        })
+
+        const billing = setupBilling()
+        await billing.fetchBalance()
+
+        expect(billing.balance.value?.pendingChargesCents).toBe(amount)
+      }
+    )
+
     it('maps balance response into balance info', async () => {
       mockWorkspaceApi.getBillingBalance.mockResolvedValue(positiveBalance)
 
@@ -833,6 +850,35 @@ describe('useWorkspaceBilling', () => {
 
       await expect(billing.fetchBalance()).rejects.toThrow('balance failed')
       expect(billing.error.value).toBe('balance failed')
+    })
+
+    it('records a failed balance read until a later read succeeds', async () => {
+      mockWorkspaceApi.getBillingBalance
+        .mockRejectedValueOnce(new Error('balance failed'))
+        .mockResolvedValueOnce(positiveBalance)
+      const billing = setupBilling()
+      expect(billing.balanceReadFailed.value).toBe(false)
+
+      await expect(billing.fetchBalance()).rejects.toThrow('balance failed')
+      expect(billing.balanceReadFailed.value).toBe(true)
+
+      await billing.fetchBalance()
+      expect(billing.balanceReadFailed.value).toBe(false)
+    })
+
+    it('does not record a failure for a balance read a newer read replaced', async () => {
+      const olderBalance = createDeferred<typeof zeroBalance>()
+      mockWorkspaceApi.getBillingBalance
+        .mockReturnValueOnce(olderBalance.promise)
+        .mockResolvedValueOnce(positiveBalance)
+      const billing = setupBilling()
+
+      const olderRequest = billing.fetchBalance()
+      await billing.fetchBalance()
+      olderBalance.reject(new Error('stale balance failed'))
+      await olderRequest
+
+      expect(billing.balanceReadFailed.value).toBe(false)
     })
 
     it('keeps the newest balance when an older request resolves last', async () => {
