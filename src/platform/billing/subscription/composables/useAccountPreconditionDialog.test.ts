@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
 
@@ -59,6 +61,44 @@ describe('useAccountPreconditionDialog', () => {
     await useAccountPreconditionDialog().open('sign_in')
 
     expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([])
+  })
+
+  describe('when a signed-in user is refused for sign-in', () => {
+    function signIn(refreshedToken: string | undefined) {
+      const authStore = useAuthStore()
+      Object.assign(authStore, { isAuthenticated: true })
+      const getAuthToken = vi
+        .spyOn(authStore, 'getAuthToken')
+        .mockResolvedValue(refreshedToken)
+      return { getAuthToken }
+    }
+
+    it('refreshes the token and asks to run again instead of opening sign-in', async () => {
+      const { getAuthToken } = signIn('fresh-token')
+
+      await useAccountPreconditionDialog().open('sign_in', {
+        nodeType: 'ApiNode'
+      })
+
+      expect(getAuthToken).toHaveBeenCalledWith({ forceRefresh: true })
+      expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
+      expect(useToast().toasts.map((toast) => toast.title)).toEqual([
+        'Your sign-in was refreshed. Run the workflow again.'
+      ])
+    })
+
+    it('opens sign-in when no fresh token can be minted', async () => {
+      signIn(undefined)
+
+      await useAccountPreconditionDialog().open('sign_in', {
+        nodeType: 'ApiNode'
+      })
+
+      expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
+        'ApiNode'
+      ])
+      expect(useToast().toasts).toEqual([])
+    })
   })
 
   it('routes a subscription precondition to the subscription dialog', async () => {
