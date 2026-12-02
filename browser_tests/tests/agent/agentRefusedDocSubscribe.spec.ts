@@ -34,10 +34,12 @@ test.describe(
       await agent.setUp()
       await agent.openAndTarget()
       await agent.sendPrompt('add a load image node')
-      await agent.hostSocket.waitForSubscribe()
+      await expect
+        .poll(() => agent.hostSocket.subscribeCount(), { timeout: 30_000 })
+        .toBe(1)
 
       const [nodeId] = AGENT_NODE_IDS
-      agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      agent.applyAndBroadcast([addLoadImageNode(nodeId, 0)])
       expect(agent.hostNodeIds()).toContain(String(nodeId))
       agent.reportToolCall('add_node', 'call-add-one')
       agent.finishTurn('Added a Load Image node.')
