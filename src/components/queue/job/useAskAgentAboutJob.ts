@@ -8,10 +8,12 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 
 import { jobFailureAgentContext } from './jobFailureAgentContext'
 
-/** Opens a job's workflow in a new tab; false when it has none or won't open. */
-export async function openJobWorkflowInNewTab(jobId: string): Promise<boolean> {
+/** Opens the job workflow, returning undefined when no editable graph could be loaded. */
+export async function openJobWorkflowInNewTab(
+  jobId: string
+): Promise<boolean | undefined> {
   const data = await getJobWorkflow(jobId)
-  if (!data) return false
+  if (!data) return undefined
   const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
   return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
