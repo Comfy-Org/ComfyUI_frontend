@@ -49,7 +49,7 @@ test.describe(
     }
   },
   () => {
-    test('shows why a local-only refusal happened and offers no Retry', async ({
+    test('shows why a local-only refusal happened and keeps Retry', async ({
       page,
       agentPanel
     }) => {
@@ -63,7 +63,7 @@ test.describe(
       await expect(menu.getByRole('status')).toContainText(REFUSAL.error)
       await expect(
         menu.getByRole('button', { name: enMessages.g.retry, exact: true })
-      ).toBeHidden()
+      ).toBeVisible()
     })
 
     test.describe('when the failure is recoverable', () => {

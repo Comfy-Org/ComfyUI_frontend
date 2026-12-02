@@ -358,10 +358,7 @@ const mentionMenuHeading = computed(() => {
   return mentionSection.value === 'root' ? t('agent.reference') : undefined
 })
 const skillsRetryVisible = computed(
-  () =>
-    mentionSection.value === 'skills' &&
-    skills.loadFailed &&
-    !skills.loadFailureReason
+  () => mentionSection.value === 'skills' && skills.loadFailed
 )
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills' && skills.loadFailureReason

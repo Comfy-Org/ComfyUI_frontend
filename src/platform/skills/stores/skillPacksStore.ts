@@ -218,6 +218,12 @@ export const useSkillPacksStore = defineStore('skillPacks', () => {
     fetchGeneration++
     inFlight = undefined
     loading.value = false
+    if (catalogConfirmed.value) {
+      loadFailed.value = false
+      loadFailureReason.value = undefined
+    } else if (loadFailed.value) {
+      hasLoaded.value = false
+    }
     packs.value = packs.value.filter((pack) => pack.name !== name)
   }
 

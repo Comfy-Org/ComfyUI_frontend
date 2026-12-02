@@ -219,7 +219,7 @@ describe('Composer skill selection', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
-  it('shows the loopback-only reason without a useless Retry', async () => {
+  it('shows the loopback-only reason and keeps Retry', async () => {
     const reason = "The agent only answers ComfyUI's own page on this computer."
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
       new SkillPacksApiError(reason, 403, 'agent_loopback_only')
@@ -229,7 +229,7 @@ describe('Composer skill selection', () => {
     skills.hasLoaded = false
     await type('/')
     expect(await screen.findByText(reason)).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
   })
 
   it('hints to type after a bare slash, outside the draft and the accessibility tree', async () => {
