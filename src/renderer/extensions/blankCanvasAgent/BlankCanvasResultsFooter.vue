@@ -1,12 +1,10 @@
 <template>
-  <div
-    :class="
-      cn(
-        'flex shrink-0 flex-col',
-        divided && 'mt-3 border-t border-border pt-1'
-      )
-    "
-  >
+  <div class="flex shrink-0 flex-col">
+    <div
+      v-if="divided"
+      class="my-1 h-px shrink-0 bg-border"
+      aria-hidden="true"
+    />
     <BlankCanvasResultRow
       plain
       :active="seeAllActive"
@@ -40,8 +38,6 @@
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 import BlankCanvasAgentRow from './BlankCanvasAgentRow.vue'
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
