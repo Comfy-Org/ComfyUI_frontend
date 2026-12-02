@@ -471,14 +471,15 @@ type AnswerReceiptSource =
   | AgentAnswerReceipt
   | ZodInfer<typeof zAgentAskConflict>
 
-type AskNoticeSink = (owner: string, askId: string, notice: string) => boolean
+type AskNoticeSink = (owner: string, key: string, notice: string) => boolean
 
 let activeAskNoticeSink: AskNoticeSink | undefined
 const pendingAskNotices = new Map<
   string,
   Map<string, { text: string; queuedAt: number }>
 >()
-const inFlightAskAnswers = new Set<string>()
+let askNoticeSequence = 0
+const inFlightAskAnswers = new Map<string, { owner: string }>()
 
 function inFlightAskAnswerKey(owner: string, askId: string): string {
   return `${owner}\u0000${askId}`
@@ -832,13 +833,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function showOrQueueAskNotice(
     owner: string,
     askId: string,
-    notice: string
+    notice: string,
+    canRepeat = false
   ): void {
-    if (activeAskNoticeSink?.(owner, askId, notice)) return
+    const key = JSON.stringify([
+      owner,
+      askId,
+      notice,
+      canRepeat ? ++askNoticeSequence : 0
+    ])
+    if (activeAskNoticeSink?.(owner, key, notice)) return
     const pending =
       pendingAskNotices.get(owner) ??
       new Map<string, { text: string; queuedAt: number }>()
-    const key = JSON.stringify([owner, askId, notice])
     pending.delete(key)
     pending.set(key, { text: notice, queuedAt: Date.now() })
     if (pending.size > MAX_DELIVERED_ASKS)
@@ -903,14 +910,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pushError(notice)
   }
 
-  const askNoticeSink: AskNoticeSink = (owner, askId, notice) => {
+  const askNoticeSink: AskNoticeSink = (owner, key, notice) => {
     if (
       stopped ||
       ownedGeneration !== sessionGeneration ||
       owner !== conversationStore.threadId
     )
       return false
-    pushAskNotice(JSON.stringify([owner, askId, notice]), notice)
+    pushAskNotice(key, notice)
     return true
   }
 
@@ -3348,16 +3355,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const answerStartedBeforeFirstOpen = connection === 'initial'
     const answerStartedDropped = connection === 'dropped'
     const resolutionChannelDropped = () =>
-      answerStartedDropped || resolutionChannelEpoch !== answerChannelEpoch
+      stopped ||
+      answerStartedDropped ||
+      resolutionChannelEpoch !== answerChannelEpoch
     const resolutionChannelWasLost = () =>
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
     let answerRetried = false
     const inFlightKey = inFlightAskAnswerKey(currentThreadId, askId)
-    inFlightAskAnswers.add(inFlightKey)
+    const request = { owner: currentThreadId }
+    inFlightAskAnswers.set(inFlightKey, request)
+    const stillOwnsAnswer = () =>
+      inFlightAskAnswers.get(inFlightKey) === request
     try {
       const receipt = await sendAnswer(currentThreadId, askId, answer, () => {
         answerRetried = true
       })
+      if (!stillOwnsAnswer()) return false
       return commitAskReceipt({
         askId,
         answer,
@@ -3367,6 +3380,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         resolutionChannelDropped
       })
     } catch (error) {
+      if (!stillOwnsAnswer()) return false
       if (
         !(error instanceof AgentApiError && error.status === 409) &&
         !wasRetiredBeforeRequest &&
@@ -3391,7 +3405,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       return false
     } finally {
-      inFlightAskAnswers.delete(inFlightKey)
+      if (stillOwnsAnswer()) inFlightAskAnswers.delete(inFlightKey)
     }
   }
 
@@ -3465,7 +3479,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     recordDeliveredAsk(askId)
     if (resolutionStillPending)
       conversationStore.commitAsk(askId, currentThreadId, {
-        status: 'unconfirmed'
+        status: askKind === 'paused' ? 'retired' : 'unconfirmed'
       })
     if (resolutionStillPending && !channelDropped) {
       conversationStore.recordAskAnswer(
@@ -3566,7 +3580,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         showOrQueueAskNotice(
           threadId,
           askId,
-          i18n.global.t('agent.askUser.answerRejected')
+          i18n.global.t('agent.askUser.answerRejected'),
+          true
         )
       },
       refused: () => {
@@ -3592,7 +3607,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         showOrQueueAskNotice(
           threadId,
           askId,
-          i18n.global.t('agent.runApproval.answerUncertain')
+          i18n.global.t('agent.runApproval.answerUncertain'),
+          true
         )
       }
     }
@@ -3817,10 +3833,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     source?: Exclude<AgentSessionThreadStartSource, 'first_open'>,
     blankChatId?: string
   ): void {
-    if (source === 'history_delete' && conversationStore.threadId !== null) {
-      pendingAskNotices.delete(conversationStore.threadId)
-      conversationStore.discardAskState(conversationStore.threadId)
-    }
     warmLeftChat(conversationStore.threadId)
     resetToBlankChat(blankChatId)
     if (source !== undefined)
@@ -4368,7 +4380,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function handleResolvedAsk(
     event: Extract<AgentWsEvent, { type: 'agent_ask_resolved' }>
   ): boolean {
-    const resolution = toAskResolution(event.data)
     const namesAnswer =
       event.data.status === 'answered' &&
       namesCommittedAnswer(
@@ -4392,7 +4403,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
     conversationStore.retireAsk(
       event.data.ask_id,
-      resolution,
+      preserveSubmitted
+        ? {
+            status:
+              conversationStore.submittedAskKind(event.data.ask_id) === 'paused'
+                ? 'retired'
+                : 'unconfirmed'
+          }
+        : toAskResolution(event.data),
       event.data.thread_id,
       true,
       undefined,
@@ -4402,7 +4420,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.setAskAnswering(event.data.ask_id, true)
     recordDeliveredAsk(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)
-    return true
+    return !preserveSubmitted
   }
 
   function observeSkillEvent(event: AgentWsEvent): void {
@@ -4645,7 +4663,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       conversationStore.retireAsk(
         awaiting.askId,
-        { status: 'unconfirmed' },
+        {
+          status:
+            awaiting.kind === 'accepted' &&
+            conversationStore.submittedAskKind(awaiting.askId) === 'paused'
+              ? 'retired'
+              : 'unconfirmed'
+        },
         awaiting.owner
       )
       conversationStore.completeAskResolutionReport(awaiting.askId)
@@ -5391,6 +5415,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function discardThreadAskWork(threadId: string): void {
+    pendingAskNotices.delete(threadId)
+    for (const [key, request] of inFlightAskAnswers)
+      if (request.owner === threadId) inFlightAskAnswers.delete(key)
+  }
+
   function discardThread(targetThreadId: string): string[] {
     threadDiscardVersion.set(
       targetThreadId,
@@ -5410,6 +5440,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         recoveryThreadMissingCounts.delete(key)
     }
     clearLateAskReports(targetThreadId)
+    discardThreadAskWork(targetThreadId)
     const removedPendingSendIds =
       conversationStore.dropTurnsForThread(targetThreadId)
     pruneSkillTurns()
@@ -5423,7 +5454,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     recoveryPendingAskObservations.delete(recoveryKey(turn))
     recoveryThreadMissingCounts.delete(recoveryKey(turn))
     clearLateAskReports(turn.threadId)
-    pendingAskNotices.delete(turn.threadId)
+    discardThreadAskWork(turn.threadId)
     if (conversationStore.threadId !== turn.threadId) {
       conversationStore.discardAskState(turn.threadId)
       conversationStore.settleTurn(turn, undefined, 'failed')

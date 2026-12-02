@@ -3153,9 +3153,14 @@ describe('useAgentSession (v1 composition root)', () => {
 
     it('puts the card back in service when the server rejects the selection', async () => {
       const { session, answerAsk } = await parkedOnQuestion()
-      answerAsk.mockRejectedValueOnce(
-        new AgentApiError('selection is invalid', 422, undefined)
+      const rejection = new AgentApiError(
+        'selection is invalid',
+        422,
+        undefined
       )
+      answerAsk
+        .mockRejectedValueOnce(rejection)
+        .mockRejectedValueOnce(rejection)
 
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
@@ -3168,7 +3173,13 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
 
       await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
+      expect(card()).not.toHaveProperty('resolution')
+      expect(session.notices.value.map((notice) => notice.text)).toEqual([
+        enMessages.agent.askUser.answerRejected,
+        enMessages.agent.askUser.answerRejected
+      ])
 
+      await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
       expect(answerAsk).toHaveBeenLastCalledWith('th-1', 'turn-1:call-1', {
         selected: ['flux']
       })
@@ -3217,6 +3228,27 @@ describe('useAgentSession (v1 composition root)', () => {
           text: enMessages.agent.runApproval.answerSuperseded
         }
       ])
+    })
+
+    it('keeps an empty resolution unconfirmed when it precedes the answer receipt', async () => {
+      const { session, emit, status, answerAsk } = await parkedOnQuestion()
+      let accept: (receipt: AgentAnswerReceipt) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            accept = resolve
+          })
+      )
+      status(true)
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+
+      emit(askResolved('msg-1', 'turn-1:call-1', []))
+      accept({ status: 'answered' })
+      await answering
+
+      expect(card()?.resolution).toEqual({ status: 'unconfirmed' })
     })
 
     it('treats an empty required-answer receipt as status-only', async () => {
@@ -3618,6 +3650,119 @@ describe('useAgentSession (v1 composition root)', () => {
         text: enMessages.agent.runApproval.answerSuperseded
       }
     ])
+  })
+
+  it('reports a status-only conflict to the successor after the first session stops', async () => {
+    let reject: (error: AgentApiError) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
+          reject = rejectAnswer
+        })
+    )
+    const events = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    first.start()
+    events.status(true)
+    await first.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = first.answerAsk('turn-1:call-1', { selected: ['run'] })
+
+    first.stop()
+    const successor = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    successor.start({ restore: false })
+    reject(new AgentApiError('already answered', 409, undefined))
+    await answering
+
+    expect(successor.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerUncertain
+    ])
+  })
+
+  it('keeps a pending answer through optimistic deletion and discards it on commit', async () => {
+    let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((resolve) => {
+          accept = resolve
+        })
+    )
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    const store = useAgentConversationStore()
+    const askId = 'turn-1:call-1'
+    session.start()
+    events.status(true)
+    await session.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = session.answerAsk(askId, { selected: ['run'] })
+
+    session.newChat('history_delete')
+    expect(store.submittedAskAnswer(askId)).toEqual({ selected: ['run'] })
+    session.discardThread('th-1')
+    accept({ status: 'answered', selected: ['run'] })
+    await expect(answering).resolves.toBe(false)
+    expect(store.submittedAskAnswer(askId)).toBeUndefined()
+    expect(store.isAskRetired(askId, 'th-1')).toBe(false)
+  })
+
+  it('removes the Resume card when an accepted answer expires without a frame', async () => {
+    vi.useFakeTimers()
+    try {
+      const events = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({
+          answerAsk: vi.fn(async () => ({ status: 'answered' as const }))
+        }),
+        events: events.source
+      })
+      session.start()
+      events.status(true)
+      await session.sendMessage('build it')
+      events.emit(
+        wire({
+          type: 'agent_ask',
+          data: {
+            thread_id: 'th-1',
+            message_id: 'msg-1',
+            ask_id: 'turn-1:call-1',
+            kind: 'paused',
+            prompt: 'Paused until credits are added.',
+            options: [{ id: 'resume', label: 'Resume' }],
+            context: {
+              message: 'Paused until credits are added.',
+              reason: 'no_funds',
+              recheck_after_seconds: 60
+            },
+            min_selections: 1,
+            max_selections: 1,
+            allow_other: false
+          }
+        })
+      )
+      const store = useAgentConversationStore()
+      const hasPausedCard = () =>
+        store.messages.some((message) =>
+          message.parts.some((part) => part.type === 'paused')
+        )
+      expect(hasPausedCard()).toBe(true)
+
+      await session.answerAsk('turn-1:call-1', { selected: ['resume'] })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(hasPausedCard()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('reports a 409 after a retry because the first attempt may have landed', async () => {
@@ -4082,6 +4227,7 @@ describe('useAgentSession (v1 composition root)', () => {
       accept({ status: 'answered', selected: [] })
 
       await expect(answering).resolves.toBe(true)
+      expect(approvalParts(session)).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
         errorType: 'agent_ask_answer_superseded'
@@ -6052,7 +6198,7 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
-  it('(g11a) deleting the visible history discards its ask recovery state', async () => {
+  it('(g11a) a committed delete of visible history discards its ask recovery state', async () => {
     const session = useAgentSession({
       rest: fakeRest(),
       events: fakeEvents().source
@@ -6064,6 +6210,8 @@ describe('useAgentSession (v1 composition root)', () => {
     store.retireAsk('ask-2', { status: 'retired' }, 'th-1')
 
     session.newChat('history_delete')
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(true)
+    session.discardThread('th-1')
 
     expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
     expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)

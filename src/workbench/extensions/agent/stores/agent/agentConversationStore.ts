@@ -2422,20 +2422,11 @@ export const useAgentConversationStore = defineStore(
       return removedIds
     }
 
-    function dropAsksForThread(targetThreadId: string): void {
-      retiredAsks.delete(targetThreadId)
-      provisionalRetiredAsks.delete(targetThreadId)
-      for (const [askId, submitted] of submittedAskAnswers) {
-        if (submitted.owner === targetThreadId)
-          submittedAskAnswers.delete(askId)
-      }
-    }
-
     function dropTurnsForThread(targetThreadId: string): string[] {
       if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
       dropBackgroundTurnsForThread(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
-      dropAsksForThread(targetThreadId)
+      discardAskState(targetThreadId)
       return removedPendingSendIds
     }
 
