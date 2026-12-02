@@ -66,6 +66,8 @@ export interface DocumentHandles {
   endLoad(): void
   /** Retires every handle made so far. */
   beginDocument(): void
+  /** An undo or redo started loading into `graph`: until {@link beforeHistoryRestore} or {@link endLoad}, its handles resolve nothing. */
+  startHistoryRestore(graph: LGraph): void
   /** Until settlement, handles to nodes omitted by this restore read only their outgoing entities. */
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
   /** Retires missing handles with reissuable keys and set-aside handles whose keys another entity took. */
@@ -82,6 +84,7 @@ export function createDocumentHandles(
   let documentNumber = 0
   let ending: Ending | undefined
   let restoring: Restoring | undefined
+  let held: LGraph | undefined
   const caches = new Set<Retirable>()
 
   function isOffScreen(graph: LGraph): boolean {
@@ -100,7 +103,7 @@ export function createDocumentHandles(
     const { id } = graph
     let standing = standingAtBirth
     const resolveRoot: GraphResolver = () =>
-      standing === 'live' && documentNumber === madeInDocument
+      standing === 'live' && documentNumber === madeInDocument && root !== held
         ? root
         : undefined
     const resolveGraph: GraphResolver = () => {
@@ -135,13 +138,18 @@ export function createDocumentHandles(
     },
     endLoad() {
       ending = undefined
+      held = undefined
     },
     beginDocument() {
       retireAllHandles()
       if (ending?.phase === 'staging')
         ending = { phase: 'configuring', outgoingState: ending.graph.state }
     },
+    startHistoryRestore(graph) {
+      held = graph.rootGraph
+    },
     beforeHistoryRestore(graph, state) {
+      held = undefined
       const nodesByGraph = nodeIdsByGraph(state)
       restoring = { outgoingState: graph.state, nodesByGraph }
       for (const cache of caches) cache.setAsideAbsent(nodesByGraph)

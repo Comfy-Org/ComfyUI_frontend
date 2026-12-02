@@ -9,6 +9,7 @@ import {
   linkAllowed,
   mayLinkToSubgraphSlot
 } from '@/lib/litegraph/src/linkQuestion'
+import { slotStays } from '@/lib/litegraph/src/node/slotLinks'
 import {
   linkIdReservations,
   mintLinkId
@@ -65,11 +66,13 @@ export class SubgraphOutput extends SubgraphSlot {
       )
     )
       return
+    const outputStays = slotStays(subgraph, node, 'outputs', outputIndex)
     if (
       node.onConnectOutput?.(outputIndex, this.type, this, this.parent, -1) ===
       false
     )
       return
+    if (!outputStays()) return
 
     // Link should not be present, but just in case, disconnect it
     const existingLink = this.getLinks().at(0)

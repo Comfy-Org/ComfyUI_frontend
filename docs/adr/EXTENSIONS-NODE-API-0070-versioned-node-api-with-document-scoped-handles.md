@@ -139,15 +139,15 @@ scope.
     redo, which rebuild the graph as new objects. Whether the host retires
     it depends on whether a load replaces the document or rebuilds it:
 
-    | Event                                                                                                                                   | Handle behavior                                                                                                                                                                                         |
-    | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | A load of another workflow, a switch to a tab whose graph is not live, or a reload of the open workflow (a language change, late nodes) | `endDocument(graph)` retires every handle when the host freezes the outgoing tracker, and `beginDocument()` again just before configure. Take fresh handles from the loaded document.                   |
-    | A switch to an open tab whose graph is still live (#21571)                                                                              | `beginDocument()` when the switch freezes the outgoing tracker; nothing is configured. Take fresh handles from the tab shown.                                                                           |
-    | Undo or redo from the change tracker's own queue (`restoreHistory`)                                                                     | A handle whose entity is still there keeps working. A node or group handle whose entity is gone reports `isDeleted`, and reads it again if a later restore brings it back, unless a restore retired it. |
-    | Undo or redo across a load, and Reuse Parameters                                                                                        | A load: the tracker passes `restoreHistory: false` for those states.                                                                                                                                    |
-    | An API-JSON or A1111 import, which builds the incoming document in a fresh graph or in the graph it clears                              | `endDocument(graph)` and `beginDocument()` together at the import's freeze, before the clear. Take fresh handles from the imported document.                                                            |
-    | A node moved to another graph, as Convert to Subgraph moves it                                                                          | A different entity: the old handle reports `isDeleted`. Take a handle in the destination graph.                                                                                                         |
-    | A slot rebuilt by undo or redo                                                                                                          | Slot handles name slot objects, so a restore that finds one gone retires it. Read `node.inputs` or `node.outputs` again.                                                                                |
+    | Event                                                                                                                                   | Handle behavior                                                                                                                                                                                                                                                                           |
+    | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | A load of another workflow, a switch to a tab whose graph is not live, or a reload of the open workflow (a language change, late nodes) | `endDocument(graph)` retires every handle when the host freezes the outgoing tracker, and `beginDocument()` again just before configure. Take fresh handles from the loaded document.                                                                                                     |
+    | A switch to an open tab whose graph is still live (#21571)                                                                              | `beginDocument()` when the switch freezes the outgoing tracker; nothing is configured. Take fresh handles from the tab shown.                                                                                                                                                             |
+    | Undo or redo from the change tracker's own queue (`restoreHistory`)                                                                     | A handle whose entity is still there keeps working; from the freeze until the configure it reads nothing and an edit returns `false`. A node or group handle whose entity is gone reports `isDeleted`, and reads it again if a later restore brings it back, unless a restore retired it. |
+    | Undo or redo across a load, and Reuse Parameters                                                                                        | A load: the tracker passes `restoreHistory: false` for those states.                                                                                                                                                                                                                      |
+    | An API-JSON or A1111 import, which builds the incoming document in a fresh graph or in the graph it clears                              | `endDocument(graph)` and `beginDocument()` together at the import's freeze, before the clear. Take fresh handles from the imported document.                                                                                                                                              |
+    | A node moved to another graph, as Convert to Subgraph moves it                                                                          | A different entity: the old handle reports `isDeleted`. Take a handle in the destination graph.                                                                                                                                                                                           |
+    | A slot rebuilt by undo or redo                                                                                                          | Slot handles name slot objects, so a restore that finds one gone retires it. Read `node.inputs` or `node.outputs` again.                                                                                                                                                                  |
 
     The host's `loadGraphData` makes the document calls in this order. Each
     open workflow has its own graph (#21571), so the load configures that
@@ -161,7 +161,8 @@ scope.
         flag -->|No| ended["endDocument(outgoing rootGraph)"]
         ended -->|"clean, validation, beforeConfigureGraph"| begin["beginDocument()"]
         begin --> replace["graph.configure()"]
-        flag -->|Yes| aside["beforeHistoryRestore(graph, state)"]
+        flag -->|Yes| held["startHistoryRestore(rootGraph)"]
+        held -->|"validation, beforeConfigureGraph"| aside["beforeHistoryRestore(graph, state)"]
         aside --> restore["graph.configure()"]
         restore -->|finally| retire["afterHistoryRestore()"]
     ```
@@ -211,6 +212,14 @@ scope.
       The saved workflow keeps the node counter (`last_node_id`) but not the
       group counter, so a restore sets the group counter from the groups it
       loads, and a handle to the newest group it removes is retired.
+    - An undo or redo keeps its handles, but the graph it rebuilds is
+      overwritten by its configure, like a load's. So at the freeze, where a
+      load calls `endDocument`, the host calls `startHistoryRestore(graph)`:
+      until `beforeHistoryRestore` just before the configure, or `loadEnded()`
+      if the restore stops first, every handle in that document reads nothing
+      and an edit through it returns `false`, instead of changing a state
+      the restore discards and neither undo nor redo would hold. The handles
+      then read the restored entities again.
     - A restore runs node callbacks while it configures, and an `onAdded`
       that adds a node would take the id the rewound counter gives. So just
       before configure the host calls `beforeHistoryRestore(graph, state)`,
@@ -479,9 +488,10 @@ Host changes outside the folder:
 - `src/scripts/app.ts` calls `endDocument(graph)` with the outgoing root
   when it freezes the open document to load another, `beginDocument()`
   before configuring a saved document or, on the import paths, together with
-  `endDocument`, and `beforeHistoryRestore(graph, state)` and
-  `afterHistoryRestore()` around configuring an undo or redo into the
-  workflow's own graph. `restoreHistory` gains a JSDoc saying
+  `endDocument`, and `startHistoryRestore(graph)` at an undo's or redo's
+  freeze, then `beforeHistoryRestore(graph, state)` and
+  `afterHistoryRestore()` around configuring it into the workflow's own
+  graph. `restoreHistory` gains a JSDoc saying
   extensions must not set it. An undo or redo keeps the node sizes of the
   state it restores: the load no longer grows each node to its content
   (`computeSize()`) as it does for a saved document. That state was taken

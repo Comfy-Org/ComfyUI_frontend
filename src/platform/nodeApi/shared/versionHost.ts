@@ -41,6 +41,8 @@ export interface VersionNotices {
   loadEnded(): void
   /** Just before the host configures a graph from a saved document, or builds one to import, or shows an open tab's live graph; not for an undo or redo. */
   beginDocument(): void
+  /** When an undo or redo starts loading into `graph`, before `beforeConfigureGraph`; edits through its handles are refused until the configure. */
+  startHistoryRestore(graph: LGraph): void
   /** Just before an undo or redo configures `state` into `graph`. */
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
   /** When the configure of an undo or redo ends, even if it failed or was cancelled. */
