@@ -7,8 +7,8 @@ export const V4_PACK_RECORDS: ServedPack[] = [
 export const V4_MODEL_LABEL = 'Model, labelled by a V4 pack'
 export const V4_MENU_LABEL = 'Mark reviewed (V4 pack)'
 export const V4_REVIEWED_TITLE = 'Reviewed by a V4 pack'
-export const V4_BADGE_PENDING = 'V4 review pending'
-export const V4_BADGE_REVIEWED = 'V4 review done'
+export const V4_STATUS_PENDING = 'V4 review pending'
+export const V4_STATUS_REVIEWED = 'V4 review done'
 
 export const v4PackSource = `
 import { comfy } from '/comfy/api/v4.js'
@@ -20,16 +20,14 @@ comfy.defs.extend(packId, 'KSampler', (builder) => {
     node.inputs.byName('model')?.modify({
       label: ${JSON.stringify(V4_MODEL_LABEL)}
     })
-    node.addBadge(() => ({
-      text:
-        node.getTitle() === ${JSON.stringify(V4_REVIEWED_TITLE)}
-          ? ${JSON.stringify(V4_BADGE_REVIEWED)}
-          : ${JSON.stringify(V4_BADGE_PENDING)}
-    }))
+    node.setStatus(packId, 'info', ${JSON.stringify(V4_STATUS_PENDING)})
   })
   builder.addMenuItem({
     label: ${JSON.stringify(V4_MENU_LABEL)},
-    run: (node) => node.setTitle(${JSON.stringify(V4_REVIEWED_TITLE)})
+    run: (node) => {
+      node.setTitle(${JSON.stringify(V4_REVIEWED_TITLE)})
+      node.setStatus(packId, 'info', ${JSON.stringify(V4_STATUS_REVIEWED)})
+    }
   })
 })
 `

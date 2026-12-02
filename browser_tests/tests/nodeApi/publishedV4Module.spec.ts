@@ -4,13 +4,13 @@ import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
-  V4_BADGE_PENDING,
-  V4_BADGE_REVIEWED,
   V4_MENU_LABEL,
   V4_MODEL_LABEL,
   V4_PACK_RECORDS,
   V4_PACK_SCRIPT,
   V4_REVIEWED_TITLE,
+  V4_STATUS_PENDING,
+  V4_STATUS_REVIEWED,
   v4PackSource
 } from '@e2e/fixtures/data/nodeApiV4Pack'
 import { test } from '@e2e/fixtures/legacyNodeBadgeFixture'
@@ -53,13 +53,19 @@ test.describe(
       )
     })
 
-    test('shows its node badge under Vue nodes (no live update yet, #24163)', async ({
+    test('shows its node status under Vue nodes, and its menu item updates it', async ({
       comfyPage
     }) => {
       const node = await addVueSampler(comfyPage)
+      await expect(
+        node.root.getByText(V4_STATUS_PENDING, { exact: true })
+      ).toBeVisible()
+
+      await comfyPage.contextMenu.openForVueNode(node.header)
+      await comfyPage.contextMenu.clickMenuItemExact(V4_MENU_LABEL)
 
       await expect(
-        node.root.getByText(V4_BADGE_PENDING, { exact: true })
+        node.root.getByText(V4_STATUS_REVIEWED, { exact: true })
       ).toBeVisible()
     })
 
@@ -129,7 +135,7 @@ test.describe(
         .toBe(V4_MODEL_LABEL)
     })
 
-    test('draws its node badge and updates it on the canvas renderer', async ({
+    test('draws its node status and updates it on the canvas renderer', async ({
       comfyPage,
       legacyNodeBadges
     }) => {
@@ -137,7 +143,7 @@ test.describe(
       await legacyNodeBadges.install([{ key: 'sampler', type: 'KSampler' }])
 
       await legacyNodeBadges.expectState([
-        { key: 'sampler', text: V4_BADGE_PENDING, visible: true }
+        { key: 'sampler', text: V4_STATUS_PENDING, visible: true }
       ])
 
       const node = await comfyPage.nodeOps.getNodeRefById(nodeId)
@@ -145,10 +151,8 @@ test.describe(
       await comfyPage.contextMenu.clickMenuItemExact(V4_MENU_LABEL)
 
       await expect.poll(() => node.getProperty('title')).toBe(V4_REVIEWED_TITLE)
-      await legacyNodeBadges.expectState([
-        { key: 'sampler', text: V4_BADGE_REVIEWED, visible: true },
-        { key: 'sampler', text: V4_BADGE_PENDING, visible: false }
-      ])
+      await legacyNodeBadges.expectText('sampler', V4_STATUS_REVIEWED, true)
+      await legacyNodeBadges.expectText('sampler', V4_STATUS_PENDING, false)
     })
   }
 )
