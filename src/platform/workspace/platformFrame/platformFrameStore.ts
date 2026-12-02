@@ -93,6 +93,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const build = shallowRef<FollowedBuild | null>(null)
   const contentHeight = ref<number | null>(null)
   const isLimitShown = ref(false)
+  const isSignedOut = ref(false)
   const isHidden = ref(false)
   let buildNotice: ToastId | undefined
   const ownedNotices = new Set<ToastId>()
@@ -169,6 +170,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session.value = null
     contentHeight.value = null
     isLimitShown.value = false
+    isSignedOut.value = false
     dropBuildModels(build.value)
     build.value = null
     isHidden.value = false
@@ -199,6 +201,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     contentHeight.value = null
     isLimitShown.value = false
+    isSignedOut.value = false
     retriedSignIn = false
     waitForAnswer()
   }
@@ -499,6 +502,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type === 'ready') {
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = !message.signedIn
       if (session.value?.shownStep)
         session.value = { ...session.value, shownStep: undefined }
       stopWaiting()
@@ -557,6 +561,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session,
     contentHeight,
     isLimitShown,
+    isSignedOut,
     isUnanswered,
     build,
     isHidden,

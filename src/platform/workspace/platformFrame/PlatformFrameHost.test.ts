@@ -296,6 +296,34 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
   })
 
+  it('lets a build limit screen during pre-install keep the full frame until it asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    store.isLimitShown = true
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('gives the pre-install frame its full size while Platform asks the person to sign in', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'ready', signedIn: false },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
   it('fits the full frame to the height Platform asks for, within the viewport', async () => {
     renderHost()
     const store = usePlatformFrameStore()
