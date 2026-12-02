@@ -4,13 +4,13 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useQueueStore } from '@/stores/queueStore'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import type { JobListItem } from '@/composables/queue/useJobList'
-import type { MenuItem } from '@/components/ui/menu/types'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -38,20 +38,23 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
 
 vi.mock(import('@/i18n'))
 
+const askAgentPortMock = {
+  canAskAgent: ref(true),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
+vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
+  useAskAgentPort: () => askAgentPortMock
+}))
+
 let settingStoreMock: ReturnType<typeof useSettingStore>
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
 let workflowStoreMock: ReturnType<typeof useWorkflowStore>
 
-const cancelJobMock = vi.fn()
-vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: {
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    cancelJob: (jobId: string) => cancelJobMock(jobId)
-  }
-}))
+vi.mock(import('@/scripts/api'))
+
+import { api } from '@/scripts/api'
 
 const downloadBlobMock = vi.fn()
 
@@ -133,7 +136,7 @@ describe('useJobMenu', () => {
     )
     vi.mocked(queueStoreMock.update).mockResolvedValue(undefined)
     vi.mocked(queueStoreMock.delete).mockResolvedValue(undefined)
-    cancelJobMock.mockResolvedValue(undefined)
+    vi.mocked(api.cancelJob).mockResolvedValue(undefined)
     nodeDefStoreMock.nodeDefsByName = {
       LoadImage: fromPartial<ComfyNodeDefImpl>({ name: 'LoadImage' }),
       LoadVideo: fromPartial<ComfyNodeDefImpl>({ name: 'LoadVideo' }),
@@ -161,10 +164,13 @@ describe('useJobMenu', () => {
       'Job 55.json',
       workflow
     )
-    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith({
-      filename: 'Job 55.json',
-      content: JSON.stringify(workflow)
-    })
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+      {
+        filename: 'Job 55.json',
+        content: JSON.stringify(workflow)
+      },
+      { initiator: 'user', opening: 'brought_in' }
+    )
   })
 
   it('does nothing when workflow is missing', async () => {
@@ -232,7 +238,7 @@ describe('useJobMenu', () => {
 
       await cancelJob()
 
-      expect(cancelJobMock).toHaveBeenCalledWith('job-1')
+      expect(api.cancelJob).toHaveBeenCalledWith('job-1')
       expect(queueStoreMock.update).toHaveBeenCalled()
     }
   )
@@ -243,18 +249,20 @@ describe('useJobMenu', () => {
 
     await cancelJob()
 
-    expect(cancelJobMock).not.toHaveBeenCalled()
+    expect(api.cancelJob).not.toHaveBeenCalled()
     expect(queueStoreMock.update).toHaveBeenCalled()
   })
 
   it('propagates cancel failures from the API', async () => {
-    cancelJobMock.mockRejectedValueOnce(new Error('Failed to cancel job'))
+    vi.mocked(api.cancelJob).mockRejectedValueOnce(
+      new Error('Failed to cancel job')
+    )
     const { cancelJob } = mountJobMenu()
     setCurrentItem(createJobItem({ state: 'running' }))
 
     await expect(cancelJob()).rejects.toThrow('Failed to cancel job')
 
-    expect(cancelJobMock).toHaveBeenCalledWith('job-1')
+    expect(api.cancelJob).toHaveBeenCalledWith('job-1')
     // Queue refresh is skipped when the cancel request itself fails.
     expect(queueStoreMock.update).not.toHaveBeenCalled()
   })
@@ -333,6 +341,48 @@ describe('useJobMenu', () => {
       new Error('Job failed with error'),
       { reportType: 'queueJobError' }
     )
+  })
+
+  it('asks the agent about a failed job from the error group', async () => {
+    askAgentPortMock.canAskAgent.value = true
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(
+      createJobItem({
+        state: 'failed',
+        taskRef: { jobId: 'job-9', errorMessage: 'CUDA out of memory' }
+      })
+    )
+
+    await nextTick()
+    const keys = jobMenuEntries.value.map((entry) => entry.key)
+    expect(keys.indexOf('ask-agent')).toBe(keys.indexOf('report-error') + 1)
+    await runCommand(findActionEntry(jobMenuEntries.value, 'ask-agent'))
+
+    await vi.waitFor(() =>
+      expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalled()
+    )
+    expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryPoint: 'job_failure',
+        problems: [
+          expect.objectContaining({
+            jobId: 'job-9',
+            message: 'CUDA out of memory'
+          })
+        ]
+      }),
+      expect.objectContaining({ beforeAttach: expect.any(Function) })
+    )
+  })
+
+  it('leaves Ask agent out of the failed job menu when the agent is off', async () => {
+    askAgentPortMock.canAskAgent.value = false
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(createJobItem({ state: 'failed', taskRef: {} }))
+
+    await nextTick()
+    expect(findActionEntry(jobMenuEntries.value, 'ask-agent')).toBeUndefined()
+    askAgentPortMock.canAskAgent.value = true
   })
 
   it('ignores error actions when message missing', async () => {
@@ -748,6 +798,7 @@ describe('useJobMenu', () => {
       'copy-id',
       'copy-error',
       'report-error',
+      'ask-agent',
       'd2',
       'delete'
     ])
@@ -782,7 +833,7 @@ describe('useJobMenu', () => {
     const cancelEntry = findActionEntry(jobMenuEntries.value, 'cancel-job')
     await runCommand(cancelEntry)
 
-    expect(cancelJobMock).toHaveBeenCalledWith('job-1')
+    expect(api.cancelJob).toHaveBeenCalledWith('job-1')
     expect(queueStoreMock.update).toHaveBeenCalled()
   })
 

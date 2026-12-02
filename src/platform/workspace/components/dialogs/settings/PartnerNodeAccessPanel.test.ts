@@ -11,7 +11,7 @@ import { createI18n } from 'vue-i18n'
 import enMessages from '@/locales/en/main.json'
 import type { PartnerNodePolicy } from '@/platform/workspace/api/partnerNodePolicyApi'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 import PartnerNodeAccessPanel from './PartnerNodeAccessPanel.vue'
 
@@ -56,7 +56,7 @@ function nodeDef(
 
 function renderComponent() {
   return render(PartnerNodeAccessPanel, {
-    global: { plugins: [getActivePinia()!, i18n], directives: { tooltip: {} } }
+    global: { plugins: [getActivePinia()!, i18n] }
   })
 }
 
@@ -807,7 +807,7 @@ describe('PartnerNodeAccessPanel', () => {
     await options.footerProps.onConfirm()
 
     expect(openSpy).toHaveBeenCalledWith(
-      'https://comfy.org/cloud/enterprise/',
+      'https://comfy.org/cloud/enterprise/?utm_source=comfyui_local&utm_medium=product&utm_campaign=partner_node_access',
       '_blank'
     )
     expect(useDialogStore().closeDialog).toHaveBeenCalled()

@@ -1,19 +1,26 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToastStore } from '@/platform/updates/common/toastStore'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
+import type { useDeploymentModelsFrame } from '@/platform/workspace/platformFrame/useDeploymentModelsFrame'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useModelStore } from '@/stores/modelStore'
-import type { ComfyModelDef } from '@/stores/modelStore'
+import type { ComfyModelDef, ModelFolder } from '@/stores/modelStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import type { ComfyNodeDefImpl } from '@/stores/nodeDefStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import type { TreeExplorerNode } from '@/types/treeExplorerTypes'
 
 import ModelLibrarySidebarTab from './ModelLibrarySidebarTab.vue'
@@ -66,6 +73,33 @@ const mockModel = fromPartial<ComfyModelDef>({
 })
 
 vi.mock(import('@/composables/useFeatureFlags'))
+type DeploymentModelsFrame = ReturnType<typeof useDeploymentModelsFrame>
+const modelsFrame = vi.hoisted(() => ({
+  deploymentId: undefined as DeploymentModelsFrame['bootDeploymentId']['value']
+}))
+const showDeploymentUploadDialog = vi.hoisted(() => vi.fn())
+vi.mock(import('@/platform/assets/composables/useModelUpload'), async () => {
+  const { computed } = await import('vue')
+  return {
+    useModelUpload: () => ({
+      isUploadButtonEnabled: computed(() => true),
+      showUploadDialog: vi.fn(),
+      showDeploymentUploadDialog
+    })
+  }
+})
+vi.mock(
+  import('@/platform/workspace/platformFrame/useDeploymentModelsFrame'),
+  async () => {
+    const { computed } = await import('vue')
+    return {
+      useDeploymentModelsFrame: () => ({
+        bootDeploymentId: computed(() => modelsFrame.deploymentId),
+        addModels: vi.fn(() => true)
+      })
+    }
+  }
+)
 const mockExpandNode = vi.hoisted(() => vi.fn())
 vi.mock<unknown>(import('@/composables/useTreeExpansion'), () => ({
   useTreeExpansion: () => ({
@@ -94,9 +128,12 @@ vi.mock<unknown>(import('@/components/common/TreeExplorer.vue'), async () => {
   }
 })
 
-vi.mock<unknown>(import('./SidebarTopArea.vue'), () => ({
-  default: { name: 'SidebarTopArea', template: '<div><slot /></div>' }
-}))
+vi.mock<unknown>(
+  import('@comfyorg/design-system/navigation/SidebarTopArea'),
+  () => ({
+    default: { name: 'SidebarTopArea', template: '<div><slot /></div>' }
+  })
+)
 
 vi.mock<unknown>(import('./SidebarTabTemplate.vue'), () => ({
   default: {
@@ -113,8 +150,22 @@ vi.mock<unknown>(import('./modelLibrary/ElectronDownloadItems.vue'), () => ({
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: {
+    en: {
+      sideToolbar: {
+        modelLibraryTab: { noMatch: 'No models match “{query}”' }
+      },
+      modelSearch: {
+        askAgent: { findAndDownload: 'Ask agent to find and download it' }
+      }
+    }
+  }
 })
+
+const askAgentPort = {
+  canAskAgent: ref(false),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
 
 describe('ModelLibrarySidebarTab', () => {
   beforeEach(() => {
@@ -122,6 +173,7 @@ describe('ModelLibrarySidebarTab', () => {
     useAssetDownloadStore().lastCompletedDownload = null
     useSettingStore().settingValues['Comfy.ModelLibrary.AutoLoadAll'] = false
     Object.assign(useModelStore(), { models: [mockModel] })
+    modelsFrame.deploymentId = undefined
   })
 
   function renderComponent() {
@@ -129,14 +181,184 @@ describe('ModelLibrarySidebarTab', () => {
       global: {
         plugins: [i18n],
         stubs: { teleport: true },
-        directives: { tooltip: {} }
+        provide: { [AskAgentPortKey]: askAgentPort }
       }
     })
   }
 
+  describe('asking the agent', () => {
+    async function searchFor(query: string) {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      renderComponent()
+      await nextTick()
+      await user.type(screen.getByRole('combobox'), query)
+      await vi.advanceTimersByTimeAsync(300)
+      return user
+    }
+    const askRow = () =>
+      screen.queryByRole('button', {
+        name: 'Ask agent to find and download it'
+      })
+
+    it('says nothing matched and offers the agent', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      await user.click(askRow()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          label: 'juggernaut'
+        })
+      )
+    })
+
+    it('offers the agent after matching models', async () => {
+      askAgentPort.canAskAgent.value = true
+      await searchFor('model')
+
+      expect(screen.queryByText(/No models match/)).not.toBeInTheDocument()
+      expect(askRow()).toBeInTheDocument()
+    })
+
+    it('says nothing matched without the agent when it is off', async () => {
+      askAgentPort.canAskAgent.value = false
+      await searchFor('juggernaut')
+
+      expect(
+        screen.getByText('No models match “juggernaut”')
+      ).toBeInTheDocument()
+      expect(askRow()).not.toBeInTheDocument()
+    })
+  })
+
   it('renders search input', () => {
     renderComponent()
     expect(screen.getByRole('combobox')).toBeInTheDocument()
+  })
+
+  it('offers no plus off a custom deployment', () => {
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('model-library-add-to-deployment')
+    ).not.toBeInTheDocument()
+  })
+
+  it('opens the upload dialog onto the deployment from the plus', async () => {
+    modelsFrame.deploymentId = 'dep-1'
+    renderComponent()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'sideToolbar.addModelsToDeployment'
+      })
+    )
+
+    expect(showDeploymentUploadDialog).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    { label: 'off a custom deployment', deployment: undefined, flag: true },
+    { label: 'with library models off', deployment: 'dep-1', flag: false }
+  ])('shows no workspace library $label', ({ deployment, flag }) => {
+    modelsFrame.deploymentId = deployment
+    vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = flag
+    renderComponent()
+
+    expect(
+      screen.queryByTestId('workspace-library-section')
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('tree-explorer')).toBeInTheDocument()
+  })
+
+  it('shows the workspace library on a custom deployment', () => {
+    modelsFrame.deploymentId = 'dep-1'
+    vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true
+    renderComponent()
+
+    expect(screen.getByTestId('workspace-library-section')).toBeInTheDocument()
+    expect(screen.getByTestId('tree-explorer')).toBeInTheDocument()
+  })
+
+  describe('workspace library', () => {
+    const library = new Map<string, string[]>()
+
+    beforeEach(() => {
+      library.clear()
+      vi.spyOn(assetService, 'getWorkspaceLibraryModels').mockImplementation(
+        async (folder) => ({ names: library.get(folder) ?? [], blocked: [] })
+      )
+      modelsFrame.deploymentId = 'dep-1'
+      vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true
+      Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
+      useDeploymentPickStore().bootDeployment = {
+        deployment_id: 'dep-1',
+        release_id: 'release-1',
+        status: 'ready',
+        can_start: false,
+        created_at: '2026-10-01T00:00:00Z'
+      }
+      Object.assign(useModelStore(), {
+        modelFolders: [fromPartial<ModelFolder>({ directory: 'loras' })],
+        visibleModelFolders: []
+      })
+    })
+
+    it('reads the workspace library again on Refresh', async () => {
+      library.set('loras', ['alpha.safetensors'])
+      const user = userEvent.setup()
+      renderComponent()
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'sideToolbar.workspaceLibrary.title'
+        })
+      )
+      expect(
+        await screen.findByRole('button', { name: 'alpha.safetensors' })
+      ).toBeInTheDocument()
+
+      library.set('loras', ['gamma.safetensors'])
+      await user.click(screen.getByRole('button', { name: 'g.refresh' }))
+
+      expect(
+        await screen.findByRole('button', { name: 'gamma.safetensors' })
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'alpha.safetensors' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('hides workspace models the search does not match', async () => {
+      library.set('loras', ['alpha.safetensors', 'beta.safetensors'])
+      const user = userEvent.setup()
+      renderComponent()
+
+      await user.click(
+        screen.getByRole('button', {
+          name: 'sideToolbar.workspaceLibrary.title'
+        })
+      )
+      expect(
+        await screen.findByRole('button', { name: 'beta.safetensors' })
+      ).toBeInTheDocument()
+
+      await user.type(screen.getByRole('combobox'), 'alpha')
+      await vi.advanceTimersByTimeAsync(300)
+
+      expect(
+        screen.getByRole('button', { name: 'alpha.safetensors' })
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'beta.safetensors' })
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('starts a ghost drag carrying the widget value to fill on placement', async () => {
@@ -166,7 +388,7 @@ describe('ModelLibrarySidebarTab', () => {
       'checkpoints'
     )
     expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(mockNodeDef, {
-      widgetValues: { ckpt_name: 'model.safetensors' },
+      widgetValues: [{ selector: 'ckpt_name', value: 'model.safetensors' }],
       source: 'sidebar_drag'
     })
   })
@@ -414,12 +636,12 @@ describe('ModelLibrarySidebarTab', () => {
       await nextTick()
       await nextTick()
 
-      expect(useToastStore().add).toHaveBeenCalledWith(
+      expect(useToast().toasts).toEqual([
         expect.objectContaining({
-          severity: 'error',
-          detail: 'sideToolbar.modelLibraryLoadFailed'
+          description: 'sideToolbar.modelLibraryLoadFailed',
+          kind: 'error'
         })
-      )
+      ])
     })
 
     it('hides the load-all button and eager-loads models on mount', async () => {

@@ -75,37 +75,34 @@ async function answerFeatures(
 function stubCloud(state: FakeWebSessionState, overrides: CloudOverrides = {}) {
   const endpoint = createFakeWebSessionEndpoint({ state })
   const sent: { path: string; workspace: string | null }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn<typeof fetch>(async (input, init = {}) => {
-      const { pathname } = new URL(String(input))
-      const workspace = new Headers(init.headers).get('X-Comfy-Workspace-ID')
-      sent.push({ path: pathname, workspace })
-      if (pathname === '/api/features')
-        return answerFeatures(init, overrides.credentialedFeaturesDelayMs)
-      if (pathname === '/api/workspaces/current' && overrides.workspace) {
-        return overrides.workspace()
-      }
-      if (
-        pathname === '/api/auth/session' &&
-        init.method === 'POST' &&
-        overrides.createSession
-      ) {
-        return overrides.createSession()
-      }
-      if (pathname === '/api/workspaces/current') {
-        return new Response(
-          JSON.stringify({
-            auth_method: 'session',
-            id: 'ws-team',
-            name: 'Team',
-            type: 'team'
-          })
-        )
-      }
-      return endpoint.fetch(input, init)
-    })
-  )
+  vi.mocked(fetch).mockImplementation(async (input, init = {}) => {
+    const { pathname } = new URL(String(input))
+    const workspace = new Headers(init.headers).get('X-Comfy-Workspace-ID')
+    sent.push({ path: pathname, workspace })
+    if (pathname === '/api/features')
+      return answerFeatures(init, overrides.credentialedFeaturesDelayMs)
+    if (pathname === '/api/workspaces/current' && overrides.workspace) {
+      return overrides.workspace()
+    }
+    if (
+      pathname === '/api/auth/session' &&
+      init.method === 'POST' &&
+      overrides.createSession
+    ) {
+      return overrides.createSession()
+    }
+    if (pathname === '/api/workspaces/current') {
+      return new Response(
+        JSON.stringify({
+          auth_method: 'session',
+          id: 'ws-team',
+          name: 'Team',
+          type: 'team'
+        })
+      )
+    }
+    return endpoint.fetch(input, init)
+  })
   return sent
 }
 
@@ -195,7 +192,9 @@ describe('billing-web with unified_web_session on', () => {
 
     const { router, signInPage } = await arriveAt(CHECKOUT)
     expect(router.currentRoute.value.query.returnTo).toBe(CHECKOUT)
-    await vi.waitFor(() => expect(signInPage.available.value).toBe(true))
+    await vi.waitFor(() =>
+      expect(signInPage.identityStatus.value).toBe('ready')
+    )
     expect(h.initializeApp).toHaveBeenCalledOnce()
 
     await signInPage.signInWith('google')
@@ -241,7 +240,9 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
     stubCloud({ kind: 'dead', code: 'no_session' })
 
     const { router, signInPage, events } = await arriveAt(CHECKOUT)
-    await vi.waitFor(() => expect(signInPage.available.value).toBe(true))
+    await vi.waitFor(() =>
+      expect(signInPage.identityStatus.value).toBe('ready')
+    )
     await signInPage.signInWith('google')
 
     await vi.waitFor(() =>
@@ -316,7 +317,9 @@ describe('billing-web with unified_web_session on, as a funnel', () => {
       )
 
       const { signInPage, events } = await arriveAt(CHECKOUT)
-      await vi.waitFor(() => expect(signInPage.available.value).toBe(true))
+      await vi.waitFor(() =>
+        expect(signInPage.identityStatus.value).toBe('ready')
+      )
       await signInPage.signInWith('google')
 
       await vi.waitFor(() => expect(events()).toHaveLength(3))

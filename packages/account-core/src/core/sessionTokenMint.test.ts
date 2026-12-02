@@ -1,13 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fakeWebSessionUser } from '../testing.js'
-import { COMFY_CLIENT, createRequestAuthorizer } from './requestAuth.js'
-import type { WebSession, WebSessionErrorCode } from './sessionContracts.js'
-import type { SessionTokenResult } from './sessionTokenMint.js'
-import {
-  SessionTokenError,
-  createSessionTokenMint
-} from './sessionTokenMint.js'
+import { fakeWebSessionUser } from '#/testing'
+import { COMFY_CLIENT, createRequestAuthorizer } from './requestAuth'
+import type { WebSession, WebSessionErrorCode } from './sessionContracts'
+import type { SessionTokenResult } from './sessionTokenMint'
+import { SessionTokenError, createSessionTokenMint } from './sessionTokenMint'
 
 const T0 = Date.parse('2026-09-25T00:00:00Z')
 const MINUTE = 60_000
@@ -34,6 +31,7 @@ function tokenBody(token: string, expiresAt: number) {
   return {
     token,
     expires_at: new Date(expiresAt).toISOString(),
+    user_id: 'uid-1',
     workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: []
@@ -86,7 +84,7 @@ function setup({
   return { mint, sent, state }
 }
 
-const clock = { now: T0 }
+const clock = { now: T0, wallShift: 0 }
 
 function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
   return new Promise<Response>((resolve, reject) => {
@@ -100,6 +98,10 @@ function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
 describe('createSessionTokenMint', () => {
   beforeEach(() => {
     clock.now = T0
+    clock.wallShift = 0
+    vi.spyOn(performance, 'now').mockImplementation(
+      () => clock.now - clock.wallShift
+    )
   })
 
   it('sends nothing until a token is first asked for', async () => {
@@ -158,22 +160,25 @@ describe('createSessionTokenMint', () => {
     expect(sent).toHaveLength(2)
   })
 
-  it('re-mints once the session would have expired, even if the token outlives it', async () => {
-    const { mint, sent, state } = setup()
-    state.session = {
-      ...sessionFor('user-1'),
-      expiresAt: T0 + 10 * MINUTE
+  it.for<{ name: string; sessionExpiresAt: number }>([
+    { name: 'ends before the token', sessionExpiresAt: T0 + 10 * MINUTE },
+    { name: 'already passed its idle expiry', sessionExpiresAt: T0 - MINUTE }
+  ])(
+    'keeps the token until its own expiry when the local session copy $name',
+    async ({ sessionExpiresAt }) => {
+      const { mint, sent, state } = setup()
+      state.session = { ...sessionFor('user-1'), expiresAt: sessionExpiresAt }
+
+      const tokens = []
+      for (const minute of [0, 1, 9, 13]) {
+        clock.now = T0 + minute * MINUTE
+        tokens.push(await mint.getWorkspaceToken())
+      }
+
+      expect(tokens).toEqual(['jwt-1', 'jwt-1', 'jwt-1', 'jwt-1'])
+      expect(sent).toHaveLength(1)
     }
-
-    const first = await mint.getWorkspaceToken()
-    clock.now = T0 + 8 * MINUTE
-    const reused = await mint.getWorkspaceToken()
-    clock.now = T0 + 9 * MINUTE
-    const reminted = await mint.getWorkspaceToken()
-
-    expect([first, reused, reminted]).toEqual(['jwt-1', 'jwt-1', 'jwt-2'])
-    expect(sent).toHaveLength(2)
-  })
+  )
 
   it('shares one request among concurrent callers for the same workspace', async () => {
     const { mint, sent } = setup()
@@ -492,6 +497,227 @@ describe('createSessionTokenMint', () => {
     expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
   })
 
+  describe('when the browser clock disagrees with the server Date header', () => {
+    const HOUR = 60 * MINUTE
+
+    function serverAnswer(serverNow: number, expiresAt: number, token = 'jwt') {
+      return json(200, tokenBody(token, expiresAt), {
+        Date: new Date(serverNow).toUTCString()
+      })
+    }
+
+    it('accepts and reuses a fresh token when the browser runs an hour fast', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE }
+      })
+      clock.now += 5 * MINUTE
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1' }
+      })
+      expect(sent).toHaveLength(1)
+    })
+
+    it('re-mints before expiry when the browser runs an hour slow', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now + HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE }
+      })
+      clock.now += 14.5 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints once the browser clock is corrected while a token is cached', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+      clock.now += 16 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints when the browser clock is corrected while the token body is loading', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const body = JSON.stringify(
+            tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE)
+          )
+          return new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  if (index === 1) {
+                    clock.now -= HOUR
+                    clock.wallShift -= HOUR
+                  }
+                  controller.enqueue(new TextEncoder().encode(body))
+                  controller.close()
+                }
+              },
+              { highWaterMark: 0 }
+            ),
+            {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/json',
+                Date: new Date(serverNow).toUTCString()
+              }
+            }
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('drops the uncertain token but lifts the backoff on time when the clock is corrected during a 429', async () => {
+      const { mint, sent } = setup({
+        respond: (request, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const date = { Date: new Date(serverNow).toUTCString() }
+          return request.headers['x-comfy-workspace-id'] === 'ws-b' &&
+            index === 2
+            ? json(
+                429,
+                { code: 'rate_limited', message: 'x' },
+                {
+                  ...date,
+                  'Retry-After': '30'
+                }
+              )
+            : json(
+                200,
+                tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE),
+                date
+              )
+        }
+      })
+
+      await mint.mint('ws-a')
+      clock.now += MINUTE
+      await mint.mint('ws-b')
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+
+      expect(await mint.mint('ws-a')).toMatchObject({
+        code: 'SESSION_UNAVAILABLE',
+        httpStatus: 429
+      })
+      clock.now += 31_000
+      expect(await mint.mint('ws-b')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-3' }
+      })
+      expect(await mint.mint('ws-a')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-4' }
+      })
+      expect(sent).toHaveLength(4)
+    })
+
+    it('re-mints after a sleep that paused the monotonic clock', async () => {
+      const { mint, sent } = setup()
+
+      await mint.mint()
+      clock.now += 30 * MINUTE
+      clock.wallShift += 30 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints after a sleep followed by a clock correction', async () => {
+      const FAST = 5 * MINUTE
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - FAST
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`
+          )
+        }
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+      clock.wallShift += 16 * MINUTE
+      clock.now -= FAST
+      clock.wallShift -= FAST
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' }
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('refuses a token the server already let expire even when the slow browser would call it fresh', async () => {
+      const { mint } = setup({
+        respond: () => {
+          const serverNow = clock.now + HOUR
+          return serverAnswer(serverNow, serverNow - MINUTE)
+        }
+      })
+
+      expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
+    })
+  })
+
   it('does not cache failures', async () => {
     const statuses = [503, 200]
     const { mint, sent } = setup({
@@ -612,6 +838,65 @@ describe('createSessionTokenMint', () => {
     expect(limited.status === 'error' && limited.retryAfterMs).toBe(
       waitMs ?? undefined
     )
+  })
+
+  it.for([
+    { name: 'an hour fast', browserAheadMs: 60 * MINUTE },
+    { name: 'an hour slow', browserAheadMs: -60 * MINUTE }
+  ])(
+    'waits the HTTP-date Retry-After on the server clock when the browser runs $name',
+    async ({ browserAheadMs }) => {
+      const serverNow = T0 - browserAheadMs
+      const { mint } = setup({
+        respond: () =>
+          json(
+            429,
+            { code: 'rate_limited', message: 'x' },
+            {
+              Date: new Date(serverNow).toUTCString(),
+              'Retry-After': new Date(serverNow + 45_000).toUTCString()
+            }
+          )
+      })
+
+      const limited = await mint.mint()
+
+      expect(limited.status === 'error' && limited.retryAfterMs).toBe(45_000)
+    }
+  )
+
+  it('counts a slow 429 body against the HTTP-date Retry-After', async () => {
+    const { mint } = setup({
+      respond: () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                clock.now += 10_000
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({ code: 'rate_limited', message: 'x' })
+                  )
+                )
+                controller.close()
+              }
+            },
+            { highWaterMark: 0 }
+          ),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              Date: new Date(T0).toUTCString(),
+              'Retry-After': new Date(T0 + 45_000).toUTCString()
+            }
+          }
+        )
+    })
+
+    const limited = await mint.mint()
+
+    expect(limited.status === 'error' && limited.retryAfterMs).toBe(35_000)
   })
 
   it('rejects getWorkspaceToken with the coded failure', async () => {

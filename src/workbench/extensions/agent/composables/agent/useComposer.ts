@@ -1,13 +1,15 @@
-import type { ComposerAttachment } from '../../types/composerAttachment'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { ComposerInsertionPoint } from '@/workbench/extensions/agent/types/composerPrompt'
+import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
 import { storeToRefs } from 'pinia'
 import { computed, getCurrentScope, onScopeDispose } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 
-import { useTelemetry } from '@/platform/telemetry'
+import { useTelemetry } from '@comfyorg/telemetry'
 
-import { composerPromptForSend } from '../../utils/composerPrompt'
-import type { AgentStarterPromptAttribution } from '../../utils/starterPrompts'
-import { useAgentComposerStore } from '../../stores/agent/agentComposerStore'
+import { composerPromptForSubmission } from '@/workbench/extensions/agent/utils/composerPrompt'
+import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 
 export interface UseComposerOptions {
   onSend: (text: string, attachments: ComposerAttachment[]) => void
@@ -15,10 +17,19 @@ export interface UseComposerOptions {
   onStop: () => void
 }
 
+type ComposerSubmitIntent = 'keyboard' | 'explicit'
+
 export function useComposer(options: UseComposerOptions) {
   const store = useAgentComposerStore()
-  const { draft, attachments, prompt, workflowReferences, promptEpoch } =
-    storeToRefs(store)
+  const {
+    draft,
+    attachments,
+    prompt,
+    workflowReferences,
+    promptEpoch,
+    errorContext,
+    pendingCaret
+  } = storeToRefs(store)
   if (getCurrentScope()) onScopeDispose(store.releaseUnusedAssets)
 
   const canSend = computed(
@@ -26,17 +37,18 @@ export function useComposer(options: UseComposerOptions) {
       (draft.value.trim().length > 0 ||
         prompt.value.references.length > 0 ||
         attachments.value.length > 0) &&
-      !attachments.value.some((item) => item.uploading)
+      !attachments.value.some((item) => item.uploading || item.validationError)
   )
 
-  function submit(): void {
-    if (options.isRunning()) {
+  function submit(intent: ComposerSubmitIntent = 'explicit'): void {
+    if (options.isRunning() && !canSend.value) {
       options.onStop()
       return
     }
     if (!canSend.value) return
+    if (intent === 'keyboard' && store.rejectedDraftUnchanged) return
     options.onSend(
-      composerPromptForSend(prompt.value).text.trim(),
+      composerPromptForSubmission(prompt.value).text.trim(),
       attachments.value
     )
   }
@@ -62,11 +74,15 @@ export function useComposer(options: UseComposerOptions) {
       return
     }
     const clickId = uuidv4()
-    store.markSuggestedPrompt({ id: starterPrompt.promptId, clickId })
+    store.markSuggestedPrompt({
+      id: starterPrompt.promptId,
+      clickId
+    })
     useTelemetry()?.trackAgentStarterPromptClicked({
       prompt_id: starterPrompt.promptId,
       prompt_index: starterPrompt.promptIndex,
       prompt_count: starterPrompt.promptCount,
+      visible_prompt_count: starterPrompt.visiblePromptCount,
       prompt_text_hash: starterPrompt.promptTextHash,
       locale: starterPrompt.locale,
       click_id: clickId,
@@ -74,14 +90,35 @@ export function useComposer(options: UseComposerOptions) {
     })
   }
 
+  function captureReferenceTarget(
+    from?: number,
+    to?: number,
+    point?: ComposerInsertionPoint
+  ) {
+    const captured = store.captureReferenceInsertion(from, to, point)
+    return {
+      isLive: () => store.isCapturedInsertionLive(captured),
+      insert: (reference: WorkflowReferenceMetadata) =>
+        store.insertWorkflowReferenceInDraft(captured, reference)
+    }
+  }
+
   return {
     draft,
     attachments,
     prompt,
     promptEpoch,
+    errorContext,
+    pendingCaret,
+    clearPendingCaret: store.clearPendingCaret,
+    setErrorContext: store.setErrorContext,
+    clearErrorContext: store.clearErrorContext,
     applyEditorPrompt: store.applyEditorPrompt,
+    resolveSkillMetadata: store.resolveSkillMetadata,
     setInsertionPoint: store.setInsertionPoint,
+    setSkillScope: store.setSkillScope,
     removeReference: store.removeReference,
+    captureReferenceTarget,
     workflowReferences,
     canSend,
     submit,

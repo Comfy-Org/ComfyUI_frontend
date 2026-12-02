@@ -1,23 +1,21 @@
 <template>
   <div
-    class="w-[300px] min-w-[260px] rounded-lg border border-interface-stroke bg-interface-panel-surface shadow-md"
+    class="w-[300px] min-w-[260px] rounded-lg border bg-background shadow-md"
   >
-    <div class="flex items-center border-b border-interface-stroke p-4">
-      <span class="text-sm/normal font-normal text-text-primary">{{
+    <div class="flex items-center border-b p-4">
+      <span class="text-sm/normal font-normal text-foreground">{{
         t('queue.jobDetails.header')
       }}</span>
     </div>
     <div class="flex flex-col gap-6 p-4">
-      <div class="grid grid-cols-2 items-center gap-2">
+      <div
+        class="grid grid-cols-2 items-center gap-2 text-xs/normal font-normal"
+      >
         <template v-for="row in baseRows" :key="row.label">
-          <div
-            class="flex items-center text-xs/normal font-normal text-text-primary"
-          >
+          <div class="flex items-center text-foreground">
             {{ row.label }}
           </div>
-          <div
-            class="flex min-w-0 items-center text-xs/normal font-normal text-text-secondary"
-          >
+          <div class="flex min-w-0 items-center text-muted-foreground">
             <span class="block min-w-0 truncate">{{ row.value }}</span>
             <Button
               v-if="row.canCopy"
@@ -26,22 +24,21 @@
               :aria-label="copyAriaLabel"
               @click.stop="copyJobId"
             >
-              <i class="icon-[lucide--copy] size-4" />
+              <i class="icon-[lucide--copy]" />
             </Button>
           </div>
         </template>
       </div>
 
-      <div v-if="extraRows.length" class="grid grid-cols-2 items-center gap-2">
+      <div
+        v-if="extraRows.length"
+        class="grid grid-cols-2 items-center gap-2 text-xs/normal font-normal"
+      >
         <template v-for="row in extraRows" :key="row.label">
-          <div
-            class="flex items-center text-xs/normal font-normal text-text-primary"
-          >
+          <div class="flex items-center text-foreground">
             {{ row.label }}
           </div>
-          <div
-            class="flex min-w-0 items-center text-xs/normal font-normal text-text-secondary"
-          >
+          <div class="flex min-w-0 items-center text-muted-foreground">
             <span class="block min-w-0 truncate">{{ row.value }}</span>
           </div>
         </template>
@@ -49,36 +46,40 @@
 
       <div v-if="jobState === 'failed'" class="grid grid-cols-2 gap-x-2">
         <div
-          class="flex items-center text-xs/normal font-normal text-text-primary"
+          class="flex items-center text-xs/normal font-normal text-foreground"
         >
           {{ t('queue.jobDetails.errorMessage') }}
         </div>
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center justify-end gap-1">
           <Button
-            class="justify-start px-0"
+            size="icon"
             variant="muted-textonly"
-            size="sm"
-            icon-position="right"
+            :aria-label="t('queue.jobMenu.copyErrorMessage')"
+            :tooltip="t('queue.jobMenu.copyErrorMessage')"
             @click.stop="copyErrorMessage"
           >
-            <span>{{ copyAriaLabel }}</span>
-            <i class="icon-[lucide--copy] block size-3.5 leading-none" />
+            <i class="icon-[lucide--copy] size-3.5" />
           </Button>
           <Button
-            class="justify-start px-0"
+            size="icon"
             variant="muted-textonly"
-            size="sm"
-            icon-position="right"
+            :aria-label="t('queue.jobMenu.reportError')"
+            :tooltip="t('queue.jobMenu.reportError')"
             @click.stop="reportJobError"
           >
-            <span>{{ t('queue.jobDetails.report') }}</span>
-            <i
-              class="icon-[lucide--message-circle-warning] block size-3.5 leading-none"
-            />
+            <i class="icon-[lucide--message-circle-warning] size-3.5" />
+          </Button>
+          <Button
+            v-if="askAgentAboutJob.canAskAgent.value"
+            variant="outline"
+            size="md"
+            @click.stop="askAgentAboutFailure"
+          >
+            {{ t('queue.jobDetails.askAgent') }}
           </Button>
         </div>
         <div
-          class="col-span-2 mt-2 max-h-96 overflow-y-auto rounded-sm bg-interface-panel-hover-surface px-4 py-2 text-xs/normal wrap-break-word whitespace-pre-wrap text-text-secondary"
+          class="col-span-2 mt-2 max-h-96 overflow-y-auto rounded-sm bg-accent px-4 py-2 text-xs/normal wrap-break-word whitespace-pre-wrap text-muted-foreground"
         >
           {{ errorMessageValue }}
         </div>
@@ -91,7 +92,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
+import Button from '@comfyorg/design-system/button/Button'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -102,6 +103,7 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 import { formatClockTime } from '@/utils/dateTimeUtil'
 import { jobStateFromTask } from '@/utils/queueUtil'
 
+import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from './useJobErrorReporting'
 import { formatElapsedTime, useQueueEstimates } from './useQueueEstimates'
 
@@ -342,4 +344,11 @@ const { errorMessageValue, copyErrorMessage, reportJobError } =
     copyToClipboard,
     dialog
   })
+
+const askAgentAboutJob = useAskAgentAboutJob()
+function askAgentAboutFailure(): void {
+  const task = taskForJob.value
+  if (!task) return
+  void askAgentAboutJob.ask(task, t('agent.entryPoints.job_failure.label'))
+}
 </script>

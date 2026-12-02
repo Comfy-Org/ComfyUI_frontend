@@ -3,7 +3,7 @@
     :data-node-id="nodeData.id"
     :class="
       cn(
-        'lg-node flex w-[350px] touch-none flex-col rounded-2xl border border-solid border-node-stroke bg-component-node-background pb-1 outline-2 outline-transparent contain-layout contain-style',
+        'lg-node flex w-[350px] touch-none flex-col rounded-2xl border border-solid border-node-border bg-node pb-1 text-xs text-node-foreground outline-2 outline-transparent contain-layout contain-style',
         position
       )
     "
@@ -32,12 +32,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 import type {
   INodeInputSlot,
   INodeOutputSlot
-} from '@/lib/litegraph/src/types/slots'
+} from '@comfyorg/graph-model/slots'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeHeader from '@/renderer/extensions/vueNodes/components/NodeHeader.vue'
 import NodeSlots from '@/renderer/extensions/vueNodes/components/NodeSlots.vue'
@@ -45,13 +45,18 @@ import WidgetGrid from '@/renderer/extensions/vueNodes/components/WidgetGrid.vue
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import { dynamicComboOptionKeys } from '@/schemas/nodeDef/inputSpecTree'
-import type { ComfyNodeDef as ComfyNodeDefV2 } from '@/schemas/nodeDef/nodeDefSchemaV2'
+import { dynamicComboOptionKeys } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { useWidgetStore } from '@/stores/widgetStore'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeState } from '@/types/nodeState'
-import type { WidgetValue } from '@/types/simplifiedWidget'
-import { zeroUuid } from '@/utils/uuid'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { createUuidv4 } from '@/utils/uuid'
+import { matchesWidgetName } from '@/utils/widgetBinding'
+import type { WidgetValueBinding } from '@/utils/widgetBinding'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const {
@@ -61,7 +66,7 @@ const {
 } = defineProps<{
   nodeDef: ComfyNodeDefV2
   position?: 'absolute' | 'relative'
-  widgetValues?: Record<string, string>
+  widgetValues?: readonly WidgetValueBinding[]
 }>()
 
 const widgetStore = useWidgetStore()
@@ -110,12 +115,28 @@ const nodeData = computed<NodeState>(() => ({
   properties: {}
 }))
 
-const previewWidgets = computed<WidgetGridItem[]>(() =>
-  Object.entries(nodeDef.inputs || {})
-    .filter(
-      ([, input]) =>
-        widgetStore.inputIsWidget(input) && !input.hidden && !input.advanced
-    )
+const widgetInputs = computed(() =>
+  Object.entries(nodeDef.inputs || {}).filter(([, input]) =>
+    widgetStore.inputIsWidget(input)
+  )
+)
+
+const resolvedWidgetValues = computed(() =>
+  Object.fromEntries(
+    (widgetValues ?? []).flatMap(({ selector, value }) => {
+      const input = widgetInputs.value.find(([name]) =>
+        matchesWidgetName(name, selector)
+      )
+      return input ? [[input[0], value]] : []
+    })
+  )
+)
+
+const previewGraphId = createUuidv4()
+
+const previewWidgetEntries = computed(() =>
+  widgetInputs.value
+    .filter(([, input]) => !input.hidden && !input.advanced)
     .map(([name, input]) => {
       const isDynamicCombo = input.type === 'COMFY_DYNAMICCOMBO_V3'
       const comboValues = isDynamicCombo
@@ -123,7 +144,7 @@ const previewWidgets = computed<WidgetGridItem[]>(() =>
         : input.type === 'COMBO' && Array.isArray(input.options)
           ? input.options
           : undefined
-      const leadValue = widgetValues?.[name]
+      const leadValue = resolvedWidgetValues.value[name]
       const value = (leadValue ??
         input.default ??
         comboValues?.[0] ??
@@ -134,11 +155,37 @@ const previewWidgets = computed<WidgetGridItem[]>(() =>
           ? [leadValue, ...comboValues.filter((option) => option !== leadValue)]
           : comboValues
       return {
-        visible: true,
-        renderKey: `preview:${nodeDef.name}:${name}`,
-        vueComponent: getComponent(type) ?? WidgetLegacy,
-        simplified: { name, type, value, options: { values }, spec: input }
+        id: widgetId(previewGraphId, nodeData.value.id, name),
+        name,
+        type,
+        value,
+        values,
+        spec: input
       }
     })
+)
+
+watch(
+  previewWidgetEntries,
+  (entries, _, onCleanup) => {
+    const store = useWidgetValueStore()
+    for (const { id, type, value, values, spec } of entries)
+      store.registerWidget(id, { type, value, options: { values } }, { spec })
+    onCleanup(() => store.clearGraph(previewGraphId))
+  },
+  { immediate: true }
+)
+
+const previewWidgets = computed<WidgetGridItem[]>(() =>
+  previewWidgetEntries.value.map(({ id, name, type, value, spec }) => ({
+    visible: true,
+    renderKey: `preview:${nodeDef.name}:${name}`,
+    vueComponent: getComponent(type) ?? WidgetLegacy,
+    widgetId: id,
+    name,
+    type,
+    value,
+    spec
+  }))
 )
 </script>

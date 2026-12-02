@@ -1,22 +1,27 @@
-import { useTelemetry } from '@/platform/telemetry'
+import type {
+  LGraph,
+  LGraphNode,
+  LLink,
+  SerialisedLLinkArray
+} from '@comfyorg/graph-model/entityRegistry'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@/types/graphScopeId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { EndpointUpdate } from '@/stores/linkStore'
-import { parseLinkId, toLinkId } from '@/types/linkId'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import cloneDeep from 'es-toolkit/compat/cloneDeep'
-import type { LGraph } from './LGraph'
-import type { LGraphNode } from './LGraphNode'
-import type { LinkId, LLink, SerialisedLLinkArray } from './LLink'
+
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   ExportedSubgraph,
   ISerialisedGraph,
   ISerialisedNode,
   SerialisableGraph,
   SerialisableLLink
-} from './types/serialisation'
-import { NodeSlotType } from './types/globalEnums'
+} from '@comfyorg/graph-model/serialisation'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
 type ConfiguredGraph = (ISerialisedGraph | SerialisableGraph) &
   Partial<Pick<ExportedSubgraph, 'inputs' | 'outputs' | 'reroutes'>>
@@ -256,72 +261,6 @@ export function realignGroupWidgetChildLinks(
     return
 
   realignInputLinkSlots(graph, [[node.id, { id: nodeData.id, inputs }]])
-}
-
-/**
- * Moves each link to the slot of the serialized input that references it,
- * without firing connection callbacks. A move onto a slot held by a link no
- * serialized input references is skipped.
- */
-export function realignInputLinksToSerialisedSlots(
-  node: LGraphNode,
-  info: Pick<ISerialisedNode, 'inputs'>
-): void {
-  const { graph } = node
-  if (!graph) return
-
-  const moving = new Map<LinkId, { link: LLink; slot: number }>()
-  for (const [link, slots] of serialisedSlotsByLink(node, info)) {
-    if (slots.includes(link.target_slot)) continue
-    moving.set(link.id, { link, slot: slots[0] })
-  }
-  const scope = graphScopeOf(graph)
-  const store = useLinkStore()
-  const occupantOf = (slot: number) =>
-    store.getInputSlotLink(scope, node.id, slot)?.id
-  dropBlockedMoves(moving, occupantOf)
-  if (!moving.size) return
-
-  const updates: EndpointUpdate[] = [...moving.values()].map(
-    ({ link, slot }) => ({ topology: link._state, patch: { targetSlot: slot } })
-  )
-  const result = store.updateEndpoints(scope, updates)
-  if (!result.ok) {
-    console.error(
-      'Failed to align input links to serialised slots',
-      result.error
-    )
-  }
-}
-
-function serialisedSlotsByLink(
-  node: LGraphNode,
-  info: Pick<ISerialisedNode, 'inputs'>
-): Map<LLink, number[]> {
-  const slotsByLink = new Map<LLink, number[]>()
-  for (const [slot, input] of (info.inputs ?? []).entries()) {
-    if (input.link == null) continue
-    const link = node.graph?.links.get(toLinkId(input.link))
-    if (!link || link.target_id !== node.id) continue
-    slotsByLink.set(link, [...(slotsByLink.get(link) ?? []), slot])
-  }
-  return slotsByLink
-}
-
-function dropBlockedMoves(
-  moving: Map<LinkId, { slot: number }>,
-  occupantOf: (slot: number) => LinkId | undefined
-): void {
-  let blocked: LinkId[]
-  do {
-    blocked = [...moving]
-      .filter(([, { slot }]) => {
-        const occupant = occupantOf(slot)
-        return occupant !== undefined && !moving.has(occupant)
-      })
-      .map(([id]) => id)
-    for (const id of blocked) moving.delete(id)
-  } while (blocked.length)
 }
 
 /**
