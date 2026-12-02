@@ -1,4 +1,3 @@
-import { refDebounced } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
@@ -14,9 +13,11 @@ import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import { usePrototypeStates } from './prototype/prototypeStates'
 import { matchSavedWorkflows } from './recentWorkflows'
+import { useSteadyLoading } from './useSteadyLoading'
 import { matchTemplates } from './templateMatch'
 
-export const SEARCH_SETTLE_MS = 150
+export const LOADING_DELAY_MS = 150
+const LOADING_MIN_VISIBLE_MS = 200
 
 /** One of the user's own saved workflows. `workflow` is null for prototype sample rows. */
 export interface SavedWorkflowRow {
@@ -106,7 +107,7 @@ const PENDING_LIST: BlankCanvasResultList = {
   enterDefault: null
 }
 
-/** DES-1383 prototype: the search behind the blank canvas prompt, settled after typing pauses. */
+/** DES-1383 prototype: the live search behind the blank canvas prompt. */
 export function useBlankCanvasSearch(
   query: Ref<string>,
   canAskAgent: Readonly<Ref<boolean>>,
@@ -120,12 +121,15 @@ export function useBlankCanvasSearch(
     if (!templatesStore.isLoaded) void templatesStore.loadWorkflowTemplates()
   })
 
-  const settledQuery = refDebounced(query, SEARCH_SETTLE_MS)
-  const isListShown = computed(() => query.value.trim().length > 0)
-  const isPending = computed(
+  const isCatalogLoading = computed(() => !templatesStore.isLoaded)
+  const isPending = useSteadyLoading(isCatalogLoading, {
+    delayMs: LOADING_DELAY_MS,
+    minVisibleMs: LOADING_MIN_VISIBLE_MS
+  })
+  const isListShown = computed(
     () =>
-      !templatesStore.isLoaded ||
-      query.value.trim() !== settledQuery.value.trim()
+      query.value.trim().length > 0 &&
+      (isPending.value || !isCatalogLoading.value)
   )
 
   const searchIndex = computed(() => {
@@ -143,25 +147,25 @@ export function useBlankCanvasSearch(
     matchTemplates(
       searchIndex.value,
       (name) => templatesStore.getTemplateByName(name),
-      settledQuery.value,
+      query.value,
       matching.value === 'weak' ? { minCoverage: 0 } : {}
     )
   )
 
   const list = computed(() =>
-    isPending.value
+    isPending.value || isCatalogLoading.value
       ? PENDING_LIST
       : buildResultList({
           templates: result.value.matches.map(({ template }) => template),
           strong: result.value.strong,
-          saved: matchSavedWorkflows(savedWorkflows.value, settledQuery.value),
+          saved: matchSavedWorkflows(savedWorkflows.value, query.value),
           canAskAgent: canAskAgent.value
         })
   )
   const targets = computed(() => list.value.targets)
 
   const activeIndex = ref<number | null>(null)
-  watch(settledQuery, () => (activeIndex.value = null))
+  watch(query, () => (activeIndex.value = null))
   const activeTarget = computed(() =>
     activeIndex.value === null
       ? null

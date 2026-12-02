@@ -5,7 +5,8 @@
     size="unset"
     :class="
       cn(
-        'h-auto w-full justify-start gap-3 rounded-lg px-2 py-1.5 text-left font-normal whitespace-normal hover:bg-secondary',
+        resultRowClass,
+        'hover:bg-secondary',
         active && 'bg-secondary',
         busy && 'pointer-events-none opacity-60'
       )
@@ -13,15 +14,7 @@
     :aria-busy="busy"
     @click="emit('select')"
   >
-    <span
-      :class="
-        cn(
-          'flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground',
-          plain ? 'size-6' : 'size-9 bg-secondary'
-        )
-      "
-      aria-hidden="true"
-    >
+    <span :class="resultRowLeadingClass(plain)" aria-hidden="true">
       <slot name="leading" />
     </span>
     <span class="flex min-w-0 flex-1 flex-col">
@@ -60,6 +53,8 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
+
+import { resultRowClass, resultRowLeadingClass } from './resultRowStyles'
 
 const {
   active = false,

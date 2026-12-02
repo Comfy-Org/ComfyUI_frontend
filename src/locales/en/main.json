@@ -6534,10 +6534,10 @@
     "apps": "Apps",
     "app": "App",
     "seeAllResults": "See all results",
-    "findingTemplates": "Finding templates…",
     "bestMatch": "Best match",
     "recent": "Recent",
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "finding": "Finding…"
   },
   "agent": {
     "previewAsset": "Preview {name}",

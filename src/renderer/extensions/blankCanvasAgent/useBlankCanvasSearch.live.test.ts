@@ -4,7 +4,7 @@ import { defineComponent, nextTick, ref } from 'vue'
 
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 
-import { SEARCH_SETTLE_MS, useBlankCanvasSearch } from './useBlankCanvasSearch'
+import { LOADING_DELAY_MS, useBlankCanvasSearch } from './useBlankCanvasSearch'
 
 type StoreTemplate = NonNullable<
   ReturnType<ReturnType<typeof useWorkflowTemplatesStore>['getTemplateByName']>
@@ -59,55 +59,43 @@ describe('useBlankCanvasSearch while typing', () => {
     seedTemplates()
   })
 
-  async function settle() {
-    await vi.advanceTimersByTimeAsync(SEARCH_SETTLE_MS)
-    await nextTick()
-  }
-
-  it('opens on the first keystroke with only the finding row', async () => {
+  it('shows results for the current text on the very first keystroke', async () => {
     const { query, search } = mountSearch()
 
     query.value = 'k'
     await nextTick()
 
     expect(search.isListShown.value).toBe(true)
-    expect(search.isPending.value).toBe(true)
-    expect(search.list.value.targets).toEqual([])
-    expect(search.enterTarget.value).toBeNull()
+    expect(search.isPending.value).toBe(false)
+    expect(search.list.value.targets.at(-1)).toEqual({ kind: 'agent' })
   })
 
-  it('never shows rows for an earlier query while typing', async () => {
+  it('never falls back to a loading state while typing', async () => {
     const { query, search } = mountSearch()
     const typed = 'krea 2 text to image'
-    const rowsWhileTyping: number[] = []
+    const pendingSteps: string[] = []
 
     for (let end = 1; end <= typed.length; end++) {
       query.value = typed.slice(0, end)
-      await vi.advanceTimersByTimeAsync(40)
-      rowsWhileTyping.push(search.list.value.targets.length)
+      await nextTick()
+      if (search.isPending.value) pendingSteps.push(query.value)
     }
 
-    expect(rowsWhileTyping.every((count) => count === 0)).toBe(true)
-  })
-
-  it('shows the best match with the agent last once typing settles', async () => {
-    const { query, search } = mountSearch()
-
-    query.value = 'krea 2 text to image'
-    await settle()
-
-    expect(search.isPending.value).toBe(false)
+    expect(pendingSteps).toEqual([])
     expect(search.list.value.topHit?.name).toBe('image_krea2_t2i')
     expect(search.list.value.targets.at(-1)).toEqual({ kind: 'agent' })
   })
 
-  it('keeps the finding row until the catalog loads', async () => {
+  it('stays closed for a quick catalog load, then shows Finding for a slow one', async () => {
     seedTemplates({ isLoaded: false })
     const { query, search } = mountSearch()
 
     query.value = 'krea'
-    await settle()
+    await nextTick()
+    expect(search.isListShown.value).toBe(false)
 
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS)
+    expect(search.isListShown.value).toBe(true)
     expect(search.isPending.value).toBe(true)
   })
 
@@ -115,7 +103,7 @@ describe('useBlankCanvasSearch while typing', () => {
     const { query, search } = mountSearch()
 
     query.value = 'krea'
-    await settle()
+    await nextTick()
     query.value = ''
     await nextTick()
 

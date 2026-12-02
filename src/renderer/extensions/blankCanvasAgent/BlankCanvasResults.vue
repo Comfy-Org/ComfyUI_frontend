@@ -8,11 +8,18 @@
   >
     <div
       v-if="isPending"
-      class="flex items-center gap-3 px-3 py-2.5 text-sm text-muted-foreground"
+      role="status"
+      :class="resultRowClass"
       data-testid="blank-canvas-agent-finding"
     >
-      <i class="icon-[lucide--loader-circle] animate-spin" aria-hidden="true" />
-      {{ t('blankCanvasAgent.findingTemplates') }}
+      <span :class="resultRowLeadingClass(true)" aria-hidden="true">
+        <i class="icon-[lucide--loader-circle] animate-spin" />
+      </span>
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="truncate text-sm text-muted-foreground">
+          {{ t('blankCanvasAgent.finding') }}
+        </span>
+      </span>
     </div>
 
     <BlankCanvasResultsBody
@@ -46,6 +53,7 @@ import { useI18n } from 'vue-i18n'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasResultsBody from './BlankCanvasResultsBody.vue'
+import { resultRowClass, resultRowLeadingClass } from './resultRowStyles'
 import BlankCanvasResultsFooter from './BlankCanvasResultsFooter.vue'
 import type { TemplateMatchResult } from './templateMatch'
 import type {
