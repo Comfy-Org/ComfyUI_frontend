@@ -5,7 +5,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 type ShellTreatment = 'none' | 'scrim' | 'hideToolbars'
 type ChromeEdge = 'top' | 'bottom'
 
-const treatment = ref<ShellTreatment>('none')
+const treatment = ref<ShellTreatment>('hideToolbars')
 const startScreenShown = ref(false)
 
 const CHROME_TRANSITION =
@@ -23,7 +23,6 @@ export function useCanvasChromeTreatment(edge: ChromeEdge) {
   const chromeClass = computed(() =>
     cn(
       CHROME_TRANSITION,
-      active.value === 'scrim' && edge === 'top' && 'opacity-40',
       hidden.value && 'opacity-0 motion-reduce:translate-y-0',
       hidden.value && (edge === 'top' ? '-translate-y-2' : 'translate-y-2')
     )

@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="pointer-events-auto absolute top-16 left-4 flex w-72 flex-col gap-3 rounded-lg border border-border bg-background p-2 shadow-lg"
+    class="pointer-events-auto absolute top-16 left-4 z-3 flex w-72 flex-col gap-3 rounded-lg border border-border bg-background p-2 shadow-lg"
     data-testid="blank-canvas-prototype-states"
   >
     <Button

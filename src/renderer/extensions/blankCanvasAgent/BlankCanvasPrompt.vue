@@ -8,7 +8,7 @@
       <ShellScrim />
       <div class="h-1/4 shrink-0" aria-hidden="true" />
       <div
-        class="pointer-events-auto relative mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
+        class="pointer-events-auto relative z-2 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
         data-testid="blank-canvas-agent-header"
       >
         <h1 class="m-0 text-center text-2xl font-semibold text-foreground">
@@ -74,7 +74,7 @@
         </div>
       </div>
 
-      <div class="relative min-h-0 flex-1 overflow-y-auto">
+      <div class="relative z-2 min-h-0 flex-1 overflow-y-auto">
         <div
           class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-4 pb-16"
         >
