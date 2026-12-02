@@ -155,12 +155,18 @@ async function resubscribe() {
         <Button
           ref="confirmCancelAction"
           variant="destructive"
+          class="h-11 px-5 text-base font-semibold"
           :disabled="busy"
           @click="cancelSubscription"
         >
           {{ t('hosted.subscription.cancelConfirmAction') }}
         </Button>
-        <Button variant="secondary" :disabled="busy" @click="keepPlan">
+        <Button
+          variant="secondary"
+          class="h-11 px-5 text-base"
+          :disabled="busy"
+          @click="keepPlan"
+        >
           {{ t('hosted.subscription.keepPlan') }}
         </Button>
       </div>
@@ -171,6 +177,7 @@ async function resubscribe() {
         v-if="allowed?.can_cancel"
         ref="cancelTrigger"
         variant="secondary"
+        class="h-11 px-5 text-base"
         :disabled="busy"
         @click="askToCancel"
       >
@@ -178,7 +185,8 @@ async function resubscribe() {
       </Button>
       <Button
         v-if="allowed?.can_reactivate"
-        variant="primary"
+        variant="inverted"
+        class="h-11 px-5 text-base font-semibold"
         :disabled="busy"
         @click="resubscribe"
       >
