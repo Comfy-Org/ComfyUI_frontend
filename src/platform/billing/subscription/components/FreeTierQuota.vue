@@ -42,8 +42,8 @@ const label = computed(() =>
       <i class="icon-[lucide--coins] bg-credit" />
       {{ t('actionbar.freeTierPartner') }}
     </div>
-    <div v-else class="flex w-full items-center justify-between">
-      <div class="flex gap-2" :aria-label="label" role="img">
+    <div v-else class="flex w-full items-center justify-between gap-3">
+      <div class="flex shrink-0 gap-2" :aria-label="label" role="img">
         <div
           v-for="index in maxAvailable"
           :key="index"
@@ -55,7 +55,7 @@ const label = computed(() =>
           "
         />
       </div>
-      <div class="flex items-baseline gap-1.5">
+      <div class="flex items-baseline gap-1.5 whitespace-nowrap">
         <span v-text="label" />
         <span class="text-muted-foreground" aria-hidden="true">·</span>
         <span

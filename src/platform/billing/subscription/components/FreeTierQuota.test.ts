@@ -74,11 +74,11 @@ describe('FreeTierQuota', () => {
     render(FreeTierQuota, { global: { plugins: [i18n] } })
 
     expect(screen.getByTestId('free-tier-max-duration')).toHaveTextContent(
-      '7 min per run'
+      'max 7 min each'
     )
     expect(screen.getByTestId('free-tier-max-duration')).toHaveAttribute(
       'title',
-      'A run that goes past 7 min is stopped and still uses 1 free run'
+      'Each run stops after 7 min and still counts as a run'
     )
   })
 })
