@@ -92,7 +92,7 @@ async function loadWorkflow(item: AssetItem | undefined) {
   const { workflow } = await extractWorkflowFromAsset(item)
   if (!workflow) return
 
-  if (workflow.id !== useApp().rootGraph.id)
+  if (workflow.id !== useApp().rootGraphOrUndefined?.id)
     return useApp().loadGraphData(workflow, true, true, null, {
       initiator: 'user'
     })

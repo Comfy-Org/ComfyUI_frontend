@@ -41,7 +41,7 @@
       @update:open="handleOpenChange"
     >
       <ComboboxAnchor as-child>
-        <div data-capture-wheel="true" :class="anchorClass()">
+        <div ref="anchor" data-capture-wheel="true" :class="anchorClass()">
           <ComboboxTrigger as-child>
             <Button
               :id="inputId"
@@ -113,9 +113,10 @@
           :class="
             cn(
               'z-overlay overflow-hidden rounded-lg border border-solid border-border bg-background p-0 shadow-md',
-              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--reka-combobox-trigger-width),var(--reka-combobox-content-available-width))]'
+              'max-w-(--reka-combobox-content-available-width) min-w-[min(var(--widget-select-open-width),var(--reka-combobox-content-available-width))]'
             )
           "
+          :style="{ '--widget-select-open-width': `${openWidth}px` }"
           @keydown.capture="replayComboboxNavigation"
           @keydown.escape.stop="handleOpenChange(false)"
           @focus-outside="handleFocusOutside"
@@ -320,8 +321,10 @@ const modelValue = defineModel<WidgetValue>({
 const folderLocks = useWidgetFolderLockStore()
 const lockedDirectory = computed(() => folderLocks.get(widgetId)?.directory)
 const combobox = useTemplateRef('combobox')
+const anchor = useTemplateRef('anchor')
 const popup = useTemplateRef('popup')
 const isOpen = ref(false)
+const openWidth = ref(0)
 const retainSearchInput = ref(false)
 const searchInputContainerRef = ref<HTMLElement>()
 const { handleFocusOutside, handleViewportPointerDown } =
@@ -491,6 +494,7 @@ async function handleOpenChange(open: boolean) {
   isOpen.value = open
 
   if (open) {
+    openWidth.value = anchor.value?.getBoundingClientRect().width ?? 0
     refreshOptions()
     directory.value = openingDirectory.value
   } else {

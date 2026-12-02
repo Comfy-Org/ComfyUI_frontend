@@ -19,6 +19,7 @@ export interface FollowedBuild extends BuildOwner {
   deploymentId: string
   deploymentName: string
   buildName?: string
+  models?: string[]
   releaseId: string
   version: number
   previousReleaseId: string | null
@@ -49,6 +50,7 @@ export function startFollowing(
     deploymentId: message.deploymentId,
     deploymentName: message.deploymentName,
     ...(message.buildName ? { buildName: message.buildName } : {}),
+    ...(message.models?.length ? { models: message.models } : {}),
     releaseId: message.releaseId,
     version: message.version,
     previousReleaseId: running?.release_id ?? null,
@@ -137,6 +139,7 @@ const zKeptBuild = z.object({
   deploymentId: z.string(),
   deploymentName: z.string(),
   buildName: z.string().optional(),
+  models: z.array(z.string()).optional(),
   releaseId: z.string(),
   version: z.number(),
   previousReleaseId: z.string().nullable(),

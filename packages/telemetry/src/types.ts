@@ -876,6 +876,13 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'help_center'
+    | 'selection_toolbox'
+    | 'job_failure'
+    | 'node_search'
+    | 'template_search'
+    | 'model_search'
+    | 'download_failure'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -1181,6 +1188,8 @@ export type AgentInputMethod =
   | 'suggestion'
   | 'edited'
   | 'error_context'
+  | 'selection_toolbox'
+  | 'selection_toolbox_suggestion'
 /**
  * A starter prompt by the slot it occupies in the empty state, not by the text
  * it shows: the copy is owned elsewhere and changes without the funnel
@@ -1194,6 +1203,7 @@ export type AgentStarterPromptId =
   | 'slot_3'
   | 'slot_4'
   | 'slot_5'
+  | 'fix_issues'
   | 'unregistered'
 /**
  * Where the free-use notice was placed, for the DES-1221 placement experiment.
@@ -1646,6 +1656,7 @@ export interface HelpResourceClickedMetadata {
     | 'manager'
     | 'release_notes'
     | 'status'
+    | 'agent'
   is_external: boolean
   source:
     | 'menu'
