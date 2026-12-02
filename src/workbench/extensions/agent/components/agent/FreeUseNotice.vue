@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
+import Notice from '@comfyorg/design-system/notice/Notice'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
@@ -36,15 +37,17 @@ function onDismiss(): void {
 </script>
 
 <template>
-  <div
+  <Notice
     v-if="visible"
-    role="note"
+    band="info"
+    dismissible
+    :dismiss-label="$t('agent.dismiss')"
     :aria-label="$t('agent.freeUseNoticeLabel')"
     :data-placement="placement"
-    class="flex items-start gap-3 rounded-lg bg-primary/30 px-4 py-3 text-foreground"
+    @dismiss="onDismiss"
   >
-    <p class="my-0 min-w-0 flex-1 text-sm/5">
-      {{ $t('agent.firstChatFreeNotice') }}
+    {{ $t('agent.firstChatFreeNotice') }}
+    <template #link>
       <Button
         variant="link"
         size="unset"
@@ -52,21 +55,11 @@ function onDismiss(): void {
         :href="AGENT_COST_DOCS_URL"
         target="_blank"
         rel="noopener noreferrer"
-        class="inline p-0 text-sm/5 font-normal text-foreground underline underline-offset-4"
+        class="p-0 text-sm/5 font-normal text-foreground underline underline-offset-4"
         @click="emit('notice', { action: 'learn_more_clicked', placement })"
       >
         {{ $t('g.learnMore') }}
       </Button>
-    </p>
-    <Button
-      type="button"
-      variant="muted-textonly"
-      size="icon-sm"
-      :aria-label="$t('agent.dismiss')"
-      class="shrink-0"
-      @click="onDismiss"
-    >
-      <i aria-hidden="true" class="icon-[lucide--x] size-5" />
-    </Button>
-  </div>
+    </template>
+  </Notice>
 </template>

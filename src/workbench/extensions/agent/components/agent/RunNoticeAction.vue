@@ -14,7 +14,8 @@ defineEmits<{ run: [] }>()
 <template>
   <Button
     type="button"
-    variant="muted-textonly"
+    variant="outline"
+    class="border-border"
     size="sm"
     :aria-label="$t(name, { workflowName })"
     @click="$emit('run')"
