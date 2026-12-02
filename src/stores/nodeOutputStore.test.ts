@@ -123,6 +123,25 @@ describe('nodeOutputStore setNodeOutputsByExecutionId with merge', () => {
     expect(store.getNodeImageUrls(node)).toEqual([])
   })
 
+  it('replaces an output whose image entries are null with the next run', () => {
+    const store = useNodeOutputStore()
+    const node = createMockNode({ id: 1 })
+    const executionId = createNodeExecutionId([node.id])
+    store.setNodeOutputsByExecutionId(
+      executionId,
+      createMockOutputs(fromAny([null]))
+    )
+
+    store.setNodeOutputsByExecutionId(
+      executionId,
+      createMockOutputs([{ filename: 'next.png' }])
+    )
+
+    expect(
+      store.getNodeOutputs(node)?.images?.map(({ filename }) => filename)
+    ).toEqual(['next.png'])
+  })
+
   it('carries preview_id on the view URL', () => {
     const store = useNodeOutputStore()
     const node = createMockNode({ id: 1 })

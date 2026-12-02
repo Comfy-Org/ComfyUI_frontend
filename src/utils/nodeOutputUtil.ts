@@ -14,13 +14,13 @@ export interface NodeOutputLayers<T = NodeExecutionOutput> {
 }
 
 export function isInputPreviewOutput(
-  output: Pick<NodeExecutionOutput, 'images'> | undefined
+  output: { images?: (ResultItem | null)[] } | undefined
 ): output is InputPreviewOutput {
   const images = output?.images
   return (
     Array.isArray(images) &&
     images.length > 0 &&
-    images.every((image) => image.type === 'input')
+    images.every((image) => image?.type === 'input')
   )
 }
 
