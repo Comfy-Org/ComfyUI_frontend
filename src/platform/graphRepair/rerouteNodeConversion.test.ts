@@ -4,7 +4,8 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { WorkflowJSON04 } from '@comfyorg/graph-model/workflowSchema'
 
 import {
@@ -373,5 +374,58 @@ describe('Reroute node conversion', () => {
     expect(converted).toBe(0)
     expect(plan.skipped.map((skip) => skip.reason)).toContain(reason)
     expect(serialize(graph)).toEqual(before)
+  })
+})
+
+describe('Reroute node conversion inside a subgraph', () => {
+  function addNode(
+    graph: LGraph,
+    type: string,
+    inputs: string[],
+    outputs: string[]
+  ) {
+    const node = new LGraphNode(type)
+    node.type = type
+    for (const slotType of inputs) node.addInput(slotType, slotType)
+    for (const slotType of outputs) node.addOutput(slotType, slotType)
+    graph.add(node)
+    return node
+  }
+
+  function subgraphWithReroutes() {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'in', type: 'IMAGE' }],
+      outputs: [{ name: 'out', type: 'IMAGE' }]
+    })
+    const fromInput = addNode(subgraph, 'Reroute', ['*'], ['*'])
+    const target = addNode(subgraph, 'Target', ['IMAGE'], [])
+    const source = addNode(subgraph, 'Source', [], ['IMAGE'])
+    const toOutput = addNode(subgraph, 'Reroute', ['*'], ['*'])
+    subgraph.inputNode.slots[0].connect(fromInput.inputs[0], fromInput)
+    fromInput.connect(0, target, 0)
+    source.connect(0, toOutput, 0)
+    subgraph.outputNode.slots[0].connect(toOutput.outputs[0], toOutput)
+    return { subgraph, fromInput, toOutput, source }
+  }
+
+  it('converts a Reroute node that feeds a subgraph output', () => {
+    const { subgraph, toOutput, source } = subgraphWithReroutes()
+    const [outputLinkId] = subgraph.outputNode.slots[0].linkIds
+
+    const converted = convertRerouteNodes(subgraph, [toOutput])
+
+    expect(converted).toBe(1)
+    expect(subgraph.getNodeById(toOutput.id)).toBeNull()
+    const link = subgraph.getLink(outputLinkId)
+    expect([link?.origin_id, link?.origin_slot]).toEqual([source.id, 0])
+    expect(link?.parentId).toBeDefined()
+  })
+
+  it('leaves a Reroute node fed by a subgraph input as a node', () => {
+    const { subgraph, fromInput } = subgraphWithReroutes()
+
+    const plan = planRerouteNodeConversion(subgraph, [fromInput])
+
+    expect(plan.skipped.map((skip) => skip.reason)).toEqual(['subgraphInput'])
   })
 })
