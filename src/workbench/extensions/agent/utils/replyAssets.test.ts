@@ -442,7 +442,7 @@ describe('replyAssetResultItem', () => {
       distribution.isCloud = isCloud
 
       const item = replyAssetResultItem({
-        url: 'https://x/api/view?filename=a.mp4&type=output',
+        url: `${window.location.origin}/api/view?filename=a.mp4&type=output`,
         filename: 'a.mp4',
         kind: 'video'
       })
@@ -477,6 +477,11 @@ describe('replyAssetResultItem', () => {
     {
       case: 'an external link',
       url: 'https://cdn.example.com/out/clip.mp4',
+      filename: 'clip.mp4'
+    },
+    {
+      case: 'a /view url on another origin',
+      url: 'https://other.example.com/api/view?filename=clip.mp4&subfolder=video&type=output',
       filename: 'clip.mp4'
     }
   ])(

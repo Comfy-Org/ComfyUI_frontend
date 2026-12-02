@@ -32,12 +32,23 @@ function renderVideo(result: AugmentedResultItem) {
   return screen.getByTestId('result-video-source')
 }
 
+function stubLoad() {
+  return vi
+    .spyOn(HTMLMediaElement.prototype, 'load')
+    .mockImplementation(() => {})
+}
+
 const jobOutput: AugmentedResultItem = {
   filename: 'clip_00001_.mp4',
   subfolder: '',
   type: 'output',
   nodeId: '3',
   mediaType: 'video'
+}
+
+const agentOutput: AugmentedResultItem = {
+  ...jobOutput,
+  url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
 }
 
 const assetPanelItem: AugmentedResultItem = {
@@ -105,13 +116,7 @@ describe('ResultVideo', () => {
 
   it('falls back to the item url when the VHS preview fails to load', async () => {
     setVhsAdvancedPreviews(true)
-    const load = vi
-      .spyOn(HTMLMediaElement.prototype, 'load')
-      .mockImplementation(() => {})
-    const agentOutput: AugmentedResultItem = {
-      ...jobOutput,
-      url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
-    }
+    const load = stubLoad()
 
     const source = renderVideo(agentOutput)
     expect(source.getAttribute('src')).toMatch(/^\/api\/viewvideo\?/)
@@ -120,6 +125,17 @@ describe('ResultVideo', () => {
 
     expect(source.getAttribute('src')).toBe(agentOutput.url)
     expect(source.getAttribute('type')).toBe('video/mp4')
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('falls back when the video element itself reports the error', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = stubLoad()
+
+    const source = renderVideo(agentOutput)
+    await fireEvent.error(screen.getByTestId('result-video'))
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
     expect(load).toHaveBeenCalledOnce()
   })
 

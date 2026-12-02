@@ -271,12 +271,14 @@ function isResultItemType(value: string | null): value is ReplyResultItemType {
 
 /**
  * The ComfyUI `/view` query `url` serves `filename` from, or null when `url`
- * is not a `/view` URL for that file (an asset route, an external link, a
- * name taken from the path).
+ * is not a same-origin `/view` URL for that file (an asset route, an external
+ * link, a name taken from the path). Loopback URLs are already rehomed onto
+ * the page origin by `resolveAgentAssetUrl`.
  */
 function viewQueryFor(url: string, filename: string): URLSearchParams | null {
   const parsed = parseUrl(url, window.location.origin)
-  if (!parsed || !parsed.pathname.endsWith('/view')) return null
+  if (!parsed || parsed.origin !== window.location.origin) return null
+  if (!parsed.pathname.endsWith('/view')) return null
   if (parsed.searchParams.get('filename') !== filename) return null
   return parsed.searchParams
 }

@@ -1,9 +1,11 @@
 <template>
   <video
     ref="video"
+    data-testid="result-video"
     controls
     :autoplay="autoplay"
     class="max-h-[90vh] max-w-[90vw]"
+    @error="onSourceError"
   >
     <source
       data-testid="result-video-source"
