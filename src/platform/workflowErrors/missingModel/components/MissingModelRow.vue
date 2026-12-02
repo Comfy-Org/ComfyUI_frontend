@@ -80,7 +80,7 @@
         </span>
       </span>
 
-      <template v-if="isCloud && canCloudImport">
+      <template v-if="showImportAction">
         <Button
           v-if="!isCloudImportDownloadActive"
           data-testid="missing-model-import"
@@ -177,6 +177,20 @@
       </template>
 
       <Button
+        v-if="showAskAgentAction"
+        data-testid="missing-model-ask-agent"
+        variant="secondary"
+        size="sm"
+        class="shrink-0 focus-visible:ring-inset"
+        :aria-label="askAgentLabel"
+        @click="handleAskAgent"
+      >
+        <span class="min-w-0 truncate text-foreground">
+          {{ t('rightSidePanel.askAgent') }}
+        </span>
+      </Button>
+
+      <Button
         v-if="!hasMultipleReferences && !isUnknownCategory && primaryReference"
         data-testid="missing-model-locate"
         variant="muted-textonly"
@@ -260,6 +274,8 @@ import { useMissingModelDownload } from '@/platform/workflowErrors/missingModel/
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { buildMissingModelErrorContext } from '@/platform/workflowErrors/panel/buildAgentErrorContext'
 import {
   isModelDownloadable,
   isTrustedHuggingFaceUrl,
@@ -366,6 +382,7 @@ const downloadable = computed(() => {
 })
 
 const showDownloadAction = computed(() => !isCloud && downloadable.value)
+const showImportAction = computed(() => isCloud && canCloudImport)
 const gatedRepoUrl = computed(() => {
   const url = model.representative.url
   const repoUrl = url ? gatedRepoUrlFor(url) : undefined
@@ -374,6 +391,29 @@ const gatedRepoUrl = computed(() => {
 const showGatedRepoAction = computed(
   () => showDownloadAction.value && !!gatedRepoUrl.value
 )
+
+const { canAskAgent, askAgentAboutIssues } = useAskAgentPort()
+
+const showAskAgentAction = computed(
+  () =>
+    canAskAgent.value &&
+    !showImportAction.value &&
+    !showDownloadAction.value &&
+    !model.replacements?.length
+)
+
+const askAgentLabel = computed(() =>
+  t(
+    'rightSidePanel.askAgentAbout',
+    { title: model.name },
+    { escapeParameter: false }
+  )
+)
+
+function handleAskAgent() {
+  void askAgentAboutIssues(buildMissingModelErrorContext(model, directory))
+}
+
 const usesNativeModelAccess = !!window.__comfyDesktop2?.openModelAccessPage
 const gatedDownloadDescriptionId = useId()
 

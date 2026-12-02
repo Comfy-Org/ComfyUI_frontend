@@ -76,3 +76,59 @@ test.describe('Ask agent about errors', { tag: ['@cloud', '@ui'] }, () => {
     })
   })
 })
+
+test.describe(
+  'Ask agent about an unresolved missing model',
+  { tag: ['@cloud', '@ui'] },
+  () => {
+    test.use({
+      initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
+      objectInfo: 'server'
+    })
+
+    test('preserves the workflow and attaches only the model without a direct remedy', async ({
+      comfyPage
+    }) => {
+      const page = comfyPage.page
+      const agentPanel = new AgentPanel(page)
+
+      await comfyPage.workflow.loadWorkflow(
+        'missing/cloud_missing_model_import_sections'
+      )
+      const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
+      await expect(overlay).toBeVisible()
+      await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+
+      const group = page.getByTestId(TestIds.dialogs.missingModelsGroup)
+      const unsupported = group.getByTestId(
+        TestIds.dialogs.missingModelUnsupportedSection
+      )
+      await expect(
+        unsupported.getByTestId(TestIds.dialogs.missingModelImport)
+      ).toHaveCount(0)
+      await expect(
+        unsupported.getByTestId(TestIds.dialogs.missingModelDownload)
+      ).toHaveCount(0)
+
+      const askAgent = unsupported.getByTestId('missing-model-ask-agent')
+      await expect(askAgent).toHaveAccessibleName(
+        'Ask agent about cloud_unknown_model.safetensors'
+      )
+      const workflowBefore =
+        await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
+
+      await askAgent.click()
+
+      const chip = page.getByTestId('error-reference-chip')
+      await expect(agentPanel.root).toBeVisible()
+      await expect(chip).toContainText('cloud_unknown_model.safetensors')
+      await expect(chip).toHaveAttribute(
+        'title',
+        'Missing model "cloud_unknown_model.safetensors" (widget image)'
+      )
+      expect(
+        await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
+      ).toEqual(workflowBefore)
+    })
+  }
+)
