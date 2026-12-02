@@ -428,6 +428,66 @@ describe('autoExposeKnownPreviewNodes', () => {
     ])
   })
 
+  it.for<{
+    type: string
+    inputs: string[]
+    outputs: string[]
+    exposures: number
+  }>([
+    { type: 'SaveVideo', inputs: ['VIDEO'], outputs: [], exposures: 1 },
+    { type: 'SaveAudio', inputs: ['AUDIO'], outputs: [], exposures: 1 },
+    {
+      type: 'TripoImageToModelNode',
+      inputs: ['IMAGE'],
+      outputs: ['FILE_3D_GLB'],
+      exposures: 0
+    },
+    {
+      type: 'Preview3D',
+      inputs: ['STRING,FILE_3D_GLB,FILE_3D', 'IMAGE'],
+      outputs: [],
+      exposures: 0
+    },
+    {
+      type: 'SaveImageWebsocket',
+      inputs: ['IMAGE'],
+      outputs: [],
+      exposures: 0
+    }
+  ])(
+    'auto-exposes $exposures previews of a fresh interior $type node',
+    ({ type, inputs, outputs, exposures }) => {
+      useNodeDefStore().addNodeDef({
+        name: type,
+        display_name: type,
+        category: 'test',
+        python_module: 'nodes',
+        description: '',
+        input: {
+          required: Object.fromEntries(
+            inputs.map((inputType, index) => [`input${index}`, [inputType, {}]])
+          )
+        },
+        output: outputs,
+        output_is_list: outputs.map(() => false),
+        output_name: outputs,
+        output_node: true
+      })
+      const subgraph = createTestSubgraph()
+      const subgraphNode = createTestSubgraphNode(subgraph)
+      subgraph.add(new LGraphNode(type, type))
+
+      autoExposeKnownPreviewNodes(subgraphNode)
+
+      expect(
+        usePreviewExposureStore().getExposures(
+          subgraphNode.rootGraph.id,
+          String(subgraphNode.id)
+        )
+      ).toHaveLength(exposures)
+    }
+  )
+
   it('does not auto-expose when host has empty persisted previewExposures (user cleared)', () => {
     const subgraph = createTestSubgraph()
     const subgraphNode = createTestSubgraphNode(subgraph)
