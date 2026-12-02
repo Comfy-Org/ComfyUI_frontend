@@ -12,7 +12,7 @@ import {
 import { z } from 'zod'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { getBuildTimeComfyApiBaseUrl } from '@/config/comfyApi'
+import { getBuildTimeComfyCloudBaseUrl } from '@/config/comfyApi'
 import { bindLocalOpenOnCloudGrant } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import {
   ModelUploadRolloutDisabled,
@@ -57,7 +57,7 @@ async function cloudHeaders(
 
 function cloudUploadUrl(route: string): string | undefined {
   try {
-    const base = new URL(getBuildTimeComfyApiBaseUrl())
+    const base = new URL(getBuildTimeComfyCloudBaseUrl())
     if (base.protocol === 'https:')
       return new URL(`/api${route}`, base.origin).href
   } catch {
