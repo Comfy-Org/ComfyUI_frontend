@@ -123,6 +123,23 @@ describe('createCapabilitiesReader', () => {
     }
   )
 
+  it.for([
+    { wire: { billing_web_topup_hosted_methods: true }, expected: true },
+    { wire: { billing_web_topup_hosted_methods: false }, expected: false },
+    { wire: { billing_web_topup_hosted_methods: 'true' }, expected: undefined },
+    { wire: {}, expected: false }
+  ])(
+    'serves the hosted-method decision $expected as received',
+    async ({ wire, expected }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([httpOk(capabilitiesBody(wire))])
+      const reader = createCapabilitiesReader({ transport, scopeSource })
+
+      expect(await reader.read()).toMatchObject({ status: 'ok' })
+      expect(reader.getSnapshot()?.billingWebTopupHostedMethods).toBe(expected)
+    }
+  )
+
   it('decodes the server answer and reports the resolved scope', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([httpOk(capabilitiesBody())])
@@ -589,7 +606,8 @@ describe('createCapabilitiesReader', () => {
       const { transport } = fakeTransport([
         httpOk(
           capabilitiesBody({
-            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-other' }
+            resolved_for: { user_id: 'uid-1', workspace_id: 'ws-other' },
+            billing_web_topup_hosted_methods: true
           })
         )
       ])

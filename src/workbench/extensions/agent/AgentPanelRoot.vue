@@ -1015,13 +1015,14 @@ function targetWorkflowTurnContext(
   const target = originWorkflow(origin)
   if (!target) return undefined
   const id = cloudIdFor(target)
+  const pinned = {
+    tabPath: target.path,
+    tabInstanceId: target.instanceId,
+    boundIdAtSend: bindingStore.workflowIdFor(target.path)
+  }
   return id === undefined
-    ? {
-        tabPath: target.path,
-        tabInstanceId: target.instanceId,
-        canMint: target.isTemporary
-      }
-    : { id, tabPath: target.path, tabInstanceId: target.instanceId }
+    ? { ...pinned, canMint: target.isTemporary }
+    : { id, ...pinned }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -1105,13 +1106,26 @@ function onWorkflowAdopted(
   previousWorkflowId: string | null
 ): void {
   if (sent === undefined) return
+  const tab = originWorkflow(sent)
+  if (tab === undefined) return
+  const reboundTo = bindingStore.workflowIdFor(tab.path)
+  if (
+    reboundTo !== undefined &&
+    reboundTo !== workflowId &&
+    reboundTo !== sent.boundIdAtSend
+  )
+    return
+  const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
-      ? bindingStore.tabPathFor(workflowId) === undefined &&
+      ? tabWorkflowId === undefined &&
+        bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId
+      : sent.id === workflowId &&
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
+        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, tab.path)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1289,6 +1303,7 @@ const {
     current: targetWorkflowTurnContext,
     ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
+    liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
     prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
