@@ -520,7 +520,7 @@ figcaption { font-size: 10pt; color: #555; }
 ${totals.map(totalsRow).join('\n')}
 <tr class="overall">${totalsRow(overall).slice(4)}
 </table>
-<p>The categories are the acceptance criteria page's. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
+<p>The categories are those of the <a href="https://app.notion.com/p/41d6d73d365081dd807ff7e3623109a8">acceptance criteria page</a>. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
 ${issuesHtml(items)}
 ${CATEGORY_ORDER.map((category) =>
   categoryHtml(
