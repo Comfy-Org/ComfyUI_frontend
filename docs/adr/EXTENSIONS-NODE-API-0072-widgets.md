@@ -81,7 +81,9 @@ This ADR records how the API reaches widgets through those owners.
      the node has the type's widgets in the type's order again.
    - Which values those widgets get depends on the host's experimental
      setting `Comfy.Workflow.NamedValuesRestore` (`LiteGraph.namedValuesRestore`),
-     off by default. Off, the values are restored by position, so after a
+     on by default (`defaultValue: true` in `coreSettings.ts`; the
+     LiteGraph field starts `false` until the settings load). Off, the
+     values are restored by position, so after a
      `reorder` or `move` each widget gets the value of the one saved in its
      place, and after a `remove` each later widget gets the value of the
      one after it and the last its default: the values land on the wrong
@@ -437,19 +439,23 @@ keep the widget's own value. The ticket to file:
   `graphToPrompt` embeds. When it lands, `context` gains `'workflow'` and
   `'embedded'` as a patch.
 
-A node's widgets are restored by position unless the experimental named
-restore is on (decision 5). Filed as [#23744](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23744):
+A node's widgets are restored by name by default; restored by position
+when the experimental named restore is turned off, or for a workflow saved
+without `widgets_values_named` (decision 5). An earlier text said by position
+by default. Filed as [#23744](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23744)
+for the by-position case:
 
-- **Title:** Undo, redo and reload restore widget values by position, so a
-  widget removed or moved after its node is made shifts the values after it.
+- **Title:** With named restore off, undo, redo and reload restore widget
+  values by position, so a widget removed or moved after its node is made
+  shifts the values after it.
 - **Reproduction:** on a KSampler, move `steps` to the front from an
   extension (splice `node.widgets`), set `cfg`, then undo the `cfg` change:
   `seed` holds 8, `control_after_generate` 42 and `steps` `"fixed"`, and
   the queued prompt sends them so. With `Comfy.Workflow.NamedValuesRestore`
   on, the values stay with their widgets.
-- **Suggested direction:** restore by name by default where the saved node
-  has `widgets_values_named`, which every save already writes, and keep
-  restoring by position for workflows saved without it.
+- **Suggested direction:** make named restore stable rather than
+  experimental, keeping by-position restore for workflows saved without
+  `widgets_values_named`.
 
 A DOM widget's fixed height used to be ignored on Vue nodes (decision 8),
 filed as [#23743](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23743).
