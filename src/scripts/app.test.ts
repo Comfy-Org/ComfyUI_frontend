@@ -4770,23 +4770,34 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastPromptError).toBeNull()
       })
 
+      const unchangedRunError = {
+        type: 'PAYMENT_REQUIRED',
+        message: 'A workspace budget has been reached.',
+        details: ''
+      }
+
       it.for([
         [
           'with the hard-caps flag off',
-          { onCloud: true, hardCapsEnabled: false }
+          { onCloud: true, hardCapsEnabled: false },
+          { ...unchangedRunError, reason: 'budget_exceeded' }
         ],
-        ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+        [
+          'off Cloud',
+          { onCloud: false, hardCapsEnabled: true },
+          unchangedRunError
+        ]
       ] as const)(
-        'keeps an Owner refusal in the run error %s',
-        async ([, gate]) => {
+        'keeps an Owner refusal in the unchanged run error %s',
+        async ([, gate, runError]) => {
           refuseRun(ownerCapRefusal, gate)
 
           await app.queuePrompt(0)
 
           expect(budgetRefusalDialogOpen()).toBe(false)
-          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
-            type: 'PAYMENT_REQUIRED'
-          })
+          expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
+            runError
+          )
         }
       )
     })
