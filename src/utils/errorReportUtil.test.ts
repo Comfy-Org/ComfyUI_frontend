@@ -27,7 +27,7 @@ function buildError(serverLogs: unknown): ErrorReportData {
     exceptionType: 'RuntimeError',
     exceptionMessage: 'boom',
     systemStats: baseSystemStats,
-    serverLogs: serverLogs as string,
+    serverLogs,
     workflow: baseWorkflow
   }
 }
@@ -48,5 +48,48 @@ describe('generateErrorReport', () => {
     expect(report).not.toContain('[object Object]')
     expect(report).toContain('"entries"')
     expect(report).toContain('"msg": "hello"')
+  })
+})
+
+describe('report source safety', () => {
+  it('redacts nested credentials before rendering structured logs', () => {
+    const report = generateErrorReport(
+      buildError({
+        entries: [{ apiKey: 'private-value', msg: 'runtime limit' }]
+      })
+    )
+
+    expect(report).toContain('runtime limit')
+    expect(report).toContain('[redacted by the debug report]')
+    expect(report).not.toContain('private-value')
+  })
+
+  it('keeps log fences intact and truncates at a character boundary', () => {
+    const report = generateErrorReport(
+      buildError('🙂' + 'a'.repeat(39999) + '\n`````')
+    )
+    const splitPairReport = generateErrorReport(
+      buildError('🙂' + 'a'.repeat(39999))
+    )
+
+    expect(report).toContain('``````text\n')
+    expect(report).toContain('\n`````\n``````\n')
+    expect(splitPairReport).toContain('…(2 earlier characters trimmed)…')
+    expect(splitPairReport).toContain('trimmed)…\naaaa')
+  })
+
+  it('keeps logs and the error when workflow serialization fails', () => {
+    const error = buildError('runtime limit')
+    Object.defineProperty(error, 'workflow', {
+      get() {
+        throw new Error('unavailable workflow')
+      }
+    })
+
+    const report = generateErrorReport(error)
+
+    expect(report).toContain('runtime limit')
+    expect(report).toContain('RuntimeError')
+    expect(report).toContain('_Source unavailable._')
   })
 })
