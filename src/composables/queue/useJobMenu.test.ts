@@ -268,6 +268,7 @@ describe('useJobMenu', () => {
     beforeEach(() => {
       distribution.isCloud = true
       vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.cancelJob).mockResolvedValue({ cancelled: true })
       onTestFinished(() => {
         distribution.isCloud = false
       })
@@ -299,6 +300,25 @@ describe('useJobMenu', () => {
         await cancelJob()
 
         expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      }
+    )
+
+    it.for([
+      ['the server dispatched no cancel', { cancelled: false }],
+      ['the response body is not a cancel response', undefined]
+    ] as const)(
+      'reports nothing for a held job when %s',
+      async ([, response]) => {
+        vi.mocked(api.cancelJob).mockResolvedValueOnce(response)
+        const trackBillingEvent = recordBillingEvents()
+        const { cancelJob } = mountJobMenu()
+        setCurrentItem(createJobItem({ state: 'held' }))
+
+        await cancelJob()
+
+        expect(api.cancelJob).toHaveBeenCalledWith('job-1')
+        expect(queueStoreMock.update).toHaveBeenCalled()
         expect(trackBillingEvent).not.toHaveBeenCalled()
       }
     )

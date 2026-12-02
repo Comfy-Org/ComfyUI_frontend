@@ -82,14 +82,16 @@ export function useJobMenu(
     if (!target) return
     if (isActiveJobState(target.state)) await api.cancelJob(target.id)
     if (target.state === 'held') {
-      await api.cancelJob(target.id)
-      trackHeldJobsEvent({
-        operation: 'held_jobs',
-        stage: 'cancelled',
-        outcome: 'success',
-        source: 'menu',
-        job_count: 1
-      })
+      const response = await api.cancelJob(target.id)
+      if (response?.cancelled) {
+        trackHeldJobsEvent({
+          operation: 'held_jobs',
+          stage: 'cancelled',
+          outcome: 'success',
+          source: 'menu',
+          job_count: 1
+        })
+      }
     }
     executionStore.clearInitializationByJobId(target.id)
     await queueStore.update()

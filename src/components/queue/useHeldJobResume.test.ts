@@ -75,7 +75,9 @@ describe('useHeldJobResume', () => {
   beforeEach(() => {
     resumeHeldJobs = vi.fn()
     vi.spyOn(api, 'resumeHeldJobs').mockImplementation(resumeHeldJobs)
-    cancelJobsSpy = vi.spyOn(api, 'cancelJobs').mockResolvedValue()
+    cancelJobsSpy = vi
+      .spyOn(api, 'cancelJobs')
+      .mockImplementation(async (jobIds) => ({ cancelled: jobIds }))
     updateQueue = vi.spyOn(useQueueStore(), 'update').mockResolvedValue()
   })
 
@@ -310,7 +312,7 @@ describe('useHeldJobResume', () => {
     const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
     cancelJobsSpy
       .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
-      .mockResolvedValueOnce()
+      .mockResolvedValueOnce({ cancelled: ['held-100'] })
     const { cancelJobs } = setupComposable()
 
     const cancelled = await cancelJobs(jobIds)
@@ -384,7 +386,9 @@ describe('useHeldJobResume', () => {
     it('reports the selected cancel with only the jobs the server cancelled, and the failed batch as an error', async () => {
       const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
       const refusal = new Error('Failed to cancel jobs: 400')
-      cancelJobsSpy.mockRejectedValueOnce(refusal).mockResolvedValueOnce()
+      cancelJobsSpy
+        .mockRejectedValueOnce(refusal)
+        .mockResolvedValueOnce({ cancelled: ['held-100'] })
       const trackBillingEvent = recordBillingEvents()
       const { cancelJobs } = setupComposable()
 
@@ -414,6 +418,54 @@ describe('useHeldJobResume', () => {
       expect(trackBillingEvent).not.toHaveBeenCalled()
     })
 
+    it('counts only the jobs the server confirmed cancelled', async () => {
+      cancelJobsSpy.mockResolvedValueOnce({ cancelled: ['held-2'] })
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      const settled = await cancelJobs(['held-1', 'held-2', 'held-3'])
+
+      expect(settled).toEqual(['held-1', 'held-2', 'held-3'])
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'selected',
+        job_count: 1
+      })
+    })
+
+    it.for<[string, Awaited<ReturnType<typeof api.cancelJobs>>]>([
+      ['confirmed no cancellations', { cancelled: [] }],
+      ['sent a body that is not a cancel response', undefined]
+    ])('reports no cancel when the server %s', async ([, response]) => {
+      cancelJobsSpy.mockResolvedValueOnce(response)
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      const settled = await cancelJobs(['held-1'])
+
+      expect(settled).toEqual(['held-1'])
+      expect(updateQueue).toHaveBeenCalled()
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('does not count a repeated cancel of jobs the server already cancelled', async () => {
+      cancelJobsSpy
+        .mockResolvedValueOnce({ cancelled: ['held-1', 'held-2'] })
+        .mockResolvedValueOnce({ cancelled: [] })
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      await cancelJobs(['held-1', 'held-2'])
+      await cancelJobs(['held-1', 'held-2'])
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ stage: 'cancelled', job_count: 2 })
+      )
+    })
+
     it('sends no event and no error with budget hard caps off', async () => {
       vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = false
       resumeHeldJobs
@@ -424,7 +476,7 @@ describe('useHeldJobResume', () => {
         })
         .mockResolvedValueOnce({ ok: false, reason: 'malformed', status: 200 })
       cancelJobsSpy
-        .mockResolvedValueOnce()
+        .mockResolvedValueOnce({ cancelled: ['held-3'] })
         .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
       const trackBillingEvent = recordBillingEvents()
       const { resumeJobs, cancelJobs } = setupComposable()

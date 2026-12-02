@@ -141,8 +141,8 @@ export function useHeldJobResume() {
 
   const cancelBatch = wrapWithErrorHandlingAsync(
     async (jobIds: string[]) => {
-      await api.cancelJobs(jobIds)
-      return jobIds
+      const response = await api.cancelJobs(jobIds)
+      return { jobIds, confirmedCount: response?.cancelled.length ?? 0 }
     },
     (error) => {
       reportHeldJobsFailure(error, 'held_jobs_cancel_failed')
@@ -151,21 +151,25 @@ export function useHeldJobResume() {
   )
 
   async function cancelJobs(jobIds: string[]): Promise<string[]> {
-    const cancelled: string[] = []
+    const settled: string[] = []
+    let confirmedCount = 0
     for (const batch of chunk(jobIds, CANCEL_BATCH_LIMIT)) {
-      cancelled.push(...((await cancelBatch(batch)) ?? []))
+      const result = await cancelBatch(batch)
+      if (!result) continue
+      settled.push(...result.jobIds)
+      confirmedCount += result.confirmedCount
     }
     await queueStore.update()
-    if (cancelled.length) {
+    if (confirmedCount) {
       trackHeldJobsEvent({
         operation: 'held_jobs',
         stage: 'cancelled',
         outcome: 'success',
         source: 'selected',
-        job_count: cancelled.length
+        job_count: confirmedCount
       })
     }
-    return cancelled
+    return settled
   }
 
   return { resumeJobs, cancelJobs, lastResult, clearResult }
