@@ -450,7 +450,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         within(hero).queryByText(
-          'Add these to the video-minimax-h3 copy Build on Platform, then deploy a new version.'
+          'Add these to video-minimax-h3 copy, then deploy a new version.'
         ) !== null
       ).toBe(sendsToBuild)
       expect(
@@ -508,7 +508,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
     expect(
       within(hero).getByText(
-        "Add these to the R&D's studio Build on Platform, then deploy a new version."
+        "Add these to R&D's studio, then deploy a new version."
       )
     ).toBeInTheDocument()
   })
