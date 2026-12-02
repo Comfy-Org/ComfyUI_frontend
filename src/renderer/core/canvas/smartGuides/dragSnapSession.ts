@@ -204,10 +204,12 @@ function resizeSnap(
 
   const shift = item instanceof LGraphNode ? item.boundingOffset[1] : 0
   const { titleHeight } = positionableBox(item)
-  const index = buildSnapIndex(
-    targetsIn(graph, snapSearchArea(canvas.visible_area), new Set([item])),
-    { ...config, spacing: false, wires: false }
+  const targets = targetsIn(
+    graph,
+    snapSearchArea(canvas.visible_area),
+    new Set([item])
   )
+  let index: SnapIndex | undefined
   let attachment: SnapAttachment = {}
 
   return {
@@ -224,10 +226,16 @@ function resizeSnap(
         height: bounds.height + shift,
         titleHeight
       }
+      const edges = resizeEdgesOf(corner)
+      index ??= buildSnapIndex(
+        targets,
+        { ...config, spacing: false, wires: false },
+        { movingStart: box, resizeEdges: edges }
+      )
       const result = snapResize(
         index,
         box,
-        resizeEdgesOf(corner),
+        edges,
         {
           threshold: thresholdAt(canvas.ds.scale, config.distance),
           attachment
