@@ -55,6 +55,20 @@ test.describe(
         await agentConversation.activateRecordedWorkflowBeforeSubscribeAck()
         await expect(note).toBeVisible()
         expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
+
+        // An edit made after returning, while the acknowledgment is still
+        // held, must reach the same document once the workflow resumes.
+        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24691#pullrequestreview-6159371795
+        const returnNoteId = await agentConversation.addNoteThroughSearchBox({
+          x: 640,
+          y: 260
+        })
+        const returnNote =
+          agentConversation.vueNodes.getNodeLocator(returnNoteId)
+        await expect(returnNote).toBeVisible()
+        expect(agentConversation.humanOps()).not.toContain(
+          `add_node:${returnNoteId}`
+        )
         agentConversation.resumeWorkflowSubscribe(originalId)
 
         await agentConversation.waitForPendingFrames(
@@ -77,6 +91,16 @@ test.describe(
         await expect
           .poll(() => agentConversation.hostNodeIds(), { timeout: 25_000 })
           .toContain(noteId)
+        await expect(returnNote).toBeVisible()
+        await expect
+          .poll(() => agentConversation.hostNodeIds(), { timeout: 25_000 })
+          .toContain(returnNoteId)
+        expect(
+          agentConversation
+            .humanOpFrames()
+            .filter(({ ops }) => ops.includes(`add_node:${returnNoteId}`))
+            .map(({ workflowId }) => workflowId)
+        ).toEqual([originalId])
       }
     )
   }

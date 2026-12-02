@@ -895,6 +895,9 @@ function startAgentCrdtFollower(
   }
 
   let counterReadFailureReported = false
+  // One sender per edited workflow for the composable's lifetime. Each keeps
+  // that document's Lamport cursors and late-result credits, which must
+  // outlive a drained queue, so entries are released only at teardown.
   const senders = new Map<string | null, OpSender>()
   const heldSenders = new Map<string, number | null>()
   const resultListeners = new Map<
@@ -952,13 +955,25 @@ function startAgentCrdtFollower(
     return sender
   }
   const activeSender = () => senders.get(subscribedWorkflowId.value)
+  // Ops pending when a workflow was held before any lineage was known. Edits
+  // made after the hold, including after returning to the workflow, are not
+  // in this set and survive the acknowledgment that settles it.
+  const unprovenHeldOps = new Map<string, ReadonlySet<string>>()
   const holdSender = (workflowId: string): void => {
-    if (!heldSenders.has(workflowId))
+    const sender = senders.get(workflowId)
+    if (!heldSenders.has(workflowId)) {
       heldSenders.set(workflowId, bridge.currentLineageSeq)
-    senders.get(workflowId)?.suspend()
+      sender?.suspend()
+      if (sender && bridge.currentLineageSeq === null)
+        unprovenHeldOps.set(workflowId, sender.sealPendingOpIds())
+      return
+    }
+    sender?.suspend()
   }
   const releaseHeldSender = (workflowId: string | null): void => {
-    if (workflowId === null || !heldSenders.delete(workflowId)) return
+    if (workflowId === null) return
+    unprovenHeldOps.delete(workflowId)
+    if (!heldSenders.delete(workflowId)) return
     senders.get(workflowId)?.resume()
   }
   const confirmSenderSubscription = (
@@ -968,9 +983,10 @@ function startAgentCrdtFollower(
     if (workflowId === null || acknowledgedWorkflowId !== workflowId) return
     // A first acknowledgment cannot prove what an edit made before it
     // belongs to. A persisted lineage learned on return cannot prove it either.
-    if (heldSenders.get(workflowId) === null) {
+    const unproven = unprovenHeldOps.get(workflowId)
+    if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)
-      senders.get(workflowId)?.abortAll()
+      senders.get(workflowId)?.abortOps(unproven)
     }
     drainRejectedOps(workflowId)
     releaseHeldSender(workflowId)

@@ -38,6 +38,14 @@ unconfirmed on a direct switch between two tabs with chats settles
 `unconfirmed`. Closing that gap needs per-workflow queues in `opSender` or the
 bounded drain under Alternatives considered.
 
+Amended 2026-12-02 by PM-2451: the follower now keeps one sender per workflow,
+so a held workflow no longer blocks another and a move to another workflow's
+chat holds rather than aborts. A held workflow that is never revisited keeps
+its batches parked until the follower is torn down. When a workflow is held
+before any lineage is known, the acknowledgment on return settles only the
+ops that were pending when the hold began; edits made after returning are
+sent to the acknowledged lineage.
+
 ## Context
 
 The human write leg (`opSender`) mints each batch against the workflow the

@@ -284,6 +284,34 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({ node_id: 'a-after-ack' })
   })
 
+  // Review: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24691#pullrequestreview-6159371795
+  it('keeps an edit made after returning, before the ack, when an older pre-lineage edit was parked', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    bridge().currentLineageSeq = null
+    bridge().isCatchingUp = true
+    await enqueue([deleteNode('a-before-ack')])
+    await switchWorkflow(workflowId, 'wf-b')
+    vi.advanceTimersByTime(500)
+    await switchWorkflow(workflowId, 'wf-a')
+    bridge().isCatchingUp = false
+    await enqueue([deleteNode('a-after-return')])
+    expect(clientState.sent).toHaveLength(0)
+
+    bridge().currentLineageSeq = 7
+    ackResubscribe('wf-a', 7)
+
+    const settled = devLogState.recordDevEvent.mock.calls
+      .filter(([event]) => event === 'human_ops_settled')
+      .flatMap(([, d]) => (d as { ops: { node_id: string }[] }).ops)
+      .map((op) => op.node_id)
+    expect(settled).not.toContain('a-after-return')
+    expect(clientState.sent).toHaveLength(1)
+    expect(clientState.sent[0]).toMatchObject({ workflowId: 'wf-a' })
+    expect(clientState.sent.flatMap((batch) => batch.ops)).toEqual([
+      expect.objectContaining({ node_id: 'a-after-return' })
+    ])
+  })
+
   it('guards status from a late workflow A result while workflow B is active', async () => {
     const { workflowId, enqueue, status } = mountFollower('wf-a')
 

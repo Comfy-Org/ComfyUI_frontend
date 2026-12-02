@@ -179,6 +179,18 @@ export interface OpSender {
    * re-addressing them to the new lineage would apply them twice.
    */
   abortAll(): void
+  /**
+   * Seal the open admission group and return the op ids of every unsettled
+   * op. Ops admitted afterwards land in later batches, so `abortOps` with
+   * this set settles exactly the work that was pending now.
+   */
+  sealPendingOpIds(): ReadonlySet<string>
+  /**
+   * Settle, as `abortAll` would, every unsettled batch carrying one of
+   * `opIds`. Later batches stay queued in mint order and the Lamport cursors
+   * are kept, because those batches were minted above them.
+   */
+  abortOps(opIds: ReadonlySet<string>): void
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -846,6 +858,45 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           'doc_reset'
         )
       )
+    },
+    sealPendingOpIds() {
+      seal()
+      pump()
+      const ids = new Set<string>()
+      if (inFlight) for (const opId of inFlight.opIds) ids.add(opId)
+      for (const batch of queue.slice(queueHead))
+        for (const op of batch.ops) ids.add(op.op_id)
+      return ids
+    },
+    abortOps(opIds) {
+      if (opIds.size === 0) return
+      const carries = (ops: readonly Op[]) =>
+        ops.some((op) => opIds.has(op.op_id))
+      const notify = guardedSettlementNotifier(
+        'failure_settling_agent_op_sender_abort',
+        'doc_reset'
+      )
+      const queued = queue.slice(queueHead)
+      queue.length = 0
+      queueHead = 0
+      for (const batch of queued) if (!carries(batch.ops)) queue.push(batch)
+      const active = inFlight
+      if (active && carries(active.ops)) {
+        if (active.timer) clearTimeout(active.timer)
+        inFlight = null
+        retire(active, 0)
+        notify(
+          {
+            state: active.sends > 0 ? 'unconfirmed' : 'undeliverable',
+            ops: active.ops
+          },
+          active.workflowId
+        )
+      }
+      for (const batch of queued)
+        if (carries(batch.ops))
+          notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      pump()
     },
     detach() {
       if (detached) return
