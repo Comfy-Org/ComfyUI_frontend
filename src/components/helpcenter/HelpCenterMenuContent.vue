@@ -360,8 +360,8 @@ const menuItems = computed<MenuItem[]>(() => {
       visible: showAskAgent.value,
       action: () => {
         trackResourceClick('agent', false)
+        emit('close')
         void agentPanel.open().then((opened) => {
-          emit('close')
           if (opened) composerStore.focusAtEnd()
         })
       }

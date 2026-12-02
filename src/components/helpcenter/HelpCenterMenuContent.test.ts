@@ -38,6 +38,9 @@ const distribution = vi.hoisted(() => ({
 }))
 
 const managerState = vi.hoisted(() => ({ isNewManagerUI: { value: false } }))
+const consent = vi.hoisted(() => ({
+  withConsent: async (_trigger: string, onAccept: () => void) => onAccept()
+}))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
@@ -55,7 +58,8 @@ vi.mock<unknown>(
   import('@/workbench/extensions/agent/composables/agent/useAgentConsent'),
   () => ({
     useAgentConsent: () => ({
-      withConsent: async (_trigger: string, onAccept: () => void) => onAccept()
+      withConsent: (trigger: string, onAccept: () => void) =>
+        consent.withConsent(trigger, onAccept)
     })
   })
 )
@@ -361,6 +365,15 @@ describe('HelpCenterMenuContent ask agent item', () => {
       is_external: false,
       source: 'help_center'
     })
+    expect(emitted('close')).toHaveLength(1)
+  })
+
+  it('closes the menu before the consent dialog shows', async () => {
+    vi.spyOn(consent, 'withConsent').mockReturnValueOnce(new Promise(() => {}))
+    const { user, emitted } = renderComponent()
+
+    await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
+
     expect(emitted('close')).toHaveLength(1)
   })
 
