@@ -72,21 +72,35 @@ stop()
 
 - Hooks are listeners, not overrides. They run after the method the node's
   class already had, in the order the extensions were made, and can change
-  the outcome only where their contract says: `onBeforeConnect` returns
-  `false` to refuse, `onSerialize` returns fields to save,
-  `onBeforePropertyChange` returns the value to store, and `canDrop` returns
-  `true` to take a file.
-- `onBeforeConnect` is told the node's own slot (`side`, `index`) and the
-  other end: `peerNodeId` and `peerIndex`, which are `undefined` for a
-  subgraph's own input or output, and `peerType`, the type of the slot there.
-- `onBeforePropertyChange` is asked before a property is stored, with its
-  `name` and new `value`, and returns the value to store: `undefined` stores
-  the value as given, and the node's current value refuses the change
-  (`setProperty` then answers `false`). Each check sees the value the one
-  before it chose. `onPropertyChanged` then reports the value stored; it
-  changes nothing. A load never rewrites saved data: no check is asked about
-  a value a workflow restores, and `onPropertyChanged` hears it as it was
-  saved.
+  the outcome only where their contract says: `canConnect` returns `false`
+  to refuse a link, `onSerialize` returns fields to save, `validateProperty`
+  takes, normalises or refuses a value, and `canDrop` returns `true` to take
+  a file.
+- A hook the host asks a question has no `on` prefix: `canConnect`,
+  `canDrop` and `validateProperty`. These only answer. They may read the
+  node and the graph, but an edit they make (a `set…` call, a slot or link
+  change, `batch`, `setStatus`, `setProgress`) throws a `TypeError`, and the
+  hook fails. Notifications keep the prefix: `onPropertyChanged`,
+  `onConnectionsChanged`, `onDrop` and the rest.
+- `canConnect` is told the node's own slot (`side`, `index`) and the other
+  end: `peerNodeId` and `peerIndex`, which are `undefined` for a subgraph's
+  own input or output, and `peerType`, the type of the slot there. The host
+  asks it while a link is dragged, so a slot it refuses is not shown as a
+  target, when it picks a slot by type, and before any link is made,
+  including by the pack's own `connectTo`. The hooks at both ends are asked.
+  A drag asks each slot once and keeps the answer until it ends. It is not
+  asked for links a load, an undo, a redo or a paste restores. A type's own
+  `onConnectInput` and `onConnectOutput` still run only when a link is made.
+- `validateProperty` is asked before a property is stored, with its `name`
+  and new `value`. It answers `true` to take the value, `{ valid: true,
+  value }` to store another value instead, or `{ valid: false, message }` to
+  refuse: the old value stays, `setProperty` answers `false`, and the host
+  shows the message in a warning toast. Each check sees the value the one
+  before it normalised to, and the first refusal wins. Any other answer
+  refuses the change and is reported. `onPropertyChanged` then reports the
+  value stored; it changes nothing. A load never rewrites saved data: no
+  check is asked about a value a workflow restores, and `onPropertyChanged`
+  hears it as it was saved.
 - `canDrop` is asked, synchronously, for each file a drag holds over a node,
   and again for each file at the drop. While the file is dragged it has only
   its MIME `type`; its `name` is `undefined` until the drop. `true` takes the
@@ -176,8 +190,15 @@ comfy.defs.extend(packId, ['MyPack.Loader', 'MyPack.Saver'], (builder) => {
   builder.onConfigured((node, data) => {
     console.info(node.id, data.myPackLastRun)
   })
-  builder.onBeforePropertyChange((node, { name, value }) =>
-    name === 'scale' && typeof value !== 'number' ? 1 : undefined
+  builder.validateProperty((node, { name, value }) => {
+    if (name !== 'scale') return true
+    if (typeof value !== 'number') {
+      return { valid: false, message: 'Scale must be a number' }
+    }
+    return { valid: true, value: Math.min(Math.max(value, 0.1), 10) }
+  })
+  builder.canConnect(
+    (node, { side, peerType }) => side !== 'input' || peerType !== 'LATENT'
   )
   builder.onPropertyChanged((node, { name, value }) => {
     console.info(node.id, name, value)
