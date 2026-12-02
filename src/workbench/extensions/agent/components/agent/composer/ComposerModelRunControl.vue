@@ -249,7 +249,13 @@ const runModeMenuItems = computed(() =>
         type="button"
         variant="muted-textonly"
         size="md"
-        :class="cn('min-w-0 gap-1.5', open && 'bg-accent')"
+        :class="
+          cn(
+            'min-w-0',
+            showModelTrigger ? 'gap-1.5' : 'gap-1',
+            open && 'bg-accent'
+          )
+        "
       >
         <template v-if="showModelTrigger">
           <span class="truncate">{{ selectedModelLabel }}</span
