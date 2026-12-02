@@ -1,0 +1,135 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type { PointTuple } from '@comfyorg/shared-frontend-utils/geometry'
+
+import { backgroundImageOf } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+
+const GRID_MIN_SCALE = 0.5
+const ZOOM_FADE = 0.5
+
+const BACKDROP_PROPERTIES = [
+  'backgroundColor',
+  'backgroundImage',
+  'backgroundSize',
+  'backgroundPosition',
+  'imageRendering'
+] as const
+
+export type CssBackdropStyle = Record<
+  (typeof BACKDROP_PROPERTIES)[number],
+  string
+>
+
+const CLEARED_BACKDROP: CssBackdropStyle = {
+  backgroundColor: '',
+  backgroundImage: '',
+  backgroundSize: '',
+  backgroundPosition: '',
+  imageRendering: ''
+}
+
+interface BackdropView {
+  image: string
+  imageSize: readonly [number, number] | undefined
+  clearColour: string
+  scale: number
+  offset: Readonly<PointTuple>
+  editorAlpha: number
+  zoomModifiesAlpha: boolean
+}
+
+function gridAlpha({
+  scale,
+  editorAlpha,
+  zoomModifiesAlpha
+}: Pick<BackdropView, 'scale' | 'editorAlpha' | 'zoomModifiesAlpha'>): number {
+  return zoomModifiesAlpha ? (1 - ZOOM_FADE / scale) * editorAlpha : editorAlpha
+}
+
+function veilOver(colour: string, opacity: number): string {
+  const percent = (Math.min(1, Math.max(0, opacity)) * 100).toFixed(1)
+  const veil = `color-mix(in srgb, ${colour} ${percent}%, transparent)`
+  return `linear-gradient(${veil}, ${veil})`
+}
+
+/**
+ * The CSS background that paints the canvas backdrop (the clear colour and
+ * the tiled grid image) the way {@link drawGraphBackground} fills it, so the
+ * browser composites it instead of the canvas filling every pixel each frame.
+ * Returns `undefined` when CSS cannot reproduce it: a faded grid over no
+ * clear colour, or a grid image that has not loaded yet.
+ */
+export function cssBackdropStyle(
+  view: BackdropView
+): CssBackdropStyle | undefined {
+  const hasColour =
+    Boolean(view.clearColour) && view.clearColour !== 'transparent'
+  const backgroundColor = hasColour ? view.clearColour : ''
+  if (!view.image || view.scale <= GRID_MIN_SCALE) {
+    return { ...CLEARED_BACKDROP, backgroundColor }
+  }
+  if (!hasColour || !view.imageSize) return undefined
+
+  const [width, height] = view.imageSize
+  const { scale, offset } = view
+  const alpha = gridAlpha(view)
+  const tile = `${(width * scale).toFixed(2)}px ${(height * scale).toFixed(2)}px`
+  const position = `${(offset[0] * scale).toFixed(2)}px ${(offset[1] * scale).toFixed(2)}px`
+  return {
+    backgroundColor,
+    backgroundImage: `${veilOver(view.clearColour, 1 - alpha)}, url("${view.image}")`,
+    backgroundSize: `auto, ${tile}`,
+    backgroundPosition: `0 0, ${position}`,
+    imageRendering: 'pixelated'
+  }
+}
+
+/** Writes only the backdrop properties that changed since the last call. */
+function applyCssBackdrop(
+  element: HTMLElement,
+  style: CssBackdropStyle,
+  applied: WeakMap<HTMLElement, CssBackdropStyle>
+): void {
+  const last = applied.get(element) ?? CLEARED_BACKDROP
+  for (const property of BACKDROP_PROPERTIES) {
+    if (last[property] !== style[property])
+      element.style[property] = style[property]
+  }
+  applied.set(element, style)
+}
+
+const appliedBackdrops = new WeakMap<HTMLElement, CssBackdropStyle>()
+
+/**
+ * Moves the canvas backdrop to the canvas element's CSS background when
+ * `enabled` and CSS can reproduce it, and clears it otherwise.
+ * @returns `true` when CSS paints the backdrop and the canvas must not.
+ */
+export function syncCanvasBackdrop(
+  lgCanvas: LGraphCanvas,
+  { enabled }: { enabled: boolean }
+): boolean {
+  const style =
+    enabled && lgCanvas.clear_background && !lgCanvas.onRenderBackground
+      ? cssBackdropStyle({
+          image: lgCanvas.background_image,
+          imageSize: loadedSize(lgCanvas),
+          clearColour: lgCanvas.clear_background_color,
+          scale: lgCanvas.ds.scale,
+          offset: lgCanvas.ds.offset,
+          editorAlpha: lgCanvas.editor_alpha,
+          zoomModifiesAlpha: lgCanvas.zoom_modify_alpha
+        })
+      : undefined
+  applyCssBackdrop(lgCanvas.canvas, style ?? CLEARED_BACKDROP, appliedBackdrops)
+  return style !== undefined
+}
+
+function loadedSize(
+  lgCanvas: LGraphCanvas
+): readonly [number, number] | undefined {
+  if (!lgCanvas.background_image) return undefined
+  const image = backgroundImageOf(lgCanvas, lgCanvas.background_image)
+  return image.naturalWidth > 0
+    ? [image.naturalWidth, image.naturalHeight]
+    : undefined
+}

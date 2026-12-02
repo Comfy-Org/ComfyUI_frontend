@@ -1025,6 +1025,16 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.5.1'
   },
   {
+    id: 'LiteGraph.Canvas.CssBackdrop',
+    category: ['LiteGraph', 'Canvas', 'CssBackdrop'],
+    name: 'Paint the canvas grid with CSS',
+    tooltip:
+      "Paint the background colour and grid as the canvas element's CSS background, which the browser composites, instead of filling the whole canvas with them on every frame.",
+    type: 'boolean',
+    defaultValue: true,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.EnableWorkflowViewRestore',
     category: ['Comfy', 'Workflow', 'EnableWorkflowViewRestore'],
     name: 'Save and restore canvas position and zoom level in workflows',
