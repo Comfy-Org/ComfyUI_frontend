@@ -450,6 +450,11 @@ flowchart TD
     host fix is the Nodes 2.0 team's
     ([#24162](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24162)),
     and once it lands the hook fires under Vue nodes with no change here.
+    `onDoubleClick` stays in 4.0, registered by node type only: through an
+    `extend` that lists its types (decision 4) or a definition's `apply`,
+    never on every node. Three converted packs use it: rgthree's Label and
+    KJNodes' Set and Get nodes on their own types, and cg-use-everywhere on
+    every node, which the converter lists for a person.
     Each renderer claim the JSDoc makes is tested: the canvas paths in
     `defs/hostPaths.test.ts`, the drop through the editor's own `drop`
     handler in `app.test.ts`, and Vue nodes by mounting `LGraphNode.vue` on

@@ -481,7 +481,10 @@ export interface NodeDefBuilder {
   ): void
   /** The pointer entered or left a node, in either renderer. */
   onHover(callback: (node: NodeHandle, hovering: boolean) => void): void
-  /** A node was double-clicked in the canvas renderer, and under Vue nodes once #24162 lands; not on a widget or slot. */
+  /**
+   * A node of a listed type was double-clicked in the canvas renderer, and under Vue nodes once #24162 lands; not on a
+   * widget or slot.
+   */
   onDoubleClick(callback: (node: NodeHandle) => void): void
   /** A browser drag is over a node, in either renderer, not in app mode. Returning `true` marks the node as the drop target. */
   onDragOver(
