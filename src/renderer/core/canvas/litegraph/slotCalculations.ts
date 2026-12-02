@@ -95,8 +95,11 @@ export function calculateInputSlotPosFromSlot(
   if (inputIndex === -1) return [nodeX, nodeY]
   if (!input.pos && !(context.widgets?.length && isWidgetInputSlot(input))) {
     slotIndex = 0
-    for (const [index, slot] of context.inputs.entries()) {
+    // Serialized or extension-built inputs can contain empty entries
+    const inputs: readonly (INodeInputSlot | undefined)[] = context.inputs
+    for (const [index, slot] of inputs.entries()) {
       if (index >= inputIndex) break
+      if (!slot) continue
       if (!slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))) {
         slotIndex++
       }
@@ -266,9 +269,11 @@ function calculateVueInputSlotPosition(
     return [x, getVueNodeContentY(node, nodeY) + widgetSlotY]
   }
 
-  const renderedIndex = node.inputs
+  // Serialized or extension-built inputs can contain empty entries
+  const inputs: readonly (INodeInputSlot | undefined)[] = node.inputs
+  const renderedIndex = inputs
     .slice(0, slotIndex)
-    .filter((candidate) => !isWidgetInputSlot(candidate)).length
+    .filter((candidate) => candidate && !isWidgetInputSlot(candidate)).length
   return [x, getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)]
 }
 
