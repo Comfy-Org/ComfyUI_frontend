@@ -55,7 +55,6 @@ test.describe(
       test.describe('Undo with a host that applies human edits', () => {
         test.use({ humanOpsHost: 'apply' })
 
-        // https://linear.app/comfyorg/issue/PM-2165
         test('Undo restores the nodes after the Agent clears the workflow', async ({
           agentConversation,
           page
@@ -91,8 +90,6 @@ test.describe(
           await expect(text).toHaveValue(prompt)
           expect(agentConversation.hostWidgetValue(nodeId, 'text')).toBe(prompt)
 
-          // A later remote frame renders only after every earlier one applied,
-          // so a rollback queued behind the first matching sample shows here.
           await agentConversation.waitForPendingFrames(
             nodeId,
             'text',
