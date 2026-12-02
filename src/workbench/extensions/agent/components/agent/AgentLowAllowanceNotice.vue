@@ -3,12 +3,18 @@ import { watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-const { visible = false, canTopUp = false } = defineProps<{
+import type { AgentPaywallRemediation } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+
+const { visible = false, remediation } = defineProps<{
   visible?: boolean
-  canTopUp?: boolean
+  remediation?: AgentPaywallRemediation
 }>()
 
-const emit = defineEmits<{ addCredits: []; dismiss: []; shown: [] }>()
+const emit = defineEmits<{
+  action: [action: AgentPaywallRemediation]
+  dismiss: []
+  shown: []
+}>()
 
 watch(
   () => visible,
@@ -34,19 +40,25 @@ watch(
     <div class="flex min-w-0 flex-1 flex-col items-start gap-2">
       <p class="my-0 text-sm">
         {{
-          canTopUp
+          remediation === 'addCredits'
             ? $t('agent.lowAllowanceNotice')
             : $t('agent.lowAllowanceNoticeMember')
         }}
       </p>
       <Button
-        v-if="canTopUp"
+        v-if="remediation"
         type="button"
         variant="secondary"
         size="sm"
-        @click="emit('addCredits')"
+        @click="emit('action', remediation)"
       >
-        {{ $t('agent.paywall.addCredits') }}
+        {{
+          $t(
+            remediation === 'subscribe'
+              ? 'agent.paywall.subscribe'
+              : 'agent.paywall.addCredits'
+          )
+        }}
       </Button>
     </div>
     <Button

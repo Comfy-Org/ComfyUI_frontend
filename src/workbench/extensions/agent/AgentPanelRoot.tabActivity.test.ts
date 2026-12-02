@@ -353,7 +353,9 @@ beforeEach(() => {
       canAccessSubscriptionFeatures: computed(() => true),
       isInitialized: computed(() => true),
       subscriptionState: computed(() => 'active' as const),
-      fetchStatus: vi.fn(async () => {})
+      balance: computed(() => null),
+      fetchStatus: vi.fn(async () => {}),
+      fetchStatusFresh: vi.fn(async () => true)
     })
   )
   vi.mocked(useBillingCapabilities).mockReturnValue(

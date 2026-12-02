@@ -299,6 +299,7 @@ const paywallBilling = vi.hoisted(() => ({
   isActive: true,
   subscriptionState: 'active' as SubscriptionState | null,
   fetchStatus: vi.fn<() => Promise<void>>(),
+  fetchStatusFresh: vi.fn<() => Promise<boolean>>(),
   fetchBalance: vi.fn<() => Promise<void>>()
 }))
 const paywallAgentScopedBalanceCents = ref<number | undefined>()
@@ -463,6 +464,7 @@ beforeEach(() => {
         })
       ),
       fetchStatus: paywallBilling.fetchStatus,
+      fetchStatusFresh: paywallBilling.fetchStatusFresh,
       fetchBalance: paywallBilling.fetchBalance
     })
   )
@@ -584,6 +586,7 @@ beforeEach(() => {
   paywallBilling.subscriptionState = 'active'
   paywallBilling.isActive = true
   paywallBilling.fetchStatus.mockReset().mockResolvedValue(undefined)
+  paywallBilling.fetchStatusFresh.mockReset().mockResolvedValue(true)
   paywallBilling.fetchBalance.mockReset().mockResolvedValue(undefined)
   paywallAgentScopedBalanceCents.value = undefined
   paywallHasFunds.value = false
@@ -2386,6 +2389,7 @@ describe('AgentPanelRoot low free allowance notice', () => {
   })
 
   it('offers no top-up to a member who cannot pay', async () => {
+    paywallWorkspace.role = 'member'
     paywallCapabilities.canTopUp = false
     holdFreeAllowance(12)
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
@@ -2397,6 +2401,40 @@ describe('AgentPanelRoot low free allowance notice', () => {
     expect(
       within(notice).queryByRole('button', { name: 'Add credits' })
     ).toBeNull()
+  })
+
+  it('offers Subscribe to an owner who needs a plan', async () => {
+    paywallWorkspace.role = 'owner'
+    paywallCapabilities.canTopUp = false
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: i18n.global.t('agent.paywall.subscribe')
+      })
+    )
+
+    expect(openAccountPrecondition).toHaveBeenCalledWith('subscription', {
+      source: 'agent_paywall'
+    })
+  })
+
+  it('warns again after a replenished allowance runs low', async () => {
+    holdFreeAllowance(12)
+    render(AgentPanelRoot, { global: { plugins: [i18n] } })
+    await userEvent.click(
+      within(await screen.findByTestId(NOTICE)).getByRole('button', {
+        name: 'Dismiss'
+      })
+    )
+
+    paywallAgentScopedBalanceCents.value = 60
+    await nextTick()
+    paywallAgentScopedBalanceCents.value = 12
+
+    await screen.findByTestId(NOTICE)
+    expect(telemetry.trackAgentPaywallShown).toHaveBeenCalledTimes(2)
   })
 
   it('hides after Dismiss', async () => {
@@ -3088,7 +3126,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
 
     conversation.startTurn(turnId)
     await nextTick()
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -3097,7 +3135,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
 
     await waitFor(() =>
-      expect(paywallBilling.fetchStatus).toHaveBeenCalledOnce()
+      expect(paywallBilling.fetchStatusFresh).toHaveBeenCalledOnce()
     )
   })
 
@@ -3110,7 +3148,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     const turnId = toTurnId('unknown-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    paywallBilling.fetchStatusFresh.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -3119,20 +3157,26 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
     )
     await nextTick()
 
-    expect(paywallBilling.fetchStatus).not.toHaveBeenCalled()
+    expect(paywallBilling.fetchStatusFresh).not.toHaveBeenCalled()
   })
 
-  it('reports a rejected post-turn billing refresh', async () => {
+  it('reports a rejected post-turn status read and refreshes the balance', async () => {
     const refreshError = new Error('status unavailable')
     paywallHasFunds.value = true
-    paywallBilling.fetchStatus.mockRejectedValueOnce(refreshError)
+    paywallAgentScopedHasFunds.value = true
+    paywallAgentScopedHasFundsAuthoritative.value = true
+    paywallBilling.fetchStatusFresh.mockImplementationOnce(async () => {
+      paywallAgentScopedHasFundsAuthoritative.value = false
+      throw refreshError
+    })
     render(AgentPanelRoot, { global: { plugins: [i18n] } })
     activateThread()
     const conversation = useAgentConversationStore()
     const turnId = toTurnId('failed-billing-refresh')
 
     conversation.startTurn(turnId)
-    paywallBilling.fetchStatus.mockClear()
+    await nextTick()
+    paywallBilling.fetchBalance.mockClear()
     conversation.ingest(
       zAgentWsEventForTest({
         type: 'agent_message_done',
@@ -3146,6 +3190,7 @@ describe('AgentPanelRoot standing credits-exhausted paywall', () => {
         errorType: 'error_refreshing_agent_billing_status'
       })
     )
+    expect(paywallBilling.fetchBalance).toHaveBeenCalledWith({ fresh: true })
   })
 })
 

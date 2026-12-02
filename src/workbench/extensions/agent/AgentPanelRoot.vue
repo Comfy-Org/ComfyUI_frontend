@@ -106,7 +106,10 @@ import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
 import AgentLowAllowanceNotice from './components/agent/AgentLowAllowanceNotice.vue'
-import { isAgentAllowanceLow } from './agentLowAllowance'
+import {
+  AGENT_LOW_ALLOWANCE_CENTS,
+  isAgentAllowanceLow
+} from './agentLowAllowance'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -200,7 +203,8 @@ import {
   UNRESOLVED_AGENT_PAYWALL_PRESENTATION,
   resolveAgentPaywallPresentation,
   toAgentPaywallCta,
-  toAgentPaywallReason
+  toAgentPaywallReason,
+  toAgentPaywallRemediation
 } from './services/agent/agentPaywallPresentation'
 import { isCreditsStopPart } from './services/agent/agentMessageParts'
 import type { CanvasConfirmation } from './services/agent/agentEventTransport'
@@ -261,6 +265,7 @@ const {
   canAccessSubscriptionFeatures,
   balance: billingBalance,
   fetchStatus: refreshBillingStatus,
+  fetchStatusFresh: refreshFreshBillingStatus,
   fetchBalance: refreshBillingBalance
 } = useBillingContext()
 const conversationStore = useAgentConversationStore()
@@ -1629,21 +1634,24 @@ const canvasEmptyAfterTurn = computed(
 )
 
 async function refreshAgentBillingAfterTurn(): Promise<void> {
-  const statusAdopted = await refreshBillingStatus().then(
-    () => true,
-    (error: unknown) => {
-      reportError(error, {
-        surface: 'agent',
-        errorType: 'error_refreshing_agent_billing_status'
-      })
-      return false
-    }
-  )
-  // Only a free-allowance user without shared credits can be warned, so only
-  // they pay for a balance read after each turn. Decide on the post-turn funds
-  // state; when that read failed, still read the balance rather than skip.
-  if (!freeUseGrantActive.value) return
-  if (statusAdopted && subscription.value?.hasFunds !== false) return
+  const identity = billingIdentity.value
+  const hadFreeAllowance = freeUseGrantActive.value
+  const statusAdopted = await refreshFreshBillingStatus?.({
+    fresh: true
+  }).catch((error: unknown) => {
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'error_refreshing_agent_billing_status'
+    })
+    return false
+  })
+  // When the status read fails or is superseded, use the pre-read grant to
+  // decide whether to refresh the balance for this workspace.
+  if (identity !== billingIdentity.value) return
+  const shouldReadBalance = statusAdopted
+    ? freeUseGrantActive.value && subscription.value?.hasFunds === false
+    : hadFreeAllowance
+  if (!shouldReadBalance) return
   await refreshBillingBalance({ fresh: true }).catch((error: unknown) => {
     reportError(error, {
       surface: 'agent',
@@ -2087,6 +2095,18 @@ const showLowAllowanceNotice = computed(
     !unresolvedPaywallPending.value &&
     !showStandingPaywall.value
 )
+watch(
+  [billingIdentity, () => billingBalance.value?.agentScopedBalanceCents],
+  ([identity, cents]) => {
+    if (cents === undefined || cents < AGENT_LOW_ALLOWANCE_CENTS) return
+    agentPanelStore.dismissedLowAllowanceIdentities.delete(identity)
+    agentPanelStore.reportedLowAllowanceIdentities.delete(identity)
+  },
+  { immediate: true }
+)
+const lowAllowanceRemediation = computed(() =>
+  toAgentPaywallRemediation(paywallPresentation.value)
+)
 function onDismissLowAllowanceNotice(): void {
   agentPanelStore.dismissedLowAllowanceIdentities.add(billingIdentity.value)
 }
@@ -2097,7 +2117,9 @@ function onLowAllowanceNoticeShown(): void {
   if (!telemetry) return
   agentPanelStore.reportedLowAllowanceIdentities.add(billingIdentity.value)
   telemetry.trackAgentPaywallShown({
-    reason: canTopUp.value ? 'no_funds' : 'member_cannot_pay',
+    reason: snapshotAuthoritative.value
+      ? toAgentPaywallReason(paywallPresentation.value)
+      : 'unknown',
     surface: 'low_allowance'
   })
 }
@@ -2105,7 +2127,7 @@ function onLowAllowanceNoticeShown(): void {
 const freeUsePlacement = computed(() =>
   !freeUseGrantActive.value ||
   unresolvedPaywallPending.value ||
-  showLowAllowanceNotice.value
+  agentAllowanceLow.value
     ? 'control'
     : freeUseVariant.value
 )
@@ -3800,8 +3822,8 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
         <AgentLowAllowanceNotice
           :visible="showLowAllowanceNotice"
           data-testid="agent-low-allowance-notice"
-          :can-top-up="canTopUp"
-          @add-credits="onPaywallAction('addCredits', 'low_allowance')"
+          :remediation="lowAllowanceRemediation"
+          @action="onPaywallAction($event, 'low_allowance')"
           @shown="onLowAllowanceNoticeShown"
           @dismiss="onDismissLowAllowanceNotice"
         />

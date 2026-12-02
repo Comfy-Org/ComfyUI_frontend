@@ -13,8 +13,8 @@ const meta: Meta<typeof AgentLowAllowanceNotice> = {
   globals: { theme: 'dark' },
   args: {
     visible: true,
-    canTopUp: true,
-    onAddCredits: fn(),
+    remediation: 'addCredits',
+    onAction: fn(),
     onDismiss: fn(),
     onShown: fn()
   },
@@ -33,6 +33,6 @@ type Story = StoryObj<typeof meta>
 export const Owner: Story = {}
 
 /** Member who cannot pay: warning only, no top-up button. */
-export const Member: Story = { args: { canTopUp: false } }
+export const Member: Story = { args: { remediation: undefined } }
 
 export const OwnerLight: Story = { globals: { theme: 'light' } }
