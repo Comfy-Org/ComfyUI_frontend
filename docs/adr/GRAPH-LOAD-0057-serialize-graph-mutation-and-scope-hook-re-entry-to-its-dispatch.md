@@ -32,6 +32,12 @@ gave each open workflow its own graph and carried
 [PR #21717](https://github.com/Comfy-Org/ComfyUI_frontend/pull/21717)'s
 graph-keyed load state to `main`.
 
+The hook API described here is the current compatibility mechanism, not the
+intended long-term extension affordance. Future work may replace these hooks
+with events at equivalent lifecycle points. This record does not choose that
+event API; it preserves the ordering, graph ownership, and failure semantics
+that an event design must account for.
+
 ## Decision
 
 ### Order file discovery before queued graph mutation
