@@ -3543,7 +3543,29 @@
         "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
         "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
         "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
-        "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget."
+        "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget.",
+        "owner": {
+          "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. Raise the budget to run now, or wait until {resetDate}.",
+          "user": "You've used your budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. Raise it to run now, or wait until {resetDate}.",
+          "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Raise the budget, then start the deployment again.",
+          "creditsDontRaiseBudget": "Buying credits doesn't raise a budget.",
+          "raiseBudget": "Raise budget",
+          "moreBudgets": "View {n} more budget at its limit | View {n} more budgets at their limit",
+          "ofLimit": "of {limit} credits",
+          "cannotRaise": {
+            "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "user": "You've used your budget: {spent} of {limit} credits this month. You can run again on {resetDate}.",
+            "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Start it again on {resetDate}."
+          },
+          "scope": {
+            "workspace": "Workspace",
+            "member": "Member",
+            "api_key": "API key",
+            "deployment": "Deployment"
+          }
+        }
       },
       "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
       "runRefusedGoogleSignIn": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",

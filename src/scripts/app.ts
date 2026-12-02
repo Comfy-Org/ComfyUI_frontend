@@ -126,11 +126,13 @@ import {
 } from '@/scripts/rootGraphDomWidgets'
 import type { BaseDOMWidget } from '@/types/domWidget'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import {
   promptErrorHasLockedCredits,
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
+  ownerBudgetRefusal,
   servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
@@ -273,6 +275,18 @@ import {
 } from '@/renderer/core/clipboard/mediaClipboard'
 
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+
+function servedOwnerBudgetRefusal(error: unknown) {
+  const { flags } = useFeatureFlags()
+  if (
+    !isCloud ||
+    !flags.billingNewUxEnabled ||
+    !flags.workspaceBudgetsHardCapsEnabled ||
+    !(error instanceof PromptExecutionError)
+  )
+    return undefined
+  return ownerBudgetRefusal(error.response)
+}
 
 function servedRefusal(error: unknown): unknown {
   const { flags } = useFeatureFlags()
@@ -2249,6 +2263,12 @@ export class ComfyApp implements IComfyApp {
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
+              break
+            }
+            const ownerRefusal = servedOwnerBudgetRefusal(error)
+            if (ownerRefusal) {
+              showOwnerBudgetRefusalDialog(ownerRefusal)
+              console.error(error)
               break
             }
             const hasPromptNodeErrors =
