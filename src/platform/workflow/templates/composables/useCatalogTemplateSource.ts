@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isCloud } from '@/platform/distribution/types'
 import {
@@ -34,7 +35,10 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
 /** The template source for this page session: the first read fixes it, and an unknown flag means static. */
 export function useCatalogTemplateSource() {
   function source(): TemplateSource {
-    sessionSource ??= isCloud && flagEnabled ? 'catalog' : 'static'
+    if (sessionSource) return sessionSource
+    sessionSource = isCloud && flagEnabled ? 'catalog' : 'static'
+    if (sessionSource === 'catalog')
+      useTelemetry()?.trackCatalogTemplatesSessionStarted()
     return sessionSource
   }
 

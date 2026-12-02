@@ -13,11 +13,19 @@ const mocks = vi.hoisted(() => ({
       (key: string, options?: { fresh?: boolean }) => boolean | undefined
     >(),
   onFeatureFlags: vi.fn<(callback: FlagCallback) => void>(),
-  reportError: vi.fn()
+  reportError: vi.fn(),
+  trackCatalogTemplatesSessionStarted: vi.fn()
 }))
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mocks.reportError
+}))
+
+vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () => ({
+    trackCatalogTemplatesSessionStarted:
+      mocks.trackCatalogTemplatesSessionStarted
+  })
 }))
 
 vi.mock<unknown>(import('posthog-js'), () => ({
@@ -89,6 +97,26 @@ describe('useCatalogTemplateSource', () => {
 
     expect(useCatalogTemplateSource().source()).toBe(expected)
   })
+
+  it.for([
+    { flag: true, starts: 1 },
+    { flag: false, starts: 0 }
+  ])(
+    'marks the session start on the catalog $starts time(s) when the flag is $flag',
+    async ({ flag, starts }) => {
+      const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+        await loadSource()
+      await watchCatalogTemplatesFlag()
+      deliverFlag(flag)
+
+      useCatalogTemplateSource().source()
+      useCatalogTemplateSource().source()
+
+      expect(mocks.trackCatalogTemplatesSessionStarted).toHaveBeenCalledTimes(
+        starts
+      )
+    }
+  )
 
   it('uses the static list when PostHog replays a flag saved in an earlier session', async () => {
     const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
