@@ -138,7 +138,6 @@ describe('ModelImportProgressDialog cancellation', () => {
     const user = userEvent.setup()
     renderDialog()
     vi.spyOn(taskService, 'cancelTask').mockImplementation(async () => {
-      // Chromium drops focus to <body> while Cancel is disabled; happy-dom does not.
       screen.getByRole('button', { name: 'Cancel Download' }).blur()
       return { ok: false, error: new Error('Cancellation unavailable') }
     })
