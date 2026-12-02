@@ -51,7 +51,7 @@
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core'
 import type { Raw } from 'vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -118,7 +118,7 @@ const applyColor = (colorOption: ColorOption | null) => {
   workflowStore.activeWorkflow?.changeTracker?.captureCanvasState()
 }
 
-const currentColorOption = ref<CanvasColorOption | null>(null)
+const currentColorOption = shallowRef<CanvasColorOption | null>(null)
 const currentColor = computed(() =>
   currentColorOption.value
     ? themeStore.toNodeColor(currentColorOption.value.bgcolor)
