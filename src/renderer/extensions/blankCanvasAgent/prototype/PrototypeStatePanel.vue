@@ -81,7 +81,8 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user, exit, cards, openFile, labels, sidePanel } = usePrototypeStates()
+const { user, exit, cards, openFile, labels, sidePanel, thumbnailEdge } =
+  usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
 
@@ -117,6 +118,10 @@ const labelOptions = [
 const sidePanelOptions = [
   { value: 'show', label: label('sidePanelShow') },
   { value: 'hide', label: label('sidePanelHide') }
+] as const
+const thumbnailEdgeOptions = [
+  { value: 'outline', label: label('thumbnailEdgeOutline') },
+  { value: 'none', label: label('thumbnailEdgeNone') }
 ] as const
 const exitOptions = [
   { value: 'animated', label: label('exitAnimated') },
@@ -164,6 +169,13 @@ const rows = computed(() => [
     value: sidePanel.value,
     options: sidePanelOptions,
     pick: picker(sidePanelOptions, (next) => (sidePanel.value = next))
+  },
+  {
+    key: 'thumbnailEdge',
+    label: label('thumbnailEdge'),
+    value: thumbnailEdge.value,
+    options: thumbnailEdgeOptions,
+    pick: picker(thumbnailEdgeOptions, (next) => (thumbnailEdge.value = next))
   },
   {
     key: 'exit',

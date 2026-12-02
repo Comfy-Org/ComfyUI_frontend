@@ -6538,7 +6538,10 @@
       "labelsUppercase": "Caps",
       "sidePanel": "Side panel",
       "sidePanelShow": "Show",
-      "sidePanelHide": "Hide"
+      "sidePanelHide": "Hide",
+      "thumbnailEdge": "Thumbnail edge",
+      "thumbnailEdgeOutline": "Outline",
+      "thumbnailEdgeNone": "None"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
