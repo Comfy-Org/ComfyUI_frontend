@@ -430,7 +430,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Show the containing path for nested values',
     type: 'combo',
     options: ['Never', 'Always', 'When Locked'],
-    defaultValue: 'Never',
+    defaultValue: 'When Locked',
     tooltip:
       'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
   },
