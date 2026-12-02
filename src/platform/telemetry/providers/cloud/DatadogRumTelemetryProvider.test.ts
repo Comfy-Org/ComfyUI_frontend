@@ -66,6 +66,17 @@ const workflowExecutionIntent = {
 } as const
 
 describe('DatadogRumTelemetryProvider', () => {
+  it('sends a RUM action when a page session starts on the template catalog', () => {
+    const registry = new TelemetryRegistry()
+    registry.registerProvider(new DatadogRumTelemetryProvider())
+
+    registry.trackCatalogTemplatesSessionStarted()
+
+    expect(addAction).toHaveBeenCalledExactlyOnceWith(
+      'app:catalog_templates_session_started'
+    )
+  })
+
   it.for([
     { paletteId: 'dark', expectedScheme: 'dark' },
     { paletteId: 'light', expectedScheme: 'light' },

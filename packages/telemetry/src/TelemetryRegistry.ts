@@ -191,6 +191,12 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     this.dispatch((provider) => provider.trackUserLoggedIn?.())
   }
 
+  trackCatalogTemplatesSessionStarted(): void {
+    this.dispatch((provider) =>
+      provider.trackCatalogTemplatesSessionStarted?.()
+    )
+  }
+
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
     metadata?: SubscriptionMetadata

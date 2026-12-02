@@ -319,8 +319,12 @@ describe('useTemplateQuery', () => {
     const { state, filters } = start()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(state.value).toEqual({ mode: 'browser', reason: 'http' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http')
+    expect(state.value).toEqual({
+      mode: 'browser',
+      reason: 'http',
+      httpStatus: 503
+    })
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http', 503)
 
     vi.mocked(fetch).mockClear()
     filters.value = { ...filters.value, category: 'foundation-video' }
@@ -354,7 +358,10 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'empty' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('empty')
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
+      'empty',
+      undefined
+    )
   })
 
   it.for(['a new query', 'closing the dialog'])(
