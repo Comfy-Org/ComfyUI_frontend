@@ -52,35 +52,55 @@ test.describe(
         expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)
       })
 
-      // https://linear.app/comfyorg/issue/PM-2165
-      test('Undo restores the nodes after the Agent clears the workflow', async ({
-        agentConversation,
-        page
-      }) => {
-        test.setTimeout(90_000)
-        const { nodes } = agentConversation.vueNodes
-        const canvasNodeIds = () =>
-          nodes.evaluateAll((elements) =>
-            elements
-              .map((element) => element.getAttribute('data-node-id'))
-              .sort((a, b) => (a ?? '').localeCompare(b ?? ''))
+      test.describe('Undo with a host that applies human edits', () => {
+        test.use({ humanOpsHost: 'apply' })
+
+        // https://linear.app/comfyorg/issue/PM-2165
+        test('Undo restores the nodes after the Agent clears the workflow', async ({
+          agentConversation,
+          page
+        }) => {
+          test.setTimeout(90_000)
+          const nodeId = '3802035302970761'
+          const prompt = 'prompt written before the clear'
+          const text = agentConversation.vueNodes
+            .getNodeLocator(nodeId)
+            .getByRole('textbox', { name: 'text' })
+
+          await agentConversation.runTurns({
+            beforeGraphOps: async (ops) => {
+              if (!isClear(ops)) return
+              agentConversation.pushHostOps([
+                {
+                  op: 'set_widget',
+                  node_id: Number(nodeId),
+                  widget: 'text',
+                  value: prompt
+                }
+              ])
+              await expect(text).toHaveValue(prompt)
+            }
+          })
+
+          await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
+          await new Topbar(page).triggerTopbarCommand(['Edit', 'Undo'])
+
+          await expect
+            .poll(() => agentConversation.hostNodeIds())
+            .toEqual([nodeId])
+          await expect(text).toHaveValue(prompt)
+          expect(agentConversation.hostWidgetValue(nodeId, 'text')).toBe(prompt)
+
+          // A later remote frame renders only after every earlier one applied,
+          // so a rollback queued behind the first matching sample shows here.
+          await agentConversation.waitForPendingFrames(
+            nodeId,
+            'text',
+            'next remote frame landed'
           )
-
-        let beforeClear: Awaited<ReturnType<typeof canvasNodeIds>> = []
-        await agentConversation.runTurns({
-          beforeGraphOps: async (ops) => {
-            if (!isClear(ops)) return
-            await expect(
-              agentConversation.vueNodes.getNodeLocator('3802035302970761')
-            ).toBeVisible()
-            beforeClear = await canvasNodeIds()
-          }
+          expect(agentConversation.hostNodeIds()).toEqual([nodeId])
+          await expect(agentConversation.vueNodes.nodes).toHaveCount(1)
         })
-
-        expect(beforeClear.length).toBeGreaterThan(0)
-        await expect(nodes).toHaveCount(0)
-        await new Topbar(page).triggerTopbarCommand(['Edit', 'Undo'])
-        await expect.poll(canvasNodeIds).toEqual(beforeClear)
       })
 
       test.describe('with groups on the canvas', () => {
