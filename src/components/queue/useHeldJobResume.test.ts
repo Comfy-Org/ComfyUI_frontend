@@ -8,7 +8,7 @@ import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { api } from '@/scripts/api'
-import { useQueueStore } from '@/stores/queueStore'
+import { TaskItemImpl, useQueueStore } from '@/stores/queueStore'
 
 import { useHeldJobResume } from './useHeldJobResume'
 
@@ -32,6 +32,18 @@ function setupComposable() {
     }
   })
   return result
+}
+
+function holdInQueue(jobIds: string[]) {
+  useQueueStore().heldTasks = jobIds.map(
+    (id) =>
+      new TaskItemImpl({
+        id,
+        status: 'held_budget',
+        create_time: 0,
+        priority: 0
+      })
+  )
 }
 
 describe('useHeldJobResume', () => {
@@ -75,12 +87,62 @@ describe('useHeldJobResume', () => {
         }
       ]
     })
+    updateQueue.mockImplementation(async () => holdInQueue(['held-3']))
     const { resumeJobs, lastResult } = setupComposable()
 
     await resumeJobs(['held-1', 'held-2', 'held-3'])
 
     expect(lastResult.value).toEqual({ resumed: 2, stillHeld: 1 })
     expect(useToast().toasts).toEqual([])
+  })
+
+  it('stops counting a job as on hold once it is cancelled after a partial resume', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+    })
+    updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
+    const { resumeJobs, cancelJobs, lastResult } = setupComposable()
+
+    await resumeJobs(['held-1', 'held-2'])
+    expect(lastResult.value).toEqual({ resumed: 1, stillHeld: 1 })
+
+    updateQueue.mockImplementation(async () => holdInQueue([]))
+    await cancelJobs(['held-2'])
+
+    expect(lastResult.value).toEqual({ resumed: 1, stillHeld: 0 })
+  })
+
+  it.for(['not_held', 'not_found'] as const)(
+    'does not report a %s job as still on hold',
+    async (reason) => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: true,
+        resumed: ['held-1'],
+        not_resumed: [{ job_id: 'held-2', reason }]
+      })
+      updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
+      const { resumeJobs, lastResult } = setupComposable()
+
+      await resumeJobs(['held-1', 'held-2'])
+
+      expect(lastResult.value).toEqual({ resumed: 1, stillHeld: 0 })
+    }
+  )
+
+  it('forgets the result once cleared', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: []
+    })
+    const { resumeJobs, clearResult, lastResult } = setupComposable()
+
+    await resumeJobs(['held-1'])
+    clearResult()
+
+    expect(lastResult.value).toBeNull()
   })
 
   it('shows the budget refusal sentence when a cap still holds the job', async () => {

@@ -1,6 +1,6 @@
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
 import { chunk, isPlainObject } from 'es-toolkit'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -26,6 +26,9 @@ const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   deployment_cap_exceeded: 'deployment'
 }
 
+const NOT_ON_HOLD_REASONS: ReadonlySet<BudgetHeldJobNotResumed['reason']> =
+  new Set(['not_held', 'not_found'])
+
 function budgetResetsAt(stayed: BudgetHeldJobNotResumed): string | undefined {
   const resetsAt = isPlainObject(stayed.budget)
     ? stayed.budget.resets_at
@@ -39,7 +42,20 @@ export function useHeldJobResume() {
   const toast = useToast()
   const queueStore = useQueueStore()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
-  const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
+  const savedResult = ref<{ resumed: number; heldIds: string[] } | null>(null)
+  const lastResult = computed(() => {
+    if (!savedResult.value) return null
+    const heldNow = new Set(queueStore.heldTasks.map((task) => task.jobId))
+    return {
+      resumed: savedResult.value.resumed,
+      stillHeld: savedResult.value.heldIds.filter((id) => heldNow.has(id))
+        .length
+    }
+  })
+
+  function clearResult() {
+    savedResult.value = null
+  }
 
   function budgetRefusalSentence(stayed: BudgetHeldJobNotResumed) {
     const scope =
@@ -81,9 +97,11 @@ export function useHeldJobResume() {
     await queueStore.update()
     if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
     else if (outcome.resumed.length)
-      lastResult.value = {
+      savedResult.value = {
         resumed: outcome.resumed.length,
-        stillHeld: outcome.not_resumed.length
+        heldIds: outcome.not_resumed
+          .filter(({ reason }) => !NOT_ON_HOLD_REASONS.has(reason))
+          .map(({ job_id }) => job_id)
       }
     else showRefusal(outcome.not_resumed)
     return outcome
@@ -103,5 +121,5 @@ export function useHeldJobResume() {
     return cancelled
   }
 
-  return { resumeJobs, cancelJobs, lastResult }
+  return { resumeJobs, cancelJobs, lastResult, clearResult }
 }

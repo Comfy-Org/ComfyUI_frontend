@@ -102,7 +102,7 @@ const emit = defineEmits<{
 }>()
 
 const { flags } = useFeatureFlags()
-const { resumeJobs, cancelJobs, lastResult } = useHeldJobResume()
+const { resumeJobs, cancelJobs, lastResult, clearResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
   displayedJobGroups.flatMap((group) =>
@@ -135,7 +135,7 @@ const showHeldCard = computed(
 
 function dismissHeldCard() {
   dismissedHeldJobIds.value = heldJobs.value.map((job) => job.id)
-  lastResult.value = null
+  clearResult()
 }
 
 async function resumeSelected() {

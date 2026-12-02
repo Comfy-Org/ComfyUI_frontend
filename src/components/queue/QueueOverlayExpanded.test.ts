@@ -21,11 +21,15 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const heldJobActions = vi.hoisted(() => ({
   resumeJobs:
     vi.fn<(jobIds: string[]) => Promise<HeldJobsResumeOutcome | undefined>>(),
-  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>()
+  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>(),
+  clearResult: vi.fn<() => void>()
 }))
 const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
 vi.mock(import('@/components/queue/useHeldJobResume'), () => ({
-  useHeldJobResume: () => ({ ...heldJobActions, lastResult })
+  useHeldJobResume: () => ({
+    ...heldJobActions,
+    lastResult: computed(() => lastResult.value)
+  })
 }))
 
 import QueueOverlayExpanded from '@/components/queue/QueueOverlayExpanded.vue'
