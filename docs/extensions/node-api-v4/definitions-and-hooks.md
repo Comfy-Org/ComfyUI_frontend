@@ -89,7 +89,9 @@ stop()
   target, when it picks a slot by type, and before any link is made,
   including by the pack's own `connectTo`. The hooks at both ends are asked.
   A drag asks each slot once and keeps the answer until it ends. It is not
-  asked for links a load, an undo, a redo or a paste restores. A type's own
+  asked for links a load, an undo, a redo, a paste or a collaborator's edit
+  restores. A subgraph's own input and output ask the dragged slot's node,
+  with no peer node. A type's own
   `onConnectInput` and `onConnectOutput` still run only when a link is made.
 - `validateProperty` is asked before a property is stored, with its `name`
   and new `value`. It answers `true` to take the value, `{ valid: true,
