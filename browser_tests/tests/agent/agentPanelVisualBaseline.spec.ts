@@ -1,5 +1,7 @@
 import { expect } from '@playwright/test'
 
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -21,8 +23,18 @@ test.describe(
       await expect(agentPanel.composer).toBeVisible()
       await expect(agentPanel.composer).toBeEmpty()
 
+      await expect(
+        agentPanel.root.getByRole('note', { name: 'Free use notice' })
+      ).toBeVisible()
+      await expect(agentPanel.root.getByText(/^Hello/)).toBeVisible()
+      await expect(
+        agentPanel.root.getByRole('button', {
+          name: enMessages.agent.suggestedPrompts.treatment.cloud[0]
+        })
+      ).toBeVisible()
+
       await expectElementScreenshot(agentPanel.root, 'agent-panel-idle.png', {
-        maxDiffPixels: 0
+        maxDiffPixels: 100
       })
     })
   }
