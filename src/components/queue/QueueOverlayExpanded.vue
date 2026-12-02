@@ -24,6 +24,7 @@
       <JobAssetsList
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
+        :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
         @resume-item="resumeJobs([$event.id])"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
@@ -31,7 +32,10 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="selectedResumableJobIds.length"
+        v-if="
+          flags.workspaceBudgetsHardCapsEnabled &&
+          selectedResumableJobIds.length
+        "
         :count="selectedResumableJobIds.length"
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
@@ -56,6 +60,7 @@ import type {
 } from '@/composables/queue/useJobList'
 import { useHeldJobResume } from '@/components/queue/useHeldJobResume'
 import { useJobMenu } from '@/composables/queue/useJobMenu'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
@@ -85,6 +90,7 @@ const emit = defineEmits<{
   (e: 'viewItem', item: JobListItem): void
 }>()
 
+const { flags } = useFeatureFlags()
 const { resumeJobs, cancelJobs } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const selectedResumableJobIds = computed(() => {

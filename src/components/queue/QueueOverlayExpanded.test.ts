@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { computed, defineComponent } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import type { JobGroup, JobListItem } from '@/composables/queue/useJobList'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
@@ -14,6 +15,7 @@ vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
 }))
 
 vi.mock(import('@/composables/useErrorHandling'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 const heldJobActions = vi.hoisted(() => ({
   resumeJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>(),
@@ -43,6 +45,7 @@ const secondJob = { ...testJob, id: 'job-2', title: 'Job 2' }
 
 const JobAssetsListStub = defineComponent({
   name: 'JobAssetsList',
+  props: { heldJobActions: { type: Boolean, default: false } },
   setup(_, { emit }) {
     return {
       testJob,
@@ -57,7 +60,11 @@ const JobAssetsListStub = defineComponent({
     }
   },
   template: `
-    <div class="job-assets-list-stub">
+    <div
+      class="job-assets-list-stub"
+      data-testid="job-assets-list-stub"
+      :data-held-job-actions="String(heldJobActions)"
+    >
       <button data-testid="stub-cancel" @click="triggerCancel()" />
       <button data-testid="stub-delete" @click="triggerDelete()" />
       <button data-testid="stub-view" @click="triggerView()" />
@@ -165,6 +172,10 @@ describe('QueueOverlayExpanded', () => {
       }
     ]
 
+    beforeEach(() => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
+
     function renderWithSelection() {
       const user = userEvent.setup()
       render(QueueOverlayExpanded, {
@@ -173,6 +184,32 @@ describe('QueueOverlayExpanded', () => {
       })
       return user
     }
+
+    it('wires held-job actions into the list when budget hard caps are on', () => {
+      renderWithSelection()
+
+      expect(screen.getByTestId('job-assets-list-stub')).toHaveAttribute(
+        'data-held-job-actions',
+        'true'
+      )
+    })
+
+    it('wires no held-job actions and shows no selection bar when budget hard caps are off', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = false
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+
+      expect(screen.getByTestId('job-assets-list-stub')).toHaveAttribute(
+        'data-held-job-actions',
+        'false'
+      )
+      expect(
+        screen.queryByTestId('held-job-selection-bar')
+      ).not.toBeInTheDocument()
+      expect(heldJobActions.resumeJobs).not.toHaveBeenCalled()
+      expect(heldJobActions.cancelJobs).not.toHaveBeenCalled()
+    })
 
     it('shows no selection bar until a held job is selected', () => {
       renderWithSelection()

@@ -123,7 +123,8 @@ function renderJobAssetsList({
   onViewItem,
   onResumeItem,
   selectedJobIds,
-  onUpdateSelectedJobIds
+  onUpdateSelectedJobIds,
+  heldJobActions
 }: {
   jobs?: TestJobListItem[]
   displayedJobGroups?: TestJobGroup[]
@@ -132,6 +133,7 @@ function renderJobAssetsList({
   onResumeItem?: (item: JobListItem) => void
   selectedJobIds?: string[]
   onUpdateSelectedJobIds?: (ids: string[]) => void
+  heldJobActions?: boolean
 } = {}) {
   const user = userEvent.setup()
 
@@ -146,6 +148,7 @@ function renderJobAssetsList({
       ]) as JobGroup[],
       ...(onViewItem && { onViewItem }),
       ...(onResumeItem && { onResumeItem }),
+      ...(heldJobActions !== undefined && { heldJobActions }),
       ...(selectedJobIds && { selectedJobIds }),
       ...(onUpdateSelectedJobIds && {
         'onUpdate:selectedJobIds': onUpdateSelectedJobIds
@@ -535,7 +538,8 @@ describe('JobAssetsList', () => {
       const onResumeItem = vi.fn()
       const { container, user } = renderJobAssetsList({
         jobs: [job],
-        onResumeItem
+        onResumeItem,
+        heldJobActions: true
       })
 
       await hoverRow(container, job.id)
@@ -546,7 +550,10 @@ describe('JobAssetsList', () => {
 
     it('shows neither Resume nor a checkbox when the server says the caller cannot resume', async () => {
       const job = heldJob({ canResume: false })
-      const { container } = renderJobAssetsList({ jobs: [job] })
+      const { container } = renderJobAssetsList({
+        jobs: [job],
+        heldJobActions: true
+      })
 
       await hoverRow(container, job.id)
 
@@ -561,7 +568,8 @@ describe('JobAssetsList', () => {
       const { user, rerender } = renderJobAssetsList({
         jobs: [heldJob({ canResume: true })],
         selectedJobIds: ['other'],
-        onUpdateSelectedJobIds
+        onUpdateSelectedJobIds,
+        heldJobActions: true
       })
 
       await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
@@ -574,5 +582,26 @@ describe('JobAssetsList', () => {
       await user.click(screen.getByRole('checkbox', { name: 'Select job' }))
       expect(onUpdateSelectedJobIds).toHaveBeenLastCalledWith(['other'])
     })
+
+    it.for([
+      { caller: 'Job History, which wires no held-job actions', props: {} },
+      {
+        caller: 'the queue overlay with budget hard caps off',
+        props: { heldJobActions: false }
+      }
+    ])(
+      'shows neither Resume nor a checkbox on a resumable held row for $caller',
+      async ({ props }) => {
+        const job = heldJob({ canResume: true })
+        const { container } = renderJobAssetsList({ jobs: [job], ...props })
+
+        await hoverRow(container, job.id)
+
+        expect(
+          screen.queryByRole('button', { name: 'Resume' })
+        ).not.toBeInTheDocument()
+        expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      }
+    )
   })
 })
