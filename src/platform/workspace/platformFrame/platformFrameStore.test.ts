@@ -14,6 +14,7 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -608,6 +609,122 @@ describe('following a build after the dialog closes', () => {
     receive(started, frame)
     return { store, frame, load }
   }
+
+  describe('when the build adds models', () => {
+    function startModelBuild() {
+      const pickStore = useDeploymentPickStore()
+      pickStore.state = listing([RUNNING])
+      vi.spyOn(pickStore, 'load').mockResolvedValue()
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      store.attach(frame)
+      receive(
+        {
+          ...started,
+          models: ['juggernaut.safetensors', 'detail.safetensors']
+        },
+        frame
+      )
+      return { store, frame }
+    }
+
+    function rows() {
+      return useAssetDownloadStore().downloadList.map((row) => ({
+        name: row.assetName,
+        status: row.status,
+        step: row.buildStep
+      }))
+    }
+
+    it('lists them in the import toast instead of the build notice', () => {
+      startModelBuild()
+
+      expect(toastTitles()).toEqual([])
+      expect(rows()).toEqual([
+        {
+          name: 'juggernaut.safetensors',
+          status: 'running',
+          step: { kind: 'building' }
+        },
+        {
+          name: 'detail.safetensors',
+          status: 'running',
+          step: { kind: 'building' }
+        }
+      ])
+    })
+
+    it('moves the rows through building, deploying and ready', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 4,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+      expect(rows()[0].step).toEqual({ kind: 'building', step: 4, of: 6 })
+
+      receive(
+        { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+        frame
+      )
+      expect(rows()[0].step).toEqual({ kind: 'deploying' })
+
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+      expect(rows().map((row) => row.status)).toEqual([
+        'completed',
+        'completed'
+      ])
+      expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
+    })
+
+    it('marks the rows failed with the reason when the build fails', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      expect(
+        useAssetDownloadStore().downloadList.map((row) => [
+          row.status,
+          row.error
+        ])
+      ).toEqual([
+        ['failed', 'Link refused'],
+        ['failed', 'Link refused']
+      ])
+    })
+
+    it('ignores news of another release', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-other', reason: 'x' },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual(['running', 'running'])
+    })
+
+    it('takes the unfinished rows away when the followed build is dropped', () => {
+      const { store } = startModelBuild()
+
+      store.close()
+
+      expect(rows()).toEqual([])
+    })
+  })
 
   it('forgets the asked height once the build page shows', () => {
     const pickStore = useDeploymentPickStore()

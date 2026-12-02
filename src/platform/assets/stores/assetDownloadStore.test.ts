@@ -573,6 +573,62 @@ describe('useAssetDownloadStore', () => {
     })
   })
 
+  describe('models a build adds', () => {
+    it('lists each model once as building, with no task to poll or cancel', async () => {
+      const store = useAssetDownloadStore()
+
+      store.trackBuildModels('r-2', [
+        'a.safetensors',
+        'b.safetensors',
+        'a.safetensors'
+      ])
+      await vi.advanceTimersByTimeAsync(45_000)
+      const cancelled = await store.cancelDownload('build:r-2:a.safetensors')
+
+      expect(
+        store.downloadList.map((row) => [
+          row.assetName,
+          row.status,
+          row.buildStep
+        ])
+      ).toEqual([
+        ['a.safetensors', 'running', { kind: 'building' }],
+        ['b.safetensors', 'running', { kind: 'building' }]
+      ])
+      expect(taskService.getTask).not.toHaveBeenCalled()
+      expect(taskService.cancelTask).not.toHaveBeenCalled()
+      expect(cancelled).toEqual({ ok: true, value: false })
+    })
+
+    it('updates only the rows of its own release and keeps a finished row', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors'])
+      store.trackBuildModels('r-3', ['c.safetensors'])
+
+      store.updateBuildModels('r-2', { status: 'completed' })
+      store.updateBuildModels('r-2', { status: 'failed', error: 'late' })
+
+      expect(
+        store.downloadList.map((row) => [row.assetName, row.status, row.error])
+      ).toEqual([
+        ['a.safetensors', 'completed', undefined],
+        ['c.safetensors', 'running', undefined]
+      ])
+    })
+
+    it('drops the unfinished rows of a release it stops following', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
+      store.trackBuildModels('r-3', ['c.safetensors'])
+
+      store.dropBuildModels('r-2')
+
+      expect(store.downloadList.map((row) => row.assetName)).toEqual([
+        'c.safetensors'
+      ])
+    })
+  })
+
   describe('stale download polling', () => {
     it('polls and completes stale downloads', async () => {
       const store = useAssetDownloadStore()
