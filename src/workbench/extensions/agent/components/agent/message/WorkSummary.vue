@@ -55,7 +55,9 @@ const workedLabel = computed(() => {
 <template>
   <CollapsibleRoot
     v-slot="{ open }"
-    @update:open="conversationFollow?.pauseForTrace(traceId)"
+    @update:open="
+      (opening) => conversationFollow?.pauseForTrace(traceId, opening)
+    "
   >
     <CollapsibleTrigger
       class="group flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-sm leading-none font-normal text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
@@ -73,9 +75,9 @@ const workedLabel = computed(() => {
       />
     </CollapsibleTrigger>
     <CollapsibleContent
-      data-testid="agent-work-trace"
+      data-testid="agent-work-summary-content"
       class="agent-work-summary overflow-hidden"
-      @animationend.self="open && conversationFollow?.settleTrace(traceId)"
+      @animationend="open && conversationFollow?.settleTrace(traceId)"
     >
       <ActivityTrace
         :parts

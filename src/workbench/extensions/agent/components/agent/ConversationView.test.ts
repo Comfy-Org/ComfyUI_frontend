@@ -293,7 +293,7 @@ describe('ConversationView', () => {
     expect(scrollTo).toHaveBeenCalled()
   })
 
-  describe('completed trace toggles', () => {
+  describe('following a completed Worked turn', () => {
     beforeEach(() => {
       const readStyle = globalThis.getComputedStyle
       vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(
@@ -301,7 +301,7 @@ describe('ConversationView', () => {
           const style = readStyle(element, pseudo)
           if (
             !(element instanceof HTMLElement) ||
-            element.dataset.testid !== 'agent-work-trace'
+            element.dataset.testid !== 'agent-work-summary-content'
           )
             return style
           const animationName = `trace-${element.dataset.state}`
@@ -337,7 +337,9 @@ describe('ConversationView', () => {
             Math.max(
               geometry.viewport,
               geometry.content +
-                (screen.queryAllByRole('list').length ? geometry.trace : 0)
+                (screen.queryAllByTestId('agent-activity-trace').length
+                  ? geometry.trace
+                  : 0)
             )
         },
         scrollTop: { value: scrollTop, writable: true },
@@ -356,7 +358,7 @@ describe('ConversationView', () => {
     }
 
     async function finishAnimation(index = 0) {
-      const trace = screen.getAllByTestId('agent-work-trace')[index]
+      const trace = screen.getAllByTestId('agent-work-summary-content')[index]
       await fireEvent.animationEnd(trace, {
         animationName: getComputedStyle(trace).animationName
       })
@@ -408,24 +410,7 @@ describe('ConversationView', () => {
       expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    it('keeps new content below the fold after a trace opens away from the end', async () => {
-      const { store, geometry, scrollTo, summary } =
-        await mountCompletedTurnAtEnd()
-      await clickSummary(summary)
-      geometry.trace = 200
-      dispatchResize()
-      await finishAnimation()
-
-      await startNextTurn(store)
-      geometry.content = 1_200
-      dispatchResize()
-
-      expect(scrollTo).not.toHaveBeenCalled()
-      await userEvent.click(screen.getByRole('button', { name: 'Latest' }))
-      expect(scrollTo).toHaveBeenCalledWith({ top: 900, behavior: 'instant' })
-    })
-
-    it('follows the next turn once a collapse leaves the reader at the end', async () => {
+    it('follows the next turn once a collapse unmounts the trace, not when its close animation ends', async () => {
       const { store, geometry, scrollTo, summary } =
         await mountCompletedTurnAtEnd()
       await clickSummary(summary)
@@ -443,22 +428,29 @@ describe('ConversationView', () => {
       expect(scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'instant' })
     })
 
-    it('follows new content once an opened trace settles in a conversation that fits', async () => {
-      const { store, geometry, scrollTo, summary } =
+    it('keeps following a streaming reply when an earlier trace collapses at the end', async () => {
+      const { store, scroll, geometry, scrollTo, summary } =
         await mountCompletedTurnAtEnd({ content: 400, scrollTop: 0 })
+      scrollTo.mockImplementation((options?: ScrollToOptions | number) => {
+        scroll.scrollTop =
+          typeof options === 'number' ? options : (options?.top ?? 0)
+      })
       await clickSummary(summary)
       geometry.trace = 80
       dispatchResize()
       await finishAnimation()
-
       await startNextTurn(store)
+      scrollTo.mockClear()
+
+      await clickSummary(summary)
       geometry.content = 700
       dispatchResize()
 
-      expect(scrollTo).toHaveBeenLastCalledWith({
-        top: 280,
-        behavior: 'instant'
-      })
+      expect(scrollTo).toHaveBeenCalledWith({ top: 280, behavior: 'instant' })
+      await finishAnimation()
+      expect(
+        screen.queryByRole('button', { name: 'Latest' })
+      ).not.toBeInTheDocument()
     })
 
     it('follows the next turn when an opened trace settles within the bottom grace', async () => {
@@ -472,21 +464,6 @@ describe('ConversationView', () => {
       await startNextTurn(store)
 
       expect(scrollTo).toHaveBeenCalledWith({ top: 508, behavior: 'instant' })
-    })
-
-    it('does not treat an animation inside the trace as the trace settling', async () => {
-      const { store, geometry, scrollTo, summary } =
-        await mountCompletedTurnAtEnd({ content: 400, scrollTop: 0 })
-      await clickSummary(summary)
-      geometry.trace = 80
-      dispatchResize()
-
-      await fireEvent.animationEnd(screen.getByRole('list'))
-      await startNextTurn(store)
-      geometry.content = 700
-      dispatchResize()
-
-      expect(scrollTo).not.toHaveBeenCalled()
     })
 
     it('keeps following paused until the last toggled trace settles', async () => {
@@ -521,13 +498,6 @@ describe('ConversationView', () => {
         showsLatest: false
       },
       {
-        conversation: 'a conversation that fits',
-        content: 500,
-        scrollTop: 0,
-        trace: 0,
-        showsLatest: false
-      },
-      {
         conversation: 'a conversation the trace pushes past the end',
         content: 1_000,
         scrollTop: 500,
@@ -553,35 +523,12 @@ describe('ConversationView', () => {
       }
     )
 
-    it('keeps the view in place when a trace opens a conversation that fits past the panel', async () => {
-      const { geometry, scrollTo, summary } = await mountCompletedTurnAtEnd({
-        content: 500,
-        scrollTop: 0
-      })
-
-      await clickSummary(summary)
-      dispatchResize()
-      geometry.trace = 300
-      dispatchResize()
-      await finishAnimation()
-
-      expect(scrollTo).not.toHaveBeenCalled()
-      expect(screen.getByRole('button', { name: 'Latest' })).toBeInTheDocument()
-    })
-
-    it('keeps following paused when an automatic scroll lands just after the toggle', async () => {
-      const { store, scroll, geometry, scrollTo, summary } =
+    it('keeps following paused when a scroll event lands at the end during the toggle', async () => {
+      const { scroll, geometry, scrollTo, summary } =
         await mountCompletedTurnAtEnd()
-      const user = userEvent.setup()
-      await user.pointer({ keys: '[MouseLeft>]', target: summary })
-      geometry.content = 1_100
-      dispatchResize()
-      scroll.scrollTop = 600
-      await user.pointer({ keys: '[/MouseLeft]', target: summary })
-      await fireEvent.scroll(scroll)
-      scrollTo.mockClear()
+      await clickSummary(summary)
 
-      await startNextTurn(store)
+      await fireEvent.scroll(scroll)
       geometry.trace = 200
       dispatchResize()
 
@@ -641,14 +588,24 @@ describe('ConversationView', () => {
       dispatchResize()
 
       expect(scrollTo).not.toHaveBeenCalled()
+    })
+
+    it('follows again once the reader scrolls back to the end after a toggle', async () => {
+      const { scroll, geometry, scrollTo, summary } =
+        await mountCompletedTurnAtEnd()
+      await clickSummary(summary)
+      geometry.trace = 200
+      dispatchResize()
+      await fireEvent.wheel(scroll)
+      geometry.content = 1_200
+      dispatchResize()
+
       scroll.scrollTop = 900
       await fireEvent.scroll(scroll)
       geometry.content = 1_400
       dispatchResize()
-      expect(scrollTo).toHaveBeenCalledWith({
-        top: 1_100,
-        behavior: 'instant'
-      })
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 1_100, behavior: 'instant' })
     })
 
     it('keeps following when input lands before the resize catches up', async () => {

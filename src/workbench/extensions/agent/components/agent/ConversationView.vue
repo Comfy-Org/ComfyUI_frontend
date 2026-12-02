@@ -6,7 +6,15 @@ import {
   useIntersectionObserver,
   useResizeObserver
 } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  provide,
+  ref,
+  shallowRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -101,9 +109,12 @@ type FollowIntent =
   | { kind: 'reading' }
   | { kind: 'paused'; traceId: string }
 
+const LATEST_INTENT: FollowIntent = { kind: 'latest' }
+const READING_INTENT: FollowIntent = { kind: 'reading' }
+
 const scrollContainer = ref<HTMLElement>()
 const content = ref<HTMLElement>()
-const followIntent = ref<FollowIntent>({ kind: 'latest' })
+const followIntent = shallowRef<FollowIntent>(LATEST_INTENT)
 const atBottom = ref(true)
 const bottomGracePx = 16
 const followIntentTolerancePx = 1
@@ -131,25 +142,23 @@ function isAtBottom(element: HTMLElement): boolean {
   return distanceFromBottom(element) <= bottomGracePx
 }
 
-function followIntentAt(element: HTMLElement): FollowIntent {
-  return {
-    kind:
-      distanceFromBottom(element) <= followIntentTolerancePx
-        ? 'latest'
-        : 'reading'
-  }
-}
-
-function resolvePausedFollow(element: HTMLElement): void {
-  followIntent.value = { kind: isAtBottom(element) ? 'latest' : 'reading' }
+function followIntentWithin(
+  element: HTMLElement,
+  tolerancePx: number
+): FollowIntent {
+  return distanceFromBottom(element) <= tolerancePx
+    ? LATEST_INTENT
+    : READING_INTENT
 }
 
 function handleUserScrollInput(event: Event): void {
   clearPendingProgrammaticScroll()
   const element = scrollContainer.value
   if (followIntent.value.kind !== 'paused' || !element) return
-  if (event.type === 'pointerdown' && event.target !== element) return
-  resolvePausedFollow(element)
+  const pressedTranscriptContent =
+    event.type === 'pointerdown' && event.target !== element
+  if (pressedTranscriptContent) return
+  followIntent.value = followIntentWithin(element, bottomGracePx)
 }
 
 useEventListener(scrollContainer, 'pointerdown', handleUserScrollInput)
@@ -163,7 +172,8 @@ useEventListener(scrollContainer, 'touchstart', handleUserScrollInput, {
 
 onBeforeUnmount(clearPendingProgrammaticScroll)
 
-function pauseForTrace(traceId: string): void {
+function pauseForTrace(traceId: string, opening: boolean): void {
+  if (!opening && followIntent.value.kind === 'latest') return
   followIntent.value = { kind: 'paused', traceId }
 }
 
@@ -175,7 +185,7 @@ function settleTrace(traceId: string): void {
     !element
   )
     return
-  resolvePausedFollow(element)
+  followIntent.value = followIntentWithin(element, bottomGracePx)
 }
 
 provide(conversationFollowKey, { pauseForTrace, settleTrace })
@@ -183,7 +193,7 @@ provide(conversationFollowKey, { pauseForTrace, settleTrace })
 function scrollToLatest(): void {
   const element = scrollContainer.value
   if (!element) return
-  followIntent.value = { kind: 'latest' }
+  followIntent.value = LATEST_INTENT
   atBottom.value = true
   const target = Math.max(0, element.scrollHeight - element.clientHeight)
   clearPendingProgrammaticScroll()
@@ -211,7 +221,7 @@ useEventListener(scrollContainer, 'scroll', () => {
     return
   }
   if (followIntent.value.kind !== 'paused')
-    followIntent.value = followIntentAt(element)
+    followIntent.value = followIntentWithin(element, followIntentTolerancePx)
   clearPendingProgrammaticScroll()
 })
 
@@ -249,7 +259,7 @@ watch(
   (current, previous) => {
     if (current == null || previous == null) return
     pendingConversationId = current
-    followIntent.value = { kind: 'latest' }
+    followIntent.value = LATEST_INTENT
   }
 )
 
@@ -258,7 +268,7 @@ watch(
   async () => {
     if (entries.length === 0) {
       pendingConversationId = undefined
-      followIntent.value = { kind: 'latest' }
+      followIntent.value = LATEST_INTENT
       return
     }
     if (
@@ -267,7 +277,7 @@ watch(
     )
       return
     pendingConversationId = undefined
-    followIntent.value = { kind: 'latest' }
+    followIntent.value = LATEST_INTENT
     await nextTick()
     scrollToLatest()
   }

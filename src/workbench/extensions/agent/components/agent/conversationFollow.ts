@@ -1,7 +1,7 @@
 import type { InjectionKey } from 'vue'
 
 interface ConversationFollow {
-  pauseForTrace: (traceId: string) => void
+  pauseForTrace: (traceId: string, opening: boolean) => void
   settleTrace: (traceId: string) => void
 }
 
