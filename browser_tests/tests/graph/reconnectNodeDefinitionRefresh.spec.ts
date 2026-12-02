@@ -59,6 +59,10 @@ test.describe(
         await test.step('a reconnect to the same server does not refresh', async () => {
           server.pack = 'updated'
           await server.reconnect()
+          expect(server.objectInfoReads()).toBe(0)
+          expect(await server.proofNode()).toMatchObject({
+            hasAddedInput: false
+          })
         })
 
         await test.step('restart ComfyUI with the pack update applied', () =>
