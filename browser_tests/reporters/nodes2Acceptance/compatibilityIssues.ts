@@ -59,68 +59,79 @@ export const COMPATIBILITY_ISSUES: CompatibilityIssue[] = [
     code: 'NC-08',
     title: 'widget.last_y is not the widget’s row position',
     detail:
-      'Core widgets leave last_y undefined and pack canvas widgets get their own canvas top, so packs that place previews, overlays or hit tests from another widget’s row get 0 or nothing.'
+      'Core widgets leave last_y undefined and pack canvas widgets get their own canvas top, so packs that place previews, overlays or hit tests from another widget’s row get 0 or nothing.',
+    ticket: 'FRONT-4471'
   },
   {
     code: 'NC-09',
     title: 'A widget’s inputEl is not the element on screen',
     detail:
-      'Nodes 2.0 renders its own text box, so listeners a pack attaches to widget.inputEl (autocomplete, menus) never fire.'
+      'Nodes 2.0 renders its own text box, so listeners a pack attaches to widget.inputEl (autocomplete, menus) never fire.',
+    ticket: 'FRONT-4472'
   },
   {
     code: 'NC-10',
     title: 'node.drawNodeWidgets is never called',
     detail:
-      'Packs that wrap drawNodeWidgets to mark or decorate widgets draw nothing.'
+      'Packs that wrap drawNodeWidgets to mark or decorate widgets draw nothing.',
+    ticket: 'FRONT-4473'
   },
   {
     code: 'NC-11',
     title:
       'HTML overlays placed from the canvas transform land in the wrong place',
     detail:
-      'Elements a pack positions with the drawing context’s transform sit near the page corner and do not follow the node.'
+      'Elements a pack positions with the drawing context’s transform sit near the page corner and do not follow the node.',
+    ticket: 'FRONT-4474'
   },
   {
     code: 'NC-12',
     title: 'A widget the pack replaces after a run stays bound to the old one',
     detail:
-      'Hover and repaint act on the replaced widget, so the control looks dead.'
+      'Hover and repaint act on the replaced widget, so the control looks dead.',
+    ticket: 'FRONT-4475'
   },
   {
     code: 'NC-13',
     title: 'Classic node layout options are ignored',
     detail:
-      'No-title nodes, transparent backgrounds and custom slot positions render as a standard card.'
+      'No-title nodes, transparent backgrounds and custom slot positions render as a standard card.',
+    ticket: 'FRONT-4476'
   },
   {
     code: 'NC-14',
     title: 'A DOM widget taller than its row is drawn over the node',
     detail:
-      'Pack panels larger than the row Nodes 2.0 gives them spill over the title bar and the widgets around them.'
+      'Pack panels larger than the row Nodes 2.0 gives them spill over the title bar and the widgets around them.',
+    ticket: 'FRONT-4477'
   },
   {
     code: 'NC-15',
     title: 'The upload button is hidden on nodes without an image combo',
     detail:
-      'Nodes 2.0 hides the upload widget expecting the image combo to carry it, so nodes with a URL or text box lose upload.'
+      'Nodes 2.0 hides the upload widget expecting the image combo to carry it, so nodes with a URL or text box lose upload.',
+    ticket: 'FRONT-4478'
   },
   {
     code: 'NC-16',
     title: 'Workflow image export that paints the canvas has no nodes',
     detail:
-      'Exports that redraw the graph canvas miss every node, because Nodes 2.0 nodes are page elements.'
+      'Exports that redraw the graph canvas miss every node, because Nodes 2.0 nodes are page elements.',
+    ticket: 'FRONT-4479'
   },
   {
     code: 'NC-17',
     title: 'Canvas widgets are clipped to their row',
     detail:
-      'Drawing a pack widget extends past its row, such as curve handles, is cut off.'
+      'Drawing a pack widget extends past its row, such as curve handles, is cut off.',
+    ticket: 'FRONT-4480'
   },
   {
     code: 'NC-18',
     title:
       'Double-clicking an input slot also fires the node’s double-click handler',
     detail:
-      'A pack’s own double-click action opens instead of the slot being renamed.'
+      'A pack’s own double-click action opens instead of the slot being renamed.',
+    ticket: 'FRONT-4481'
   }
 ]
