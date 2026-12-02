@@ -208,12 +208,9 @@
         })
       }}
       <span>{{ $t('credits.topUp.needMore') }}</span>
-      <a
-        href="https://comfy.org/cloud/enterprise/"
-        target="_blank"
-        class="ml-1 text-inherit"
-        >{{ $t('credits.topUp.contactUs') }}</a
-      >
+      <a :href="ENTERPRISE_URL" target="_blank" class="ml-1 text-inherit">{{
+        $t('credits.topUp.contactUs')
+      }}</a>
     </p>
 
     <div class="mt-auto flex flex-col gap-8 p-8">
@@ -387,13 +384,15 @@
 </template>
 
 <script setup lang="ts">
+import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
 import Card from '@comfyorg/design-system/card/Card'
-import { BILLING_ACTION_NAME } from '@/platform/telemetry/billingActionNames'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import type {
   BillingOperationTerminal,
   TopupBalanceAfter
 } from '@comfyorg/account-core/billing'
 import {
+  addCreditsRefusalFor,
   getTopupAmountPreset,
   PURCHASE_REFUSAL_SERVER_CODES
 } from '@comfyorg/account-core/billing'
@@ -411,6 +410,7 @@ import {
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { topupCheckoutFailure } from '@/platform/billing/addCredits/addCreditsFacts'
 import TopUpAmountFields from '@/platform/billing/components/TopUpAmountFields.vue'
 import TopUpAutoTopUpCard from '@/platform/billing/components/TopUpAutoTopUpCard.vue'
 import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
@@ -421,7 +421,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { isCloud } from '@/platform/distribution/types'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 import type { CreateTopupResponse } from '@comfyorg/billing-core'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -578,52 +578,6 @@ function wholeDollarsOrNull(cents: number | null | undefined): number | null {
   return Number.isInteger(dollars) ? dollars : null
 }
 
-// State
-const suggestedAmount = computed(() =>
-  wholeDollarsOrNull(balance.value?.suggestedTopupAmountCents)
-)
-const selectedPreset = ref<number | null>(
-  suggestedAmount.value === null ? DEFAULT_AMOUNT : null
-)
-const payAmount = ref(suggestedAmount.value ?? DEFAULT_AMOUNT)
-const amountEditedByUser = ref(false)
-
-watch(suggestedAmount, (amount) => {
-  if (amount === null || amountEditedByUser.value || step.value !== 'amount')
-    return
-  payAmount.value = amount
-  selectedPreset.value = null
-})
-const loading = ref(false)
-const paymentSubmitted = ref(false)
-const checkoutRecovery = ref<'refused' | 'failed' | null>(null)
-const checkoutRefusal = ref<string | null>(null)
-const blockedDefaultCardUrl = ref<string | null>(null)
-const checkoutReopenFailed = ref(false)
-const stepBeforeCheckoutBlocked = ref<'confirm' | 'checkoutOpened'>('confirm')
-const step = ref<
-  | 'amount'
-  | 'confirm'
-  | 'verifying'
-  | 'checkoutOpened'
-  | 'checkoutBlocked'
-  | 'defaultCardBlocked'
->(topupOperation.value && canTopUp.value ? 'verifying' : 'amount')
-
-// Computed
-const pricingUrl = computed(() =>
-  buildDocsUrl(docsPaths.partnerNodesPricing, { includeLocale: true })
-)
-
-const creditsModel = computed({
-  get: () => usdToCredits(payAmount.value),
-  set: (newCredits: number) => {
-    payAmount.value = Math.round(creditsToUsd(newCredits))
-    selectedPreset.value = null
-    amountEditedByUser.value = true
-  }
-})
-
 function servedBoundOr(
   fallbackUsd: number,
   cents: number | undefined,
@@ -648,6 +602,58 @@ const maxTopup = computed(() =>
     balance.value?.maxTopupCredits
   )
 )
+
+const openingAmount = computed(() =>
+  Math.min(
+    wholeDollarsOrNull(balance.value?.suggestedTopupAmountCents) ??
+      DEFAULT_AMOUNT,
+    maxTopup.value.usd
+  )
+)
+function openingPreset(amount: number): number | null {
+  return amount === DEFAULT_AMOUNT ? DEFAULT_AMOUNT : null
+}
+const selectedPreset = ref(openingPreset(openingAmount.value))
+const payAmount = ref(openingAmount.value)
+const amountEditedByUser = ref(false)
+
+watch(openingAmount, (amount) => {
+  if (amountEditedByUser.value || step.value !== 'amount') return
+  payAmount.value = amount
+  selectedPreset.value = openingPreset(amount)
+})
+const loading = ref(false)
+const paymentSubmitted = ref(false)
+const checkoutRecovery = ref<'refused' | 'failed' | null>(null)
+const checkoutRefusal = ref<string | null>(null)
+const blockedDefaultCardUrl = ref<string | null>(null)
+const checkoutReopenFailed = ref(false)
+const stepBeforeCheckoutBlocked = ref<'confirm' | 'checkoutOpened'>('confirm')
+const step = ref<
+  | 'amount'
+  | 'confirm'
+  | 'verifying'
+  | 'checkoutOpened'
+  | 'checkoutBlocked'
+  | 'defaultCardBlocked'
+>(topupOperation.value && canTopUp.value ? 'verifying' : 'amount')
+
+// Computed
+const pricingUrl = computed(() =>
+  buildDocsUrl(docsPaths.partnerNodesPricing, {
+    campaign: 'top_up_dialog',
+    includeLocale: true
+  })
+)
+
+const creditsModel = computed({
+  get: () => usdToCredits(payAmount.value),
+  set: (newCredits: number) => {
+    payAmount.value = Math.round(creditsToUsd(newCredits))
+    selectedPreset.value = null
+    amountEditedByUser.value = true
+  }
+})
 
 const isValidAmount = computed(
   () =>
@@ -1170,6 +1176,11 @@ function reportTerminal(
 }
 
 function purchaseRefusalMessage(error: unknown): string | null {
+  if (
+    addCreditsRefusalFor(topupCheckoutFailure(error)).kind ===
+    'amount_above_max'
+  )
+    return t('credits.topUp.amountAboveMax')
   return error instanceof WorkspaceApiError &&
     error.code !== undefined &&
     PURCHASE_REFUSAL_SERVER_CODES.includes(error.code)
