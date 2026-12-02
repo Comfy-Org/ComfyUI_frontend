@@ -554,8 +554,12 @@ function keepAuthoritativeAsk(
   message: AssistantMessage,
   row: AgentMessages[number]
 ): void {
-  const rowAsk = row.status === 'streaming' ? row.pending_ask : undefined
-  const authoritativeAskId = rowAsk?.ask_id
+  const previousAsk = message.parts.findLast(isOpenAskPart)
+  const previousAskId = previousAsk ? askIdOf(previousAsk) : undefined
+  const authoritativeAskId =
+    row.status === 'streaming'
+      ? (row.pending_ask?.ask_id ?? previousAskId)
+      : undefined
   let keptAuthoritativeAsk = false
   message.parts = [...message.parts]
     .reverse()

@@ -1184,10 +1184,14 @@
         "bookmarks": "Bookmarks",
         "open": "Open"
       }
+    },
+    "modelLibraryTab": {
+      "noMatch": "No models match “{query}”"
     }
   },
   "helpCenter": {
     "feedback": "Give Feedback",
+    "askAgent": "Ask agent",
     "docs": "Docs",
     "github": "Github",
     "help": "Help & Support",
@@ -1297,6 +1301,8 @@
     "loading": "Loading templates...",
     "noResults": "No templates found",
     "noResultsHint": "Try adjusting your search or filters",
+    "noResultsAskAgent": "Try other words, or {askAgent}",
+    "askAgentForHelp": "ask agent for help",
     "allTemplates": "All Templates",
     "modelFilter": "Model Filter",
     "useCaseFilter": "Tasks",
@@ -1338,11 +1344,19 @@
       "downloadPausedModel": "Paused download for {model}",
       "downloadPausedProgress": "Paused · {progress}",
       "downloaded": "Downloaded",
-      "downloadFailed": "Download failed",
-      "downloadCancelled": "Download cancelled",
       "retryDownload": "Retry",
-      "downloadFailedHint": "The download couldn't be completed. Use Retry to try again.",
       "retryDownloadNamed": "Retry download for {model}",
+      "downloadFailedStatus": "Download failed",
+      "downloadFailedReason": "The download couldn't be completed.",
+      "cancelledShort": "Cancelled",
+      "moreFailureOptions": "More options for {model}",
+      "downloadFailedNamed": "Download failed for {model}",
+      "downloadCancelledNamed": "Download cancelled for {model}",
+      "askAgentAboutFailure": "Ask agent about this failure",
+      "downloadsFailed": "{count} download failed | {count} downloads failed",
+      "retryAllDownloads": "Retry all",
+      "askAgentAboutFailures": "Ask agent about these failures",
+      "modelDownloads": "Model downloads",
       "getItManually": "Get it manually",
       "usedBy": "Used by {nodes}",
       "downloadAssetsAndOpen": "Download assets & open",
@@ -1630,7 +1644,8 @@
       "delete": "Delete",
       "removeJob": "Remove job",
       "copyErrorMessage": "Copy error message",
-      "reportError": "Report error"
+      "reportError": "Report error",
+      "askAgentAboutFailure": "Ask agent about this failure"
     },
     "toggleJobHistory": "Toggle Job History",
     "jobHistory": "Job History",
@@ -1655,6 +1670,7 @@
       "failedAfter": "Failed after",
       "errorMessage": "Error message",
       "report": "Report",
+      "askAgent": "Ask agent",
       "queuePositionValue": "~{count} job ahead of yours | ~{count} jobs ahead of yours",
       "eta": {
         "seconds": "~{count} second | ~{count} seconds",
@@ -2354,6 +2370,7 @@
     "defaultTitle": "An error occurred",
     "loadWorkflowTitle": "Loading aborted due to error reloading workflow data",
     "queueOpenWorkflowFailedTitle": "Failed to Open Workflow",
+    "jobWorkflowUnavailableForAgent": "Couldn't open the workflow this job ran, so the agent can't look at it.",
     "noStackTrace": "No stacktrace available",
     "extensionFileHint": "This may be due to the following script",
     "promptExecutionError": "Prompt execution failed",
@@ -4522,7 +4539,7 @@
   },
   "platformFrame": {
     "title": "Custom Build",
-    "preinstallTitle": "Pre-install models to run this workflow",
+    "preinstallTitle": "Install models to run this workflow",
     "getStarted": "Get started",
     "unanswered": "Platform didn't open here.",
     "openOnPlatform": "Open on Platform",
@@ -5179,7 +5196,12 @@
       "failed": "Download failed",
       "inProgress": "Downloading {assetName}..."
     },
-    "downloadFailed": "Failed to download {name}"
+    "downloadFailed": "Failed to download {name}",
+    "askAgent": {
+      "orAsk": "Or {askAgent}.",
+      "findSimilar": "ask agent to find a similar one",
+      "findAndDownload": "ask agent to find and download it"
+    }
   },
   "nodeOutputsExport": {
     "title": "Download Assets",
@@ -6683,11 +6705,33 @@
     "greetingQuestion": "What do you want to make?",
     "placeholder": "Describe what you want to create",
     "placeholderWithoutSkills": "Describe what you want to create",
+    "entryPoints": {
+      "workflow_issues": {
+        "ask": "Fix this issue. | Fix these issues."
+      },
+      "job_failure": {
+        "ask": "Why did this fail?",
+        "label": "Failed job"
+      },
+      "node_search": {
+        "ask": "Find the node pack for this and install it.",
+        "askCloud": "Find an alternative I can use here."
+      },
+      "template_search": {
+        "ask": "Help me find or build a workflow for this."
+      },
+      "model_search": {
+        "ask": "Find this model and download it.",
+        "askCloud": "Find a similar model I can use."
+      },
+      "download_failure": {
+        "ask": "Why did this download fail? | Why did these downloads fail?"
+      }
+    },
     "errorContext": {
       "remove": "Remove attached issue",
       "problemCount": "{count} problem | {count} problems",
       "allLabel": "All issues",
-      "draftBlocked": "Send or clear your current message first, then ask the agent about these errors.",
       "workflowChanged": "The workflow with these errors is no longer open, so nothing was attached.",
       "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
     },
@@ -6757,6 +6801,7 @@
         ]
       }
     },
+    "fixIssuesPrompt": "Fix the {count} issue in this workflow | Fix the {count} issues in this workflow",
     "attach": "Attach a file",
     "attachFiles": "Upload images or files",
     "addToPrompt": "Add to prompt",
@@ -7144,6 +7189,22 @@
     "locations": {
       "claudeDesktop": "Add to claude_desktop_config.json (Settings > Developer > Edit Config), then restart Claude Desktop.",
       "cursor": "Add to ~/.cursor/mcp.json, or .cursor/mcp.json in a project."
+    }
+  },
+  "nodeSearch": {
+    "noMatch": "No nodes match “{query}”",
+    "askAgent": {
+      "badge": "Agent",
+      "findAndInstall": "Ask agent to find and install it",
+      "findAndInstallDescription": "Finds the node pack and installs it",
+      "findAlternative": "Ask agent to find an alternative",
+      "findAlternativeDescription": "Finds nodes that do the same job"
+    }
+  },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Ask agent to find and download it",
+      "findSimilar": "Ask agent to find a similar model"
     }
   }
 }

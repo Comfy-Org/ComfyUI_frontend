@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey
+} from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -2375,12 +2379,21 @@ async function openChatForErroredWorkflow(
     return false
   }
   if (selectedTarget.value?.path === workflow.path) return true
-  if (composerStore.hasDraft) {
-    toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
-    return false
+  if (showsRememberedChatOf(workflow)) {
+    agentPanelStore.setWorkflowTarget(workflow)
+    return true
   }
   onNewChat('new_chat_button')
   return true
+}
+
+function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
+  const workflowId = authoritativeCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
 }
 
 async function attachErrorContext(context: AgentErrorContext): Promise<void> {
@@ -2396,7 +2409,18 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
   const run = ++errorAttachRun
   if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(context)
+  composerStore.setErrorContext(
+    context,
+    context.entryPoint
+      ? t(
+          entryPointAskKey(
+            context.entryPoint,
+            entryPointAskDistribution(context, { isCloud })
+          ),
+          context.count
+        )
+      : undefined
+  )
 }
 
 watch(
