@@ -566,6 +566,26 @@ describe('useAgentConversationStore', () => {
     }
   })
 
+  it('does not recreate a deleted thread’s approval when a commit expires', () => {
+    vi.useFakeTimers()
+    try {
+      const store = useAgentConversationStore()
+      const askId = 'turn-1:call-1'
+      store.setThreadId('th-A')
+      store.hydrate(parkedApprovalTranscript('th-A'))
+      store.commitAsk(askId, 'th-A', { status: 'retired' })
+      expect(store.hasPendingAskCommit(askId)).toBe(true)
+
+      store.reset({ discardCurrentThread: true })
+      vi.advanceTimersByTime(60_000)
+
+      expect(store.hasPendingAskCommit(askId)).toBe(false)
+      expect(store.isAskRetired(askId, 'th-A')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps an unresolved answer marker when its retired session cannot report', () => {
     vi.useFakeTimers()
     try {

@@ -474,7 +474,10 @@ type AnswerReceiptSource =
 type AskNoticeSink = (owner: string, notice: string) => boolean
 
 let activeAskNoticeSink: AskNoticeSink | undefined
-const pendingAskNotices = new Map<string, { notices: Map<string, number> }>()
+const pendingAskNotices = new Map<
+  string,
+  { text: string; queuedAt: number }[]
+>()
 const inFlightAskAnswers = new Set<string>()
 
 function inFlightAskAnswerKey(owner: string, askId: string): string {
@@ -827,21 +830,20 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function showOrQueueAskNotice(owner: string, notice: string): void {
     if (
+      activeAskNoticeSink === askNoticeSink &&
       !stopped &&
       ownedGeneration === sessionGeneration &&
       owner === conversationStore.threadId
     ) {
-      pushAskNotice(notice)
+      pushError(notice)
       return
     }
     if (activeAskNoticeSink?.(owner, notice)) return
-    const pending = pendingAskNotices.get(owner)
-    const notices = pending?.notices ?? new Map<string, number>()
-    notices.set(notice, Date.now())
+    const pending = pendingAskNotices.get(owner) ?? []
+    pending.push({ text: notice, queuedAt: Date.now() })
+    if (pending.length > MAX_DELIVERED_ASKS) pending.shift()
     pendingAskNotices.delete(owner)
-    pendingAskNotices.set(owner, {
-      notices
-    })
+    pendingAskNotices.set(owner, pending)
     while (pendingAskNotices.size > MAX_DELIVERED_ASKS)
       pendingAskNotices.delete(pendingAskNotices.keys().next().value!)
   }
@@ -850,9 +852,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const pending = pendingAskNotices.get(owner)
     if (!pending) return
     pendingAskNotices.delete(owner)
-    for (const [notice, queuedAt] of pending.notices)
-      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS)
-        pushAskNotice(notice)
+    for (const { text, queuedAt } of pending)
+      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS) pushError(text)
   }
 
   function recordPendingAskObservation(
@@ -890,11 +891,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     notices.value.push({ level: 'error', text })
   }
 
-  function pushAskNotice(text: string): void {
-    if (notices.value.some((notice) => notice.text === text)) return
-    pushError(text)
-  }
-
   const askNoticeSink: AskNoticeSink = (owner, notice) => {
     if (
       stopped ||
@@ -902,7 +898,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       owner !== conversationStore.threadId
     )
       return false
-    pushAskNotice(notice)
+    pushError(notice)
     return true
   }
 
@@ -3815,6 +3811,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function activateLoadedThread(threadId: string): void {
+    drainPendingAskNotices(threadId)
     safeLocalStorage.setItem(threadStorageKey, threadId)
     onThreadActivated?.(threadId)
   }
@@ -4347,7 +4344,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function handleResolvedAsk(
     event: Extract<AgentWsEvent, { type: 'agent_ask_resolved' }>
-  ): void {
+  ): boolean {
     const resolution = toAskResolution(event.data)
     const namesAnswer =
       event.data.status === 'answered' &&
@@ -4364,7 +4361,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       preserveSubmitted &&
       conversationStore.hasPendingAskCommit(event.data.ask_id)
     )
-      return
+      return false
     const preserveAnswering =
       preserveSubmitted &&
       inFlightAskAnswers.has(
@@ -4382,6 +4379,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.setAskAnswering(event.data.ask_id, true)
     recordDeliveredAsk(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)
+    return true
   }
 
   function observeSkillEvent(event: AgentWsEvent): void {
@@ -4509,7 +4507,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function dispatchAgentEvent(event: AgentWsEvent): void {
     observeLiveDelivery(event)
-    if (event.type === 'agent_ask_resolved') handleResolvedAsk(event)
+    if (event.type === 'agent_ask_resolved' && !handleResolvedAsk(event)) return
     observeSkillEvent(event)
     if (event.type === 'agent_ask') {
       deliverAsk(event)
@@ -5041,13 +5039,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.hasApprovalShown(turn)
     )
       return
-    if (
-      !pendingAskConfirmed &&
-      outcome.pendingAsk !== undefined &&
-      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
-      conversationStore.hasApprovalShown(turn)
-    )
-      return
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
   }
 
@@ -5414,7 +5405,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return
     }
     advanceLoadGeneration()
-    conversationStore.reset()
+    conversationStore.reset({ discardCurrentThread: true })
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()

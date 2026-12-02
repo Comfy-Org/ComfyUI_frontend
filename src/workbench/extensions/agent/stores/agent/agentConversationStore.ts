@@ -1228,7 +1228,7 @@ export const useAgentConversationStore = defineStore(
 
     const askRetirementWatchdogs = new Map<
       string,
-      ReturnType<typeof setTimeout>
+      { owner: string; timer: ReturnType<typeof setTimeout> }
     >()
     const askResolutionReportWatchdogs = new Map<
       string,
@@ -1236,9 +1236,9 @@ export const useAgentConversationStore = defineStore(
     >()
 
     function clearAskRetirementWatchdog(askId: string): void {
-      const timer = askRetirementWatchdogs.get(askId)
-      if (timer === undefined) return
-      clearTimeout(timer)
+      const watchdog = askRetirementWatchdogs.get(askId)
+      if (watchdog === undefined) return
+      clearTimeout(watchdog.timer)
       askRetirementWatchdogs.delete(askId)
     }
 
@@ -1272,15 +1272,15 @@ export const useAgentConversationStore = defineStore(
         return
       }
       clearAskRetirementWatchdog(askId)
-      askRetirementWatchdogs.set(
-        askId,
-        setTimeout(() => {
+      askRetirementWatchdogs.set(askId, {
+        owner,
+        timer: setTimeout(() => {
           expireAskResolution(askId)
           const preserveSubmitted =
             submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
           retireAsk(askId, committed, owner, true, undefined, preserveSubmitted)
         }, ASK_RESOLUTION_GRACE_MS)
-      )
+      })
     }
 
     function currentOrigin(): PendingSendOrigin {
@@ -2648,9 +2648,10 @@ export const useAgentConversationStore = defineStore(
     function discardAskState(owner: string): void {
       retiredAsks.delete(owner)
       provisionalRetiredAsks.delete(owner)
+      for (const [askId, watchdog] of askRetirementWatchdogs)
+        if (watchdog.owner === owner) clearAskRetirementWatchdog(askId)
       for (const [askId, submitted] of submittedAskAnswers) {
         if (submitted.owner !== owner) continue
-        clearAskRetirementWatchdog(askId)
         clearAskResolutionReportWatchdog(askId)
         submittedAskAnswers.delete(askId)
         setAskAnswering(askId, false)

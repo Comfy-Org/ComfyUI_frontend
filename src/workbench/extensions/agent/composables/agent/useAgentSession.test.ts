@@ -3197,9 +3197,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       emit(askResolved('msg-1', 'turn-1:call-1', []))
 
-      expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: [] }
-      })
+      expect(card()?.resolution).toBeUndefined()
       expect(reportError).not.toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
