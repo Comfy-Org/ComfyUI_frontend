@@ -28,6 +28,7 @@ const visible = computed(() => assetDownloadStore.hasDownloads)
 const isExpanded = ref(false)
 const activeFilter = ref<'all' | 'completed' | 'failed'>('all')
 const expandButtonRef = useTemplateRef('expandButtonRef')
+const jobList = useTemplateRef('jobList')
 const isFilterOpen = ref(false)
 const filterAnchor = useTemplateRef<InstanceType<typeof Button>>('filterAnchor')
 
@@ -130,24 +131,17 @@ async function restoreFocusAfterCancel() {
 }
 
 async function cancelDownload(taskId: TaskId) {
-  // Chromium drops focus to <body> once Cancel becomes disabled, so record
-  // whether focus was in the toast before the request starts.
-  const hadFocus =
-    document.activeElement instanceof HTMLElement &&
-    document.activeElement !== document.body
+  const focusWasInJobList = jobList.value?.contains(document.activeElement)
   const result = await assetDownloadStore.cancelDownload(taskId)
-  if (result.ok) {
-    if (hadFocus) await restoreFocusAfterCancel()
-    return
+  if (!result.ok) {
+    reportError(result.error, {
+      surface: 'assets',
+      errorType: 'asset_download_cancellation_failure',
+      logToConsole: false
+    })
+    toastErrorHandler(result.error)
   }
-
-  reportError(result.error, {
-    surface: 'assets',
-    errorType: 'asset_download_cancellation_failure',
-    logToConsole: false
-  })
-  toastErrorHandler(result.error)
-  if (hadFocus) await restoreFocusAfterCancel()
+  if (focusWasInJobList) await restoreFocusAfterCancel()
 }
 </script>
 
@@ -206,7 +200,7 @@ async function cancelDownload(taskId: TaskId) {
           class="absolute top-4 right-1 h-12 w-1 rounded-full bg-muted-foreground"
         />
 
-        <div class="flex flex-col gap-2">
+        <div ref="jobList" class="flex flex-col gap-2">
           <ProgressToastItem
             v-for="job in filteredJobs"
             :key="job.taskId"

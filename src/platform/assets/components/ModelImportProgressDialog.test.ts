@@ -104,14 +104,14 @@ describe('ModelImportProgressDialog cancellation', () => {
         screen.queryByRole('button', { name: 'Cancel Download' })
       ).toBeNull()
     )
-    await nextTick()
+    await vi.advanceTimersByTimeAsync(0)
     expect(filterButton).toHaveFocus()
   })
 
-  it('returns focus to Collapse when cancellation fails', async () => {
+  it('returns focus to Collapse when the browser blurred Cancel and cancellation fails', async () => {
     const user = userEvent.setup()
-    const store = renderDialog()
-    vi.spyOn(store, 'cancelDownload').mockImplementation(async () => {
+    renderDialog()
+    vi.spyOn(taskService, 'cancelTask').mockImplementation(async () => {
       // Chromium drops focus to <body> while Cancel is disabled; happy-dom does not.
       screen.getByRole('button', { name: 'Cancel Download' }).blur()
       return { ok: false, error: new Error('Cancellation unavailable') }
