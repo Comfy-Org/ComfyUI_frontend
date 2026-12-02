@@ -30,6 +30,7 @@ import { whenStoresReady } from '@/platform/telemetry/storeReadiness'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { getAgentPanelOpen } from '@/platform/telemetry/utils/getAgentPanelOpen'
 import { getExecutionContext } from '@/platform/telemetry/utils/getExecutionContext'
+import { useApp } from '@/scripts/appInstance'
 
 import type {
   AddCreditsClickMetadata,
@@ -805,6 +806,10 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   }
 
   trackWorkflowExecution(): void {
+    if (!useApp().rootGraphOrUndefined) {
+      this.lastTriggerSource = undefined
+      return
+    }
     this.captureRaw(TelemetryEvents.EXECUTION_START, {
       ...getExecutionContext(),
       trigger_source: this.lastTriggerSource ?? 'unknown',

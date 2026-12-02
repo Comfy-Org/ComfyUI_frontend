@@ -470,10 +470,15 @@ export const useWorkflowService = () => {
     if (workflow?.path) {
       filename = workflow.filename
     }
+    const graph = useApp().rootGraphOrUndefined
+    if (!graph) {
+      toast.error(t('g.error'), {
+        description: t('toastMessages.failedToExportWorkflowImage')
+      })
+      return
+    }
     const file = await getFilename(`${filename}.png`, '.png')
     if (!file) return
-    const graph = useApp().rootGraphOrUndefined
-    if (!graph) return
 
     let json = ''
     let render: WorkflowImageRender

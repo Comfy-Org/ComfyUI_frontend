@@ -83,7 +83,7 @@ describe(checkCloudCompatibility, () => {
     })
     stubFirebaseAuthHarness()
     rootGraph = createTestRootGraph()
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(rootGraph)
+    Object.assign(app, { rootGraphOrUndefined: rootGraph })
     vi.spyOn(useAuthStore(), 'getWorkspaceAuthContext').mockResolvedValue({
       headers: null
     })
@@ -960,19 +960,33 @@ describe(checkCloudCompatibility, () => {
   it.for([
     {
       when: 'it cannot read the workflow',
-      mock: () => {
-        throw new Error('broken graph')
+      arrange: () => {
+        const cause = new TypeError('broken graph')
+        vi.spyOn(rootGraph, 'nodes', 'get').mockImplementation(() => {
+          throw cause
+        })
+        return cause
       }
     },
-    { when: 'no workflow is loaded yet', mock: () => undefined }
-  ])('reports unreadable when $when', async ({ mock }) => {
-    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockImplementation(mock)
+    {
+      when: 'no workflow is loaded yet',
+      arrange: () => {
+        Object.assign(app, { rootGraphOrUndefined: undefined })
+        return new Error('Workflow not loaded')
+      }
+    }
+  ])('reports unreadable when $when', async ({ arrange }) => {
+    const cause = arrange()
 
     await expect(checkCloudCompatibility()).resolves.toEqual({
       kind: 'checkFailed',
       reason: 'unreadable'
     })
     expect(fetch).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
+      errorType: 'failure_checking_cloud_compatibility',
+      surface: 'platform'
+    })
   })
 
   it('returns no verdict when the caller cancels the check', async () => {

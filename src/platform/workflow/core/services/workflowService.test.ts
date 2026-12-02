@@ -45,7 +45,10 @@ import {
   resetWorkflowLoadQueueForTests,
   useWorkflowService
 } from '@/platform/workflow/core/services/workflowService'
-import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
+import type {
+  OpenWorkflowFailure,
+  WorkflowImageRender
+} from '@/platform/workflow/core/services/workflowService'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { showMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -318,6 +321,23 @@ describe('useWorkflowService', () => {
       expect(reportErrorMock).toHaveBeenCalledWith(cause, {
         surface: 'graph',
         errorType: 'error_rendering_workflow_image'
+      })
+    })
+
+    it('reports an export requested before the graph is ready without prompting for a filename', async () => {
+      vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(undefined)
+      vi.spyOn(useSettingStore(), 'get').mockImplementation(
+        (key) => key === 'Comfy.PromptFilename'
+      )
+      const renderImage = vi.fn<() => Promise<WorkflowImageRender>>()
+
+      await useWorkflowService().exportWorkflowImage('workflow', renderImage)
+
+      expect(useDialogService().prompt).not.toHaveBeenCalled()
+      expect(renderImage).not.toHaveBeenCalled()
+      expect(downloadBlob).not.toHaveBeenCalled()
+      expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+        description: t('toastMessages.failedToExportWorkflowImage')
       })
     })
   })

@@ -375,17 +375,18 @@ describe('UnloadWindowConfirmDialog', () => {
         activeIndex: 0
       })
       localStorage.setItem(lastOpenPathsKey, previousTabs)
-      vi.spyOn(useApp(), 'rootGraphOrUndefined', 'get').mockReturnValue(
-        undefined
-      )
+      Object.assign(useApp(), { rootGraphOrUndefined: undefined })
       render(UnloadWindowConfirmDialog)
 
       expect(leavePage().defaultPrevented).toBe(true)
       expect(localStorage.getItem(lastOpenPathsKey)).toBe(previousTabs)
-      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-        surface: 'graph',
-        errorType: 'error_persisting_workflow_recovery'
-      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        new Error('No root graph to checkpoint the active workflow'),
+        {
+          surface: 'graph',
+          errorType: 'error_persisting_workflow_recovery'
+        }
+      )
     })
   })
 })

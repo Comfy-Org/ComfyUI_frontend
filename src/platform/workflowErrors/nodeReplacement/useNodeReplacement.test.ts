@@ -38,7 +38,7 @@ LiteGraph.registered_node_types = {}
 vi.mock(import('@/core/graph/nodeShell/nodeShellState'), { spy: true })
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
-  app: { rootGraphOrUndefined: null },
+  app: { rootGraphOrUndefined: undefined as LGraph | undefined },
   sanitizeNodeName: (name: string) => name.replace(/[&<>"'`=]/g, '')
 }))
 
@@ -54,6 +54,7 @@ import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useNodeReplacement } from './useNodeReplacement'
 
 beforeEach(() => {
+  Object.assign(app, { rootGraphOrUndefined: undefined })
   vi.mocked(canTransferReplacementOwnership).mockReturnValue(true)
   vi.mocked(transferReplacementOwnership).mockImplementation(
     (node, replacement) => {

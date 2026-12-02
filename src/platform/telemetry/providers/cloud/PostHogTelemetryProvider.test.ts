@@ -12,6 +12,7 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { app } from '@/scripts/app'
 
 import type {
   BootstrapCompleteMetadata,
@@ -92,6 +93,7 @@ vi.mock(import('@/platform/telemetry/utils/getAgentPanelOpen'), () => ({
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
+vi.mock(import('@/scripts/app'))
 
 import { PostHogTelemetryProvider } from './PostHogTelemetryProvider'
 
@@ -1028,6 +1030,29 @@ describe('PostHogTelemetryProvider', () => {
           agent_panel_open: false,
           event_source: 'web-sdk'
         }
+      )
+    })
+
+    it('skips the execution start while no workflow graph is loaded', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValueOnce(
+        undefined
+      )
+
+      provider.trackRunButton(runButtonProperties())
+      provider.trackWorkflowExecution()
+
+      expect(hoisted.mockCapture).not.toHaveBeenCalledWith(
+        TelemetryEvents.EXECUTION_START,
+        expect.anything()
+      )
+
+      provider.trackWorkflowExecution()
+
+      expect(hoisted.mockCapture).toHaveBeenLastCalledWith(
+        TelemetryEvents.EXECUTION_START,
+        expect.objectContaining({ trigger_source: 'unknown' })
       )
     })
 

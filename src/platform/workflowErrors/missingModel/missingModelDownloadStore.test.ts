@@ -1268,6 +1268,7 @@ describe(useMissingModelDownloadStore, () => {
     )
 
     const recheck = app.refreshMissingModels({ reloadDefs: false })
+    await new Promise((resolve) => setTimeout(resolve))
     rootGraph.mockReturnValue(loadedGraph)
     finishLoad()
     await load
