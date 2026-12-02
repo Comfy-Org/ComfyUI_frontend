@@ -6498,7 +6498,7 @@
     "placeholder": "Search workflows and apps, or ask the agent",
     "inputLabel": "Describe what you want to make",
     "askTheAgent": "Ask the agent",
-    "templates": "Templates",
+    "templates": "Workflow templates",
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
     "percentMatch": "{percent}% match",

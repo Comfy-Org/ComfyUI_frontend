@@ -1,15 +1,22 @@
 <template>
   <section class="flex w-full flex-col gap-2">
-    <Button
-      variant="muted-textonly"
-      size="sm"
-      class="gap-1 self-start tracking-wide uppercase"
-      data-testid="blank-canvas-agent-browse-all"
-      @click="emit('browseAll')"
-    >
-      {{ t('blankCanvasAgent.templates') }}
-      <i class="icon-[lucide--chevron-right] size-3.5" />
-    </Button>
+    <div class="flex items-center justify-between px-2">
+      <h2
+        class="m-0 text-xs font-normal tracking-wide text-muted-foreground uppercase"
+      >
+        {{ t('blankCanvasAgent.templates') }}
+      </h2>
+      <Button
+        variant="muted-textonly"
+        size="sm"
+        class="-mr-2 gap-1"
+        data-testid="blank-canvas-agent-browse-all"
+        @click="emit('browseAll')"
+      >
+        {{ t('blankCanvasAgent.seeAll') }}
+        <i class="icon-[lucide--chevron-right] size-3.5" />
+      </Button>
+    </div>
     <div class="grid grid-cols-3 gap-2 md:grid-cols-5">
       <template v-if="templatesStore.isLoaded">
         <BlankCanvasTemplateCard
