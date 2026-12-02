@@ -7652,7 +7652,6 @@ describe('ComfyApp', () => {
   })
 
   describe('drop handler', () => {
-    // The test environment's DragEvent ignores MouseEvent init fields
     function createDropEvent({ altKey }: { altKey: boolean }): DragEvent {
       return Object.assign(new DragEvent('drop'), { altKey })
     }

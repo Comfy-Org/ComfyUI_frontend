@@ -131,6 +131,7 @@ import {
   promptErrorHasLockedCredits,
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
+  servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
@@ -274,9 +275,12 @@ import {
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
 function servedRefusal(error: unknown): unknown {
-  if (!useFeatureFlags().flags.billingNewUxEnabled) return undefined
+  const { flags } = useFeatureFlags()
+  if (!flags.billingNewUxEnabled) return undefined
   return error instanceof PromptExecutionError
-    ? error.response.error
+    ? servedRunRefusal(error.response, {
+        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+      })
     : undefined
 }
 
@@ -794,9 +798,6 @@ export class ComfyApp implements IComfyApp {
           const totalMedia =
             imageFiles.length + audioFiles.length + videoFiles.length
           const hasMultipleMedia = totalMedia > 1
-          // Holding Alt (Option on macOS) loads dropped media into Load
-          // nodes in the current workflow instead of opening a workflow
-          // embedded in the file.
           const dropAsMedia = event.altKey && totalMedia > 0
 
           const createdNodes: LGraphNode[] = []
@@ -809,8 +810,6 @@ export class ComfyApp implements IComfyApp {
           }
 
           if (hasMultipleMedia || dropAsMedia) {
-            // Load workflow files first so a workflow that replaces the
-            // canvas does not discard the media nodes added below.
             for (const file of files.filter((f) => !isMediaFile(f))) {
               await this.handleFile(file, 'file_drop', handleFileOptions)
             }

@@ -129,7 +129,7 @@ describe('ProfileMenuCreditsFlyout', () => {
     expect(textOf('credits-breakdown-plan')).toBe('2,110 of 8,440')
     expect(textOf('credits-breakdown-top-up')).toBe('211')
     expect(
-      screen.getByText('Pending usage deducted: 285 credits')
+      screen.getByText('Already subtracts 285 credits from recent runs')
     ).toBeVisible()
   })
 
