@@ -6,7 +6,7 @@
     data-testid="blank-canvas-agent-recents"
   >
     <div class="flex items-center justify-between px-2 pb-1">
-      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recents') }}</h2>
+      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recent') }}</h2>
       <div class="-mr-2 flex items-center">
         <BlankCanvasOpenFile
           v-if="openFile === 'button'"

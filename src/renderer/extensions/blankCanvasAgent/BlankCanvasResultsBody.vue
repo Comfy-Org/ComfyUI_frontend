@@ -18,7 +18,7 @@
 
     <section v-if="list.workflows.length" class="flex flex-col">
       <h2 :class="sectionLabelClass(!list.recent.length)">
-        {{ t('blankCanvasAgent.workflows') }}
+        {{ t('blankCanvasAgent.templates') }}
       </h2>
       <BlankCanvasTemplateResult
         v-for="template in list.workflows"

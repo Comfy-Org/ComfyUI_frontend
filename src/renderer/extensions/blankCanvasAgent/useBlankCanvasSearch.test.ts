@@ -69,6 +69,32 @@ describe('buildResultList', () => {
     expect(names([list.enterDefault!])).toEqual(['flow'])
   })
 
+  it('shows five rows in all, templates filling what Recent leaves', () => {
+    const templates = ['a', 'b', 'c', 'd', 'e'].map(template)
+    const withRecent = buildResultList({
+      templates,
+      strong: false,
+      saved: [street, saved('krea-portrait')],
+      canAskAgent: false
+    })
+    const withoutRecent = buildResultList({
+      templates,
+      strong: false,
+      saved: [],
+      canAskAgent: false
+    })
+
+    expect(names(withRecent.targets)).toEqual([
+      'krea-street',
+      'krea-portrait',
+      'a',
+      'b',
+      'c',
+      'seeAll'
+    ])
+    expect(withoutRecent.workflows).toHaveLength(5)
+  })
+
   it('sends Enter to the agent when nothing matches', () => {
     const list = buildResultList({
       templates: [],

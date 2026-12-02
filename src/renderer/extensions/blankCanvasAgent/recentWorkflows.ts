@@ -58,7 +58,7 @@ interface SearchableSaved {
   path?: string
 }
 
-const SAVED_MATCH_LIMIT = 3
+const SAVED_MATCH_LIMIT = 2
 
 /** Saved workflows whose name or folder contains every meaningful word of the query, newest edit first. */
 export function matchSavedWorkflows<T extends SearchableSaved>(

@@ -16,6 +16,7 @@ import { useSteadyLoading } from './useSteadyLoading'
 import { matchTemplates } from './templateMatch'
 
 export const LOADING_DELAY_MS = 150
+const TOTAL_RESULTS = 5
 const LOADING_MIN_VISIBLE_MS = 200
 
 /** One of the user's own saved workflows. `workflow` is null for prototype sample rows. */
@@ -55,7 +56,11 @@ export function buildResultList({
 }): BlankCanvasResultList {
   // Sections run Recent, then Workflows in match order. A strong match is
   // preselected in its own section; otherwise the first row is.
-  const workflows = templates
+  // Five rows in all: up to two of the user's own, templates fill the rest.
+  const workflows = templates.slice(
+    0,
+    Math.max(0, TOTAL_RESULTS - saved.length)
+  )
 
   const asTemplate = (template: TemplateInfo): BlankCanvasTarget => ({
     kind: 'template',

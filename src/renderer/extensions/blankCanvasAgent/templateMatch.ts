@@ -7,7 +7,7 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 const STRONG_MATCH = 0.85
 const MIN_MATCH = 0.34
-const MAX_RESULTS = 4
+const MAX_RESULTS = 5
 
 const STOP_WORDS = new Set([
   'a',

@@ -119,11 +119,10 @@ describe('matchSavedWorkflows', () => {
     expect(matchSavedWorkflows(rows, 'make it for me')).toEqual([])
   })
 
-  it('shows at most three, most recently edited first', () => {
+  it('shows at most two, most recently edited first', () => {
     expect(matchSavedWorkflows(rows, 'tree').map((row) => row.name)).toEqual([
       'oak-tree',
-      'krea-street',
-      'street-tree'
+      'krea-street'
     ])
   })
 })
