@@ -5,7 +5,7 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -39,6 +39,7 @@ const savingModelId = ref<string | null>(null)
 let openCount = 0
 
 function onOpenChange(next: boolean): void {
+  if (next && isSwitchingThreadModels.value) return
   open.value = next
   if (next) {
     openCount += 1
@@ -112,12 +113,22 @@ async function onSelectMode(value: unknown): Promise<void> {
   }
 }
 
-const showModelTrigger = computed(() => modelStore.hasModels)
+const isSwitchingThreadModels = computed(
+  () => !modelStore.hasModels && modelStore.switchingDisplayModel !== null
+)
+const showModelTrigger = computed(
+  () => modelStore.hasModels || isSwitchingThreadModels.value
+)
 
+watch(isSwitchingThreadModels, (switching) => {
+  if (switching) open.value = false
+})
+
+const displayModel = computed(
+  () => modelStore.selectedModel ?? modelStore.switchingDisplayModel
+)
 const selectedModelLabel = computed(() =>
-  modelStore.selectedModel
-    ? localizeModelLabel(modelStore.selectedModel, t)
-    : ''
+  displayModel.value ? localizeModelLabel(displayModel.value, t) : ''
 )
 const selectedModelValue = computed(() => modelStore.selectedId ?? '')
 const isSavingMode = computed(() => savingMode.value !== null)
@@ -214,13 +225,14 @@ const runModeMenuItems = computed(() =>
 <template>
   <RunModePopover v-if="!showModelTrigger" :open @update:open="onOpenChange" />
   <DropdownMenuRoot v-else :open :modal="false" @update:open="onOpenChange">
-    <DropdownMenuTrigger as-child>
+    <DropdownMenuTrigger as-child :disabled="isSwitchingThreadModels">
       <Button
         :tooltip="t('agent.modelRunControlTooltip')"
         tooltip-side="top"
         type="button"
         variant="muted-textonly"
         size="md"
+        :disabled="isSwitchingThreadModels"
         :class="cn('min-w-0 gap-1.5', open && 'bg-accent')"
       >
         <span class="truncate">{{ selectedModelLabel }}</span

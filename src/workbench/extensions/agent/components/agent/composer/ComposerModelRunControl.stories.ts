@@ -21,6 +21,7 @@ type StoryMode =
   | 'grouped'
   | 'long-auto'
   | 'loading'
+  | 'switching-thread'
   | 'error'
   | 'unavailable'
 
@@ -130,6 +131,13 @@ function featuresResponseForMode(
         selected: { selection: 'deepseek-flash', source: 'saved_default' }
       }),
     loading: () => new Promise<Response>(() => {}),
+    'switching-thread': () =>
+      nextErrorAttempt() === 1
+        ? jsonResponse(200, {
+            ...DIAL_FEATURES,
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        : new Promise<Response>(() => {}),
     error: () =>
       nextErrorAttempt() === 1
         ? jsonResponse(503, { error: 'temporarily unavailable' })
@@ -213,6 +221,7 @@ const meta: Meta<StoryArgs> = {
         'grouped',
         'long-auto',
         'loading',
+        'switching-thread',
         'error',
         'unavailable'
       ]
@@ -227,6 +236,12 @@ const meta: Meta<StoryArgs> = {
       onMounted(() => {
         restoreFetch = installStoryFetch(args.storyMode)
         modelStore.reset()
+        if (args.storyMode === 'switching-thread') {
+          void modelStore
+            .load('thread-a', { force: true })
+            .then(() => modelStore.load('thread-b'))
+          return
+        }
         void modelStore.load(null, { force: true })
       })
 
@@ -311,6 +326,18 @@ export const LoadingModels: Story = {
     await expect(
       screen.queryByRole('group', { name: 'Model' })
     ).not.toBeInTheDocument()
+  }
+}
+
+export const SwitchingThreadModels: Story = {
+  args: { storyMode: 'switching-thread' },
+  beforeEach() {
+    setStoredRunMode('ask_approval')
+  },
+  play: async ({ canvas }) => {
+    const trigger = await canvas.findByRole('button', { name: 'Fast | Ask' })
+    await expect(trigger).toBeVisible()
+    await expect(trigger).toBeDisabled()
   }
 }
 

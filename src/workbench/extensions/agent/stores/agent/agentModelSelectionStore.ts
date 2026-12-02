@@ -27,7 +27,8 @@ import {
   activeModelSelectionData,
   normalizeModelThreadId,
   reduceModelSelection,
-  resolveTurnModelSelection
+  resolveTurnModelSelection,
+  selectedModelFromData
 } from './modelSelectionState'
 
 type SaveModelSelectionOutcome =
@@ -272,17 +273,22 @@ export const useAgentModelSelectionStore = defineStore(
       }
     }
 
+    function flushDeferredRefresh(): boolean {
+      if (
+        deferredRefresh === null ||
+        deferredRefresh.contextEpoch !== contextEpoch
+      ) {
+        return false
+      }
+      const pending = deferredRefresh
+      deferredRefresh = null
+      applyLoadResult(pending.threadId, pending.result)
+      return true
+    }
+
     function recoverAfterSaveFailure(): void {
       if (pendingSaveCount !== 0) return
-      if (
-        deferredRefresh !== null &&
-        deferredRefresh.contextEpoch === contextEpoch
-      ) {
-        const pending = deferredRefresh
-        deferredRefresh = null
-        applyLoadResult(pending.threadId, pending.result)
-        return
-      }
+      if (flushDeferredRefresh()) return
       if (state.value.phase !== 'loading' || activeLoadController !== null)
         return
       if (state.value.previous !== null) {
@@ -369,6 +375,29 @@ export const useAgentModelSelectionStore = defineStore(
       }
     }
 
+    async function commitSavedSelection(
+      selectionId: string,
+      revision: number
+    ): Promise<SaveModelSelectionOutcome> {
+      const currentSelections = activeModelSelectionData(
+        state.value
+      )?.selections
+      if (!currentSelections?.some((option) => option.id === selectionId)) {
+        if (
+          pendingSaveCount === 0 &&
+          !flushDeferredRefresh() &&
+          activeLoadController === null
+        ) {
+          await load(state.value.threadId, { force: true })
+        }
+        return { status: 'saved' }
+      }
+      appliedSaveRevision = revision
+      deferredRefresh = null
+      dispatch({ type: 'selection_saved', selectionId })
+      return { status: 'saved' }
+    }
+
     async function save(
       selectionId: string
     ): Promise<SaveModelSelectionOutcome> {
@@ -404,13 +433,7 @@ export const useAgentModelSelectionStore = defineStore(
         )
       }
       if (revision <= appliedSaveRevision) return { status: 'superseded' }
-      appliedSaveRevision = revision
-      deferredRefresh = null
-      dispatch({
-        type: 'selection_saved',
-        selectionId: result.value.selection
-      })
-      return { status: 'saved' }
+      return commitSavedSelection(result.value.selection, revision)
     }
 
     function adoptThread(newThreadId: string): void {
@@ -449,15 +472,12 @@ export const useAgentModelSelectionStore = defineStore(
     const selectionSource = computed(
       () => activeData.value?.selectionSource ?? null
     )
-    const selectedModel = computed(() => {
-      const data = activeData.value
-      if (!data) return null
-      return (
-        data.selections.find((option) => option.id === data.selectedId) ??
-        data.selections.at(0) ??
-        null
-      )
-    })
+    const selectedModel = computed(() =>
+      selectedModelFromData(activeData.value)
+    )
+    const switchingDisplayModel = computed(() =>
+      state.value.phase === 'loading' ? state.value.previousThreadModel : null
+    )
     const hasModels = computed(() => selections.value.length > 0)
     const turnModelSelection = computed(() =>
       resolveTurnModelSelection(state.value)
@@ -471,6 +491,7 @@ export const useAgentModelSelectionStore = defineStore(
       selectedId,
       selectionSource,
       selectedModel,
+      switchingDisplayModel,
       hasModels,
       turnModelSelection,
       turnModelSelectionForThread,

@@ -1017,4 +1017,81 @@ describe('agentModelSelectionStore', () => {
     expect(store.phase).toBe('unavailable')
     expect(store.hasModels).toBe(false)
   })
+
+  it('exposes the prior thread model for display only while switching threads without leaking into send or save', async () => {
+    let resolveFirst!: (r: Response) => void
+    let resolveSwitch!: (r: Response) => void
+    fetchApi
+      .mockReturnValueOnce(new Promise<Response>((r) => (resolveFirst = r)))
+      .mockReturnValueOnce(new Promise<Response>((r) => (resolveSwitch = r)))
+    const store = useAgentModelSelectionStore()
+
+    const initialLoad = store.load('thread-a')
+    expect(store.switchingDisplayModel).toBeNull()
+    resolveFirst(
+      jsonResponse(
+        200,
+        dialFeatures({ selected: { selection: 'fast', source: 'thread' } })
+      )
+    )
+    await initialLoad
+
+    const switchLoad = store.load('thread-b')
+    expect(store.phase).toBe('loading')
+    expect(store.hasModels).toBe(false)
+    expect(store.selectedModel).toBeNull()
+    expect(store.switchingDisplayModel?.id).toBe('fast')
+    expect(store.turnModelSelectionForThread('thread-b')).toBeUndefined()
+    expect(await store.save('fast')).toEqual({ status: 'unavailable' })
+
+    resolveSwitch(
+      jsonResponse(
+        200,
+        dialFeatures({
+          selected: { selection: 'sonnet-5-5', source: 'thread' }
+        })
+      )
+    )
+    await switchLoad
+    expect(store.phase).toBe('ready')
+    expect(store.switchingDisplayModel).toBeNull()
+    expect(store.selectedId).toBe('sonnet-5-5')
+  })
+
+  it.for(['put-first', 'get-first'] as const)(
+    'exits loading when PUT returns an unknown selection id while a same-thread load is in flight (%s)',
+    async (order) => {
+      let resolvePut!: (r: Response) => void
+      let resolveReload!: (r: Response) => void
+      const refreshed = dialFeatures({
+        selected: { selection: 'sonnet-5-5', source: 'thread' }
+      })
+      fetchApi
+        .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
+        .mockReturnValueOnce(new Promise<Response>((r) => (resolvePut = r)))
+        .mockReturnValueOnce(new Promise<Response>((r) => (resolveReload = r)))
+      const store = useAgentModelSelectionStore()
+      await store.load('thread-1')
+
+      const saving = store.save('fast')
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+      const reloading = store.load('thread-1', { force: true })
+      await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(3))
+
+      if (order === 'put-first') {
+        resolvePut(jsonResponse(200, { selection: 'unknown-selection-id' }))
+        expect(await saving).toEqual({ status: 'saved' })
+        resolveReload(jsonResponse(200, refreshed))
+        await reloading
+      } else {
+        resolveReload(jsonResponse(200, refreshed))
+        await reloading
+        resolvePut(jsonResponse(200, { selection: 'unknown-selection-id' }))
+        expect(await saving).toEqual({ status: 'saved' })
+      }
+
+      expect(store.phase).toBe('ready')
+      expect(store.selectedId).toBe('sonnet-5-5')
+    }
+  )
 })

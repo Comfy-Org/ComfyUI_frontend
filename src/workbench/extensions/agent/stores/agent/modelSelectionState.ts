@@ -26,6 +26,7 @@ export type ModelSelectionState =
       readonly phase: 'loading'
       readonly threadId: string | null
       readonly previous: ModelSelectionData | null
+      readonly previousThreadModel: AgentModelFeatureSelection | null
     }
   | {
       readonly phase: 'ready'
@@ -77,12 +78,36 @@ export function activeModelSelectionData(
   return null
 }
 
+export function selectedModelFromData(
+  data: ModelSelectionData | null
+): AgentModelFeatureSelection | null {
+  if (!data) return null
+  return (
+    data.selections.find((option) => option.id === data.selectedId) ??
+    data.selections.at(0) ??
+    null
+  )
+}
+
 function previousDataForThread(
   state: ModelSelectionState,
   threadId: string | null
 ): ModelSelectionData | null {
   if (state.threadId !== threadId) return null
   return activeModelSelectionData(state)
+}
+
+function previousThreadModelForLoad(
+  state: ModelSelectionState,
+  threadId: string | null
+): AgentModelFeatureSelection | null {
+  if (state.threadId === threadId) {
+    return state.phase === 'loading' ? state.previousThreadModel : null
+  }
+  return (
+    selectedModelFromData(activeModelSelectionData(state)) ??
+    (state.phase === 'loading' ? state.previousThreadModel : null)
+  )
 }
 
 function mergeRefusedSelection(
@@ -207,7 +232,8 @@ export function reduceModelSelection(
       return {
         phase: 'loading',
         threadId: event.threadId,
-        previous: previousDataForThread(state, event.threadId)
+        previous: previousDataForThread(state, event.threadId),
+        previousThreadModel: previousThreadModelForLoad(state, event.threadId)
       }
     case 'load_succeeded': {
       const data = resolveFeaturesData(event.features)

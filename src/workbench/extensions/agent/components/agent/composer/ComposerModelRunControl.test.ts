@@ -640,6 +640,43 @@ describe('ComposerModelRunControl', () => {
     ).toBeChecked()
   })
 
+  it('keeps the combined trigger mounted and disabled with the prior model label while switching threads', async () => {
+    const user = userEvent.setup()
+    const modelStore = await seedEnabledModels(
+      dialFeatures({ selected: { selection: 'fast', source: 'thread' } }),
+      'thread-a'
+    )
+    mountControl()
+
+    let resolveSwitch!: (r: Response) => void
+    fetchApi.mockReturnValueOnce(
+      new Promise<Response>((r) => (resolveSwitch = r))
+    )
+
+    const switching = modelStore.load('thread-b')
+    await nextTick()
+
+    const disabledTrigger = screen.getByRole('button', { name: 'Fast | Ask' })
+    expect(disabledTrigger).toBeVisible()
+    expect(disabledTrigger).toBeDisabled()
+    await user.click(disabledTrigger)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    resolveSwitch(
+      jsonResponse(
+        200,
+        dialFeatures({
+          selected: { selection: 'sonnet-5-5', source: 'thread' }
+        })
+      )
+    )
+    await switching
+
+    expect(
+      await screen.findByRole('button', { name: 'Claude Sonnet 5.5 | Ask' })
+    ).toBeEnabled()
+  })
+
   it('persists Auto-run and Ask first through the run-mode store while keeping the selected model', async () => {
     const user = userEvent.setup()
     await seedEnabledModels(
