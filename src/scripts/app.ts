@@ -131,6 +131,7 @@ import {
   promptErrorHasLockedCredits,
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
+  servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
@@ -274,9 +275,12 @@ import {
 export { ANIM_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 
 function servedRefusal(error: unknown): unknown {
-  if (!useFeatureFlags().flags.billingNewUxEnabled) return undefined
+  const { flags } = useFeatureFlags()
+  if (!flags.billingNewUxEnabled) return undefined
   return error instanceof PromptExecutionError
-    ? error.response.error
+    ? servedRunRefusal(error.response, {
+        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+      })
     : undefined
 }
 
