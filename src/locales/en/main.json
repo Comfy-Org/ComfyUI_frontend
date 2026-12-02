@@ -1341,11 +1341,19 @@
       "downloadPausedModel": "Paused download for {model}",
       "downloadPausedProgress": "Paused · {progress}",
       "downloaded": "Downloaded",
-      "downloadFailed": "Download failed",
-      "downloadCancelled": "Download cancelled",
       "retryDownload": "Retry",
-      "downloadFailedHint": "The download couldn't be completed. Use Retry to try again.",
       "retryDownloadNamed": "Retry download for {model}",
+      "downloadFailedStatus": "Download failed",
+      "downloadFailedReason": "The download couldn't be completed.",
+      "cancelledShort": "Cancelled",
+      "moreFailureOptions": "More options for {model}",
+      "downloadFailedNamed": "Download failed for {model}",
+      "downloadCancelledNamed": "Download cancelled for {model}",
+      "askAgentAboutFailure": "Ask agent about this failure",
+      "downloadsFailed": "{count} download failed | {count} downloads failed",
+      "retryAllDownloads": "Retry all",
+      "askAgentAboutFailures": "Ask agent about these failures",
+      "modelDownloads": "Model downloads",
       "getItManually": "Get it manually",
       "usedBy": "Used by {nodes}",
       "downloadAssetsAndOpen": "Download assets & open",
@@ -6682,7 +6690,7 @@
         "askCloud": "Find a similar model I can use."
       },
       "download_failure": {
-        "ask": "Why did this download fail?"
+        "ask": "Why did this download fail? | Why did these downloads fail?"
       }
     },
     "errorContext": {

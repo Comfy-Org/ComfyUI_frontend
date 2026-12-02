@@ -34,6 +34,13 @@ describe('entryPointAskKey', () => {
     )
   })
 
+  it('asks about one failed download or several', () => {
+    const key = entryPointAskKey('download_failure', 'local')
+
+    expect(i18n.global.t(key, 1)).toBe('Why did this download fail?')
+    expect(i18n.global.t(key, 2)).toBe('Why did these downloads fail?')
+  })
+
   it('asks to fix one issue or several', () => {
     const key = entryPointAskKey('workflow_issues', 'local')
 
