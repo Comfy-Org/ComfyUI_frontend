@@ -60,15 +60,19 @@ type CreateCustomerResponse = Awaited<
   ReturnType<ReturnType<typeof useAuthStore>['createCustomer']>
 >
 
-function validationPending(): () => Promise<void> {
+function deferredValidation() {
   let resolveValidation: (value: CreateCustomerResponse) => void = () => {}
-  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
-    new Promise((resolve) => {
-      resolveValidation = resolve
-    })
-  )
+  const promise = new Promise<CreateCustomerResponse>((resolve) => {
+    resolveValidation = resolve
+  })
+  return { promise, resolve: resolveValidation }
+}
+
+function validationPending(): () => Promise<void> {
+  const validation = deferredValidation()
+  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(validation.promise)
   return async () => {
-    resolveValidation({ id: 'api-key-user' })
+    validation.resolve({ id: 'api-key-user' })
     await vi.waitFor(() =>
       expect(useApiKeyAuthStore().isAuthenticated).toBe(true)
     )
@@ -417,6 +421,34 @@ describe('ensureSignedIn', () => {
     // The credential the send path attaches is now the one the gate allowed.
     await expect(agentSettingsAuthHeader()).resolves.toEqual({
       'X-API-KEY': 'comfyui-validating'
+    })
+  })
+
+  it('waits for the current key when a replacement is still validating', async () => {
+    const previous = deferredValidation()
+    const current = deferredValidation()
+    const createCustomer = vi
+      .spyOn(useAuthStore(), 'createCustomer')
+      .mockReturnValueOnce(previous.promise)
+      .mockReturnValueOnce(current.promise)
+    localStorage.setItem('comfy_api_key', 'comfyui-previous')
+    const keys = useApiKeyAuthStore()
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledOnce())
+
+    const onSettled = vi.fn()
+    const pending = ensureSignedIn().then(onSettled)
+    await keys.storeApiKey('comfyui-current')
+    await vi.waitFor(() => expect(createCustomer).toHaveBeenCalledTimes(2))
+    previous.resolve({ id: 'previous-user' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(onSettled).not.toHaveBeenCalled()
+    current.resolve({ id: 'current-user' })
+    await pending
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(true)
+    expect(useAuthDialogs().showSignInDialog).not.toHaveBeenCalled()
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-current'
     })
   })
 

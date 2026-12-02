@@ -105,8 +105,14 @@ export const useApiKeyAuthStore = defineStore('apiKeyAuth', () => {
   // rather than inspecting this promise.
   let validation: Promise<void> = Promise.resolve()
 
-  /** Resolves once any in-flight validation of the stored key has settled. */
-  const whenValidated = (): Promise<void> => validation
+  /** Waits for the current key even if it changes during validation. */
+  async function whenValidated(): Promise<void> {
+    let pending: Promise<void>
+    do {
+      pending = validation
+      await pending
+    } while (pending !== validation)
+  }
 
   // The stored key and its validated user form one session value: replacing
   // the key ends the previous user's session immediately instead of exposing

@@ -138,7 +138,9 @@ function devProxySuppliesCredential(): boolean {
  */
 async function settledUserAuthHeader(): Promise<AuthHeader | null> {
   await useApiKeyAuthStore().whenValidated()
-  return useAuthStore().getUserAuthHeader()
+  const header = await useAuthStore().getUserAuthHeader()
+  if (header && 'X-API-KEY' in header && !isApiKeySession()) return null
+  return header
 }
 
 export async function ensureSignedIn(): Promise<boolean> {
