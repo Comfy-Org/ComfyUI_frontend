@@ -1,4 +1,5 @@
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
@@ -14,13 +15,18 @@ export function useSlotContextMenu({
   direction: SlotDirection
 }) {
   const { handleNodeRightClick } = useNodeEventHandlers()
+  const canvasStore = useCanvasStore()
 
   function onContextMenu(event: MouseEvent) {
-    if (nodeId === undefined) return
+    const graph = canvasStore.currentGraph
+    if (nodeId === undefined || !graph) return
     event.preventDefault()
     event.stopPropagation()
     handleNodeRightClick(event, nodeId)
-    showNodeOptions(event, { nodeId, slot: { direction, index } })
+    showNodeOptions(event, {
+      nodeId,
+      slot: { graphId: graph.id, direction, index }
+    })
   }
 
   return { onContextMenu }

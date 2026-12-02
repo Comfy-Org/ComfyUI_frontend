@@ -125,7 +125,7 @@ describe('LGraphCanvas link visibility interactions', () => {
             useLinkPresentationStore().getPresentation(graphScopeOf(graph), id)
               ?.hidden
         )
-      return { canvas, source, target, link, sibling, menu, hiddenIds }
+      return { graph, canvas, source, target, link, sibling, menu, hiddenIds }
     }
 
     function clickSlotMenuItem(
@@ -170,6 +170,34 @@ describe('LGraphCanvas link visibility interactions', () => {
       )
 
       expect(hiddenIds()).toEqual([link.id])
+    })
+
+    it('hides the links a slot has when the item is clicked, not when the menu opened', () => {
+      const { graph, canvas, source, menu } = createFanOut()
+      vi.spyOn(source, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        output: source.outputs[0],
+        link_pos: [0, 0]
+      })
+      canvas.processContextMenu(source, event)
+      const late = new LGraphNode('Late target')
+      late.addInput('in', 'MODEL')
+      graph.add(late)
+      const lateLink = createTestLink(graph, source, 0, late, 0)
+
+      const item = menu.mock.lastCall?.[0].find(
+        (option) =>
+          typeof option === 'object' && option?.content === 'Hide Links'
+      )
+      assert(typeof item === 'object' && item)
+      void item.callback?.call(fromPartial({}))
+
+      expect(
+        useLinkPresentationStore().getPresentation(
+          graphScopeOf(graph),
+          lateLink.id
+        )?.hidden
+      ).toBe(true)
     })
 
     it('omits the hide action once every slot link is hidden', () => {

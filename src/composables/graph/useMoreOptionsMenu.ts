@@ -6,7 +6,11 @@ import {
   getSlotLinksToHide,
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LGraphGroup,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
 import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -40,7 +44,7 @@ let nodeOptionsInstance: null | NodeOptionsInstance = null
 interface NodeOptionsContext {
   nodeId: NodeId
   widgetName?: string
-  slot?: { direction: SlotDirection; index: number }
+  slot?: { graphId: LGraph['id']; direction: SlotDirection; index: number }
 }
 
 const invocationContext = ref<NodeOptionsContext>()
@@ -142,6 +146,37 @@ export function useMoreOptionsMenu() {
   const optionsVersion = ref(0)
   const bump = () => {
     optionsVersion.value++
+  }
+
+  function slotLinksToHide(context: NodeOptionsContext | undefined) {
+    const slot = context?.slot
+    const graph = canvasStore.currentGraph
+    if (!slot || graph?.id !== slot.graphId) return
+    const node = graph.getNodeById(context.nodeId)
+    if (!node) return
+    const scope = graphScopeOf(graph)
+    const toHide = getSlotLinksToHide(
+      scope,
+      slot.direction,
+      slotLinkIds(graph, node.id, slot.direction, slot.index)
+    )
+    return toHide && { ...toHide, scope }
+  }
+
+  function getHideSlotLinksOption(
+    context: NodeOptionsContext | undefined
+  ): MenuOption | undefined {
+    const toHide = slotLinksToHide(context)
+    if (!toHide) return
+    return {
+      id: 'hideSlotLinks',
+      label: toHide.label,
+      action: () => {
+        const current = slotLinksToHide(context)
+        const canvas = canvasStore.canvas
+        if (current && canvas) hideLinks(canvas, current.scope, current.linkIds)
+      }
+    }
   }
 
   const menuOptions = computed((): MenuOption[] => {
@@ -263,23 +298,8 @@ export function useMoreOptionsMenu() {
       options.push(...widgetOptions)
     }
 
-    const slot = invocationContext.value?.slot
-    const canvas = canvasStore.canvas
-    if (node?.graph && slot && canvas) {
-      const scope = graphScopeOf(node.graph)
-      const toHide = getSlotLinksToHide(
-        scope,
-        slot.direction,
-        slotLinkIds(node.graph, node.id, slot.direction, slot.index)
-      )
-      if (toHide) {
-        options.push({
-          id: 'hideSlotLinks',
-          label: toHide.label,
-          action: () => hideLinks(canvas, scope, toHide.linkIds)
-        })
-      }
-    }
+    const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
+    if (hideSlotLinks) options.push(hideSlotLinks)
 
     options.push(
       getDeleteOption(

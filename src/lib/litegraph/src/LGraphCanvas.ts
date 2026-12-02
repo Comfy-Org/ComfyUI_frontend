@@ -8614,18 +8614,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             menu_info.push({ content: 'Disconnect Links', slot })
           }
 
-          if (node.graph) {
-            const scope = graphScopeOf(node.graph)
+          const { graph } = node
+          if (graph) {
+            const scope = graphScopeOf(graph)
             const direction = slot.output ? 'output' : 'input'
-            const toHide = getSlotLinksToHide(
-              scope,
-              direction,
-              slotLinkIds(node.graph, node.id, direction, slot.slot)
-            )
+            const linksToHide = () =>
+              getSlotLinksToHide(
+                scope,
+                direction,
+                slotLinkIds(graph, node.id, direction, slot.slot)
+              )
+            const toHide = linksToHide()
             if (toHide) {
               menu_info.push({
                 content: toHide.label,
-                callback: () => hideLinks(this, scope, toHide.linkIds)
+                callback: () => {
+                  const current = linksToHide()
+                  if (current) hideLinks(this, scope, current.linkIds)
+                }
               })
             }
           }

@@ -115,7 +115,10 @@ describe('NodeContextMenu', () => {
 
     showNodeOptions(
       new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
-      { nodeId: source.id, slot: { direction: 'output', index: 0 } }
+      {
+        nodeId: source.id,
+        slot: { graphId: graph.id, direction: 'output', index: 0 }
+      }
     )
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Hide Links' })
@@ -127,6 +130,43 @@ describe('NodeContextMenu', () => {
         (link) => store.getPresentation(graphScopeOf(graph), link.id)?.hidden
       )
     ).toEqual([true, true])
+  })
+
+  it('offers no slot action when the graph changed since the slot was right-clicked', async () => {
+    const graph = new LGraph()
+    const canvas = new LGraphCanvas(createTestCanvasElement(), graph, {
+      skip_events: true,
+      skip_render: true
+    })
+    const source = new LGraphNode('Source')
+    source.addOutput('out', 'MODEL')
+    graph.add(source)
+    const target = new LGraphNode('Target')
+    target.addInput('in', 'MODEL')
+    graph.add(target)
+    createTestLink(graph, source, 0, target, 0)
+    const canvasStore = useCanvasStore()
+    canvasStore.canvas = canvas
+    canvasStore.currentGraph = graph
+    canvas.selectNode(source)
+    render(NodeContextMenu, { global: { plugins: [i18n] } })
+
+    showNodeOptions(
+      new MouseEvent('contextmenu', { clientX: 100, clientY: 120 }),
+      {
+        nodeId: source.id,
+        slot: {
+          graphId: '00000000-0000-4000-8000-000000000000',
+          direction: 'output',
+          index: 0
+        }
+      }
+    )
+    await screen.findByRole('menu')
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'Hide Links' })
+    ).not.toBeInTheDocument()
   })
 
   it('opens through the registered instance', async () => {
