@@ -17,6 +17,7 @@ import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedMenuItem } from './nodeMenu'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
+import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type { CheckedMenuItem } from './nodeMenu'
 
 export type SavedViewOf = (packId: string) => Readonly<Record<string, unknown>>
@@ -188,7 +189,9 @@ export function createNodeDefBuilder(
         takes: (node, file) =>
           takers.some(
             (canDrop) =>
-              callListener('canDrop', () => canDrop(node, file)) === true
+              callListener('canDrop', () =>
+                asking('canDrop', () => canDrop(node, file))
+              ) === true
           ),
         handle: checkedHook('onDrop', callback)
       })

@@ -867,6 +867,28 @@ describe('connection, property and pointer hooks', () => {
       await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
     })
 
+    it('refuses an edit canDrop makes, so the hook takes nothing and is reported', () => {
+      extend((builder) =>
+        builder.canDrop((handle) => {
+          handle.setTitle('Taken')
+          return true
+        })
+      )
+      const node = probe()
+      node.title = 'Probe'
+
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(false)
+
+      expect(node.title).toBe('Probe')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'canDrop only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'canDrop' } })
+      )
+    })
+
     it('has no onDragOver: canDrop decides the drag', () => {
       extend((builder) => expect(builder).not.toHaveProperty('onDragOver'))
     })

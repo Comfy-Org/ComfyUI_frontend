@@ -485,7 +485,10 @@ flowchart TD
       editor leaves it alone, if a `canDrop` takes a file; each `onDrop` then
       gets each `File` a `canDrop` of its own builder took. The editor does
       not wait for `onDrop`; a rejection is reported, as is a `canDrop` that
-      throws, which takes nothing.
+      throws, which takes nothing. `canDrop` only answers, as it is asked
+      again for every drag-over: an edit it makes through the API (the edit
+      core, a batch, `setStatus` or `setProgress`) throws a `TypeError`, so
+      the hook fails and takes nothing.
     - The 4.0 proposal's `onDragOver` (the `DragEvent`, `true` to accept)
       and its promise-based `onDrop` claim are withdrawn: the claim waited on
       pack code while the browser's event had already been delivered. One

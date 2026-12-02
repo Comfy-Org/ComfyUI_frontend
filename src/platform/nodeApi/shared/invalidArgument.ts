@@ -20,7 +20,14 @@ export function callOutOfTurn(member: string, when: string): TypeError {
   return refusal
 }
 
-/** True for an error `invalidArgument` or `callOutOfTurn` made, and for no other. */
+/** The error an edit throws while a hook the host asks a question runs: `<hook> only answers; it cannot edit.` */
+export function editWhileAsked(hook: string): TypeError {
+  const refusal = new TypeError(`${hook} only answers; it cannot edit.`)
+  refusals.add(refusal)
+  return refusal
+}
+
+/** True for an error `invalidArgument`, `callOutOfTurn` or `editWhileAsked` made, and for no other. */
 export function isInvalidArgument(error: unknown): boolean {
   return error instanceof TypeError && refusals.has(error)
 }

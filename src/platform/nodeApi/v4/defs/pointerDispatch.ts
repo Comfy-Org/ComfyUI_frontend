@@ -2,6 +2,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { reportIfRejected } from '@/platform/nodeApi/shared/listeners'
 import type { DraggedFile } from '@/platform/nodeApi/v4/types'
+import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type { Deliver, MethodInstaller } from './dispatchContext'
 
 /** Delivers what the renderers report of the pointer over a node, and asks which dragged files it takes and hands them over. */
@@ -76,7 +77,7 @@ function takesAny(
 ): boolean {
   return deliver(type, 'canDrop', node, (canDrop, handle) =>
     files.some((file) => {
-      const answer: unknown = canDrop(handle, file)
+      const answer: unknown = asking('canDrop', () => canDrop(handle, file))
       return answer === true
     })
   ).includes(true)

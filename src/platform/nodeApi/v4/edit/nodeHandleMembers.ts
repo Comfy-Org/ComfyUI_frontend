@@ -7,6 +7,7 @@ import type { EditCore } from './edits'
 import type { SlotHandles } from './liveSlot'
 import { setNodeProgress, setNodeStatus } from '@/systems/nodeStatus'
 import { checkedProgress, checkedStatus } from './nodeStatus'
+import { refuseEditWhileAsked } from './questionHooks'
 import { slotCollection } from './slotCollection'
 import type { NodePatch } from './nodePatch'
 import { snapshotOf } from './nodeSnapshot'
@@ -62,6 +63,7 @@ export function nodeHandleMembers(
     setStatus(packId, level, text) {
       const owner = packOf('setStatus', packId)
       const status = checkedStatus(level, text)
+      refuseEditWhileAsked()
       const node = live()
       if (!node) return false
       setNodeStatus(node, owner, status)
@@ -70,6 +72,7 @@ export function nodeHandleMembers(
     setProgress(packId, fraction) {
       const owner = packOf('setProgress', packId)
       const shown = checkedProgress(fraction)
+      refuseEditWhileAsked()
       const node = live()
       if (!node) return false
       setNodeProgress(node, owner, shown)

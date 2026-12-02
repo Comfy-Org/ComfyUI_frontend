@@ -470,6 +470,7 @@ export interface NodeDefBuilder {
    * Asked, synchronously, for each file a browser drag holds over a node, and again for each file dropped, in either
    * renderer, not in app mode; not if the type's own handling takes the drag. `true` takes the file: the node is the
    * drop target and the editor leaves the drop alone. Canvas asks the drop target; Vue nodes, any node dropped on.
+   * It only answers: an edit it makes throws a `TypeError`.
    */
   canDrop(callback: (node: NodeHandle, file: DraggedFile) => boolean): void
   /** Gets each dropped file a `canDrop` of the same builder took. The editor does not wait for it; a rejection is reported. */
