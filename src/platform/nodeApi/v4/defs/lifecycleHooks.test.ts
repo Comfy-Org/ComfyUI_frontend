@@ -820,7 +820,7 @@ describe('node lifecycle hooks', () => {
       expect(onCreated).not.toHaveBeenCalled()
     })
 
-    it('refuses a hook given as a definition field, and an apply that is not a function', () => {
+    it('refuses a hook given as a definition field, an apply that is not a function, and a resolve that is not one', () => {
       expect(() =>
         Reflect.apply(defs.define, defs, [
           packId,
@@ -830,6 +830,12 @@ describe('node lifecycle hooks', () => {
       expect(() =>
         Reflect.apply(defs.define, defs, [packId, { type: 'Defined' }, 5])
       ).toThrow(new TypeError('define needs apply as a function, not 5.'))
+      expect(() =>
+        Reflect.apply(defs.define, defs, [
+          packId,
+          { type: 'Defined', resolve: 5 }
+        ])
+      ).toThrow(new TypeError('define needs resolve as a function, not 5.'))
       expect(defs.has('Defined')).toBe(false)
     })
   })

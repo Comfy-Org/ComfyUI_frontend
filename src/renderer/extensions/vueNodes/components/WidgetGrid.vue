@@ -68,6 +68,7 @@
             :enable="row.selectable"
           >
             <div
+              data-testid="node-widget-control"
               :data-node-tooltip="row.widget.tooltipText"
               data-node-tooltip-side="top"
               :data-content-key="row.controlContentKey"
@@ -141,6 +142,7 @@ import {
 import type { BodyItem } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import type { WidgetGridItem } from '@/renderer/extensions/vueNodes/types/widgetGrid'
+import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -300,6 +302,14 @@ function bodyItem(row: RawRow): BodyItem {
   }
 }
 
+function fillsFixedRow(row: RawRow) {
+  const component = row.widget.vueComponent
+  return (
+    component === WidgetLegacy ||
+    (component === WidgetDOM && row.sizing?.kind === 'fixed')
+  )
+}
+
 function measureOf(row: RawRow) {
   if (!row.showsControl || row.userHeight !== undefined) return undefined
   if (fillsSpace(row)) return row.sizing ? undefined : 'row'
@@ -330,7 +340,7 @@ function placed(row: RawRow) {
         ? { minHeight: height }
         : { height, gridTemplateRows: 'minmax(0, 1fr)' },
     controlClass:
-      row.growable || row.widget.vueComponent === WidgetLegacy
+      row.growable || fillsFixedRow(row)
         ? 'grid min-w-0 grid-cols-1'
         : 'grid min-w-0 grid-cols-1 self-center'
   }

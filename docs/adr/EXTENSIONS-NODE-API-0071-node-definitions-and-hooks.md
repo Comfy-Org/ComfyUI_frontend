@@ -517,7 +517,8 @@ flowchart TD
     `defs/hostPaths.test.ts`, the drop through the editor's own `drop`
     handler in `app.test.ts`, and Vue nodes by mounting `LGraphNode.vue` on
     a real graph and canvas (`LGraphNode.nodeApi.test.ts`: hover, drag-over,
-    and the node dropped on becoming the drop target).
+    the node dropped on becoming the drop target, a widget's height and a
+    node move).
     - A drop is decided synchronously and handled asynchronously. `canDrop`
       gets the node's handle and a frozen `DraggedFile` for each file the
       drag holds: its MIME type, and no name while it is dragged, since the

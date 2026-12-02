@@ -18,7 +18,7 @@ export function nodeHandleMembers(
   nodes: NodeHandles,
   slots: SlotHandles,
   packOf: (member: string, packId: unknown) => string
-): NodeHandleMembers {
+): Omit<NodeHandleMembers, 'widgets' | 'getScreenRect' | 'getSlotPosition'> {
   const update = (member: string, patch: NodePatch) =>
     edits.updateNode(handle, patch, member)
   const live = () => nodes.locator(handle)?.()?.node

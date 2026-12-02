@@ -5,7 +5,11 @@ import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
-import { checkedFields, isStoreKey } from '@/platform/nodeApi/v4/checkedFields'
+import {
+  checkedFields,
+  isStoreKey,
+  optionalCallback
+} from '@/platform/nodeApi/v4/checkedFields'
 import {
   checkedChoice,
   checkedString
@@ -15,11 +19,15 @@ import { checkedSlotType } from '@/platform/nodeApi/v4/edit/slotPatch'
 import { SLOT_SHAPES } from '@/platform/nodeApi/v4/edit/slotVocabulary'
 import type {
   NodeDef,
+  NodeDefBuilder,
   NodeDefinition,
-  PackId
+  PackId,
+  Resolver,
+  WidgetDef
 } from '@/platform/nodeApi/v4/types'
 import { PACK_PROPERTIES } from '@/platform/nodeApi/v4/packs'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
+import { checkedWidgetDef } from '@/platform/nodeApi/v4/widgets/widgetDef'
 import { checkedPresentation } from './nodePresentation'
 import type { CheckedPresentation } from './nodePresentation'
 
@@ -38,6 +46,8 @@ export interface CheckedDefinition {
   readonly inputs: readonly CheckedSlot[]
   readonly outputs: readonly CheckedSlot[]
   readonly presentation: CheckedPresentation
+  readonly widgets: readonly WidgetDef[]
+  readonly resolve: Resolver | undefined
 }
 
 const DEFINITION_FIELDS = {
@@ -47,7 +57,9 @@ const DEFINITION_FIELDS = {
   description: true,
   inputs: true,
   outputs: true,
-  presentation: true
+  presentation: true,
+  widgets: true,
+  resolve: true
 } satisfies Record<keyof NodeDefinition, true>
 
 /** Refuses a definition an untyped caller got wrong, before anything is registered. */
@@ -66,8 +78,20 @@ export function checkedDefinition(given: unknown): CheckedDefinition {
     description: optionalText('description', definition.description) ?? '',
     inputs: checkedSlots('inputs', definition.inputs),
     outputs: checkedSlots('outputs', definition.outputs),
-    presentation: checkedPresentation(definition.presentation)
+    presentation: checkedPresentation(definition.presentation),
+    widgets: checkedWidgets(definition.widgets),
+    resolve: optionalCallback('define', 'resolve', definition.resolve) as
+      | Resolver
+      | undefined
   }
+}
+
+/** Adds the widgets a definition declares, as an extension of its own type, before the type's own hooks. */
+export function addDefinitionWidgets(
+  builder: NodeDefBuilder,
+  { widgets }: CheckedDefinition
+): void {
+  for (const widget of widgets) builder.addWidget(widget)
 }
 
 export function registerDefinedType(
@@ -193,4 +217,14 @@ function checkedSlots(
       shape
     })
   })
+}
+
+function checkedWidgets(widgets: unknown): readonly WidgetDef[] {
+  if (widgets === undefined) return []
+  if (!Array.isArray(widgets)) {
+    throw invalidArgument('define', 'a list of widgets', widgets)
+  }
+  return Array.from(widgets, (widget: unknown) =>
+    checkedWidgetDef(widget, 'define')
+  )
 }
