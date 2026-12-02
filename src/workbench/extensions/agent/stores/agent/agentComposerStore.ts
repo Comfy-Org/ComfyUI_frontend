@@ -26,6 +26,7 @@ import type { ComposerAttachment } from '@/workbench/extensions/agent/types/comp
 import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
+  ComposerCaretRequest,
   ComposerInsertionPoint,
   ComposerPrompt,
   ComposerReference
@@ -344,7 +345,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     textOffset: 0,
     referenceIndex: 0
   })
-  const pendingCaret = shallowRef<ComposerInsertionPoint | null>(null)
+  const pendingCaret = shallowRef<ComposerCaretRequest | null>(null)
   const prefill = shallowRef<PrefillState>(NO_PREFILL)
   const retiredAssets = new Set<string>()
   const thumbnailJobs = new Map<
@@ -568,6 +569,10 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
 
   function clearPendingCaret(): void {
     pendingCaret.value = null
+  }
+
+  function focusAtEnd(): void {
+    pendingCaret.value = 'end'
   }
 
   function clearErrorContext(): void {
@@ -1637,6 +1642,7 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     gateHold,
     draftRevision: computed(() => revision.value),
     pendingCaret,
+    focusAtEnd,
     clearPendingCaret,
     rejectedDraftUnchanged,
     markRejectedDraft,

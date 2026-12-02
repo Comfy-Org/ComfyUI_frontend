@@ -7,9 +7,11 @@ import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st, t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  openJobWorkflowInNewTab,
+  useAskAgentAboutJob
+} from '@/components/queue/job/useAskAgentAboutJob'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { downloadBlob } from '@/scripts/utils'
@@ -37,14 +39,13 @@ export function useJobMenu(
   currentMenuItem: () => JobListItem | null = () => null,
   onInspectAsset?: (item: JobListItem) => void
 ) {
-  const workflowStore = useWorkflowStore()
-  const workflowService = useWorkflowService()
   const queueStore = useQueueStore()
   const executionStore = useExecutionStore()
   const { copyToClipboard } = useCopyToClipboard()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
   const litegraphService = useLitegraphService()
   const nodeDefStore = useNodeDefStore()
+  const askAgentAboutJob = useAskAgentAboutJob()
 
   const resolveItem = (item?: JobListItem | null): JobListItem | null =>
     item ?? currentMenuItem()
@@ -52,15 +53,8 @@ export function useJobMenu(
   const openJobWorkflow = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    const data = await getJobWorkflow(target.id)
-    if (!data) return
-    const filename = `Job ${target.id}.json`
-    const temp = workflowStore.createTemporary(filename, data)
     try {
-      await workflowService.openWorkflow(temp, {
-        initiator: 'user',
-        opening: 'brought_in'
-      })
+      await openJobWorkflowInNewTab(target.id)
     } catch (error) {
       useDialogService().showErrorDialog(error, {
         title: t('errorDialog.queueOpenWorkflowFailedTitle'),
@@ -115,6 +109,15 @@ export function useJobMenu(
         reportType: 'queueJobError'
       })
     }
+  }
+
+  const askAgentAboutFailure = (item?: JobListItem | null) => {
+    const task = resolveItem(item)?.taskRef
+    if (!task) return
+    void askAgentAboutJob.ask(
+      task,
+      st('agent.entryPoints.job_failure.label', 'Failed job')
+    )
   }
 
   // This is very magical only because it matches the respective backend implementation
@@ -308,6 +311,19 @@ export function useJobMenu(
           icon: 'icon-[lucide--message-circle-warning]',
           command: () => reportError()
         },
+        ...(askAgentAboutJob.canAskAgent.value
+          ? [
+              {
+                key: 'ask-agent',
+                label: st(
+                  'queue.jobMenu.askAgentAboutFailure',
+                  'Ask agent about this failure'
+                ),
+                icon: 'icon-[lucide--astroid]',
+                command: () => askAgentAboutFailure()
+              }
+            ]
+          : []),
         { separator: true, key: 'd2' },
         {
           key: 'delete',

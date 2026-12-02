@@ -49,4 +49,5 @@ export interface AgentErrorContext {
   reason?: 'manager_unavailable' | 'not_in_registry'
   /** Where the ask came from; supplies the chip icon, the prefilled ask and the intro. */
   entryPoint?: AgentEntryPoint
+  prefersAlternative?: boolean
 }
