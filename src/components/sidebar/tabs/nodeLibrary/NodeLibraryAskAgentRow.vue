@@ -25,14 +25,14 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 
 import {
-  nodeSearchAskKeys,
+  nodeSearchRowKeys,
   useCanInstallNodePacks
 } from '@/components/searchbox/nodeSearchAgentContext'
 
 const { divided = false } = defineProps<{ divided?: boolean }>()
 const canInstallPacks = useCanInstallNodePacks()
 const askKeys = computed(() =>
-  nodeSearchAskKeys({ canInstallPacks: canInstallPacks.value })
+  nodeSearchRowKeys({ canInstallPacks: canInstallPacks.value })
 )
 const emit = defineEmits<{ click: [] }>()
 </script>

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
@@ -19,11 +19,18 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { NodeSourceType } from '@/types/nodeSource'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
+
+vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
+  spy: true
+})
+
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 }
 const MOBILE_VIEWPORT = { width: 360, height: 800 }
 
 describe('NodeSearchContent', () => {
   beforeEach(() => {
+    vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.useRealTimers()
     setViewport(DESKTOP_VIEWPORT)
     const settings = useSettingStore()
@@ -608,6 +615,36 @@ describe('NodeSearchContent', () => {
       await user.keyboard('{Enter}')
       expect(onAskAgent).toHaveBeenCalledWith('VAE')
       expect(onAddNode).not.toHaveBeenCalled()
+    })
+
+    it('moves the selection back to the first result when the query changes', async () => {
+      useNodeDefStore().updateNodeDefs([
+        createMockNodeDef({ name: 'VAEEncode', display_name: 'VAE Encode' }),
+        createMockNodeDef({ name: 'VAEDecode', display_name: 'VAE Decode' })
+      ])
+      const { user, onAskAgent, onAddNode } = renderComponent({}, true)
+
+      await user.type(screen.getByRole('combobox'), 'VAE')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(2)
+      )
+      await user.keyboard('{ArrowDown}{ArrowDown}')
+      await waitFor(() =>
+        expect(agentOption()).toHaveAttribute('aria-selected', 'true')
+      )
+
+      await user.type(screen.getByRole('combobox'), ' Enc')
+      await waitFor(() =>
+        expect(screen.getAllByTestId('result-item')).toHaveLength(1)
+      )
+      expect(screen.getAllByRole('option')[0]).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await user.keyboard('{Enter}')
+
+      expect(onAskAgent).not.toHaveBeenCalled()
+      expect(onAddNode).toHaveBeenCalledOnce()
     })
 
     it('asks the agent on click', async () => {

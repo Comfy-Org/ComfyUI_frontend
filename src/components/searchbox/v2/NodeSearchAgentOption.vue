@@ -2,7 +2,10 @@
   <div class="flex w-full min-w-0 items-center gap-2">
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <span class="truncate text-sm">{{ $t(askKeys.label) }}</span>
-      <span class="truncate text-xs text-muted-foreground">
+      <span
+        v-if="askKeys.description"
+        class="truncate text-xs text-muted-foreground"
+      >
         {{ $t(askKeys.description) }}
       </span>
     </div>
@@ -19,12 +22,12 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import { computed } from 'vue'
 
 import {
-  nodeSearchAskKeys,
+  nodeSearchRowKeys,
   useCanInstallNodePacks
 } from '@/components/searchbox/nodeSearchAgentContext'
 
 const canInstallPacks = useCanInstallNodePacks()
 const askKeys = computed(() =>
-  nodeSearchAskKeys({ canInstallPacks: canInstallPacks.value })
+  nodeSearchRowKeys({ canInstallPacks: canInstallPacks.value })
 )
 </script>

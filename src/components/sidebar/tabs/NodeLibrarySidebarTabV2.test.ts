@@ -2,7 +2,7 @@ import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
@@ -23,6 +23,12 @@ vi.mock<unknown>(import('@/services/nodeSearchService'), () => ({
 vi.mock(import('@/platform/storage/useSafeStorage'), { spy: true })
 
 vi.mock(import('@/composables/node/useNodeDragToCanvas'))
+
+import { useCanInstallNodePacks } from '@/components/searchbox/nodeSearchAgentContext'
+
+vi.mock(import('@/components/searchbox/nodeSearchAgentContext'), {
+  spy: true
+})
 
 vi.mock<unknown>(import('@/services/nodeOrganizationService'), () => ({
   DEFAULT_TAB_ID: 'essentials',
@@ -68,6 +74,7 @@ const i18n = createI18n({
 
 describe('NodeLibrarySidebarTabV2', () => {
   beforeEach(() => {
+    vi.mocked(useCanInstallNodePacks).mockReturnValue(computed(() => true))
     vi.mocked(useSafeLocalStorage).mockImplementation((_key, defaultValue) =>
       ref(defaultValue)
     )
