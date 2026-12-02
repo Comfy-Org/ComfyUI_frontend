@@ -1260,6 +1260,89 @@ describe('following a build after the dialog closes', () => {
     })
   })
 
+  it('keeps the first build for a reload once the second one is ready', () => {
+    const { frame } = startSecondBuildBeside()
+
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-7' },
+      frame
+    )
+
+    expect(
+      JSON.parse(sessionStorage.getItem(KEPT_BUILD_KEY) ?? '{}')
+    ).toMatchObject({ buildId: 'b-1', releaseId: 'r-2', stage: 'building' })
+  })
+
+  function finishSecondFromListing() {
+    const second = startSecondBuildBeside()
+    const pickStore = useDeploymentPickStore()
+    second.load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, deployment_id: 'dep-2', release_id: 'r-7' }
+      ])
+    })
+    return second
+  }
+
+  it('follows the first build again from a dialog opened while the second one finishes', async () => {
+    vi.useFakeTimers()
+    const { store } = finishSecondFromListing()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'finishing' })
+
+    store.open({ step: 'new' }, 'pencil')
+    store.dismiss()
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2'
+    })
+  })
+
+  it('leaves a dialog opened after the second build finishes open past the finish grace', async () => {
+    vi.useFakeTimers()
+    const { store } = finishSecondFromListing()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    store.open({ step: 'new' }, 'pencil')
+    const opened = store.session?.id
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+
+    expect(store.session?.id).toBe(opened)
+    expect(store.isHidden).toBe(false)
+  })
+
+  it('stops reading the listing once the last parked build is ready', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    store.open({ step: 'update', deploymentId: 'dep-3' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    const secondReady = {
+      ...RUNNING,
+      deployment_id: 'dep-2',
+      release_id: 'r-7'
+    }
+    load.mockImplementation(async () => {
+      pickStore.state = listing([secondReady])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(store.build).toBeNull()
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        secondReady,
+        { ...RUNNING, release_id: 'r-2' }
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+    const calls = load.mock.calls.length
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS * 3)
+
+    expect(load.mock.calls.length).toBe(calls)
+  })
+
   it('gives a dialog opened beside the build its own wait before saying Platform did not answer', async () => {
     vi.useFakeTimers()
     const { store } = startBuild()

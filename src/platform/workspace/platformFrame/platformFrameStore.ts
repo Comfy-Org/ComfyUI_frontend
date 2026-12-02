@@ -158,13 +158,17 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     retryTimer = undefined
   }
 
+  function cancelFinishGrace() {
+    clearTimeout(finishGrace)
+    finishGrace = undefined
+  }
+
   function close() {
     stopBridge?.()
     stopBridge = undefined
     stopWaiting()
     cancelRetry()
-    clearTimeout(finishGrace)
-    finishGrace = undefined
+    cancelFinishGrace()
     stopResumeCheck()
     isUnanswered.value = false
     session.value = null
@@ -176,14 +180,26 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isHidden.value = false
   }
 
+  function takeParked() {
+    const waiting = parked
+    if (!waiting) return null
+    parked = null
+    cancelFinishGrace()
+    build.value = waiting.build
+    buildSessionId.value = null
+    buildNotice = waiting.notice
+    keepBuild(waiting.build)
+    return waiting.build
+  }
+
   function closeThenFollowParked() {
     const waiting = parked
     close()
+    parked = waiting
     const origin = platformFrameOrigin()
-    if (!waiting || origin === null) return
-    build.value = waiting.build
-    buildNotice = waiting.notice
-    mountFollow(waiting.build, origin)
+    const restored = takeParked()
+    if (!restored || origin === null) return
+    mountFollow(restored, origin)
     isHidden.value = true
     checkWhileQuiet()
   }
@@ -292,6 +308,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   ): boolean {
     const origin = platformFrameOrigin()
     if (!isAvailable() || origin === null) return false
+    if (!isInFlight(build.value)) takeParked()
     const current = build.value
     if (current && isInFlight(current) && isOwnedBy(current, currentOwner())) {
       if (isForBuild(request, current)) showBuild(current, origin)
@@ -356,7 +373,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!resumeCheck) return
     landParked()
     const current = build.value
-    if (!current || buildNotice === undefined) return
+    if (!current || buildNotice === undefined) {
+      if (!parked) stopResumeCheck()
+      return
+    }
     const landed = landedDeployment(current)
     if (landed)
       finishFromListing(
@@ -424,6 +444,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         : undefined
     const isNew = build.value?.buildId !== message.buildId
     parkRunningBuild(message.releaseId)
+    cancelFinishGrace()
     contentHeight.value = null
     isLimitShown.value = false
     build.value = startFollowing(message, running, currentOwner())
@@ -507,10 +528,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       return
     }
     build.value = { ...done, stage: 'finishing' }
-    finishGrace = setTimeout(
-      closeThenFollowParked,
-      PLATFORM_FRAME_FINISH_GRACE_MS
-    )
+    const finishingSession = session.value?.id
+    finishGrace = setTimeout(() => {
+      if (session.value?.id === finishingSession) closeThenFollowParked()
+    }, PLATFORM_FRAME_FINISH_GRACE_MS)
   }
 
   function viewDetails(failed: FollowedBuild, section?: 'deployments') {
