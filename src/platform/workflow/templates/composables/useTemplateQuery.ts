@@ -38,7 +38,6 @@ type FallbackReason =
   | 'flag_off'
   | Exclude<CatalogFetchFailure['reason'], 'aborted'>
   | 'empty'
-  | 'cursor_loop'
 
 export type TemplateQueryState =
   | {
@@ -263,7 +262,7 @@ export function useTemplateQuery(
       after.page.nextCursor === sentCursor ||
       pagesWithoutNewTemplates >= MAX_PAGES_WITHOUT_NEW_TEMPLATES
     ) {
-      dispatch({ type: 'failed', reason: 'cursor_loop' })
+      pagesWithoutNewTemplates = 0
       return
     }
     loadMore()
