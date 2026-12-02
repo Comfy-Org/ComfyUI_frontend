@@ -32,7 +32,7 @@
                 // No outline keeps the fill; the input group's own focus
                 // ring still marks keyboard focus.
                 prototypeStates.searchBar.value === 'outline' &&
-                  'border border-border'
+                  'border border-border/50'
               )
             "
           >
