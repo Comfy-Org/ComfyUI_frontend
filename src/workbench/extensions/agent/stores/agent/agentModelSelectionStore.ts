@@ -428,6 +428,10 @@ export const useAgentModelSelectionStore = defineStore(
       dispatch({ type: 'reset' })
     }
 
+    /**
+     * Returns the last confirmed selection without waiting on an in-flight
+     * `save` PUT; sends before the PUT resolves keep the prior selection.
+     */
     function turnModelSelectionForThread(
       targetThreadId: string | null
     ): AgentModelSelection | undefined {

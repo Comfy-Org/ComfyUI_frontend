@@ -914,6 +914,35 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectedId).toBe('sonnet-5-5')
   })
 
+  it('keeps the prior turn model selection while a save PUT is in flight and exposes the new selection once committed', async () => {
+    let resolveSave!: (response: Response) => void
+    fetchApi
+      .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
+      .mockReturnValueOnce(
+        new Promise<Response>((resolve) => {
+          resolveSave = resolve
+        })
+      )
+    const store = useAgentModelSelectionStore()
+    await store.load('thread-1')
+    expect(store.selectedId).toBe('default')
+    expect(store.turnModelSelectionForThread('thread-1')).toBeUndefined()
+
+    const saving = store.save('fast')
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalledTimes(2))
+
+    expect(store.selectedId).toBe('default')
+    expect(store.turnModelSelectionForThread('thread-1')).toBeUndefined()
+
+    resolveSave(jsonResponse(200, { selection: 'fast' }))
+    expect(await saving).toEqual({ status: 'saved' })
+    expect(store.selectedId).toBe('fast')
+    expect(store.turnModelSelectionForThread('thread-1')).toEqual({
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    })
+  })
+
   it('falls back to default and refreshes features on 422 model_unavailable during save, and disables on 422 model_selection_disabled', async () => {
     const refreshed = dialFeatures({
       selected: { selection: 'sonnet-5-5', source: 'saved_default' },
