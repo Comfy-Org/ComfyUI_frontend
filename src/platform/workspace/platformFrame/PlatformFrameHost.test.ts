@@ -277,6 +277,25 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
   })
 
+  it('opens the pre-install frame at its smallest until Platform asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+
+    store.contentHeight = null
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+  })
+
   it('fits the full frame to the height Platform asks for, within the viewport', async () => {
     renderHost()
     const store = usePlatformFrameStore()

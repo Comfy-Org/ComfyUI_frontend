@@ -134,11 +134,13 @@ const fitsContentHeight = computed(
     isPreinstall.value ||
     (session.value?.request.step === 'update' && !build.value)
 )
-const fittedHeight = computed(() =>
-  fitsContentHeight.value && contentHeight.value !== null
-    ? { height: `${contentHeight.value}px` }
-    : undefined
-)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  return isPreinstall.value ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
