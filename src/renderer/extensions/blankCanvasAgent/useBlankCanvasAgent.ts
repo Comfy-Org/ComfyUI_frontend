@@ -15,6 +15,7 @@ import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agen
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
+import { holdSidePanelWhileLoading } from './prototype/startScreenSidePanel'
 import { createTabDismissals } from './tabDismissals'
 import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
@@ -134,10 +135,10 @@ export function useBlankCanvasAgent() {
     const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
       isEmpty: isRootGraphEmpty.value
     })
-    const result = await loadWorkflowTemplate(
-      template.name,
-      template.sourceModule ?? 'default',
-      { into }
+    const result = await holdSidePanelWhileLoading(() =>
+      loadWorkflowTemplate(template.name, template.sourceModule ?? 'default', {
+        into
+      })
     )
     if (result !== 'loaded' || !into) return
     const path = templateTabPath(
@@ -156,10 +157,9 @@ export function useBlankCanvasAgent() {
       isEmpty: isRootGraphEmpty.value
     })
     try {
-      const outcome = await app.handleFile(file, source, {
-        initiator: 'user',
-        into
-      })
+      const outcome = await holdSidePanelWhileLoading(() =>
+        app.handleFile(file, source, { initiator: 'user', into })
+      )
       if (outcome === false || !into) return
       const path = templateTabPath(
         file.name.replace(/\.\w+$/, ''),

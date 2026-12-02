@@ -243,6 +243,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
+import { useStartScreenSidePanel } from '@/renderer/extensions/blankCanvasAgent/prototype/startScreenSidePanel'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -277,8 +278,17 @@ const { activeSidebarTabId, activeSidebarTab } = storeToRefs(sidebarTabStore)
 const { bottomPanelVisible } = storeToRefs(useBottomPanelStore())
 const { isOpen: propertiesPanelVisible } = storeToRefs(propertiesPanelStore)
 const { isVisible: agentPanelOpen } = storeToRefs(agentPanelStore)
+// The blank canvas start screen hides the properties panel while it shows,
+// without changing the saved preference.
+const { hidden: startScreenHidesPanel } = useStartScreenSidePanel({
+  panelOpen: propertiesPanelVisible,
+  panelElementId: () =>
+    sidebarLocation.value === 'left' ? 'last-side-panel' : 'first-side-panel'
+})
 const oppositeSidePanelVisible = computed(
-  () => propertiesPanelVisible.value || isSelectMode.value
+  () =>
+    (propertiesPanelVisible.value && !startScreenHidesPanel.value) ||
+    isSelectMode.value
 )
 
 const agentPanelHasOpaqueNeighbor = computed(

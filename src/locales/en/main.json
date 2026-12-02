@@ -6536,7 +6536,10 @@
       "openFileButton": "Button",
       "labels": "Labels",
       "labelsSentence": "Sentence",
-      "labelsUppercase": "Caps"
+      "labelsUppercase": "Caps",
+      "sidePanel": "Side panel",
+      "sidePanelShow": "Show",
+      "sidePanelHide": "Hide"
     },
     "workflows": "Workflows",
     "apps": "Apps",
