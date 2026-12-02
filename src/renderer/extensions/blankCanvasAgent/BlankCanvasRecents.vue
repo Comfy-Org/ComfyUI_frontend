@@ -61,7 +61,7 @@ import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
 import { usePrototypeStates } from './prototype/prototypeStates'
 
-const ROW_HEIGHT_PX = 48
+const ROW_HEIGHT_PX = 52
 const BOTTOM_PADDING_PX = 32
 // Compact cards moved the content up from a quarter to a sixth of the
 // screen. The freed space centers the content; it does not add rows.

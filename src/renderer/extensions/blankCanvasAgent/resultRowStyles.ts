@@ -2,7 +2,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 /** The layout every row in the start-screen results menu shares, buttons and status rows alike. */
 export const resultRowClass =
-  'flex h-auto w-full items-center justify-start gap-3 rounded-lg px-2 py-1.5 text-left text-sm font-normal whitespace-normal'
+  'flex h-auto w-full items-center justify-start gap-3 rounded-lg p-2 text-left text-sm font-normal whitespace-normal'
 
 /** The box that holds a row's thumbnail or icon: plain rows get a bare icon box. */
 export function resultRowLeadingClass(plain: boolean): string {

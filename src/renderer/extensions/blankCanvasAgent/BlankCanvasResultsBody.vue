@@ -1,10 +1,12 @@
 <template>
   <div class="flex min-h-0 flex-col overflow-y-auto">
-    <h2 v-if="!hasRows" role="status" :class="cn(sectionLabelClass, 'pt-2')">
+    <h2 v-if="!hasRows" role="status" :class="sectionLabelClass(true)">
       {{ t('blankCanvasAgent.noMatches') }}
     </h2>
     <section v-if="list.recent.length" class="flex flex-col">
-      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recent') }}</h2>
+      <h2 :class="sectionLabelClass(true)">
+        {{ t('blankCanvasAgent.recent') }}
+      </h2>
       <BlankCanvasSavedResult
         v-for="row in list.recent"
         :key="row.key"
@@ -15,7 +17,9 @@
     </section>
 
     <section v-if="list.workflows.length" class="flex flex-col">
-      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.workflows') }}</h2>
+      <h2 :class="sectionLabelClass(!list.recent.length)">
+        {{ t('blankCanvasAgent.workflows') }}
+      </h2>
       <BlankCanvasTemplateResult
         v-for="template in list.workflows"
         :key="template.name"
@@ -64,7 +68,10 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const labelClass = useSectionLabelClass()
-const sectionLabelClass = computed(() => cn(labelClass.value, 'px-2 pt-5 pb-1'))
+/** The first header sits at the menu's top inset; later ones get a section gap. */
+function sectionLabelClass(first: boolean): string {
+  return cn(labelClass.value, 'px-2 pb-1', first ? 'pt-2' : 'pt-5')
+}
 
 const hasRows = computed(() =>
   list.targets.some(
