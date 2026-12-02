@@ -3,15 +3,16 @@
     <h2 v-if="!hasRows" role="status" :class="cn(sectionLabelClass, 'pt-2')">
       {{ t('blankCanvasAgent.noMatches') }}
     </h2>
-    <BlankCanvasTemplateResult
-      v-if="list.topHit"
-      :key="list.topHit.name"
-      :template="list.topHit"
-      best
-      :active="isActiveTemplate(list.topHit)"
-      :loading="loadingTemplateId === list.topHit.name"
-      @select="list.topHit && emit('open', list.topHit)"
-    />
+    <section v-if="list.recent.length" class="flex flex-col">
+      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recent') }}</h2>
+      <BlankCanvasSavedResult
+        v-for="row in list.recent"
+        :key="row.key"
+        :row
+        :active="isActive({ kind: 'saved', row })"
+        @select="emit('openSaved', row)"
+      />
+    </section>
 
     <section
       v-for="section in templateSections"
@@ -23,20 +24,10 @@
         v-for="template in section.templates"
         :key="template.name"
         :template
+        :best="template.name === list.topHit?.name"
         :active="isActiveTemplate(template)"
         :loading="loadingTemplateId === template.name"
         @select="emit('open', template)"
-      />
-    </section>
-
-    <section v-if="list.recent.length" class="flex flex-col">
-      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recent') }}</h2>
-      <BlankCanvasSavedResult
-        v-for="row in list.recent"
-        :key="row.key"
-        :row
-        :active="isActive({ kind: 'saved', row })"
-        @select="emit('openSaved', row)"
       />
     </section>
   </div>

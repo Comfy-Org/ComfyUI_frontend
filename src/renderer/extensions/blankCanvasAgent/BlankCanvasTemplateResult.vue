@@ -24,10 +24,11 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { isCloud } from '@/platform/distribution/types'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
-import { imageInputCount } from './templateMatch'
+import { templateResultDetails } from './resultDetails'
 
 const {
   template,
@@ -52,15 +53,5 @@ const thumbnailSrc = computed(() =>
 )
 const title = computed(() => getTemplateTitle(template, sourceModule.value))
 
-const details = computed(() => {
-  const kind = template.isApp ? t('blankCanvasAgent.app') : template.models?.[0]
-  const images = imageInputCount(template)
-  return [
-    kind,
-    images > 0 ? t('blankCanvasAgent.needsImages', images) : undefined,
-    template.openSource === false ? t('blankCanvasAgent.partner') : undefined
-  ]
-    .filter(Boolean)
-    .join(' · ')
-})
+const details = computed(() => templateResultDetails(template, { isCloud, t }))
 </script>

@@ -3,12 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createTemplateSearchIndex } from '@comfyorg/shared-frontend-utils/templateSearch'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
-import {
-  imageInputCount,
-  matchCoverage,
-  matchTemplates,
-  meaningfulTerms
-} from './templateMatch'
+import { matchCoverage, matchTemplates, meaningfulTerms } from './templateMatch'
 
 function template(
   name: string,
@@ -86,12 +81,7 @@ describe('matchTemplates', () => {
   })
 })
 
-describe('imageInputCount', () => {
-  it('counts image inputs only', () => {
-    expect(imageInputCount(catalog[1])).toBe(1)
-    expect(imageInputCount(catalog[0])).toBe(0)
-  })
-
+describe('matchTemplates', () => {
   describe('matchTemplates while the last word is still being typed', () => {
     const byName = (name: string) => catalog.find((t) => t.name === name)
 

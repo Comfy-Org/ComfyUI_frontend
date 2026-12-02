@@ -55,20 +55,20 @@ export function buildResultList({
   saved: SavedWorkflowRow[]
   canAskAgent: boolean
 }): BlankCanvasResultList {
+  // Sections run Recent, Workflows, Apps, each in match order, so a strong
+  // match leads its own section and keeps its Best match label.
   const topHit = strong ? (templates.at(0) ?? null) : null
-  const rest = topHit ? templates.slice(1) : templates
-  const workflows = rest.filter((template) => !template.isApp)
-  const apps = rest.filter((template) => template.isApp)
+  const workflows = templates.filter((template) => !template.isApp)
+  const apps = templates.filter((template) => template.isApp)
 
   const asTemplate = (template: TemplateInfo): BlankCanvasTarget => ({
     kind: 'template',
     template
   })
   const resultRows: BlankCanvasTarget[] = [
-    ...(topHit ? [asTemplate(topHit)] : []),
+    ...saved.map((row): BlankCanvasTarget => ({ kind: 'saved', row })),
     ...workflows.map(asTemplate),
-    ...apps.map(asTemplate),
-    ...saved.map((row): BlankCanvasTarget => ({ kind: 'saved', row }))
+    ...apps.map(asTemplate)
   ]
   const agent: BlankCanvasTarget[] = canAskAgent ? [{ kind: 'agent' }] : []
   const targets: BlankCanvasTarget[] = [

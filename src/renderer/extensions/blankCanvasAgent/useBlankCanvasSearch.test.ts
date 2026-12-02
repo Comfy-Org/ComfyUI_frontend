@@ -36,7 +36,7 @@ function names(targets: BlankCanvasTarget[]): string[] {
 }
 
 describe('buildResultList', () => {
-  it('puts a strong match on top, then Workflows, Apps, Recent, See all and the agent', () => {
+  it('lists Recent, then Workflows and Apps in match order, then See all and the agent', () => {
     const list = buildResultList({
       templates: [best, app, flow],
       strong: true,
@@ -46,14 +46,14 @@ describe('buildResultList', () => {
 
     expect(list.topHit?.name).toBe('best')
     expect(names(list.targets)).toEqual([
+      'krea-street',
       'best',
       'flow',
       'app',
-      'krea-street',
       'seeAll',
       'agent'
     ])
-    expect(names([list.enterDefault!])).toEqual(['best'])
+    expect(names([list.enterDefault!])).toEqual(['krea-street'])
   })
 
   it('keeps the agent last and Enter on the first row when no match is strong', () => {

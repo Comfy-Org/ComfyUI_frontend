@@ -127,10 +127,3 @@ export function matchTemplates<T extends TemplateInfo & SearchableTemplate>(
     searched: true
   }
 }
-
-/** How many of the template's inputs are images, for the "Needs an image" chip. */
-export function imageInputCount(template: TemplateInfo): number {
-  return (template.io?.inputs ?? []).filter(
-    (input) => input.mediaType === 'image'
-  ).length
-}
