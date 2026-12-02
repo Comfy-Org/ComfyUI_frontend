@@ -664,6 +664,36 @@ describe('useNodePointerInteractions', () => {
     expect(selectedTitles(canvas)).toEqual([])
   })
 
+  it('a non-interactive canvas passes the press to the canvas without selecting or dragging', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    const down = node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    const up = node.release(40 + DRIFT, 10)
+
+    const { forwardEventToCanvas } = useCanvasInteractions()
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(down)
+    expect(forwardEventToCanvas).toHaveBeenCalledWith(up)
+    expect(selectedTitles(canvas)).toEqual([])
+    expect(useNodeDrag().startDrag).not.toHaveBeenCalled()
+  })
+
+  it('a node that allows interaction still selects and drags on a non-interactive canvas', async () => {
+    const { canvas, first } = await setup()
+    canvas.allow_interaction = false
+    first.flags.allow_interaction = true
+    const node = mountNode(createNodeState({ id: first.id }))
+
+    node.press(10, 10)
+    node.move(40 + DRIFT, 10)
+    node.release(40 + DRIFT, 10)
+
+    expect(selectedTitles(canvas)).toEqual(['First'])
+    expect(useNodeDrag().startDrag).toHaveBeenCalledOnce()
+  })
+
   it('a release after the canvas turns read-only ends a drag with snapping', async () => {
     const { first } = await setup()
     const disable = controlNodePointerEvents()

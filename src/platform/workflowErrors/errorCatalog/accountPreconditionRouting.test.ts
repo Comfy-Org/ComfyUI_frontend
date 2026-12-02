@@ -5,6 +5,7 @@ import {
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
   budgetCapRefusalMessage,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   servedRunRefusal,
   withRefusalReason,
@@ -189,6 +190,25 @@ describe('preconditionForCatalogId / isAccountPreconditionCatalogId', () => {
       false
     )
     expect(isAccountPreconditionCatalogId(undefined)).toBe(false)
+  })
+})
+
+describe('promptErrorNeedsGoogleSignIn', () => {
+  it('is true only for the google_sign_in_required reason', () => {
+    expect(
+      promptErrorNeedsGoogleSignIn({
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        reason: 'google_sign_in_required'
+      })
+    ).toBe(true)
+    expect(
+      promptErrorNeedsGoogleSignIn({ type: 'CLOUD_SUBSCRIPTION_REQUIRED' })
+    ).toBe(false)
+    expect(
+      promptErrorNeedsGoogleSignIn({ reason: 'subscription_inactive' })
+    ).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn('google_sign_in_required')).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn(null)).toBe(false)
   })
 })
 

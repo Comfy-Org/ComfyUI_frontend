@@ -182,6 +182,7 @@ import {
   createAgentRestClient,
   isLoopbackOnlyRefusal
 } from './services/agent/agentRestClient'
+import { useAgentChatDeletion } from './composables/agent/useAgentChatDeletion'
 import { useAgentChatHistoryRefresh } from './composables/agent/useAgentChatHistoryRefresh'
 import {
   draftKeyForOrigin,
@@ -649,6 +650,7 @@ const {
   cloudIdFor,
   authoritativeCloudIdFor,
   cloudIdAmbiguous,
+  persistedCloudIdFor,
   boundOrOpenWorkflowFor,
   storedWorkflowFor,
   openWorkflowFor,
@@ -1013,13 +1015,14 @@ function targetWorkflowTurnContext(
   const target = originWorkflow(origin)
   if (!target) return undefined
   const id = cloudIdFor(target)
+  const pinned = {
+    tabPath: target.path,
+    tabInstanceId: target.instanceId,
+    boundIdAtSend: bindingStore.workflowIdFor(target.path)
+  }
   return id === undefined
-    ? {
-        tabPath: target.path,
-        tabInstanceId: target.instanceId,
-        canMint: target.isTemporary
-      }
-    : { id, tabPath: target.path, tabInstanceId: target.instanceId }
+    ? { ...pinned, canMint: target.isTemporary }
+    : { id, ...pinned }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -1103,13 +1106,26 @@ function onWorkflowAdopted(
   previousWorkflowId: string | null
 ): void {
   if (sent === undefined) return
+  const tab = originWorkflow(sent)
+  if (tab === undefined) return
+  const reboundTo = bindingStore.workflowIdFor(tab.path)
+  if (
+    reboundTo !== undefined &&
+    reboundTo !== workflowId &&
+    reboundTo !== sent.boundIdAtSend
+  )
+    return
+  const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
-      ? bindingStore.tabPathFor(workflowId) === undefined &&
+      ? tabWorkflowId === undefined &&
+        bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId
+      : sent.id === workflowId &&
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
+        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, tab.path)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1164,41 +1180,20 @@ function trackWorkflowOpenFailure(
   })
 }
 
-const pendingTelemetry = new Map<
-  string,
-  {
-    metadata: AgentMessageSentMetadata
-    origin: TurnOrigin
-  }
->()
+const pendingTelemetry = new Map<string, AgentMessageSentMetadata>()
 
-/**
- * A freshly opened tab has no cloud id until `refreshCloudWorkflowIds()` lands,
- * and the turn is posted with the id resolved by that refresh (QAF-19).
- * Reporting before it would file the first send of a session — the one the
- * activation funnel is measuring — against no workflow at all.
- *
- * Resolved through the turn's own origin rather than the live selection,
- * because `performSend` posts the origin tab's id: switching target or
- * starting a new chat while the refresh is in flight must not retarget the
- * report at a workflow the turn was never sent against.
- */
-function reportPendingSend(clientMessageId?: string): void {
-  const keys =
-    clientMessageId !== undefined
-      ? pendingTelemetry.has(clientMessageId)
-        ? [clientMessageId]
-        : []
-      : [...pendingTelemetry.keys()]
-  for (const key of keys) {
-    const sent = pendingTelemetry.get(key)
-    pendingTelemetry.delete(key)
-    if (!sent) continue
-    useTelemetry()?.trackAgentMessageSent({
-      ...sent.metadata,
-      workflow_id: targetWorkflowTurnContext(sent.origin)?.id ?? null
-    })
-  }
+function reportDispatchedSend(
+  clientMessageId: string | undefined,
+  workflowId: string | null
+): void {
+  if (clientMessageId === undefined) return
+  const metadata = pendingTelemetry.get(clientMessageId)
+  if (!metadata) return
+  pendingTelemetry.delete(clientMessageId)
+  useTelemetry()?.trackAgentMessageSent({
+    ...metadata,
+    workflow_id: workflowId
+  })
 }
 
 function registerAgentRunJobOwner(event: AgentWsEvent): void {
@@ -1248,6 +1243,7 @@ const {
   loadThread,
   isThreadDeleted,
   forgetChat,
+  discardThread,
   boundWorkflowId,
   bindWorkflow,
   reportWorkflowBound,
@@ -1295,9 +1291,7 @@ const {
     }
   },
   onOffscreenBlankSendFailed: notifyOffscreenBlankSendFailed,
-  onTargetRefused: (clientMessageId) => {
-    if (clientMessageId !== undefined) pendingTelemetry.delete(clientMessageId)
-  },
+  onTurnDispatched: reportDispatchedSend,
   isDeletedThread: history.isDeleted,
   onAgentEvent: observeAgentEvent,
   onThreadActivated: (id) => history.setActive(id),
@@ -1309,6 +1303,7 @@ const {
     current: targetWorkflowTurnContext,
     ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
+    liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
     prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
@@ -2217,7 +2212,10 @@ const workflowChatFollow = useAgentWorkflowChatFollow({
   selectedTarget: () => selectedTarget.value,
   currentThreadId: () => threadId.value,
   chatsFor: history.sessionsFor,
-  openChatFor: openChats.recall,
+  openChatFor: (workflowId) => {
+    const id = openChats.recall(workflowId)
+    return id !== undefined && !history.isDeleted(id) ? id : undefined
+  },
   forgetOpenChat: openChats.forget,
   followsVisibleWorkflow: () => agentPanelStore.followsVisibleWorkflow,
   userEngaged,
@@ -2547,26 +2545,21 @@ async function signedInForSend(
 }
 
 function recordSendTelemetry(
-  turnOrigin: TurnOrigin,
   originThreadId: string | null,
   attachmentsCount: number,
   nodesCount: number,
   meta: SubmissionMeta
 ): void {
-  const originContext = targetWorkflowTurnContext(turnOrigin)
   pendingTelemetry.set(meta.clientMessageId, {
-    metadata: {
-      attachment_count: attachmentsCount,
-      node_tag_count: nodesCount,
-      skill_count: meta.skillCount,
-      thread_id: originThreadId,
-      workflow_id: originContext?.id ?? null,
-      client_message_id: meta.clientMessageId,
-      input_method: meta.inputMethod,
-      starter_prompt_id: meta.starterPrompt?.id ?? null,
-      starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
-    },
-    origin: originContext === undefined ? null : turnOrigin
+    attachment_count: attachmentsCount,
+    node_tag_count: nodesCount,
+    skill_count: meta.skillCount,
+    thread_id: originThreadId,
+    workflow_id: null,
+    client_message_id: meta.clientMessageId,
+    input_method: meta.inputMethod,
+    starter_prompt_id: meta.starterPrompt?.id ?? null,
+    starter_prompt_click_id: meta.starterPrompt?.clickId ?? null
   })
 }
 
@@ -2632,7 +2625,6 @@ async function sendTurn(
       stagedTarget ?? selectionWorkflow ?? undefined
     )
     recordSendTelemetry(
-      turnOrigin,
       originThreadId,
       attachments.length,
       sentNodes.length,
@@ -2661,9 +2653,9 @@ async function sendTurn(
       return sent ? 'sent' : 'failed'
     } finally {
       if (proactive.scope.value === sentUsageScope) void proactive.refresh()
-      reportPendingSend(meta.clientMessageId)
     }
   } finally {
+    pendingTelemetry.delete(meta.clientMessageId)
     pendingSendChatVersions.delete(meta.clientMessageId)
   }
 }
@@ -2822,8 +2814,7 @@ function retryablePendingSend(clientMessageId: string) {
 
 function buildRetryMetadata(
   retryClientMessageId: string,
-  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>,
-  workflowId: string | null
+  retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
 ): AgentMessageSentMetadata {
   const starter = retried.starterPrompt
   return {
@@ -2832,7 +2823,7 @@ function buildRetryMetadata(
     skill_count: retried.skillReference ? 1 : 0,
     thread_id:
       retried.origin.kind === 'thread' ? retried.origin.threadId : null,
-    workflow_id: workflowId,
+    workflow_id: null,
     client_message_id: retryClientMessageId,
     input_method: retried.inputMethod ?? 'typed',
     starter_prompt_id: starter ? starter.id : null,
@@ -2859,14 +2850,11 @@ function pendingSendTurnOrigin(
 function recordRetryTelemetry(
   retryClientMessageId: string,
   retried: NonNullable<ReturnType<typeof conversationStore.getPendingSend>>
-): TurnOrigin {
-  const turnOrigin = pendingSendTurnOrigin(retried)
-  const workflowId = targetWorkflowTurnContext(turnOrigin)?.id ?? null
-  pendingTelemetry.set(retryClientMessageId, {
-    metadata: buildRetryMetadata(retryClientMessageId, retried, workflowId),
-    origin: turnOrigin
-  })
-  return turnOrigin
+): void {
+  pendingTelemetry.set(
+    retryClientMessageId,
+    buildRetryMetadata(retryClientMessageId, retried)
+  )
 }
 
 async function dispatchRetryPendingSend(
@@ -2895,9 +2883,9 @@ async function dispatchRetryPendingSend(
       )
     )
   } finally {
+    pendingTelemetry.delete(retryClientMessageId)
     pendingSendChatVersions.delete(retryClientMessageId)
     if (proactive.scope.value === sentUsageScope) void proactive.refresh()
-    reportPendingSend(retryClientMessageId)
     if (!conversationStore.getPendingSend(retryClientMessageId))
       composerStore.releaseRetainedAssets(
         pendingAssetOwnerKey(retryClientMessageId)
@@ -2957,17 +2945,119 @@ function onRenameHistory(id: string, title: string): void {
   history.rename(id, title)
 }
 
-function onDeleteHistory(id: string): void {
-  const isCurrent =
-    id === history.activeId ||
-    (history.activeId === null && id === threadId.value)
-  history.remove(id)
+const deleteFailureToastIds = new Map<string, ToastId>()
+
+function dismissDeleteFailureToast(id: string): void {
+  const failureToastId = deleteFailureToastIds.get(id)
+  if (failureToastId === undefined) return
+  deleteFailureToastIds.delete(id)
+  toast.dismiss(failureToastId)
+}
+
+function forgetChatLocally(
+  id: string,
+  { discardLiveThread = true }: { discardLiveThread?: boolean } = {}
+): void {
+  dismissDeleteFailureToast(id)
   forgetChat(id)
+  if (discardLiveThread) {
+    for (const clientMessageId of discardThread(id)) {
+      composerStore.clearPendingSendDraft(clientMessageId)
+      composerStore.releaseRetainedAssets(pendingAssetOwnerKey(clientMessageId))
+    }
+  }
   openChats.forget(id)
   chatDrafts.discardChatDraft(id)
-  // Deleting the open chat also ends it; a dead thread must not stay editable.
-  if (isCurrent) onNewChat('history_delete')
 }
+
+onBeforeUnmount(() => {
+  for (const toastId of deleteFailureToastIds.values()) toast.dismiss(toastId)
+  deleteFailureToastIds.clear()
+})
+
+const { deleteChat } = useAgentChatDeletion({
+  deleteThread: (id) => rest.deleteThread(id),
+  history,
+  onOptimisticDelete: (id, { previousActiveId }) => {
+    dismissDeleteFailureToast(id)
+    const isCurrent =
+      id === previousActiveId ||
+      (previousActiveId === null && id === threadId.value)
+    if (isCurrent) onNewChat('history_delete')
+  },
+  onCommitDelete: (id) => {
+    forgetChatLocally(id)
+  },
+  onDeleteFailed: (id, retry, error) => {
+    const diagnostics = describeAgentRequestFailure(error)
+    reportError(error, {
+      surface: 'agent',
+      errorType: 'agent_thread_delete_failed',
+      tags: diagnostics,
+      fingerprint: agentRequestFailureFingerprint(
+        'agent_thread_delete_failed',
+        diagnostics
+      )
+    })
+    notifyDeleteChatFailed(id, retry)
+  },
+  onFallbackRefresh: () => {
+    void refreshHistory('none')
+  }
+})
+
+function notifyDeleteChatFailed(id: string, retry: () => void): void {
+  const previous = deleteFailureToastIds.get(id)
+  if (previous !== undefined) toast.dismiss(previous)
+  const toastId = createToastId()
+  deleteFailureToastIds.set(id, toastId)
+  toast.error(t('agent.deleteFailed'), {
+    id: toastId,
+    action: {
+      label: t('g.retry'),
+      onClick: () => {
+        const isCurrentToast = deleteFailureToastIds.get(id) === toastId
+        if (isCurrentToast) deleteFailureToastIds.delete(id)
+        toast.dismiss(toastId)
+        if (!isCurrentToast || history.isDeleted(id)) return
+        retry()
+      }
+    }
+  })
+}
+
+function onDeleteHistory(id: string): void {
+  void deleteChat(id)
+}
+
+onBeforeUnmount(
+  workflowStore.$onAction(({ name, args, after }) => {
+    if (name !== 'deleteWorkflow') return
+    const [workflow] = args
+    if (workflow.isTemporary) return
+    const deletedWorkflowId =
+      persistedCloudIdFor(workflow) ??
+      (agentPanelStore.isRetainedTarget(workflow)
+        ? (boundWorkflowId.value ?? undefined)
+        : undefined)
+    if (deletedWorkflowId === undefined) return
+    after(() => {
+      forgetCloudWorkflowId(deletedWorkflowId)
+      bindingStore.unbindWorkflow(deletedWorkflowId)
+      for (const session of history.dropByWorkflow(deletedWorkflowId)) {
+        forgetChatLocally(session.id, {
+          discardLiveThread: session.id !== threadId.value
+        })
+      }
+      const remembered = openChats.recall(deletedWorkflowId)
+      if (remembered !== undefined) {
+        forgetChatLocally(remembered, {
+          discardLiveThread: remembered !== threadId.value
+        })
+      }
+    })
+  })
+)
 
 function resetComposerForChatSwitch(): void {
   if (
@@ -3224,8 +3314,10 @@ start({
     (agentPanelStore.view.selection.status === 'idle' &&
       threadId.value === agentPanelStore.view.previousThreadId)
 })
+// The draft key joins the trigger so a new chat that replaces a pending one
+// on the same tab (same thread id and path) still claims its saved draft.
 watch(
-  [threadId, activeBlankChatTabPath],
+  [threadId, activeBlankChatTabPath, chatDrafts.draftKey],
   ([id, tabPath]) => composerStore.trackDraftThread(id, tabPath),
   { immediate: true, flush: 'sync' }
 )
@@ -3588,7 +3680,6 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
       :editable-workflow-id="editableWorkflowId"
       :active-tab="selectedTargetTab"
       :visible-tab-path="workflowStore.activeWorkflow?.path ?? null"
-      :follows-visible-workflow="agentPanelStore.followsVisibleWorkflow"
       :workflow-detached="workflowDetached"
       :target-restoring="
         agentPanelStore.canRestoreWorkflow ||

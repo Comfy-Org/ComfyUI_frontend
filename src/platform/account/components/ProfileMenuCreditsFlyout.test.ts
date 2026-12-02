@@ -117,6 +117,22 @@ const textOf = (testId: string) =>
   screen.queryByTestId(testId)?.textContent.trim() ?? null
 
 describe('ProfileMenuCreditsFlyout', () => {
+  it('explains the difference between the total and the plan and top-up pools', () => {
+    renderFlyout({
+      balance: {
+        ...BALANCE,
+        effectiveBalanceMicros: 965,
+        pendingChargesCents: 135
+      }
+    })
+
+    expect(textOf('credits-breakdown-plan')).toBe('2,110 of 8,440')
+    expect(textOf('credits-breakdown-top-up')).toBe('211')
+    expect(
+      screen.getByText('Already subtracts 285 credits from recent runs')
+    ).toBeVisible()
+  })
+
   it('lets a workspace that can top up add credits, then closes the menu', async () => {
     const user = userEvent.setup()
     const { onClose } = renderFlyout()

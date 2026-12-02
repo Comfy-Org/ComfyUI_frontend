@@ -5,6 +5,7 @@ import { useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, shallowReactive, watch } from 'vue'
 import { ZodError } from 'zod'
+import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -113,6 +114,7 @@ export interface WorkflowTurnContext {
   id?: string
   tabPath: string
   tabInstanceId?: string
+  boundIdAtSend?: string
   canMint?: boolean
 }
 
@@ -151,7 +153,11 @@ export interface AgentSessionDeps {
   ) => void
   onBlankTurnAccepted?: (ack: AgentTurnAccepted, blankChatId: string) => void
   onOffscreenBlankSendFailed?: (failure: OffscreenBlankSendFailure) => void
-  onTargetRefused?: (clientMessageId?: string) => void
+  /** Fired right before a turn POST is sent, with the exact workflow id carried on that request. */
+  onTurnDispatched?: (
+    clientMessageId: string | undefined,
+    workflowId: string | null
+  ) => void
   isDeletedThread?: (threadId: string) => boolean
   onAgentEvent?: (event: AgentWsEvent) => void
   onThreadActivated?: (threadId: string | null) => void
@@ -179,6 +185,8 @@ export interface AgentSessionDeps {
       sent: WorkflowTurnContext | undefined,
       previousWorkflowId: string | null
     ): void
+    /** Where the send's originating tab lives now, if it is still open. */
+    liveTabPath?(sent: WorkflowTurnContext): string | undefined
     restored?(
       workflowId: string | undefined,
       isCurrent: () => boolean
@@ -241,15 +249,8 @@ const MAX_HYDRATION_MAILBOXES = 32
 
 /** Upper bound on one recovery job, including any history fetch still in flight. */
 const TURN_RECOVERY_DEADLINE_MS = 60_000
-const THREAD_MISSING_CONFIRMATION_INTERVAL_MS = 1000
-/** How long a restored ask waits for its own broadcast before it counts as lost. */
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
-/**
- * Why a recovery job is running, which is what separates an ask the socket
- * genuinely dropped from one that merely had not been published when a
- * hydrate's history fetch went out. Only the former is a defect.
- */
 type RecoveryCause = 'reconnect' | 'hydrate'
 
 type PendingAsk = NonNullable<AgentMessages[number]['pending_ask']>
@@ -263,6 +264,7 @@ type TurnOutcome =
       outdated: boolean
     }
   | { kind: 'thread-missing' }
+  | { kind: 'turn-missing' }
   | { kind: 'streaming'; pendingAsk: PendingAsk | undefined }
   | { kind: 'error'; cause: unknown }
 
@@ -331,6 +333,17 @@ type SocketConnection = 'initial' | 'live' | 'dropped'
 
 function recoveryKey(turn: LiveTurn): string {
   return JSON.stringify([turn.threadId, turn.messageId])
+}
+
+function recoveryKeyThreadId(key: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(key)
+    return Array.isArray(parsed) && typeof parsed[0] === 'string'
+      ? parsed[0]
+      : undefined
+  } catch {
+    return undefined
+  }
 }
 
 function turnOutcomeFromError(error: unknown): TurnOutcome {
@@ -457,12 +470,37 @@ function isRetryableAnswerFailure(error: unknown): boolean {
 }
 
 type CommittedAnswerSource = Parameters<typeof toAskResolution>[0]
+type AnswerReceiptSource =
+  | AgentAnswerReceipt
+  | ZodInfer<typeof zAgentAskConflict>
 
-function namesCommittedAnswer({
-  selected,
-  other_text
-}: CommittedAnswerSource): boolean {
-  return Array.isArray(selected) || Boolean(other_text)
+type AskNoticeSink = (owner: string, key: string, notice: string) => boolean
+
+let activeAskNoticeSink: AskNoticeSink | undefined
+const pendingAskNotices = new Map<
+  string,
+  Map<string, { text: string; queuedAt: number }>
+>()
+let askNoticeSequence = 0
+const inFlightAskAnswers = new Map<string, { owner: string }>()
+
+function inFlightAskAnswerKey(owner: string, askId: string): string {
+  return `${owner}\u0000${askId}`
+}
+
+function namesCommittedAnswer(
+  { selected, other_text }: CommittedAnswerSource,
+  minSelections?: number,
+  submitted?: AgentAnswerRequest
+): boolean {
+  if (other_text) return true
+  if (!Array.isArray(selected)) return false
+  return (
+    selected.length > 0 ||
+    (minSelections === 0 &&
+      submitted?.selected.length === 0 &&
+      !submitted.other_text)
+  )
 }
 
 function diffAnswers(
@@ -558,7 +596,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     onBackgroundTurnAccepted,
     onBlankTurnAccepted,
     onOffscreenBlankSendFailed,
-    onTargetRefused,
+    onTurnDispatched,
     isDeletedThread,
     onAgentEvent,
     onThreadActivated,
@@ -575,6 +613,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const sendGateStore = useAgentSendGateStore()
   const skillPacks = useSkillPacksStore()
   const deletedThreads = new Set<string>()
+  const threadDiscardVersion = new Map<string, number>()
   const skillTurnUsage = new Map<string, { scope: string; used: boolean }>()
   watch(
     () => skillPacks.scope,
@@ -745,14 +784,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     string,
     MissingThreadObservation
   >()
-  /**
-   * Asks recovery must not re-deliver: one it already restored, one a frame
-   * has delivered, and any the user has answered or the server has resolved.
-   * Without the latter, a poll whose snapshot predates the answer would
-   * resurrect a card the user is done with, splitting the reply that has
-   * since resumed streaming. Deliberately outlives `newChat`/`loadThread`:
-   * an `ask_id` carries its `message_id`, so it is never reused.
-   */
   const deliveredAsks = new Set<string>()
   const observedDeliveredAsks = new Set<string>()
   const supersededAnswerReports = new Set<string>()
@@ -794,6 +825,49 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return true
   }
 
+  function showOrQueueSupersededNotice(owner: string, askId: string): void {
+    showOrQueueAskNotice(
+      owner,
+      askId,
+      i18n.global.t('agent.runApproval.answerSuperseded')
+    )
+  }
+
+  function showOrQueueAskNotice(
+    owner: string,
+    askId: string,
+    notice: string,
+    canRepeat = false
+  ): void {
+    const key = JSON.stringify([
+      owner,
+      askId,
+      notice,
+      canRepeat ? ++askNoticeSequence : 0
+    ])
+    if (activeAskNoticeSink?.(owner, key, notice)) return
+    const pending =
+      pendingAskNotices.get(owner) ??
+      new Map<string, { text: string; queuedAt: number }>()
+    pending.delete(key)
+    pending.set(key, { text: notice, queuedAt: Date.now() })
+    if (pending.size > MAX_DELIVERED_ASKS)
+      pending.delete(pending.keys().next().value!)
+    pendingAskNotices.delete(owner)
+    pendingAskNotices.set(owner, pending)
+    while (pendingAskNotices.size > MAX_DELIVERED_ASKS)
+      pendingAskNotices.delete(pendingAskNotices.keys().next().value!)
+  }
+
+  function drainPendingAskNotices(owner: string): void {
+    const pending = pendingAskNotices.get(owner)
+    if (!pending) return
+    pendingAskNotices.delete(owner)
+    for (const [key, { text, queuedAt }] of pending)
+      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS)
+        pushAskNotice(key, text)
+  }
+
   function recordPendingAskObservation(
     key: string,
     pendingAskId: string | undefined,
@@ -813,34 +887,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return observation
   }
 
-  function recordThreadAvailability(key: string, outcome: TurnOutcome): number {
-    const previous = recoveryThreadMissingCounts.get(key)
-    if (outcome.kind === 'thread-missing') {
-      const observedAt = Date.now()
-      const consecutive =
-        previous === undefined ||
-        observedAt - previous.observedAt > TURN_RECOVERY_DEADLINE_MS
-          ? 1
-          : observedAt - previous.observedAt >=
-              THREAD_MISSING_CONFIRMATION_INTERVAL_MS
-            ? previous.count + 1
-            : previous.count
-      recoveryThreadMissingCounts.delete(key)
-      recoveryThreadMissingCounts.set(key, { count: consecutive, observedAt })
-      return consecutive
-    }
-    recoveryThreadMissingCounts.delete(key)
-    return previous?.count ?? 0
-  }
-
-  function pruneRecoveryLedgers(): void {
-    while (recoveryThreadMissingCounts.size > MAX_DELIVERED_ASKS) {
-      const oldest = recoveryThreadMissingCounts.keys().next().value
-      if (oldest === undefined) break
-      recoveryThreadMissingCounts.delete(oldest)
-    }
-  }
-
   function lateAskReportKey(threadId: string, askId: string): string {
     return `${threadId}\u0000${askId}`
   }
@@ -855,6 +901,27 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function pushError(text: string): void {
     notices.value.push({ level: 'error', text })
+  }
+
+  const shownAskNotices = new Set<string>()
+
+  function pushAskNotice(key: string, notice: string): void {
+    if (shownAskNotices.has(key)) return
+    shownAskNotices.add(key)
+    if (shownAskNotices.size > MAX_DELIVERED_ASKS)
+      shownAskNotices.delete(shownAskNotices.values().next().value!)
+    pushError(notice)
+  }
+
+  const askNoticeSink: AskNoticeSink = (owner, key, notice) => {
+    if (
+      stopped ||
+      ownedGeneration !== sessionGeneration ||
+      owner !== conversationStore.threadId
+    )
+      return false
+    pushAskNotice(key, notice)
+    return true
   }
 
   const malformedStreamReports = new Map<TurnId | null, boolean>()
@@ -904,16 +971,44 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function start({ restore = true }: { restore?: boolean } = {}): void {
     stopped = false
+    activeAskNoticeSink = askNoticeSink
     readyThreadId.value = null
     ownedGeneration = ++sessionGeneration
     connection = 'initial'
     receivedStatusSnapshot = false
+    settleAnswersAfterChannelLoss(true)
+    for (const awaiting of conversationStore.asksAwaitingResolution()) {
+      if (awaiting.cleanupDeferred !== undefined) continue
+      conversationStore.markAskAwaitingResolution(
+        awaiting.askId,
+        awaiting.kind,
+        () => {
+          if (awaiting.kind === 'accepted') {
+            reportAcceptedRecoveredAnswer(awaiting.askId, true, false)
+            showOrQueueAskNotice(
+              awaiting.owner,
+              awaiting.askId,
+              i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
+            )
+          } else {
+            reportUnconfirmedConflict(awaiting.askId, false)
+            showOrQueueAskNotice(
+              awaiting.owner,
+              awaiting.askId,
+              i18n.global.t('agent.runApproval.answerUncertain')
+            )
+          }
+          return true
+        }
+      )
+    }
     const surviving = conversationStore.threadId
     const stored =
       conversationStore.messages.length === 0
         ? safeLocalStorage.getItem(threadStorageKey)
         : null
     const initialThreadId = surviving ?? stored
+    if (surviving !== null) drainPendingAskNotices(surviving)
     initializeWorkflowContext(initialThreadId !== null)
     unsubscribe = events.subscribe(onRaw)
     if (events.onStatus) unsubscribeStatus = events.onStatus(onStatus)
@@ -1236,6 +1331,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<boolean> {
     if (conversationStore.threadId !== threadId || !isCurrent()) return false
     installHydration(threadId, history)
+    drainPendingAskNotices(threadId)
     drainHydration(buffer)
     if (
       restoredWorkflow !== undefined &&
@@ -1734,6 +1830,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function stop(): void {
     stopped = true
+    if (activeAskNoticeSink === askNoticeSink) activeAskNoticeSink = undefined
     invalidateAllChats()
     readyThreadId.value = null
     inFlightSends.clear()
@@ -1747,7 +1844,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const running of recoveringTurns.values()) running.controller.abort()
     recoveringTurns.clear()
     recoveryPendingAskObservations.clear()
-    recoveryThreadMissingCounts.clear()
     clearLateAskReports()
     const stoppedGeneration = ownedGeneration
     queueMicrotask(() => {
@@ -1818,7 +1914,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     clientMessageId: string | undefined,
     noticeKey: string
   ): void {
-    onTargetRefused?.(clientMessageId)
     trackSendRefused('target_unavailable', clientMessageId, origin)
     recordFailedPendingSend(sendId, origin, {
       kind: 'target_unavailable',
@@ -1871,10 +1966,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function postTurn(
     threadId: string,
     input: PostMessageInput,
-    wfContext: WorkflowTurnContext | undefined
+    workflowId: string | undefined
   ): Promise<AgentTurnAccepted> {
-    if (wfContext?.id === undefined) return rest.postMessage(threadId, input)
-    return rest.postMessage(threadId, { ...input, workflowId: wfContext.id })
+    if (workflowId === undefined) return rest.postMessage(threadId, input)
+    return rest.postMessage(threadId, { ...input, workflowId })
   }
 
   function buildPostInput(
@@ -1979,7 +2074,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       wfContext.canMint === false
     )
       return false
-    if (mintAlreadyRequested(wfContext.tabPath, boundWorkflowId)) return false
+    if (mintAlreadyRequested(mintKey(wfContext), boundWorkflowId)) return false
     if (boundWorkflowId === null) return true
     if (draft === undefined) return false
     return hasContent(draft) || isOpenInATab(boundWorkflowId, tabs)
@@ -1999,13 +2094,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return (tabs?.open_tabs ?? []).some((tab) => tab.workflow_id === workflowId)
   }
 
+  function mintKey(wfContext: WorkflowTurnContext): string {
+    return wfContext.tabInstanceId ?? wfContext.tabPath
+  }
+
   function mintAlreadyRequested(
-    tabPath: string,
+    key: string,
     boundWorkflowId: string | null
   ): boolean {
     return (
-      unadoptedMintBinding.has(tabPath) &&
-      unadoptedMintBinding.get(tabPath) === boundWorkflowId
+      unadoptedMintBinding.has(key) &&
+      unadoptedMintBinding.get(key) === boundWorkflowId
     )
   }
 
@@ -2020,7 +2119,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       workflowId !== undefined &&
       (bindingStore.tabPathFor(workflowId) !== undefined ||
         workflow?.ownsWorkflowId?.(workflowId) === true)
-    if (!adoptedOrHeld) unadoptedMintBinding.set(wfContext.tabPath, boundAtSend)
+    if (!adoptedOrHeld)
+      unadoptedMintBinding.set(mintKey(wfContext), boundAtSend)
   }
 
   function lacksCanvasForRemint(
@@ -2224,11 +2324,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
     ack: AgentTurnAccepted,
     wfContext: WorkflowTurnContext | undefined
   ): string | undefined {
-    if (wfContext?.id !== undefined) return wfContext.id
+    if (wfContext === undefined) return undefined
+    if (wfContext.id !== undefined) return wfContext.id
+    const tabPath = workflow?.liveTabPath
+      ? workflow.liveTabPath(wfContext)
+      : wfContext.tabPath
     if (
+      tabPath !== undefined &&
       ack.workflow_id !== undefined &&
-      wfContext?.tabPath !== undefined &&
-      bindingStore.tabPathFor(ack.workflow_id) === wfContext.tabPath
+      bindingStore.tabPathFor(ack.workflow_id) === tabPath
     )
       return ack.workflow_id
     return undefined
@@ -2913,7 +3017,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     try {
       await prepareWorkflow(clientMessageId)
-      const wfContext = workflow?.current(resolved.turnOrigin)
+      const wfContext = withOriginBinding(
+        workflow?.current(resolved.turnOrigin),
+        resolved.originContext
+      )
       const draft = workflow?.draft?.(resolved.turnOrigin)
       if (
         refusesTarget(
@@ -2945,7 +3052,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         boundAtSend
       )
       conversationStore.capturePendingSendCanvasBaseline(sendId)
-      const ack = await postTurn(threadAtSend, input, wfContext)
+      const postedWorkflowId = wfContext?.id
+      onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
+      const ack = await postTurn(threadAtSend, input, postedWorkflowId)
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -2979,6 +3088,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } finally {
       finishInFlightSend(sendId)
     }
+  }
+
+  function withOriginBinding(
+    current: WorkflowTurnContext | undefined,
+    origin: WorkflowTurnContext | undefined
+  ): WorkflowTurnContext | undefined {
+    return current === undefined ||
+      current.boundIdAtSend === origin?.boundIdAtSend
+      ? current
+      : { ...current, boundIdAtSend: origin?.boundIdAtSend }
   }
 
   function workflowTargetChanged(
@@ -3241,7 +3360,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   async function answerAsk(
     askId: string,
-    answer: AgentAnswerRequest | 'run' | 'cancel',
+    answer: AgentAnswerRequest,
     onRequestFailed?: () => void
   ): Promise<boolean> {
     const currentThreadId = conversationStore.threadId
@@ -3250,56 +3369,68 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return false
     }
     if (answeringAskIds.value.has(askId)) return false
-    const legacyRunApprovalAnswer = typeof answer === 'string'
-    const runApprovalAnswer =
-      legacyRunApprovalAnswer ||
-      conversationStore.askKind(askId) === 'runApproval'
-    const normalizedAnswer = legacyRunApprovalAnswer
-      ? { selected: [answer] }
-      : answer
-    conversationStore.recordAskAnswer(askId, normalizedAnswer, currentThreadId)
+    const wasRetiredBeforeRequest = conversationStore.isAskRetired(
+      askId,
+      currentThreadId
+    )
+    conversationStore.recordAskAnswer(askId, answer, currentThreadId)
+    const minSelections = conversationStore.submittedAskMinSelections(askId)
     conversationStore.setAskAnswering(askId, true)
     const answerChannelEpoch = resolutionChannelEpoch
     const answerStartedBeforeFirstOpen = connection === 'initial'
     const answerStartedDropped = connection === 'dropped'
     const resolutionChannelDropped = () =>
-      answerStartedDropped || resolutionChannelEpoch !== answerChannelEpoch
+      stopped ||
+      answerStartedDropped ||
+      resolutionChannelEpoch !== answerChannelEpoch
     const resolutionChannelWasLost = () =>
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
-    let receipt: AgentAnswerReceipt
+    let answerRetried = false
+    const inFlightKey = inFlightAskAnswerKey(currentThreadId, askId)
+    const request = { owner: currentThreadId }
+    inFlightAskAnswers.set(inFlightKey, request)
+    const stillOwnsAnswer = () =>
+      inFlightAskAnswers.get(inFlightKey) === request
     try {
-      receipt = await sendAnswer(currentThreadId, askId, normalizedAnswer)
-    } catch (error) {
-      if (!answeringAskIds.value.has(askId)) return false
-      if (!(error instanceof AgentApiError && error.status === 409))
-        onRequestFailed?.()
-      return handleAnswerFailure(
-        error,
-        askId,
-        currentThreadId,
-        runApprovalAnswer,
-        resolutionChannelWasLost()
-      )
-    }
-    try {
+      const receipt = await sendAnswer(currentThreadId, askId, answer, () => {
+        answerRetried = true
+      })
+      if (!stillOwnsAnswer()) return false
       return commitAskReceipt({
         askId,
-        answer: normalizedAnswer,
+        answer,
         currentThreadId,
         receipt,
-        runApprovalAnswer,
+        minSelections,
         resolutionChannelDropped
       })
     } catch (error) {
+      if (!stillOwnsAnswer()) return false
+      if (
+        !(error instanceof AgentApiError && error.status === 409) &&
+        !wasRetiredBeforeRequest &&
+        conversationStore.isAskRetired(askId, currentThreadId)
+      ) {
+        conversationStore.completeAskResolutionReport(askId)
+        return false
+      }
+      if (
+        answeringAskIds.value.has(askId) &&
+        !(error instanceof AgentApiError && error.status === 409)
+      )
+        onRequestFailed?.()
       if (answeringAskIds.value.has(askId))
         return handleAnswerFailure(
           error,
           askId,
           currentThreadId,
-          runApprovalAnswer,
+          minSelections,
+          answerRetried,
           resolutionChannelWasLost()
         )
       return false
+    } finally {
+      if (stillOwnsAnswer()) inFlightAskAnswers.delete(inFlightKey)
     }
   }
 
@@ -3308,17 +3439,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     answer,
     currentThreadId,
     receipt,
-    runApprovalAnswer,
+    minSelections,
     resolutionChannelDropped
   }: {
     askId: string
     answer: AgentAnswerRequest
     currentThreadId: string
     receipt: AgentAnswerReceipt
-    runApprovalAnswer: boolean
+    minSelections: number | undefined
     resolutionChannelDropped: () => boolean
   }): boolean {
-    if (!receiptNamesCommittedAnswer(receipt, runApprovalAnswer))
+    if (!receiptNamesCommittedAnswer(receipt, minSelections, answer))
       return commitStatusOnlyAskReceipt({
         askId,
         answer,
@@ -3337,19 +3468,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function receiptNamesCommittedAnswer(
-    receipt: {
-      status?: string
-      selected?: string[] | null
-      other_text?: string
-    },
-    runApprovalAnswer = false
+    receipt: AnswerReceiptSource,
+    minSelections: number | undefined,
+    submitted?: AgentAnswerRequest
   ): boolean {
-    if (receipt.status !== undefined && receipt.status !== 'answered')
-      return false
-    if (receipt.other_text !== undefined) return true
-    if (receipt.selected === undefined || receipt.selected === null)
-      return false
-    return !runApprovalAnswer || receipt.selected.length > 0
+    if (receipt.status !== 'answered') return false
+    return namesCommittedAnswer(receipt, minSelections, submitted)
   }
 
   function commitStatusOnlyAskReceipt({
@@ -3364,15 +3488,42 @@ export function useAgentSession(deps: AgentSessionDeps) {
     resolutionChannelDropped: () => boolean
   }): boolean {
     const channelDropped = resolutionChannelDropped()
+    const askKind = conversationStore.submittedAskKind(askId)
+    const askMessageId = conversationStore.submittedAskMessageId(askId)
+    const minSelections = conversationStore.submittedAskMinSelections(askId)
     const resolutionStillPending =
       conversationStore.submittedAskAnswer(askId) !== undefined
-    if (resolutionStillPending)
-      reportAcceptedRecoveredAnswer(askId, channelDropped)
+    if (resolutionStillPending && channelDropped) {
+      reportAcceptedRecoveredAnswer(askId, true, false)
+      showOrQueueAskNotice(
+        currentThreadId,
+        askId,
+        i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
+      )
+    }
     recordDeliveredAsk(askId)
-    conversationStore.commitAsk(askId, currentThreadId, { status: 'retired' })
+    if (resolutionStillPending)
+      conversationStore.commitAsk(askId, currentThreadId, {
+        status: askKind === 'paused' ? 'retired' : 'unconfirmed'
+      })
     if (resolutionStillPending && !channelDropped) {
-      conversationStore.recordAskAnswer(askId, answer, currentThreadId)
-      conversationStore.markAskAwaitingResolution(askId, 'accepted')
+      conversationStore.recordAskAnswer(
+        askId,
+        answer,
+        currentThreadId,
+        askKind,
+        askMessageId,
+        minSelections
+      )
+      conversationStore.markAskAwaitingResolution(askId, 'accepted', () => {
+        reportAcceptedRecoveredAnswer(askId, true, false)
+        showOrQueueAskNotice(
+          currentThreadId,
+          askId,
+          i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
+        )
+        return true
+      })
     }
     return !supersededAnswerReports.has(askId)
   }
@@ -3389,7 +3540,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function reportAcceptedRecoveredAnswer(
     askId: string,
-    resolutionChannelWasLost: boolean
+    resolutionChannelWasLost: boolean,
+    showNotice = true
   ): void {
     if (
       !resolutionChannelWasLost ||
@@ -3400,23 +3552,26 @@ export function useAgentSession(deps: AgentSessionDeps) {
       surface: 'agent',
       errorType: 'agent_ask_answer_winner_unconfirmed'
     })
-    pushError(i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed'))
+    if (showNotice)
+      pushError(i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed'))
   }
 
-  function reportUnconfirmedConflict(askId: string): void {
+  function reportUnconfirmedConflict(askId: string, showNotice = true): void {
     if (!recordAnswerReport(conflictUnconfirmedReports, askId)) return
     reportError(new Error('restored approval conflict cannot be verified'), {
       surface: 'agent',
       errorType: 'agent_ask_answer_unconfirmed'
     })
-    pushError(i18n.global.t('agent.runApproval.answerUncertain'))
+    if (showNotice)
+      pushError(i18n.global.t('agent.runApproval.answerUncertain'))
   }
 
   function handleAnswerFailure(
     error: unknown,
     askId: string,
     threadId: string,
-    runApprovalAnswer: boolean,
+    minSelections: number | undefined,
+    answerRetried: boolean,
     resolutionChannelWasLost = connection === 'dropped'
   ): boolean {
     conversationStore.clearAskAwaitingResolution(askId)
@@ -3425,11 +3580,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
         error,
         askId,
         threadId,
-        runApprovalAnswer,
+        minSelections,
+        answerRetried,
         resolutionChannelWasLost
       )
     }
-    const failure = classifyAnswerFailure(error)
+    const classifiedFailure = classifyAnswerFailure(error)
+    const failure =
+      answerRetried && classifiedFailure === 'refused'
+        ? 'unconfirmed'
+        : classifiedFailure
     reportError(error, {
       surface: 'agent',
       errorType: ANSWER_FAILURE_ERROR_TYPES[failure]
@@ -3442,16 +3602,39 @@ export function useAgentSession(deps: AgentSessionDeps) {
         deliveredAsks.delete(askId)
         conversationStore.takeSubmittedAskAnswer(askId)
         conversationStore.setAskAnswering(askId, false)
-        pushError(i18n.global.t('agent.askUser.answerRejected'))
+        showOrQueueAskNotice(
+          threadId,
+          askId,
+          i18n.global.t('agent.askUser.answerRejected'),
+          true
+        )
       },
       refused: () => {
-        pushError(i18n.global.t('agent.runApproval.answerFailed'))
+        showOrQueueAskNotice(
+          threadId,
+          askId,
+          i18n.global.t('agent.runApproval.answerFailed')
+        )
         conversationStore.retireAsk(askId, { status: 'retired' }, threadId)
       },
       unconfirmed: () => {
         recordDeliveredAsk(askId)
-        conversationStore.retireAsk(askId, { status: 'unconfirmed' }, threadId)
-        pushError(i18n.global.t('agent.runApproval.answerUncertain'))
+        conversationStore.retireAsk(
+          askId,
+          { status: 'unconfirmed' },
+          threadId,
+          !answerRetried,
+          undefined,
+          answerRetried
+        )
+        if (answerRetried)
+          conversationStore.deferSubmittedAskCleanup(askId, 'unconfirmed')
+        showOrQueueAskNotice(
+          threadId,
+          askId,
+          i18n.global.t('agent.runApproval.answerUncertain'),
+          true
+        )
       }
     }
     settle[failure]()
@@ -3462,7 +3645,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     error: AgentApiError,
     askId: string,
     threadId: string,
-    runApprovalAnswer: boolean,
+    minSelections: number | undefined,
+    answerRetried: boolean,
     resolutionChannelWasLost: boolean
   ): boolean {
     const conflict = zAgentAskConflict.safeParse(error.body)
@@ -3481,7 +3665,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const submitted = conversationStore.submittedAskAnswer(askId)
     if (
       conflict.success &&
-      receiptNamesCommittedAnswer(conflict.data, runApprovalAnswer)
+      receiptNamesCommittedAnswer(conflict.data, minSelections, submitted)
     ) {
       const committed = toAskResolution(conflict.data)
       const superseded =
@@ -3501,7 +3685,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       askId,
       threadId,
       submitted,
-      resolutionChannelWasLost
+      resolutionChannelWasLost,
+      answerRetried
     )
     return false
   }
@@ -3511,18 +3696,66 @@ export function useAgentSession(deps: AgentSessionDeps) {
     askId: string,
     threadId: string,
     submitted: AgentAnswerRequest | undefined,
-    resolutionChannelWasLost: boolean
+    resolutionChannelWasLost: boolean,
+    answerRetried: boolean
   ): void {
+    const askKind = conversationStore.submittedAskKind(askId)
+    const askMessageId = conversationStore.submittedAskMessageId(askId)
+    const minSelections = conversationStore.submittedAskMinSelections(askId)
     recordDeliveredAsk(askId)
     conversationStore.retireAsk(
       askId,
-      { status: resolutionChannelWasLost ? 'unconfirmed' : 'retired' },
-      threadId
+      {
+        status:
+          answerRetried || resolutionChannelWasLost ? 'unconfirmed' : 'retired'
+      },
+      threadId,
+      true,
+      undefined,
+      submitted !== undefined
     )
+    if (!answerRetried) {
+      if (resolutionChannelWasLost) {
+        reportUnconfirmedConflict(askId, false)
+        showOrQueueAskNotice(
+          threadId,
+          askId,
+          i18n.global.t('agent.runApproval.answerUncertain')
+        )
+        conversationStore.completeAskResolutionReport(askId)
+      } else if (submitted !== undefined)
+        conversationStore.deferSubmittedAskCleanup(askId)
+      return
+    }
+    if (stopped) {
+      reportUnconfirmedConflict(askId, false)
+      showOrQueueAskNotice(
+        threadId,
+        askId,
+        i18n.global.t('agent.runApproval.answerUncertain')
+      )
+      conversationStore.completeAskResolutionReport(askId)
+      return
+    }
     if (!resolutionChannelWasLost) {
       if (submitted) {
-        conversationStore.recordAskAnswer(askId, submitted, threadId)
-        conversationStore.markAskAwaitingResolution(askId, 'conflict')
+        conversationStore.recordAskAnswer(
+          askId,
+          submitted,
+          threadId,
+          askKind,
+          askMessageId,
+          minSelections
+        )
+        conversationStore.markAskAwaitingResolution(askId, 'conflict', () => {
+          reportUnconfirmedConflict(askId, false)
+          showOrQueueAskNotice(
+            threadId,
+            askId,
+            i18n.global.t('agent.runApproval.answerUncertain')
+          )
+          return true
+        })
       }
       return
     }
@@ -3530,14 +3763,26 @@ export function useAgentSession(deps: AgentSessionDeps) {
       surface: 'agent',
       errorType: 'agent_ask_answer_unconfirmed'
     })
-    pushError(i18n.global.t('agent.runApproval.answerUncertain'))
+    showOrQueueAskNotice(
+      threadId,
+      askId,
+      i18n.global.t('agent.runApproval.answerUncertain')
+    )
+    conversationStore.completeAskResolutionReport(askId)
   }
 
   function reportSupersededAnswer(
     askId: string,
     source: CommittedAnswerSource
   ): void {
-    if (!namesCommittedAnswer(source)) return
+    if (
+      !namesCommittedAnswer(
+        source,
+        conversationStore.submittedAskMinSelections(askId),
+        conversationStore.submittedAskAnswer(askId)
+      )
+    )
+      return
     const committed = toAskResolution(source)
     if (committed.status !== 'answered') return
     const submitted = conversationStore.takeSubmittedAskAnswer(askId)
@@ -3562,13 +3807,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
         ask_kind: submitted.kind
       }
     })
-    pushError(i18n.global.t('agent.runApproval.answerSuperseded'))
+    showOrQueueSupersededNotice(submitted.owner, askId)
   }
 
   async function sendAnswer(
     threadId: string,
     askId: string,
-    answer: AgentAnswerRequest
+    answer: AgentAnswerRequest,
+    onRetry: () => void
   ): Promise<AgentAnswerReceipt> {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -3579,6 +3825,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           !isRetryableAnswerFailure(error)
         )
           throw error
+        onRetry()
         await new Promise((resolve) =>
           setTimeout(resolve, ANSWER_RETRY_BACKOFF_MS[attempt])
         )
@@ -3624,6 +3871,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function activateLoadedThread(threadId: string): void {
+    drainPendingAskNotices(threadId)
     safeLocalStorage.setItem(threadStorageKey, threadId)
     onThreadActivated?.(threadId)
   }
@@ -3661,6 +3909,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     keepOpenChatUntilLoaded: boolean,
     generation: () => number,
     openThread: () => void,
+    ownsGeneration: () => boolean,
     isLoadCurrent: () => boolean,
     isNavigationCurrent: () => boolean,
     isCurrent: () => boolean,
@@ -3668,9 +3917,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     previousBlankChatId: string | undefined
   ): Promise<boolean> {
     const ownsUnloadedThread = () =>
-      isLoadCurrent() && conversationStore.threadId === threadId
+      ownsGeneration() && conversationStore.threadId === threadId
     const stillOwned = () =>
-      ownsUnloadedThread() && (isNavigationCurrent() || keepOpenChatUntilLoaded)
+      isLoadCurrent() &&
+      conversationStore.threadId === threadId &&
+      (isNavigationCurrent() || keepOpenChatUntilLoaded)
 
     function clearUnloadedThread(): void {
       if (ownsUnloadedThread()) clearUnactivatedThread(previousBlankChatId)
@@ -3720,7 +3971,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           stashedTurn,
           keepOpenChatUntilLoaded,
           openThread,
-          isLoadCurrent,
+          ownsGeneration,
           isCurrent,
           outlivedItsNavigation,
           previousBlankChatId,
@@ -3808,7 +4059,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     stashedTurn: () => boolean,
     keepOpenChatUntilLoaded: boolean,
     openThread: () => void,
-    isLoadCurrent: () => boolean,
+    ownsGeneration: () => boolean,
     isCurrent: () => boolean,
     outlivedItsNavigation: () => boolean,
     previousBlankChatId: string | undefined,
@@ -3822,7 +4073,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): Promise<boolean> {
     if (!alreadyOpened && !keepOpenChatUntilLoaded) openThread()
     const onRestoreFailed = () => {
-      if (!isLoadCurrent() || conversationStore.threadId !== threadId) return
+      if (!ownsGeneration() || conversationStore.threadId !== threadId) return
       invalidateChat(threadId)
       clearUnactivatedThread(previousBlankChatId)
     }
@@ -3881,10 +4132,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     isNavigationCurrent: () => boolean = () => true,
     { keepOpenChatUntilLoaded = false } = {}
   ): Promise<boolean> {
+    if (isDeletedThread?.(threadId)) return false
     const previousBlankChatId =
       conversationStore.threadId === null
         ? conversationStore.activeBlankChatId
         : undefined
+    const discardVersion = threadDiscardVersion.get(threadId) ?? 0
     const load = {
       generation: loadGeneration,
       stashedTurn: false,
@@ -3895,9 +4148,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.threadId !== threadId,
       keepOpenChatUntilLoaded
     )
-    const isLoadCurrent = () =>
+    const ownsGeneration = () =>
       load.generation === loadGeneration &&
       ownedGeneration === sessionGeneration
+    const isLoadCurrent = () =>
+      ownsGeneration() &&
+      !isDeletedThread?.(threadId) &&
+      (threadDiscardVersion.get(threadId) ?? 0) === discardVersion
     const isCurrent = () => isLoadCurrent() && isNavigationCurrent()
     const outlivedItsNavigation = () =>
       load.switched &&
@@ -3926,6 +4183,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         keepOpenChatUntilLoaded,
         () => load.generation,
         openThread,
+        ownsGeneration,
         isLoadCurrent,
         isNavigationCurrent,
         isCurrent,
@@ -3937,7 +4195,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       () => load.stashedTurn,
       keepOpenChatUntilLoaded,
       openThread,
-      isLoadCurrent,
+      ownsGeneration,
       isCurrent,
       outlivedItsNavigation,
       previousBlankChatId
@@ -4146,19 +4404,48 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function handleResolvedAsk(
     event: Extract<AgentWsEvent, { type: 'agent_ask_resolved' }>
-  ): void {
-    conversationStore.clearAskAwaitingResolution(event.data.ask_id)
-    const resolution = toAskResolution(event.data)
+  ): boolean {
+    const namesAnswer =
+      event.data.status === 'answered' &&
+      namesCommittedAnswer(
+        event.data,
+        conversationStore.submittedAskMinSelections(event.data.ask_id),
+        conversationStore.submittedAskAnswer(event.data.ask_id)
+      )
+    if (event.data.status !== 'answered' || namesAnswer)
+      conversationStore.clearAskAwaitingResolution(event.data.ask_id)
     reportSupersededAnswer(event.data.ask_id, event.data)
-    // The owning transport may already be gone, so retire the ask explicitly
-    // before ingest can otherwise leave its card enabled.
+    const preserveSubmitted = event.data.status === 'answered' && !namesAnswer
+    if (
+      preserveSubmitted &&
+      conversationStore.hasPendingAskCommit(event.data.ask_id)
+    )
+      return false
+    const preserveAnswering =
+      preserveSubmitted &&
+      inFlightAskAnswers.has(
+        inFlightAskAnswerKey(event.data.thread_id, event.data.ask_id)
+      )
     conversationStore.retireAsk(
       event.data.ask_id,
-      resolution,
-      event.data.thread_id
+      preserveSubmitted
+        ? {
+            status:
+              conversationStore.submittedAskKind(event.data.ask_id) === 'paused'
+                ? 'retired'
+                : 'unconfirmed'
+          }
+        : toAskResolution(event.data),
+      event.data.thread_id,
+      true,
+      undefined,
+      preserveSubmitted
     )
+    if (preserveAnswering)
+      conversationStore.setAskAnswering(event.data.ask_id, true)
     recordDeliveredAsk(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)
+    return !preserveSubmitted
   }
 
   function observeSkillEvent(event: AgentWsEvent): void {
@@ -4286,7 +4573,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function dispatchAgentEvent(event: AgentWsEvent): void {
     observeLiveDelivery(event)
-    if (event.type === 'agent_ask_resolved') handleResolvedAsk(event)
+    if (event.type === 'agent_ask_resolved' && !handleResolvedAsk(event)) return
     observeSkillEvent(event)
     if (event.type === 'agent_ask') {
       deliverAsk(event)
@@ -4360,27 +4647,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     handleAgentEvent(parsed.data)
   }
 
-  function handleSocketDropped(): void {
-    if (connection === 'initial' && !receivedStatusSnapshot) {
-      receivedStatusSnapshot = true
-      return
-    }
-    receivedStatusSnapshot = true
-    if (connection === 'dropped') return
-    connection = 'dropped'
-    for (const state of inFlightSends.values()) state.missedCause = 'reconnect'
-    resolutionChannelEpoch += 1
-    for (const awaiting of conversationStore.asksAwaitingResolution())
-      if (awaiting.kind === 'accepted')
-        reportAcceptedRecoveredAnswer(awaiting.askId, true)
-      else reportUnconfirmedConflict(awaiting.askId)
-  }
-
   function onStatus(live: boolean): void {
-    if (!live) {
-      handleSocketDropped()
-      return
-    }
+    if (stopped) return
+    if (!live) return handleSocketOffline()
     receivedStatusSnapshot = true
     const reconnected = connection === 'dropped'
     const firstLive = connection === 'initial'
@@ -4393,7 +4662,57 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.markActiveTurnMissedFrames()
       invalidateAllChats()
       reconcileLiveTurns('reconnect')
-    } else if (firstLive) reconcileLiveTurns('hydrate')
+    } else if (firstLive) {
+      reconcileLiveTurns('hydrate')
+    }
+  }
+
+  function settleAnswersAfterChannelLoss(onlyDeferred = false): void {
+    for (const awaiting of conversationStore.asksAwaitingResolution()) {
+      if (awaiting.cleanupDeferred === 'unconfirmed') continue
+      if (onlyDeferred && awaiting.cleanupDeferred === undefined) continue
+      if (awaiting.kind === 'accepted') {
+        reportAcceptedRecoveredAnswer(awaiting.askId, true, false)
+        showOrQueueAskNotice(
+          awaiting.owner,
+          awaiting.askId,
+          i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
+        )
+      } else {
+        reportUnconfirmedConflict(awaiting.askId, false)
+        showOrQueueAskNotice(
+          awaiting.owner,
+          awaiting.askId,
+          i18n.global.t('agent.runApproval.answerUncertain')
+        )
+      }
+      conversationStore.retireAsk(
+        awaiting.askId,
+        {
+          status:
+            awaiting.kind === 'accepted' &&
+            conversationStore.submittedAskKind(awaiting.askId) === 'paused'
+              ? 'retired'
+              : 'unconfirmed'
+        },
+        awaiting.owner
+      )
+      conversationStore.completeAskResolutionReport(awaiting.askId)
+    }
+  }
+
+  function handleSocketOffline(): void {
+    if (connection === 'initial' && !receivedStatusSnapshot) {
+      receivedStatusSnapshot = true
+      settleAnswersAfterChannelLoss(true)
+      return
+    }
+    receivedStatusSnapshot = true
+    if (connection === 'dropped') return
+    connection = 'dropped'
+    for (const state of inFlightSends.values()) state.missedCause = 'reconnect'
+    resolutionChannelEpoch += 1
+    settleAnswersAfterChannelLoss()
   }
 
   function reconcileLiveTurns(cause: RecoveryCause): void {
@@ -4457,11 +4776,27 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function isRetryableSettledRead(outcome: TurnOutcome): boolean {
-    if (outcome.kind === 'streaming') return true
+    if (
+      outcome.kind === 'streaming' ||
+      outcome.kind === 'turn-missing' ||
+      outcome.kind === 'thread-missing'
+    )
+      return true
     return (
       outcome.kind === 'error' &&
       isRetryableRequestFailure(outcome.cause, false)
     )
+  }
+
+  function retainedSettledOutcomeAtDeadline(
+    signal: AbortSignal,
+    deadlineReason: Error,
+    outcome: TurnOutcome | undefined
+  ): TurnOutcome | undefined {
+    if (signal.reason !== deadlineReason) return undefined
+    return outcome?.kind === 'error' || outcome?.kind === 'turn-missing'
+      ? outcome
+      : undefined
   }
 
   async function fetchSettledTurnOutcome(
@@ -4471,21 +4806,38 @@ export function useAgentSession(deps: AgentSessionDeps) {
     deadlineReason: Error
   ): Promise<TurnOutcome> {
     let outcome: TurnOutcome | undefined
+    let consecutiveThreadMissing = 0
     try {
       outcome = await fetchTurnOutcome(turn, signal)
+      consecutiveThreadMissing = nextThreadMissingCount(
+        outcome,
+        consecutiveThreadMissing
+      )
       for (const ms of TURN_RECOVERY_DELAYS_MS.slice(1)) {
         if (
           !isRetryableSettledRead(outcome) ||
+          (outcome.kind === 'thread-missing' &&
+            consecutiveThreadMissing >= 2) ||
           generation !== sessionGeneration
         )
           return outcome
         await delay(ms, { signal })
         outcome = await fetchTurnOutcome(turn, signal)
+        consecutiveThreadMissing = nextThreadMissingCount(
+          outcome,
+          consecutiveThreadMissing
+        )
       }
-      return outcome
+      return outcome.kind === 'thread-missing' && consecutiveThreadMissing < 2
+        ? { kind: 'turn-missing' }
+        : outcome
     } catch (error) {
-      if (signal.reason === deadlineReason && outcome?.kind === 'error')
-        return outcome
+      const retained = retainedSettledOutcomeAtDeadline(
+        signal,
+        deadlineReason,
+        outcome
+      )
+      if (retained) return retained
       throw error
     }
   }
@@ -4499,6 +4851,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function applySettledRead(turn: LiveTurn, outcome: TurnOutcome): void {
     if (outcome.kind === 'error') reportSettledReadFailure(outcome.cause)
+    else if (outcome.kind === 'turn-missing')
+      reportSettledReadFailure(new Error('agent turn missing after settlement'))
+    else if (outcome.kind === 'thread-missing') forgetDeletedThread(turn)
     else if (outcome.kind === 'terminal')
       conversationStore.reconcileSettledTurn(turn, outcome.parts)
   }
@@ -4513,10 +4868,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const ownsKey = recoveringTurns.get(key) === state
     if (ownsKey && generation === sessionGeneration)
       conversationStore.reconcileSettledTurn(turn, undefined)
+    if (ownsKey) recoveryPendingAskObservations.delete(key)
     finishRecovery(key, recovery, state, turn)
-    if (!ownsKey) return
-    recoveryPendingAskObservations.delete(key)
-    recoveryThreadMissingCounts.delete(key)
+    if (ownsKey && !state.rerun && isTurnLive(turn, generation))
+      void reconcileTurn(turn, 'hydrate')
   }
 
   async function reconcileSettledSnapshotTurn(turn: LiveTurn): Promise<void> {
@@ -4593,9 +4948,26 @@ export function useAgentSession(deps: AgentSessionDeps) {
     signal: AbortSignal
   ): Promise<boolean> {
     const key = recoveryKey(turn)
-    let previousObservation = recentPendingAskObservation(key)
-    let hasUnconfirmedObservation = false
-    let sawStreamingObservation = false
+    const previousObservation = recentPendingAskObservation(key)
+    const deliveredAtRecoveryStart = new Set(deliveredAsks)
+    const state: RecoveryObservationState = {
+      previousObservation: undefined,
+      hasUnconfirmedObservation: false,
+      sawStreamingObservation: false,
+      consecutiveThreadMissing: 0,
+      deliveredAtRecoveryStart,
+      snapshotNamedDeliveredAsks: new Set(),
+      deliveredAsksAwaitingSnapshot: new Set(
+        previousObservation === undefined
+          ? deliveredAtRecoveryStart
+          : [...deliveredAtRecoveryStart].filter(
+              (askId) =>
+                !previousObservation.deliveredAskIds.has(askId) &&
+                askId !== previousObservation.pendingAskId
+            )
+      ),
+      consumedSnapshotProtection: new Set()
+    }
     for (const ms of TURN_RECOVERY_DELAYS_MS) {
       await delay(ms, { signal })
       if (!isTurnLive(turn, generation)) return false
@@ -4603,46 +4975,113 @@ export function useAgentSession(deps: AgentSessionDeps) {
       const outcome = await fetchTurnOutcome(turn, signal)
       throwIfAborted(signal)
       if (!isTurnLive(turn, generation)) return false
-      const consecutiveThreadMissing = recordThreadAvailability(key, outcome)
-      pruneRecoveryLedgers()
-      if (isTransientMissingTurn(outcome, consecutiveThreadMissing)) {
-        hasUnconfirmedObservation = true
-        continue
-      }
-      if (settleFinishedTurn(turn, outcome)) {
-        recoveryPendingAskObservations.delete(key)
-        recoveryThreadMissingCounts.delete(key)
-        return false
-      }
-      if (outcome.kind !== 'streaming') {
-        hasUnconfirmedObservation = true
-        continue
-      }
-      sawStreamingObservation = true
-      const pendingAskId = streamingPendingAskId(outcome)
-      const pendingAskConfirmed =
-        previousObservation !== undefined &&
-        previousObservation.pendingAskId === pendingAskId
-      hasUnconfirmedObservation = !pendingAskConfirmed
-      const deliveredSincePreviousObservation = new Set(
-        [...deliveredAsks].filter(
-          (askId) => !previousObservation?.deliveredAskIds.has(askId)
+      if (
+        observeRecoveryOutcome(
+          key,
+          state,
+          outcome,
+          deliveredBeforeFetch,
+          turn,
+          cause
         )
       )
-      reconcileStreamingApproval(
-        turn,
-        outcome,
-        cause,
-        pendingAskConfirmed,
-        deliveredSincePreviousObservation
-      )
-      previousObservation = recordPendingAskObservation(
-        key,
-        pendingAskId,
-        deliveredBeforeFetch
-      )
+        return false
     }
-    return hasUnconfirmedObservation && sawStreamingObservation
+    return state.hasUnconfirmedObservation && state.sawStreamingObservation
+  }
+
+  interface RecoveryObservationState {
+    previousObservation: PendingAskObservation | undefined
+    hasUnconfirmedObservation: boolean
+    sawStreamingObservation: boolean
+    consecutiveThreadMissing: number
+    deliveredAtRecoveryStart: Set<string>
+    snapshotNamedDeliveredAsks: Set<string>
+    deliveredAsksAwaitingSnapshot: Set<string>
+    consumedSnapshotProtection: Set<string>
+  }
+
+  function observeRecoveryOutcome(
+    key: string,
+    state: RecoveryObservationState,
+    outcome: TurnOutcome,
+    deliveredBeforeFetch: Set<string>,
+    turn: LiveTurn,
+    cause: RecoveryCause
+  ): boolean {
+    state.consecutiveThreadMissing = nextThreadMissingCount(
+      outcome,
+      state.consecutiveThreadMissing
+    )
+    if (isTransientMissingTurn(outcome, state.consecutiveThreadMissing)) {
+      state.hasUnconfirmedObservation = true
+      return false
+    }
+    if (settleFinishedTurn(turn, outcome)) {
+      recoveryPendingAskObservations.delete(key)
+      return true
+    }
+    if (outcome.kind !== 'streaming') {
+      state.hasUnconfirmedObservation = true
+      return false
+    }
+    state.sawStreamingObservation = true
+    const pendingAskId = streamingPendingAskId(outcome)
+    const pendingAskConfirmed =
+      state.previousObservation !== undefined &&
+      state.previousObservation.pendingAskId === pendingAskId
+    trackDeliveredAsksAwaitingSnapshot(state, pendingAskId)
+    state.hasUnconfirmedObservation = !pendingAskConfirmed
+    reconcileStreamingApproval(
+      turn,
+      outcome,
+      cause,
+      pendingAskConfirmed,
+      state.deliveredAsksAwaitingSnapshot
+    )
+    if (pendingAskConfirmed)
+      consumeDeliveredAskSnapshotProtection(state, pendingAskId)
+    state.previousObservation = recordPendingAskObservation(
+      key,
+      pendingAskId,
+      deliveredBeforeFetch
+    )
+    return false
+  }
+
+  function trackDeliveredAsksAwaitingSnapshot(
+    state: RecoveryObservationState,
+    pendingAskId: string | undefined
+  ): void {
+    if (pendingAskId !== undefined) {
+      state.snapshotNamedDeliveredAsks.add(pendingAskId)
+      state.deliveredAsksAwaitingSnapshot.delete(pendingAskId)
+    }
+    for (const askId of deliveredAsks)
+      if (
+        !state.deliveredAtRecoveryStart.has(askId) &&
+        !state.snapshotNamedDeliveredAsks.has(askId) &&
+        !state.consumedSnapshotProtection.has(askId)
+      )
+        state.deliveredAsksAwaitingSnapshot.add(askId)
+  }
+
+  function consumeDeliveredAskSnapshotProtection(
+    state: RecoveryObservationState,
+    pendingAskId: string | undefined
+  ): void {
+    for (const askId of state.deliveredAsksAwaitingSnapshot)
+      if (askId !== pendingAskId) {
+        state.deliveredAsksAwaitingSnapshot.delete(askId)
+        state.consumedSnapshotProtection.add(askId)
+      }
+  }
+
+  function nextThreadMissingCount(
+    outcome: TurnOutcome,
+    current: number
+  ): number {
+    return outcome.kind === 'thread-missing' ? current + 1 : 0
   }
 
   function recentPendingAskObservation(
@@ -4669,13 +5108,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      !pendingAskConfirmed &&
       outcome.pendingAsk !== undefined &&
       !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
       conversationStore.hasApprovalShown(turn)
     )
       return
-    restoreMissingApproval(turn, outcome.pendingAsk, cause)
+    restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
   }
 
   function reconcileConfirmedApproval(
@@ -4696,43 +5134,30 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const askId of hiddenAskIds) deliveredAsks.delete(askId)
   }
 
-  /**
-   * PM-1738: a turn parked on a tool-call approval stays `streaming` until the
-   * user answers, so a socket drop that swallowed the `agent_ask` frame leaves
-   * the server waiting on a card the panel never drew -- the turn reads as
-   * hung and every follow-up post comes back 409. The polled row still carries
-   * the unanswered ask, so re-deliver it through the store, which routes it to
-   * the same transport the lost frame would have reached, and mirror the one
-   * other thing the socket branch does with an ask.
-   */
   function restoreMissingApproval(
     turn: LiveTurn,
     pendingAsk: PendingAsk | undefined,
-    cause: RecoveryCause
+    cause: RecoveryCause,
+    snapshotConfirmed: boolean
   ): void {
     if (!pendingAsk) return
-    if (deliveredAsks.has(pendingAsk.ask_id)) return
     const trackRunApproval = pendingAsk.kind === 'run_approval'
     if (
-      conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined ||
-      answeringAskIds.value.has(pendingAsk.ask_id)
-    )
-      return
-    if (conversationStore.isAskRetired(pendingAsk.ask_id, turn.threadId)) {
-      if (
-        trackRunApproval &&
-        conversationStore.isAskPermanentlyRetired(
-          pendingAsk.ask_id,
-          turn.threadId
-        )
+      conversationStore.isAskPermanentlyRetired(
+        pendingAsk.ask_id,
+        turn.threadId
       )
+    ) {
+      if (trackRunApproval && cause === 'reconnect')
         trackApprovalRecoveryOutcome(pendingAsk.ask_id, turn, cause, 'retired')
       return
     }
-    if (conversationStore.isAskShown(turn, pendingAsk.ask_id)) return
+    if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
     if (trackRunApproval)
       trackApprovalRecoveryAttempted(pendingAsk.ask_id, turn, cause)
     const wasDeliveredBefore = observedDeliveredAsks.has(pendingAsk.ask_id)
+    if (snapshotConfirmed)
+      conversationStore.confirmAskPending(pendingAsk.ask_id, turn.threadId)
     conversationStore.ingest({
       type: 'agent_ask',
       data: {
@@ -4789,25 +5214,37 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return conversationStore.liveTurnMessageId(turn) ?? turn.messageId
   }
 
-  /**
-   * The server writes the ask row before it publishes the frame, so a poll
-   * can restore an ask whose broadcast is merely in flight. Only a reconnect
-   * claims a frame was lost, and only once its own broadcast has had a grace
-   * window to turn up -- `withdrawLateAskReport` cancels this when it does.
-   * A hydrate races the same way but never had a dropped socket to blame, so
-   * it files as a warning immediately.
-   */
+  function shouldRestoreApproval(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    snapshotConfirmed: boolean
+  ): pendingAsk is PendingAsk {
+    if (!pendingAsk) return false
+    if (!snapshotConfirmed && deliveredAsks.has(pendingAsk.ask_id)) return false
+    if (conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined)
+      return false
+    if (answeringAskIds.value.has(pendingAsk.ask_id)) return false
+    if (
+      !snapshotConfirmed &&
+      conversationStore.isAskRetired(pendingAsk.ask_id, turn.threadId)
+    )
+      return false
+    if (
+      conversationStore.isAskPermanentlyRetired(
+        pendingAsk.ask_id,
+        turn.threadId
+      )
+    )
+      return false
+    return !conversationStore.isAskShown(turn, pendingAsk.ask_id)
+  }
+
   function reportRestoredApproval(
     turn: LiveTurn,
     askId: string,
     cause: RecoveryCause,
     trackRunApproval: boolean
   ): void {
-    const lostFrame = cause === 'reconnect' || connection === 'dropped'
-    if (!lostFrame) {
-      sendRestoredApprovalReport(turn, askId, cause, trackRunApproval)
-      return
-    }
     const key = lateAskReportKey(turn.threadId, askId)
     withdrawLateAskReport(turn.threadId, askId)
     lateAskReports.set(key, {
@@ -4942,6 +5379,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         forgetDeletedThread(turn)
         return true
       case 'streaming':
+      case 'turn-missing':
       case 'error':
         return false
       default: {
@@ -4976,8 +5414,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       const anchor = history.find(
         (entry) => entry.role === 'assistant' && entry.id === turn.messageId
       )
-      if (!anchor)
-        return { kind: 'error', cause: new Error('turn row is not visible') }
+      if (!anchor) return { kind: 'turn-missing' }
       const rows = history
         .filter(
           (entry) =>
@@ -4988,10 +5425,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: rows.findLast(
-            (row) =>
-              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
-          )?.pending_ask
+          pendingAsk: latest.pending_ask
         }
       return {
         kind: 'terminal',
@@ -5006,6 +5440,38 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function discardThreadAskWork(threadId: string): void {
+    pendingAskNotices.delete(threadId)
+    for (const [key, request] of inFlightAskAnswers)
+      if (request.owner === threadId) inFlightAskAnswers.delete(key)
+  }
+
+  function discardThread(targetThreadId: string): string[] {
+    threadDiscardVersion.set(
+      targetThreadId,
+      (threadDiscardVersion.get(targetThreadId) ?? 0) + 1
+    )
+    for (const [key, running] of recoveringTurns) {
+      if (recoveryKeyThreadId(key) !== targetThreadId) continue
+      running.controller.abort()
+      recoveringTurns.delete(key)
+    }
+    for (const key of recoveryPendingAskObservations.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryPendingAskObservations.delete(key)
+    }
+    for (const key of recoveryThreadMissingCounts.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryThreadMissingCounts.delete(key)
+    }
+    clearLateAskReports(targetThreadId)
+    discardThreadAskWork(targetThreadId)
+    const removedPendingSendIds =
+      conversationStore.dropTurnsForThread(targetThreadId)
+    pruneSkillTurns()
+    return removedPendingSendIds
+  }
+
   function forgetDeletedThread(turn: LiveTurn): void {
     invalidateChat(turn.threadId)
     deletedThreads.add(turn.threadId)
@@ -5013,12 +5479,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     recoveryPendingAskObservations.delete(recoveryKey(turn))
     recoveryThreadMissingCounts.delete(recoveryKey(turn))
     clearLateAskReports(turn.threadId)
+    discardThreadAskWork(turn.threadId)
     if (conversationStore.threadId !== turn.threadId) {
+      conversationStore.discardAskState(turn.threadId)
       conversationStore.settleTurn(turn, undefined, 'failed')
       return
     }
     advanceLoadGeneration()
-    conversationStore.reset()
+    conversationStore.reset({ discardCurrentThread: true })
     pruneSkillTurns()
     onThreadActivated?.(null)
     forgetBinding()
@@ -5072,6 +5540,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     loadThread,
     isThreadDeleted: (id: string) => deletedThreads.has(id),
     forgetChat,
+    discardThread,
     entries: computed(() => conversationStore.entries),
     status: computed(() => conversationStore.status),
     isStreaming: computed(() => conversationStore.isStreaming),
