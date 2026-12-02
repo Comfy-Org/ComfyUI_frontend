@@ -370,7 +370,8 @@ describe('useJobMenu', () => {
             message: 'CUDA out of memory'
           })
         ]
-      })
+      }),
+      expect.objectContaining({ beforeAttach: expect.any(Function) })
     )
   })
 

@@ -3,10 +3,17 @@ import type { InjectionKey, Ref } from 'vue'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
+export interface AskAgentOptions {
+  beforeAttach?: () => Promise<boolean>
+}
+
 export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
-  /** Attaches any Ask agent context (issues, failed jobs, empty searches, failed downloads) to the chat. */
-  askAgentAboutIssues(context: AgentErrorContext): Promise<void>
+  /** Attaches an Ask agent context; `beforeAttach` runs after consent and can cancel by resolving false. */
+  askAgentAboutIssues(
+    context: AgentErrorContext,
+    options?: AskAgentOptions
+  ): Promise<void>
 }
 
 export const AskAgentPortKey: InjectionKey<AskAgentPort> =

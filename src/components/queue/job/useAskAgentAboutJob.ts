@@ -26,10 +26,7 @@ function showOpenFailed(error: unknown): void {
   })
 }
 
-/**
- * Asks the agent about a failed job in the chat of the workflow the job ran:
- * its open tab, or a new tab with the job's workflow.
- */
+/** Asks about a failed job in its own workflow's chat, switching tabs only after consent. */
 export function useAskAgentAboutJob() {
   const workflowStore = useWorkflowStore()
   const workflowService = useWorkflowService()
@@ -49,24 +46,22 @@ export function useAskAgentAboutJob() {
     return workflowId === undefined
   }
 
-  async function ask(task: TaskItemImpl, label: string): Promise<void> {
+  async function switchToJobWorkflow(task: TaskItemImpl): Promise<boolean> {
     try {
-      if (!(await showJobWorkflow(task))) {
-        showOpenFailed(
-          new Error(t('errorDialog.jobWorkflowUnavailableForAgent'))
-        )
-        return
-      }
+      if (await showJobWorkflow(task)) return true
+      showOpenFailed(new Error(t('errorDialog.jobWorkflowUnavailableForAgent')))
     } catch (error) {
       showOpenFailed(error)
-      return
     }
-    const active = workflowStore.activeWorkflow
+    return false
+  }
+
+  async function ask(task: TaskItemImpl, label: string): Promise<void> {
     await askAgentPort.askAgentAboutIssues(
-      jobFailureAgentContext(task, label, {
-        id: active?.activeState.id,
-        name: active?.filename ?? ''
-      })
+      jobFailureAgentContext(task, label),
+      {
+        beforeAttach: () => switchToJobWorkflow(task)
+      }
     )
   }
 

@@ -211,6 +211,60 @@ describe('useAskAgentAboutIssues', () => {
     })
   })
 
+  it("runs the caller's preparation only after consent, then attaches in the tab it moved to", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const workflowStore = useWorkflowStore()
+    Object.defineProperty(workflowStore, 'activeWorkflow', {
+      configurable: true,
+      value: createMockLoadedWorkflow({ path: 'workflows/current.json' })
+    })
+    let accept = () => {}
+    consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
+      accept = onAccept
+    })
+    const beforeAttach = vi.fn(async () => {
+      Object.defineProperty(workflowStore, 'activeWorkflow', {
+        configurable: true,
+        value: createMockLoadedWorkflow({ path: 'workflows/job.json' })
+      })
+      return true
+    })
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach })
+    expect(beforeAttach).not.toHaveBeenCalled()
+
+    accept()
+    await vi.waitFor(() =>
+      expect(panel.pendingErrorContext?.workflowPath).toBe('workflows/job.json')
+    )
+    expect(beforeAttach).toHaveBeenCalledOnce()
+  })
+
+  it("never runs the caller's preparation when consent is declined", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    consent.withConsent.mockImplementation(async () => {})
+    const beforeAttach = vi.fn(async () => true)
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach })
+
+    expect(beforeAttach).not.toHaveBeenCalled()
+    expect(panel.pendingErrorContext).toBeNull()
+  })
+
+  it("attaches nothing when the caller's preparation fails", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => false })
+
+    expect(panel.pendingErrorContext).toBeNull()
+  })
+
   it('carries the clicked workflow path with the request', async () => {
     const panel = useAgentPanelStore()
     panel.enabled = true

@@ -7,11 +7,6 @@ import type { TaskItemImpl } from '@/stores/queueStore'
 
 const NO_MESSAGE = 'The job failed without an error message.'
 
-interface OpenWorkflow {
-  id?: string
-  name: string
-}
-
 function failureProblem(
   task: TaskItemImpl
 ): Omit<AgentErrorProblem, 'category'> {
@@ -27,21 +22,13 @@ function failureProblem(
   }
 }
 
-/** The Ask agent context for a failed job, named by the workflow it ran. */
+/** The Ask agent context for a failed job; the panel names it after the tab it attaches in. */
 export function jobFailureAgentContext(
   task: TaskItemImpl,
-  label: string,
-  openWorkflow?: OpenWorkflow
+  label: string
 ): AgentErrorContext {
-  const context = buildEntryPointContext('job_failure', {
+  return buildEntryPointContext('job_failure', {
     label,
     problems: [failureProblem(task)]
   })
-  const workflowId = task.workflowId
-  if (!workflowId) return context
-  return {
-    ...context,
-    workflowName:
-      openWorkflow?.id === workflowId ? openWorkflow.name : workflowId
-  }
 }

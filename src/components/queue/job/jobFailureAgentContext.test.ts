@@ -62,21 +62,4 @@ describe('jobFailureAgentContext', () => {
       }
     ])
   })
-
-  it('names the workflow the job ran, which may not be the open tab', () => {
-    const task = failedTask(undefined, 'wf-42')
-
-    expect(
-      jobFailureAgentContext(task, 'Failed job', {
-        id: 'wf-1',
-        name: 'open.json'
-      }).workflowName
-    ).toBe('wf-42')
-    expect(
-      jobFailureAgentContext(task, 'Failed job', {
-        id: 'wf-42',
-        name: 'portrait.json'
-      }).workflowName
-    ).toBe('portrait.json')
-  })
 })

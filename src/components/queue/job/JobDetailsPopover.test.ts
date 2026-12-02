@@ -64,14 +64,14 @@ describe('JobDetailsPopover on a failed job', () => {
       expect.objectContaining({
         entryPoint: 'job_failure',
         label: 'Failed job',
-        workflowName: 'portrait',
         problems: [
           expect.objectContaining({
             jobId: 'job-3',
             message: 'RuntimeError: boom'
           })
         ]
-      })
+      }),
+      expect.objectContaining({ beforeAttach: expect.any(Function) })
     )
   })
 

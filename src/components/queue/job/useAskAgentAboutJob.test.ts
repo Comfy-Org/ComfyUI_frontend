@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ComfyWorkflow,
@@ -8,13 +8,18 @@ import type {
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
 import type { TaskItemImpl } from '@/stores/queueStore'
 
 import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 
 const port = vi.hoisted(() => ({
   canAskAgent: { value: true },
-  askAgentAboutIssues: vi.fn(async () => {})
+  askAgentAboutIssues:
+    vi.fn<
+      (context: AgentErrorContext, options?: AskAgentOptions) => Promise<void>
+    >()
 }))
 vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
   useAskAgentPort: () => port as never
@@ -40,7 +45,26 @@ const task = fromPartial<TaskItemImpl>({
   errorMessage: 'boom'
 })
 
+const consent = { granted: true }
+const attached: AgentErrorContext[] = []
+
 describe('useAskAgentAboutJob', () => {
+  beforeEach(() => {
+    consent.granted = true
+    attached.length = 0
+    port.askAgentAboutIssues.mockImplementation(
+      async (context: AgentErrorContext, options?: AskAgentOptions) => {
+        if (!consent.granted) return
+        if (options?.beforeAttach && !(await options.beforeAttach())) return
+        attached.push({
+          ...context,
+          workflowName:
+            context.workflowName ?? useWorkflowStore().activeWorkflow?.filename
+        })
+      }
+    )
+  })
+
   it("switches to the job's open workflow tab before asking", async () => {
     const store = useWorkflowStore()
     const jobTab = tab('workflows/portrait.json', 'wf-job')
@@ -58,9 +82,7 @@ describe('useAskAgentAboutJob', () => {
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(jobTab)
-    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
-      expect.objectContaining({ workflowName: 'portrait' })
-    )
+    expect(attached).toMatchObject([{ workflowName: 'portrait' }])
   })
 
   it("opens the job's workflow in a new tab when no tab holds it", async () => {
@@ -83,7 +105,7 @@ describe('useAskAgentAboutJob', () => {
       initiator: 'user',
       opening: 'brought_in'
     })
-    expect(port.askAgentAboutIssues).toHaveBeenCalledOnce()
+    expect(attached).toHaveLength(1)
   })
 
   it("asks without switching when the job's workflow is already active", async () => {
@@ -94,7 +116,7 @@ describe('useAskAgentAboutJob', () => {
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
-    expect(port.askAgentAboutIssues).toHaveBeenCalledOnce()
+    expect(attached).toHaveLength(1)
   })
 
   it("explains and asks nothing when the job's workflow cannot be found", async () => {
@@ -113,7 +135,7 @@ describe('useAskAgentAboutJob', () => {
       ),
       expect.objectContaining({ title: 'Failed to Open Workflow' })
     )
-    expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
   })
 
   it("explains and asks nothing when switching to the job's tab fails", async () => {
@@ -130,7 +152,7 @@ describe('useAskAgentAboutJob', () => {
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
     expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
-    expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
   })
 
   it('opens the job workflow instead of matching an unloaded tab when the job has no workflow id', async () => {
@@ -159,5 +181,22 @@ describe('useAskAgentAboutJob', () => {
       initiator: 'user',
       opening: 'brought_in'
     })
+  })
+
+  it('leaves the person on their tab when they back out of consent', async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [
+        tab('workflows/open.json', 'wf-open'),
+        tab('workflows/portrait.json', 'wf-job')
+      ],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    consent.granted = false
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
   })
 })
