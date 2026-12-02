@@ -9,13 +9,12 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-
 import type {
   BillingCapabilities,
   SubscriptionCommandResult
 } from '@comfyorg/account-core/billing'
 import { useBillingClient, useCheckout } from '@comfyorg/account-ui/billing'
+import Button from '@comfyorg/design-system/button/Button'
 
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { awaitBillingWebStripeKey } from '@/config/stripeKey'
@@ -55,18 +54,20 @@ onBeforeUnmount(() => cancelFlow.abandoned())
 
 const allowed = ref<BillingCapabilities | undefined>()
 const confirmingCancel = ref(false)
-const cancelTrigger = ref<HTMLButtonElement | null>(null)
-const confirmCancelAction = ref<HTMLButtonElement | null>(null)
+const cancelTrigger = ref<InstanceType<typeof Button> | null>(null)
+const confirmCancelAction = ref<InstanceType<typeof Button> | null>(null)
 const busy = ref(false)
 const notice = ref<string | undefined>()
 const failure = ref<string | undefined>()
 
 function focusCancelTrigger() {
-  cancelTrigger.value?.focus?.() || (cancelTrigger.value as any)?.$el?.focus?.()
+  const element = cancelTrigger.value?.$el
+  if (element instanceof HTMLButtonElement) element.focus()
 }
 
 function focusConfirmCancelAction() {
-  confirmCancelAction.value?.focus?.() || (confirmCancelAction.value as any)?.$el?.focus?.()
+  const element = confirmCancelAction.value?.$el
+  if (element instanceof HTMLButtonElement) element.focus()
 }
 
 async function readCapabilities(forceRefresh = false) {
@@ -160,11 +161,7 @@ async function resubscribe() {
         >
           {{ t('hosted.subscription.cancelConfirmAction') }}
         </Button>
-        <Button
-          variant="secondary"
-          :disabled="busy"
-          @click="keepPlan"
-        >
+        <Button variant="secondary" :disabled="busy" @click="keepPlan">
           {{ t('hosted.subscription.keepPlan') }}
         </Button>
       </div>
