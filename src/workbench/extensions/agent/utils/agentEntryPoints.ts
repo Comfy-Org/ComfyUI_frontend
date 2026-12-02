@@ -5,10 +5,12 @@ import type {
 
 type AskDistribution = 'local' | 'cloud'
 
-interface EntryPointRowKeys {
-  label: string
-  description?: string
+interface EntryPointRowCopy {
+  node_search: { label: string; description: string }
+  model_search: { label: string; link: string }
 }
+
+type EntryPointWithRow = keyof EntryPointRowCopy
 
 interface EntryPointPresentation {
   icon?: string
@@ -17,15 +19,15 @@ interface EntryPointPresentation {
   intro?: string
 }
 
-type EntryPointWithRow = 'node_search'
-
-interface EntryPointWithRowPresentation extends EntryPointPresentation {
-  row: EntryPointRowKeys
-  cloudRow?: EntryPointRowKeys
+type EntryPointRows = {
+  [K in EntryPointWithRow]: {
+    row: EntryPointRowCopy[K]
+    cloudRow?: EntryPointRowCopy[K]
+  }
 }
 
 export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> &
-  Record<EntryPointWithRow, EntryPointWithRowPresentation> = {
+  EntryPointRows = {
   job_failure: {
     icon: 'icon-[lucide--history]',
     askKey: 'agent.entryPoints.job_failure.ask',
@@ -54,6 +56,14 @@ export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> &
     icon: 'icon-[lucide--search]',
     askKey: 'agent.entryPoints.model_search.ask',
     cloudAskKey: 'agent.entryPoints.model_search.askCloud',
+    row: {
+      label: 'modelSearch.askAgent.findAndDownload',
+      link: 'assetBrowser.askAgent.findAndDownload'
+    },
+    cloudRow: {
+      label: 'modelSearch.askAgent.findSimilar',
+      link: 'assetBrowser.askAgent.findSimilar'
+    },
     intro: 'I searched my models and found no model for this.'
   },
   download_failure: {
@@ -85,11 +95,11 @@ export function entryPointAskKey(
 }
 
 /** The copy for an entry point's Ask agent row, worded for where it runs. */
-export function entryPointRowKeys(
-  entryPoint: EntryPointWithRow,
+export function entryPointRowKeys<K extends EntryPointWithRow>(
+  entryPoint: K,
   distribution: AskDistribution
-): EntryPointRowKeys {
-  const { row, cloudRow } = ENTRY_POINTS[entryPoint]
+): EntryPointRowCopy[K] {
+  const { row, cloudRow }: EntryPointRows[K] = ENTRY_POINTS[entryPoint]
   return distribution === 'cloud' ? (cloudRow ?? row) : row
 }
 
