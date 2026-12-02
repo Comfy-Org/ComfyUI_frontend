@@ -8,12 +8,15 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { createMockCanvas } from '@/utils/__tests__/canvasTestUtils'
 import { writeExecutedOutput } from '@/utils/nodeOutputLayers'
 import {
   createNodeExecutionId,
-  createNodeLocatorId
+  createNodeLocatorId,
+  tryNormalizeNodeExecutionId
 } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -401,6 +404,48 @@ describe('nodeOutputStore with two instances of one subgraph definition', () => 
       first: store.getNodePreviewImagesByExecutionId(firstRun),
       second: store.getNodePreviewImagesByExecutionId(secondRun)
     }).toEqual({ first: ['blob:glsl'], second: ['blob:glsl'] })
+  })
+
+  it('redraws the canvas when a released live frame is gone', () => {
+    const { firstRun, secondRun } = arrangeTwoInstances()
+    const canvas = createMockCanvas()
+    useCanvasStore().canvas = canvas
+    const store = useNodeOutputStore()
+    store.setNodePreviewsByExecutionId(firstRun, ['blob:a'])
+    store.setNodePreviewsByExecutionId(secondRun, ['blob:b'])
+
+    store.revokePreviewsByExecutionId(firstRun)
+    vi.runAllTimers()
+
+    expect({
+      frame: store.getNodePreviewImagesByExecutionId(firstRun),
+      redrawRequested: vi.mocked(canvas.setDirty).mock.calls.length > 0
+    }).toEqual({ frame: undefined, redrawRequested: true })
+  })
+
+  it('keeps the uploaded input preview on an idle copy whose host ID contains colons', () => {
+    const rootGraph = createTestRootGraph()
+    const definition = createTestSubgraph({ rootGraph })
+    rootGraph.subgraphs.set(definition.id, definition)
+    const interior = new LGraphNode('SaveImage')
+    interior.id = toNodeId(10)
+    definition.add(interior)
+    for (const id of [toNodeId(5), toNodeId('insert:op:root:node:6')])
+      rootGraph.add(createTestSubgraphNode(definition, { id }))
+    Object.assign(app, { rootGraph })
+    const idleRun = tryNormalizeNodeExecutionId('insert:op:root:node:6:10')
+    assert(idleRun)
+    const store = useNodeOutputStore()
+    store.setNodeOutputs(interior, 'upload.png')
+
+    store.setNodeOutputsByExecutionId(
+      createNodeExecutionId([toNodeId(5), interior.id]),
+      images('result.png')
+    )
+
+    expect(filenames(store.getNodeOutputByExecutionId(idleRun))).toEqual([
+      'upload.png'
+    ])
   })
 
   it.for([

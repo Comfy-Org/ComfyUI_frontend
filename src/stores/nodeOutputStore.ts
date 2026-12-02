@@ -19,6 +19,7 @@ import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { parseNodeOutput } from '@/stores/resultItemParsing'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { api } from '@/scripts/api'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { clone } from '@/scripts/utils'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -482,8 +483,9 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
 
     if (!instances || isEqual(sharedFrame, instanceFrame))
       useTimeoutFn(() => {
-        if (previewLayers.value.shared[nodeLocatorId] === sharedFrame)
-          releaseSharedPreviews(nodeLocatorId)
+        if (previewLayers.value.shared[nodeLocatorId] !== sharedFrame) return
+        releaseSharedPreviews(nodeLocatorId)
+        useCanvasStore().canvas?.setDirty(true, false)
       }, PREVIEW_REVOKE_DELAY_MS)
     if (!instanceFrame) return
 
@@ -492,6 +494,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
       if (current?.[executionId] !== instanceFrame) return
       releaseUrls(instanceFrame)
       delete current[executionId]
+      useCanvasStore().canvas?.setDirty(true, false)
     }, PREVIEW_REVOKE_DELAY_MS)
   }
 
