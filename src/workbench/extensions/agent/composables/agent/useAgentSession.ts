@@ -113,6 +113,7 @@ export interface WorkflowTurnContext {
   id?: string
   tabPath: string
   tabInstanceId?: string
+  boundIdAtSend?: string
   canMint?: boolean
 }
 
@@ -183,6 +184,8 @@ export interface AgentSessionDeps {
       sent: WorkflowTurnContext | undefined,
       previousWorkflowId: string | null
     ): void
+    /** Where the send's originating tab lives now, if it is still open. */
+    liveTabPath?(sent: WorkflowTurnContext): string | undefined
     restored?(
       workflowId: string | undefined,
       isCurrent: () => boolean
@@ -1982,10 +1985,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return threadId === 'new' || wfContext?.id !== undefined || unboundTarget
   }
 
-  function mintKey(wfContext: WorkflowTurnContext): string {
-    return wfContext.tabInstanceId ?? wfContext.tabPath
-  }
-
   function isUnboundTarget(
     wfContext: WorkflowTurnContext | undefined,
     boundWorkflowId: string | null,
@@ -2016,6 +2015,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     tabs: OpenTabsSnapshot | undefined
   ): boolean {
     return (tabs?.open_tabs ?? []).some((tab) => tab.workflow_id === workflowId)
+  }
+
+  function mintKey(wfContext: WorkflowTurnContext): string {
+    return wfContext.tabInstanceId ?? wfContext.tabPath
   }
 
   function mintAlreadyRequested(
@@ -2242,16 +2245,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function resolveAcceptedTabWorkflowId(
     ack: AgentTurnAccepted,
-    wfContext: WorkflowTurnContext | undefined,
-    turnOrigin: TurnOrigin
+    wfContext: WorkflowTurnContext | undefined
   ): string | undefined {
-    if (wfContext?.id !== undefined) return wfContext.id
-    const currentTabPath =
-      workflow?.current(turnOrigin)?.tabPath ?? wfContext?.tabPath
+    if (wfContext === undefined) return undefined
+    if (wfContext.id !== undefined) return wfContext.id
+    const tabPath = workflow?.liveTabPath
+      ? workflow.liveTabPath(wfContext)
+      : wfContext.tabPath
     if (
+      tabPath !== undefined &&
       ack.workflow_id !== undefined &&
-      currentTabPath !== undefined &&
-      bindingStore.tabPathFor(ack.workflow_id) === currentTabPath
+      bindingStore.tabPathFor(ack.workflow_id) === tabPath
     )
       return ack.workflow_id
     return undefined
@@ -2325,11 +2329,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const turnId = toTurnId(ack.message_id)
     const workflowId = ack.workflow_id
     adoptBackgroundWorkflow(workflowId, wfContext, boundAtSend)
-    const tabWorkflowId = resolveAcceptedTabWorkflowId(
-      ack,
-      wfContext,
-      turnOrigin
-    )
+    const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
     notifyBlankSendAccepted(origin, ack.thread_id)
     const userAttachments = toUserAttachments(attachments)
     const userTags = toTagStrings(tags)
@@ -2684,7 +2684,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     input,
     text,
     origin,
-    turnOrigin,
     wfContext,
     boundAtSend,
     threadSourceAtSend
@@ -2694,7 +2693,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     input: PostMessageInput
     text: string
     origin: PendingSendOrigin
-    turnOrigin: TurnOrigin
     wfContext: WorkflowTurnContext | undefined
     boundAtSend: string | null
     threadSourceAtSend: AgentSessionThreadStartSource | null
@@ -2719,11 +2717,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         'agent_workflow_adoption_callback_failed'
       )
     }
-    const tabWorkflowId = resolveAcceptedTabWorkflowId(
-      ack,
-      wfContext,
-      turnOrigin
-    )
+    const tabWorkflowId = resolveAcceptedTabWorkflowId(ack, wfContext)
     notifyBlankSendAccepted(origin, ack.thread_id)
     rememberMint(input, wfContext, ack.workflow_id, boundAtSend)
     consumeThreadSource(origin)
@@ -2946,7 +2940,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     try {
       await prepareWorkflow(clientMessageId)
-      const wfContext = workflow?.current(resolved.turnOrigin)
+      const wfContext = withOriginBinding(
+        workflow?.current(resolved.turnOrigin),
+        resolved.originContext
+      )
       const draft = workflow?.draft?.(resolved.turnOrigin)
       if (
         refusesTarget(
@@ -3014,6 +3011,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
     } finally {
       finishInFlightSend(sendId)
     }
+  }
+
+  function withOriginBinding(
+    current: WorkflowTurnContext | undefined,
+    origin: WorkflowTurnContext | undefined
+  ): WorkflowTurnContext | undefined {
+    return current === undefined ||
+      current.boundIdAtSend === origin?.boundIdAtSend
+      ? current
+      : { ...current, boundIdAtSend: origin?.boundIdAtSend }
   }
 
   function workflowTargetChanged(
