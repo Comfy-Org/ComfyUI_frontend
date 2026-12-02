@@ -15,20 +15,25 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  BeforeConnectEvent,
   Comfy,
+  ConnectCandidate,
   ConnectionChangeEvent,
   DefRegistry,
+  DraggedFile,
   NodeDefBuilder,
   PackId,
-  PropertyChangeEvent
+  NodeHandle,
+  PropertyChangeEvent,
+  PropertyValidation
 } from '@/platform/nodeApi/v4/types'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import { dragEvent, fileOf } from '@/platform/nodeApi/v4/__tests__/dragEvents'
 
 const TYPE = 'Pack/Probe'
 
@@ -168,11 +173,11 @@ describe('connection, property and pointer hooks', () => {
     )
   })
 
-  describe('onBeforeConnect', () => {
+  describe('canConnect', () => {
     it('refuses a link when a hook returns false, and says which slot and what is at the other end', () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
           return false
         })
@@ -196,10 +201,11 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it('asks about the output side too', () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
+          return true
         })
       )
       const from = probe({ outputs: ['out'] })
@@ -222,10 +228,11 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it("names no peer node for a subgraph's own input, which is no node", () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
+          return true
         })
       )
       const subgraph = createTestSubgraph({
@@ -275,19 +282,15 @@ describe('connection, property and pointer hooks', () => {
         registerHostType(host.nodeTypeHooks, hostNodeDef('Combo Clone'))
         onTestFinished(
           defs.extend(packId, 'Combo Clone', (builder) =>
-            builder.onBeforeConnect((node, event) => {
-              if (event.side !== 'output') return
+            builder.canConnect((node, event) => {
+              if (event.side !== 'output') return true
               const peer =
                 event.peerNodeId === undefined
                   ? undefined
                   : scopeOf(node.graphId)?.node(event.peerNodeId)
-              if (
-                !(
-                  event.peerType === 'COMBO' ||
-                  isEverywhereNode(peer?.comfyClass)
-                )
+              return (
+                event.peerType === 'COMBO' || isEverywhereNode(peer?.comfyClass)
               )
-                return false
             })
           )
         )
@@ -310,12 +313,11 @@ describe('connection, property and pointer hooks', () => {
       })
 
       it("pixaroma's Text Pixaroma takes a link only from its subgraph's own input", () => {
-        const warned = vi.fn()
+        const asked = vi.fn()
         extend((builder) =>
-          builder.onBeforeConnect((_, event) => {
-            if (event.side !== 'input' || event.peerNodeId === undefined) return
-            warned()
-            return false
+          builder.canConnect((_, event) => {
+            asked(event.peerNodeId)
+            return event.side !== 'input' || event.peerNodeId === undefined
           })
         )
         const subgraph = createTestSubgraph({
@@ -337,96 +339,50 @@ describe('connection, property and pointer hooks', () => {
 
         expect(fromSubgraph).toBeDefined()
         expect(fromNode).toBeNull()
-        expect(warned).toHaveBeenCalledOnce()
+        expect(asked.mock.calls).toEqual([[undefined], [String(typed.id)]])
       })
     })
 
-    describe('when a hook moves an end of the link it was asked about', () => {
-      function linkedInputs(node: LGraphNode) {
-        return node.inputs.map(({ name, link }) => [name, link !== null])
-      }
+    it('refuses an edit the hook makes: it only answers, and the failed hook refuses nothing', () => {
+      extend((builder) =>
+        builder.canConnect((node) => {
+          node.inputs.remove('a')
+          return false
+        })
+      )
+      const target = probe({ inputs: ['a', 'b'] })
 
-      it('refuses a link to an input a hook removed, rather than landing it on the slot that moved up', () => {
-        extend((builder) =>
-          builder.onBeforeConnect((node) => {
-            node.inputs.remove('a')
-          })
-        )
-        const target = probe({ inputs: ['a', 'b'] })
+      const link = source().connect(0, target, 0)
 
-        const link = source().connect(0, target, 0)
+      expect(link).not.toBeNull()
+      expect(target.inputs.map(({ name }) => name)).toEqual(['a', 'b'])
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'canConnect only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'canConnect' } })
+      )
+    })
 
-        expect(link).toBeNull()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('refuses a link from a node a hook removed', () => {
-        const from = source()
-        extend((builder) =>
-          builder.onBeforeConnect(() => {
-            comfy.graph.node(String(from.id))?.remove()
-          })
-        )
-        const target = probe({ inputs: ['a'] })
-
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(linkedInputs(target)).toEqual([['a', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('refuses a link to an input a hook on the output side removed', () => {
-        const target = new LGraphNode('Target')
-        target.addInput('a', '*')
-        target.addInput('b', '*')
-        graph.add(target)
-        extend((builder) =>
-          builder.onBeforeConnect(() => {
-            comfy.graph.node(String(target.id))?.inputs.remove('a')
-          })
-        )
-        const from = probe({ outputs: ['out'] })
-
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-      })
-
-      it('refuses a link to an input the other node’s own method removed after the hooks accepted it', () => {
-        const accept = vi.fn(() => true)
-        extend((builder) => builder.onBeforeConnect(accept))
-        const target = probe({ inputs: ['a', 'b'] })
-        const from = source()
-        from.onConnectOutput = () => {
-          target.removeInput(0)
+    it('asks the hooks at both ends', () => {
+      const asked: string[] = []
+      extend((builder) =>
+        builder.canConnect((_, event) => {
+          asked.push(event.side)
           return true
-        }
+        })
+      )
+      const from = probe({ outputs: ['out'] })
+      const target = probe({ inputs: ['in'] })
 
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(accept).toHaveBeenCalledOnce()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('lets the link through when the hook leaves both ends in place', () => {
-        extend((builder) =>
-          builder.onBeforeConnect((node) => {
-            node.setTitle('Asked')
-          })
-        )
-        const target = probe({ inputs: ['a', 'b'] })
-
-        expect(source().connect(0, target, 0)).not.toBeNull()
-        expect(linkedInputs(target)).toEqual([
-          ['a', true],
-          ['b', false]
-        ])
-      })
+      expect(from.connect(0, target, 0)).not.toBeNull()
+      expect(asked).toEqual(['output', 'input'])
     })
 
     it('lets a link through when no hook refuses it, even one that throws', () => {
       extend((builder) => {
-        builder.onBeforeConnect(() => true)
-        builder.onBeforeConnect(() => {
+        builder.canConnect(() => true)
+        builder.canConnect(() => {
           throw new Error('hook failed')
         })
       })
@@ -436,7 +392,7 @@ describe('connection, property and pointer hooks', () => {
       expect(reportError).toHaveBeenCalledOnce()
     })
 
-    it('keeps a refusal of an output link the type itself makes', () => {
+    it('keeps a refusal of an output link the type itself makes, after the hooks allowed it', () => {
       class Refusing extends LGraphNode {
         override onConnectOutput() {
           return false
@@ -446,9 +402,7 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('NoOut', Refusing)
       const allow = vi.fn(() => true)
       onTestFinished(
-        defs.extend(packId, 'NoOut', (builder) =>
-          builder.onBeforeConnect(allow)
-        )
+        defs.extend(packId, 'NoOut', (builder) => builder.canConnect(allow))
       )
       const from = LiteGraph.createNode('NoOut')
       assert(from)
@@ -457,10 +411,10 @@ describe('connection, property and pointer hooks', () => {
       const target = probe({ inputs: ['a'] })
 
       expect(from.connect(0, target, 0)).toBeNull()
-      expect(allow).not.toHaveBeenCalled()
+      expect(allow).toHaveBeenCalledOnce()
     })
 
-    it('keeps a refusal the type itself makes', () => {
+    it('keeps a refusal the type itself makes, after the hooks allowed it', () => {
       class Refusing extends LGraphNode {
         override onConnectInput() {
           return false
@@ -473,9 +427,7 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('Refusing', Refusing)
       const allow = vi.fn(() => true)
       onTestFinished(
-        defs.extend(packId, 'Refusing', (builder) =>
-          builder.onBeforeConnect(allow)
-        )
+        defs.extend(packId, 'Refusing', (builder) => builder.canConnect(allow))
       )
       const target = LiteGraph.createNode('Refusing')
       assert(target)
@@ -483,11 +435,35 @@ describe('connection, property and pointer hooks', () => {
       graph.add(target)
 
       expect(source().connect(0, target, 0)).toBeNull()
-      expect(allow).not.toHaveBeenCalled()
+      expect(allow).toHaveBeenCalledOnce()
+    })
+
+    it('does not call the type’s own onConnectInput for a link a hook refuses', () => {
+      const onConnectInput = vi.fn(() => true)
+      class Watching extends LGraphNode {
+        override onConnectInput = onConnectInput
+      }
+      host.nodeTypeHooks.beforeRegisterNodeDef(
+        Watching,
+        hostNodeDef('Watching')
+      )
+      LiteGraph.registerNodeType('Watching', Watching)
+      const refuse = vi.fn(() => false)
+      onTestFinished(
+        defs.extend(packId, 'Watching', (builder) => builder.canConnect(refuse))
+      )
+      const target = LiteGraph.createNode('Watching')
+      assert(target)
+      target.addInput('a', '*')
+      graph.add(target)
+
+      expect(source().connect(0, target, 0)).toBeNull()
+      expect(refuse).toHaveBeenCalledOnce()
+      expect(onConnectInput).not.toHaveBeenCalled()
     })
   })
 
-  describe('onPropertyChanged', () => {
+  describe('onPropertyChanged and validateProperty', () => {
     function changes(respond: (event: PropertyChangeEvent) => void = () => {}) {
       const events: PropertyChangeEvent[] = []
       extend((builder) =>
@@ -497,6 +473,28 @@ describe('connection, property and pointer hooks', () => {
         })
       )
       return events
+    }
+
+    function checks(answer: (event: PropertyChangeEvent) => unknown) {
+      const seen: PropertyChangeEvent[] = []
+      extend((builder) =>
+        Reflect.apply(builder.validateProperty, builder, [
+          (_: NodeHandle, event: PropertyChangeEvent) => {
+            seen.push(event)
+            return answer(event)
+          }
+        ])
+      )
+      return seen
+    }
+
+    const atMostTen = (event: PropertyChangeEvent): PropertyValidation => ({
+      valid: true,
+      value: Math.min(Number(event.value), 10)
+    })
+
+    function warnings() {
+      return useToast().toasts.filter((toast) => toast.kind === 'warning')
     }
 
     it('hears a property set, with a frozen copy of the value', () => {
@@ -512,21 +510,147 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.isFrozen(events[0].value)).toBe(true)
     })
 
-    it('stores the value a hook gives instead', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
-      const node = probe()
-
-      node.setProperty('max', 50)
-
-      expect(node.properties.max).toBe(10)
-    })
-
-    it('gives a hook no way to reject the change: it notifies, and setValue replaces', () => {
+    it('stores the value a check returns, and tells the listeners that value', () => {
+      checks(atMostTen)
       const events = changes()
       const node = probe()
 
       node.setProperty('max', 50)
 
+      expect(node.properties.max).toBe(10)
+      expect(events.map((event) => event.value)).toEqual([10])
+    })
+
+    it('stores the value set when a check answers true', () => {
+      const seen = checks(() => true)
+      const node = probe()
+
+      node.setProperty('max', 50)
+
+      expect(seen[0]).toMatchObject({ name: 'max', value: 50 })
+      expect(node.properties.max).toBe(50)
+    })
+
+    it('refuses the change with a message: the old value stays, setProperty answers false, the host shows the message and no listener hears it', () => {
+      checks(() => ({ valid: false, message: 'Max must be at most 10' }))
+      const events = changes()
+      const node = probe()
+      node.properties.max = 5
+      const handle = comfy.graph.node(String(node.id))
+      assert(handle)
+
+      expect(handle.setProperty('max', 50)).toBe(false)
+
+      expect(node.properties.max).toBe(5)
+      expect(events).toEqual([])
+      expect(warnings()).toEqual([
+        expect.objectContaining({ description: 'Max must be at most 10' })
+      ])
+    })
+
+    it('refuses without a message and shows nothing', () => {
+      checks(() => ({ valid: false }))
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(warnings()).toEqual([])
+    })
+
+    it.for([
+      { answer: undefined, name: 'nothing' },
+      { answer: 7, name: 'a bare value' },
+      { answer: { valid: true }, name: 'valid with no value' },
+      {
+        answer: { valid: false, message: 3 },
+        name: 'a message that is not text'
+      },
+      { answer: 'yes', name: 'text' }
+    ])('refuses and reports a check that answers $name', ({ answer }) => {
+      checks(() => answer)
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(TypeError),
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
+      )
+    })
+
+    it('refuses a change whose check throws, and reports it', () => {
+      checks(() => {
+        throw new Error('check failed')
+      })
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('refuses an edit the check makes, and the failed check refuses the change', () => {
+      extend((builder) =>
+        builder.validateProperty((handle) => {
+          handle.setTitle('Checked')
+          return true
+        })
+      )
+      const node = probe()
+      node.title = 'Probe'
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.title).toBe('Probe')
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'validateProperty only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
+      )
+    })
+
+    it("ports rgthree's Seed clamp: randomMax at most 2^50 and randomMin at least -2^50", () => {
+      const LIMIT = 2 ** 50
+      extend((builder) =>
+        builder.validateProperty((_, { name, value }) => {
+          if (name === 'randomMax' && Number(value) > LIMIT)
+            return { valid: true, value: LIMIT }
+          if (name === 'randomMin' && Number(value) < -LIMIT)
+            return { valid: true, value: -LIMIT }
+          return true
+        })
+      )
+      const node = probe()
+      const handle = comfy.graph.node(String(node.id))
+      assert(handle)
+
+      expect(handle.setProperty('randomMax', 2 ** 60)).toBe(false)
+      handle.setProperty('randomMin', -(2 ** 60))
+      handle.setProperty('randomFor', 3)
+
+      expect(node.properties).toMatchObject({
+        randomMax: LIMIT,
+        randomMin: -LIMIT,
+        randomFor: 3
+      })
+    })
+
+    it('gives the listeners a pure notification: setValue and reject are gone', () => {
+      const events = changes()
+      const node = probe()
+
+      node.setProperty('max', 50)
+
+      expect(events[0]).not.toHaveProperty('setValue')
       expect(events[0]).not.toHaveProperty('reject')
       expect(node.properties.max).toBe(50)
     })
@@ -545,8 +669,8 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.hasOwn(node.properties, 'max')).toBe(false)
     })
 
-    it('keeps the value a hook gives instead of a deletion', () => {
-      changes((event) => event.setValue(1))
+    it('keeps the value a check gives instead of a deletion', () => {
+      checks(() => ({ valid: true, value: 1 }))
       const node = probe()
       node.properties.max = 5
       const handle = comfy.graph.node(String(node.id))
@@ -557,26 +681,24 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.max).toBe(1)
     })
 
-    it('keeps a value a workflow load restores when a hook gives another, so the next save writes the saved one', () => {
-      const restored: unknown[] = []
-      changes((event) => {
-        restored.push(event.value)
-        event.setValue(Math.min(Number(event.value), 10))
-      })
+    it('is not asked for a value a workflow load restores, so the next save writes the saved one', () => {
+      const seen = checks(atMostTen)
+      const restored = changes()
       probe().properties.level = 99
       const saved = graph.serialize()
       const loaded = new LGraph()
 
       loaded.configure(saved)
 
-      expect(restored).toContain(99)
+      expect(seen).toEqual([])
+      expect(restored.map((event) => event.value)).toContain(99)
       expect(loaded.serialize().nodes[0].properties).toMatchObject({
         level: 99
       })
     })
 
-    it('stores the value a hook gives for a property a pack sets while the node loads', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
+    it('is asked for a property a pack sets while the node loads', () => {
+      checks(atMostTen)
       extend((builder) =>
         builder.onConfigured((handle) => handle.setProperty('level', 50))
       )
@@ -587,8 +709,8 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.level).toBe(10)
     })
 
-    it('still stores the value a hook gives for a property set after a load', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
+    it('is asked for a property set after a load', () => {
+      checks(atMostTen)
       const node = probe()
       node.configure({ ...node.serialize(), properties: { level: 99 } })
 
@@ -597,63 +719,50 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.level).toBe(10)
     })
 
-    it('lets the last pack that answers win', () => {
-      changes((event) => event.setValue(3))
-      changes((event) => event.setValue(7))
+    it('chains the checks: each sees the value the one before it chose, and the first refusal wins', () => {
+      checks(() => ({ valid: true, value: 30 }))
+      const second = checks(atMostTen)
       const node = probe()
 
       node.setProperty('max', 50)
 
-      expect(node.properties.max).toBe(7)
+      expect(second[0].value).toBe(30)
+      expect(node.properties.max).toBe(10)
+
+      checks(() => ({ valid: false, message: 'first' }))
+      const after = checks(() => ({ valid: false, message: 'second' }))
+      const next = probe()
+      next.properties.max = 1
+
+      next.setProperty('max', 5)
+
+      expect(next.properties.max).toBe(1)
+      expect(after).toEqual([])
+      expect(warnings().map((toast) => toast.description)).toEqual(['first'])
     })
 
-    it('refuses a replacement a workflow cannot save, and keeps the value set', () => {
-      let refusal: unknown
-      changes((event) => {
-        try {
-          event.setValue(10n)
-        } catch (error) {
-          refusal = error
-        }
-      })
+    it('refuses and reports a value a workflow cannot save', () => {
+      checks(() => ({ valid: true, value: 10n }))
       const node = probe()
+      node.properties.max = 5
 
       node.setProperty('max', 50)
 
-      expect(refusal).toBeInstanceOf(TypeError)
-      expect(node.properties.max).toBe(50)
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(TypeError),
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
+      )
     })
 
-    it('refuses an unset replacement, quietly, and keeps the value set', () => {
-      let refusal: unknown
-      changes((event) => {
-        try {
-          event.setValue(undefined)
-        } catch (error) {
-          refusal = error
-        }
-      })
+    it('is not asked about a pack property, which no pack may change', () => {
+      const seen = checks(() => ({ valid: false }))
       const node = probe()
 
-      node.setProperty('max', 50)
+      node.setProperty('cnr_id', 'mine')
 
-      expect(refusal).toBeInstanceOf(TypeError)
-      expect(node.properties.max).toBe(50)
-      expect(reportError).not.toHaveBeenCalled()
-    })
-
-    it('refuses to settle a change once the hook that received it has returned', () => {
-      let kept: PropertyChangeEvent | undefined
-      changes((event) => {
-        kept = event
-      })
-      const node = probe()
-      node.setProperty('max', 50)
-      assert(kept)
-      const event = kept
-
-      expect(() => event.setValue(1)).toThrow(/^setValue can only be called/)
-      expect(node.properties.max).toBe(50)
+      expect(node.properties.cnr_id).toBe('mine')
+      expect(seen).toEqual([])
     })
 
     it('gives every hook one frozen copy of the new value, apart from the value set', () => {
@@ -745,65 +854,147 @@ describe('connection, property and pointer hooks', () => {
     })
   })
 
-  describe('onDragOver', () => {
-    const drag = () => new DragEvent('dragover')
+  describe('canDrop and onDrop', () => {
+    const png = () => fileOf('picture.png', 'image/png')
+    const text = () => fileOf('notes.txt', 'text/plain')
+    const isImage = (_: unknown, file: DraggedFile) =>
+      file.type.startsWith('image/')
 
-    it('marks a node as the drop target when a hook accepts, given its handle and the browser event', () => {
-      const asked: [string, DragEvent][] = []
+    it('asks canDrop for each file being dragged, with the type and no name yet', () => {
+      const asked: [string, DraggedFile][] = []
       extend((builder) =>
-        builder.onDragOver((handle, event) => {
-          asked.push([handle.id, event])
+        builder.canDrop((handle, file) => {
+          asked.push([handle.id, file])
           return true
         })
       )
       const node = probe()
-      const event = drag()
 
-      expect(node.onDragOver?.(event)).toBe(true)
-      expect(asked).toEqual([[String(node.id), event]])
-      expect(asked[0][1]).toBe(event)
+      expect(node.onDragOver?.(dragEvent('dragover', [text(), png()]))).toBe(
+        true
+      )
+      expect(asked).toEqual([
+        [String(node.id), { name: undefined, type: 'text/plain' }]
+      ])
     })
 
-    it('does not mark it when no hook returns true, even one that throws', () => {
+    it('marks the node as the drop target only when a file is taken', () => {
+      extend((builder) => builder.canDrop(isImage))
+      const node = probe()
+
+      expect(node.onDragOver?.(dragEvent('dragover', [text()]))).toBe(false)
+      expect(node.onDragOver?.(dragEvent('dragover', [png()]))).toBe(true)
+    })
+
+    it('does not take a file for an answer that is truthy but not true, or a canDrop that throws', () => {
       extend((builder) => {
-        builder.onDragOver(() => false)
-        builder.onDragOver(() => {})
-        builder.onDragOver(() => {
+        Reflect.apply(builder.canDrop, builder, [() => 'yes'])
+        builder.canDrop(() => {
           throw new Error('hook failed')
         })
       })
       const node = probe()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
       expect(reportError).toHaveBeenCalledOnce()
     })
 
-    it('does not mark it for an answer that is truthy but not true', () => {
-      extend((builder) =>
-        Reflect.apply(builder.onDragOver, builder, [() => 'yes'])
-      )
+    it('claims the drop synchronously and hands onDrop each file its builder took', async () => {
+      const handed: [string, File][] = []
+      extend((builder) => {
+        builder.canDrop(isImage)
+        builder.onDrop(async (handle, file) => {
+          handed.push([handle.id, file])
+        })
+      })
       const node = probe()
+      const image = png()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
+      expect(node.onDragDrop?.(dragEvent('drop', [text(), image]))).toBe(true)
+      expect(handed).toEqual([[String(node.id), image]])
     })
 
-    it('marks it when any hook accepts, whatever the others answer', () => {
-      extend((builder) => builder.onDragOver(() => false))
-      extend((builder) => builder.onDragOver(() => true))
+    it('gives a file only to the onDrop of the builder whose canDrop took it', () => {
+      const images: string[] = []
+      const texts: string[] = []
+      extend((builder) => {
+        builder.canDrop(isImage)
+        builder.onDrop((_, file) => {
+          images.push(file.name)
+        })
+      })
+      extend((builder) => {
+        builder.canDrop((_, file) => file.type === 'text/plain')
+        builder.onDrop((_, file) => {
+          texts.push(file.name)
+        })
+      })
       const node = probe()
 
-      expect(node.onDragOver?.(drag())).toBe(true)
+      void node.onDragDrop?.(dragEvent('drop', [text(), png()]))
+
+      expect(images).toEqual(['picture.png'])
+      expect(texts).toEqual(['notes.txt'])
+    })
+
+    it('leaves the drop to the editor when no canDrop takes a file, and calls no onDrop', () => {
+      const handled = vi.fn()
+      extend((builder) => {
+        builder.canDrop(() => false)
+        builder.onDrop(handled)
+      })
+      const node = probe()
+
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(false)
+      expect(handled).not.toHaveBeenCalled()
+    })
+
+    it('reports an onDrop that rejects, and the drop stays claimed', async () => {
+      extend((builder) => {
+        builder.canDrop(() => true)
+        builder.onDrop(() => Promise.reject(new Error('hook rejected')))
+      })
+      const node = probe()
+
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+    })
+
+    it('refuses an edit canDrop makes, so the hook takes nothing and is reported', () => {
+      extend((builder) =>
+        builder.canDrop((handle) => {
+          handle.setTitle('Taken')
+          return true
+        })
+      )
+      const node = probe()
+      node.title = 'Probe'
+
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(false)
+
+      expect(node.title).toBe('Probe')
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'canDrop only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'canDrop' } })
+      )
+    })
+
+    it('has no onDragOver: canDrop decides the drag', () => {
+      extend((builder) => expect(builder).not.toHaveProperty('onDragOver'))
     })
 
     it('asks no hook once the extension is disposed', () => {
-      const accept = vi.fn(() => true)
-      const stop = extend((builder) => builder.onDragOver(accept))
+      const take = vi.fn(() => true)
+      const stop = extend((builder) => builder.canDrop(take))
       const node = probe()
 
       stop()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
-      expect(accept).not.toHaveBeenCalled()
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(take).not.toHaveBeenCalled()
     })
 
     it('keeps an acceptance the type itself makes, without asking the hooks', () => {
@@ -819,150 +1010,22 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('Accepting', Accepting)
       const refuse = vi.fn(() => false)
       onTestFinished(
-        defs.extend(packId, 'Accepting', (builder) =>
-          builder.onDragOver(refuse)
-        )
+        defs.extend(packId, 'Accepting', (builder) => builder.canDrop(refuse))
       )
       const node = LiteGraph.createNode('Accepting')
       assert(node)
       graph.add(node)
 
-      expect(node.onDragOver?.(drag())).toBe(true)
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(true)
       expect(refuse).not.toHaveBeenCalled()
     })
 
-    it('asks the hooks when the type itself does not accept', () => {
-      const own: string[] = []
-      class Declining extends LGraphNode {
-        override onDragOver() {
-          own.push('onDragOver')
-          return false
-        }
-      }
-      host.nodeTypeHooks.beforeRegisterNodeDef(
-        Declining,
-        hostNodeDef('Declining')
-      )
-      LiteGraph.registerNodeType('Declining', Declining)
-      onTestFinished(
-        defs.extend(packId, 'Declining', (builder) =>
-          builder.onDragOver(() => true)
-        )
-      )
-      const node = LiteGraph.createNode('Declining')
-      assert(node)
-      graph.add(node)
-
-      expect(node.onDragOver?.(drag())).toBe(true)
-      expect(own).toEqual(['onDragOver'])
-    })
-  })
-
-  describe('onDrop', () => {
-    const drop = () => new DragEvent('drop')
-
-    it('claims the drop when a hook answers true, given the node handle and the browser event', async () => {
-      const asked: [string, DragEvent][] = []
-      extend((builder) =>
-        builder.onDrop((handle, event) => {
-          asked.push([handle.id, event])
-          return true
-        })
-      )
-      const node = probe()
-      const event = drop()
-
-      await expect(node.onDragDrop?.(event)).resolves.toBe(true)
-      expect(asked).toEqual([[String(node.id), event]])
-      expect(asked[0][1]).toBe(event)
-    })
-
-    it('waits for a hook that answers with a promise', async () => {
-      let answer: (claimed: boolean) => void = () => {}
-      extend((builder) =>
-        builder.onDrop(
-          () =>
-            new Promise<boolean>((resolve) => {
-              answer = resolve
-            })
-        )
-      )
-      const node = probe()
-      let settled = false
-      const claimed = node.onDragDrop?.(drop())
-      void Promise.resolve(claimed).then(() => {
-        settled = true
-      })
-
-      await Promise.resolve()
-      expect(settled).toBe(false)
-      answer(true)
-
-      await expect(claimed).resolves.toBe(true)
-    })
-
-    it('asks the hooks during the call, while the drop event is still being delivered', () => {
-      const asked = vi.fn()
-      extend((builder) => builder.onDrop(asked))
-      const node = probe()
-
-      void node.onDragDrop?.(drop())
-
-      expect(asked).toHaveBeenCalledOnce()
-    })
-
-    it('leaves the drop to the editor when no hook claims it, reporting one that throws or rejects', async () => {
-      extend((builder) => {
-        builder.onDrop(() => false)
-        builder.onDrop(() => {})
-        builder.onDrop(async () => undefined)
-        builder.onDrop(() => {
-          throw new Error('hook failed')
-        })
-        builder.onDrop(() => Promise.reject(new Error('hook rejected')))
-      })
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-      expect(reportError).toHaveBeenCalledTimes(2)
-    })
-
-    it('leaves the drop to the editor for an answer that is truthy but not true', async () => {
-      extend((builder) =>
-        Reflect.apply(builder.onDrop, builder, [async () => 'yes'])
-      )
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-    })
-
-    it('claims it when any hook claims it, and asks every hook', async () => {
-      const later = vi.fn(() => false)
-      extend((builder) => builder.onDrop(async () => true))
-      extend((builder) => builder.onDrop(later))
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(true)
-      expect(later).toHaveBeenCalledOnce()
-    })
-
-    it('asks no hook once the extension is disposed', async () => {
-      const claim = vi.fn(() => true)
-      const stop = extend((builder) => builder.onDrop(claim))
-      const node = probe()
-
-      stop()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-      expect(claim).not.toHaveBeenCalled()
-    })
-
     it.for([
-      { own: 'claims it', claimed: true, hooksAsked: 0 },
-      { own: 'leaves it', claimed: false, hooksAsked: 1 }
+      { own: 'claims it', claimed: true, handed: 0 },
+      { own: 'leaves it', claimed: false, handed: 1 }
     ])(
-      'asks the hooks only when the type itself $own',
-      async ({ claimed, hooksAsked }) => {
+      'hands the files over only when the type’s own drop handling $own',
+      async ({ claimed, handed }) => {
         const own: DragEvent[] = []
         class Dropping extends LGraphNode {
           override async onDragDrop(event: DragEvent) {
@@ -975,28 +1038,31 @@ describe('connection, property and pointer hooks', () => {
           hostNodeDef('Dropping')
         )
         LiteGraph.registerNodeType('Dropping', Dropping)
-        const hook = vi.fn(() => false)
+        const hook = vi.fn()
         onTestFinished(
-          defs.extend(packId, 'Dropping', (builder) => builder.onDrop(hook))
+          defs.extend(packId, 'Dropping', (builder) => {
+            builder.canDrop(() => true)
+            builder.onDrop(hook)
+          })
         )
         const node = LiteGraph.createNode('Dropping')
         assert(node)
         graph.add(node)
-        const event = drop()
+        const event = dragEvent('drop')
 
-        await expect(node.onDragDrop?.(event)).resolves.toBe(claimed)
+        await expect(node.onDragDrop?.(event)).resolves.toBe(true)
         expect(own).toEqual([event])
-        expect(hook).toHaveBeenCalledTimes(hooksAsked)
+        expect(hook).toHaveBeenCalledTimes(handed)
       }
     )
   })
 
   describe('in app mode', () => {
-    it('asks no hook when the methods run on app mode’s copy of the node, though the node itself asks them', async () => {
-      const over = vi.fn(() => true)
-      const dropped = vi.fn(() => true)
+    it('asks no hook when the methods run on app mode’s copy of the node, though the node itself asks them', () => {
+      const take = vi.fn(() => true)
+      const dropped = vi.fn()
       extend((builder) => {
-        builder.onDragOver(over)
+        builder.canDrop(take)
         builder.onDrop(dropped)
       })
       const node = probe()
@@ -1005,16 +1071,13 @@ describe('connection, property and pointer hooks', () => {
         onDragOver: node.onDragOver,
         onDragDrop: node.onDragDrop
       }
-      const event = new DragEvent('drop')
 
-      expect(copy.onDragOver?.(event)).toBe(false)
-      await expect(copy.onDragDrop?.(event)).resolves.toBe(false)
-      expect(over).not.toHaveBeenCalled()
-      expect(dropped).not.toHaveBeenCalled()
+      expect(copy.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(copy.onDragDrop?.(dragEvent('drop'))).toBe(false)
+      expect(take).not.toHaveBeenCalled()
 
-      expect(node.onDragOver?.(event)).toBe(true)
-      await expect(node.onDragDrop?.(event)).resolves.toBe(true)
-      expect(over).toHaveBeenCalledOnce()
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(true)
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(true)
       expect(dropped).toHaveBeenCalledOnce()
     })
   })

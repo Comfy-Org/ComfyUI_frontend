@@ -2,7 +2,6 @@ import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import type { LiveNode, NodeHandles } from '@/platform/nodeApi/v4/nodeHandle'
 import type { EditRunner } from './editRunner'
 import { checkedNodePatch } from './nodePatch'
-import { assertWidgetSavingKept } from './refusedEdits'
 import { isAwaitingSavedState } from '@/lib/litegraph/src/awaitingSavedState'
 
 export interface NodeEdits {
@@ -18,9 +17,8 @@ export function createNodeEdits(
   return {
     updateNode(node, patch, member = 'updateNode') {
       const live = liveNodeOf(nodes, member, node)
-      const { writes, stopsSavingWidgets } = checkedNodePatch(patch, member)
+      const writes = checkedNodePatch(patch, member)
       if (!live) return false
-      if (stopsSavingWidgets) assertWidgetSavingKept(member, live.node)
       if (isAwaitingSavedState(live.node)) return false
       return runner.apply(live.graph, () =>
         writes.map((write) => write(live.node)).every((kept) => kept !== false)

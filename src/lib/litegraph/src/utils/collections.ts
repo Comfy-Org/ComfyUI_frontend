@@ -89,12 +89,14 @@ type FreeSlotResult<T extends { type: ISlotType }> =
  * @param slots The iterable of node slots slots to search through
  * @param type The {@link ISlotType type} of slot to find
  * @param hasNoLinks A predicate that returns `true` if the slot is free.
+ * @param allowed Skips the slots at the indexes it answers `false` for.
  * @returns The index and slot if found, otherwise `undefined`.
  */
 export function findFreeSlotOfType<T extends { type: ISlotType }>(
   slots: T[],
   type: ISlotType,
-  hasNoLinks: (slot: T, index: number) => boolean
+  hasNoLinks: (slot: T, index: number) => boolean,
+  allowed?: (index: number) => boolean
 ) {
   if (!slots.length) return
 
@@ -106,17 +108,24 @@ export function findFreeSlotOfType<T extends { type: ISlotType }>(
 
   for (const [index, slot] of slots.entries()) {
     const slotTypes = parseSlotTypes(slot.type)
+    let usable: boolean | undefined
+    const mayUse = () => (usable ??= !allowed || allowed(index))
 
     for (const validType of validTypes) {
       for (const slotType of slotTypes) {
         if (slotType === validType) {
+          if (!mayUse()) continue
           if (hasNoLinks(slot, index)) {
             // Exact match - short circuit
             return { index, slot }
           }
           // In case we can't find a free slot.
           occupiedSlot ??= { index, slot }
-        } else if (!wildSlot && (validType === '*' || slotType === '*')) {
+        } else if (
+          !wildSlot &&
+          (validType === '*' || slotType === '*') &&
+          mayUse()
+        ) {
           // Save the first free wildcard slot as a fallback
           if (hasNoLinks(slot, index)) {
             wildSlot = { index, slot }

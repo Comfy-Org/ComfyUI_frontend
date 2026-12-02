@@ -12,14 +12,3 @@ export function assertNotSubgraphNode(member: string, node: LGraphNode): void {
     )
   }
 }
-
-/** Refuses turning widget saving off on a node whose type says its widget values are the user's content. */
-export function assertWidgetSavingKept(member: string, node: LGraphNode): void {
-  if (node.constructor.widgetsHoldUserContent === true) {
-    throw invalidArgument(
-      member,
-      'a node whose widget values are not the user’s content, to stop saving them',
-      node.type
-    )
-  }
-}

@@ -3,8 +3,9 @@ import {
   invalidArgument
 } from '@/platform/nodeApi/shared/invalidArgument'
 import type {
-  BeforeConnectEvent,
+  ConnectCandidate,
   ConnectionChangeEvent,
+  DraggedFile,
   ExecutionResult,
   NodeCreatedEvent,
   NodeDef,
@@ -13,15 +14,17 @@ import type {
   PreviewFrame,
   PromptInputProjection,
   PropertyChangeEvent,
+  PropertyValidation,
   Supplier
 } from '@/platform/nodeApi/v4/types'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedWidgetDef } from '@/platform/nodeApi/v4/widgets/widgetDef'
 import { checkedMenuItem } from './nodeMenu'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
+import { callListener } from '@/platform/nodeApi/shared/listeners'
+import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type { CheckedMenuItem } from './nodeMenu'
 
-/** A frozen copy of the saved node's own fields with the saved entry of the pack with id `packId`, and no other pack's. */
 export type SavedViewOf = (packId: string) => Readonly<Record<string, unknown>>
 
 interface PackFields {
@@ -40,22 +43,27 @@ export interface HookCallbacks {
     size: Readonly<{ width: number; height: number }>
   ) => void
   onConnectionsChanged: (node: NodeHandle, event: ConnectionChangeEvent) => void
-  onBeforeConnect: (
+  canConnect: (node: NodeHandle, candidate: ConnectCandidate) => boolean
+  validateProperty: (
     node: NodeHandle,
-    event: BeforeConnectEvent
-  ) => boolean | void
+    change: PropertyChangeEvent
+  ) => PropertyValidation
   onPropertyChanged: (node: NodeHandle, event: PropertyChangeEvent) => void
   onHover: (node: NodeHandle, hovering: boolean) => void
   onDoubleClick: (node: NodeHandle) => void
-  onDragOver: (node: NodeHandle, event: DragEvent) => boolean | void
-  onDrop: (
-    node: NodeHandle,
-    event: DragEvent
-  ) => boolean | void | Promise<boolean | void>
+  canDrop: (node: NodeHandle, file: DraggedFile) => boolean
+  onDrop: DropHandler
   addMenuItem: CheckedMenuItem
+  setSerializeWidgets: boolean
   setSupply: Supplier
   onPromptSerialize: (node: NodeHandle) => PromptInputProjection | void
   onPreview: (node: NodeHandle, frame: PreviewFrame) => void
+}
+
+/** An `onDrop` with the `canDrop` answers of the builder that added it, which pick the files it gets. */
+interface DropHandler {
+  takes(node: NodeHandle, file: DraggedFile): boolean
+  handle(node: NodeHandle, file: File): unknown
 }
 
 export type HookName = keyof HookCallbacks
@@ -68,13 +76,15 @@ export const HOOK_NAMES = [
   'onSerialize',
   'onResized',
   'onConnectionsChanged',
-  'onBeforeConnect',
+  'canConnect',
+  'validateProperty',
   'onPropertyChanged',
   'onHover',
   'onDoubleClick',
-  'onDragOver',
+  'canDrop',
   'onDrop',
   'addMenuItem',
+  'setSerializeWidgets',
   'setSupply',
   'onPromptSerialize',
   'onPreview'
@@ -95,8 +105,15 @@ interface OpenBuilder {
   close(): void
 }
 
+/** What a builder knows of the type it extends beyond its definition. */
+export interface BuiltType {
+  readonly def: NodeDef
+  /** True if the type says its widget values are the user's content. */
+  readonly widgetsHoldUserContent: boolean
+}
+
 export function createNodeDefBuilder(
-  def: NodeDef,
+  { def, widgetsHoldUserContent }: BuiltType,
   pack: IssuedPack
 ): OpenBuilder {
   const callbacks: HookCallbackLists = {
@@ -107,18 +124,21 @@ export function createNodeDefBuilder(
     onSerialize: [],
     onResized: [],
     onConnectionsChanged: [],
-    onBeforeConnect: [],
+    canConnect: [],
+    validateProperty: [],
     onPropertyChanged: [],
     onHover: [],
     onDoubleClick: [],
-    onDragOver: [],
+    canDrop: [],
     onDrop: [],
     addMenuItem: [],
+    setSerializeWidgets: [],
     setSupply: [],
     onPromptSerialize: [],
     onPreview: []
   }
   let open = true
+  const takers: HookCallbacks['canDrop'][] = []
 
   function adder<K extends HookName, Given>(
     name: K,
@@ -133,7 +153,12 @@ export function createNodeDefBuilder(
     }
   }
 
-  function hook<K extends Exclude<HookName, 'addMenuItem'>>(name: K) {
+  function hook<
+    K extends Exclude<
+      HookName,
+      'addMenuItem' | 'setSerializeWidgets' | 'canDrop' | 'onDrop'
+    >
+  >(name: K) {
     return adder(name, (callback: HookCallbacks[K]) =>
       checkedHook(name, callback)
     )
@@ -160,20 +185,47 @@ export function createNodeDefBuilder(
     ),
     onResized: hook('onResized'),
     onConnectionsChanged: hook('onConnectionsChanged'),
-    onBeforeConnect: hook('onBeforeConnect'),
+    canConnect: hook('canConnect'),
+    validateProperty: hook('validateProperty'),
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),
     onDoubleClick: hook('onDoubleClick'),
-    onDragOver: hook('onDragOver'),
-    onDrop: hook('onDrop'),
+    canDrop: adder('canDrop', (callback: HookCallbacks['canDrop']) => {
+      const checked = checkedHook('canDrop', callback)
+      takers.push(checked)
+      return checked
+    }),
+    onDrop: adder(
+      'onDrop',
+      (callback: Parameters<NodeDefBuilder['onDrop']>[0]): DropHandler => ({
+        takes: (node, file) =>
+          takers.some(
+            (canDrop) =>
+              callListener('canDrop', () =>
+                asking('canDrop', () => canDrop(node, file))
+              ) === true
+          ),
+        handle: checkedHook('onDrop', callback)
+      })
+    ),
     addMenuItem: adder('addMenuItem', (item: unknown) =>
-      checkedReadable(
-        'addMenuItem',
-        'a menu item object',
-        item,
-        checkedMenuItem
+      checkedReadable('addMenuItem', 'a menu item object', item, (given) =>
+        checkedMenuItem(given, pack)
       )
     ),
+    setSerializeWidgets: adder('setSerializeWidgets', (serialize: unknown) => {
+      if (typeof serialize !== 'boolean') {
+        throw invalidArgument('setSerializeWidgets', 'a boolean', serialize)
+      }
+      if (!serialize && widgetsHoldUserContent) {
+        throw invalidArgument(
+          'setSerializeWidgets',
+          'a type whose widget values are not the user’s content, to stop saving them',
+          def.type
+        )
+      }
+      return serialize
+    }),
     addWidget: adder('onCreated', widgetAdder, 'addWidget'),
     hideWidget: adder('onCreated', widgetHider, 'hideWidget'),
     setSupply: hook('setSupply'),

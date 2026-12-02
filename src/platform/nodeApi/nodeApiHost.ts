@@ -32,7 +32,6 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
     afterHistoryRestore: toEach('afterHistoryRestore'),
     workflowLoaded: () =>
       versions.map((version) => version.workflowLoaded()).includes(true),
-    reapplyTypeColors: toEach('reapplyTypeColors'),
     deliverPreview: toEach('deliverPreview'),
     queue: {
       promptSubmitted: (

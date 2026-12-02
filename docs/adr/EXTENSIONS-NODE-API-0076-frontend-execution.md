@@ -356,11 +356,10 @@ input fed by a widget must produce the widget's value.
 - A build with a resolver defined costs one map lookup per executable node,
   and one view and one call per resolved node whose outputs are read. With a
   supplier applied, each graph in the prompt also costs one call per running
-  node of a type with suppliers (a pack that extends every type asks every
-  node), one view per node asked, and one pass over the graph's inputs.
+  node of a type with suppliers, one view per node asked, and one pass over the graph's inputs.
 - `resolvedSupplies` asks the suppliers on every read, and a supplier that
-  reads `view.self.properties` copies that node's properties on each read;
-  a pack that extends every type asks every node. No cost was measured.
+  reads `view.self.properties` copies that node's properties on each read.
+  No cost was measured.
 - `graphToPrompt` asks `omittedInputs` once per prompt entry; with no
   `onPromptSerialize` hook applied the call returns at once.
 - `ResolvedNodeDTO` and `SuppliedNodeDTO` depend on `ExecutableNodeDTO`'s

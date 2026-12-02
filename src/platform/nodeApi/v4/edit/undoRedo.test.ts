@@ -227,7 +227,6 @@ describe('edits through the real change tracker', () => {
   })
 
   it('adds no step for an edit that changes nothing the workflow saves', () => {
-    handleOf(source).setResizable(false)
     handleOf(source).setTitle('Source')
 
     expect(tracker.undoQueue).toHaveLength(0)

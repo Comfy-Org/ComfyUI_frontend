@@ -12,14 +12,13 @@ import type {
   NodeDefBuilder,
   Unsubscribe
 } from '@/platform/nodeApi/v4/types'
-import type { SelectorCandidate, TypeSelection } from './defSelector'
+import type { TypeSelection } from './defSelector'
 import { HOOK_NAMES, createNodeDefBuilder } from './nodeHooks'
 import type { HookCallbackLists, HookEntry, HookName } from './nodeHooks'
 
 /** A node type that extensions apply to: one the host registered, or one a pack defined. */
 export interface NodeType {
   readonly type: string
-  readonly category: string
   readonly nodeClass: typeof LGraphNode
   /** A new copy of the type's definition. */
   def(): NodeDef
@@ -111,13 +110,20 @@ export function createExtensions(installer: HookInstaller): Extensions {
   function applyIfSelected(
     extension: Extension,
     nodeType: NodeType,
-    candidate: SelectorCandidate
+    def: () => NodeDef
   ): void {
     const isLive = () =>
       extensions.has(extension) && nodeTypes.get(nodeType.type) === nodeType
-    if (!isLive() || !extension.selects(candidate)) return
+    if (!isLive() || !extension.selects(nodeType.type)) return
     const applied = callListener('extend', () => {
-      const opened = createNodeDefBuilder(candidate.def(), extension.pack)
+      const opened = createNodeDefBuilder(
+        {
+          def: def(),
+          widgetsHoldUserContent:
+            Reflect.get(nodeType.nodeClass, 'widgetsHoldUserContent') === true
+        },
+        extension.pack
+      )
       try {
         reportIfRejected('extend', extension.apply(opened.builder))
       } finally {
@@ -146,7 +152,7 @@ export function createExtensions(installer: HookInstaller): Extensions {
   function addExtension(extension: Extension): Unsubscribe {
     extensions.add(extension)
     for (const nodeType of Array.from(nodeTypes.values())) {
-      applyIfSelected(extension, nodeType, candidateFor(nodeType))
+      applyIfSelected(extension, nodeType, nodeType.def)
     }
     installer.demandChanged()
     return once(() => {
@@ -177,7 +183,7 @@ export function createExtensions(installer: HookInstaller): Extensions {
     extendOwnType: (nodeType, pack, apply) =>
       addExtension({
         pack,
-        selects: (candidate) => nodeTypes.get(candidate.type) === nodeType,
+        selects: (type) => nodeTypes.get(type) === nodeType,
         apply,
         appliedTo: new Set(),
         sequence: ++sequence,
@@ -187,9 +193,9 @@ export function createExtensions(installer: HookInstaller): Extensions {
     typeRegistered(nodeType) {
       removeApplications(nodeType.type, () => true)
       nodeTypes.set(nodeType.type, nodeType)
-      const candidate = candidateFor(nodeType)
+      const def = once(() => nodeType.def())
       for (const extension of Array.from(extensions)) {
-        applyIfSelected(extension, nodeType, candidate)
+        applyIfSelected(extension, nodeType, def)
       }
       installer.demandChanged()
     },
@@ -224,12 +230,4 @@ export function createExtensions(installer: HookInstaller): Extensions {
 
 function isOwn(extension: Extension): boolean {
   return extension.ownClass !== undefined
-}
-
-function candidateFor(nodeType: NodeType): SelectorCandidate {
-  return {
-    type: nodeType.type,
-    category: nodeType.category,
-    def: once(() => nodeType.def())
-  }
 }

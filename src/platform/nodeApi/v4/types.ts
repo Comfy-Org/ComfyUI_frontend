@@ -221,22 +221,18 @@ export interface NodeHandle {
   setShape(shape: NodeShape): boolean
   /**
    * Stores a copy of `value` as the workflow saves it; `undefined` deletes it. A value the workflow cannot save
-   * unchanged, or the name `cnr_id`, `aux_id` or `ver`, throws a `TypeError`. `false` if a pack's hook kept the old value.
+   * unchanged, or the name `cnr_id`, `aux_id` or `ver`, throws a `TypeError`. `false` if a pack's hook kept the old value or stored another.
    */
   setProperty(name: string, value: unknown): boolean
-  /** Not saved: a load gives the type's own. `serialize` must be a boolean; `false` throws a `TypeError` on a node whose type says its widget values are the user's content. */
-  setSerializeWidgets(serialize: boolean): boolean
   /** The top-left corner of the node's body, in graph space. Pass `{ x, y }`: a `Bounds` is refused for its extra fields. */
   setPosition(position: Point): boolean
   /** The size of the node's body, title bar excluded. */
   setSize(size: Size): boolean
   /**
-   * Requests one size that fits them, once. A resize callback that runs during the call may set another size, which stands,
-   * and a later resize is not held to them.
+   * Sets the height, once, to what the node's slots and widgets need; the width stays. A resize callback that runs during the
+   * call may set another size, which stands. Nodes have no size limits.
    */
-  setSizeConstraints(constraints: SizeConstraints): boolean
-  /** Not saved. A pinned node cannot be resized, and unpinning makes it resizable whatever was chosen. */
-  setResizable(resizable: boolean): boolean
+  fitHeight(): boolean
   /** Removes the node and its links. `false` too if it cannot be removed. */
   remove(): boolean
   /** The node's state now, frozen. */
@@ -244,10 +240,20 @@ export interface NodeHandle {
   readonly inputs: SlotCollection<InputSlotHandle>
   readonly outputs: SlotCollection<OutputSlotHandle>
   /**
-   * Adds a badge until the disposer is called or undo rebuilds the node; not an edit. Under Vue nodes, a badge
-   * added or removed after the node is first drawn shows or goes only when its badges are next recomputed (#24163).
+   * Shows `text` as the pack's status of the node, in the host's style for `level`, in both renderers; `null` clears it.
+   * One per pack per node; not an edit, not saved, and gone when undo or a load rebuilds the node. About 24 characters
+   * show; under Vue nodes a longer text shows whole, up to 200, in a tooltip.
    */
-  addBadge(badge: BadgeDef | (() => BadgeDef)): Unsubscribe
+  setStatus(
+    packId: PackId,
+    level: NodeStatusLevel,
+    text: string | null
+  ): boolean
+  /**
+   * Shows `fraction`, from 0 to 1, on the host's progress bar of the node; `null` clears the pack's. The latest pack's
+   * shows, and a running node's own progress shows over it. Not an edit and not saved.
+   */
+  setProgress(packId: PackId, fraction: number | null): boolean
 }
 
 /** `'never'` mutes the node and `'bypass'` passes its inputs through; the host's other modes read as `undefined`. */
@@ -267,16 +273,6 @@ export interface Bounds extends Point, Size {}
 
 export type NodeShape = 'default' | 'box' | 'round' | 'circle' | 'card'
 
-/** Limits in graph units, each zero or more. */
-export interface SizeConstraints {
-  readonly minWidth?: number
-  readonly minHeight?: number
-  readonly maxWidth?: number
-  readonly maxHeight?: number
-  /** Sets the height to what the node's slots and widgets need. */
-  readonly autoHeight?: boolean
-}
-
 export interface NodeSnapshot {
   readonly id: string
   readonly type: string
@@ -291,13 +287,8 @@ export interface NodeSnapshot {
   readonly size: Size
 }
 
-/** A label on a node's title bar. */
-export interface BadgeDef {
-  readonly text: string
-  /** The text color. */
-  readonly color?: string
-  readonly bgColor?: string
-}
+/** How a status reads: the host gives each its own style. */
+export type NodeStatusLevel = 'info' | 'warning' | 'error'
 
 export interface NodeInit {
   /** The type's own title when left out. */
@@ -359,8 +350,8 @@ export type SlotDirection = 'none' | 'up' | 'down' | 'left' | 'right' | 'center'
 export type SlotType = string | readonly string[]
 
 /**
- * What `modify` changes; a subgraph node's slots take no patch. A load gives a slot its type
- * makes its name, type, shape, localizedName, widget and place back, and brings a removed one back.
+ * What `modify` changes; a subgraph node's slots take no patch, and a shape is set only when a slot is added or
+ * defined. A load gives a slot its type makes its name, type, shape, localizedName, widget and place back, and brings a removed one back.
  */
 export interface SlotPatch {
   /** A name no other slot on the node's side has, or `''`, which several may have. */
@@ -369,12 +360,6 @@ export interface SlotPatch {
   readonly localizedName?: string | null
   /** An output's links take the new type; an input's link is kept. */
   readonly type?: SlotType
-  /** The dot's color when the slot is connected; the canvas renderer draws it, Vue nodes not yet (#24161). */
-  readonly color?: string | null
-  /** The dot's color when the slot is not connected; as for `color` (#24161). */
-  readonly colorWhenUnconnected?: string | null
-  /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
-  readonly shape?: SlotShape | null
   /** The direction links leave the slot in, in either renderer; only the canvas renderer moves the label for it. */
   readonly direction?: SlotDirection | null
 }
@@ -471,7 +456,7 @@ export interface SlotCollection<THandle> {
 }
 
 export interface DefRegistry {
-  /** Replays `apply` for matching types and later registrations; hooks affect newly joined nodes until disposed.
+  /** Runs `apply` for each type `selector` lists, now and whenever it registers; hooks affect newly joined nodes until disposed.
    * Pass the `registerPack` result to scope these hooks and their saved fields to that pack. */
   extend(
     packId: PackId,
@@ -492,17 +477,8 @@ export interface DefRegistry {
   has(type: string): boolean
   /** Every node definition, in the order its type first registered. */
   all(): readonly NodeDef[]
-  /** Reloads the node definitions. Resolves `false` if the server refused them and nothing changed; rejects if fetching failed. */
-  refresh(): Promise<boolean>
-  /** Calls `listener` after each reload of the node definitions, whoever asked. */
-  onRefreshed(listener: () => void): Unsubscribe
   /** The color links of a data type are drawn in, or `undefined` if nothing colors the type. */
   typeColor(type: string): string | undefined
-  /**
-   * Colors the links of a data type the palette leaves uncolored, such as one the pack introduces, until unsubscribed.
-   * A type the palette colors, or one another call colors, throws a `TypeError`.
-   */
-  setTypeColor(type: string, color: string): Unsubscribe
   /** The colors of an entry of the node color menu, such as `red`. */
   nodeColor(name: string): NodeColor | undefined
   isTypeCompatible(outputType: string, inputType: string): boolean
@@ -519,12 +495,8 @@ export interface NodeColor {
   readonly groupColor: string
 }
 
-export type DefSelector =
-  | string
-  | readonly string[]
-  | RegExp
-  | { readonly category: string | RegExp }
-  | ((def: NodeDef) => boolean)
+/** The types an extension applies to: a type name, or a list of at least one. A pattern, a test, a category or `'*'` is refused. */
+export type DefSelector = string | readonly string[]
 
 /**
  * Extends one node type. Its methods throw a `TypeError` once the callback
@@ -544,10 +516,7 @@ export interface NodeDefBuilder {
       data: Readonly<Record<string, unknown>>
     ) => void
   ): void
-  /**
-   * A node is leaving the graph its workflow owns: removed, rebuilt by a load, undo or redo, or the graph released (its tab closed,
-   * or a sync reloading a clean tab not on screen). Opening another document removes none. Its handle reads it unless its tab is not on screen.
-   */
+  /** The host reported a node leaving the graph its workflow owns; the node's handle may already be retired. */
   onRemoved(callback: (node: NodeHandle) => void): void
   /** The server finished running a node. */
   onExecuted(
@@ -565,33 +534,49 @@ export interface NodeDefBuilder {
   onConnectionsChanged(
     callback: (node: NodeHandle, event: ConnectionChangeEvent) => void
   ): void
-  /** A link is about to be made to or from a node. Returning `false` refuses it, as does a hook that removes or moves either end. */
-  onBeforeConnect(
-    callback: (node: NodeHandle, event: BeforeConnectEvent) => boolean | void
+  /**
+   * Asked, while a link is dragged and before one is made (not when links are restored), whether a node's slot may link
+   * to the other end; `false` refuses. It only answers: an edit it makes throws a `TypeError`.
+   */
+  canConnect(
+    callback: (node: NodeHandle, candidate: ConnectCandidate) => boolean
   ): void
-  /** One of a node's properties was set, or restored from a saved workflow. */
+  /**
+   * Asked whether a value may be stored for a property, not for one a load restores; each hook sees the value the one before
+   * normalised it to, and the first refusal keeps the old value and shows its message. It only answers: an edit throws.
+   */
+  validateProperty(
+    callback: (
+      node: NodeHandle,
+      change: PropertyChangeEvent
+    ) => PropertyValidation
+  ): void
+  /** One of a node's properties was set, or restored from a saved workflow; `event.value` is what was stored. */
   onPropertyChanged(
     callback: (node: NodeHandle, event: PropertyChangeEvent) => void
   ): void
   /** The pointer entered or left a node, in either renderer. */
   onHover(callback: (node: NodeHandle, hovering: boolean) => void): void
-  /** A node was double-clicked in the canvas renderer, and under Vue nodes once #24162 lands; not on a widget or slot. */
-  onDoubleClick(callback: (node: NodeHandle) => void): void
-  /** A browser drag is over a node, in either renderer, not in app mode. Returning `true` marks the node as the drop target. */
-  onDragOver(
-    callback: (node: NodeHandle, event: DragEvent) => boolean | void
-  ): void
   /**
-   * A browser drop on a node, which the editor awaits; `true` claims it from the editor. Not asked if the type's own
-   * handling claims it. Canvas asks the drop target; Vue nodes, any node dropped on; app mode, none.
+   * A node of a listed type was double-clicked in the canvas renderer, and under Vue nodes once #24162 lands; not on a
+   * widget or slot.
    */
-  onDrop(
-    callback: (
-      node: NodeHandle,
-      event: DragEvent
-    ) => boolean | void | Promise<boolean | void>
-  ): void
+  onDoubleClick(callback: (node: NodeHandle) => void): void
+  /**
+   * Asked, synchronously, for each file a browser drag holds over a node, and again for each file dropped, in either
+   * renderer, not in app mode; not if the type's own handling takes the drag. `true` takes the file: the node is the
+   * drop target and the editor leaves the drop alone. Canvas asks the drop target; Vue nodes, any node dropped on.
+   * It only answers: an edit it makes throws a `TypeError`.
+   */
+  canDrop(callback: (node: NodeHandle, file: DraggedFile) => boolean): void
+  /** Gets each dropped file a `canDrop` of the same builder took. The editor does not wait for it; a rejection is reported. */
+  onDrop(callback: (node: NodeHandle, file: File) => void | Promise<void>): void
   addMenuItem(item: NodeMenuItem): void
+  /**
+   * Whether each node of the type saves its widget values, set as it joins a graph; the last extension to set it wins.
+   * `false` throws a `TypeError` for a type whose widget values are the user's content.
+   */
+  setSerializeWidgets(serialize: boolean): void
   /** Adds the widget `def` describes to each node of the type as it is made. */
   addWidget(def: WidgetDef): void
   /** Hides the widget named `name` on each node of the type as it is made. */
@@ -619,8 +604,11 @@ interface NodeMenuEntry {
   readonly label: string | ((node: NodeHandle) => string)
   /** Shown only when this returns `true`. */
   when?(node: NodeHandle): boolean
-  /** Lower comes first; none counts as 0. Ties keep the order they were added in. */
-  readonly order?: number
+  /**
+   * Where the item sits among its pack's items: `'seed/2'` or `['seed', '2']`, compared segment by segment, numbers by
+   * value; none counts as `'0'`, and ties keep the order added. Items whose orders share a first segment of two or more form a group.
+   */
+  readonly order?: string | readonly string[]
 }
 
 interface NodeMenuCommand extends NodeMenuEntry {
@@ -649,6 +637,14 @@ export interface NodeCreatedEvent {
   readonly loading: boolean
 }
 
+/** A file a browser drag holds. */
+export interface DraggedFile {
+  /** `undefined` while the file is dragged: the browser gives the name only at the drop. */
+  readonly name: string | undefined
+  /** The MIME type, or `''`. */
+  readonly type: string
+}
+
 export interface ConnectionChangeEvent {
   readonly side: SlotSide
   /** The slot's index when the link changed. */
@@ -664,7 +660,7 @@ export interface ConnectionChangeEvent {
   readonly peerIndex: number | undefined
 }
 
-export interface BeforeConnectEvent {
+export interface ConnectCandidate {
   /** Which of the node's own slots the link would use. */
   readonly side: SlotSide
   readonly index: number
@@ -675,13 +671,19 @@ export interface BeforeConnectEvent {
   readonly peerType: string
 }
 
+/**
+ * A `validateProperty` answer: `true` takes the value, `{ valid: true, value }` stores `value` instead, and
+ * `{ valid: false, message? }` refuses the change. Any other answer refuses it and is reported.
+ */
+export type PropertyValidation =
+  | true
+  | { readonly valid: true; readonly value: unknown }
+  | { readonly valid: false; readonly message?: string }
+
 export interface PropertyChangeEvent {
   readonly name: string
   /** A frozen copy of the new value, as a workflow would save it. */
   readonly value: unknown
-  /** Stores a detached workflow-savable value; the last call wins, and a load keeps its restored value.
-   * Throws `TypeError` for an unsavable value, a reserved pack property or a call after the hook returns. */
-  setValue(value: unknown): void
 }
 
 export interface ExecutionResult {
@@ -730,7 +732,7 @@ export interface NodeDefinition {
   readonly inputs?: readonly NodeDefinitionSlot[]
   readonly outputs?: readonly NodeDefinitionOutput[]
   readonly presentation?: NodePresentation
-  /** Widgets each node of the type gets as it is made, after its inputs. Saved only with `setSerializeWidgets(true)`. */
+  /** Widgets each node of the type gets as it is made, after its inputs. Saved only with the builder's `setSerializeWidgets(true)`. */
   readonly widgets?: readonly WidgetDef[]
   /**
    * Says what each output stands for when a prompt is built, which leaves the node itself out.
@@ -817,7 +819,7 @@ export interface WidgetHandle {
   setHidden(hidden: boolean): boolean
   isDisabled(): boolean | undefined
   setDisabled(disabled: boolean): boolean
-  /** False if the widget is kept out of its node's saved values; a node saves none unless `setSerializeWidgets(true)` or its type says so. */
+  /** False if the widget is kept out of its node's saved values; a node saves none unless its type says so, as a builder's `setSerializeWidgets(true)` does. */
   isSerialized(): boolean | undefined
   /**
    * Fixes the height the widget takes on its node, in graph units (under Vue nodes, at least that), and grows the

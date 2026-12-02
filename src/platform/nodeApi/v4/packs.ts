@@ -4,6 +4,7 @@ import { isNodeCanonicalField } from '@/lib/litegraph/src/extensionPersistence'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
+import { getNodeSource } from '@/types/nodeSource'
 import type { ServedPack } from '@/platform/nodeApi/shared/versionHost'
 import type { PackId } from './types'
 
@@ -11,6 +12,8 @@ export interface IssuedPack {
   readonly packId: PackId
   /** True if the backend verified the pack; a verified pack stamps its nodes. */
   readonly verified: boolean
+  /** The name the editor shows for the pack, from its folder as the node source badge shows it. */
+  readonly displayName: string
 }
 
 export interface Packs {
@@ -36,6 +39,10 @@ export function refusePackProperty(member: string, name: string): void {
       name
     )
   }
+}
+
+function shownName(segment: string): string {
+  return getNodeSource(`custom_nodes.${segment}`).displayText
 }
 
 const META_NEEDED = "import.meta, or an object with the module's url"
@@ -124,7 +131,11 @@ export function createPacks(extensionsUrl: () => string): Packs {
   ): PackId {
     const known = verified.get(segment)
     if (known?.id === id && known.version === version) return known
-    const packId = issue({ verified: true }, id, version)
+    const packId = issue(
+      { verified: true, displayName: shownName(segment) },
+      id,
+      version
+    )
     verified.set(segment, packId)
     return packId
   }
@@ -182,7 +193,8 @@ export function createPacks(extensionsUrl: () => string): Packs {
     }
     const folderKey = `folder:${segment}`
     const packId =
-      unverified.get(folderKey) ?? issue({ verified: false }, folderKey)
+      unverified.get(folderKey) ??
+      issue({ verified: false, displayName: shownName(segment) }, folderKey)
     unverified.set(folderKey, packId)
     return packId
   }

@@ -133,9 +133,9 @@ flowchart TD
 
 6. `updateNode(node, patch)` checks the whole patch and leaves omitted fields
    alone. Fields apply in a fixed order (title, mode, collapsed, colors,
-   shape, properties, serializeWidgets, position, size, sizeConstraints,
-   resizable), whatever the order of the patch's keys, so `size` and
-   `sizeConstraints` together fit the new size to the constraints.
+   shape, properties, position, size, fitHeight),
+   whatever the order of the patch's keys, so `size` and `fitHeight`
+   together fit the new size's height.
    - `mode` is `'always'`, `'never'` or `'bypass'`. LiteGraph's `ON_EVENT`
      and `ON_TRIGGER` have no name: ComfyUI gives them no meaning (the prompt
      builder skips only `NEVER` and `BYPASS`), no stored pack uses them, and
@@ -152,33 +152,31 @@ flowchart TD
      (5 stored calls): the edit goes through `setProperty`, then removes the
      name, and deleting an absent property changes nothing and answers
      `true`. If the node or a pack's hook keeps a value (a refusal, or
-     `setValue`), `updateNode` answers `false` and the rest of the patch
+     `validateProperty` refusing it or storing another), `updateNode` answers `false` and the rest of the patch
      stays applied.
    - `position` and `size` need finite numbers, and a size cannot be
      negative. `size` goes through `node.setSize`, so `onResize` runs.
-7. `sizeConstraints` resizes the node into the limits once: width and height
-   are clamped between their minimum and maximum, and `autoHeight` first
-   sets the height to `node.computeSize()`'s. The fitted size is requested
-   once, through `setSize`; the node's `onResize` runs inside that call and
-   may set another size, which stands, so the size when the call returns can
-   be outside the limits. A later resize, by the user or a pack, is not held
-   to them either. Each limit must be finite and zero or more,
-   and a minimum may not exceed its maximum. Holding a node to limits needs a
-   host owner both renderers honor (see "Known gaps in the host"). Every
-   field stays in 4.0 because the converted packs use each one: of 86
-   calls in 50 packs, `autoHeight` is in 59 calls (33 packs), `minWidth` in
-   49 (36), `minHeight` in 38 (29), `maxWidth` in 6 (3) and `maxHeight` in
-   6 (3). The maximums fix a node to one size (mxToolkit's sliders,
-   radar-weight-node, a pose editor) or cap a viewer's height; with no
-   field unused, none is dropped.
-8. `resizable` sets the node's flag to the pack's choice unless the node is
-   pinned, as the host keeps a pinned node unresizable. The API keeps no
-   copy of the choice: LiteGraph's `pin()` sets the flag to `!pinned`, so
-   pinning and unpinning a node makes it resizable whatever the pack chose,
-   and the API keeps that host behavior
+7. Nodes have no size limits, by intent. `fitHeight` (`NodeHandle.fitHeight()`)
+   sets the height once to `node.computeSize()`'s, keeping the width,
+   through `setSize`; the node's `onResize` runs inside that call and may set
+   another size, which stands. A patch takes it only as `fitHeight: true`.
+   - The 4.0 proposal's `sizeConstraints` (`setSizeConstraints`) also clamped
+     the node between `minWidth`, `minHeight`, `maxWidth` and `maxHeight`,
+     once. The limits are cut, and the patch field and the setter with them;
+     `updateNode` refuses `sizeConstraints` as an unknown field. Of 86
+     converted calls in 50 packs, `autoHeight` is in 59 (33 packs) and
+     becomes `fitHeight()`; the converter lists every call that set a limit
+     for a person. A clamp held for one call only, and holding a node to
+     limits would need a host owner both renderers honor.
+8. `resizable` is cut from 4.0, and with it `NodeHandle.setResizable`: a
+   patch that names it is refused as an unknown field. A defined type's
+   `presentation.resizable` (ADR-EXTENSIONS-NODE-API-0071 decision 10) stays,
+   so a pack still says once, per type, that the user may not resize its
+   nodes. One converted pack called the setter (rgthree-comfy's reroute, 5
+   sites, from a property the user toggles); the converter lists them for a
+   person. LiteGraph's `pin()` still sets the flag to `!pinned`, so unpinning
+   a node of such a type makes it resizable
    ([#23731](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23731)).
-   The flag is not saved, so a node undo or a load rebuilds has the type's
-   own. There is no `isResizable()`: no stored pack reads it back.
 9. `removeNode(node)` removes the node through `LGraph.remove`, which removes
    its links. It returns `false` if the node is gone or the host keeps it
    (`ignore_remove`).
@@ -281,20 +279,38 @@ flowchart TD
     `byName`, and is refused where a pack asked for one slot (`remove`,
     `connectTo`).
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
-    type, colors, shape and direction, and an input's `widget`. A slot's
+    type and direction, and an input's `widget`. A slot's
     position is deferred from 4.0, in the patch and in `snapshot()`: two
     converted packs set it through a typed patch (comfyui-mxtoolkit,
     comfyui-radar-weight-node) and rgthree through a patch it builds; the
     host places a widget's socket by its widget and does not save that
     position, and Vue nodes lay slots out themselves. The converter drops
     the field from those patches and lists each site for a person.
-    - The canvas renderer draws the colors and the shape; under Vue nodes the
-      dot keeps its type's color and is round
+    - A slot's `color` and `colorWhenUnconnected` are cut from 4.0 and
+      refused as unknown fields: a pack colors its own slot types with the
+      CSS variable `--color-datatype-<TYPE>`, which Nodes 2.0 reads and the
+      classic canvas does not (ADR-EXTENSIONS-NODE-API-0071 decision 33).
+      Three converted packs set them (cg-use-everywhere, comfyui-kjnodes
+      and rgthree-comfy, mxToolkit excluded); the converter drops the fields and lists each
+      site for a person.
+    - A slot's shape is declared when the slot is made: `SlotOptions.shape`
+      when a pack adds it, `NodeDefinitionOutput.shape` in a definition.
+      Nothing changes it afterwards, so `shape` in a patch is cut from 4.0
+      and refused as an unknown field. Of the 41 shape writes in the
+      converted corpus and its V1 sources (mxToolkit excluded), 39 fix a
+      slot's shape when it is created, almost all `'optional'` on host types
+      such as `IMAGE` or `*` that are required elsewhere, so a shape per
+      type would be wrong for them; 2 change it later (comfyui-kjnodes
+      `image_transform.js` switches outputs between `'list'` and
+      `'default'`), which the converter lists for a person. The one use
+      that is per type, rgthree's relay output of its own type, is a
+      definition output, and its shape (`'directional'`) is deferred. So no
+      startup declaration of a slot type's shape (`defineSlotType`) is
+      added.
+    - The canvas renderer draws the shape; under Vue nodes the dot is round
       ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
-      while `direction` shapes the links in both renderers. The slot colors
-      and shapes stay in 4.0: rgthree-comfy, comfyui-kjnodes,
-      cg-use-everywhere and comfyui-mxtoolkit set them, and the canvas
-      renderer is the default. The `'directional'` shape, an arrow, is
+      while `direction` shapes the links in both renderers. The
+      `'directional'` shape, an arrow, is
       deferred: only rgthree's relay uses it (1 pack), and Vue nodes draw it
       as a circle, so it waits for #24161. A host slot drawn as an arrow
       snapshots as `'default'`, as any shape with no name here does.
@@ -315,7 +331,7 @@ flowchart TD
       goes through `setOutputDataType`, which retypes its links; an input's
       link is kept.
     - `null` or `undefined` clears a field that has a default (label,
-      localized name, colors, shape, direction). Decisions 24 and
+      localized name, direction). Decisions 24 and
       26 say what a load gives back and refuse a subgraph node's slots.
 17. `addInput` and `addOutput` append through `node.addInput` and
     `node.addOutput` with the same name rule. `removeSlot` removes one through
@@ -376,29 +392,40 @@ flowchart TD
     changed. The one group edit is its bounds (decision 28).
 22. `snapshot()` reads the live node and returns `undefined` once it is
     gone. `isSerializingWidgets()` is withdrawn: one converted site read it
-    (Crystools), against 28 sites in 13 packs that only set it with
-    `setSerializeWidgets`, which stays; a widget's `isSerialized()` still
-    says whether its own value is saved. The snapshot is a frozen copy of
+    (Crystools), against 28 sites in 13 packs that only set it; the setter
+    moved to the type (decision 25). A widget's `isSerialized()` still says
+    whether its own value is saved. The snapshot is a frozen copy of
     the node's identity, title, mode, flags, colors, shape, position and
     size; a shape with no name here reads as `'default'`, and a mode with no
     name as `undefined`, in `getMode()` too. The names are a `Map`, so a mode stored
     as `'toString'` or `'__proto__'` finds no inherited member.
-23. `addBadge(badge)` is a registration, not an edit: badges are not saved
-    and make no undo step. It pushes an `LGraphBadge` onto `node.badges` and
-    returns a disposer that removes that entry only and is safe to call
-    twice. An object badge is read once. A function badge is one
-    `LGraphBadge` whose text and colors the function sets each time the
-    canvas draws it; a function that throws or returns something that is
-    not a badge is reported once and hides the badge from then on. A
-    badge's `onClick` is deferred from 4.0: three converted packs give one,
-    two of them for a "?" help badge that a menu item can carry; `addBadge`
-    refuses it as an unknown field, and the converter drops it and lists the
-    site for a person. The host's clickable badges stay as they are.
-    Rebuilding the node removes the badge, and a gone
-    node gets a disposer that does nothing. Under Vue nodes a badge added or
-    removed after the node is first drawn shows or goes only when the
-    node's badges are next recomputed
-    ([#24163](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24163)).
+23. A pack shows a node's state, not overlays of its own:
+    `setStatus(packId, level, text)` shows one status per pack per node,
+    `'info'`, `'warning'` or `'error'`, in the host's style for the level in
+    both renderers, and `null` clears it; `setProgress(packId, fraction)`
+    shows a fraction from 0 to 1 on the host's progress bar of the node, the
+    latest pack's showing, and a running node's own progress over it. Both
+    are registrations, not edits: not saved, no undo step, gone when undo or
+    a load rebuilds the node, and `false` for a node that is gone. The host
+    owns them (`systems/nodeStatus.ts`): a reactive store per node, read by
+    the badge rows both renderers draw (`badgeSystem.ts`; the classic
+    canvas's `drawBadges`, Vue nodes' `NodeBadges.vue` as a `status` group)
+    and by both progress bars (`LGraphNode.drawProgressBar` through a
+    provider in `nodeBadgeDraw.ts`, and `NodeProgressBar.vue`). Because the
+    store is reactive, a status set after a Vue node is first drawn shows at
+    once. The badge shows `NODE_STATUS_TEXT_LIMIT` (24) characters, a longer
+    text cut with an ellipsis, and Vue nodes show the whole text, up to
+    `NODE_STATUS_TOOLTIP_LIMIT` (200), in a tooltip; the classic canvas has
+    no tooltip for it.
+    - The 4.0 proposal's `addBadge(badge)`, with the pack's colors, a badge
+      function asked on every draw, and a disposer, is withdrawn: 16 sites
+      in 7 converted packs, mxToolkit excluded, show state (a missing
+      preset, a relay's readout, a detector's state, a resolution), which a
+      status covers, or a help "?" marker (comfyui-kjnodes,
+      comfyui-videohelpersuite), which the host's node help covers. The
+      converter lists every site for a person. Its `onClick`, already
+      deferred, goes with it; the host's own clickable badges stay as they
+      are.
 
 ### Persistence limits
 
@@ -419,7 +446,7 @@ leaves the graph feeding execution the wrong data.
       constructor's order, then any other saved input; each declared output,
       matched by position, takes back the same fields. So after a load a
       renamed declared input is the declared input plus a second input under
-      the new name, a retyped, reshaped or retranslated declared slot has the
+      the new name, a retyped or retranslated declared slot has the
       type's value again, a removed or reordered declared slot is back in
       place, and a declared input that stopped being a widget's socket is
       one again.
@@ -444,22 +471,28 @@ leaves the graph feeding execution the wrong data.
     input's source to the declared input and removes the renamed one), or
     shows another name with `label`, which a load keeps.
 
-25. Widget saving. A backend type, a Note, a MarkdownNote and a PrimitiveNode
-    turn `serialize_widgets` on in their constructors, and the flag is not
-    saved, so after `false` the next load turns saving on again with no
-    widget values to restore. `serializeWidgets: false` is applied as the
-    host applies it, except on a node whose widgets hold only what the user
-    typed (a note's text, a primitive's value), where it is refused: no pack
-    owns such a node, so a pack would erase the user's content at the next
-    undo, redo or reload. The node's class says so with the static
-    `widgetsHoldUserContent`, a field of LiteGraph's node constructor type
-    that the host's `Note`, `MarkdownNote` and `PrimitiveNode` classes set,
-    so the rule has one owner and a type that later holds user content (a
-    pack's own note) opts in by setting it. The refusal names the property,
-    not the types. Two other host lists name the notes (the change tracker's
-    non-executable types, app mode's hidden types); they answer other
-    questions and stay as they are. None of the six stored V2 calls that
-    turn widget saving off targets those three types.
+25. Widget saving is declared per type: the builder's
+    `setSerializeWidgets(serialize)`, in an `extend` or a definition's
+    `apply`, sets `serialize_widgets` on each node of the type as it joins a
+    graph, a load's nodes included, before its `onCreated` hooks; the last
+    extension to set it wins. It is not an edit, so it is no undo step and
+    works while a load is about to give the node its saved state, when an
+    edit answers `false`. The node handle's setter and `updateNode`'s
+    `serializeWidgets` field are withdrawn: all 28 converted calls, in 13
+    packs, set a fixed `true` or `false` per type in `onCreated`, and the
+    converter moves each to the builder.
+    - `false` is refused with a `TypeError` for a type whose widgets hold
+      only what the user typed (a note's text, a primitive's value): no pack
+      owns such a node, so a pack would erase the user's content at the next
+      undo, redo or reload. The node's class says so with the static
+      `widgetsHoldUserContent`, a field of LiteGraph's node constructor type
+      that the host's `Note`, `MarkdownNote` and `PrimitiveNode` classes set,
+      so the rule has one owner and a type that later holds user content (a
+      pack's own note) opts in by setting it. The refusal names the property,
+      not the types. Two other host lists name the notes (the change
+      tracker's non-executable types, app mode's hidden types); they answer
+      other questions and stay as they are. None of the converted calls that
+      turn widget saving off targets those three types.
 26. A subgraph node's slots are its subgraph's inputs and outputs, which
     execution maps by position; an edit to the node's own list would feed a
     source to another input. So every slot edit on a subgraph node is
@@ -548,29 +581,27 @@ unusable argument leaves: always the document unchanged, with a `TypeError`.
 "Gone" is what a call does with a handle whose entity is deleted or whose
 document is no longer open.
 
-| Edit                                     | Host owner it goes through                                                                                        | Step                                                                   | Gone                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------- |
-| `updateNode` `title`                     | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                                   | One step                                                               | `false`, nothing changed               |
-| `updateNode` `mode`                      | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                                    | One step                                                               | `false`                                |
-| `updateNode` `collapsed`                 | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                             | One step                                                               | `false`                                |
-| `updateNode` `color`, `bgColor`, `shape` | `LGraphNode` setters: node state store                                                                            | One step                                                               | `false`                                |
-| `updateNode` `properties`                | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name       | One step                                                               | `false`                                |
-| `updateNode` `serializeWidgets`          | `LGraphNode.serialize_widgets`; `false` refused on a node whose class sets `widgetsHoldUserContent` (decision 25) | One step; a load gives the type's own value                            | `false`                                |
-| `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                            | One step                                                               | `false`                                |
-| `updateNode` `size`, `sizeConstraints`   | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                            | One step                                                               | `false`                                |
-| `updateNode` `resizable`                 | `LGraphNode.resizable` (node state store); the host's unpin sets it to `true`                                     | No step: not saved                                                     | `false`                                |
-| `updateNode` with several fields         | All of the above in one transaction                                                                               | One step for the patch                                                 | `false`                                |
-| `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                             | One step                                                               | `false`                                |
-| `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent             | One step                                                               | `undefined`, nothing added             |
-| `updateSlot`                             | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)         | One step                                                               | `false`                                |
-| `addInput`, `addOutput`                  | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                                    | One step                                                               | `undefined`, nothing added             |
-| `removeSlot`                             | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                              | One step                                                               | `false`                                |
-| `reorderSlots`                           | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node                | One step; `false` if the link store refuses, slots and links unchanged | `false`                                |
-| `connect`                                | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent           | One step; `undefined` if the host refuses                              | `undefined`                            |
-| `disconnect`                             | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent              | One step; `false` and no step for a slot with no link                  | `false`                                |
-| `batch`                                  | The change tracker's transaction around the pack's function                                                       | One step for all edits inside                                          | Each edit inside answers for itself    |
-| `updateGroup` `bounds`                   | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28)       | One step                                                               | `false`                                |
-| `addBadge` (registration)                | `LGraphNode.badges`                                                                                               | No step: not saved                                                     | No badge, a disposer that does nothing |
+| Edit                                       | Host owner it goes through                                                                                                         | Step                                                                   | Gone                                |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------- |
+| `updateNode` `title`                       | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                                                    | One step                                                               | `false`, nothing changed            |
+| `updateNode` `mode`                        | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                                                     | One step                                                               | `false`                             |
+| `updateNode` `collapsed`                   | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                                              | One step                                                               | `false`                             |
+| `updateNode` `color`, `bgColor`, `shape`   | `LGraphNode` setters: node state store                                                                                             | One step                                                               | `false`                             |
+| `updateNode` `properties`                  | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name                        | One step                                                               | `false`                             |
+| `updateNode` `position`                    | `LGraphNode.pos` setter: a `moveNode` layout operation                                                                             | One step                                                               | `false`                             |
+| `updateNode` `size`, `fitHeight`           | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                                             | One step                                                               | `false`                             |
+| `updateNode` with several fields           | All of the above in one transaction                                                                                                | One step for the patch                                                 | `false`                             |
+| `removeNode`                               | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                                              | One step                                                               | `false`                             |
+| `addNode`                                  | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent                              | One step                                                               | `undefined`, nothing added          |
+| `updateSlot`                               | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)                          | One step                                                               | `false`                             |
+| `addInput`, `addOutput`                    | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                                                     | One step                                                               | `undefined`, nothing added          |
+| `removeSlot`                               | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                                               | One step                                                               | `false`                             |
+| `reorderSlots`                             | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node                                 | One step; `false` if the link store refuses, slots and links unchanged | `false`                             |
+| `connect`                                  | `LGraphNode.connect`: the type check, `canConnect` at both ends, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent | One step; `undefined` if the host refuses                              | `undefined`                         |
+| `disconnect`                               | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent                               | One step; `false` and no step for a slot with no link                  | `false`                             |
+| `batch`                                    | The change tracker's transaction around the pack's function                                                                        | One step for all edits inside                                          | Each edit inside answers for itself |
+| `updateGroup` `bounds`                     | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28)                        | One step                                                               | `false`                             |
+| `setStatus`, `setProgress` (registrations) | `systems/nodeStatus.ts`, drawn by both renderers' badges and progress bars                                                         | No step: not saved                                                     | `false`                             |
 
 In a document bound to a shared document, `updateSlot`, `addInput`,
 `addOutput`, `removeSlot` and `reorderSlots` answer as in the "Gone" column and make no step (decision 27).
@@ -623,12 +654,6 @@ ADR-EXTENSIONS-NODE-API-0070.
 - **Slot identity across undo** (decision 14). Ticket draft: _Title:_ "Give
   node slots an id that survives serialization". _Direction:_ a slot id kept
   in the saved workflow, as links keep theirs.
-- **Size limits after the call** (decision 7). LiteGraph's resize uses
-  `computeSize` and `constructor.min_height`, and the Vue renderer reads the
-  element's CSS `min-width` and measures content. Ticket draft: _Title:_
-  "Give nodes a declared minimum and maximum size that both renderers
-  honor". _Direction:_ a min/max size in the node's layout state, read by
-  `useNodeResize` and by LiteGraph's resize.
 - **Floating links on an input reorder** (decision 18).
   `replaceNodeInputs` does not move floating links, so after an input
   reorder a floating link names whichever input moved to its index. This is
@@ -646,27 +671,23 @@ ADR-EXTENSIONS-NODE-API-0070.
   [#23382](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23382)). The
   API refuses these edits on a shared document and applies them everywhere
   else; once core announces them, the refusal is removed.
-- **Vue nodes** (Nodes 2.0 team). Late badges
+- **Vue nodes** (Nodes 2.0 team). Late legacy badges
   ([#24163](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24163)):
   `usePartitionedBadges` computes from `node.badges`, a plain array no
-  reactive state depends on, and the API cannot make it reactive without
-  changing a host object's field. Slot visuals
+  reactive state depends on, so a V1 badge added late shows only when the
+  badges are next recomputed; a pack status is reactive. Slot visuals
   ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)):
-  `SlotConnectionDot.vue` colors a dot by its type only and draws
-  `RenderShape.ARROW` as a circle, which is why `'directional'` is
-  deferred. Double click
+  `SlotConnectionDot.vue` draws `RenderShape.ARROW` as a circle, which is
+  why `'directional'` is deferred. Double click
   ([#24162](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24162),
   ADR-EXTENSIONS-NODE-API-0071 decision 28).
 - **Unpinning makes a node resizable** (decision 8,
   [#23731](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23731)).
-  `updateNode`'s `resizable: false` and a definition's
-  `presentation.resizable: false` last until the user unpins the node.
+  A definition's `presentation.resizable: false` lasts until the user
+  unpins the node.
   _Direction:_ leave `resizable` alone in `pin()` and `configure()`, and have
   the resize paths check `pinned` as well; `chooseResizable` in
   `edit/nodeSizing.ts` then sets the flag to the choice alone.
-- **A resizable choice after undo** (decision 8). Undo rebuilds nodes from
-  the saved workflow, which does not hold the flag. Saving it would change
-  the workflow format.
 
 ## Alternatives considered
 
@@ -687,9 +708,9 @@ ADR-EXTENSIONS-NODE-API-0070.
 - **Rolling back a failed batch.** Main has no inverse for most edits, and
   restoring the tracker's last snapshot would also discard edits the user
   made before the batch.
-- **Holding size constraints with a resize hook on the node**, as V2 did by
+- **Holding size limits with a resize hook on the node**, as V2 did by
   chaining `node.onResize`. The Vue renderer's resize does not call it, and
-  it put API behavior on host objects.
+  it put API behavior on host objects. Nodes have no size limits in 4.0.
 - **Putting a resizable choice back after the host's unpin**, with a
   graph-intent listener. It made a second writer of a host field, outside
   the edit runner and the undo step; the fix belongs in `pin()`.
@@ -715,8 +736,6 @@ ADR-EXTENSIONS-NODE-API-0070.
   reused in both directions. LiteGraph's `NAMED_SHAPES` is not exported, so
   the snapshot keeps the reverse table, and a write passes the name to the
   node's setter, which uses LiteGraph's table.
-- **The isolated call** (`callIsolated` in `shared/listeners.ts`), exported
-  so a badge function reports as listeners do.
 - **Undo grouping.** `batch` is the change tracker's own counting
   transaction, not a second one.
 - **Slot ids** (`edit/slotIds.ts`). The host keys a slot by node, side and

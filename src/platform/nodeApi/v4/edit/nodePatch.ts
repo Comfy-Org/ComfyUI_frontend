@@ -16,8 +16,7 @@ import type {
   NodeMode,
   NodeShape,
   Point,
-  Size,
-  SizeConstraints
+  Size
 } from '@/platform/nodeApi/v4/types'
 import {
   checkedBoolean,
@@ -27,11 +26,7 @@ import {
   checkedPoint,
   checkedString
 } from './checkedArguments'
-import {
-  checkedSizeConstraints,
-  chooseResizable,
-  fitToConstraints
-} from './nodeSizing'
+import { fitHeight } from './nodeSizing'
 
 type NodeWrite = (node: LGraphNode) => boolean | void
 
@@ -56,32 +51,22 @@ export interface NodePatch {
   readonly bgColor?: string | null
   readonly shape?: NodeShape
   readonly properties?: Readonly<Record<string, unknown>>
-  readonly serializeWidgets?: boolean
   readonly position?: Point
   readonly size?: Size
-  readonly sizeConstraints?: SizeConstraints
-  readonly resizable?: boolean
+  /** `true` sets the height to what the node needs, after `size`. */
+  readonly fitHeight?: true
 }
 
-/** A checked patch: its writes in a fixed order, and whether it turns widget saving off. */
-export interface CheckedNodePatch {
-  readonly writes: readonly NodeWrite[]
-  readonly stopsSavingWidgets: boolean
-}
-
-/** Checks every field of `patch`, so nothing is applied unless the whole patch is usable. */
+/** Checks every field of `patch`, so nothing is applied unless the whole patch is usable; gives its writes in a fixed order. */
 export function checkedNodePatch(
   patch: unknown,
   member: string
-): CheckedNodePatch {
+): readonly NodeWrite[] {
   const checks = fieldChecks(member)
   const given = checkedFields(member, 'a node patch', patch, FIELDS)
-  return {
-    writes: Object.entries(checks).flatMap(([field, check]) =>
-      Object.hasOwn(given, field) ? [check(given[field])] : []
-    ),
-    stopsSavingWidgets: given.serializeWidgets === false
-  }
+  return Object.entries(checks).flatMap(([field, check]) =>
+    Object.hasOwn(given, field) ? [check(given[field])] : []
+  )
 }
 
 const FIELDS = {
@@ -92,11 +77,9 @@ const FIELDS = {
   bgColor: true,
   shape: true,
   properties: true,
-  serializeWidgets: true,
   position: true,
   size: true,
-  sizeConstraints: true,
-  resizable: true
+  fitHeight: true
 } satisfies Record<keyof NodePatch, true>
 
 function fieldChecks(
@@ -147,12 +130,6 @@ function fieldChecks(
       }
     },
     properties: (value) => checkedProperties(member, value),
-    serializeWidgets(value) {
-      const serialize = checkedBoolean(member, 'serializeWidgets', value)
-      return (node) => {
-        node.serialize_widgets = serialize
-      }
-    },
     position(value) {
       const [x, y] = checkedPoint(member, 'position', value)
       return (node) => {
@@ -163,13 +140,10 @@ function fieldChecks(
       const { width, height } = checkedDimensions(member, value)
       return (node) => node.setSize([width, height])
     },
-    sizeConstraints(value) {
-      const constraints = checkedSizeConstraints(member, value)
-      return (node) => fitToConstraints(node, constraints)
-    },
-    resizable(value) {
-      const allowed = checkedBoolean(member, 'resizable', value)
-      return (node) => chooseResizable(node, { resizable: allowed })
+    fitHeight(value) {
+      if (value !== true)
+        throw invalidArgument(member, 'fitHeight as true', value)
+      return fitHeight
     }
   }
 }

@@ -34,7 +34,6 @@ function laterVersion(graph: LGraph): { comfy: Comfy; version: VersionHost } {
     beforeHistoryRestore: host.beforeHistoryRestore,
     afterHistoryRestore: host.afterHistoryRestore,
     workflowLoaded: host.workflowLoaded,
-    reapplyTypeColors: host.reapplyTypeColors,
     deliverPreview: host.deliverPreview,
     queue: host.queue,
     importWorkflowFile: host.importWorkflowFile,
@@ -186,7 +185,6 @@ describe('the node API host', () => {
     { call: 'beforeHistoryRestore', args: ['graph', { nodes: [] }] },
     { call: 'afterHistoryRestore', args: [] },
     { call: 'workflowLoaded', args: [] },
-    { call: 'reapplyTypeColors', args: [] },
     { call: 'deliverPreview', args: ['root', '3', 'blob'] }
   ] as const)(
     'hands $call to every version, oldest first, with its arguments',
