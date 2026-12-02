@@ -17,7 +17,12 @@ test.describe(
     test.use({ connectWebSocketToServer: false, locale: 'en-US' })
 
     // Cloud #10551: the approval boundary can refuse a run before dispatch.
-    for (const outcome of ['refused', 'unattempted', 'accepted'] as const) {
+    for (const outcome of [
+      'refused',
+      'failed',
+      'unattempted',
+      'accepted'
+    ] as const) {
       test(`shows the ${outcome} run outcome`, async ({
         agentPanel,
         getAgentSocket,
@@ -41,6 +46,12 @@ test.describe(
           pushAgentEvent(socket, {
             type: 'agent_tool_call',
             data: { ...run, status: 'error', error_code: 'approval_required' }
+          })
+        }
+        if (outcome === 'refused' || outcome === 'failed') {
+          pushAgentEvent(socket, {
+            type: 'agent_tool_call',
+            data: { ...run, status: 'error' }
           })
         } else if (outcome === 'accepted') {
           pushAgentEvent(socket, {
@@ -75,7 +86,8 @@ test.describe(
     }
 
     // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24678#discussion_r4771055802
-    test('updates the restored failed run when its approval refusal replays', async ({
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24678#discussion_r4773617988
+    test('keeps the replayed approval refusal after a duplicate error on a restored run', async ({
       agentPanel,
       acceptedTurns,
       getAgentSocket,
@@ -123,16 +135,34 @@ test.describe(
       await agentPanel.reload()
       await expect(agentPanel.activityRows).toHaveText(['Run'])
 
-      pushAgentEvent(await restoredSocket, {
+      const socket = await restoredSocket
+      const result = { ...run, thread_id, message_id, status: 'error' } as const
+      pushAgentEvent(socket, {
         type: 'agent_tool_call',
         data: {
-          ...run,
-          thread_id,
-          message_id,
-          status: 'error',
+          ...result,
           error_code: 'approval_required'
         }
       })
+
+      await expect(agentPanel.activityRows).toHaveText([
+        'Workflow run blocked because approval could not be verified'
+      ])
+
+      pushAgentEvent(socket, { type: 'agent_tool_call', data: result })
+      if (MESSAGE_DONE_EVENT.type !== 'agent_message_done') {
+        throw new Error('Expected the fixture message-done event')
+      }
+      pushAgentEvent(socket, {
+        ...MESSAGE_DONE_EVENT,
+        data: { ...MESSAGE_DONE_EVENT.data, thread_id, message_id }
+      })
+      await expect(agentPanel.sendButton).toBeVisible()
+      if (
+        (await agentPanel.workSummary.getAttribute('aria-expanded')) === 'false'
+      ) {
+        await agentPanel.openWorkSummary()
+      }
 
       await expect(agentPanel.activityRows).toHaveText([
         'Workflow run blocked because approval could not be verified'

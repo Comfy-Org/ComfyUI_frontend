@@ -284,13 +284,14 @@ export function createAgentEventTransport(
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
   ): void {
-    part.runApprovalBlocked =
+    const approvalBlocked =
       status === 'error' &&
       part.name === 'run' &&
       data.error_code === 'approval_required'
-        ? true
-        : undefined
+    // A refusal replay can enrich an already settled error.
+    if (approvalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success')) return
+    part.runApprovalBlocked = approvalBlocked || undefined
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)
