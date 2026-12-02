@@ -39,14 +39,14 @@ test.describe(
       await turnLock.startTurn(PROMPT)
     })
 
-    test('surfaces an approval whose frame the drop swallowed, and resumes on it', async ({
+    test('restores and answers an earlier row’s approval after a socket drop', async ({
       turnLock
     }) => {
       const nextPrompt = 'now raise the video length to 48 frames'
 
       const reconnected =
         await test.step('the turn parks on an approval whose frame never arrives', async () => {
-          turnLock.parkOnApproval()
+          turnLock.parkOnApproval({ followedByStreamingRow: true })
           await expect(turnLock.approvalCard).toHaveCount(0)
           return turnLock.dropSocket()
         })

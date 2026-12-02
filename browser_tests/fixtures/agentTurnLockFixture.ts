@@ -222,6 +222,7 @@ class TurnLockServer {
   private transcriptReads = 0
   private readonly answered: string[][] = []
   private pendingAsk: z.infer<typeof zAgentPendingAsk> | undefined
+  private followedByStreamingRow = false
   private heldTranscript:
     | {
         threadId?: string
@@ -271,9 +272,10 @@ class TurnLockServer {
     this.pendingAsk = undefined
   }
 
-  recordAsk(event: AgentWsEvent): void {
-    if (event.type === 'agent_ask')
-      this.pendingAsk = zAgentPendingAsk.parse(event.data)
+  recordAsk(event: AgentWsEvent, followedByStreamingRow = false): void {
+    if (event.type !== 'agent_ask') return
+    this.pendingAsk = zAgentPendingAsk.parse(event.data)
+    this.followedByStreamingRow = followedByStreamingRow
   }
 
   completeTurn(): void {
@@ -429,6 +431,16 @@ class TurnLockServer {
           ? undefined
           : pendingAskForWire(this.pendingAsk)
     })
+    if (this.pendingAsk && this.followedByStreamingRow)
+      rows.push({
+        id: 'later-streaming-row',
+        thread_id: THREAD_ID,
+        turn_id: TURN_ID,
+        seq: 3,
+        role: 'assistant',
+        status: 'streaming',
+        workflow_id: WORKFLOW_ID
+      })
     return rows
   }
 
@@ -716,8 +728,10 @@ export class AgentTurnLockHarness {
    * returning 409) and starts carrying `pending_ask`. No frame is pushed --
    * that models the `agent_ask` a dropped socket never delivered.
    */
-  parkOnApproval(): void {
-    this.primePendingAsk(RUN_APPROVAL_EVENT)
+  parkOnApproval({
+    followedByStreamingRow = false
+  }: { followedByStreamingRow?: boolean } = {}): void {
+    this.server.recordAsk(RUN_APPROVAL_EVENT, followedByStreamingRow)
   }
 
   /** The frame the server pushes once it accepts an answer to the approval. */
