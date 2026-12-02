@@ -22,8 +22,8 @@ popup already waits for `activeTour`.
   render; the tour ending releases it. `TourOverlay` wires it with
   `navigator.locks` (tab-local fallback) and the shared storage budget.
 - A tour never waits for or yields to the slot. If another tab holds it, the
-  tour still runs in this tab; only pushed messages in other tabs are kept
-  off while a tour runs.
+  tour still runs and retries the claim every second until it gets the slot
+  or ends; exclusion holds only while the tour owns a live claim.
 - Render timeout is 10 s, not the 5 s default, because a first step may wait
   up to 8 s for its target.
 - With a tracker, one attempt per tour run: `eligible`, `shown` on the first
@@ -50,7 +50,7 @@ popup already waits for `activeTour`.
 
 ## Consequences
 
-No visible change in a single tab. With two tabs open, a future pushed
-message cannot claim the slot while a tour runs in either tab. The next
-adapter (What's New/release) can rely on the slot instead of reading
-`activeTour` directly.
+No visible change in a single tab. With two tabs open, a pushed message
+cannot claim the slot while a tour holds a live claim; it can in the gap
+before the tour's retry lands, or after an unconfirmed claim times out. The
+What's New adapter should keep its `activeTour` check for same-tab safety.

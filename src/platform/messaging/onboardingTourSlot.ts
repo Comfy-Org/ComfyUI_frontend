@@ -13,6 +13,7 @@ import {
 import type { BudgetStore, SlotLocks, SlotResult } from './pushedSlot'
 
 const TOUR_RENDER_TIMEOUT_MS = 10_000
+const SLOT_RETRY_MS = 1_000
 
 interface TourEndingLike {
   tour: string
@@ -41,6 +42,7 @@ interface TourRun {
   ended: boolean
   ending?: TourEndingLike
   claim?: Extract<SlotResult, { claimed: true }>['claim']
+  retry?: ReturnType<typeof setTimeout>
 }
 
 /** Message ID a tour uses in the slot and in lifecycle events. */
@@ -63,6 +65,10 @@ export function holdPushedSlotDuringTours(
       { id: messageId, version: 1 },
       deps.now()
     ).attemptId
+    claim(current, messageId)
+  }
+
+  function claim(current: TourRun, messageId: string) {
     void claimPushedSlot(deps.locks, deps.store, {
       messageId,
       day: deps.today(),
@@ -70,7 +76,14 @@ export function holdPushedSlotDuringTours(
       renderTimeoutMs: TOUR_RENDER_TIMEOUT_MS
     })
       .then((result) => {
-        if (!result.claimed) return
+        if (!result.claimed) {
+          if (!current.ended)
+            current.retry = setTimeout(
+              () => claim(current, messageId),
+              SLOT_RETRY_MS
+            )
+          return
+        }
         if (current.ended) {
           result.claim.release()
           return
@@ -98,6 +111,7 @@ export function holdPushedSlotDuringTours(
 
   function end(current: TourRun, cause: 'tour_changed' | 'stopped') {
     current.ended = true
+    clearTimeout(current.retry)
     current.claim?.release()
     const own = current.ending
     if (!current.shown) {

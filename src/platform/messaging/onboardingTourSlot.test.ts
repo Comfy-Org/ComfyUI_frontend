@@ -248,6 +248,37 @@ describe('holdPushedSlotDuringTours', () => {
     expect(t.kinds().at(-1)).toEqual(['expired', 'stopped'])
   })
 
+  it('takes the slot once another tab frees it mid-tour', async () => {
+    const t = setup()
+    const other = await t.otherTabClaim()
+    t.activeTour.value = 'firstRun'
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+    if (other.claimed) other.claim.release()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(await t.otherTabClaim()).toEqual({
+      claimed: false,
+      reason: 'slot_held'
+    })
+  })
+
+  it('claims the slot for a tour that directly replaces another', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+    t.activeTour.value = 'appMode'
+    await settle()
+    await vi.advanceTimersByTimeAsync(1_000)
+
+    expect(await t.otherTabClaim()).toEqual({
+      claimed: false,
+      reason: 'slot_held'
+    })
+  })
+
   it('releases the slot when stopped mid-tour', async () => {
     const t = setup('firstRun')
     await settle()
