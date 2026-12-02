@@ -16645,6 +16645,50 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     session.stop()
   })
 
+  it('skips the 422 model_unavailable retry when no modelSelection was sent', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => undefined,
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('send with default')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: undefined
+    })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'send with default',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
   it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
     let selectedModel: { model_id: string; option_id: string } | undefined = {
       model_id: 'deepseek-v4.1-flash-v1',

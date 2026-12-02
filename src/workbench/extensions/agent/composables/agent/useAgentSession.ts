@@ -3012,8 +3012,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function shouldAbortModelFallbackRetry(
     sendId: string,
-    workspaceIdAtSend: string | null
+    workspaceIdAtSend: string | null,
+    modelSelectionAtSend: AgentModelSelection | undefined
   ): boolean {
+    if (modelSelectionAtSend === undefined) return true
     if (stopped && ownedGeneration === sessionGeneration) return true
     if (conversationStore.getPendingSend(sendId)?.stopRequested) return true
     return currentWorkspaceId() !== workspaceIdAtSend
@@ -3047,7 +3049,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
         return null
       }
       if (
-        shouldAbortModelFallbackRetry(params.sendId, params.workspaceIdAtSend)
+        shouldAbortModelFallbackRetry(
+          params.sendId,
+          params.workspaceIdAtSend,
+          params.modelSelectionAtSend
+        )
       ) {
         throw postError
       }
