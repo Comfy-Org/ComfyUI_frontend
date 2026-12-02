@@ -1210,6 +1210,67 @@ describe('following a build after the dialog closes', () => {
     expect(store.session).toBeNull()
   })
 
+  const SECOND = {
+    ...started,
+    buildId: 'b-2',
+    releaseId: 'r-7',
+    version: 4,
+    deploymentId: 'dep-2',
+    deploymentName: 'flux-studio'
+  }
+
+  function startSecondBuildBeside() {
+    const first = startBuild()
+    first.store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const { frame } = framedWindow()
+    first.store.attach(frame)
+    receive(SECOND, frame)
+    return { ...first, frame }
+  }
+
+  it('follows a second build started beside the first, and still tells when the first is ready', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+  })
+
+  it('follows the first build again once the second one is ready', () => {
+    const { store, frame } = startSecondBuildBeside()
+
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-7' },
+      frame
+    )
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2'
+    })
+  })
+
+  it('gives a dialog opened beside the build its own wait before saying Platform did not answer', async () => {
+    vi.useFakeTimers()
+    const { store } = startBuild()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_UNANSWERED_MS)
+    expect(store.isUnanswered).toBe(true)
+
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    expect(store.isUnanswered).toBe(false)
+  })
+
   function reloadEditor(store: ReturnType<typeof usePlatformFrameStore>) {
     store.close()
     useToast().dismissAll()

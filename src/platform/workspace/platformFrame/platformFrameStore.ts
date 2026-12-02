@@ -95,6 +95,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       session.value.id === buildSessionId.value
   )
   let buildNotice: ToastId | undefined
+  let parked: { build: FollowedBuild; notice: ToastId } | null = null
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -171,7 +172,20 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isLimitShown.value = false
     build.value = null
     buildSessionId.value = null
+    parked = null
     isHidden.value = false
+  }
+
+  function closeThenFollowParked() {
+    const waiting = parked
+    close()
+    const origin = platformFrameOrigin()
+    if (!waiting || origin === null) return
+    build.value = waiting.build
+    buildNotice = waiting.notice
+    mountFollow(waiting.build, origin)
+    isHidden.value = true
+    checkWhileQuiet()
   }
 
   function reveal() {
@@ -179,7 +193,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function dismiss() {
-    if (!holdsFrame(build.value)) close()
+    if (!holdsFrame(build.value)) closeThenFollowParked()
     else if (followsBuild.value) isHidden.value = true
     else followBuildAgain()
   }
@@ -208,7 +222,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const current = build.value
     const origin = platformFrameOrigin()
     if (!current || !isInFlight(current) || origin === null) {
-      close()
+      closeThenFollowParked()
       return
     }
     detach()
@@ -240,7 +254,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const owner = currentOwner()
     mount(request, origin, owner)
     isHidden.value = false
-    if (isInFlight(build.value) && !resumeCheck) checkWhileQuiet()
+    if (isInFlight(build.value)) checkWhileQuiet()
     trackDeploymentDialogOpened(entry, request, owner.workspaceId)
   }
 
@@ -260,6 +274,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     contentHeight.value = null
     isLimitShown.value = false
+    isUnanswered.value = false
     retriedSignIn = false
     waitForAnswer()
   }
@@ -296,6 +311,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     for (const id of ownedNotices) toast.dismiss(id)
     ownedNotices.clear()
     buildNotice = undefined
+    parked = null
     if (!session.value) return
     forgetBuild()
     close()
@@ -317,10 +333,23 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
   }
 
+  function landParked() {
+    const waiting = parked
+    const landed = waiting && landedDeployment(waiting.build)
+    if (!waiting || !landed) return
+    parked = null
+    tellReady(
+      { ...waiting.build, deploymentId: landed.deployment_id },
+      waiting.notice
+    )
+  }
+
   async function checkLanded() {
     await useDeploymentPickStore().load()
+    if (!resumeCheck) return
+    landParked()
     const current = build.value
-    if (!resumeCheck || !current || buildNotice === undefined) return
+    if (!current || buildNotice === undefined) return
     const landed = landedDeployment(current)
     if (landed)
       finishFromListing(
@@ -330,6 +359,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function checkWhileQuiet() {
+    if (resumeCheck) return
     resumeCheck = setInterval(
       () => void checkLanded(),
       PLATFORM_FRAME_RESUME_CHECK_MS
@@ -361,6 +391,20 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return true
   }
 
+  function parkRunningBuild(releaseId: string) {
+    const current = build.value
+    if (
+      !current ||
+      !isInFlight(current) ||
+      followsBuild.value ||
+      current.releaseId === releaseId ||
+      buildNotice === undefined
+    )
+      return
+    parked = { build: current, notice: buildNotice }
+    checkWhileQuiet()
+  }
+
   function startBuild(
     message: Extract<FrameMessage, { type: 'build-started' }>
   ) {
@@ -372,6 +416,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
+    parkRunningBuild(message.releaseId)
     contentHeight.value = null
     isLimitShown.value = false
     build.value = startFollowing(message, running, currentOwner())
@@ -442,11 +487,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       void useDeploymentPickStore().load()
     }
     forgetBuild()
-    close()
+    closeThenFollowParked()
   }
 
   function finishFromListing(done: FollowedBuild, id: ToastId) {
-    stopResumeCheck()
+    if (!parked) stopResumeCheck()
     forgetBuild()
     tellReady(done, id)
     if (!followsBuild.value) {
@@ -455,7 +500,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       return
     }
     build.value = { ...done, stage: 'finishing' }
-    finishGrace = setTimeout(close, PLATFORM_FRAME_FINISH_GRACE_MS)
+    finishGrace = setTimeout(
+      closeThenFollowParked,
+      PLATFORM_FRAME_FINISH_GRACE_MS
+    )
   }
 
   function viewDetails(failed: FollowedBuild, section?: 'deployments') {
@@ -520,7 +568,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const id = buildNotice
     if (!current || id === undefined || !isAbout(current, message)) return
     if (!isReadyNewsFor(current, message)) return
-    if (message.type !== 'deployment-ready') stopResumeCheck()
+    if (message.type !== 'deployment-ready' && !parked) stopResumeCheck()
     const next = advanceBuild(current, message)
     settle(next)
     tellOutcome(current, next, id, message)
