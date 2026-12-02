@@ -411,4 +411,60 @@ describe('useTemplateQuery', () => {
         : []
     ).toEqual(['a', 'b', 'c'])
   })
+
+  it('asks for the following page by itself when a next page brings only repeats', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(Response.json(answer(['a', 'b'], 'cursor-1')))
+      .mockResolvedValueOnce(Response.json(answer(['a', 'b'], 'cursor-2')))
+      .mockResolvedValueOnce(Response.json(answer(['c'])))
+    const { state, loadMore } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    loadMore()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(requestedQueries()[2]).toContain('cursor=cursor-2')
+    expect(
+      state.value.mode === 'server' && state.value.status === 'ready'
+        ? state.value.page.items.map(({ name }) => name)
+        : []
+    ).toEqual(['a', 'b', 'c'])
+  })
+
+  it.for([
+    {
+      name: 'the same cursor comes back',
+      cursorFor: () => 'cursor-1',
+      pages: 2
+    },
+    {
+      name: 'five pages in a row bring only repeats',
+      cursorFor: (call: number) => `cursor-${call}`,
+      pages: 6
+    }
+  ])(
+    'stops and moves to the static list when $name',
+    async ({ cursorFor, pages }) => {
+      let call = 0
+      vi.mocked(fetch).mockImplementation(async () => {
+        call += 1
+        return Response.json(answer(['a', 'b'], cursorFor(call)))
+      })
+      const { state, loadMore } = start()
+      await vi.advanceTimersByTimeAsync(0)
+
+      loadMore()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(fetch).toHaveBeenCalledTimes(pages)
+      expect(state.value).toMatchObject({
+        mode: 'browser',
+        reason: 'cursor_loop'
+      })
+      expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
+        'cursor_loop',
+        undefined
+      )
+    }
+  )
 })

@@ -20,6 +20,7 @@ import type {
 
 const SEARCH_DEBOUNCE_MS = 250
 const PAGE_SIZE = 24
+const MAX_PAGES_WITHOUT_NEW_TEMPLATES = 5
 
 export interface TemplateQuery {
   q: string
@@ -44,6 +45,7 @@ type FallbackReason =
   | 'flag_off'
   | Exclude<CatalogFetchFailure['reason'], 'aborted'>
   | 'empty'
+  | 'cursor_loop'
 
 export type TemplateQueryState =
   | {
@@ -240,6 +242,7 @@ export function useTemplateQuery(
     const next = { query: target, locale: locale.value }
     if (isEqual(next, lastRequest)) return
     lastRequest = next
+    pagesWithoutNewTemplates = 0
     dispatch({ type: 'query', query: target })
     void request(target, undefined, (page) => ({
       type: 'answer',
@@ -248,16 +251,43 @@ export function useTemplateQuery(
     }))
   }
 
+  let pagesWithoutNewTemplates = 0
+
+  function continuePastRepeats(
+    before: TemplatePage,
+    query: TemplateQuery,
+    sentCursor: string | undefined
+  ) {
+    const after = state.value
+    if (after.mode !== 'server' || after.status !== 'ready') return
+    if (after.query !== query) return
+    if (after.page.items.length > before.items.length) {
+      pagesWithoutNewTemplates = 0
+      return
+    }
+    if (!after.page.nextCursor) return
+    pagesWithoutNewTemplates += 1
+    if (
+      after.page.nextCursor === sentCursor ||
+      pagesWithoutNewTemplates >= MAX_PAGES_WITHOUT_NEW_TEMPLATES
+    ) {
+      dispatch({ type: 'failed', reason: 'cursor_loop' })
+      return
+    }
+    loadMore()
+  }
+
   function loadMore() {
     const before = state.value
     if (before.mode !== 'server' || before.status !== 'ready') return
     dispatch({ type: 'load_more' })
     if (state.value === before) return
-    void request(before.query, before.page.nextCursor, (page) => ({
+    const sentCursor = before.page.nextCursor
+    void request(before.query, sentCursor, (page) => ({
       type: 'more_answer',
       query: before.query,
       page
-    }))
+    })).then(() => continuePastRepeats(before.page, before.query, sentCursor))
   }
 
   watch([query, locale], () => runQuery(query.value), { immediate: true })
