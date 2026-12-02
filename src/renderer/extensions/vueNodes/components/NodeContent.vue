@@ -8,7 +8,7 @@
       <VideoPreview
         v-if="hasMedia && media?.type === 'video'"
         :image-urls="media.items.map((item) => resultItemPreviewUrl(item))"
-        :node-id="nodeId"
+        :node-id
         class="mt-2 flex-auto"
       />
       <AudioPreview
@@ -19,8 +19,8 @@
       <ImagePreview
         v-else-if="hasMedia && media?.type === 'image'"
         :items="media.items"
-        :node-id="nodeId"
-        :full-resolution="nodeData?.flags.fullResolutionPreview"
+        :node-id
+        :full-resolution
         class="flex-auto"
         :style="{ marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px` }"
       />
@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { computed, onErrorCaptured, ref } from 'vue'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
 import type { AugmentedResultItem } from '@/utils/resultItem'
@@ -42,16 +42,13 @@ import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-interface NodeContentProps {
-  nodeData?: NodeState
+const { nodeId, media, fullResolution } = defineProps<{
+  nodeId?: NodeId
   media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
-}
+  fullResolution?: boolean
+}>()
 
-const props = defineProps<NodeContentProps>()
-
-const hasMedia = computed(() => props.media && props.media.items.length > 0)
-
-const nodeId = computed(() => props.nodeData?.id)
+const hasMedia = computed(() => media && media.items.length > 0)
 
 // Error boundary implementation
 const renderError = ref<string | null>(null)

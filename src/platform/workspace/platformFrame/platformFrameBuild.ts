@@ -18,6 +18,7 @@ export interface FollowedBuild extends BuildOwner {
   buildId: string
   deploymentId: string
   deploymentName: string
+  buildName?: string
   releaseId: string
   version: number
   previousReleaseId: string | null
@@ -47,6 +48,7 @@ export function startFollowing(
     buildId: message.buildId,
     deploymentId: message.deploymentId,
     deploymentName: message.deploymentName,
+    ...(message.buildName ? { buildName: message.buildName } : {}),
     releaseId: message.releaseId,
     version: message.version,
     previousReleaseId: running?.release_id ?? null,
@@ -55,6 +57,10 @@ export function startFollowing(
     progress: null,
     startedAt: Date.now()
   }
+}
+
+export function buildingName(build: FollowedBuild): string {
+  return build.buildName || build.deploymentName
 }
 
 export function isAbout(build: FollowedBuild, message: FrameMessage): boolean {
@@ -130,6 +136,7 @@ const zKeptBuild = z.object({
   workspaceId: z.string().nullable(),
   deploymentId: z.string(),
   deploymentName: z.string(),
+  buildName: z.string().optional(),
   releaseId: z.string(),
   version: z.number(),
   previousReleaseId: z.string().nullable(),

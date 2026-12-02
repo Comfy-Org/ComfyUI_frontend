@@ -374,6 +374,29 @@ describe('useSubscriptionDialog', () => {
       }
     )
 
+    it.for([true, false])(
+      'says free runs need Google sign-in for that refusal (new UX %s)',
+      async (newUx) => {
+        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = newUx
+        const { showPricingTable } = useSubscriptionDialog()
+
+        await expect(
+          showPricingTable({
+            reason: 'subscription_required',
+            runRefused: true,
+            googleSignInRequired: true
+          })
+        ).resolves.toBe(true)
+
+        expect(openBillingUrl).not.toHaveBeenCalled()
+        expect(shownDialogProps()).toMatchObject({
+          title: 'Free runs need Google sign-in',
+          body: 'Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.',
+          linkLabel: 'Choose a plan'
+        })
+      }
+    )
+
     it('still shows the read-only member dialog for a refused run', async () => {
       useBillingRouting().shouldUseWorkspaceBilling = computed(() => true)
       useBillingUI().permissions.value.canManageSubscription =

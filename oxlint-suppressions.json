@@ -341,7 +341,7 @@
   },
   "browser_tests/fixtures/platformFrameFixture.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 3
     }
   },
   "browser_tests/fixtures/utils/agentReplayNodeContract.ts": {
@@ -1130,6 +1130,11 @@
       "count": 1
     }
   },
+  "packages/design-system/src/components/menu/menuAnchor.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "packages/design-system/src/components/menu/usePointMenu.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -1705,7 +1710,7 @@
   },
   "packages/viewport3d/src/cameraInfo/CameraInfoOverlay.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 5
     }
   },
   "packages/viewport3d/src/cameraInfo/CameraInfoViewport.test.ts": {
@@ -1715,7 +1720,7 @@
   },
   "packages/viewport3d/src/cameraInfo/CameraInfoViewport.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 5
     }
   },
   "packages/viewport3d/src/cameraInfo/handles/CameraHandle.ts": {
@@ -1725,7 +1730,7 @@
   },
   "packages/viewport3d/src/cameraInfo/handles/OrbitHandles.ts": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 3
     }
   },
   "packages/viewport3d/src/cameraInfo/handles/RollHandle.ts": {
@@ -1756,6 +1761,11 @@
   "packages/viewport3d/src/cameraInfo/lookThroughDragMath.ts": {
     "typescript/no-restricted-types": {
       "count": 4
+    }
+  },
+  "packages/viewport3d/src/cameraInfo/subjectModel.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "packages/viewport3d/src/lightInfo/LightInfoOverlay.ts": {
@@ -1946,6 +1956,11 @@
       "count": 4
     }
   },
+  "packages/viewport3d/src/load3d/previewTextures.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "packages/viewport3d/src/three/RendererView.ts": {
     "typescript/no-restricted-types": {
       "count": 3
@@ -2117,6 +2132,11 @@
       "count": 1
     }
   },
+  "src/components/boundingBoxes/BoundingBoxesDialogContent.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/components/breadcrumb/SubgraphBreadcrumb.vue": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -2263,6 +2283,11 @@
     }
   },
   "src/components/graph/LinkOverlayCanvas.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/components/graph/NodeContextMenu.vue": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -2592,12 +2617,12 @@
       "count": 2
     }
   },
-  "src/composables/element/useCanvasPositionConversion.ts": {
+  "src/composables/canvas/visibleCanvasViewport.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
   },
-  "src/composables/element/useDomClipping.ts": {
+  "src/composables/element/useCanvasPositionConversion.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -2607,9 +2632,9 @@
       "count": 1
     }
   },
-  "src/composables/graph/contextMenuConverter.ts": {
+  "src/composables/graph/nodeMenuBoundary.ts": {
     "typescript/no-restricted-types": {
-      "count": 4
+      "count": 2
     }
   },
   "src/composables/graph/useErrorClearingHooks.ts": {
@@ -2737,7 +2762,7 @@
   },
   "src/composables/useContextMenuTranslation.ts": {
     "typescript/no-restricted-types": {
-      "count": 3
+      "count": 2
     }
   },
   "src/composables/useCoreCommands.test.ts": {
@@ -3160,7 +3185,7 @@
   },
   "src/extensions/core/load3d/components/cameraAngle/CameraAngle.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 6
+      "count": 5
     }
   },
   "src/extensions/core/load3d/components/cameraAngle/CameraAngle.vue": {
@@ -3332,7 +3357,7 @@
     }
   },
   "src/extensions/core/load3d/exportMenuHelper.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
+    "typescript/no-restricted-types": {
       "count": 1
     }
   },
@@ -3462,7 +3487,7 @@
       "count": 1
     },
     "typescript/no-restricted-types": {
-      "count": 4
+      "count": 5
     }
   },
   "src/lib/litegraph/src/CurveEditor.ts": {
@@ -3512,7 +3537,7 @@
       "count": 13
     },
     "typescript/no-restricted-types": {
-      "count": 77
+      "count": 75
     }
   },
   "src/lib/litegraph/src/LGraphGroup.ts": {
@@ -3626,6 +3651,11 @@
   "src/lib/litegraph/src/canvas/linkVisibility.ts": {
     "typescript/no-restricted-types": {
       "count": 2
+    }
+  },
+  "src/lib/litegraph/src/canvas/nodeMenuSource.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/lib/litegraph/src/connectivitySystem.ts": {
@@ -3783,11 +3813,6 @@
   "src/lib/litegraph/src/types/entityRegistry.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
-    }
-  },
-  "src/lib/litegraph/src/types/nodeMenu.ts": {
-    "typescript/no-restricted-types": {
-      "count": 3
     }
   },
   "src/lib/litegraph/src/types/panel.ts": {
@@ -4076,7 +4101,7 @@
   },
   "src/platform/assets/composables/useUploadModelFile.ts": {
     "typescript/no-restricted-types": {
-      "count": 1
+      "count": 3
     }
   },
   "src/platform/assets/composables/useUploadModelWizard.ts": {
@@ -4345,7 +4370,7 @@
   },
   "src/platform/billing/components/TopUpCreditsDialogContentWorkspace.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 5
+      "count": 6
     }
   },
   "src/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue": {
@@ -5055,6 +5080,11 @@
       "count": 1
     }
   },
+  "src/platform/billing/utils/billingPortalTelemetry.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/platform/billing/utils/checkoutJourney.ts": {
     "typescript/no-restricted-types": {
       "count": 8
@@ -5359,6 +5389,21 @@
       "count": 6
     }
   },
+  "src/platform/messaging/messageLifecycle.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/messaging/pushedSlot.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/platform/messaging/pushedSlot.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
+    }
+  },
   "src/platform/navigation/preservedQueryManager.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -5574,6 +5619,11 @@
       "count": 1
     }
   },
+  "src/platform/skills/stores/builtinSkillsStore.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/platform/skills/stores/skillDraftStore.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -5695,11 +5745,6 @@
     }
   },
   "src/platform/telemetry/thirdPartyErrorNoise.ts": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/platform/telemetry/utils/billingPortalTelemetry.ts": {
     "typescript/no-restricted-types": {
       "count": 1
     }
@@ -6286,6 +6331,11 @@
       "count": 1
     }
   },
+  "src/platform/workflowErrors/panel/buildAgentErrorContext.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/platform/workflowErrors/panel/errorsTabRequestStore.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -6304,6 +6354,11 @@
   "src/platform/workflowErrors/panel/useErrorsTabIndicator.ts": {
     "typescript/no-restricted-types": {
       "count": 1
+    }
+  },
+  "src/platform/workspace/api/deploymentModelUploadApi.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 6
     }
   },
   "src/platform/workspace/api/partnerNodePolicyApi.ts": {
@@ -6418,7 +6473,7 @@
   },
   "src/platform/workspace/composables/useDeploymentRows.ts": {
     "typescript/no-restricted-types": {
-      "count": 14
+      "count": 15
     }
   },
   "src/platform/workspace/composables/useDeploymentSwitchGuard.ts": {
@@ -6705,6 +6760,11 @@
       "count": 4
     }
   },
+  "src/renderer/core/canvas/allowsNodeInteraction.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/renderer/core/canvas/cameraState.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -6826,7 +6886,7 @@
   },
   "src/renderer/core/layout/store/layoutStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 13
+      "count": 12
     }
   },
   "src/renderer/core/layout/store/mountedNodeSizes.ts": {
@@ -7209,6 +7269,16 @@
       "count": 1
     }
   },
+  "src/renderer/extensions/textEditor/promptPanel/PromptPanel.vue": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/textEditor/promptPanelStore.ts": {
+    "typescript/no-restricted-types": {
+      "count": 3
+    }
+  },
   "src/renderer/extensions/vueNodes/VideoPreview.agentReset.test.ts": {
     "typescript/no-restricted-types": {
       "count": 1
@@ -7281,7 +7351,7 @@
   },
   "src/renderer/extensions/vueNodes/composables/processedWidgetRenderModel.ts": {
     "typescript/no-restricted-types": {
-      "count": 15
+      "count": 7
     }
   },
   "src/renderer/extensions/vueNodes/composables/slotLinkDragContext.ts": {
@@ -7373,6 +7443,11 @@
       "count": 2
     }
   },
+  "src/renderer/extensions/vueNodes/preview/useViewportPreview.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
   "src/renderer/extensions/vueNodes/stores/imagePreviewStore.test.ts": {
     "typescript/no-restricted-types": {
       "count": 2
@@ -7410,7 +7485,7 @@
   },
   "src/renderer/extensions/vueNodes/widgets/components/WidgetChart.vue": {
     "typescript/no-restricted-types": {
-      "count": 2
+      "count": 1
     }
   },
   "src/renderer/extensions/vueNodes/widgets/components/WidgetImageCompare.vue": {
@@ -7418,24 +7493,9 @@
       "count": 1
     }
   },
-  "src/renderer/extensions/vueNodes/widgets/components/WidgetInputNumber.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
   "src/renderer/extensions/vueNodes/widgets/components/WidgetRecordAudio.test.ts": {
     "typescript/no-restricted-types": {
       "count": 3
-    }
-  },
-  "src/renderer/extensions/vueNodes/widgets/components/WidgetResolutionPreview.test.ts": {
-    "typescript/no-restricted-types": {
-      "count": 1
-    }
-  },
-  "src/renderer/extensions/vueNodes/widgets/components/WidgetResolutionPreview.vue": {
-    "typescript/no-restricted-types": {
-      "count": 1
     }
   },
   "src/renderer/extensions/vueNodes/widgets/components/WidgetSelectDefault.test.ts": {
@@ -7625,6 +7685,16 @@
   "src/renderer/extensions/vueNodes/widgets/registry/widgetRegistry.ts": {
     "typescript/no-restricted-types": {
       "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/widgetEntity.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/renderer/extensions/vueNodes/widgets/widgetSlotMetadata.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
     }
   },
   "src/renderer/glsl/glslPreviewStoreContract.test.ts": {
@@ -8343,12 +8413,22 @@
   },
   "src/workbench/extensions/agent/AgentPanelRoot.vue": {
     "typescript/no-restricted-types": {
-      "count": 22
+      "count": 23
+    }
+  },
+  "src/workbench/extensions/agent/agentPageOpMinter.test.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/workbench/extensions/agent/agentPageOpMinter.ts": {
+    "typescript/no-restricted-types": {
+      "count": 4
     }
   },
   "src/workbench/extensions/agent/agentPageSession.ts": {
     "typescript/no-restricted-types": {
-      "count": 8
+      "count": 10
     }
   },
   "src/workbench/extensions/agent/components/AgentGraphActivityBar.vue": {
@@ -8481,6 +8561,11 @@
       "count": 1
     }
   },
+  "src/workbench/extensions/agent/composables/agent/useAgentChatDeletion.ts": {
+    "typescript/no-restricted-types": {
+      "count": 2
+    }
+  },
   "src/workbench/extensions/agent/composables/agent/useAgentChatDrafts.test.ts": {
     "typescript/no-restricted-types": {
       "count": 4
@@ -8509,6 +8594,11 @@
   "src/workbench/extensions/agent/composables/agent/useAgentDraftSubmission.ts": {
     "typescript/no-restricted-types": {
       "count": 7
+    }
+  },
+  "src/workbench/extensions/agent/composables/agent/useAgentGraphActivityPresentation.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "src/workbench/extensions/agent/composables/agent/useAgentMentionPicker.ts": {
@@ -8684,7 +8774,7 @@
   },
   "src/workbench/extensions/agent/crdt/docOpMinter.ts": {
     "typescript/no-restricted-types": {
-      "count": 23
+      "count": 24
     }
   },
   "src/workbench/extensions/agent/crdt/documentSlotAddress.test.ts": {
@@ -8699,7 +8789,7 @@
   },
   "src/workbench/extensions/agent/crdt/followerSessionLifetime.test.ts": {
     "typescript/no-restricted-types": {
-      "count": 7
+      "count": 6
     }
   },
   "src/workbench/extensions/agent/crdt/followerSessionRegistry.test.ts": {
@@ -8812,7 +8902,7 @@
       "count": 2
     },
     "typescript/no-restricted-types": {
-      "count": 49
+      "count": 53
     }
   },
   "src/workbench/extensions/agent/services/agent/agentAuth.test.ts": {
@@ -8902,7 +8992,7 @@
   },
   "src/workbench/extensions/agent/stores/agent/agentComposerStore.ts": {
     "typescript/no-restricted-types": {
-      "count": 29
+      "count": 31
     }
   },
   "src/workbench/extensions/agent/stores/agent/agentConsentStore.ts": {
@@ -9087,6 +9177,11 @@
   "tools/design-system-audits/src/textCategories.ts": {
     "typescript/no-restricted-types": {
       "count": 3
+    }
+  },
+  "tools/eslint-plugins/productLinks.ts": {
+    "typescript/no-restricted-types": {
+      "count": 1
     }
   },
   "tools/eslint-plugins/templateClasses.ts": {

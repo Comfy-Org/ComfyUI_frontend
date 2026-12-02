@@ -75,32 +75,21 @@ export const zAccessEventsPagination = z.object({
 })
 
 /**
+ * The upload to add to the models of the deployment's Build.
+ */
+export const zAddDeploymentBuildModelRequest = z.object({
+  blobId: z.string(),
+  filename: z.string(),
+  type: z.string()
+})
+
+/**
  * The upload to add to the deployment, passed to comfy-deploy as written.
  */
 export const zAddDeploymentModelRequest = z.object({
   blobId: z.string(),
   filename: z.string().optional(),
   type: z.string()
-})
-
-/**
- * Returned when a request to run the agent is declined before the turn starts, because of a billing or account condition on the workspace. The `error` object carries a `message` you can show the user, a `type` that matches the HTTP status, and a more specific `reason` you can branch on to offer the right next step.
- */
-export const zAgentAdmissionError = z.object({
-  blocking_budgets: z.array(z.record(z.string(), z.unknown())).optional(),
-  budget: z.record(z.string(), z.unknown()).optional(),
-  denied_reason: z.string().optional(),
-  error: z.object({
-    message: z.string(),
-    reason: z.enum([
-      'budget_exceeded',
-      'no_funds',
-      'manual_block',
-      'funds_unavailable'
-    ]),
-    type: z.enum(['PAYMENT_REQUIRED', 'SERVICE_UNAVAILABLE'])
-  }),
-  error_type: z.string().optional()
 })
 
 /**
@@ -189,6 +178,21 @@ export const zAgentAttachmentBoundsExceeded = z.object({
   overlong_ref: z.string(),
   received_count: z.int(),
   type: z.enum(['ATTACHMENT_BOUNDS_EXCEEDED'])
+})
+
+/**
+ * One on-demand skill the agent itself ships.
+ */
+export const zAgentBuiltinSkill = z.object({
+  description: z.string(),
+  name: z.string()
+})
+
+/**
+ * The on-demand skills the agent itself ships, ordered by name.
+ */
+export const zAgentBuiltinSkillListResponse = z.object({
+  skills: z.array(zAgentBuiltinSkill)
 })
 
 /**
@@ -282,6 +286,17 @@ export const zAgentLlmError = z.object({
 })
 
 /**
+ * OpenAI-shaped error envelope on POST /api/agent/llm/v1/chat/completions and POST /api/agent/llm/v1/responses, written by the LLM proxy or passed through from the provider.
+ */
+export const zAgentLlmOpenAiError = z.object({
+  error: z.object({
+    code: z.string().nullish(),
+    message: z.string(),
+    type: z.string()
+  })
+})
+
+/**
  * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
  */
 export const zAgentModelSelection = z.object({
@@ -290,16 +305,66 @@ export const zAgentModelSelection = z.object({
 })
 
 /**
+ * One entry of the model control.
+ */
+export const zAgentFeatureSelection = z.object({
+  cost_tier: z.int().optional(),
+  description: z.string().optional(),
+  group: z.string().optional(),
+  id: z.string(),
+  kind: z.string().optional(),
+  label: z.string(),
+  model_label: z.string().optional(),
+  send: zAgentModelSelection,
+  show_model: z.boolean().optional()
+})
+
+/**
+ * The model selections a caller may be shown (GET /api/agent/features). Clients ignore keys they do not know; more are added over time. It never carries an internal model configuration name or a profile revision.
+ */
+export const zAgentFeatures = z.object({
+  default_selection: z.string().optional(),
+  enabled: z.boolean(),
+  groups: z
+    .array(
+      z.object({
+        id: z.string(),
+        label: z.string()
+      })
+    )
+    .optional(),
+  selected: z
+    .object({
+      selection: z.string(),
+      source: z.string().optional()
+    })
+    .optional(),
+  selections: z.array(zAgentFeatureSelection).optional()
+})
+
+/**
  * The immutable model selection receipt for an accepted turn.
  */
 export const zAgentModelReceipt = z.object({
   contract: z.enum(['v1']),
   model_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,127}$/),
-  profile_revision: z.string(),
   requested: zAgentModelSelection.nullable(),
   source: z.enum(['request', 'deployment_default']),
   strategy: z.enum(['anthropic']),
-  wire: z.enum(['anthropic_messages', 'openai_chat'])
+  wire: z.enum(['anthropic_messages', 'openai_chat', 'openai_responses'])
+})
+
+export const zAgentModelSelectionDisabled = zAgentError.and(
+  z.object({
+    code: z.enum(['model_selection_disabled'])
+  })
+)
+
+/**
+ * The selection a model-selection save committed.
+ */
+export const zAgentModelSelectionSaved = z.object({
+  selection: z.string()
 })
 
 export const zAgentModelUnavailable = zAgentError.and(
@@ -1340,6 +1405,7 @@ export const zBillingCapabilities = z.object({
   can_view_own_usage: z.boolean().optional(),
   can_view_pending_invites: z.boolean(),
   can_view_team_usage: z.boolean(),
+  can_view_unallocated_usage: z.boolean(),
   can_view_workspace_usage: z.boolean()
 })
 
@@ -1834,6 +1900,42 @@ export const zBudgetChange = z.object({
   after: z.record(z.string(), z.unknown()).nullable(),
   before: z.record(z.string(), z.unknown()).nullable(),
   changed_at: z.iso.datetime()
+})
+
+/**
+ * A selected job that stayed where it was, and why.
+ */
+export const zBudgetHeldJobNotResumed = z.object({
+  budget: z.record(z.string(), z.unknown()).optional(),
+  denied_reason: z.string().optional(),
+  job_id: z.uuid(),
+  reason: z.enum([
+    'not_found',
+    'not_held',
+    'budget_exceeded',
+    'budget_check_unavailable',
+    'spend_denied',
+    'no_free_slot',
+    'failed'
+  ])
+})
+
+/**
+ * Which held jobs to resume. An empty body resumes every held job the caller may resume.
+ */
+export const zBudgetHeldJobsResumeRequest = z.object({
+  cursor: z.string().optional(),
+  job_ids: z.array(z.uuid()).max(100).optional()
+})
+
+/**
+ * The outcome of one resume call. Every selected job is in exactly one of the two lists.
+ */
+export const zBudgetHeldJobsResumeResult = z.object({
+  more_held: z.boolean(),
+  next_cursor: z.string().optional(),
+  not_resumed: z.array(zBudgetHeldJobNotResumed),
+  resumed: z.array(z.uuid())
 })
 
 export const zBudgetHistory = z.object({
@@ -2417,7 +2519,9 @@ export const zCccSiteTagUsage = z.object({
  */
 export const zCccStaffApp = z.object({
   description: z.string().max(1000),
+  draft_page: z.string().max(2048).optional(),
   enabled: z.boolean(),
+  hub_page: z.string().max(300).optional(),
   on_desktop: z.boolean(),
   on_hub: z.boolean(),
   picture: z.string().max(200).optional(),
@@ -3033,10 +3137,44 @@ export const zDeployToCloudError = z.object({
 })
 
 /**
+ * The version cut with the model added.
+ */
+export const zDeploymentBuildModelRelease = z.object({
+  releaseId: z.string()
+})
+
+/**
  * The node types of the workflow open in the editor.
  */
 export const zDeploymentCompatibilityRequest = z.object({
   node_types: z.array(z.string())
+})
+
+/**
+ * One model file added to a deployment: comfy-deploy's DeploymentModel (an entry of its GET /v1/deployments/{id}/models, and its POST 202), passed through as written; the fields are comfy-deploy's.
+ */
+export const zDeploymentModel = z.object({
+  failure: z.string().optional(),
+  filename: z.string(),
+  id: z.string(),
+  sizeBytes: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  status: z.enum(['adding', 'ready', 'failed', 'removing']),
+  type: z.string()
+})
+
+/**
+ * comfy-deploy's DeploymentModelList (its GET /v1/deployments/{id}/models 200), passed through as written: every model file added to the deployment, oldest first.
+ */
+export const zDeploymentModelList = z.object({
+  addEnabled: z.boolean(),
+  models: z.array(zDeploymentModel)
 })
 
 /**
@@ -3792,6 +3930,63 @@ export const zJobExecutionMetaEntry = z.object({
   node_id: z.string().optional(),
   parent_node: z.string().nullish(),
   real_node_id: z.string().optional()
+})
+
+/**
+ * A budget as billing reported it when a job was held. Every caller who can read the job gets `scope_kind`, `resets_at` and `set_by`. The identifiers, the mode and the amounts are present only for an Owner of the job's workspace; their absence means the caller may not see them, never zero.
+ */
+export const zJobHeldBudget = z.object({
+  id: z.string().optional(),
+  limit_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  limit_micro_usd: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  mode: z.string().optional(),
+  resets_at: z.iso.datetime(),
+  scope_id: z.string().optional(),
+  scope_kind: z.string(),
+  set_by: z.string(),
+  spent_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  spent_micro_usd: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional()
+})
+
+/**
+ * The facts the queue shows for a job held by a budget decision: why it is held, the budget that stopped it, and whether the caller may resume it. The client renders these as received and derives none of them from the caller's role.
+ */
+export const zJobBudgetHold = z.object({
+  budget: zJobHeldBudget.optional(),
+  can_resume: z.boolean(),
+  reason: z.string()
 })
 
 /**
@@ -4633,6 +4828,7 @@ export const zPromptOutputsSkippedNodeError = z.object({
  * Detailed execution error information from ComfyUI
  */
 export const zExecutionError = z.object({
+  catalog_id: z.string().optional(),
   current_inputs: z.record(z.string(), z.unknown()),
   current_outputs: z.record(z.string(), z.unknown()),
   exception_message: z.string(),
@@ -4647,6 +4843,7 @@ export const zExecutionError = z.object({
  * Full job details including workflow and outputs
  */
 export const zJobDetailResponse = z.object({
+  budget_hold: zJobBudgetHold.optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -4713,6 +4910,7 @@ export const zJobDetailResponse = z.object({
  * Lightweight job data for list views (workflow and full outputs excluded)
  */
 export const zJobEntry = z.object({
+  budget_hold: zJobBudgetHold.optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -5113,6 +5311,85 @@ export const zServerDocFrame = z.union([
  */
 export const zSetProjectMemberRequest = z.object({
   role: zProjectRole
+})
+
+/**
+ * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
+ */
+export const zSpendBudgetDetail = z.object({
+  id: z.string().optional(),
+  limit_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  limit_micro_usd: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  mode: z.string().optional(),
+  resets_at: z.iso.datetime(),
+  scope_id: z.string().optional(),
+  scope_kind: z.string(),
+  set_by: z.string(),
+  spent_credits: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional(),
+  spent_micro_usd: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
+    .optional()
+})
+
+/**
+ * Returned when a request to run the agent is declined before the turn starts, because of a billing or account condition on the workspace. The `error` object carries a `message` you can show the user, a `type` that matches the HTTP status, and a more specific `reason` you can branch on to offer the right next step.
+ */
+export const zAgentAdmissionError = z.object({
+  blocking_budgets: z.array(zSpendBudgetDetail).optional(),
+  budget: zSpendBudgetDetail.optional(),
+  denied_reason: z.string().optional(),
+  error: z.object({
+    message: z.string(),
+    reason: z.enum([
+      'budget_exceeded',
+      'no_funds',
+      'manual_block',
+      'funds_unavailable'
+    ]),
+    type: z.enum(['PAYMENT_REQUIRED', 'SERVICE_UNAVAILABLE'])
+  }),
+  error_type: z.string().optional()
+})
+
+/**
+ * Payment or hard-budget refusal for ComfyUI prompt execution.
+ */
+export const zPromptPaymentRequired = z.object({
+  blocking_budgets: z.array(zSpendBudgetDetail).optional(),
+  budget: zSpendBudgetDetail.optional(),
+  denied_reason: z.string().optional(),
+  error: z.unknown().optional(),
+  error_type: z.string().optional()
 })
 
 /**
@@ -6021,7 +6298,9 @@ export const zBillingHandoffCreateRequest = z.object({
   amount_cents: z.coerce
     .bigint()
     .gte(BigInt(500))
-    .lte(BigInt(250000))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    })
     .optional(),
   auto_top_up: zTopupAutoTopUpSettings.optional(),
   client_version: z.string().max(64),
@@ -6035,7 +6314,12 @@ export const zBillingHandoffCreateRequest = z.object({
  * Request body for creating a hosted credit top-up checkout session.
  */
 export const zCreateTopupCheckoutRequest = z.object({
-  amount_cents: z.coerce.bigint().gte(BigInt(500)).lte(BigInt(250000)),
+  amount_cents: z.coerce
+    .bigint()
+    .gte(BigInt(500))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
   auto_top_up: zTopupAutoTopUpSettings.optional(),
   idempotency_key: z.string().optional(),
   return_url: z.url()
@@ -6209,6 +6493,7 @@ export const zUsageBreakdownRow = z.object({
 export const zUsageBucket = z.object({
   cost_micros: z.number(),
   group_key: z.string(),
+  pending: z.boolean().optional(),
   period_end: z.iso.datetime(),
   period_start: z.iso.datetime()
 })
@@ -6236,7 +6521,12 @@ export const zUsageGroupLabel = z.object({
  * Present, with empty groups, buckets and breakdown, when the requested grouping is not served for this workspace. Render as unavailable, not as zero spend.
  */
 export const zUsageNotAvailable = z.object({
-  reason: z.enum(['no_attribution_source', 'filter_needs_ledger'])
+  reason: z.enum([
+    'no_attribution_source',
+    'filter_needs_ledger',
+    'too_many_deployments',
+    'deployments_unavailable'
+  ])
 })
 
 /**
@@ -6593,6 +6883,7 @@ export const zBillingCapabilityDenialParams = z.object({
  * Effective billing UI guidance for one authenticated user and workspace.
  */
 export const zBillingCapabilitiesResponse = z.object({
+  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   auto_top_up_enabled: z.boolean(),
   auto_top_up_member_view: zAutoTopUpMemberView.optional(),
   auto_top_up_setup: zAutoTopUpSetup.optional(),
@@ -6863,8 +7154,9 @@ export const zMediaWorkspaceId = z.string()
 /**
  * The project a request acts in. The operations that list it are the
  * ones that read it: they list workflows, runs or assets, create one,
- * export assets, clear the caller's queue or History, or pick the
- * deployment a browser runs on. Absent means
+ * export assets, clear the caller's queue or History, pick the
+ * deployment a browser runs on, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -6877,6 +7169,13 @@ export const zMediaWorkspaceId = z.string()
  * project that does not exist, or that the caller may not view, is 404
  * `not_found`; the two look the same. Where Projects is not enabled for
  * the workspace the header is ignored.
+ *
+ * A Cloud JWT that carries a `project_id` claim acts only in that
+ * project. Without the header such a request acts in the claimed
+ * project; a header naming any other project, the default project
+ * included, is 403 `permission_denied`, and so is any such request
+ * where Projects is not enabled for the workspace. The refusal says the
+ * token is bound to another project, not what the caller's role allows.
  *
  */
 export const zProjectId = z.string()
@@ -6961,6 +7260,19 @@ export const zAgentGetExecutionsResponse = z.object({
   turn_id: z.string().optional()
 })
 
+export const zAgentGetFeaturesHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentGetFeaturesQuery = z.object({
+  thread_id: z.uuid().optional()
+})
+
+/**
+ * The caller's selections.
+ */
+export const zAgentGetFeaturesResponse = zAgentFeatures
+
 /**
  * The caller's agent identity.
  */
@@ -6984,6 +7296,21 @@ export const zAgentLlmAdmitResponse = z.object({
 })
 
 /**
+ * Opaque OpenAI Chat Completions request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+ */
+export const zAgentLlmChatCompletionsBody = z.record(z.string(), z.unknown())
+
+/**
+ * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+ */
+export const zAgentLlmChatCompletionsResponse = z.string()
+
+/**
+ * Opaque features document, passed through from the LLM proxy. Not modeled here — the proxy owns the contract.
+ */
+export const zAgentLlmFeaturesResponse = z.record(z.string(), z.unknown())
+
+/**
  * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
  */
 export const zAgentLlmMessagesBody = z.record(z.string(), z.unknown())
@@ -6994,6 +7321,16 @@ export const zAgentLlmMessagesBody = z.record(z.string(), z.unknown())
 export const zAgentLlmMessagesResponse = z.string()
 
 /**
+ * Opaque OpenAI Responses request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+ */
+export const zAgentLlmResponsesBody = z.record(z.string(), z.unknown())
+
+/**
+ * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+ */
+export const zAgentLlmResponsesResponse = z.string()
+
+/**
  * An OTLP ExportTraceServiceRequest, optionally gzip-encoded (Content-Encoding gzip); at most 4 MiB encoded and decoded, and 4096 spans.
  */
 export const zAgentLlmTracesBody = z.string()
@@ -7002,6 +7339,13 @@ export const zAgentLlmTracesBody = z.string()
  * Accepted; the body is an empty OTLP ExportTraceServiceResponse.
  */
 export const zAgentLlmTracesResponse = z.string()
+
+export const zAgentPutModelPreferenceBody = zAgentModelSelection
+
+/**
+ * The committed selection.
+ */
+export const zAgentPutModelPreferenceResponse = zAgentModelSelectionSaved
 
 /**
  * The caller's run mode (the saved choice, or the default).
@@ -7039,6 +7383,11 @@ export const zAgentDeleteSkillPath = z.object({
  */
 export const zAgentDeleteSkillResponse = z.void()
 
+/**
+ * The skills the agent itself ships.
+ */
+export const zAgentListBuiltinSkillsResponse = zAgentBuiltinSkillListResponse
+
 export const zAgentListThreadsHeaders = z.object({
   'X-Comfy-Project-ID': z.string().optional()
 })
@@ -7064,6 +7413,19 @@ export const zAgentCreateThreadHeaders = z.object({
  * Thread created
  */
 export const zAgentCreateThreadResponse = zAgentThreadCreated
+
+export const zAgentDeleteThreadHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentDeleteThreadPath = z.object({
+  id: z.uuid()
+})
+
+/**
+ * The thread was deleted.
+ */
+export const zAgentDeleteThreadResponse = z.void()
 
 export const zAgentAnswerAskBody = zAgentAnswerRequest
 
@@ -7122,6 +7484,21 @@ export const zAgentCancelMessagePath = z.object({
  * Cancellation requested; the terminal state arrives over the WebSocket
  */
 export const zAgentCancelMessageResponse = zAgentCancelAccepted
+
+export const zAgentPutThreadModelSelectionBody = zAgentModelSelection
+
+export const zAgentPutThreadModelSelectionHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
+export const zAgentPutThreadModelSelectionPath = z.object({
+  id: z.uuid()
+})
+
+/**
+ * The committed selection.
+ */
+export const zAgentPutThreadModelSelectionResponse = zAgentModelSelectionSaved
 
 /**
  * Message usage for the authenticated user and workspace.
@@ -7637,6 +8014,13 @@ export const zGetBillingBudgetHistoryPath = z.object({
  */
 export const zGetBillingBudgetHistoryResponse = zBudgetHistory
 
+export const zResumeHeldBudgetJobsBody = zBudgetHeldJobsResumeRequest
+
+/**
+ * What happened to each selected job.
+ */
+export const zResumeHeldBudgetJobsResponse = zBudgetHeldJobsResumeResult
+
 /**
  * Effective billing capabilities
  */
@@ -7856,6 +8240,7 @@ export const zGetBillingUsageTimeSeriesQuery = z.object({
   filter_model: z.string().max(200).optional(),
   filter_person: z.string().max(200).optional(),
   filter_source: z.string().max(200).optional(),
+  project: z.string().max(200).optional(),
   granularity: z.enum(['hour', 'day', 'month']).optional().default('month'),
   starting_on: z.iso.datetime().optional(),
   ending_before: z.iso.datetime().optional(),
@@ -7910,10 +8295,18 @@ export const zGetDeploySummaryResponse = z.object({
  */
 export const zGetEmbeddingsResponse = z.array(z.string())
 
+export const zGetModelFoldersHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 /**
  * Success - List of model folders
  */
 export const zGetModelFoldersResponse = z.array(zModelFolder)
+
+export const zGetModelsInFolderHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 export const zGetModelsInFolderPath = z.object({
   folder: z.string()
@@ -7932,6 +8325,10 @@ export const zGetModelPreviewPath = z.object({
 
 export const zGetNodeByIdPath = z.object({
   id: z.string()
+})
+
+export const zGetExtensionsHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
 })
 
 /**
@@ -8323,6 +8720,10 @@ export const zGetLegacyModelsByFolderPath = z.object({
  */
 export const zGetNodeReplacementsResponse = z.record(z.string(), z.unknown())
 
+export const zGetNodeInfoHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zGetNodeInfoQuery = z.object({
   include_user_models: z.boolean().optional().default(false)
 })
@@ -8445,6 +8846,10 @@ export const zManageQueueHeaders = z.object({
  * Success
  */
 export const zManageQueueResponse = zQueueManageResponse
+
+export const zGetReleaseUnsupportedPacksHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
 
 /**
  * The packs the Release built without, in the order the build declared them
@@ -9877,6 +10282,10 @@ export const zPickWorkspaceDeploymentPath = z.object({
  */
 export const zPickWorkspaceDeploymentResponse = z.void()
 
+export const zGetWorkspaceDeploymentCpuServerHeaders = z.object({
+  'X-Comfy-Project-ID': z.string().optional()
+})
+
 export const zGetWorkspaceDeploymentCpuServerPath = z.object({
   id: z.string()
 })
@@ -9899,6 +10308,20 @@ export const zListWorkspaceDeploymentsQuery = z.object({
  * The workspace's live deployments, newest first
  */
 export const zListWorkspaceDeploymentsResponse = zWorkspaceDeploymentList
+
+export const zAddWorkspaceDeploymentBuildModelBody =
+  zAddDeploymentBuildModelRequest
+
+export const zAddWorkspaceDeploymentBuildModelPath = z.object({
+  id: z.string(),
+  deployment_id: z.string()
+})
+
+/**
+ * The new version was cut; poll it by its releaseId
+ */
+export const zAddWorkspaceDeploymentBuildModelResponse =
+  zDeploymentBuildModelRelease
 
 export const zCreateWorkspaceDeploymentModelUploadBody =
   zDeploymentModelUploadRequest
@@ -9946,7 +10369,7 @@ export const zListWorkspaceDeploymentModelsPath = z.object({
 /**
  * comfy-deploy's model list, unchanged
  */
-export const zListWorkspaceDeploymentModelsResponse = zPlatformPassthroughBody
+export const zListWorkspaceDeploymentModelsResponse = zDeploymentModelList
 
 export const zAddWorkspaceDeploymentModelBody = zAddDeploymentModelRequest
 
@@ -9958,7 +10381,7 @@ export const zAddWorkspaceDeploymentModelPath = z.object({
 /**
  * comfy-deploy's new entry, unchanged
  */
-export const zAddWorkspaceDeploymentModelResponse = zPlatformPassthroughBody
+export const zAddWorkspaceDeploymentModelResponse = zDeploymentModel
 
 export const zRemoveWorkspaceDeploymentModelPath = z.object({
   id: z.string(),

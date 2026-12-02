@@ -6,6 +6,7 @@ import type {
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import {
   isInaccessible,
@@ -436,6 +437,38 @@ describe('Composer', () => {
     })
     render(Harness, { global: { plugins: [i18n] } })
   }
+
+  it('replaces an untouched entry point ask after it round-trips through the editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(
+      buildEntryPointContext('template_search', {
+        label: 'gguf',
+        problems: [{ message: 'gguf' }]
+      }),
+      'Help me find or build a workflow for this.'
+    )
+    await nextTick()
+    await nextTick()
+    store.setErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'ipadapter' }]
+      }),
+      'Find the node pack for this and install it.'
+    )
+    await nextTick()
+
+    expect(store.prompt.text).toBe(
+      ' Find the node pack for this and install it.'
+    )
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'ipadapter Find the node pack for this and install it.'
+    )
+  })
 
   it.for(['closed', 'open'] as const)(
     'an error attachment focuses the %s composer after the chip',

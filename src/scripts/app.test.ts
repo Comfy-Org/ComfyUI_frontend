@@ -2,6 +2,8 @@ import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-typ
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { ComfyApp, app as singletonApp } from './app'
+import { loadSerialisedNode } from '@/core/graph/loadSerialisedNode'
+import { withGraphConfiguring } from '@/core/graph/withGraphConfiguring'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -254,7 +256,8 @@ function createMockCanvas(): Partial<LGraphCanvas> {
     draw: vi.fn(),
     selectItems: vi.fn(),
     setDirty: vi.fn(),
-    setGraph: vi.fn()
+    setGraph: vi.fn(),
+    finalizeGhostPlacement: vi.fn()
   }
 }
 
@@ -487,6 +490,145 @@ describe('ComfyApp', () => {
   })
 
   describe('loadGraphData', () => {
+    it.for([
+      {
+        name: 'keeps invalid combo values',
+        resetInvalidValues: false,
+        loadInput: (workflow: ComfyWorkflowJSON) => workflow,
+        scheduler: 'invalid'
+      },
+      {
+        name: 'resets invalid combo values',
+        resetInvalidValues: true,
+        loadInput: () => undefined,
+        scheduler: 'normal'
+      }
+    ])(
+      'matches individual node loading: $name',
+      async ({ resetInvalidValues, loadInput, scheduler }) => {
+        const alwaysSnapToGrid = LiteGraph.alwaysSnapToGrid
+        LiteGraph.alwaysSnapToGrid = true
+        onTestFinished(() => {
+          LiteGraph.alwaysSnapToGrid = alwaysSnapToGrid
+        })
+        class KSampler extends LGraphNode {
+          constructor(title = 'KSampler') {
+            super(title)
+            this.serialize_widgets = true
+            this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
+              values: ['euler', 'heun']
+            })
+            this.addWidget(
+              'combo',
+              'control_after_generate',
+              'fixed',
+              () => {},
+              {
+                values: ['fixed', 'randomize']
+              }
+            )
+            this.addWidget('combo', 'scheduler', 'normal', () => {}, {
+              values: ['normal', 'karras']
+            })
+          }
+        }
+        LiteGraph.registerNodeType('KSampler', KSampler)
+        const fixture = {
+          ...createWorkflowGraphData(),
+          last_node_id: 3,
+          nodes: [
+            {
+              id: 1,
+              type: 'KSampler',
+              pos: [13, 27],
+              size: [200, 100],
+              flags: {},
+              order: 0,
+              mode: 0,
+              properties: {},
+              widgets_values: ['sample_heun', true, 'invalid']
+            },
+            {
+              id: 2,
+              type: 'KSampler',
+              pos: [313, 27],
+              size: [200, 100],
+              flags: {},
+              order: 1,
+              mode: 0,
+              properties: { configuredByWorkflow: true },
+              widgets_values: ['sample_euler', false, null]
+            },
+            {
+              id: 3,
+              type: 'MissingParityNode',
+              title: 'Unavailable node',
+              pos: [413, 57],
+              size: [237, 119],
+              flags: {},
+              order: 2,
+              mode: 0,
+              properties: { preserved: 'value' },
+              widgets_values: ['unknown']
+            }
+          ]
+        } satisfies ComfyWorkflowJSON
+        useSettingStore().settingValues['Comfy.Validation.Workflows'] = true
+        mockValidateWorkflow.mockResolvedValue({ graphData: fixture })
+        app.canvasElRef.value = document.createElement('canvas')
+        Reflect.set(app, 'rootGraphInternal', new LGraph())
+
+        const peerConfigurations: unknown[] = []
+        mockExtensionService.invokeExtensions.mockImplementation(
+          (method: string, node?: LGraphNode) => {
+            if (method === 'loadedGraphNode' && node?.id === toNodeId(1)) {
+              peerConfigurations.push(
+                app.rootGraph.getNodeById(toNodeId(2))?.properties
+                  .configuredByWorkflow
+              )
+            }
+            return []
+          }
+        )
+        await app.loadGraphData(loadInput(fixture), false, true, null)
+        expect(peerConfigurations).toEqual([true])
+        mockExtensionService.invokeExtensions.mockReturnValue([])
+        const graph = new LGraph()
+        const individuallyLoaded = withGraphConfiguring(() =>
+          fixture.nodes.map((info) =>
+            loadSerialisedNode(graph, structuredClone(info), {
+              resetInvalidValues
+            })
+          )
+        )
+
+        expect(individuallyLoaded.map((node) => node.serialize())).toEqual(
+          app.rootGraph.nodes.map((node) => node.serialize())
+        )
+        expect(
+          individuallyLoaded.map((node) => node.serialize().widgets_values)
+        ).toEqual([
+          ['heun', 'randomize', scheduler],
+          ['euler', 'fixed', 'normal'],
+          ['unknown']
+        ])
+        expect(individuallyLoaded[2].has_errors).toBe(true)
+      }
+    )
+
+    it('keeps configuring state through nested callbacks and clears it after failure', () => {
+      const failure = new Error('extension failed')
+      expect(() =>
+        withGraphConfiguring(() => {
+          expect(app.configuringGraph).toBe(true)
+          withGraphConfiguring(() => expect(app.configuringGraph).toBe(true))
+          expect(app.configuringGraph).toBe(true)
+          throw failure
+        })
+      ).toThrow(failure)
+      expect(app.configuringGraph).toBe(false)
+    })
+
     function prepareResourceReload() {
       app.canvasElRef.value = document.createElement('canvas')
       Reflect.set(app, 'rootGraphInternal', new LGraph())
@@ -4103,6 +4245,35 @@ describe('ComfyApp', () => {
       })
     })
 
+    it('tells the subscription dialog when free runs need Google sign-in', async () => {
+      prepareEmptyPromptQueue()
+      const refusal = {
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        message: 'A cloud subscription is required to queue workflows.',
+        details: '',
+        credits_locked: false,
+        reason: 'google_sign_in_required'
+      }
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError({ error: refusal, node_errors: {} })
+      )
+      vi.mocked(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).mockResolvedValueOnce(true)
+
+      await app.queuePrompt(0)
+
+      expect(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'subscription_required',
+        runRefused: true,
+        creditsLocked: false,
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        googleSignInRequired: true
+      })
+    })
+
     it('still reports a rejected submission once the dialog takes over', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -7481,6 +7652,10 @@ describe('ComfyApp', () => {
   })
 
   describe('drop handler', () => {
+    function createDropEvent({ altKey }: { altKey: boolean }): DragEvent {
+      return Object.assign(new DragEvent('drop'), { altKey })
+    }
+
     function addScopedDropHandler() {
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
@@ -7597,6 +7772,97 @@ describe('ComfyApp', () => {
           undefined,
           { opening: 'brought_in' }
         )
+      })
+    })
+
+    it.for([
+      { altKey: false, loads: 'the embedded workflow' },
+      { altKey: true, loads: 'the media into a Load node' }
+    ])(
+      'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
+      async ({ altKey }) => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        const file = createTestFile('ComfyUI_00001_.png', 'image/png')
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFileList = vi
+          .spyOn(app, 'handleFileList')
+          .mockResolvedValue()
+        addScopedDropHandler()
+
+        document.dispatchEvent(createDropEvent({ altKey }))
+
+        if (altKey) {
+          await vi.waitFor(() => {
+            expect(handleFileList).toHaveBeenCalledWith([file])
+          })
+          expect(handleFile).not.toHaveBeenCalled()
+        } else {
+          await vi.waitFor(() => {
+            expect(handleFile).toHaveBeenCalledWith(
+              file,
+              'file_drop',
+              expect.anything()
+            )
+          })
+          expect(handleFileList).not.toHaveBeenCalled()
+        }
+      }
+    )
+
+    it('still opens a dropped workflow JSON while Alt is held', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const file = createTestFile('workflow.json', 'application/json')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+      const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+      const handleFileList = vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(handleFile).toHaveBeenCalledWith(
+          file,
+          'file_drop',
+          expect.anything()
+        )
+      })
+      expect(handleFileList).not.toHaveBeenCalled()
+    })
+
+    it('loads a dropped workflow before adding Alt-dropped media to it', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const workflowFile = createTestFile('workflow.json', 'application/json')
+      const imageFile = createTestFile('plain.png', 'image/png')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        imageFile,
+        workflowFile
+      ])
+      const calls: string[] = []
+      vi.spyOn(app, 'handleFile').mockImplementation(async (file) => {
+        calls.push(`file:${file.name}`)
+      })
+      vi.spyOn(app, 'handleFileList').mockImplementation(async (list) => {
+        calls.push(`media:${list.map((f) => f.name).join(',')}`)
+      })
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(calls).toEqual(['file:workflow.json', 'media:plain.png'])
       })
     })
 
