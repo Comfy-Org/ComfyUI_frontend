@@ -45,12 +45,6 @@ function isMissingNodeType(nodeType: NodeTypeErrorItem): boolean {
   return typeof nodeType === 'string' || !nodeType.isReplaceable
 }
 
-/**
- * On a developer-platform deployment (FE-2434) the editor's nodes and models
- * are its Release's, so a message names the deployment, or the Build it runs
- * when that Build has a name, instead of Cloud. Null on Comfy Cloud and
- * outside Cloud.
- */
 function deploymentMessage(
   source: { deploymentLabel?: string; buildLabel?: string },
   key: string,
