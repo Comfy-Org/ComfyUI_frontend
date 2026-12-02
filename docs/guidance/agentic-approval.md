@@ -91,8 +91,7 @@ Escalate to a human rather than approving, regardless of the five:
   `docs/guidance/`, `.agents/checks/`, review prompts or `CODEOWNERS`.
 - A dependency or supply-chain change, including package manifests, lockfiles, workspace catalogs,
   patches or install scripts.
-- A change to CI, release, deployment or quality-gate configuration, where the blast radius is every
-  open PR or where the change can weaken its own validation.
+- A change to CI, release, deployment or quality-gate configuration.
 - A change that deletes or weakens an existing test, guard, assertion or wait.
 - A one-way door: a migration, a public API change, or anything whose rollback is not obvious.
 
