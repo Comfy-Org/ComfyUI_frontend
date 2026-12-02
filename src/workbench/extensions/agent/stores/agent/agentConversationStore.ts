@@ -950,9 +950,13 @@ export const useAgentConversationStore = defineStore(
       const provisional = provisionalRetiredAsksFor(owner)
       const provisionalTurnId = provisional.get(askId)?.turnId
       const prior = retired.get(askId)
-      const turnId =
+      const messageId =
         askTurnId ??
         (provisionalTurnId ? toTurnId(provisionalTurnId) : prior?.turnId)
+      const turnId =
+        messageId === undefined
+          ? undefined
+          : logicalRetirementTurnId(owner, messageId)
       retired.delete(askId)
       retired.set(askId, {
         turnId,
@@ -960,28 +964,53 @@ export const useAgentConversationStore = defineStore(
       })
       provisional.delete(askId)
       if (
-        turnId === undefined ||
-        liveTurnMessage({ threadId: owner, messageId: turnId }) === null
+        messageId === undefined ||
+        !isLiveApprovalTurn(owner, messageId, turnId)
       )
         pruneRetiredAsks(owner)
     }
 
+    function logicalRetirementTurnId(owner: string, messageId: TurnId): TurnId {
+      const hydratedTurnId =
+        threadId.value === owner ? hydratedTurnIds.get(messageId) : undefined
+      return (
+        hydratedTurnId ??
+        liveTurnMessage({ threadId: owner, messageId })?.id ??
+        messageId
+      )
+    }
+
+    function isLiveApprovalTurn(
+      owner: string,
+      messageId: TurnId,
+      turnId: TurnId | undefined
+    ): boolean {
+      if (liveTurnMessage({ threadId: owner, messageId }) !== null) return true
+      return liveTurns().some(
+        (live) =>
+          live.threadId === owner &&
+          logicalRetirementTurnId(owner, live.messageId) === turnId
+      )
+    }
+
     function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
       const retired = retiredAsks.get(owner)
-      if (retired === undefined || retired.size <= MAX_RETIRED_ASKS_PER_THREAD)
-        return
+      if (retired === undefined) return
       const liveTurnIds = new Set(
         liveTurns()
           .filter(
             (turn) =>
               turn.threadId === owner && turn.messageId !== settledTurnId
           )
-          .map((turn) => turn.messageId)
+          .map((turn) => logicalRetirementTurnId(owner, turn.messageId))
       )
       const inactiveAskIds: string[] = []
-      for (const [askId, { turnId }] of retired)
-        if (turnId === undefined || !liveTurnIds.has(turnId))
+      for (const [askId, entry] of retired) {
+        if (entry.turnId !== undefined)
+          entry.turnId = logicalRetirementTurnId(owner, entry.turnId)
+        if (entry.turnId === undefined || !liveTurnIds.has(entry.turnId))
           inactiveAskIds.push(askId)
+      }
       const overflow = inactiveAskIds.length - MAX_RETIRED_ASKS_PER_THREAD
       for (const askId of inactiveAskIds.slice(0, Math.max(overflow, 0)))
         retired.delete(askId)

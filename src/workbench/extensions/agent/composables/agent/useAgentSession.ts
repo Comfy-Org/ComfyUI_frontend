@@ -5438,14 +5438,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
         .sort((a, b) => a.seq - b.seq)
       const latest = rows.at(-1)
-      if (latest && !isTerminalTurnStatus(latest.status))
+      if (latest && !isTerminalTurnStatus(latest.status)) {
+        const approvalRow = rows.findLast(
+          (row) =>
+            isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
+        )
         return {
           kind: 'streaming',
-          pendingAsk: rows.findLast(
-            (row) =>
-              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
-          )?.pending_ask
+          pendingAsk:
+            approvalRow?.status === 'streaming'
+              ? approvalRow.pending_ask
+              : undefined
         }
+      }
       return {
         kind: 'terminal',
         parts: terminalRecoveryParts(rows),
