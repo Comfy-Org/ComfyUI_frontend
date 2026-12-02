@@ -82,7 +82,13 @@
         data-blank-canvas-scroll
       >
         <div
-          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-8 pb-8"
+          :class="
+            cn(
+              'pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
+              // Large is 32px wider than Compact, from less side padding.
+              isLarge ? 'px-2' : 'px-6'
+            )
+          "
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"

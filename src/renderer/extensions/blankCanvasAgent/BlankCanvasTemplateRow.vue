@@ -115,9 +115,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { openFile, cards } = usePrototypeStates()
 const isLarge = computed(() => cards.value === 'large')
-// Large cards fit four whole cards across the row; Compact peeks the next one.
+// Large shows four and a half cards, so the half card says the row scrolls.
 const cardSlotClass = computed(() =>
-  isLarge.value ? 'w-1/4 shrink-0 snap-start px-1' : 'w-1/5 shrink-0 snap-start'
+  isLarge.value ? 'w-2/9 shrink-0 snap-start px-1' : 'w-1/5 shrink-0 snap-start'
 )
 const templatesStore = useWorkflowTemplatesStore()
 const { arrivedState } = useScroll(useTemplateRef('scrollerRef'))
