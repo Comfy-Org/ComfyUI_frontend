@@ -1104,7 +1104,6 @@
           "src/lib/litegraph/src/LGraphGroup.test.ts",
           "src/lib/litegraph/src/LGraphNode.ts",
           "src/lib/litegraph/src/LGraphNode.arrangeWidgetInputSlots.test.ts",
-          "src/lib/litegraph/src/LGraphNode.connectCallbacks.test.ts",
           "src/lib/litegraph/src/LGraphNode.fallbackWidgetNames.test.ts",
           "src/lib/litegraph/src/LGraphNode.floatingInputLinks.test.ts",
           "src/lib/litegraph/src/LGraphNode.geometry.test.ts",
