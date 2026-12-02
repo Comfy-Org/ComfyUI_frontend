@@ -6434,39 +6434,52 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery recovers a pending ask attached to an earlier row of the live turn', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(
-          async (): Promise<AgentMessages> => [
-            historyRow(1, 'user', 'msg-1', 'go'),
-            parkedRow(),
-            {
-              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-              content: {},
-              status: 'streaming'
-            }
-          ]
+  it.for([
+    { earlierStatus: 'streaming', restored: true },
+    { earlierStatus: 'complete', restored: false },
+    { earlierStatus: 'interrupted', restored: false },
+    { earlierStatus: 'error', restored: false }
+  ] as const)(
+    '(g45) recovery considers earlier approvals after a $earlierStatus row',
+    async ({ earlierStatus, restored }) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(
+            async (): Promise<AgentMessages> => [
+              historyRow(1, 'user', 'msg-1', 'go'),
+              parkedRow(),
+              {
+                ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+                content: {},
+                status: earlierStatus
+              },
+              {
+                ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+                content: {},
+                status: 'streaming'
+              }
+            ]
+          )
+        })
+        const { source, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+
+        expect(approvalParts(session).map((part) => part.askId)).toEqual(
+          restored ? ['turn-1:call-1'] : []
         )
-      })
-      const { source, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
-
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
-
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
-      ])
-    } finally {
-      vi.useRealTimers()
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('keeps a resolved approval retired after the delivery history fills', async () => {
     vi.useFakeTimers()
