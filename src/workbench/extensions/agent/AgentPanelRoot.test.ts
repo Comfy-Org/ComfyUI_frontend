@@ -1756,6 +1756,7 @@ describe('AgentPanelRoot paywall telemetry', () => {
         billingStatus: computed(() => 'paid'),
         isInitialized: computed(() => true),
         subscriptionState: computed(() => 'active' as const),
+        balance: computed(() => null),
         fetchStatus: vi.fn().mockResolvedValue(undefined)
       })
     )
