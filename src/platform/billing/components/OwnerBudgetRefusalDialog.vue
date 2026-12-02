@@ -88,18 +88,29 @@ import { useI18n } from 'vue-i18n'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
 import { useTelemetry } from '@comfyorg/telemetry'
 
-const { refusal, canSetBudgets, onClose } = defineProps<{
+const { refusal, onClose } = defineProps<{
   refusal: OwnerBudgetRefusal
-  canSetBudgets: ServerFact<'can_set_budgets'>
   onClose: () => void
 }>()
+
+const { canSetBudgets } = useBillingCapabilities()
+
+useTelemetry()?.trackBillingEvent({
+  operation: 'budget_refusal',
+  stage: 'viewed',
+  outcome: 'pending',
+  reason: refusal.reason,
+  view: 'owner',
+  has_reset_date: true,
+  can_set_budgets: canSetBudgets.value
+})
 
 const { t, te, locale } = useI18n()
 
@@ -139,7 +150,7 @@ function scopeLabel(scopeKind: string): string {
 }
 
 const body = computed(() => {
-  const ownerKey = canSetBudgets
+  const ownerKey = canSetBudgets.value
     ? `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
     : `subscription.plansLink.budgetRefused.owner.cannotRaise.${refusal.cap}`
   const sentence = t(ownerKey, {

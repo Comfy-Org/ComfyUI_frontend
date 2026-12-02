@@ -134,6 +134,7 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import {
   promptErrorHasLockedCredits,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   isBudgetCheckUnavailable,
   ownerBudgetRefusal,
@@ -845,6 +846,7 @@ export class ComfyApp implements IComfyApp {
           const totalMedia =
             imageFiles.length + audioFiles.length + videoFiles.length
           const hasMultipleMedia = totalMedia > 1
+          const dropAsMedia = event.altKey && totalMedia > 0
 
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
@@ -855,7 +857,10 @@ export class ComfyApp implements IComfyApp {
             }
           }
 
-          if (hasMultipleMedia) {
+          if (hasMultipleMedia || dropAsMedia) {
+            for (const file of files.filter((f) => !isMediaFile(f))) {
+              await this.handleFile(file, 'file_drop', handleFileOptions)
+            }
             if (imageFiles.length > 0) {
               await this.handleFileList(imageFiles)
             }
@@ -864,9 +869,6 @@ export class ComfyApp implements IComfyApp {
             }
             if (videoFiles.length > 0) {
               await this.handleVideoFileList(videoFiles)
-            }
-            for (const file of files.filter((f) => !isMediaFile(f))) {
-              await this.handleFile(file, 'file_drop', handleFileOptions)
             }
           } else {
             for (const file of files) {
@@ -1298,15 +1300,10 @@ export class ComfyApp implements IComfyApp {
   }
 
   private updateVueAppNodeDefs(defs: Record<string, ComfyNodeDefV1>) {
-    // Frontend only nodes registered by custom nodes.
-    // Example: https://github.com/rgthree/rgthree-comfy/blob/dd534e5384be8cf0c0fa35865afe2126ba75ac55/src_web/comfyui/fast_groups_bypasser.ts#L10
-
-    // Only create frontend_only definitions for nodes that don't have backend definitions
     const frontendOnlyDefs: Record<string, ComfyNodeDefV1> = {}
     for (const [name, node] of Object.entries(
       LiteGraph.registered_node_types
     )) {
-      // Skip if we already have a backend definition or system definition
       if (name in defs || name in SYSTEM_NODE_DEFS || node.skip_list) {
         continue
       }
@@ -1338,6 +1335,15 @@ export class ComfyApp implements IComfyApp {
       nodeDefArray
     )
     nodeDefStore.updateNodeDefs(nodeDefArray)
+    for (const [name, nodeType] of Object.entries(
+      LiteGraph.registered_node_types
+    )) {
+      if (name in SYSTEM_NODE_DEFS) {
+        const nodeDef = nodeDefStore.nodeDefsByName[name]
+        nodeType.nodeData ??= nodeDef
+        nodeType.nodeData.isCoreNode ??= nodeDef.isCoreNode
+      }
+    }
     useModelToNodeStore().registerDefaults()
   }
 
@@ -2336,6 +2342,10 @@ export class ComfyApp implements IComfyApp {
                   ...(promptError?.type &&
                     promptError.type !== 'error' && {
                       refusalType: promptError.type
+                    }),
+                  ...(error instanceof PromptExecutionError &&
+                    promptErrorNeedsGoogleSignIn(error.response.error) && {
+                      googleSignInRequired: true
                     })
                 }
               )

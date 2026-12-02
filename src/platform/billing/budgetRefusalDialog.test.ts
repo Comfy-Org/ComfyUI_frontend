@@ -1,11 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed } from 'vue'
 
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -38,12 +36,6 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   limitCredits: 5000
 }
 
-function serveCanSetBudgets(granted: boolean) {
-  vi.mocked(useBillingCapabilities()).canSetBudgets = computed(() =>
-    receiveServerFact('can_set_budgets', granted)
-  )
-}
-
 const resubmits = () => 'resubmitted' as const
 
 function clickTryAgain() {
@@ -67,16 +59,11 @@ describe('showOwnerBudgetRefusalDialog', () => {
     expect(dialogs[0].contentProps.refusal).toEqual(workspaceRefusal)
   })
 
-  it.for([true, false])(
-    'passes the served can_set_budgets %s to the dialog',
-    (served) => {
-      serveCanSetBudgets(served)
+  it('opens without subscribing to billing capabilities outside the dialog', () => {
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
 
-      showOwnerBudgetRefusalDialog(workspaceRefusal)
-
-      expect(shownDialogs()[0].contentProps.canSetBudgets).toBe(served)
-    }
-  )
+    expect(useBillingCapabilities).not.toHaveBeenCalled()
+  })
 })
 
 describe('a budget refusal arriving while another is shown', () => {
@@ -137,26 +124,6 @@ describe('budget refusal telemetry', () => {
     onTestFinished(() => setTelemetryRegistry(null))
     return trackBillingEvent
   }
-
-  it.for([true, false])(
-    'reports the Owner refusal viewed with its denied_reason and the served can_set_budgets %s',
-    (served) => {
-      serveCanSetBudgets(served)
-      const trackBillingEvent = recordBillingEvents()
-
-      showOwnerBudgetRefusalDialog(workspaceRefusal)
-
-      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
-        operation: 'budget_refusal',
-        stage: 'viewed',
-        outcome: 'pending',
-        reason: 'workspace_cap_exceeded',
-        view: 'owner',
-        has_reset_date: true,
-        can_set_budgets: served
-      })
-    }
-  )
 
   const memberCapRefusal = {
     error_type: 'budget_exceeded',

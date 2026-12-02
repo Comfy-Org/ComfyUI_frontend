@@ -1,15 +1,20 @@
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { createSharedComposable } from '@vueuse/core'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { i18n } from '@/i18n'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 
 import OwnerBudgetRefusalDialog from './OwnerBudgetRefusalDialog.vue'
+
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 const workspaceRefusal: OwnerBudgetRefusal = {
   reason: 'workspace_cap_exceeded',
@@ -21,19 +26,22 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   otherBudgets: []
 }
 
+function serveCanSetBudgets(granted: () => boolean) {
+  vi.mocked(useBillingCapabilities()).canSetBudgets = computed(() =>
+    receiveServerFact('can_set_budgets', granted())
+  )
+}
+
 function renderDialog(
   refusal: OwnerBudgetRefusal,
   onClose = vi.fn(),
   canSetBudgets = true
 ) {
+  serveCanSetBudgets(() => canSetBudgets)
   return {
     onClose,
     ...render(OwnerBudgetRefusalDialog, {
-      props: {
-        refusal,
-        canSetBudgets: receiveServerFact('can_set_budgets', canSetBudgets),
-        onClose
-      },
+      props: { refusal, onClose },
       global: { plugins: [i18n] }
     })
   }
@@ -48,7 +56,35 @@ function recordBillingEvents() {
   return trackBillingEvent
 }
 
+function renderDialogRecordingLaterEvents(
+  ...args: Parameters<typeof renderDialog>
+) {
+  const trackBillingEvent = recordBillingEvents()
+  const rendered = renderDialog(...args)
+  trackBillingEvent.mockClear()
+  return { trackBillingEvent, ...rendered }
+}
+
 describe('OwnerBudgetRefusalDialog', () => {
+  it.for([true, false])(
+    'reports the refusal viewed with its denied_reason and the served can_set_budgets %s',
+    (served) => {
+      const trackBillingEvent = recordBillingEvents()
+
+      renderDialog(workspaceRefusal, vi.fn(), served)
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'budget_refusal',
+        stage: 'viewed',
+        outcome: 'pending',
+        reason: 'workspace_cap_exceeded',
+        view: 'owner',
+        has_reset_date: true,
+        can_set_budgets: served
+      })
+    }
+  )
+
   it('names the amounts and the reset date the Owner was served', () => {
     renderDialog(workspaceRefusal)
 
@@ -92,8 +128,8 @@ describe('OwnerBudgetRefusalDialog', () => {
   })
 
   it('reports Raise budget as a platform handoff to Budgets carrying the link correlation id', async () => {
-    const trackBillingEvent = recordBillingEvents()
-    renderDialog(workspaceRefusal)
+    const { trackBillingEvent } =
+      renderDialogRecordingLaterEvents(workspaceRefusal)
     const link = screen.getByRole('link', { name: 'Raise budget' })
     link.addEventListener('click', (event) => event.preventDefault())
     const correlationId = new URL(
@@ -112,9 +148,9 @@ describe('OwnerBudgetRefusalDialog', () => {
     })
   })
 
-  it('reports nothing when the Owner closes without raising the budget', async () => {
-    const trackBillingEvent = recordBillingEvents()
-    renderDialog(workspaceRefusal)
+  it('reports nothing more when the Owner closes without raising the budget', async () => {
+    const { trackBillingEvent } =
+      renderDialogRecordingLaterEvents(workspaceRefusal)
 
     const closeButtons = screen.getAllByRole('button', { name: 'Close' })
     await userEvent.click(closeButtons[closeButtons.length - 1])
@@ -123,8 +159,7 @@ describe('OwnerBudgetRefusalDialog', () => {
   })
 
   it('reports opening the other budgets once, and nothing when they collapse', async () => {
-    const trackBillingEvent = recordBillingEvents()
-    renderDialog({
+    const { trackBillingEvent } = renderDialogRecordingLaterEvents({
       ...workspaceRefusal,
       otherBudgets: [
         { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 }
@@ -252,4 +287,43 @@ describe('OwnerBudgetRefusalDialog', () => {
       expect(screen.queryByText(/Raise/)).toBeNull()
     }
   )
+
+  it('offers Raise budget once Cloud grants can_set_budgets while the dialog is open', async () => {
+    const granted = ref(false)
+    serveCanSetBudgets(() => granted.value)
+    render(OwnerBudgetRefusalDialog, {
+      props: { refusal: workspaceRefusal, onClose: vi.fn() },
+      global: { plugins: [i18n] }
+    })
+    expect(screen.queryByRole('link', { name: 'Raise budget' })).toBeNull()
+
+    granted.value = true
+
+    expect(
+      await screen.findByRole('link', { name: 'Raise budget' })
+    ).toBeVisible()
+    expect(
+      screen.getByText('Raise the budget to run now', { exact: false })
+    ).toBeVisible()
+  })
+
+  it('releases the shared billing capabilities when the dialog closes', () => {
+    const released = vi.fn()
+    const sharedCapabilities = vi.mocked(useBillingCapabilities())
+    vi.mocked(useBillingCapabilities).mockImplementationOnce(
+      createSharedComposable(() => {
+        onScopeDispose(released)
+        return sharedCapabilities
+      })
+    )
+    const { unmount } = render(OwnerBudgetRefusalDialog, {
+      props: { refusal: workspaceRefusal, onClose: vi.fn() },
+      global: { plugins: [i18n] }
+    })
+    expect(released).not.toHaveBeenCalled()
+
+    unmount()
+
+    expect(released).toHaveBeenCalledOnce()
+  })
 })

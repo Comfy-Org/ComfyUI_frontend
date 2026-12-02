@@ -5,7 +5,6 @@ import { useTelemetry } from '@comfyorg/telemetry'
 
 import BudgetCheckUnavailableDialog from '@/platform/billing/components/BudgetCheckUnavailableDialog.vue'
 import OwnerBudgetRefusalDialog from '@/platform/billing/components/OwnerBudgetRefusalDialog.vue'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { servedBudgetCapRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogService } from '@/services/dialogService'
@@ -27,20 +26,9 @@ function showLatestBudgetRefusal<C extends Component>(
 
 /** Opens the run refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown. */
 export function showOwnerBudgetRefusalDialog(refusal: OwnerBudgetRefusal) {
-  const canSetBudgets = useBillingCapabilities().canSetBudgets.value
   showLatestBudgetRefusal(OwnerBudgetRefusalDialog, {
     refusal,
-    canSetBudgets,
     onClose: closeBudgetRefusalDialog
-  })
-  useTelemetry()?.trackBillingEvent({
-    operation: 'budget_refusal',
-    stage: 'viewed',
-    outcome: 'pending',
-    reason: refusal.reason,
-    view: 'owner',
-    has_reset_date: true,
-    can_set_budgets: canSetBudgets
   })
 }
 

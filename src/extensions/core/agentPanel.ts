@@ -21,7 +21,10 @@ import {
   useAgentConsent
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
-import { useAgentConsentStore } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
+import {
+  agentConsentErrorTags,
+  useAgentConsentStore
+} from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -425,7 +428,8 @@ export function registerAgentPanelExtension(): void {
             reportOfferExit('consent_read_failed', 'load')
             reportError(error, {
               surface: 'agent',
-              errorType: 'agent_consent_setting_load_failure'
+              errorType: 'agent_consent_setting_load_failure',
+              tags: agentConsentErrorTags(error)
             })
           })
       }

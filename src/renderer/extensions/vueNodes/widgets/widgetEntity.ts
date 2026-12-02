@@ -4,7 +4,11 @@ import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import { buildPromotedSourceExecutionId } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { normalizeControlOption } from '@/core/graph/widgets/controlWidget'
+import {
+  CONTROL_OPTIONS,
+  isValueControlMode,
+  normalizeControlOption
+} from '@/core/graph/widgets/controlWidget'
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
@@ -235,8 +239,12 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
     (sourceWidgetId && store.getWidgetRenderState(sourceWidgetId)?.control)
   const control = controlId && store.getWidget(controlId)
   if (!controlId || !control) return undefined
+  const values = control.options.values
   return {
     value: normalizeControlOption(control.value),
+    modes: Array.isArray(values)
+      ? values.filter(isValueControlMode)
+      : [...CONTROL_OPTIONS],
     update: (value) => store.setValue(controlId, normalizeControlOption(value))
   }
 }
