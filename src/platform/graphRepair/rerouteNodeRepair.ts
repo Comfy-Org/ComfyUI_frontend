@@ -1,5 +1,6 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { createToastId } from '@/types/toastId'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   convertRerouteNodes,
@@ -52,18 +53,23 @@ function unchangedSummary(skipped: UnchangedReason[]): string | undefined {
   )
 }
 
+const conversionToast = createToastId()
+
 function reportConversion({ converted, unchanged }: ConversionOutcome) {
   const toast = useToast()
   const description = unchangedSummary(unchanged)
-  if (!converted) {
-    if (description)
-      toast.warning(t('rerouteConversion.title'), { description })
-    return
+  const options = {
+    id: conversionToast,
+    description,
+    duration: description ? 5000 : 3000
   }
-  toast.success(
-    t('rerouteConversion.converted', { count: converted }, converted),
-    { description, duration: description ? undefined : 3000 }
-  )
+  if (converted)
+    toast.success(
+      t('rerouteConversion.converted', { count: converted }, converted),
+      options
+    )
+  else if (description) toast.warning(t('rerouteConversion.title'), options)
+  else toast.dismiss(conversionToast)
 }
 
 function convertInOneUndoStep(graph: LGraph, plan: RerouteNodeConversionPlan) {
@@ -111,5 +117,5 @@ export function convertRerouteNodesOnLoad(rootGraph: LGraph): void {
     converted: outcomes.reduce((sum, { converted }) => sum + converted, 0),
     unchanged: outcomes.flatMap(({ unchanged }) => unchanged)
   }
-  if (outcome.converted || outcome.unchanged.length) reportConversion(outcome)
+  reportConversion(outcome)
 }
