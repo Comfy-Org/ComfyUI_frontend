@@ -56,10 +56,12 @@ import {
 const {
   asksToSignIn = false,
   uncheckedInputs = [],
+  workspaceId,
   needsConsent = false,
   checking = false
 } = defineProps<{
   asksToSignIn?: boolean
+  workspaceId?: string
   uncheckedInputs?: UncheckedModelInput[]
   needsConsent?: boolean
   checking?: boolean
@@ -110,7 +112,9 @@ function openOnCloud() {
     button_id: 'run_on_cloud_open_on_cloud_clicked',
     element_group: 'run_on_cloud'
   })
-  void openWorkflowOnCloud()
+  if (!asksToSignIn && workspaceId)
+    void openWorkflowOnCloud(undefined, workspaceId)
+  else void openWorkflowOnCloud()
   emit('done')
 }
 </script>
