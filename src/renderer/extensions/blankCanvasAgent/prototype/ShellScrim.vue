@@ -1,7 +1,7 @@
 <template>
   <Teleport to="#main-panel">
     <div
-      v-if="treatment === 'scrim'"
+      v-if="treatment !== 'none'"
       class="pointer-events-none fixed z-1 bg-background/70"
       :style="cover"
       aria-hidden="true"
