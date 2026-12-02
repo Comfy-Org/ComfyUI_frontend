@@ -220,7 +220,7 @@ export function createSessionTokenMint({
               headersAtMonotonic
             )
           )
-        : classifyFailure(response, body, now())
+        : classifyFailure(response, body, now() - skewMs)
     } catch {
       return failure('SESSION_UNAVAILABLE')
     } finally {
