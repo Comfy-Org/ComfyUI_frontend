@@ -51,7 +51,7 @@ export type DeliveryResult =
     }
 
 interface HeldSlot {
-  confirmRender: () => boolean
+  confirmRender: (day: string) => boolean
   release: () => void
   released: Promise<'released' | 'render_timeout'>
 }
@@ -85,7 +85,7 @@ function createDeliveryAttempt(
       slot?.release()
       return false
     }
-    if (slot && !slot.confirmRender()) return false
+    if (slot && !slot.confirmRender(localDay(at))) return false
     let event: LifecycleEvent | null = null
     try {
       event = tracker.record(attemptId, 'shown', at)
@@ -135,6 +135,13 @@ function createDeliveryAttempt(
     cancel,
     finish
   }
+}
+
+function localDay(at: number): string {
+  const date = new Date(at)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
 }
 
 function failedSlotEvent(

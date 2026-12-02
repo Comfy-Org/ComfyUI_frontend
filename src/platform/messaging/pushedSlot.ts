@@ -38,8 +38,8 @@ export interface SlotRequest {
 }
 
 interface SlotClaim {
-  /** Spends the budget; false if the claim ended or the spend was not saved. */
-  confirmRender: () => boolean
+  /** Spends the budget on the render day; false if ended or not saved. */
+  confirmRender: (day?: string) => boolean
   /** Frees the slot. Safe to call more than once. */
   release: () => void
   /** Resolves when the slot is freed, by `release` or the render timeout. */
@@ -138,9 +138,9 @@ function holdSlot(
   }, timeoutMs)
 
   onClaim({
-    confirmRender: () => {
+    confirmRender: (day = request.day) => {
       if (ended || rendered) return false
-      if (!saveSpend(store, request)) return false
+      if (!saveSpend(store, request, day)) return false
       rendered = true
       clearTimeout(timer)
       return true
@@ -151,10 +151,14 @@ function holdSlot(
   return released
 }
 
-function saveSpend(store: BudgetStore, request: SlotRequest): boolean {
+function saveSpend(
+  store: BudgetStore,
+  request: SlotRequest,
+  day: string
+): boolean {
   if (request.budget === 'none') return true
   try {
-    const budget = readBudget(store, request.day)
+    const budget = readBudget(store, day)
     store.write(spend(budget, request.budget, request.messageId))
     return true
   } catch {

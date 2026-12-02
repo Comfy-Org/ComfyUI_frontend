@@ -84,6 +84,23 @@ describe('claimPushedSlot', () => {
     expect(claim.confirmRender()).toBe(false)
   })
 
+  it('charges a render to its confirmation day', async () => {
+    const store = memoryStore()
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'midnight-announcement',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe(true)
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'midnight-announcement'
+    })
+  })
+
   it('stops a second tab that decided from a stale budget', async () => {
     const locks = sharedLocks()
     const store = memoryStore()
