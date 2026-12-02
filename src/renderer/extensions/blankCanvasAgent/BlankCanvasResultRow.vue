@@ -6,12 +6,13 @@
     :class="
       cn(
         resultRowClass,
-        'hover:bg-secondary',
+        'group/row hover:bg-secondary',
         active && 'bg-secondary',
         busy && 'pointer-events-none opacity-60'
       )
     "
     :aria-busy="busy"
+    :data-active="active || undefined"
     @click="emit('select')"
   >
     <span :class="resultRowLeadingClass(plain)" aria-hidden="true">
