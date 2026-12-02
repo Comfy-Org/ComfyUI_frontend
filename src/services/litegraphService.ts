@@ -1,3 +1,11 @@
+import { insertItems } from '@/core/graph/clipboard/graphTransfer'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
+import type {
+  ExportedSubgraphInstance,
+  ISerialisableNodeInput,
+  ISerialisableNodeOutput,
+  ISerialisedNode
+} from '@comfyorg/graph-model/serialisation'
 import { pick, zip } from 'es-toolkit/compat'
 
 import { downloadFile, openFileInNewTab } from '@/base/common/downloadUtil'
@@ -35,18 +43,12 @@ import type {
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
 import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
-import type {
-  ExportedSubgraphInstance,
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
-  ISerialisedNode
-} from '@comfyorg/graph-model/serialisation'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { createPromotedMultilineWidget } from '@/renderer/extensions/vueNodes/widgets/utils/multilineTextarea'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -74,7 +76,6 @@ import {
   copyToClipspace,
   pasteFromClipspace
 } from '@/scripts/clipspace'
-import { $el } from '@/scripts/ui/utils'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
@@ -89,9 +90,8 @@ import { useWidgetStore } from '@/stores/widgetStore'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { isBlueprintType } from '@/utils/blueprintUtils'
-import { markCoreMediaMenuCallback } from '@/utils/coreMediaMenuActionUtils'
-import { fullResolutionSrc, getImageFileUrl } from '@/utils/hdrFormatUtil'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
+import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import {
@@ -103,44 +103,6 @@ import {
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
 
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
-
-async function reencodeAsPngBlob(blob: Blob): Promise<Blob> {
-  let image: ImageBitmap | HTMLImageElement
-  if (typeof window.createImageBitmap === 'undefined') {
-    const img = new Image()
-    const loaded = new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve()
-      img.onerror = () => reject(new Error('Image load failed'))
-    })
-    img.src = URL.createObjectURL(blob)
-    try {
-      await loaded
-    } finally {
-      URL.revokeObjectURL(img.src)
-    }
-    image = img
-  } else {
-    image = await createImageBitmap(blob)
-  }
-
-  const canvas = $el('canvas', { width: image.width, height: image.height })
-  try {
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Could not get canvas context')
-    ctx.drawImage(image, 0, 0)
-  } finally {
-    if ('close' in image && typeof image.close === 'function') {
-      image.close()
-    }
-  }
-
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((result) => {
-      if (result) resolve(result)
-      else reject(new Error('PNG conversion failed'))
-    }, 'image/png')
-  })
-}
 
 export function getExtraOptionsForWidget(
   node: LGraphNode,
@@ -195,7 +157,6 @@ function getMinSize(node: LGraphNode) {
  */
 export const useLitegraphService = () => {
   const extensionService = useExtensionService()
-  const toast = useToast()
   const widgetStore = useWidgetStore()
   const canvasStore = useCanvasStore()
   const { toggleSelectedNodesMode } = useSelectedLiteGraphItems()
@@ -666,43 +627,13 @@ export const useLitegraphService = () => {
       return [
         {
           content: 'Copy Image',
-          callback: markNodeMenuCallback(
-            markCoreMediaMenuCallback(async () => {
-              const url = new URL(fullResolutionSrc(img), img.baseURI)
-              url.searchParams.delete('preview')
-
-              try {
-                const data = await fetch(url)
-                const blob = await data.blob()
-                try {
-                  await navigator.clipboard.write([
-                    new ClipboardItem({ [blob.type]: blob })
-                  ])
-                } catch (error) {
-                  if (blob.type !== 'image/png') {
-                    const pngBlob = await reencodeAsPngBlob(blob)
-                    await navigator.clipboard.write([
-                      new ClipboardItem({ 'image/png': pngBlob })
-                    ])
-                    return
-                  }
-                  throw error
-                }
-              } catch (error) {
-                toast.warning(
-                  t('toastMessages.errorCopyImage', {
-                    error: getErrorMessage(error) ?? t('g.unknownError')
-                  })
-                )
-              }
-            }, 'preview'),
-            null
-          )
+          callback: () => copyImageToClipboard(img)
         }
       ]
     }
 
     node.prototype.getExtraMenuOptions = function (canvas, options) {
+      if (getNodeMenuSource(canvas)) return []
       if (this.imgs) {
         let img
         if (this.imageIndex != null) {
@@ -714,27 +645,23 @@ export const useLitegraphService = () => {
           options.unshift(
             {
               content: 'Open Image',
-              callback: markNodeMenuCallback(
-                markCoreMediaMenuCallback(() => {
-                  const url = getImageFileUrl(img)
-                  void openFileInNewTab(url.toString())
-                }, 'preview'),
-                null
-              )
+              callback: () => {
+                const url = getImageFileUrl(img)
+                void openFileInNewTab(url.toString())
+              }
             },
             ...getCopyImageOption(img),
             {
               content: 'Save Image',
-              callback: markNodeMenuCallback(
-                markCoreMediaMenuCallback(() => {
-                  const url = getImageFileUrl(img)
-                  const filename = new URLSearchParams(url.search).get(
-                    'filename'
-                  )
-                  downloadFile(url.toString(), filename ?? undefined)
-                }, 'preview'),
-                null
-              )
+              callback: () => {
+                const url = getImageFileUrl(img)
+                const filename = new URLSearchParams(url.search).get('filename')
+                downloadFile(
+                  url.toString(),
+                  filename ?? undefined,
+                  'canvas_menu'
+                )
+              }
             }
           )
         }
@@ -742,29 +669,26 @@ export const useLitegraphService = () => {
 
       options.push({
         content: 'Bypass',
-        callback: markNodeMenuCallback(() => {
+        callback: () => {
           toggleSelectedNodesMode(LGraphEventMode.BYPASS)
           canvas.setDirty(true, true)
-        }, null)
+        }
       })
 
       if (!clipspace.returnNode) {
         options.push({
           content: 'Copy (Clipspace)',
-          callback: markNodeMenuCallback(() => {
+          callback: () => {
             copyToClipspace(this)
-          }, null)
+          }
         })
 
         if (clipspace.current != null) {
           options.push({
             content: 'Paste (Clipspace)',
-            callback: markNodeMenuCallback(
-              markCoreMediaMenuCallback(() => {
-                pasteFromClipspace(this)
-              }, 'input'),
-              'pasteClipspace'
-            )
+            callback: () => {
+              pasteFromClipspace(this)
+            }
           })
         }
       }
@@ -772,16 +696,16 @@ export const useLitegraphService = () => {
         options.unshift(
           {
             content: 'Edit Subgraph Widgets',
-            callback: markNodeMenuCallback(() => {
+            callback: () => {
               usePropertiesPanelStore().openPanel('subgraph')
-            }, 'editSubgraphWidgets')
+            }
           },
           {
             content: 'Unpack Subgraph',
-            callback: markNodeMenuCallback(() => {
+            callback: () => {
               const { unpackSubgraph } = useSubgraphOperations()
               unpackSubgraph()
-            }, null)
+            }
           }
         )
       }
@@ -840,15 +764,8 @@ export const useLitegraphService = () => {
     }
   }
 
-  /**
-   * Adds Custom drawing logic for nodes
-   * e.g. Draws images and handles thumbnail navigation on nodes that output images
-   * @param {*} node The node to add the draw handler
-   */
   function addDrawBackgroundHandler(node: typeof LGraphNode) {
-    /**
-     * @deprecated No longer needed as we use {@link useImagePreviewWidget}
-     */
+    node.prototype.hideOutputImages = false
     node.prototype.setSizeForImage = function (this: LGraphNode) {
       console.warn(
         'node.setSizeForImage is deprecated. Now it has no effect. Please remove the call to it.'
@@ -920,13 +837,14 @@ export const useLitegraphService = () => {
     if (isBlueprintType(nodeDef.name)) {
       const canvas = canvasStore.getCanvas()
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      const items: object = {
-        nodes: bp.nodes,
-        subgraphs: bp.definitions?.subgraphs
-      }
-      const results = canvas._deserializeItems(items, {
-        position: options.pos
-      })
+      const { nodes, subgraphs } = workflowToClipboardItems(bp)
+      const results = insertItems(
+        canvas,
+        { nodes, subgraphs },
+        {
+          position: options.pos
+        }
+      )
       if (!results) throw new Error('Failed to add subgraph blueprint')
       const node = results.nodes.values().next().value
       if (!node)

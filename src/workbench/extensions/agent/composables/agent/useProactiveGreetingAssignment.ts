@@ -17,10 +17,7 @@ import {
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { isCloud } from '@/platform/distribution/types'
-import {
-  authenticatedRemoteConfigState,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAuthStore } from '@/stores/authStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
@@ -150,6 +147,7 @@ function sameAssignment(
 }
 
 export function useProactiveGreetingAssignment() {
+  const remoteConfigStore = useRemoteConfigStore()
   const { resolvedUserInfo } = useCurrentUser()
   const authStore = useAuthStore()
   const firebaseUser = () => authStore.currentUser
@@ -212,9 +210,9 @@ export function useProactiveGreetingAssignment() {
     )
       return
     if (!isCloud) return admitted?.assignment
-    if (authenticatedRemoteConfigState.value !== 'authenticated') return
+    if (remoteConfigStore.authenticatedLoadState !== 'authenticated') return
     return resolveProactiveGreetingAssignment(
-      remoteConfig.value,
+      remoteConfigStore.config,
       identity.value
     )
   }

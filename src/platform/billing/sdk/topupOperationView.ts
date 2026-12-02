@@ -11,6 +11,7 @@ import type {
   BillingTelemetryFailure,
   HostedTopupCheckoutFailure,
   HostedTopupCheckoutResult,
+  TopupBalanceAfter,
   TopupFailure,
   TopupResult
 } from '@comfyorg/account-core/billing'
@@ -111,10 +112,13 @@ function topupFailureError(
   return new WorkspaceApiError(
     serverMessage ?? t('credits.topUp.unknownError'),
     'httpStatus' in failure ? failure.httpStatus : undefined,
-    serverCode === undefined ? failure.code : unwrapServerCode(serverCode),
+    failure.code === 'INVALID_AMOUNT' || serverCode === undefined
+      ? failure.code
+      : unwrapServerCode(serverCode),
     topupFailureCategory(failure),
     undefined,
-    'retryAfterSeconds' in failure ? failure.retryAfterSeconds : undefined
+    'retryAfterSeconds' in failure ? failure.retryAfterSeconds : undefined,
+    'details' in failure ? failure.details : undefined
   )
 }
 
@@ -184,6 +188,13 @@ export function projectTopupResult(
     case 'error':
       throw topupFailureError(result)
   }
+}
+
+/** A quote's credits, and whether Cloud named a payment configuration for paying it in the page. */
+export interface TopupQuoteFacts {
+  readonly credits: number
+  readonly paymentConfigured: boolean
+  readonly balanceAfter?: TopupBalanceAfter
 }
 
 export type HostedCheckoutSession = Pick<

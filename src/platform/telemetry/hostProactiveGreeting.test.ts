@@ -1,14 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { remoteConfig } from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
 beforeEach(() => {
-  remoteConfig.value = { enable_telemetry: true }
+  useRemoteConfigStore().acceptConfig({ enable_telemetry: true }, false)
   distribution.isCloud = true
 })
 
@@ -138,7 +137,7 @@ it('leaves the subscription unavailable and warns once when the bridge throws', 
 it('uses live Desktop admission after frontend config clears the boot-time telemetry flag', async () => {
   const getProactiveGreetingAdmission = vi.fn().mockResolvedValue('allowed')
   installHost(getProactiveGreetingAdmission)
-  remoteConfig.value = {}
+  useRemoteConfigStore().acceptConfig({}, false)
   expect(await getHostProactiveGreetingAdmission('user-a')).toBe('allowed')
   expect(getProactiveGreetingAdmission).toHaveBeenCalledExactlyOnceWith(
     'user-a',

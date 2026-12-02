@@ -1,7 +1,10 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { render, screen } from '@testing-library/vue'
 import { fromAny } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { getActivePinia } from 'pinia'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
 
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
@@ -12,12 +15,15 @@ import {
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { app } from '@/scripts/app'
 import '@/scripts/changeTracker'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import type { useComfyRegistryService } from '@/services/comfyRegistryService'
+import { normalizePromptError } from '@/utils/executionErrorUtil'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -699,6 +705,7 @@ describe('useErrorGroups', () => {
         details: 'line 1\nline 2',
         isRuntimeError: true,
         exceptionType: 'RuntimeError',
+        jobId: 'test-prompt',
         catalogId: 'execution_failed',
         displayTitle: 'Execution failed',
         displayMessage: 'Node threw an error during execution.',
@@ -708,6 +715,32 @@ describe('useErrorGroups', () => {
           'This node threw an error during execution. Check its inputs or try a different configuration.'
       })
     })
+
+    it.for([{ traceback: null }, { traceback: undefined }])(
+      'renders a runtime execution error that arrives with traceback $traceback',
+      async ({ traceback }) => {
+        const { store, groups } = createErrorGroups()
+        store.recordExecutionError({
+          ...runtimeError(5),
+          node_type: 'KSampler',
+          exception_type: 'RuntimeError',
+          exception_message: 'boom',
+          traceback
+        })
+        await nextTick()
+
+        const execGroup = groups.allErrorGroups.value.find(
+          (g) => g.type === 'execution'
+        )
+        expect(execGroup?.type).toBe('execution')
+        if (execGroup?.type !== 'execution') return
+        expect(execGroup.cards[0].errors[0]).toMatchObject({
+          message: 'RuntimeError: boom',
+          isRuntimeError: true
+        })
+        expect(execGroup.cards[0].errors[0].details).toBeUndefined()
+      }
+    )
 
     it('renders an unnormalisable execution error as a blocking unlocated card', async () => {
       const { store, groups } = createErrorGroups()
@@ -746,9 +779,9 @@ describe('useErrorGroups', () => {
       expect(groups.errorNodeCount.value).toBe(1)
     })
 
-    it.for([null, undefined])(
-      'excludes prompt and runtime errors without a node ID from affected nodes: %s',
-      async (nodeId) => {
+    it.for([{ nodeId: null }, { nodeId: undefined }])(
+      'excludes prompt and runtime errors without a node ID from affected nodes: $nodeId',
+      async ({ nodeId }) => {
         const { store, groups } = createErrorGroups()
         store.recordPromptError({
           type: 'prompt_no_outputs',
@@ -836,6 +869,42 @@ describe('useErrorGroups', () => {
           g.type === 'execution' && g.displayTitle === 'Prompt has no outputs'
       )
       expect(promptGroup).toBeDefined()
+    })
+
+    it("shows ingest's model_not_ready run refusal unchanged as the overlay title and text", async () => {
+      mockIsCloud.value = true
+      const message =
+        'my_style_v2.safetensors is still being added to this deployment. Try again when it shows Ready.'
+      const promptError = normalizePromptError({
+        type: 'model_not_ready',
+        message,
+        details: ''
+      })
+      assert(promptError)
+      useExecutionErrorStore().recordPromptError(promptError)
+      const pinia = getActivePinia()
+      assert(pinia)
+      render(
+        defineComponent({
+          setup: () => useErrorOverlayState(),
+          template: `
+            <span data-testid="title">{{ overlayTitle }}</span>
+            <span data-testid="message">{{ overlayMessage }}</span>
+          `
+        }),
+        {
+          global: {
+            plugins: [
+              pinia,
+              createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
+            ]
+          }
+        }
+      )
+      await nextTick()
+
+      expect(screen.getByTestId('title').textContent).toBe(message)
+      expect(screen.getByTestId('message').textContent).toBe(message)
     })
 
     it('carries prompt error details onto the card item', async () => {
@@ -1334,9 +1403,8 @@ describe('useErrorGroups', () => {
       store.recordPromptError(promptError)
       await nextTick()
 
-      useSettingStore().settingValues[
-        'Comfy.Workflow.ShowMissingNodesWarning'
-      ] = false
+      useSettingStore().settingValues['Comfy.ErrorSystem.ShowMissingNodes'] =
+        false
       store.retireResolvedMissingNodePromptError()
       await nextTick()
 
@@ -1760,6 +1828,68 @@ describe('useErrorGroups', () => {
           (group) => group.type === 'missing_media'
         )
       ).toMatchObject({ blockedLastRun: true })
+    })
+  })
+
+  describe('deprecatedNodeGroups', () => {
+    function seedDeprecatedNodes() {
+      useDeprecatedNodesStore().nodeTypes = [
+        {
+          type: 'ImageBatch',
+          nodeId: '2',
+          isReplaceable: true,
+          replacement: {
+            new_node_id: 'BatchImagesNode',
+            old_node_id: 'ImageBatch',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null
+          }
+        },
+        {
+          type: 'TextGenerate',
+          nodeId: '3',
+          isReplaceable: true,
+          replacement: {
+            new_node_id: 'TextGenerateV2',
+            old_node_id: 'TextGenerate',
+            old_widget_ids: null,
+            input_mapping: null,
+            output_mapping: null
+          }
+        }
+      ]
+    }
+
+    it.for([
+      { query: '', expected: ['ImageBatch', 'TextGenerate'] },
+      { query: 'textgen', expected: ['TextGenerate'] },
+      { query: 'BatchImages', expected: ['ImageBatch'] },
+      { query: 'zzzz', expected: [] }
+    ])(
+      'matches "$query" against the deprecated and replacement names',
+      async ({ query, expected }) => {
+        const { groups, searchQuery } = createErrorGroups()
+        seedDeprecatedNodes()
+        searchQuery.value = query
+        await nextTick()
+
+        expect(
+          groups.deprecatedNodeGroups.value.map((group) => group.type)
+        ).toEqual(expected)
+      }
+    )
+
+    it('highlights a selected deprecated node without counting it as an error', async () => {
+      const { groups } = createErrorGroups()
+      selectedItems.value = [addNode(2)]
+      addNode(3)
+      seedDeprecatedNodes()
+      await nextTick()
+
+      expect([...groups.selectionMatchedAssetNodeIds.value]).toEqual(['2'])
+      expect(groups.selectionErrorCount.value).toBe(0)
+      expect(groups.errorNodeCount.value).toBe(0)
     })
   })
 

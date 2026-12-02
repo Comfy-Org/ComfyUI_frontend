@@ -13,10 +13,8 @@ import { getHostProactiveGreetingAdmission } from '@/platform/telemetry/hostProa
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
-import {
-  authenticatedRemoteConfigState,
-  remoteConfig
-} from '@/platform/remoteConfig/remoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -25,7 +23,6 @@ import {
   useProactiveGreetingAssignment
 } from './useProactiveGreetingAssignment'
 
-vi.mock(import('@/platform/remoteConfig/remoteConfig'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/remote/ingest/ingestApi'), { spy: true })
 vi.mock(import('@/platform/telemetry/hostProactiveGreeting'), { spy: true })
@@ -49,6 +46,13 @@ function deferred<T>() {
     resolve = done
   })
   return { promise, resolve }
+}
+
+function acceptRemoteConfig(
+  config: RemoteConfig,
+  authenticated: boolean
+): void {
+  useRemoteConfigStore().acceptConfig(config, authenticated)
 }
 
 const identity = { userId: 'user-a', workspaceId: 'workspace-a' }
@@ -92,22 +96,41 @@ describe('proactive assignment boundary', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: identity.workspaceId
     })
-    remoteConfig.value = {
-      agent_proactive_greeting_assignment: { ...assignment, variant: 'generic' }
-    }
+    acceptRemoteConfig(
+      {
+        agent_proactive_greeting_assignment: {
+          ...assignment,
+          variant: 'generic'
+        }
+      },
+      false
+    )
     const result = useProactiveGreetingAssignment()
     expect(result.value).toBeUndefined()
-    authenticatedRemoteConfigState.value = 'authenticated'
+    acceptRemoteConfig(
+      {
+        agent_proactive_greeting_assignment: {
+          ...assignment,
+          variant: 'generic'
+        }
+      },
+      true
+    )
     expect(result.value?.variant).toBe('B')
     const first = result.value
-    remoteConfig.value = {
-      agent_proactive_greeting_assignment: { ...assignment, variant: 'generic' }
-    }
+    acceptRemoteConfig(
+      {
+        agent_proactive_greeting_assignment: {
+          ...assignment,
+          variant: 'generic'
+        }
+      },
+      true
+    )
     expect(result.value).toBe(first)
-    authenticatedRemoteConfigState.value = 'error'
+    useRemoteConfigStore().failLoad(true, { reason: 'network' })
     expect(result.value).toBeUndefined()
-    authenticatedRemoteConfigState.value = 'authenticated'
-    remoteConfig.value = {}
+    acceptRemoteConfig({}, true)
     expect(result.value).toBeUndefined()
   })
 
@@ -117,10 +140,15 @@ describe('proactive assignment boundary', () => {
     Object.assign(useTeamWorkspaceStore(), {
       activeWorkspaceId: identity.workspaceId
     })
-    remoteConfig.value = {
-      agent_proactive_greeting_assignment: { ...assignment, variant: 'generic' }
-    }
-    authenticatedRemoteConfigState.value = 'authenticated'
+    acceptRemoteConfig(
+      {
+        agent_proactive_greeting_assignment: {
+          ...assignment,
+          variant: 'generic'
+        }
+      },
+      true
+    )
     const scope = effectScope()
     onTestFinished(() => scope.stop())
     expect(scope.run(useProactiveGreetingAssignment)?.value).toBeUndefined()
@@ -173,7 +201,7 @@ describe('proactive assignment boundary', () => {
 describe('Desktop remote assignment', () => {
   beforeEach(() => {
     installHost()
-    remoteConfig.value = { enable_telemetry: true }
+    acceptRemoteConfig({ enable_telemetry: true }, false)
     distribution.isCloud = false
     useAuthStore().currentUser = fromPartial<User>({ uid: identity.userId })
     Object.assign(useTeamWorkspaceStore(), {
@@ -270,7 +298,7 @@ describe('Desktop remote assignment', () => {
 
   it('follows late Desktop identity and live consent while the panel stays open', async () => {
     const invalidateAdmission = installHost()
-    remoteConfig.value = {}
+    acceptRemoteConfig({}, false)
     useAuthStore().currentUser = null
     vi.mocked(getHostProactiveGreetingAdmission).mockResolvedValue('denied')
     const get = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
@@ -437,14 +465,16 @@ describe('Desktop remote assignment', () => {
     'requires host admission for Cloud hosted inside Desktop: $admitted',
     async ({ admitted, expectedVariant }) => {
       distribution.isCloud = true
-      remoteConfig.value = {
-        enable_telemetry: true,
-        agent_proactive_greeting_assignment: {
-          ...assignment,
-          variant: 'generic'
-        }
-      }
-      authenticatedRemoteConfigState.value = 'authenticated'
+      acceptRemoteConfig(
+        {
+          enable_telemetry: true,
+          agent_proactive_greeting_assignment: {
+            ...assignment,
+            variant: 'generic'
+          }
+        },
+        true
+      )
       const admission = deferred<'allowed' | 'denied'>()
       vi.mocked(getHostProactiveGreetingAdmission).mockReturnValue(
         admission.promise

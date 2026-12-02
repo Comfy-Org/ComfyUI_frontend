@@ -18,10 +18,11 @@ import {
 import { default as DOMPurify } from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
+import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 
 import type {
-  ComposerInsertionPoint,
+  ComposerCaretRequest,
   ComposerPrompt
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
@@ -78,7 +79,7 @@ const {
   editableWorkflowId?: string
   skillScope?: string
   searchHint?: string
-  caretRequest?: ComposerInsertionPoint | null
+  caretRequest?: ComposerCaretRequest | null
 }>()
 const model = defineModel<ComposerPrompt>({
   default: () => ({ text: '', references: [] })
@@ -100,6 +101,7 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const skillPacks = useSkillPacksStore()
+const builtinSkills = useBuiltinSkillsStore()
 const appContext = getCurrentInstance()?.appContext
 const host = useTemplateRef<HTMLDivElement>('host')
 let view: EditorView | undefined
@@ -162,17 +164,25 @@ function referenceClipboardText(node: Node): string {
     : assetReferenceText(name)
 }
 
+function findCatalogSkill(name: string): SkillReferenceMetadata | undefined {
+  if (!skillPacks.catalogConfirmed) return undefined
+  const pack = skillPacks.packs.find((item) => item.name === name)
+  if (pack) return pack
+  if (!builtinSkills.catalogConfirmed) return undefined
+  return builtinSkills.skills.find((item) => item.name === name)
+}
+
 function resolvePastedSkillDescription(): void {
   if (!view || !skillPacks.enabled || !skillPacks.catalogConfirmed) return
   const transaction = view.state.tr
   view.state.doc.forEach((node, position) => {
     if (!node.attrs.resolvePastedName || node.attrs.scope !== skillPacks.scope)
       return
-    const pack = skillPacks.packs.find((pack) => pack.name === node.attrs.name)
-    if (pack) {
+    const skill = findCatalogSkill(node.attrs.name)
+    if (skill) {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
-        description: pack.description,
+        description: skill.description,
         resolvePastedName: false
       })
     }
@@ -209,15 +219,14 @@ function insertPastedContent(
     const leading = pastedSkillCommand(state.doc, state.selection.from, text)
     if (leading && !hasSkill && skillPacks.enabled) {
       const { name, suffix } = leading
-      const pack = skillPacks.catalogConfirmed
-        ? skillPacks.packs.find((pack) => pack.name === name)
-        : undefined
-      const description = pack?.description ?? ''
+      const skill = findCatalogSkill(name)
+      if (!skill) void builtinSkills.ensureSkills()
+      const description = skill?.description ?? ''
       const node = inlinePromptSchema.nodes.skill.create({
         name,
         description,
         scope: skillScope,
-        resolvePastedName: !pack
+        resolvePastedName: !skill
       })
       const content = [node]
       if (suffix) content.push(inlinePromptSchema.text(suffix))
@@ -299,7 +308,7 @@ function assetReferenceView(
   if (reference?.kind !== 'asset') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineAssetReference, {
     name: reference.attachment.name,
     previewUrl: reference.attachment.previewUrl,
@@ -339,7 +348,7 @@ function errorReferenceView(
   if (reference?.kind !== 'error') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineErrorReference, {
     context: reference.context,
     removeLabel: t('agent.errorContext.remove'),
@@ -416,6 +425,7 @@ function nodeReferenceView(
 
 function requestedCaret(doc: Node): number | undefined {
   if (!caretRequest) return
+  if (caretRequest === 'end') return doc.content.size
   return promptInsertionPosition(doc, caretRequest)
 }
 
@@ -680,8 +690,13 @@ watch(
       insertions.clear()
       const state = createState()
       const caret = requestedCaret(state.doc)
+      const previous = promptDraft(view.state.doc)
+      const wasEmpty = previous.text === '' && previous.references.length === 0
       const position =
-        caret ?? Math.min(view.state.selection.head, doc.content.size)
+        caret ??
+        (wasEmpty
+          ? state.doc.content.size
+          : Math.min(view.state.selection.head, doc.content.size))
       view.updateState(
         state.apply(
           state.tr.setSelection(TextSelection.create(state.doc, position))
@@ -719,11 +734,24 @@ watch(
 )
 
 watch(
+  () => caretRequest,
+  (request) => {
+    if (request) focusRequestedCaret()
+  },
+  { flush: 'post' }
+)
+
+watch(
   () => [label, expanded, referenceMenuId, activeDescendant, searchHint],
   () => view?.setProps({})
 )
 watch(
-  [() => skillPacks.catalogConfirmed, () => skillPacks.packs],
+  [
+    () => skillPacks.catalogConfirmed,
+    () => skillPacks.packs,
+    () => builtinSkills.catalogConfirmed,
+    () => builtinSkills.skills
+  ],
   resolvePastedSkillDescription
 )
 onBeforeUnmount(() => {
@@ -798,17 +826,17 @@ function captureInsertion(from?: number, to?: number) {
 
 function selectSkill(
   reference: SkillReferenceMetadata,
-  from: number,
-  to: number
-): void {
-  if (!view) return
-  const position = promptDocumentPosition(view.state.doc, from)
-  // Text offsets exclude atoms. Preserve the live caret so a following reference
-  // at the query's end offset is not included in the replacement.
+  from?: number,
+  to?: number
+): boolean {
+  if (!view) return false
+  const { doc, selection } = view.state
+  const position =
+    from === undefined ? selection.from : promptDocumentPosition(doc, from)
   const end =
-    promptTextOffset(view.state.doc, view.state.selection.to) === to
-      ? view.state.selection.to
-      : promptDocumentPosition(view.state.doc, to)
+    to === undefined || promptTextOffset(doc, selection.to) === to
+      ? selection.to
+      : promptDocumentPosition(doc, to)
   const node = inlinePromptSchema.nodes.skill.create({
     ...reference,
     scope: skillScope
@@ -823,11 +851,11 @@ function selectSkill(
     if (item.type === inlinePromptSchema.nodes.skill && offset !== position)
       previous.push(offset)
   })
-  // Remove the prior skill in this transaction so one undo restores its identity.
   for (const offset of previous.reverse())
     transaction.delete(offset, offset + 1)
   view.dispatch(transaction.scrollIntoView())
   view.focus()
+  return true
 }
 
 defineExpose({

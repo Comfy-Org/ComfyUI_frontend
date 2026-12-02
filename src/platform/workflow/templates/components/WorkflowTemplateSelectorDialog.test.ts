@@ -2,7 +2,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { i18n } from '@/i18n'
@@ -26,7 +29,7 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker() {
+function renderPicker(askAgentPort?: AskAgentPort) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
@@ -44,7 +47,8 @@ function renderPicker() {
     {
       global: {
         plugins: [pinia, i18n],
-        stubs: { ProgressSpinner: true }
+        stubs: { ProgressSpinner: true },
+        provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {}
       }
     }
   )
@@ -56,7 +60,8 @@ beforeEach(() => {
     'Comfy.Templates.SelectedModels': [],
     'Comfy.Templates.SelectedUseCases': [],
     'Comfy.Templates.SelectedRunsOn': [],
-    'Comfy.Templates.SortBy': 'default'
+    'Comfy.Templates.SortBy': 'newest',
+    'Comfy.Templates.HasOpenedLibrary': true
   }
   vi.mocked(fetch).mockImplementation(async () =>
     Response.json({ version: 0.4, nodes: [], links: [] })
@@ -227,5 +232,75 @@ describe('template tags', () => {
       'Video, Audio'
     )
     expect(useWorkflowTemplatesStore().loadingTemplateId).toBeNull()
+  })
+})
+
+describe('template search with no results', () => {
+  function askAgentPort(canAskAgent = true) {
+    return {
+      canAskAgent: ref(canAskAgent),
+      askAgentAboutIssues: vi.fn(async () => {})
+    }
+  }
+
+  async function searchFor(query: string) {
+    await userEvent.type(await screen.findByRole('textbox'), query)
+    await screen.findByText('No templates found', {}, { timeout: 3000 })
+  }
+
+  it('offers the agent and asks about the search, closing the picker', async () => {
+    const port = askAgentPort()
+    const { afterClose } = renderPicker(port)
+    await searchFor('gguf')
+
+    expect(screen.getByText(/Try other words, or/)).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'ask agent for help' })
+    )
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryPoint: 'template_search',
+        label: 'gguf',
+        problems: [
+          expect.objectContaining({
+            category: 'search_no_results',
+            message: expect.stringContaining('gguf')
+          })
+        ]
+      })
+    )
+    await waitFor(() => expect(afterClose).toHaveBeenCalled())
+  })
+
+  it('tells the agent which filters were on', async () => {
+    useSettingStore().settingValues['Comfy.Templates.SelectedRunsOn'] = [
+      'ComfyUI'
+    ]
+    const port = askAgentPort()
+    renderPicker(port)
+    await searchFor('gguf')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'ask agent for help' })
+    )
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        problems: [expect.objectContaining({ details: 'Runs on: ComfyUI' })]
+      })
+    )
+  })
+
+  it('keeps the plain hint when the agent is not available', async () => {
+    renderPicker(askAgentPort(false))
+    await searchFor('gguf')
+
+    expect(
+      screen.getByText('Try adjusting your search or filters')
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'ask agent for help' })
+    ).toBeNull()
   })
 })
