@@ -6543,7 +6543,10 @@
       "labelsUppercase": "Caps",
       "sidePanel": "Side panel",
       "sidePanelShow": "Show",
-      "sidePanelHide": "Hide"
+      "sidePanelHide": "Hide",
+      "searchBar": "Search bar",
+      "searchBarOutline": "Outline",
+      "searchBarNone": "No outline"
     },
     "workflows": "Workflows",
     "seeAllResults": "See all results",

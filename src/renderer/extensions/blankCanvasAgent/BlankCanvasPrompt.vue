@@ -24,7 +24,17 @@
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >
-          <InputGroup class="h-12 rounded-full border border-border shadow-md">
+          <InputGroup
+            :class="
+              cn(
+                'h-12 rounded-full shadow-md',
+                // No outline keeps the fill; the input group's own focus
+                // ring still marks keyboard focus.
+                prototypeStates.searchBar.value === 'outline' &&
+                  'border border-border'
+              )
+            "
+          >
             <InputGroupAddon class="pl-3.75">
               <i class="icon-[lucide--search]" aria-hidden="true" />
             </InputGroupAddon>
