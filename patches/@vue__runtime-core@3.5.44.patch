@@ -53,13 +53,10 @@ index bb87db795cada84158c7a473ceb896d120001e9c..8ecec4721ec3333d11a28bef24a2e092
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -6912,6 +6914,74 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6912,6 +6914,67 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
-+  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor or a fragment child that is
-+  // still attached, instead of returning null.
 +  const parentNodeOf = (vnode, el) => {
 +    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
 +    if (parent) return parent;
@@ -76,10 +73,6 @@ index bb87db795cada84158c7a473ceb896d120001e9c..8ecec4721ec3333d11a28bef24a2e092
 +    }
 +    return null;
 +  };
-+  // ComfyUI patch: browser page translation can drop the empty text nodes
-+  // used as fragment anchors. The el..anchor sibling walk above would then
-+  // run off the end of the list and throw on null. When the range is broken,
-+  // remove the host nodes of the fragment's children one by one instead.
 +  const isFragmentRangeIntact = (cur, end) => {
 +    if (!cur || !end || !cur.parentNode) return false;
 +    while (cur && cur !== end) {
@@ -183,13 +176,10 @@ index b81dd022cef343177e958d7d47ff94b30c389bef..43f154c71cd127b49cf184edd9960a61
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -5420,6 +5422,74 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -5420,6 +5422,67 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
-+  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor or a fragment child that is
-+  // still attached, instead of returning null.
 +  const parentNodeOf = (vnode, el) => {
 +    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
 +    if (parent) return parent;
@@ -206,10 +196,6 @@ index b81dd022cef343177e958d7d47ff94b30c389bef..43f154c71cd127b49cf184edd9960a61
 +    }
 +    return null;
 +  };
-+  // ComfyUI patch: browser page translation can drop the empty text nodes
-+  // used as fragment anchors. The el..anchor sibling walk above would then
-+  // run off the end of the list and throw on null. When the range is broken,
-+  // remove the host nodes of the fragment's children one by one instead.
 +  const isFragmentRangeIntact = (cur, end) => {
 +    if (!cur || !end || !cur.parentNode) return false;
 +    while (cur && cur !== end) {
@@ -313,13 +299,10 @@ index e9706084fd13899046f62249f9d7130b8508fb09..dba84a439f7f0a1f2032673b72c994d7
      let next;
      while (cur !== end) {
        next = hostNextSibling(cur);
-@@ -6973,6 +6975,74 @@ function baseCreateRenderer(options, createHydrationFns) {
+@@ -6973,6 +6975,67 @@ function baseCreateRenderer(options, createHydrationFns) {
      }
      hostRemove(end);
    };
-+  // ComfyUI patch: when a translator detached a vnode's first host node,
-+  // find its parent through the end anchor or a fragment child that is
-+  // still attached, instead of returning null.
 +  const parentNodeOf = (vnode, el) => {
 +    const parent = el && hostParentNode(el) || vnode.anchor && hostParentNode(vnode.anchor);
 +    if (parent) return parent;
@@ -336,10 +319,6 @@ index e9706084fd13899046f62249f9d7130b8508fb09..dba84a439f7f0a1f2032673b72c994d7
 +    }
 +    return null;
 +  };
-+  // ComfyUI patch: browser page translation can drop the empty text nodes
-+  // used as fragment anchors. The el..anchor sibling walk above would then
-+  // run off the end of the list and throw on null. When the range is broken,
-+  // remove the host nodes of the fragment's children one by one instead.
 +  const isFragmentRangeIntact = (cur, end) => {
 +    if (!cur || !end || !cur.parentNode) return false;
 +    while (cur && cur !== end) {

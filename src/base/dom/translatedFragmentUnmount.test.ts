@@ -31,6 +31,19 @@ function emptyTextNodes(root: Node): Text[] {
   )
 }
 
+function translateAnchorsAway(
+  removed: 'start' | 'end' | 'both',
+  start: Text,
+  end: Text
+) {
+  if (removed !== 'end') start.remove()
+  if (removed !== 'start') end.remove()
+}
+
+function translateAllAnchorsAway(root: Node) {
+  emptyTextNodes(root).forEach((anchor) => anchor.remove())
+}
+
 const Label = defineComponent({
   props: { text: { type: String, required: true } },
   setup: (props) => () => h('em', props.text)
@@ -73,8 +86,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       const [start, end] = emptyTextNodes(host)
       expect(start).toBeDefined()
       expect(end).toBeDefined()
-      if (removed !== 'end') start.remove()
-      if (removed !== 'start') end.remove()
+      translateAnchorsAway(removed, start, end)
 
       show.value = false
       await nextTick()
@@ -111,7 +123,7 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       template: `<div><ul data-testid="list"><li v-for="item in items" :key="item">{{ item }}</li></ul></div>`
     })
     const list = screen.getByTestId('list')
-    for (const anchor of emptyTextNodes(list)) anchor.remove()
+    translateAllAnchorsAway(list)
 
     items.value = ['Load', 'Save', 'New']
     await nextTick()
