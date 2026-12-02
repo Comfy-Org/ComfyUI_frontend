@@ -83,19 +83,10 @@ export function useComboOptions(
       Boolean(selectedValue.value) &&
       !option
     const label = option ? option.label : invalid ? String(value.value) : ''
-    const summary = !summarizeFilename.value
-      ? label
-      : showContainingPath.value
-        ? pathWithinLock(label, config.lockedDirectory.value)
-        : label.split(/[/\\]/).at(-1)
     return {
       option,
       invalid,
-      summary:
-        summarizeFilename.value &&
-        settings.get('Comfy.VueNodes.HideSafeModelExtensions')
-          ? summary?.replace(/^(.+)\.(?:safetensors|sft)$/i, '$1')
-          : summary
+      summary: summarizeFilename.value ? summarizeModelLabel(label) : label
     }
   })
   const longestLabel = computed(() =>
@@ -155,6 +146,14 @@ export function useComboOptions(
   )
   function refreshOptions() {
     revision.value++
+  }
+  function summarizeModelLabel(label: string) {
+    const summary = showContainingPath.value
+      ? pathWithinLock(label, config.lockedDirectory.value)
+      : label.split(/[/\\]/).at(-1)
+    return settings.get('Comfy.VueNodes.HideSafeModelExtensions')
+      ? summary?.replace(/^(.+)\.(?:safetensors|sft)$/i, '$1')
+      : summary
   }
 
   return {
