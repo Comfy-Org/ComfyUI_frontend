@@ -89,16 +89,32 @@ describe('placementOffset', () => {
     }
   )
 
-  it('clears every member of a connected batch without using the graph edge', () => {
+  it.for([
+    {
+      name: 'up when the shorter vertical path is clear',
+      obstacles: [rect(300, 150)],
+      expected: { dx: 0, dy: -180 }
+    },
+    {
+      name: 'right when the second incoming node blocks the upward path',
+      obstacles: [rect(300, 150), rect(600, -200)],
+      expected: { dx: 280, dy: 0 }
+    },
+    {
+      name: 'down when the second incoming node blocks the upward path',
+      obstacles: [rect(600, -200)],
+      expected: { dx: 0, dy: 180 }
+    }
+  ])('moves a connected batch $name', ({ obstacles, expected }) => {
     expect(
       placementOffset({
-        existing: [rect(0, 0), rect(300, 0), rect(300, 150), rect(8000, 0)],
+        existing: [rect(0, 0), rect(300, 0), rect(8000, 0), ...obstacles],
         viewport: null,
         incoming: [rect(300, 0), rect(600, 0)],
         moveCollisions: true,
         connectedBatch: true
       })
-    ).toEqual({ dx: 0, dy: -180 })
+    ).toEqual(expected)
   })
 
   it.for([
