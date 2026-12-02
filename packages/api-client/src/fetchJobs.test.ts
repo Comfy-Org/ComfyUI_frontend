@@ -431,7 +431,27 @@ describe('fetchJobs', () => {
       )
     })
 
-    it('requests and returns budget-held jobs when includeHeld is set', async () => {
+    it.for([{ includeHeld: false }, {}])(
+      'sends only the live queue request and returns no held jobs for %o',
+      async (options) => {
+        const mockFetch = vi.fn().mockResolvedValue({
+          ok: true,
+          json: () =>
+            Promise.resolve(
+              createMockResponse([createMockJob('pending1', 'pending')])
+            )
+        })
+
+        const result = await fetchQueue(mockFetch, options)
+
+        expect(mockFetch.mock.calls).toEqual([
+          ['/jobs?status=in_progress,pending&limit=200&offset=0']
+        ])
+        expect(result).not.toHaveProperty('Held')
+      }
+    )
+
+    it('fetches budget-held jobs in their own request so they cannot displace live jobs', async () => {
       const budgetHold = {
         reason: 'workspace_cap_exceeded',
         budget: {
@@ -441,28 +461,37 @@ describe('fetchJobs', () => {
         },
         can_resume: true
       }
-      const mockFetch = vi.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve(
-            createMockResponse([
-              createMockJob('pending1', 'pending'),
-              createMockJob('held1', 'held_budget', {
-                budget_hold: budgetHold
-              })
-            ])
+      const liveJobs = Array.from({ length: 51 }, (_, index) =>
+        createMockJob(`pending${index}`, 'pending')
+      )
+      const heldJobs = Array.from({ length: 150 }, (_, index) =>
+        createMockJob(`held${index}`, 'held_budget', {
+          budget_hold: budgetHold
+        })
+      )
+      const jobsByUrl = new Map([
+        ['/jobs?status=in_progress,pending&limit=200&offset=0', liveJobs],
+        ['/jobs?status=held_budget&limit=200&offset=0', heldJobs]
+      ])
+      const mockFetch = vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(createMockResponse(jobsByUrl.get(url) ?? []))
           )
-      })
+        )
+      )
 
       const result = await fetchQueue(mockFetch, { includeHeld: true })
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs?status=in_progress,pending,held_budget&limit=200&offset=0'
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(mockFetch.mock.calls.map(([url]) => url)).toEqual(
+        expect.arrayContaining([...jobsByUrl.keys()])
       )
-      expect(result.Pending.map((job) => job.id)).toEqual(['pending1'])
-      expect(result.Held).toEqual([
-        expect.objectContaining({ id: 'held1', budget_hold: budgetHold })
-      ])
+      expect(result.Pending).toHaveLength(51)
+      expect(result.Held).toHaveLength(150)
+      expect(result.Held?.[0]).toEqual(
+        expect.objectContaining({ id: 'held0', budget_hold: budgetHold })
+      )
     })
 
     it('returns empty arrays on error', async () => {
