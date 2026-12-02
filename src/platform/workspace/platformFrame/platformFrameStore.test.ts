@@ -1097,19 +1097,117 @@ describe('following a build after the dialog closes', () => {
     expect(sessionStorage.getItem(KEPT_BUILD_KEY)).toBeNull()
   })
 
-  it('hides rather than closes while the build runs, and any way in shows it again', () => {
+  it('hides rather than closes while the build runs', () => {
     const { store } = startBuild()
     store.reveal()
 
     store.dismiss()
+
     expect(store.isHidden).toBe(true)
     expect(store.session).not.toBeNull()
+  })
 
-    expect(store.open({ step: 'new', startAtNodes: true }, 'extensions')).toBe(
-      true
-    )
+  it('shows the build again when asked for the deployment that is building', () => {
+    const { store } = startBuild()
+    const buildFrame = store.session?.id
+
+    expect(
+      store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library')
+    ).toBe(true)
+
     expect(store.isHidden).toBe(false)
+    expect(store.session?.id).toBe(buildFrame)
     expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+  })
+
+  it.for<{ label: string; request: PlatformFrameRequest }>([
+    {
+      label: 'another deployment',
+      request: { step: 'update', deploymentId: 'dep-2' }
+    },
+    {
+      label: 'models for another deployment',
+      request: { step: 'preinstall', deploymentId: 'dep-2' }
+    },
+    { label: 'a new deployment', request: { step: 'new', startAtNodes: true } }
+  ])(
+    'opens $label while the build runs, and keeps following the build',
+    ({ request }) => {
+      const { store } = startBuild()
+
+      expect(store.open(request, 'pencil')).toBe(true)
+
+      expect(store.isHidden).toBe(false)
+      expect(query(store.session?.url ?? '')).toMatchObject({
+        step: request.step
+      })
+      expect(store.followsBuild).toBe(false)
+      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    }
+  )
+
+  it('follows the build again, hidden, when the other dialog closes', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    store.dismiss()
+
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+      version: '2'
+    })
+  })
+
+  it('takes build news from the follow frame after the other dialog closes', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    store.dismiss()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+      frame
+    )
+
+    expect(store.build?.stage).toBe('deploying')
+  })
+
+  it('shows the build progress from another dialog when asked for the building deployment', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+
+    expect(store.isHidden).toBe(false)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'follow' })
+  })
+
+  it('tells the build is ready from the listing while another dialog is open, and leaves that dialog open', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'update',
+      deployment: 'dep-2'
+    })
+    expect(store.isHidden).toBe(false)
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+    expect(store.session).not.toBeNull()
+    store.dismiss()
+    expect(store.session).toBeNull()
   })
 
   function reloadEditor(store: ReturnType<typeof usePlatformFrameStore>) {
@@ -1357,19 +1455,27 @@ describe('following a build after the dialog closes', () => {
     expect(store.build).toBeNull()
   })
 
-  it('keeps the quiet page while it finishes, showing it on any way in and hiding it on close', async () => {
+  it('keeps the quiet page hidden while it finishes', async () => {
     const { store } = resumeOntoLanded()
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
     const finishing = store.session
 
-    expect(store.open({ step: 'new' }, 'extensions')).toBe(true)
-    expect(store.session).toBe(finishing)
-    expect(store.isHidden).toBe(false)
-    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'follow' })
-
+    store.reveal()
     store.dismiss()
+
     expect(store.session).toBe(finishing)
     expect(store.isHidden).toBe(true)
+  })
+
+  it('opens what a way in asks for once the build it finished is ready', async () => {
+    const { store } = resumeOntoLanded()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.open({ step: 'new' }, 'extensions')).toBe(true)
+
+    expect(store.isHidden).toBe(false)
+    expect(store.build).toBeNull()
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'new' })
   })
 
   it('stops reading the listing once the resumed page sends news of the build', async () => {
@@ -1431,7 +1537,7 @@ describe('following a build after the dialog closes', () => {
     store.dismiss()
     vi.mocked(useTelemetry()!.trackCustomDeploymentEvent).mockClear()
 
-    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
 
     expect(funnelEvents()).toEqual([])
   })
@@ -1473,7 +1579,7 @@ describe('following a build after the dialog closes', () => {
       const { store } = startBuild()
 
       expect(
-        store.open({ step: 'new', startAtNodes: true }, 'extensions')
+        store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library')
       ).toBe(true)
 
       expect(store.isHidden).toBe(false)

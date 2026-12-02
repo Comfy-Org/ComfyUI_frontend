@@ -87,6 +87,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const contentHeight = ref<number | null>(null)
   const isLimitShown = ref(false)
   const isHidden = ref(false)
+  const buildSessionId = ref<number | null>(null)
+  const followsBuild = computed(
+    () =>
+      build.value !== null &&
+      session.value !== null &&
+      session.value.id === buildSessionId.value
+  )
   let buildNotice: ToastId | undefined
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
@@ -163,6 +170,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     contentHeight.value = null
     isLimitShown.value = false
     build.value = null
+    buildSessionId.value = null
     isHidden.value = false
   }
 
@@ -171,8 +179,69 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function dismiss() {
-    if (holdsFrame(build.value)) isHidden.value = true
-    else close()
+    if (!holdsFrame(build.value)) close()
+    else if (followsBuild.value) isHidden.value = true
+    else followBuildAgain()
+  }
+
+  function detach() {
+    stopBridge?.()
+    stopBridge = undefined
+    stopWaiting()
+    cancelRetry()
+  }
+
+  function mountFollow(current: FollowedBuild, origin: string) {
+    mount(
+      {
+        step: 'follow',
+        releaseId: current.releaseId,
+        version: current.version
+      },
+      origin,
+      { accountId: current.accountId, workspaceId: current.workspaceId }
+    )
+    buildSessionId.value = session.value?.id ?? null
+  }
+
+  function followBuildAgain() {
+    const current = build.value
+    const origin = platformFrameOrigin()
+    if (!current || !isInFlight(current) || origin === null) {
+      close()
+      return
+    }
+    detach()
+    mountFollow(current, origin)
+    isHidden.value = true
+  }
+
+  function showBuild(current: FollowedBuild, origin: string) {
+    if (!followsBuild.value) {
+      detach()
+      mountFollow(current, origin)
+    }
+    reveal()
+  }
+
+  function isForBuild(request: PlatformFrameRequest, current: FollowedBuild) {
+    return (
+      request.step === 'follow' ||
+      (!!request.deploymentId && request.deploymentId === current.deploymentId)
+    )
+  }
+
+  function openBesideBuild(
+    request: PlatformFrameRequest,
+    origin: string,
+    entry: CustomDeploymentEntry
+  ) {
+    detach()
+    const owner = currentOwner()
+    mount(request, origin, owner)
+    isHidden.value = false
+    if (isInFlight(build.value) && !resumeCheck) checkWhileQuiet()
+    trackDeploymentDialogOpened(entry, request, owner.workspaceId)
   }
 
   function mount(
@@ -202,8 +271,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const origin = platformFrameOrigin()
     if (!isAvailable() || origin === null) return false
     const current = build.value
-    if (current && holdsFrame(current) && isOwnedBy(current, currentOwner())) {
-      reveal()
+    if (current && isInFlight(current) && isOwnedBy(current, currentOwner())) {
+      if (isForBuild(request, current)) showBuild(current, origin)
+      else openBesideBuild(request, origin, entry)
       return true
     }
     close()
@@ -284,11 +354,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     build.value = kept
     const notice = nextBuildNotice()
-    mount(
-      { step: 'follow', releaseId: kept.releaseId, version: kept.version },
-      origin,
-      { accountId: kept.accountId, workspaceId: kept.workspaceId }
-    )
+    mountFollow(kept, origin)
     isHidden.value = true
     noticeBuildStarted(kept, notice)
     checkWhileQuiet()
@@ -309,6 +375,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     contentHeight.value = null
     isLimitShown.value = false
     build.value = startFollowing(message, running, currentOwner())
+    buildSessionId.value = session.value?.id ?? null
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
@@ -382,6 +449,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     stopResumeCheck()
     forgetBuild()
     tellReady(done, id)
+    if (!followsBuild.value) {
+      build.value = null
+      buildSessionId.value = null
+      return
+    }
     build.value = { ...done, stage: 'finishing' }
     finishGrace = setTimeout(close, PLATFORM_FRAME_FINISH_GRACE_MS)
   }
@@ -468,7 +540,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       if (!current) return
       stopBridge?.()
       stopBridge = undefined
+      const wasBuildFrame = followsBuild.value
       session.value = { ...current, id: ++sessions, shownStep: undefined }
+      if (wasBuildFrame) buildSessionId.value = session.value.id
       contentHeight.value = null
       isLimitShown.value = false
       waitForAnswer()
@@ -544,6 +618,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isLimitShown,
     isUnanswered,
     build,
+    followsBuild,
     isHidden,
     isAvailable,
     isResumable,
