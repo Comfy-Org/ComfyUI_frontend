@@ -5,6 +5,11 @@ import type {
 
 type AskDistribution = 'local' | 'cloud'
 
+interface EntryPointRowKeys {
+  label: string
+  description?: string
+}
+
 interface EntryPointPresentation {
   icon?: string
   askKey: string
@@ -12,7 +17,15 @@ interface EntryPointPresentation {
   intro?: string
 }
 
-export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> = {
+type EntryPointWithRow = 'node_search'
+
+interface EntryPointWithRowPresentation extends EntryPointPresentation {
+  row: EntryPointRowKeys
+  cloudRow?: EntryPointRowKeys
+}
+
+export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> &
+  Record<EntryPointWithRow, EntryPointWithRowPresentation> = {
   job_failure: {
     icon: 'icon-[lucide--history]',
     askKey: 'agent.entryPoints.job_failure.ask',
@@ -22,6 +35,14 @@ export const ENTRY_POINTS: Record<AgentEntryPoint, EntryPointPresentation> = {
     icon: 'icon-[lucide--search]',
     askKey: 'agent.entryPoints.node_search.ask',
     cloudAskKey: 'agent.entryPoints.node_search.askCloud',
+    row: {
+      label: 'nodeSearch.askAgent.findAndInstall',
+      description: 'nodeSearch.askAgent.findAndInstallDescription'
+    },
+    cloudRow: {
+      label: 'nodeSearch.askAgent.findAlternative',
+      description: 'nodeSearch.askAgent.findAlternativeDescription'
+    },
     intro: 'I searched the node library and found no node for this.'
   },
   template_search: {
@@ -61,6 +82,15 @@ export function entryPointAskKey(
   return distribution === 'cloud'
     ? (presentation.cloudAskKey ?? presentation.askKey)
     : presentation.askKey
+}
+
+/** The copy for an entry point's Ask agent row, worded for where it runs. */
+export function entryPointRowKeys(
+  entryPoint: EntryPointWithRow,
+  distribution: AskDistribution
+): EntryPointRowKeys {
+  const { row, cloudRow } = ENTRY_POINTS[entryPoint]
+  return distribution === 'cloud' ? (cloudRow ?? row) : row
 }
 
 export function entryPointAskDistribution(

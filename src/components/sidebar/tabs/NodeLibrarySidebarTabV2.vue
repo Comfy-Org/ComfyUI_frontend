@@ -97,7 +97,7 @@
             />
             <SidebarAskAgentRow
               v-if="agentQuery"
-              :label="$t(nodeSearchAskKeys({ canInstallPacks }).label)"
+              :label="$t(nodeSearchRowKeys({ canInstallPacks }).label)"
               :divided="!hasNoMatches"
               @click="askAgentAboutSearch"
             />
@@ -160,7 +160,7 @@ import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
 import SidebarAskAgentRow from './SidebarAskAgentRow.vue'
 import {
   nodeSearchAgentContext,
-  nodeSearchAskKeys,
+  nodeSearchRowKeys,
   useCanInstallNodePacks
 } from '@/components/searchbox/nodeSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
