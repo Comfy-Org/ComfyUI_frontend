@@ -25,6 +25,8 @@ import {
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { WorkspaceStore } from '@e2e/types/globals'
 
 const CATALOG: WidgetCatalog = { types: {} }
 const SEED: WorkflowJSON = { nodes: [], links: [] }
@@ -103,6 +105,15 @@ async function startAskTurn(
     ...(features && { features }),
     ...(objectInfo && { objectInfo })
   })
+
+  // The app bridge is available before startup has finished loading the graph.
+  await page.waitForFunction(() => {
+    const workspace = window.app?.extensionManager as WorkspaceStore | undefined
+    return (
+      workspace?.spinner === false && workspace.workflow.activeWorkflow != null
+    )
+  })
+  await nextFrame(page)
 
   const panel = page.locator('#agent-panel-root')
   await expect(page.getByTestId('integrated-tab-bar-actions')).toHaveAttribute(

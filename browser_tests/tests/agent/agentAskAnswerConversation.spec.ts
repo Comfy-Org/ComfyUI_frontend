@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -24,6 +24,7 @@ import {
 } from '@e2e/fixtures/hostTelemetryFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { nextFrame } from '@e2e/fixtures/utils/timing'
 
 const test = mergeTests(agentAskTest, hostTelemetryFixture)
 const origin = 'Landscape chat'
@@ -40,12 +41,16 @@ const askTurnOptions: AskTurnOptions = {
 const terminalFailures = [
   {
     status: 403,
+    // The REST client deduplicates the session report for a 403. The refusal
+    // copy and retired question below verify the Ask handler itself ran.
     report: 'agent_api_auth_rejected',
+    notice: enMessages.agent.runApproval.answerFailed,
     cardText: enMessages.agent.askUser.retired
   },
   {
     status: 400,
     report: 'agent_ask_answer_failed',
+    notice: enMessages.agent.runApproval.answerUncertain,
     cardText: enMessages.agent.askUser.unconfirmed
   }
 ]
@@ -59,11 +64,17 @@ async function dismissBootWarning(overlay: Locator): Promise<void> {
   await expect(overlay).toBeHidden()
 }
 
+async function expectAnswerError(page: Page, overlay: Locator, notice: string) {
+  await expect(overlay).toBeVisible()
+  await overlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
+  await expect(page.getByText(notice, { exact: true })).toBeVisible()
+}
+
 test.describe(
   'Ask answer failure conversation ownership',
   { tag: ['@cloud', '@agent'] },
   () => {
-    for (const { status, report, cardText } of terminalFailures)
+    for (const { status, report, notice, cardText } of terminalFailures)
       test(
         `an answer failure (${status}) arrives only in the conversation that sent it`,
         {
@@ -74,13 +85,17 @@ test.describe(
           }
         },
         async ({ page, startAskTurn, hostErrorReports, hostTelemetry }) => {
-          const { panel, send, questionCard, answer } = await startAskTurn(
-            originalPrompt,
-            'auto',
-            askTurnOptions
-          )
+          const {
+            panel,
+            send,
+            questionCard,
+            answer,
+            refuseAnswer,
+            holdAnswer
+          } = await startAskTurn(originalPrompt, 'auto', askTurnOptions)
           const agentPanel = new AgentPanel(page)
           const overlay = page.getByTestId(TestIds.dialogs.errorOverlay)
+          await dismissBootWarning(overlay)
           const card = questionCard(question)
           const submit = card.getByRole('button', { name: enMessages.g.submit })
           await page.route('**/api/agent/threads?*', (route) =>
@@ -106,24 +121,15 @@ test.describe(
                 )
               )
           )
-          let releaseAnswer = () => {}
-          const heldAnswer = new Promise<void>((resolve) => {
-            releaseAnswer = resolve
-          })
-          const isAnswerRequest = (url: URL) =>
-            decodeURIComponent(url.pathname) === answerPath(askId)
-          await page.route(isAnswerRequest, async (route) => {
-            await heldAnswer
-            await route.fulfill({
-              ...jsonRoute({ error: 'answer failed' }),
-              status
-            })
-          })
+          await refuseAnswer(askId, status)
+          const releaseAnswer = await holdAnswer(askId)
 
           await test.step('submit the answer and leave while its response is pending', async () => {
             send(singleChoiceQuestionFrame(askId, question))
-            const submitted = page.waitForRequest((request) =>
-              isAnswerRequest(new URL(request.url()))
+            const submitted = page.waitForRequest(
+              (request) =>
+                decodeURIComponent(new URL(request.url()).pathname) ===
+                answerPath(askId)
             )
             await answer(question, 'Oil painting')
             await submitted
@@ -133,7 +139,6 @@ test.describe(
               panel.getByText(otherPrompt, { exact: true })
             ).toBeVisible()
             await expect(card).toHaveCount(0)
-            await dismissBootWarning(overlay)
           })
 
           await test.step('the failed answer is reported while the other chat stays free of the error', async () => {
@@ -148,6 +153,9 @@ test.describe(
               .toContainEqual(
                 expect.objectContaining({ error_class: 'ask_answer_failed' })
               )
+            // The handler settles the Ask synchronously after reporting. Let
+            // Vue render that update before checking the away conversation.
+            await nextFrame(page)
             await expect(overlay).toBeHidden()
           })
 
@@ -156,7 +164,7 @@ test.describe(
             await expect(
               panel.getByText(originalPrompt, { exact: true })
             ).toBeVisible()
-            await expect(overlay).toBeVisible()
+            await expectAnswerError(page, overlay, notice)
             await expect(card).toContainText(cardText)
             await expect(submit).toHaveCount(0)
           })
@@ -186,7 +194,11 @@ test.describe(
           hostErrorReports.map(({ properties }) => properties.error_type)
         )
         .toContain('agent_ask_answer_rejected')
-      await expect(overlay).toBeVisible()
+      await expectAnswerError(
+        page,
+        overlay,
+        enMessages.agent.askUser.answerRejected
+      )
       await expect(
         card.getByRole('radio', { name: 'Oil painting' })
       ).toBeEnabled()
