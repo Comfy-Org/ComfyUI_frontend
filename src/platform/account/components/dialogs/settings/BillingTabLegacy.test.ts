@@ -176,6 +176,9 @@ function arrange(scenario: Scenario = {}) {
       planKind: computed(() =>
         receiveServerFact('plan_kind', scenario.planKind ?? null)
       ),
+      endingNoticeStartsAt: computed(() =>
+        receiveServerFact('ending_notice_starts_at', null)
+      ),
       canRevertScheduledChange: computed(
         () => scenario.canRevertScheduledChange ?? false
       ),
