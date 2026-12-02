@@ -131,6 +131,19 @@ describe('report source safety', () => {
     expect(report).not.toMatch(/ZGVtbzpwYXNz|private/)
   })
 
+  it('redacts authentication credentials embedded in diagnostic prose', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Request failed with Bearer abcd.efgh-ijkl; retry later',
+      traceback: 'RuntimeError: Basic ZGVtbzpwYXNz was rejected'
+    })
+
+    expect(report).toContain(`Request failed with ${REDACTED}; retry later`)
+    expect(report).toContain(`RuntimeError: ${REDACTED} was rejected`)
+    expect(report).not.toMatch(/abcd|ZGVtbzpwYXNz/)
+  })
+
   it.for([
     [`password=example'credential failure`, `password=${REDACTED} failure`],
     [`password=example"credential failure`, `password=${REDACTED} failure`],

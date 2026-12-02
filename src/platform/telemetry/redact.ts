@@ -60,8 +60,9 @@ function sanitizeSecretAssignments(value: string): string {
     )
 }
 const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
-const DIAGNOSTIC_SECRET_OR_URL = new RegExp(
-  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}`,
+const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
+const DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN = new RegExp(
+  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}|${AUTH_SCHEME_TOKEN.source}`,
   'gi'
 )
 const PRIVATE_DIAGNOSTIC_PATH =
@@ -71,7 +72,7 @@ export function sanitizeDiagnosticText(value: string): string {
   return value
     .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
     .replace(
-      DIAGNOSTIC_SECRET_OR_URL,
+      DIAGNOSTIC_SECRET_OR_PRIVATE_SPAN,
       (_match, prefix: string | undefined, quote: string | undefined) =>
         prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
     )
@@ -165,7 +166,6 @@ const STRUCTURAL_STRING_KEYS = new Set([
 ])
 const STRUCTURAL_VALUE = /^[A-Za-z0-9_.:@+/-]{0,64}$/
 const URL_LIKE = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi
-const AUTH_SCHEME_TOKEN = /\b(?:Bearer|Basic|Token)\s+[\w.~+/=-]{8,}/gi
 const PREFIXED_SECRET =
   /\b(?:sk|pk|rk|ghp|gho|ghs|xox[abprs])[-_][\w.-]{8,}\b/gi
 function sanitizeUrl(raw: string): string {
