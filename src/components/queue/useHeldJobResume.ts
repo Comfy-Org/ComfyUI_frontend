@@ -1,5 +1,5 @@
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
-import { isPlainObject } from 'es-toolkit'
+import { chunk, isPlainObject } from 'es-toolkit'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -7,6 +7,17 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { api } from '@/scripts/api'
 import { useQueueStore } from '@/stores/queueStore'
+
+const CANCEL_BATCH_LIMIT = 100
+
+const RETRY_KEY_BY_REASON: Partial<
+  Record<BudgetHeldJobNotResumed['reason'], string>
+> = {
+  budget_check_unavailable: 'queue.held.checkUnavailable',
+  spend_denied: 'queue.held.spendDenied',
+  no_free_slot: 'queue.held.noFreeSlot',
+  failed: 'queue.held.notMoved'
+}
 
 const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   workspace_cap_exceeded: 'workspace',
@@ -46,15 +57,19 @@ export function useHeldJobResume() {
     return t(base, { resetDate })
   }
 
-  function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
+  function refusalDescription(notResumed: BudgetHeldJobNotResumed[]) {
     const capRefusal = notResumed.find(
       ({ reason }) => reason === 'budget_exceeded'
     )
-    const description = capRefusal
-      ? budgetRefusalSentence(capRefusal)
-      : notResumed.some(({ reason }) => reason === 'budget_check_unavailable')
-        ? t('queue.held.checkUnavailable')
-        : undefined
+    if (capRefusal) return budgetRefusalSentence(capRefusal)
+    const retryKey = notResumed
+      .map(({ reason }) => RETRY_KEY_BY_REASON[reason])
+      .find(Boolean)
+    return retryKey && t(retryKey)
+  }
+
+  function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
+    const description = refusalDescription(notResumed)
     if (description) {
       toast.warning(t('queue.held.stillOnHold'), { description })
     }
@@ -74,10 +89,19 @@ export function useHeldJobResume() {
     return outcome
   })
 
-  const cancelJobs = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
+  const cancelBatch = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
     await api.cancelJobs(jobIds)
-    await queueStore.update()
+    return jobIds
   })
+
+  async function cancelJobs(jobIds: string[]): Promise<string[]> {
+    const cancelled: string[] = []
+    for (const batch of chunk(jobIds, CANCEL_BATCH_LIMIT)) {
+      cancelled.push(...((await cancelBatch(batch)) ?? []))
+    }
+    await queueStore.update()
+    return cancelled
+  }
 
   return { resumeJobs, cancelJobs, lastResult }
 }

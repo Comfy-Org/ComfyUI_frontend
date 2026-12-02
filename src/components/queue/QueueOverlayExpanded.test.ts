@@ -4,7 +4,9 @@ import { computed, defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import type { JobGroup, JobListItem } from '@/composables/queue/useJobList'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
@@ -14,10 +16,12 @@ vi.mock<unknown>(import('@/composables/queue/useJobMenu'), () => ({
 }))
 
 vi.mock(import('@/composables/useErrorHandling'))
+vi.mock(import('@/composables/useFeatureFlags'))
 
 const heldJobActions = vi.hoisted(() => ({
-  resumeJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>(),
-  cancelJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>()
+  resumeJobs:
+    vi.fn<(jobIds: string[]) => Promise<HeldJobsResumeOutcome | undefined>>(),
+  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>()
 }))
 const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
 vi.mock(import('@/components/queue/useHeldJobResume'), () => ({
@@ -44,6 +48,7 @@ const secondJob = { ...testJob, id: 'job-2', title: 'Job 2' }
 
 const JobAssetsListStub = defineComponent({
   name: 'JobAssetsList',
+  props: { heldJobActions: { type: Boolean, default: false } },
   setup(_, { emit }) {
     return {
       testJob,
@@ -54,11 +59,17 @@ const JobAssetsListStub = defineComponent({
       triggerMenu: (item: JobListItem, event: Event) =>
         emit('menu', item, event),
       selectHeld: () =>
-        emit('update:selectedJobIds', ['held-1', 'held-2', 'gone'])
+        emit('update:selectedJobIds', ['held-1', 'held-2', 'gone']),
+      selectFrozen: () => emit('update:selectedJobIds', ['held-1', 'frozen-1']),
+      selectOnlyFrozen: () => emit('update:selectedJobIds', ['frozen-1'])
     }
   },
   template: `
-    <div class="job-assets-list-stub">
+    <div
+      class="job-assets-list-stub"
+      data-testid="job-assets-list-stub"
+      :data-held-job-actions="String(heldJobActions)"
+    >
       <button data-testid="stub-cancel" @click="triggerCancel()" />
       <button data-testid="stub-delete" @click="triggerDelete()" />
       <button data-testid="stub-view" @click="triggerView()" />
@@ -66,6 +77,8 @@ const JobAssetsListStub = defineComponent({
       <button data-testid="stub-menu-second" @click="triggerMenu(secondJob, $event)" />
       <button data-testid="stub-menu-context" @contextmenu="triggerMenu(testJob, $event)" />
       <button data-testid="stub-select-held" @click="selectHeld()" />
+      <button data-testid="stub-select-frozen" @click="selectFrozen()" />
+      <button data-testid="stub-select-only-frozen" @click="selectOnlyFrozen()" />
     </div>
   `
 })
@@ -156,15 +169,28 @@ describe('QueueOverlayExpanded', () => {
       {
         key: 'today',
         label: 'Today',
-        items: ['held-1', 'held-2'].map((id) => ({
-          id,
-          title: 'On hold',
-          meta: 'Budget used up',
-          state: 'held',
-          canResume: true
-        }))
+        items: [
+          ...['held-1', 'held-2'].map((id) => ({
+            id,
+            title: 'On hold',
+            meta: 'Budget used up',
+            state: 'held' as const,
+            canResume: true
+          })),
+          {
+            id: 'frozen-1',
+            title: 'On hold',
+            meta: 'Budget used up',
+            state: 'held',
+            canResume: false
+          }
+        ]
       }
     ]
+
+    beforeEach(() => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
 
     function renderWithSelection() {
       const user = userEvent.setup()
@@ -175,6 +201,32 @@ describe('QueueOverlayExpanded', () => {
       return user
     }
 
+    it('wires held-job actions into the list when budget hard caps are on', () => {
+      renderWithSelection()
+
+      expect(screen.getByTestId('job-assets-list-stub')).toHaveAttribute(
+        'data-held-job-actions',
+        'true'
+      )
+    })
+
+    it('wires no held-job actions and shows no selection bar when budget hard caps are off', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = false
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+
+      expect(screen.getByTestId('job-assets-list-stub')).toHaveAttribute(
+        'data-held-job-actions',
+        'false'
+      )
+      expect(
+        screen.queryByTestId('held-job-selection-bar')
+      ).not.toBeInTheDocument()
+      expect(heldJobActions.resumeJobs).not.toHaveBeenCalled()
+      expect(heldJobActions.cancelJobs).not.toHaveBeenCalled()
+    })
+
     it('shows no selection bar until a held job is selected', () => {
       renderWithSelection()
 
@@ -184,6 +236,11 @@ describe('QueueOverlayExpanded', () => {
     })
 
     it('resumes the selected rows that are still resumable and clears the selection', async () => {
+      heldJobActions.resumeJobs.mockResolvedValue({
+        ok: true,
+        resumed: ['held-1', 'held-2'],
+        not_resumed: []
+      })
       const user = renderWithSelection()
 
       await user.click(screen.getByTestId('stub-select-held'))
@@ -197,7 +254,22 @@ describe('QueueOverlayExpanded', () => {
       expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
     })
 
-    it('cancels the selected rows from the bar', async () => {
+    it('keeps the rows the server left on hold selected', async () => {
+      heldJobActions.resumeJobs.mockResolvedValue({
+        ok: true,
+        resumed: ['held-1'],
+        not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+      })
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      await user.click(screen.getByRole('button', { name: 'Resume selected' }))
+
+      expect(await screen.findByText('1 selected')).toBeVisible()
+    })
+
+    it('cancels the selected rows from the bar and clears them', async () => {
+      heldJobActions.cancelJobs.mockResolvedValue(['held-1', 'held-2'])
       const user = renderWithSelection()
 
       await user.click(screen.getByTestId('stub-select-held'))
@@ -207,6 +279,45 @@ describe('QueueOverlayExpanded', () => {
         'held-1',
         'held-2'
       ])
+      expect(
+        screen.queryByTestId('held-job-selection-bar')
+      ).not.toBeInTheDocument()
+    })
+
+    it('cancels every selected held row but resumes only those the server lets the caller resume', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-frozen'))
+      expect(screen.getByText('2 selected')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Resume selected' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel job' }))
+
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(['held-1'])
+      expect(heldJobActions.cancelJobs).toHaveBeenCalledWith([
+        'held-1',
+        'frozen-1'
+      ])
+    })
+
+    it('disables Resume when no selected row can be resumed', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-only-frozen'))
+
+      expect(
+        screen.getByRole('button', { name: 'Resume selected' })
+      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Cancel job' })).toBeEnabled()
+    })
+
+    it('keeps the rows that failed to cancel selected', async () => {
+      heldJobActions.cancelJobs.mockResolvedValue(['held-1'])
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      await user.click(screen.getByRole('button', { name: 'Cancel job' }))
+
+      expect(await screen.findByText('1 selected')).toBeVisible()
     })
   })
 
@@ -235,6 +346,7 @@ describe('QueueOverlayExpanded', () => {
       localStorage.clear()
       lastResult.value = null
       heldJobActions.resumeJobs.mockClear()
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
     })
 
     it('shows no card when no held job is shown', () => {

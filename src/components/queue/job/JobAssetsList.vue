@@ -52,7 +52,10 @@
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
             >
-              <template v-if="row.job.canResume" #leading>
+              <template
+                v-if="heldJobActions && row.job.state === 'held'"
+                #leading
+              >
                 <Checkbox
                   :model-value="selectedJobIds.includes(row.job.id)"
                   :aria-label="t('queue.held.select')"
@@ -80,7 +83,7 @@
                   <i class="icon-[lucide--trash-2]" />
                 </Button>
                 <Button
-                  v-else-if="row.job.canResume"
+                  v-else-if="heldJobActions && row.job.canResume"
                   variant="muted-textonly"
                   size="sm"
                   @click.stop="emit('resumeItem', row.job)"
@@ -155,7 +158,10 @@ defineOptions({
   inheritAttrs: false
 })
 
-const { displayedJobGroups } = defineProps<{ displayedJobGroups: JobGroup[] }>()
+const { displayedJobGroups, heldJobActions = false } = defineProps<{
+  displayedJobGroups: JobGroup[]
+  heldJobActions?: boolean
+}>()
 
 const selectedJobIds = defineModel<string[]>('selectedJobIds', {
   default: () => []

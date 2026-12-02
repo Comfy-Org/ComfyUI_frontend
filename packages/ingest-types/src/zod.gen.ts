@@ -6883,6 +6883,7 @@ export const zBillingCapabilityDenialParams = z.object({
  * Effective billing UI guidance for one authenticated user and workspace.
  */
 export const zBillingCapabilitiesResponse = z.object({
+  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   auto_top_up_enabled: z.boolean(),
   auto_top_up_member_view: zAutoTopUpMemberView.optional(),
   auto_top_up_setup: zAutoTopUpSetup.optional(),

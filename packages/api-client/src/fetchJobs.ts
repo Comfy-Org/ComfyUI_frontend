@@ -158,14 +158,15 @@ export async function fetchQueue(
   fetchApi: (url: string) => Promise<Response>,
   options?: FetchQueueOptions
 ): Promise<QueueJobs> {
-  const statuses: JobStatus[] = options?.includeHeld
-    ? ['in_progress', 'pending', 'held_budget']
-    : ['in_progress', 'pending']
-  const { jobs } = await fetchJobsRaw(fetchApi, statuses, 200, 0, options)
+  const [{ jobs }, held] = await Promise.all([
+    fetchJobsRaw(fetchApi, ['in_progress', 'pending'], 200, 0, options),
+    options?.includeHeld
+      ? fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, options)
+      : undefined
+  ])
 
   const running = jobs.filter((j) => j.status === 'in_progress')
   const pending = jobs.filter((j) => j.status === 'pending')
-  const held = jobs.filter((j) => j.status === 'held_budget')
 
   return {
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
@@ -173,9 +174,7 @@ export async function fetchQueue(
       pending,
       QUEUE_PRIORITY_BASE + running.length + pending.length
     ),
-    ...(options?.includeHeld && {
-      Held: assignPriority(held, QUEUE_PRIORITY_BASE)
-    })
+    ...(held && { Held: assignPriority(held.jobs, QUEUE_PRIORITY_BASE) })
   }
 }
 

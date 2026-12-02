@@ -23,7 +23,7 @@
 
     <HeldJobsCard
       v-if="showHeldCard"
-      :held-count="heldJobIds.length"
+      :held-count="heldJobs.length"
       :can-resume-all="resumableJobIds.length > 0"
       :result="lastResult"
       @dismiss="dismissHeldCard"
@@ -34,6 +34,7 @@
       <JobAssetsList
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
+        :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
         @resume-item="resumeJobs([$event.id])"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
@@ -41,8 +42,9 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="selectedResumableJobIds.length"
-        :count="selectedResumableJobIds.length"
+        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        :count="selectedHeldIds.length"
+        :can-resume="selectedResumableJobIds.length > 0"
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
         @cancel="cancelSelected"
@@ -66,6 +68,7 @@ import type {
 } from '@/composables/queue/useJobList'
 import { useHeldJobResume } from '@/components/queue/useHeldJobResume'
 import { useJobMenu } from '@/composables/queue/useJobMenu'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
@@ -98,6 +101,7 @@ const emit = defineEmits<{
   (e: 'viewItem', item: JobListItem): void
 }>()
 
+const { flags } = useFeatureFlags()
 const { resumeJobs, cancelJobs, lastResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
@@ -105,12 +109,18 @@ const heldJobs = computed(() =>
     group.items.filter((item) => item.state === 'held')
   )
 )
-const heldJobIds = computed(() => heldJobs.value.map((item) => item.id))
+
+function selectedAmong(jobs: JobListItem[]) {
+  const ids = new Set(jobs.map((job) => job.id))
+  return selectedHeldJobIds.value.filter((id) => ids.has(id))
+}
+
 const resumableJobIds = computed(() =>
-  heldJobs.value.filter((item) => item.canResume).map((item) => item.id)
+  heldJobs.value.filter((job) => job.canResume).map((job) => job.id)
 )
+const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
 const selectedResumableJobIds = computed(() =>
-  selectedHeldJobIds.value.filter((id) => resumableJobIds.value.includes(id))
+  selectedAmong(heldJobs.value.filter((job) => job.canResume))
 )
 
 const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
@@ -120,24 +130,28 @@ const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
 const showHeldCard = computed(
   () =>
     lastResult.value !== null ||
-    heldJobIds.value.some((id) => !dismissedHeldJobIds.value.includes(id))
+    heldJobs.value.some((job) => !dismissedHeldJobIds.value.includes(job.id))
 )
 
 function dismissHeldCard() {
-  dismissedHeldJobIds.value = heldJobIds.value
+  dismissedHeldJobIds.value = heldJobs.value.map((job) => job.id)
   lastResult.value = null
 }
 
 async function resumeSelected() {
-  const jobIds = selectedResumableJobIds.value
-  selectedHeldJobIds.value = []
-  await resumeJobs(jobIds)
+  const outcome = await resumeJobs(selectedResumableJobIds.value)
+  if (!outcome?.ok) return
+  const resumed = new Set(outcome.resumed)
+  selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
+    (id) => !resumed.has(id)
+  )
 }
 
 async function cancelSelected() {
-  const jobIds = selectedResumableJobIds.value
-  selectedHeldJobIds.value = []
-  await cancelJobs(jobIds)
+  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
+  selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
+    (id) => !cancelled.has(id)
+  )
 }
 
 const currentMenuItem = ref<JobListItem | null>(null)

@@ -489,6 +489,10 @@ describe('useQueueStore', () => {
 
         await store.update()
 
+        expect(api.getQueue).toHaveBeenCalledWith({
+          throwOnError: true,
+          includeHeld: hardCaps
+        })
         expect(store.heldTasks.map((task) => task.jobId)).toEqual(heldIds)
         expect(store.pendingTasks).toHaveLength(0)
       }
