@@ -1,3 +1,4 @@
+import type { LGraphNode, LGraph } from '@comfyorg/graph-model/entityRegistry'
 /**
  * Slot Position Calculations
  *
@@ -5,22 +6,24 @@
  * This allows both litegraph nodes and the layout system to use the same
  * calculation logic while providing their own position data.
  */
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
+
+import type {
+  PointTuple as Point,
+  Point2D as LayoutPoint
+} from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot,
-  Point
-} from '@/lib/litegraph/src/interfaces'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
-import { TitleMode } from '@/lib/litegraph/src/types/globalEnums'
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type {
-  Point as LayoutPoint,
-  SlotLayout
-} from '@/renderer/core/layout/types'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import type { PxThemeToken } from '@comfyorg/theme-core/themePresetSchema'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
+import type { SlotLayout } from '@comfyorg/graph-model/layout'
 import { pointInBounds } from '@/renderer/core/layout/utils/layoutMath'
 
 export interface SlotPositionContext {
@@ -76,7 +79,7 @@ export function calculateInputSlotPosFromSlot(
 
   // Handle collapsed nodes
   if (collapsed) {
-    const halfTitle = LiteGraph.NODE_TITLE_HEIGHT * 0.5
+    const halfTitle = litegraph().NODE_TITLE_HEIGHT * 0.5
     return [nodeX, nodeY - halfTitle]
   }
 
@@ -85,7 +88,7 @@ export function calculateInputSlotPosFromSlot(
   if (pos) return [nodeX + pos[0], nodeY + pos[1]]
 
   // Default vertical slots
-  const offsetX = LiteGraph.NODE_SLOT_HEIGHT * 0.5
+  const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
   let slotIndex = -1
   const inputIndex = context.inputs.indexOf(input)
@@ -99,7 +102,7 @@ export function calculateInputSlotPosFromSlot(
       }
     }
   }
-  const slotY = (slotIndex + 0.7) * LiteGraph.NODE_SLOT_HEIGHT
+  const slotY = (slotIndex + 0.7) * litegraph().NODE_SLOT_HEIGHT
 
   return [nodeX + offsetX, nodeY + slotY + nodeOffsetY]
 }
@@ -119,8 +122,8 @@ function calculateOutputSlotPos(
 
   // Handle collapsed nodes
   if (collapsed) {
-    const width = collapsedWidth || LiteGraph.NODE_COLLAPSED_WIDTH
-    const halfTitle = LiteGraph.NODE_TITLE_HEIGHT * 0.5
+    const width = collapsedWidth || litegraph().NODE_COLLAPSED_WIDTH
+    const halfTitle = litegraph().NODE_TITLE_HEIGHT * 0.5
     return [nodeX + width, nodeY - halfTitle]
   }
 
@@ -132,11 +135,11 @@ function calculateOutputSlotPos(
   if (outputPos) return [nodeX + outputPos[0], nodeY + outputPos[1]]
 
   // Default vertical slots
-  const offsetX = LiteGraph.NODE_SLOT_HEIGHT * 0.5
+  const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
   const defaultVerticalOutputs = getDefaultVerticalOutputs(context)
   const slotIndex = defaultVerticalOutputs.indexOf(outputSlot)
-  const slotY = (slotIndex + 0.7) * LiteGraph.NODE_SLOT_HEIGHT
+  const slotY = (slotIndex + 0.7) * litegraph().NODE_SLOT_HEIGHT
 
   // TODO: Why +1?
   return [nodeX + nodeWidth + 1 - offsetX, nodeY + slotY + nodeOffsetY]
@@ -154,7 +157,7 @@ export function getSlotPosition(
   slotIndex: number,
   isInput: boolean
 ): Point {
-  if (LiteGraph.vueNodesMode)
+  if (litegraph().vueNodesMode)
     return getVueSlotPosition(node, slotIndex, isInput)
 
   const context: SlotPositionContext = {
@@ -181,11 +184,11 @@ function getVueSlotPosition(
   isInput: boolean
 ): Point {
   const [nodeX, nodeY] = node.pos
-  const offset = getRenderedSlotOffset(node, slotIndex, isInput)
-  if (offset) return [nodeX + offset.x, nodeY + offset.y]
+  const anchor = getDerivedSlotAnchor(node, slotIndex, isInput)
+  if (anchor) return [nodeX + anchor.x, nodeY + anchor.y]
 
   const nodeWidth = node.flags.collapsed
-    ? (node._collapsed_width ?? LiteGraph.NODE_COLLAPSED_WIDTH)
+    ? (node._collapsed_width ?? litegraph().NODE_COLLAPSED_WIDTH)
     : node.renderingSize[0]
   return calculateVueSlotPosition(
     node,
@@ -197,18 +200,34 @@ function getVueSlotPosition(
   )
 }
 
-function getRenderedSlotOffset(
+function themeLength(name: PxThemeToken) {
+  return themePx(useThemeStore().activeTheme.cssTokens, name)
+}
+
+function headerHeight() {
+  return themeLength('node-header-height')
+}
+
+function slotInset() {
+  return themeLength('node-slot-inset')
+}
+
+function getDerivedSlotAnchor(
   node: LGraphNode,
   slotIndex: number,
   isInput: boolean
-): LayoutPoint | null {
-  if (!node.graph) return null
-  return layoutStore.getSlotOffset(
+): LayoutPoint | undefined {
+  if (node.flags.collapsed)
+    return {
+      x: isInput ? 0 : node.renderingSize[0],
+      y: headerHeight() / 2 - litegraph().NODE_TITLE_HEIGHT
+    }
+  if (!node.graph) return undefined
+  return layoutStore.derivedSlotAnchorOf(
     node.graph.rootGraph.id,
     node.id,
     slotIndex,
-    isInput ? 'input' : 'output',
-    node.flags.collapsed ? 'collapsed' : 'expanded'
+    isInput ? 'input' : 'output'
   )
 }
 
@@ -223,7 +242,7 @@ function calculateVueSlotPosition(
   if (node.flags.collapsed) {
     return [
       isInput ? nodeX : nodeX + nodeWidth,
-      nodeY - LiteGraph.NODE_TITLE_HEIGHT * 0.5
+      nodeY - litegraph().NODE_TITLE_HEIGHT * 0.5
     ]
   }
 
@@ -241,18 +260,16 @@ function calculateVueInputSlotPosition(
   const input = node.inputs.at(slotIndex)
   if (!input) return [nodeX, nodeY]
 
+  const x = nodeX + slotInset()
   const widgetSlotY = getWidgetSlotY(node, input)
   if (widgetSlotY !== undefined) {
-    return [nodeX, getVueNodeContentY(node, nodeY) + widgetSlotY]
+    return [x, getVueNodeContentY(node, nodeY) + widgetSlotY]
   }
 
   const renderedIndex = node.inputs
     .slice(0, slotIndex)
     .filter((candidate) => !isWidgetInputSlot(candidate)).length
-  return [
-    nodeX,
-    getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)
-  ]
+  return [x, getVueNodeContentY(node, nodeY) + getVueSlotY(node, renderedIndex)]
 }
 
 function getWidgetSlotY(
@@ -265,7 +282,7 @@ function getWidgetSlotY(
   const widget =
     input._widget ??
     node.widgets?.find((candidate) => candidate.name === input.widget.name)
-  return widget && widget.y + LiteGraph.NODE_SLOT_HEIGHT * 0.5
+  return widget && widget.y + litegraph().NODE_SLOT_HEIGHT * 0.5
 }
 
 function calculateVueOutputSlotPosition(
@@ -280,7 +297,7 @@ function calculateVueOutputSlotPosition(
   }
 
   return [
-    nodeX + nodeWidth,
+    nodeX + nodeWidth - slotInset(),
     getVueNodeContentY(node, nodeY) + getVueSlotY(node, slotIndex)
   ]
 }
@@ -288,14 +305,13 @@ function calculateVueOutputSlotPosition(
 function getVueSlotY(node: LGraphNode, slotIndex: number): number {
   return (
     (slotIndex + (node.type === 'Reroute' ? 0.5 : 0.7)) *
-    LiteGraph.NODE_SLOT_HEIGHT
+    litegraph().NODE_SLOT_HEIGHT
   )
 }
 
 function getVueNodeContentY(node: LGraphNode, nodeY: number): number {
-  return node.title_mode === TitleMode.NO_TITLE
-    ? nodeY - LiteGraph.NODE_TITLE_HEIGHT
-    : nodeY
+  const header = node.title_mode === TitleMode.NO_TITLE ? 0 : headerHeight()
+  return nodeY + header - litegraph().NODE_TITLE_HEIGHT
 }
 
 export function getSlotLayout(
@@ -320,7 +336,7 @@ function createSlotLayout(
   isInput: boolean,
   [x, y]: Point
 ): SlotLayout {
-  const size = LiteGraph.NODE_SLOT_HEIGHT
+  const size = litegraph().NODE_SLOT_HEIGHT
   const half = size * 0.5
   return {
     nodeId: node.id,

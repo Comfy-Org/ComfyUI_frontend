@@ -1,19 +1,36 @@
 import { toValue } from 'vue'
-import type { ComputedRef, MaybeRefOrGetter, Ref } from 'vue'
+import type { MaybeRefOrGetter, Ref } from 'vue'
+import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { ServerFeatureFlag } from '@/composables/useFeatureFlags'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { useToastStore } from '@/platform/updates/common/toastStore'
+import { resolveWidgetValueAsset } from '@/platform/assets/integration/resolveWidgetValueAsset'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/components/form/dropdown/types'
-import type { ResultItemType } from '@/schemas/resultItemTypeSchema'
+import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
 import { api } from '@/scripts/api'
-import { useAssetsStore } from '@/stores/assetsStore'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { isExtensionlessVideo } from '@/utils/mediaUploadUtil'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { parseImageWidgetValue } from '@/utils/imageUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
+import {
+  isExtensionlessVideo,
+  isUntypedOrVideoWithoutExtension
+} from '@/utils/mediaUploadUtil'
+import { isResultItemType } from '@/utils/typeGuardUtil'
 
 const BYTES_PER_MB = 1024 * 1024
+interface UploadResponse extends UploadImageResponse {
+  asset?: { preview_id?: string }
+}
 
 function buildUploadErrorMessage(resp: Response) {
   if (resp.status === 413) {
@@ -32,18 +49,56 @@ function buildUploadErrorMessage(resp: Response) {
   })
 }
 
+function toUploadedPath({ subfolder, name }: UploadResponse) {
+  return subfolder ? `${subfolder}/${name}` : name
+}
+
+function addMissingOptionValues(id: WidgetId, paths: (string | undefined)[]) {
+  const values = useWidgetValueStore().getWidget(id)?.options.values
+  if (!Array.isArray(values)) return
+  for (const path of paths) if (!values.includes(path)) values.push(path)
+}
+
 interface UseWidgetSelectActionsOptions {
   modelValue: Ref<string | undefined>
-  dropdownItems: ComputedRef<FormDropdownItem[]>
-  widget: MaybeRefOrGetter<SimplifiedWidget<string | undefined>>
+  dropdownItems: MaybeRefOrGetter<readonly FormDropdownItem[]>
+  widgetId: MaybeRefOrGetter<WidgetId>
   uploadFolder: MaybeRefOrGetter<ResultItemType | undefined>
   uploadSubfolder: MaybeRefOrGetter<string | undefined>
+  locatorId?: MaybeRefOrGetter<NodeLocatorId | undefined>
+  videoOnly?: MaybeRefOrGetter<boolean>
 }
 
 export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
   const { modelValue, dropdownItems } = options
-  const toastStore = useToastStore()
+  const toast = useToast()
   const { wrapWithErrorHandlingAsync } = useErrorHandling()
+
+  function setPreviewImage(image: ResultItem) {
+    const locatorId = toValue(options.locatorId)
+    if (locatorId)
+      useNodeOutputStore().nodeOutputs[locatorId] = { images: [image] }
+  }
+
+  const showHdrPreviewIfApplicable = wrapWithErrorHandlingAsync(
+    async (widgetValue: string | undefined) => {
+      if (!widgetValue) return
+      const { filename, subfolder, type } = parseImageWidgetValue(widgetValue)
+      if (!isHdrImageFilename(filename)) return
+
+      const asset = await resolveWidgetValueAsset(widgetValue)
+      if (!asset?.preview_id || modelValue.value !== widgetValue) return
+
+      setPreviewImage({
+        filename,
+        preview_id: asset.preview_id,
+        subfolder,
+        type: isResultItemType(type) ? type : undefined
+      })
+    }
+  )
+
+  void showHdrPreviewIfApplicable(modelValue.value)
 
   function updateSelectedItems(selectedItems: Set<string>) {
     const id =
@@ -51,14 +106,16 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
     const name =
       id == null
         ? undefined
-        : dropdownItems.value.find((item) => item.id === id)?.name
+        : toValue(dropdownItems).find((item) => item.id === id)?.name
 
     modelValue.value = name
+    void showHdrPreviewIfApplicable(name)
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   }
 
   async function uploadFile(
     file: File,
+    timeoutMs: number,
     isPasted: boolean = false,
     formFields: Partial<{ type: ResultItemType }> = {}
   ) {
@@ -73,62 +130,68 @@ export function useWidgetSelectActions(options: UseWidgetSelectActionsOptions) {
 
     const resp = await api.fetchApi('/upload/image', {
       method: 'POST',
-      body
+      body,
+      timeoutMs
     })
 
     if (resp.status !== 200) {
-      toastStore.addAlert(buildUploadErrorMessage(resp))
+      toast.warning(buildUploadErrorMessage(resp))
       return null
     }
 
-    const data = await resp.json()
+    const data: UploadResponse = await resp.json()
 
     if (formFields.type === 'input' || (!formFields.type && !isPasted)) {
       await useAssetsStore().inputAssets.invalidate()
     }
 
-    return data.subfolder ? `${data.subfolder}/${data.name}` : data.name
+    return data
   }
 
-  async function uploadFiles(files: File[]): Promise<string[]> {
+  async function uploadFiles(files: File[]): Promise<UploadResponse[]> {
     const folder = toValue(options.uploadFolder) ?? 'input'
+    const timeoutMs = uploadTimeoutMs(files)
     const uploadPromises = files.map((file) =>
-      uploadFile(file, false, { type: folder })
+      uploadFile(file, timeoutMs, false, { type: folder })
     )
-    const results = await Promise.all(uploadPromises)
-    return results.filter((path): path is string => path !== null)
+    return (await Promise.all(uploadPromises)).filter((data) => !!data)
+  }
+
+  function showUploadPreview(upload: UploadResponse) {
+    if (!upload.asset?.preview_id) return
+    setPreviewImage({
+      filename: upload.name,
+      preview_id: upload.asset.preview_id,
+      subfolder: upload.subfolder,
+      type: isResultItemType(upload.type) ? upload.type : undefined
+    })
   }
 
   const handleFilesUpdate = wrapWithErrorHandlingAsync(
     async (files: File[]) => {
       if (files.length === 0) return
-      if (files.some(isExtensionlessVideo)) {
-        toastStore.addAlert(t('g.videoFilenameExtensionRequired'))
+      const isRejectedVideo = toValue(options.videoOnly)
+        ? isUntypedOrVideoWithoutExtension
+        : isExtensionlessVideo
+      if (files.some(isRejectedVideo)) {
+        toast.warning(t('g.videoFilenameExtensionRequired'))
         return
       }
 
-      const uploadedPaths = await uploadFiles(files)
+      const uploadedResponses = await uploadFiles(files)
+      const uploadedPaths = uploadedResponses.map(toUploadedPath)
 
       if (uploadedPaths.length === 0) {
-        toastStore.addAlert('File upload failed')
+        toast.warning(t('toastMessages.fileUploadFailed'))
         return
       }
 
-      const widget = toValue(options.widget)
-      const values = widget.options?.values
-      if (Array.isArray(values)) {
-        uploadedPaths.forEach((path) => {
-          if (!values.includes(path)) {
-            values.push(path)
-          }
-        })
-      }
-
-      modelValue.value = uploadedPaths[0]
-
-      if (widget.callback) {
-        widget.callback(uploadedPaths[0])
-      }
+      const id = toValue(options.widgetId)
+      addMissingOptionValues(id, uploadedPaths)
+      const [uploadedPath] = uploadedPaths
+      if (modelValue.value === uploadedPath) setWidgetValue(id, uploadedPath)
+      else modelValue.value = uploadedPath
+      showUploadPreview(uploadedResponses[0])
 
       useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
     }
