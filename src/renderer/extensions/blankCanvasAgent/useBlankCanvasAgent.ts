@@ -15,6 +15,7 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
 import { createTabDismissals } from './tabDismissals'
+import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
@@ -27,7 +28,7 @@ function useTabDismissals(openTabs: () => readonly object[]) {
   return tabDismissals
 }
 
-function useRootGraphEmpty() {
+function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   const isEmpty = ref(false)
   const workflowStore = useWorkflowStore()
   let detach: (() => void) | undefined
@@ -35,6 +36,17 @@ function useRootGraphEmpty() {
   function refresh(): void {
     const app = useApp()
     isEmpty.value = app.isGraphReady && app.rootGraph.nodes.length === 0
+    const tab = workflowStore.activeWorkflow
+    if (
+      app.isGraphReady &&
+      tab &&
+      isTabInUse({
+        tabGraph: tab.graph,
+        canvasGraph: app.rootGraph,
+        nodeCount: app.rootGraph.nodes.length
+      })
+    )
+      onTabInUse(tab)
   }
 
   function attach(): void {
@@ -72,7 +84,8 @@ export function useBlankCanvasAgent() {
   const { isInSubgraph, linearMode } = storeToRefs(canvasStore)
   const { isBuilderMode } = useAppMode()
   const agentPanel = useOpenAgentPanel('blank_canvas')
-  const isRootGraphEmpty = useRootGraphEmpty()
+  const dismissals = useTabDismissals(() => workflowStore.openWorkflows)
+  const isRootGraphEmpty = useRootGraphEmpty((tab) => dismissals.dismiss(tab))
   const { loadWorkflowTemplate, loadingTemplateId } = useTemplateWorkflows()
   const templateDialog = useWorkflowTemplateSelectorDialog()
 
@@ -80,7 +93,6 @@ export function useBlankCanvasAgent() {
     settingStore.get('Comfy.Experimental.BlankCanvasAgent')
   )
   const activePath = computed(() => workflowStore.activeWorkflow?.path ?? null)
-  const dismissals = useTabDismissals(() => workflowStore.openWorkflows)
   const conversationStore = useAgentConversationStore()
   useDismissOnSend({
     userMessageCount: computed(
