@@ -60,7 +60,7 @@ function deploymentMessage(
   if (!source.deploymentLabel) return null
   return translateCatalogMessage(key, fallback, {
     ...params,
-    deployment: source.buildLabel ?? source.deploymentLabel
+    deployment: source.buildLabel || source.deploymentLabel
   })
 }
 
