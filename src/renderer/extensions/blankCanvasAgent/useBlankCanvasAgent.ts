@@ -3,11 +3,15 @@ import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+
+import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
 
 const dismissedPaths = reactive(new Set<string>())
 
@@ -57,6 +61,7 @@ export function useBlankCanvasAgent() {
   const { isBuilderMode } = useAppMode()
   const agentPanel = useOpenAgentPanel('blank_canvas')
   const isRootGraphEmpty = useRootGraphEmpty()
+  const { loadWorkflowTemplate, loadingTemplateId } = useTemplateWorkflows()
 
   const enabled = computed(() =>
     settingStore.get('Comfy.Experimental.BlankCanvasAgent')
@@ -86,6 +91,24 @@ export function useBlankCanvasAgent() {
     return opened
   }
 
+  async function openTemplate(template: TemplateInfo): Promise<void> {
+    if (loadingTemplateId.value) return
+    const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
+      isEmpty: isRootGraphEmpty.value
+    })
+    const result = await loadWorkflowTemplate(
+      template.name,
+      template.sourceModule ?? 'default',
+      { into }
+    )
+    if (result !== 'loaded' || !into) return
+    const path = templateTabPath(
+      template.name,
+      (candidate) => workflowStore.getWorkflowByPath(candidate) !== null
+    )
+    await workflowStore.renameWorkflow(into, path)
+  }
+
   async function browseAllTemplates(): Promise<void> {
     await useCommandStore().execute('Comfy.BrowseTemplates')
   }
@@ -97,6 +120,8 @@ export function useBlankCanvasAgent() {
     isOpeningAgent: agentPanel.isOpening,
     askAgent,
     startBlank: dismiss,
+    openTemplate,
+    loadingTemplateId,
     browseAllTemplates
   }
 }

@@ -46,4 +46,21 @@ test.describe('Blank canvas prompt', { tag: '@ui' }, () => {
     await input.focus()
     await expect(results).toBeVisible()
   })
+
+  test('opens a template into the current empty tab', async ({ comfyPage }) => {
+    await comfyPage.workflow.newBlankWorkflow()
+    const blankPath = await comfyPage.workflow.getActiveWorkflowPath()
+    const workflowCount = await comfyPage.workflow.getOpenWorkflowCount()
+
+    await comfyPage.page
+      .getByTestId(/^blank-canvas-template-/)
+      .first()
+      .click()
+
+    await expect
+      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+      .toBeGreaterThan(0)
+    expect(await comfyPage.workflow.getOpenWorkflowCount()).toBe(workflowCount)
+    expect(await comfyPage.workflow.getActiveWorkflowPath()).not.toBe(blankPath)
+  })
 })

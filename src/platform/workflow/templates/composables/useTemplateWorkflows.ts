@@ -35,6 +35,7 @@ import {
 } from '@comfyorg/graph-model/workflowSchema'
 import { api } from '@/scripts/api'
 import type { ComfyApp } from '@/scripts/app'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useApp } from '@/scripts/appInstance'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -282,14 +283,15 @@ export function useTemplateWorkflows() {
       template
     }: Pick<PreparedWorkflowTemplate['data'], 'json' | 'template'>,
     workflowName: string,
-    sourceModule: string
+    sourceModule: string,
+    into?: ComfyWorkflow
   ): Promise<TemplateLoadResult> {
     try {
       const loadedWorkflow = await useApp().loadGraphData(
         json as ComfyWorkflowJSON,
         true,
         true,
-        workflowName,
+        into ?? workflowName,
         { openSource: 'template', initiator: 'user' }
       )
       if (loadedWorkflow === false) return 'graph-failed'
@@ -393,10 +395,12 @@ export function useTemplateWorkflows() {
     prepared: PreparedWorkflowTemplate,
     {
       downloadAssets,
-      inputAssets = []
+      inputAssets = [],
+      into
     }: {
       downloadAssets?: boolean
       inputAssets?: readonly ComfyTemplateInputAsset[]
+      into?: ComfyWorkflow
     } = {}
   ): Promise<TemplateLoadResult> {
     const { id, sourceModule, workflowName, controller, data } = prepared
@@ -422,7 +426,12 @@ export function useTemplateWorkflows() {
 
       dialogStore.closeDialog()
       if (shouldDownloadAssets) startTemplateInputDownloads(id, sourceModule)
-      return await loadTemplateGraph(preparedData, workflowName, sourceModule)
+      return await loadTemplateGraph(
+        preparedData,
+        workflowName,
+        sourceModule,
+        into
+      )
     } catch (error) {
       if (!controller.signal.aborted) reportTemplateError(error)
       return 'not-started'
@@ -442,11 +451,12 @@ export function useTemplateWorkflows() {
 
   async function loadWorkflowTemplate(
     id: string,
-    sourceModule: string
+    sourceModule: string,
+    { into }: { into?: ComfyWorkflow } = {}
   ): Promise<TemplateLoadResult> {
     const prepared = await prepareWorkflowTemplate(id, sourceModule)
     if (!prepared) return 'not-started'
-    return openPreparedWorkflowTemplate(prepared)
+    return openPreparedWorkflowTemplate(prepared, { into })
   }
 
   async function fetchTemplateJson(

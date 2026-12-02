@@ -13,6 +13,7 @@ import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import type { ComfyDesktop2Bridge } from '@comfyorg/comfyui-desktop-bridge-types'
 
@@ -477,6 +478,29 @@ describe('useTemplateWorkflows', () => {
       {
         signal: expect.any(AbortSignal)
       }
+    )
+  })
+
+  it('loads into the given tab instead of opening a new one', async () => {
+    const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
+    mockWorkflowTemplatesStore.isLoaded = true
+    const currentTab = new ComfyWorkflow({
+      path: 'workflows/Unsaved Workflow.json',
+      modified: 0,
+      size: -1
+    })
+
+    const result = await loadWorkflowTemplate('template1', 'default', {
+      into: currentTab
+    })
+
+    expect(result).toBe('loaded')
+    expect(app.loadGraphData).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      true,
+      currentTab,
+      { openSource: 'template', initiator: 'user' }
     )
   })
 

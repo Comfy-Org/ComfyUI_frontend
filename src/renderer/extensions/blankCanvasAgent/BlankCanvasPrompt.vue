@@ -81,8 +81,6 @@ import { useI18n } from 'vue-i18n'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
-import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasResults from './BlankCanvasResults.vue'
@@ -96,7 +94,6 @@ import { usePrototypeStates } from './prototype/prototypeStates'
 import { useShellTreatment } from './prototype/shellTreatment'
 
 const { t } = useI18n()
-const { loadWorkflowTemplate, loadingTemplateId } = useTemplateWorkflows()
 const {
   visible,
   activePath,
@@ -104,6 +101,8 @@ const {
   isOpeningAgent,
   askAgent,
   startBlank,
+  openTemplate,
+  loadingTemplateId,
   browseAllTemplates
 } = useBlankCanvasAgent()
 
@@ -133,11 +132,6 @@ onUnmounted(() => (startScreenShown.value = false))
 
 function setQuery(next: string): void {
   query.value = next
-}
-
-async function openTemplate(template: TemplateInfo): Promise<void> {
-  if (loadingTemplateId.value) return
-  await loadWorkflowTemplate(template.name, template.sourceModule ?? 'default')
 }
 
 async function act(target: BlankCanvasTarget | null): Promise<void> {
