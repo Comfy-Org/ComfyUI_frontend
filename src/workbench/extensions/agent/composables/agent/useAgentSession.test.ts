@@ -6434,7 +6434,7 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery does not fall back to an older ask-bearing row', async () => {
+  it('(g45) recovery recovers a pending ask attached to an earlier row of the live turn', async () => {
     vi.useFakeTimers()
     try {
       const rest = fakeRest({
@@ -6460,7 +6460,9 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(0)
 
-      expect(approvalParts(session)).toEqual([])
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
     } finally {
       vi.useRealTimers()
     }
@@ -6494,6 +6496,52 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(runApproval('msg-1'))
 
       expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers a confirmed approval while the previous answer is still in flight', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+            }
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(3_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
     } finally {
       vi.useRealTimers()
     }

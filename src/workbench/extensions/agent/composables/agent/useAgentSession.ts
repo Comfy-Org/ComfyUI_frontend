@@ -2718,12 +2718,29 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      outcome.pendingAsk !== undefined &&
-      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
-      conversationStore.hasApprovalShown(turn)
+      shouldDeferApprovalReplacement(
+        turn,
+        outcome.pendingAsk,
+        pendingAskConfirmed,
+        deliveredDuringPoll
+      )
     )
       return
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
+  }
+
+  function shouldDeferApprovalReplacement(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    confirmed: boolean,
+    protectedAskIds: ReadonlySet<string>
+  ): boolean {
+    if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
+      return false
+    if (!confirmed) return conversationStore.hasApprovalShown(turn)
+    return [...protectedAskIds].some((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
   }
 
   function reconcileConfirmedApproval(
@@ -2750,7 +2767,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     cause: RecoveryCause,
     snapshotConfirmed: boolean
   ): void {
-    if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
+    if (
+      !pendingAsk ||
+      !shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)
+    )
+      return
     const wasDeliveredBefore = observedDeliveredAsks.has(pendingAsk.ask_id)
     conversationStore.ingest({
       type: 'agent_ask',
@@ -2768,10 +2789,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function shouldRestoreApproval(
     turn: LiveTurn,
-    pendingAsk: PendingAsk | undefined,
+    pendingAsk: PendingAsk,
     snapshotConfirmed: boolean
-  ): pendingAsk is PendingAsk {
-    if (!pendingAsk) return false
+  ): boolean {
     const askId = pendingAsk.ask_id
     return (
       (snapshotConfirmed || !deliveredAsks.has(askId)) &&
@@ -2947,7 +2967,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: latest.pending_ask
+          pendingAsk: rows.findLast(
+            (row) =>
+              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
+          )?.pending_ask
         }
       return {
         kind: 'terminal',
