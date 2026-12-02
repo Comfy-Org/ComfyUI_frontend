@@ -108,6 +108,32 @@ describe('ModelImportProgressDialog cancellation', () => {
     expect(filterButton).toHaveFocus()
   })
 
+  it('leaves focus alone when Cancel is clicked without taking focus', async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    vi.spyOn(taskService, 'cancelTask').mockImplementation(async () => {
+      filterButton.blur()
+      return { ok: true, value: 'cancelling' }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Expand' }))
+    const filterButton = screen.getByRole('button', { name: 'All' })
+    filterButton.focus()
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Download' })
+    cancelButton.addEventListener('mousedown', (event) =>
+      event.preventDefault()
+    )
+    await user.click(cancelButton)
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Cancel Download' })
+      ).toBeNull()
+    )
+    await vi.advanceTimersByTimeAsync(0)
+    expect(document.body).toHaveFocus()
+  })
+
   it('returns focus to Collapse when the browser blurred Cancel and cancellation fails', async () => {
     const user = userEvent.setup()
     renderDialog()
