@@ -187,7 +187,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           uploadInputImage(comfyPage, comfyFiles, name, `images/${name}`)
         )
       )
-      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
 
       const dropdown = WidgetSelectDropdownFixture.fromTrigger(
         comfyPage.vueNodes
@@ -221,7 +221,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         longName,
         'images/picker-portrait-768x1024.webp'
       )
-      await comfyPage.workflow.reloadAndWaitForApp()
+      await comfyPage.command.executeCommand('Comfy.RefreshNodeDefinitions')
       const trigger = comfyPage.vueNodes
         .getNodeByTitle('Load Image')
         .getByRole('button', { name: 'image', exact: true })
