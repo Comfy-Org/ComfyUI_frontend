@@ -11,7 +11,7 @@
     :data-testid="`blank-canvas-template-${template.name}`"
     :class="
       cn(
-        'group/card min-w-0 gap-2 hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
+        'group/card min-w-0 gap-2 hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
         loading && 'pointer-events-none opacity-60'
       )
     "

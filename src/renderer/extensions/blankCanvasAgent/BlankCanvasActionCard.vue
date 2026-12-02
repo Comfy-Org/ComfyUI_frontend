@@ -8,7 +8,7 @@
     :aria-label="title"
     :class="
       cn(
-        'min-w-0 gap-2 hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
+        'min-w-0 gap-2 hover:bg-accent/40 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
         highlighted && 'bg-secondary'
       )
     "

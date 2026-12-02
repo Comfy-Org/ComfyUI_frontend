@@ -10,6 +10,6 @@ export function resultRowLeadingClass(plain: boolean): string {
     'flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground',
     plain
       ? 'size-6'
-      : 'size-9 bg-secondary group-hover/row:bg-foreground/10 group-data-active/row:bg-foreground/10'
+      : 'size-9 bg-accent/60 group-hover/row:bg-accent group-data-active/row:bg-accent'
   )
 }

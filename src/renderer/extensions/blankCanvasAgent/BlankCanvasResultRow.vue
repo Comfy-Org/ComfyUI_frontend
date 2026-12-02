@@ -6,8 +6,8 @@
     :class="
       cn(
         resultRowClass,
-        'group/row hover:bg-accent/60',
-        active && 'bg-muted hover:bg-muted',
+        'group/row hover:bg-accent/40',
+        active && 'bg-accent/60 hover:bg-accent/60',
         busy && 'pointer-events-none opacity-60'
       )
     "
