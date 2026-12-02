@@ -72,11 +72,25 @@ describe('entryPointRowKeys', () => {
     })
   })
 
-  it('has English row copy for node search', () => {
-    for (const distribution of ['local', 'cloud'] as const)
-      for (const key of Object.values(
-        entryPointRowKeys('node_search', distribution)
-      ))
-        expect(i18n.global.te(key, 'en')).toBe(true)
+  it('words the model search row and link for downloading or a similar model', () => {
+    expect(entryPointRowKeys('model_search', 'local')).toEqual({
+      label: 'modelSearch.askAgent.findAndDownload',
+      link: 'assetBrowser.askAgent.findAndDownload'
+    })
+    expect(entryPointRowKeys('model_search', 'cloud')).toEqual({
+      label: 'modelSearch.askAgent.findSimilar',
+      link: 'assetBrowser.askAgent.findSimilar'
+    })
   })
+
+  it.for(['node_search', 'model_search'] as const)(
+    'has English row copy for %s',
+    (entryPoint) => {
+      for (const distribution of ['local', 'cloud'] as const)
+        for (const key of Object.values(
+          entryPointRowKeys(entryPoint, distribution)
+        ))
+          expect(i18n.global.te(key, 'en')).toBe(true)
+    }
+  )
 })

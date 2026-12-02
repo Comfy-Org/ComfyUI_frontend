@@ -166,13 +166,15 @@ describe('useNodeMouseCallbacks', () => {
       isPointerEvent: boolean
       pos: number[]
       canvas: LGraphCanvas
+      activeCanvas: LGraphCanvas
     }[] = []
     node.onDblClick = (e, pos, eventCanvas) => {
       clicks.push({
         event: { type: e.type, canvasX: e.canvasX, canvasY: e.canvasY },
         isPointerEvent: 'pointerId' in e,
         pos: [...pos],
-        canvas: eventCanvas
+        canvas: eventCanvas,
+        activeCanvas: LGraphCanvas.active_canvas
       })
     }
     await nextTick()
@@ -185,7 +187,8 @@ describe('useNodeMouseCallbacks', () => {
         event: { type: 'dblclick', canvasX: 130, canvasY: 245 },
         isPointerEvent: false,
         pos: [30, 45],
-        canvas
+        canvas,
+        activeCanvas: canvas
       }
     ])
   })

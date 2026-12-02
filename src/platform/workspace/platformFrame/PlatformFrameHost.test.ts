@@ -232,7 +232,7 @@ describe('PlatformFrameHost', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
@@ -247,7 +247,7 @@ describe('PlatformFrameHost', () => {
     await nextTick()
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
 
@@ -275,6 +275,53 @@ describe('PlatformFrameHost', () => {
     await nextTick()
 
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+  })
+
+  it('opens the pre-install frame at its smallest until Platform asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+
+    store.contentHeight = null
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+  })
+
+  it('lets a build limit screen during pre-install keep the full frame until it asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    store.isLimitShown = true
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('gives the pre-install frame its full size while Platform asks the person to sign in', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'ready', signedIn: false },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
   })
 
   it('fits the full frame to the height Platform asks for, within the viewport', async () => {

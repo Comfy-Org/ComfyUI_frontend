@@ -39,6 +39,13 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
+import {
+  dropBuildModels,
+  finishBuildModels,
+  forgetBuildModels,
+  reflectInBuildModels,
+  showBuildModels
+} from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type {
   FrameMessage,
   HandedWorkflow
@@ -95,6 +102,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const build = shallowRef<FollowedBuild | null>(null)
   const contentHeight = ref<number | null>(null)
   const isLimitShown = ref(false)
+  const isSignedOut = ref(false)
   const isHidden = ref(false)
   const buildSessionId = ref<number | null>(null)
   const followsBuild = computed(
@@ -183,6 +191,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session.value = null
     contentHeight.value = null
     isLimitShown.value = false
+    isSignedOut.value = false
+    dropBuildModels(build.value)
     build.value = null
     buildSessionId.value = null
     parked = []
@@ -325,6 +335,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     contentHeight.value = null
     isLimitShown.value = false
     isUnanswered.value = false
+    isSignedOut.value = false
     retriedSignIn = false
     waitForAnswer()
   }
@@ -378,6 +389,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     ownedNotices.clear()
     buildNotice = undefined
     parked = []
+    forgetBuildModels()
     if (!session.value) return
     forgetBuild()
     keepParked([])
@@ -417,6 +429,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       reason: ''
     }
     reportFailure(failed, message)
+    reflectInBuildModels(failed, message)
     noticeBuildFailed(
       failed,
       id,
@@ -426,6 +439,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellStale(stale: FollowedBuild, id: ToastId) {
+    reflectInBuildModels(stale, {
+      type: 'build-failed',
+      releaseId: stale.releaseId,
+      reason: ''
+    })
     noticeBuildFailed(
       stale,
       id,
@@ -437,6 +455,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function isSettledByListing(waiting: ParkedBuild): boolean {
     const landed = landedDeployment(waiting.build)
     if (landed) {
+      finishBuildModels(waiting.build)
       tellReady(
         { ...waiting.build, deploymentId: landed.deployment_id },
         waiting.notice
@@ -528,16 +547,17 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     keepBuild(kept)
     mountFollow(kept, origin)
     isHidden.value = true
-    noticeBuildStarted(kept, notice)
+    if (!showBuildModels(kept)) noticeBuildStarted(kept, notice)
     checkWhileQuiet()
     return true
   }
 
-  function parkRunningBuild(releaseId: string) {
+  function parkRunningBuild(releaseId: string): boolean {
     const running = runningEntry()
-    if (!running || running.build.releaseId === releaseId) return
+    if (!running || running.build.releaseId === releaseId) return false
     setParked([...parked, running])
     checkWhileQuiet()
+    return true
   }
 
   function startBuild(
@@ -551,17 +571,19 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
-    parkRunningBuild(message.releaseId)
+    const keptRunning = parkRunningBuild(message.releaseId)
     cancelFinishGrace()
     contentHeight.value = null
     isLimitShown.value = false
+    forgetBuildModels(message.releaseId)
+    if (!keptRunning) dropBuildModels(build.value)
     build.value = startFollowing(message, running, currentOwner())
     buildSessionId.value = session.value?.id ?? null
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
     isHidden.value = true
-    noticeBuildStarted(build.value, notice)
+    if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()
   }
 
@@ -629,6 +651,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function finishFromListing(done: FollowedBuild, id: ToastId) {
     if (parked.length === 0) stopResumeCheck()
     forgetBuild()
+    finishBuildModels(done)
     tellReady(done, id)
     if (!followsBuild.value) {
       build.value = null
@@ -710,6 +733,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!isReadyNewsFor(current, message)) return
     const next = advanceBuild(current, message)
     settle(next)
+    reflectInBuildModels(next, message)
     tellOutcome(current, next, id, message)
   }
 
@@ -732,6 +756,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       if (wasBuildFrame) buildSessionId.value = session.value.id
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = false
       waitForAnswer()
     }, PLATFORM_FRAME_SIGN_IN_RETRY_MS)
   }
@@ -745,6 +770,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type === 'ready') {
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = !message.signedIn
       if (session.value?.shownStep)
         session.value = { ...session.value, shownStep: undefined }
       stopWaiting()
@@ -803,6 +829,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session,
     contentHeight,
     isLimitShown,
+    isSignedOut,
     isUnanswered,
     build,
     followsBuild,
