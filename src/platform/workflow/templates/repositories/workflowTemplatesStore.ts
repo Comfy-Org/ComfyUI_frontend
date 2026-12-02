@@ -139,7 +139,11 @@ export const useWorkflowTemplatesStore = defineStore(
         new AbortController().signal
       )
       if (result.ok) rememberCatalogTemplates(result.value.items)
-      else source.fallBackToStatic(result.failure.reason)
+      else
+        source.fallBackToStatic(
+          result.failure.reason,
+          result.failure.reason === 'http' ? result.failure.status : undefined
+        )
     }
 
     const categoryFilters = computed(() =>
