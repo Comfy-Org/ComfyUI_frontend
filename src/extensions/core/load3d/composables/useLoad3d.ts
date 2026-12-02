@@ -42,6 +42,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { markFrontendDrawHook } from '@/renderer/extensions/vueNodes/utils/nodeDrawHooks'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { keepingLoadedModel } from '@/extensions/core/load3d/load3dInstances'
@@ -326,13 +327,12 @@ export const useLoad3d = (nodeOrRef: MaybeRef<LGraphNode | undefined>) => {
         load3d?.handleResize()
       })
 
-      node.onDrawBackground = useChainCallback(
-        node.onDrawBackground,
-        function (this: LGraphNode) {
+      node.onDrawBackground = markFrontendDrawHook(
+        useChainCallback(node.onDrawBackground, function (this: LGraphNode) {
           if (load3d) {
             load3d.domElement.hidden = this.flags.collapsed ?? false
           }
-        }
+        })
       )
 
       ensureNodeCleanupChained(node)

@@ -27,6 +27,7 @@ import {
   onCanvasFrame,
   runCanvasFramePhase
 } from '@/lib/litegraph/src/canvas/canvasFrame'
+import { runNodeFrame } from '@/lib/litegraph/src/canvas/nodeFrame'
 import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import {
   findAutogrowGroupDropRow,
@@ -5214,6 +5215,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         this.drawNode(node, ctx)
         if (LiteGraph.vueNodesMode) {
           for (const widget of node.widgets ?? []) widget.triggerDraw?.()
+          runNodeFrame(node)
         }
 
         ctx.restore()
