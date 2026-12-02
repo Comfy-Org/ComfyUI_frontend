@@ -5,15 +5,19 @@ import { cachedMeasureText } from './utils/textMeasureCache'
 
 export interface LGraphButtonOptions extends LGraphBadgeOptions {
   name?: string // To identify the button
+  /** Human-readable action name for assistive technology and tooltips, such as "Show help". */
+  label?: string
 }
 
 export class LGraphButton extends LGraphBadge {
   name?: string
+  label?: string
   _last_area: Rectangle = new Rectangle()
 
   constructor(options: LGraphButtonOptions) {
     super(options)
     this.name = options.name
+    this.label = options.label
   }
 
   override getWidth(ctx: CanvasRenderingContext2D): number {

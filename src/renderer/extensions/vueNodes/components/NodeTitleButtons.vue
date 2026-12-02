@@ -14,7 +14,8 @@ const emit = defineEmits<{ click: [button: LGraphButton] }>()
     variant="textonly"
     class="z-40 shrink-0 font-[PrimeIcons,sans-serif] text-inherit hover:bg-transparent"
     :style="{ fontSize: `${button.fontSize}px` }"
-    :aria-label="button.name ?? button.text"
+    :aria-label="button.label ?? button.text"
+    :title="button.label"
     data-testid="node-title-button"
     @pointerdown.stop
     @dblclick.stop

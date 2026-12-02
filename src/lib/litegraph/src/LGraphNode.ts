@@ -18,7 +18,7 @@ import type {
   SubgraphOutputNode
 } from '@comfyorg/graph-model/entityRegistry'
 import type { LGraphNodeConstructor } from '@/lib/litegraph/src/types/nodeConstructor'
-import { toValue } from 'vue'
+import { shallowReactive, toValue } from 'vue'
 
 import {
   createNodeShellState,
@@ -760,7 +760,7 @@ export class LGraphNode
       this
     )
   }
-  title_buttons: LGraphButton[] = []
+  title_buttons: LGraphButton[] = shallowReactive([])
   onOutputRemoved?(this: LGraphNode, slot: number): void
   onInputRemoved?(this: LGraphNode, slot: number, input: INodeInputSlot): void
   /**

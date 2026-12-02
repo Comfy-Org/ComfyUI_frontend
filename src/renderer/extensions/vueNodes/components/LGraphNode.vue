@@ -276,6 +276,7 @@ import { useI18n } from 'vue-i18n'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
 import { useAppMode } from '@/composables/useAppMode'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
@@ -815,7 +816,15 @@ function handleTitleButtonClick(button: LGraphButton) {
   const canvas = canvasStore.canvas
   const node = lgraphNode.value
   if (!canvas || !node || !allowsNodeInteraction(canvas, node)) return
-  node.onTitleButtonClick(button, canvas)
+  try {
+    node.onTitleButtonClick(button, canvas)
+  } catch (error) {
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_invoking_node_title_button_callback',
+      tags: { node_type: node.type, button: button.name ?? '' }
+    })
+  }
 }
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of

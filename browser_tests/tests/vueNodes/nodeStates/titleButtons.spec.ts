@@ -15,7 +15,7 @@ test.describe(
           name: 'TestTitleButtons',
           nodeCreated(node) {
             if (node.comfyClass !== 'ImageScale') return
-            node.addTitleButton({ name: 'help', text: '?' })
+            node.addTitleButton({ name: 'help', text: '?', label: 'Show help' })
             node.onTitleButtonClick = (button) => {
               node.title = `Clicked ${button.name}`
             }
@@ -28,7 +28,7 @@ test.describe(
       })
 
       const node = await comfyPage.vueNodes.getFixtureByTitle('Upscale Image')
-      const button = node.root.getByRole('button', { name: 'help' })
+      const button = node.root.getByRole('button', { name: 'Show help' })
 
       await test.step('the button renders in the node header', async () => {
         await expect(button).toHaveText('?')
@@ -46,6 +46,17 @@ test.describe(
         await button.click({ position: { x: width - 3, y: 3 } })
         await expect(node.title).toHaveText('Clicked help')
         await expect(node.root).toHaveBounds(bounds)
+      })
+
+      await test.step('a button added after the node renders appears in the header', async () => {
+        await comfyPage.page.evaluate(() => {
+          window
+            .app!.graph.nodes.find((n) => n.comfyClass === 'ImageScale')!
+            .addTitleButton({ name: 'pin', text: 'P', label: 'Pin preview' })
+        })
+        await expect(
+          node.root.getByRole('button', { name: 'Pin preview' })
+        ).toHaveText('P')
       })
     })
   }
