@@ -6,6 +6,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useApp } from '@/scripts/appInstance'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
@@ -74,10 +75,13 @@ function onCustomComboCreated(this: LGraphNode) {
     const widget = node.addWidget('string', widgetName, '', () => {})
     let localValue = `${widget.value ?? ''}`
     const storedWidget = () => {
-      const rootGraph = useApp().rootGraphOrUndefined
-      return rootGraph
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
         ? useWidgetValueStore().getWidget(
-            widgetId(rootGraph.id, node.id, widgetName)
+            widgetId(graphId, node.id, widgetName)
           )
         : undefined
     }

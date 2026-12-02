@@ -46,6 +46,7 @@ export function useRunCostEstimate(
 
   onMounted(read)
   watch(isEstimable, read)
+  watch(() => useApp().isGraphReady, read)
   useEventListener(api, 'graphChanged', read)
 
   return state

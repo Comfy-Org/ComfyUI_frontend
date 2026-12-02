@@ -23,9 +23,25 @@ vi.mock(import('@/composables/node/useNodePricing'), () => ({
     fromPartial<ReturnType<typeof useNodePricing>>({ estimateGraphRunCost })
 }))
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/scripts/app'), () => ({
-  app: fromPartial<ComfyApp>({ rootGraphOrUndefined: {} })
+const rootGraph = vi.hoisted(() => ({
+  ref: undefined as Ref<object | undefined> | undefined
 }))
+
+vi.mock(import('@/scripts/app'), async () => {
+  const { shallowRef } = await import('vue')
+  const graphRef = shallowRef<object | undefined>({})
+  rootGraph.ref = graphRef
+  return {
+    app: fromPartial<ComfyApp>({
+      get rootGraphOrUndefined() {
+        return graphRef.value
+      },
+      get isGraphReady() {
+        return graphRef.value !== undefined
+      }
+    })
+  }
+})
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const costEstimate = (minUsd: number): ApiNodeCostEstimate => ({
@@ -121,6 +137,25 @@ describe('useRunCostEstimate', () => {
       cause,
       expect.objectContaining({ surface: 'agent' })
     )
+  })
+
+  it('reads the estimate once the graph loads after mount', async () => {
+    estimateGraphRunCost.mockResolvedValue(costEstimate(0.05))
+    rootGraph.ref!.value = undefined
+
+    const seen = mountEstimate(ref(true))
+    await nextTick()
+    expect(seen.value).toEqual({ status: 'idle' })
+
+    rootGraph.ref!.value = {}
+    await nextTick()
+    await nextTick()
+    await nextTick()
+
+    expect(seen.value).toEqual({
+      status: 'available',
+      estimate: costEstimate(0.05)
+    })
   })
 
   it('refreshes the estimate when the graph changes', async () => {

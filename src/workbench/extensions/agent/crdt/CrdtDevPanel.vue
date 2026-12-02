@@ -478,8 +478,9 @@ function collectCurrentMediaUiDiagnostics() {
   try {
     const nodeOutputStore = useNodeOutputStore()
     const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return undefined
     return collectMediaUiDiagnostics({
-      nodes: rootGraph ? collectAllNodes(rootGraph) : [],
+      nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
       root: document
