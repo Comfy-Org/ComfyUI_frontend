@@ -356,7 +356,7 @@ export const zCatalogTemplate = z.object({
   models: z.array(z.string()).optional(),
   date: z.string().optional(),
   searchRank: z.number().optional(),
-  size: z.number().optional(),
+  size: z.int().optional(),
   usage: z.number().optional(),
   openSource: z.boolean().optional(),
   isApp: z.boolean().optional(),
@@ -8663,7 +8663,7 @@ export const zListCatalogTemplatesQuery = z.object({
 })
 
 /**
- * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has a strong ETag. `X-Catalog-Snapshot` equals `snapshot_id`.
+ * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
  */
 export const zListCatalogTemplatesResponse = z.union([
   zCatalogTemplatesFullList,
