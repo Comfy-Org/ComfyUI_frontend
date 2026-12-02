@@ -1,3 +1,4 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogService } from '@/services/dialogService'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -173,12 +174,18 @@ describe('useJobMenu', () => {
     )
   })
 
-  it('does nothing when workflow is missing', async () => {
+  it('warns when workflow is missing', async () => {
     const { openJobWorkflow } = mountJobMenu()
     setCurrentItem(createJobItem({ taskRef: {} }))
 
     await openJobWorkflow()
 
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        description: 'queue.jobMenu.noWorkflowData'
+      })
+    ])
     expect(workflowStoreMock.createTemporary).not.toHaveBeenCalled()
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })

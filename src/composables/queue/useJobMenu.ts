@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 
 import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { JobListItem } from '@/composables/queue/useJobList'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
@@ -54,7 +55,12 @@ export function useJobMenu(
     const target = resolveItem(item)
     if (!target) return
     try {
-      await openJobWorkflowInNewTab(target.id)
+      const opened = await openJobWorkflowInNewTab(target.id)
+      if (opened === undefined) {
+        useToast().warning(t('g.warning'), {
+          description: t('queue.jobMenu.noWorkflowData')
+        })
+      }
     } catch (error) {
       useDialogService().showErrorDialog(error, {
         title: t('errorDialog.queueOpenWorkflowFailedTitle'),

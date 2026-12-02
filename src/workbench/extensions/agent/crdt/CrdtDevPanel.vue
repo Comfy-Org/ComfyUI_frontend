@@ -477,8 +477,10 @@ async function copyReport() {
 function collectCurrentMediaUiDiagnostics() {
   try {
     const nodeOutputStore = useNodeOutputStore()
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return undefined
     return collectMediaUiDiagnostics({
-      nodes: collectAllNodes(useApp().rootGraph),
+      nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
       root: document
@@ -523,8 +525,10 @@ function serializeActiveWorkflow(): Pick<
   CrdtDebugReportInput,
   'workflow' | 'workflowError'
 > {
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return { workflowError: 'No workflow loaded' }
   try {
-    return { workflow: useApp().rootGraph.serialize() }
+    return { workflow: rootGraph.serialize() }
   } catch (error) {
     return { workflowError: String(error) }
   }
