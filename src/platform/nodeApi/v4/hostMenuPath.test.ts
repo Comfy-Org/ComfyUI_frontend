@@ -1,10 +1,8 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
-import {
-  buildStructuredMenu,
-  convertContextMenuToOptions
-} from '@/composables/graph/contextMenuConverter'
+import { toLegacyNodeMenu } from '@/composables/graph/nodeMenuBoundary'
 import { useContextMenuTranslation } from '@/composables/useContextMenuTranslation'
+import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Comfy, PackId } from '@/platform/nodeApi/v4/types'
@@ -105,25 +103,31 @@ describe('pack menu entries on the host menu path', () => {
     expect(labels.at(-1)).toBe('Remove')
   })
 
-  it('sit in the Nodes 2.0 menu’s extension section after the legacy items, a divider before each section', async () => {
+  it('sit in the Nodes 2.0 menu before Delete, a divider before each section, leaving legacy items where they put them', async () => {
     const { canvas, node } = await menuHost(packItems)
     legacyItem(node)
+    const source = () =>
+      toLegacyNodeMenu(
+        [
+          { id: 'rename', label: 'Rename', action: () => {} },
+          { type: 'divider' },
+          { id: 'delete', label: 'Delete', action: () => {} }
+        ],
+        ''
+      )
 
-    const menu = buildStructuredMenu(
-      convertContextMenuToOptions(canvas.getNodeMenuOptions(node), node),
-      'Extensions'
-    )
-    const start = menu.findIndex((option) => option.label === 'Extensions')
-    const area = menu
-      .slice(start + 1)
-      .map((option) => (option.type === 'divider' ? '|' : option.label))
-
-    expect(area.slice(0, area.indexOf('Pack late') + 1)).toEqual([
-      'Legacy item',
+    const labels = withNodeMenuSource(canvas, source, () =>
+      canvas.getNodeMenuOptions(node)
+    ).map((option) => (option === null ? '|' : option.content))
+    expect(labels).toEqual([
+      'Rename',
       '|',
       'Pack early',
       '|',
-      'Pack late'
+      'Pack late',
+      '|',
+      'Delete',
+      'Legacy item'
     ])
   })
 })

@@ -13,11 +13,8 @@ import type {
   ModelManagerInterface,
   UpDirection
 } from './interfaces'
+import { materialTextures } from './materialTextures'
 import { QuadWireframeManager } from './quadWireframe/QuadWireframeManager'
-import {
-  faceSizesFor,
-  registerFaceSizes
-} from './quadWireframe/faceSizesRegistry'
 
 type ResourceRenderable = THREE.Mesh | THREE.Points | THREE.Line
 
@@ -31,6 +28,23 @@ function isResourceRenderable(
   )
 }
 
+type SharedResource = THREE.BufferGeometry | THREE.Texture
+
+const extraHolders = new WeakMap<SharedResource, number>()
+
+function materialsOf(renderable: ResourceRenderable): THREE.Material[] {
+  return Array.isArray(renderable.material)
+    ? renderable.material
+    : [renderable.material]
+}
+
+function releaseOrDispose(resource: SharedResource): void {
+  const holders = extraHolders.get(resource) ?? 0
+  if (holders === 0) resource.dispose()
+  else if (holders === 1) extraHolders.delete(resource)
+  else extraHolders.set(resource, holders - 1)
+}
+
 export function disposeObject3D(
   object: THREE.Object3D,
   preservedMaterials: THREE.Material | ReadonlySet<THREE.Material>,
@@ -40,59 +54,40 @@ export function disposeObject3D(
     preservedMaterials instanceof THREE.Material
       ? new Set([preservedMaterials])
       : preservedMaterials
+  const resources = new Set<SharedResource>()
   object.traverse((child) => {
     if (!isResourceRenderable(child)) return
     if (child instanceof THREE.SkinnedMesh) child.skeleton.dispose()
     if (child instanceof THREE.InstancedMesh) child.dispose()
-    child.geometry.dispose()
-    const materials = Array.isArray(child.material)
-      ? child.material
-      : [child.material]
-    for (const material of materials) {
+    resources.add(child.geometry)
+    for (const material of materialsOf(child)) {
       if (preserved.has(material)) continue
       for (const [, texture] of materialTextures(material)) {
-        if (!preservedTextures.has(texture)) {
-          texture.dispose()
-        }
+        if (!preservedTextures.has(texture)) resources.add(texture)
       }
       material.dispose()
     }
   })
+  for (const resource of resources) releaseOrDispose(resource)
 }
 
-function materialTextures(
-  material: THREE.Material
-): Array<[property: string, texture: THREE.Texture]> {
-  return Object.entries(material).filter(
-    (entry): entry is [string, THREE.Texture] =>
-      entry[1] instanceof THREE.Texture
-  )
-}
-
-function cloneMaterialResources(material: THREE.Material): THREE.Material {
-  const clone = material.clone()
-  for (const [property, texture] of materialTextures(clone)) {
-    // Material subclasses expose texture slots dynamically; Reflect.set keeps
-    // that boundary runtime-checked without pretending every slot is indexed.
-    if (!Reflect.set(clone, property, texture.clone())) {
-      throw new TypeError(`Unable to clone material resource ${property}`)
-    }
-  }
-  return clone
-}
-
-/** Give a cloned renderable graph independent ownership of GPU resources. */
-export function cloneObject3DResources(object: THREE.Object3D): void {
+export function shareObject3DResources(object: THREE.Object3D): void {
+  const resources = new Set<SharedResource>()
   object.traverse((child) => {
     if (!isResourceRenderable(child)) return
-    const geometry = child.geometry.clone()
-    const faceSizes = faceSizesFor(child.geometry)
-    if (faceSizes) registerFaceSizes(geometry, faceSizes)
-    child.geometry = geometry
+    resources.add(child.geometry)
     child.material = Array.isArray(child.material)
-      ? child.material.map(cloneMaterialResources)
-      : cloneMaterialResources(child.material)
+      ? child.material.map((material) => material.clone())
+      : child.material.clone()
+    for (const material of materialsOf(child)) {
+      for (const [, texture] of materialTextures(material)) {
+        resources.add(texture)
+      }
+    }
   })
+  for (const resource of resources) {
+    extraHolders.set(resource, (extraHolders.get(resource) ?? 0) + 1)
+  }
 }
 
 export class SceneModelManager implements ModelManagerInterface {
