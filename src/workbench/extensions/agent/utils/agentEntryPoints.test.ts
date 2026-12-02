@@ -26,6 +26,9 @@ describe('entryPointAskKey', () => {
     expect(entryPointAskKey('model_search', 'cloud')).toBe(
       'agent.entryPoints.model_search.askCloud'
     )
+    expect(entryPointAskKey('workflow_issues', 'cloud')).toBe(
+      'agent.entryPoints.workflow_issues.ask'
+    )
     expect(entryPointAskKey('job_failure', 'cloud')).toBe(
       'agent.entryPoints.job_failure.ask'
     )

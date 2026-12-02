@@ -6758,6 +6758,7 @@
         ]
       }
     },
+    "fixIssuesPrompt": "Fix the {count} issue in this workflow | Fix the {count} issues in this workflow",
     "attach": "Attach a file",
     "attachFiles": "Upload images or files",
     "addToPrompt": "Add to prompt",
