@@ -7,11 +7,12 @@ import {
   isMediaPreviewWidgetName,
   ownPreviewName
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { isVideoOutput } from '@/utils/litegraphUtil'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { createLeafNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { AugmentedResultItem } from '@/utils/resultItem'
 import { isAudioResult, isImageResult, isVideoResult } from '@/utils/resultItem'
@@ -133,15 +134,17 @@ export function nodePreview(node: LGraphNode): readonly NodePreviewPart[] {
   return preview.value
 }
 
-function innermostLiveParts(
+function interiorLiveParts(
+  rootGraph: LGraph,
   sources: ReadonlyArray<{ executionId: string; urls: readonly string[] }>
 ): NodeLivePart[] {
   return sources.flatMap(({ executionId, urls }): NodeLivePart[] => {
     const url = urls.at(-1)
-    const hasInnerSource = sources.some((other) =>
-      other.executionId.startsWith(`${executionId}:`)
-    )
-    return url && !hasInnerSource
+    const bubbledToNestedHost = getNodeByExecutionId(
+      rootGraph,
+      executionId
+    )?.isSubgraphNode()
+    return url && !bubbledToNestedHost
       ? [{ kind: 'live', source: executionId, url }]
       : []
   })
@@ -157,9 +160,11 @@ export function activityInside(
   shownElsewhere: ReadonlySet<string>
 ): NodeLivePart[] {
   const store = useNodeOutputStore()
-  if (node.graph && node.graph === node.graph.rootGraph)
-    return innermostLiveParts(
-      store.getPreviewImagesInside(createNodeExecutionId([node.id]))
+  const hostExecutionId = createLeafNodeExecutionId(node.id)
+  if (node.graph && node.graph === node.graph.rootGraph && hostExecutionId)
+    return interiorLiveParts(
+      node.graph,
+      store.getPreviewImagesInside(hostExecutionId)
     ).filter(({ source }) => !shownElsewhere.has(source))
   const url = store.getNodePreviews(node)?.at(-1)
   return url && !shownElsewhere.size

@@ -9,20 +9,26 @@ const NOTHING_SHOWN_ELSEWHERE: ReadonlySet<string> = new Set()
 
 const liveFrames = new WeakMap<LGraphNode, Map<string, HTMLImageElement>>()
 
-function liveFrame(
-  node: LGraphNode,
-  source: string,
-  url: string
-): HTMLImageElement {
-  const frames = liveFrames.get(node) ?? new Map<string, HTMLImageElement>()
-  liveFrames.set(node, frames)
-  const current = frames.get(source)
-  if (current?.src === url) return current
+function loadFrame(node: LGraphNode, url: string): HTMLImageElement {
   const frame = new Image()
   frame.onload = () => node.setDirtyCanvas(true)
   frame.src = url
-  frames.set(source, frame)
   return frame
+}
+
+function currentLiveFrames(
+  node: LGraphNode,
+  parts: ReadonlyArray<{ source: string; url: string }>
+): HTMLImageElement[] {
+  const previous = liveFrames.get(node)
+  const frames = new Map(
+    parts.map(({ source, url }) => {
+      const current = previous?.get(source)
+      return [source, current?.src === url ? current : loadFrame(node, url)]
+    })
+  )
+  liveFrames.set(node, frames)
+  return [...frames.values()]
 }
 
 function contentBottom(node: LGraphNode): number {
@@ -93,20 +99,23 @@ export function drawSubgraphActivityPreview(
 ): void {
   const display = previewDisplay(node)
   if (node.flags.collapsed || display === 'hidden') return
-  const parts = activityInside(node, NOTHING_SHOWN_ELSEWHERE)
+  const frames = currentLiveFrames(
+    node,
+    activityInside(node, NOTHING_SHOWN_ELSEWHERE)
+  )
   const top = contentBottom(node) + FRAME_INSET
-  if (!parts.length) {
+  if (!frames.length) {
     if (display === 'shown') drawEmptyZone(ctx, node, top)
     return
   }
 
   const width = node.size[0] - FRAME_INSET * 2
   const rowHeight =
-    (node.size[1] - top - FRAME_INSET * parts.length) / parts.length
+    (node.size[1] - top - FRAME_INSET * frames.length) / frames.length
   if (width <= 0 || rowHeight <= 0) return
 
-  for (const [row, { source, url }] of parts.entries()) {
-    drawFitted(ctx, liveFrame(node, source, url), [
+  for (const [row, frame] of frames.entries()) {
+    drawFitted(ctx, frame, [
       FRAME_INSET,
       top + row * (rowHeight + FRAME_INSET),
       width,

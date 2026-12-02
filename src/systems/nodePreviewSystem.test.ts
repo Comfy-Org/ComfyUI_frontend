@@ -16,7 +16,10 @@ import {
 } from '@/stores/previewExposureStore'
 import type { AugmentedResultItem } from '@/utils/resultItem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import {
+  createNodeExecutionId,
+  tryNormalizeNodeExecutionId
+} from '@comfyorg/graph-model/nodeIdentification'
 
 import {
   activityInside,
@@ -154,6 +157,53 @@ describe(activityInside, () => {
 
     expect(activityInside(host, new Set(['5:10']))).toEqual([
       { kind: 'live', source: '5:11', url: 'blob:eleven' }
+    ])
+  })
+
+  it('drops the frame of a nested sampler that starts again, though its nested host keeps a copy', () => {
+    vi.useFakeTimers()
+    const rootGraph = createTestRootGraph()
+    const outer = createTestSubgraph({ rootGraph })
+    const inner = createTestSubgraph({ rootGraph })
+    const sampler = new LGraphNode('Sampler')
+    sampler.id = toNodeId(20)
+    inner.add(sampler)
+    outer.add(createTestSubgraphNode(inner, { id: 10, parentGraph: outer }))
+    const host = createTestSubgraphNode(outer, { id: 5 })
+    rootGraph.add(host)
+    Object.assign(app, { rootGraph })
+    const store = useNodeOutputStore()
+    for (const id of [
+      executionId(5),
+      executionId(5, 10),
+      executionId(5, 10, 20)
+    ])
+      store.setNodePreviewsByExecutionId(id, ['blob:old'])
+
+    store.revokePreviewsByExecutionId(executionId(5, 10, 20))
+    vi.runAllTimers()
+
+    expect(activityInside(host, new Set())).toEqual([])
+    vi.useRealTimers()
+  })
+
+  it('shows the interior frames of a host whose ID contains colons', () => {
+    const rootGraph = createTestRootGraph()
+    const definition = createTestSubgraph({ rootGraph })
+    const sampler = new LGraphNode('Sampler')
+    sampler.id = toNodeId(10)
+    definition.add(sampler)
+    const host = createTestSubgraphNode(definition, {
+      id: toNodeId('insert:op:root:node:6')
+    })
+    rootGraph.add(host)
+    Object.assign(app, { rootGraph })
+    const source = tryNormalizeNodeExecutionId('insert:op:root:node:6:10')
+    assert(source)
+    useNodeOutputStore().setNodePreviewsByExecutionId(source, ['blob:ten'])
+
+    expect(activityInside(host, new Set())).toEqual([
+      { kind: 'live', source, url: 'blob:ten' }
     ])
   })
 
