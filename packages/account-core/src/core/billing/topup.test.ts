@@ -25,6 +25,7 @@ import type { HostedTopupCheckoutResult, TopupResult } from './topup'
 import {
   INTERACTIVE_TOPUP_ROUTE,
   TOPUP_CHECKOUT_ROUTE,
+  TOPUP_PURCHASES_ROUTE,
   TOPUP_QUOTE_ROUTE,
   TOPUP_ROUTE,
   createTopupCommand
@@ -101,6 +102,8 @@ const CAPABILITIES = {
   can_manage_partner_node_access: false,
   can_view_pending_invites: false,
   can_view_team_usage: false,
+  can_view_workspace_usage: false,
+  can_view_unallocated_usage: false,
   can_reactivate: false,
   can_revert_scheduled_change: false,
   can_edit_workspace: false,
@@ -604,10 +607,19 @@ describe('createInteractiveTopup', () => {
       name: 'only the saved card the customer chose',
       payment: { savedPaymentMethodId: 'pm_chosen' },
       sent: { saved_payment_method_id: 'pm_chosen' }
+    },
+    {
+      name: 'a saved card and the auto top-up it turns on',
+      payment: { savedPaymentMethodId: 'pm_chosen' },
+      autoTopUp: { threshold_credits: 1000, target_credits: 5000 },
+      sent: {
+        saved_payment_method_id: 'pm_chosen',
+        auto_top_up: { threshold_credits: 1000, target_credits: 5000 }
+      }
     }
   ])(
     'pays once with $name under the caller key, never asking to save or default',
-    async ({ payment, sent }) => {
+    async ({ payment, sent, autoTopUp }) => {
       const { command, calls, routes } = harness()
 
       await expect(
@@ -615,7 +627,8 @@ describe('createInteractiveTopup', () => {
           command.createInteractiveTopup({
             amountCents: 1000,
             payment,
-            idempotencyKey: 'attempt-key'
+            idempotencyKey: 'attempt-key',
+            ...(autoTopUp === undefined ? {} : { autoTopUp })
           })
         )
       ).resolves.toMatchObject({ status: 'ok', creditsReconciled: true })
@@ -710,6 +723,56 @@ describe('createInteractiveTopup', () => {
 })
 
 describe('createHostedTopupCheckout', () => {
+  it.for([
+    { name: 'the served maximum', maxTopupCents: 500_000 },
+    { name: 'an absent maximum', maxTopupCents: undefined }
+  ])('sends 500000 cents with $name', async ({ maxTopupCents }) => {
+    const { command, answer, calls } = harness()
+    answer(
+      'GET',
+      '/billing/balance',
+      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: maxTopupCents })
+    )
+
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 500_000,
+        returnUrl: RETURN_URL
+      })
+    ).resolves.toMatchObject({ status: 'ok', url: CHECKOUT_URL })
+    expect(postedBodies(calls)).toEqual([
+      {
+        body: {
+          amount_cents: 500_000,
+          return_url: RETURN_URL,
+          idempotency_key: 'key-1'
+        },
+        idempotencyKey: 'key-1'
+      }
+    ])
+  })
+
+  it('refuses 500100 cents above a served 500000 maximum without a session request', async () => {
+    const { command, answer, calls } = harness()
+    answer(
+      'GET',
+      '/billing/balance',
+      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: 500_000 })
+    )
+
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 500_100,
+        returnUrl: RETURN_URL
+      })
+    ).resolves.toEqual({
+      status: 'error',
+      code: 'INVALID_AMOUNT',
+      details: { reason: 'above_max' }
+    })
+    expect(postedBodies(calls)).toEqual([])
+  })
+
   it('returns the hosted session with the pre-purchase baseline and observes no operation', async () => {
     const { hosted, lifecycle, routes, calls } = harness()
 
@@ -899,6 +962,166 @@ describe('createHostedTopupCheckout', () => {
   })
 })
 
+describe('server-owned top-up purchases', () => {
+  const PURCHASE = {
+    purchase_id: 'tpp_1',
+    status: 'processing',
+    amount_cents: 2500,
+    expires_at: '2027-09-30T12:00:00.000Z',
+    billing_op_id: 'op-1',
+    billing_op_status: 'pending'
+  }
+
+  it('opens a purchase with the amount and auto top-up, and reads its latest attempt back', async () => {
+    const { command, answer, calls } = harness()
+    answer(
+      'POST',
+      TOPUP_PURCHASES_ROUTE,
+      httpOk({ ...PURCHASE, status: 'open' })
+    )
+    answer('GET', `${TOPUP_PURCHASES_ROUTE}/tpp_1`, httpOk(PURCHASE))
+
+    await expect(
+      command.createTopupPurchase({
+        amountCents: 2500,
+        autoTopUp: { threshold_credits: 1000, target_credits: 5000 }
+      })
+    ).resolves.toEqual({
+      status: 'ok',
+      value: { purchaseId: 'tpp_1', status: 'open', billingOpId: 'op-1' }
+    })
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toEqual({
+      status: 'ok',
+      value: { purchaseId: 'tpp_1', status: 'processing', billingOpId: 'op-1' }
+    })
+    expect(postedBodies(calls)).toEqual([
+      {
+        body: {
+          amount_cents: 2500,
+          auto_top_up: { threshold_credits: 1000, target_credits: 5000 }
+        },
+        idempotencyKey: undefined
+      }
+    ])
+  })
+
+  it('sends the purchase with a Pay, and keeps a refusal of another account’s purchase apart from a missing route', async () => {
+    const { command, answer, calls } = harness()
+    answer(
+      'POST',
+      INTERACTIVE_TOPUP_ROUTE,
+      httpStatus(404, { code: 'PURCHASE_NOT_FOUND', message: 'not yours' })
+    )
+
+    await expect(
+      settle(
+        command.createInteractiveTopup({
+          amountCents: 1000,
+          payment: { savedPaymentMethodId: 'pm_chosen' },
+          idempotencyKey: 'attempt-key',
+          purchaseId: 'tpp_1'
+        })
+      )
+    ).resolves.toMatchObject({
+      status: 'error',
+      httpStatus: 404,
+      serverCode: 'PURCHASE_NOT_FOUND'
+    })
+    expect(postedBodies(calls)[0].body).toMatchObject({ purchase_id: 'tpp_1' })
+  })
+})
+
+describe('above-limit top-up refusals', () => {
+  it.for([
+    {
+      name: 'a below-minimum refusal',
+      body: { code: 'INVALID_AMOUNT', message: 'Amount is below minimum.' }
+    },
+    {
+      name: 'a part-dollar refusal',
+      body: {
+        code: 'TOPUP_CHECKOUT_REJECTED',
+        message: 'Amount must be whole dollars.'
+      }
+    },
+    {
+      name: 'an unrelated refusal with the same detail',
+      body: {
+        code: 'INVALID_RETURN_URL',
+        message: 'Return origin is not allowed.',
+        details: { reason: 'above_max' }
+      }
+    }
+  ])('keeps $name distinct from above-max', async ({ body }) => {
+    const { hosted, answer } = harness()
+    answer('POST', TOPUP_CHECKOUT_ROUTE, httpStatus(400, body))
+
+    await expect(hosted()).resolves.toMatchObject({
+      status: 'error',
+      code: 'REQUEST_FAILED',
+      serverCode: body.code,
+      serverMessage: body.message
+    })
+  })
+
+  it.for([
+    {
+      name: 'hosted checkout',
+      route: TOPUP_CHECKOUT_ROUTE,
+      run: (command: ReturnType<typeof createTopupCommand>) =>
+        command.createHostedTopupCheckout({
+          amountCents: 5000,
+          returnUrl: RETURN_URL
+        })
+    },
+    {
+      name: 'saved-card checkout',
+      route: TOPUP_ROUTE,
+      run: (command: ReturnType<typeof createTopupCommand>) =>
+        command.createTopupCheckout({ amountCents: 5000 })
+    },
+    {
+      name: 'interactive Pay',
+      route: INTERACTIVE_TOPUP_ROUTE,
+      run: (command: ReturnType<typeof createTopupCommand>) =>
+        command.createInteractiveTopup({
+          amountCents: 5000,
+          payment: { savedPaymentMethodId: 'pm-1' },
+          idempotencyKey: 'pay-1'
+        })
+    },
+    {
+      name: 'purchase creation',
+      route: TOPUP_PURCHASES_ROUTE,
+      run: (command: ReturnType<typeof createTopupCommand>) =>
+        command.createTopupPurchase({ amountCents: 5000 })
+    },
+    {
+      name: 'quote',
+      route: TOPUP_QUOTE_ROUTE,
+      run: (command: ReturnType<typeof createTopupCommand>) =>
+        command.quoteTopup({ amountCents: 5000 })
+    }
+  ])('maps $name to the above-max result', async ({ route, run }) => {
+    const { command, answer } = harness()
+    answer(
+      'POST',
+      route,
+      httpStatus(400, {
+        code: 'INVALID_AMOUNT',
+        message: 'Amount is above this workspace limit.',
+        details: { reason: 'above_max' }
+      })
+    )
+
+    await expect(run(command)).resolves.toMatchObject({
+      status: 'error',
+      code: 'INVALID_AMOUNT',
+      details: { reason: 'above_max' }
+    })
+  })
+})
+
 describe('quoteTopup', () => {
   const EXPIRES_AT = '2027-09-30T12:00:00.000Z'
   const QUOTE = { amount_cents: 2500, credits: 5275, expires_at: EXPIRES_AT }
@@ -955,6 +1178,35 @@ describe('quoteTopup', () => {
       }
     })
   })
+
+  it.for([
+    {
+      name: 'a balance that runs reopen at',
+      fields: { balance_after_credits: 2325, runs_paused_after: false },
+      balanceAfter: { credits: 2325, runsPaused: false }
+    },
+    {
+      name: 'a balance that keeps runs paused',
+      fields: { balance_after_credits: -840, runs_paused_after: true },
+      balanceAfter: { credits: -840, runsPaused: true }
+    }
+  ])(
+    'carries $name after the top-up as the server quotes it',
+    async ({ fields, balanceAfter }) => {
+      const { command, answer } = harness()
+      answer('POST', TOPUP_QUOTE_ROUTE, httpOk({ ...QUOTE, ...fields }))
+
+      await expect(command.quoteTopup({ amountCents: 2500 })).resolves.toEqual({
+        status: 'ok',
+        value: {
+          amountCents: 2500,
+          credits: 5275,
+          expiresAt: EXPIRES_AT,
+          balanceAfter
+        }
+      })
+    }
+  )
 
   it('reports a quote outside the generated contract as MALFORMED_RESPONSE', async () => {
     const { command, answer } = harness()

@@ -17,6 +17,8 @@ const SNAPSHOT: CapabilitiesSnapshot = {
     can_manage_partner_node_access: false,
     can_view_pending_invites: false,
     can_view_team_usage: false,
+    can_view_workspace_usage: false,
+    can_view_unallocated_usage: false,
     can_edit_workspace: false,
     can_manage_auto_top_up: false,
     can_view_auto_top_up: false,
@@ -88,6 +90,19 @@ describe('projectBillingCapabilities', () => {
       projectBillingCapabilities({ ...SNAPSHOT, autoTopUpMemberView: served })
         .auto_top_up_member_view
     ).toStrictEqual(served)
+  })
+
+  it('passes the served billing notice facts through to the capabilities read', () => {
+    expect(
+      projectBillingCapabilities({
+        ...SNAPSHOT,
+        billingNoticeAudience: 'none',
+        endingNoticeStartsAt: '2026-11-12T00:00:00Z'
+      })
+    ).toMatchObject({
+      billing_notice_audience: 'none',
+      ending_notice_starts_at: '2026-11-12T00:00:00Z'
+    })
   })
 
   it('reads the snapshot back as the response the composable holds', () => {

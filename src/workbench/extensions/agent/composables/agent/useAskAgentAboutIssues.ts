@@ -6,6 +6,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { entryPointPanelSource } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 export function useAskAgentAboutIssues() {
   const panelStore = useAgentPanelStore()
@@ -20,16 +21,16 @@ export function useAskAgentAboutIssues() {
     if (!panelStore.enabled) return
     const origin = workflowStore.activeWorkflow
     const request: AgentErrorContext = {
+      entryPoint: 'workflow_issues',
       ...context,
       workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path
+      workflowPath: origin?.path ?? null
     }
 
     const attach = (): void => {
       if (!panelStore.enabled) return
       panelStore.view = { screen: 'chat' }
-      panelStore.open('error_context')
-      if (!origin && workflowStore.activeWorkflow) return
+      panelStore.open(entryPointPanelSource(request.entryPoint))
       panelStore.pendingErrorContext = request
     }
 
@@ -40,7 +41,7 @@ export function useAskAgentAboutIssues() {
 
     panelStore.suppressRestoredOpen()
     try {
-      await withConsent('button_click', attach)
+      await withConsent('button_click', attach, { errorContext: request })
     } catch (error) {
       reportError(error, {
         surface: 'agent',

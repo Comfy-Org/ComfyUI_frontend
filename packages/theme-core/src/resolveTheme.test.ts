@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_DARK_THEME_PRESET } from './builtInThemePresets'
+import {
+  BUILT_IN_THEME_PRESETS,
+  DEFAULT_DARK_THEME_PRESET
+} from './builtInThemePresets'
 import { resolveTheme } from './resolveTheme'
 import type { ThemePreset } from './themePresetSchema'
+import { themePx, themeSchema } from './themePresetSchema'
 
 describe('theme resolution', () => {
   it.for<{
@@ -11,6 +15,7 @@ describe('theme resolution', () => {
     background: string
     node: string
     colorScheme: 'dark' | 'light'
+    nodeLightness?: number
   }>([
     {
       name: 'built-in semantic tokens',
@@ -29,7 +34,8 @@ describe('theme resolution', () => {
       },
       background: '#FFFFFF',
       node: '#F5F5F5',
-      colorScheme: 'light'
+      colorScheme: 'light',
+      nodeLightness: 0.5
     },
     {
       name: 'explicit tokens override legacy colors',
@@ -62,13 +68,14 @@ describe('theme resolution', () => {
       node: '#456789',
       colorScheme: 'dark'
     }
-  ])('$name', ({ preset, background, node, colorScheme }) => {
+  ])('$name', ({ preset, background, node, colorScheme, nodeLightness }) => {
     const theme = resolveTheme(preset)
     expect({
       background: theme.cssTokens.background,
       node: theme.cssTokens.node,
-      colorScheme: theme.colorScheme
-    }).toEqual({ background, node, colorScheme })
+      colorScheme: theme.colorScheme,
+      nodeLightness: theme.canvas.nodeLightness
+    }).toEqual({ background, node, colorScheme, nodeLightness })
   })
 
   it('fills a missing secondary surface without changing the authored file', () => {
@@ -90,4 +97,79 @@ describe('theme resolution', () => {
     expect(preset).toEqual(before)
     expect(theme.preset.version).toBe(7)
   })
+
+  it.for<{
+    name: string
+    stylesheet?: string
+    iconStyle?: string
+    expected?: string
+  }>([
+    {
+      name: 'saved palettes with triangle icons keep the Classic stylesheet',
+      iconStyle: 'triangle',
+      expected: 'classic'
+    },
+    {
+      name: 'an explicit stylesheet wins over the legacy icon style',
+      stylesheet: 'morning-class',
+      iconStyle: 'triangle',
+      expected: 'morning-class'
+    },
+    {
+      name: 'other legacy icon styles get no stylesheet',
+      iconStyle: 'chevron'
+    },
+    { name: 'palettes without the legacy key get no stylesheet' }
+  ])('$name', ({ stylesheet, iconStyle, expected }) => {
+    const savedPalette = {
+      id: 'my-classic',
+      name: 'My Classic',
+      stylesheet,
+      colors: {
+        node_slot: {},
+        litegraph_base: {},
+        comfy_base: {},
+        theme: {
+          'node-radius': '8px',
+          ...(iconStyle && { 'node-icon-style': iconStyle })
+        }
+      }
+    }
+
+    expect(resolveTheme(savedPalette).stylesheet).toBe(expected)
+  })
+
+  it.for([
+    {
+      name: 'the default node geometry',
+      preset: DEFAULT_DARK_THEME_PRESET,
+      px: [28, 0, 0, 2]
+    },
+    {
+      name: 'the node geometry Classic declares in its tokens',
+      preset: BUILT_IN_THEME_PRESETS.classic,
+      px: [30, 10, -2, 0]
+    }
+  ])('resolves $name', ({ preset, px }) => {
+    const tokens = resolveTheme(preset).cssTokens
+    expect(
+      (
+        [
+          'node-header-height',
+          'node-slot-inset',
+          'node-slot-block-margin-bottom',
+          'node-socket-row-overlap'
+        ] as const
+      ).map((name) => themePx(tokens, name))
+    ).toEqual(px)
+  })
+
+  it.for(['2rem', '30', 'calc(28px + 2px)'])(
+    'rejects %s as a node length token',
+    (value) => {
+      expect(
+        themeSchema.safeParse({ 'node-header-height': value }).success
+      ).toBe(false)
+    }
+  )
 })

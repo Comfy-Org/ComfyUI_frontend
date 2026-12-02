@@ -88,6 +88,16 @@ describe('normalizeAgentTranscript', () => {
       'wf-a'
     )
   })
+
+  it('restores the latest workflow target from an assistant row when no user row exists', () => {
+    const assistant = {
+      ...row(1, 'assistant', 'turn-agent', 'Want me to wire it up?', 'row-1'),
+      workflow_id: 'wf-agent-started'
+    }
+    expect(normalizeAgentTranscript([assistant]).latestWorkflowId).toBe(
+      'wf-agent-started'
+    )
+  })
   it('orders rows by sequence and groups them by stable turn identity', () => {
     const transcript = normalizeAgentTranscript([
       row(4, 'assistant', 'turn-b', 'Second reply', 'row-4'),
@@ -453,7 +463,12 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([message])
 
     expect(transcript.messages[0].parts).toEqual([
-      { type: 'thinking', text: 'Looking it up.', state: 'done' },
+      {
+        type: 'thinking',
+        text: 'Looking it up.',
+        state: 'done',
+        toolCallId: 'call-1'
+      },
       {
         type: 'tool',
         callId: 'call-1',
@@ -461,7 +476,33 @@ describe('normalizeAgentTranscript', () => {
         state: 'done',
         ok: true
       },
-      { type: 'thinking', text: 'The audit row is gone.', state: 'done' },
+      {
+        type: 'thinking',
+        text: 'The audit row is gone.',
+        state: 'done',
+        toolCallId: 'call-missing'
+      },
+      { type: 'text', text: 'Done', state: 'done' }
+    ])
+  })
+
+  it('BE-24672: keeps the truncated mark on a persisted thinking entry the server cut', () => {
+    const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
+    message.content = {
+      text: 'Done',
+      thinking: [
+        { text: 'Whole round.' },
+        { text: 'Cut round…', truncated: true },
+        { text: 'Not cut.', truncated: false }
+      ]
+    }
+
+    const transcript = normalizeAgentTranscript([message])
+
+    expect(transcript.messages[0].parts).toEqual([
+      { type: 'thinking', text: 'Whole round.', state: 'done' },
+      { type: 'thinking', text: 'Cut round…', state: 'done', truncated: true },
+      { type: 'thinking', text: 'Not cut.', state: 'done' },
       { type: 'text', text: 'Done', state: 'done' }
     ])
   })
@@ -753,6 +794,22 @@ describe('normalizeAgentTranscript', () => {
     expect(transcript.pending?.messageId).toBe('row-1')
   })
 
+  it('keeps one authoritative card when multiple rows repeat the same ask', () => {
+    const first = row(1, 'assistant', 'turn-a', '', 'row-1')
+    const second = row(2, 'assistant', 'turn-a', '', 'row-2')
+
+    const transcript = normalizeAgentTranscript(
+      zAgentMessages.parse([
+        { ...first, status: 'streaming', pending_ask: pendingAsk('ask_user') },
+        { ...second, status: 'streaming', pending_ask: pendingAsk('ask_user') }
+      ])
+    )
+
+    expect(
+      transcript.messages[0].parts.filter((part) => part.type === 'askUser')
+    ).toHaveLength(1)
+  })
+
   it('drops a pending ask_user card from a streaming row a later turn retired', () => {
     const asked = row(1, 'assistant', 'turn-a', '', 'row-1')
     const transcript = normalizeAgentTranscript([
@@ -834,7 +891,7 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it('keeps an older available approval when the newest streaming row has none', () => {
+  it('keeps the pending ask attached to an earlier row of the live turn', () => {
     const first = row(1, 'assistant', 'turn-a', '', 'row-1')
     first.status = 'streaming'
     first.pending_ask = {
@@ -852,21 +909,17 @@ describe('normalizeAgentTranscript', () => {
     second.pending_ask = {
       ...first.pending_ask,
       message_id: 'row-2',
-      ask_id: 'ask-retired'
+      ask_id: 'ask-latest'
     }
     const latest = row(3, 'assistant', 'turn-a', '', 'row-3')
     latest.status = 'streaming'
 
-    const transcript = normalizeAgentTranscript(
-      [first, second, latest],
-      (askId) => askId === 'ask-retired',
-      (askId) => askId === 'ask-retired'
-    )
+    const transcript = normalizeAgentTranscript([first, second, latest])
 
     expect(transcript.pending?.message.streaming).toBe(true)
-    expect(transcript.messages[0].parts).toContainEqual(
-      expect.objectContaining({ askId: 'ask-available' })
-    )
+    expect(transcript.messages[0].parts).toEqual([
+      expect.objectContaining({ askId: 'ask-latest' })
+    ])
   })
 
   // Only a transport can resolve an ask, and a demoted row is not getting one.
@@ -1076,15 +1129,23 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it.for([
-    { tool_calls: 'not-an-array' },
-    { tool_calls: [null, 17, 'a-string'] },
-    { tool_calls: [{ tool_name: 'no_id', status: 'success' }] },
-    {
-      tool_calls: [{ id: 'call-1', tool_call_id: 'call-1', status: 'success' }]
-    },
-    { tool_calls: [] }
-  ])('ignores malformed tool_calls metadata: $tool_calls', (content) => {
+  it.for<[string, { tool_calls: unknown }]>([
+    ['a non-array value', { tool_calls: 'not-an-array' }],
+    ['non-object entries', { tool_calls: [null, 17, 'a-string'] }],
+    [
+      'an entry without an id',
+      { tool_calls: [{ tool_name: 'no_id', status: 'success' }] }
+    ],
+    [
+      'an entry without a tool name',
+      {
+        tool_calls: [
+          { id: 'call-1', tool_call_id: 'call-1', status: 'success' }
+        ]
+      }
+    ],
+    ['an empty list', { tool_calls: [] }]
+  ])('ignores malformed tool_calls metadata: %s', ([, content]) => {
     const message = row(1, 'assistant', 'turn-a', 'Done', 'row-1')
     message.content = {
       text: 'Done',
