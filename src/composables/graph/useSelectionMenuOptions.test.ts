@@ -70,10 +70,7 @@ function setupComposable() {
 describe('useSelectionMenuOptions - multiple nodes options', () => {
   it('keeps Tidy up beside alignment actions outside Extensions', () => {
     const { getAlignmentOptions } = setupComposable()
-    const menu = buildStructuredMenu(getAlignmentOptions(), {
-      extensions: 'Extensions',
-      repair: 'Repair'
-    })
+    const menu = buildStructuredMenu(getAlignmentOptions(), 'Extensions')
 
     expect(menu.map((option) => option.label)).toEqual([
       'contextMenu.Align Selected To',
@@ -156,8 +153,8 @@ describe('useSelectionMenuOptions - subgraph options', () => {
     })
 
     const labels = options.map((option) => option.label)
-    expect(labels).not.toContain('contextMenu.Convert to Subgraph')
     expect(labels).toEqual([
+      'contextMenu.Convert to Subgraph',
       'contextMenu.Add Subgraph to Library',
       'contextMenu.Unpack Subgraph'
     ])

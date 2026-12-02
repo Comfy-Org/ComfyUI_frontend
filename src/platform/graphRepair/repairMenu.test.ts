@@ -4,7 +4,6 @@ import path from 'node:path'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { convertContextMenuToOptions } from '@/composables/graph/contextMenuConverter'
 import type { LGraphCanvas, Positionable } from '@/lib/litegraph/src/litegraph'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -140,21 +139,14 @@ describe('LiteGraph Repair section', () => {
     expect(toLitegraphRepairSection([])).toEqual([])
   })
 
-  it('adds a divider and heading, and stays out of the Nodes 2.0 menu', () => {
+  it('adds a divider and a disabled heading before runnable items', () => {
     const action = vi.fn()
-    const section = toLitegraphRepairSection([
-      { id: 'convert', label: 'Convert', action }
-    ])
+    const section = toLitegraphRepairSection([{ label: 'Convert', action }])
 
     expect(
       section.map((item) => item && [item.content, !!item.disabled])
     ).toEqual([null, ['Repair', true], ['Convert', false]])
     void section[2]?.callback?.call(fromPartial<HTMLDivElement>({}))
     expect(action).toHaveBeenCalledOnce()
-    expect(
-      convertContextMenuToOptions(section).filter(
-        (option) => option.type !== 'divider'
-      )
-    ).toEqual([])
   })
 })

@@ -77,7 +77,6 @@ function convertInOneUndoStep(graph: LGraph, plan: RerouteNodeConversionPlan) {
 }
 
 function repairItem(
-  id: string,
   graph: LGraph,
   nodes: Iterable<LGraphNode>,
   label: (count: number) => string
@@ -85,7 +84,6 @@ function repairItem(
   const plan = planRerouteNodeConversion(graph, nodes)
   if (!plan.convertible.length) return undefined
   return {
-    id,
     label: label(plan.convertible.length),
     action: () =>
       convertInOneUndoStep(graph, planRerouteNodeConversion(graph, nodes))
@@ -93,17 +91,14 @@ function repairItem(
 }
 
 export function nodeRerouteRepair(graph: LGraph, nodes: readonly LGraphNode[]) {
-  return repairItem('convertRerouteNodes', graph, nodes, (count) =>
+  return repairItem(graph, nodes, (count) =>
     t('rerouteConversion.convertSelected', { count }, count)
   )
 }
 
 export function canvasRerouteRepair(graph: LGraph) {
-  return repairItem(
-    'convertAllRerouteNodes',
-    graph,
-    graph.nodes.filter(isRerouteNode),
-    () => t('rerouteConversion.convertAll')
+  return repairItem(graph, graph.nodes.filter(isRerouteNode), () =>
+    t('rerouteConversion.convertAll')
   )
 }
 

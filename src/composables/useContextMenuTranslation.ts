@@ -58,7 +58,6 @@ export function translateContextMenuItems(
  * Add translation for litegraph context menu.
  */
 export const useContextMenuTranslation = () => {
-  // Install compatibility layer BEFORE any extensions load
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
   const { getCanvasMenuOptions } = LGraphCanvas.prototype
@@ -103,29 +102,15 @@ export const useContextMenuTranslation = () => {
     LGraphCanvas.prototype
   )
 
-  // Install compatibility layer for getNodeMenuOptions
-  legacyMenuCompat.install(LGraphCanvas.prototype, 'getNodeMenuOptions')
-
-  // Wrap getNodeMenuOptions to add new API items
   const nodeMenuFn = LGraphCanvas.prototype.getNodeMenuOptions
   const getNodeMenuOptionsWithExtensions = function (
     this: LGraphCanvas,
     ...args: Parameters<typeof nodeMenuFn>
   ) {
-    const res = nodeMenuFn.apply(this, args) as (IContextMenuValue | null)[]
-
+    const res = nodeMenuFn.apply(this, args)
     const node = args[0]
     const newApiItems = useApp().collectNodeMenuItems(node)
     for (const item of newApiItems) {
-      res.push(item)
-    }
-
-    const legacyItems = legacyMenuCompat.extractLegacyItems(
-      'getNodeMenuOptions',
-      this,
-      ...args
-    )
-    for (const item of legacyItems) {
       res.push(item)
     }
     res.push(...toLitegraphRepairSection(getNodeRepairItems(this, node)))
@@ -134,13 +119,6 @@ export const useContextMenuTranslation = () => {
   }
 
   LGraphCanvas.prototype.getNodeMenuOptions = getNodeMenuOptionsWithExtensions
-
-  legacyMenuCompat.registerWrapper(
-    'getNodeMenuOptions',
-    getNodeMenuOptionsWithExtensions,
-    nodeMenuFn,
-    LGraphCanvas.prototype
-  )
 
   const OriginalContextMenu = LiteGraph.ContextMenu
   function ContextMenu(
