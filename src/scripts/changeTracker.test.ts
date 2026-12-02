@@ -41,6 +41,7 @@ import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 
 const mockAssert = vi.hoisted(() => vi.fn())
 
@@ -512,6 +513,17 @@ describe('ChangeTracker', () => {
         expect(tracker.activeState).toEqual(initial)
       })
 
+      it('does not checkpoint mouseup while the prompt panel editor is focused', () => {
+        const initial = createState(1)
+        const tracker = createTracker(initial)
+        mockCanvasState(createState(2))
+        usePromptPanelStore().isEditorFocused = true
+
+        events.dispatchEvent(new MouseEvent('mouseup'))
+
+        expect(tracker.activeState).toEqual(initial)
+      })
+
       it('still records a queue-time change while the text editor is open', () => {
         const tracker = createTracker(createState(1))
         const changed = createState(2)
@@ -954,6 +966,27 @@ describe('ChangeTracker', () => {
           'graphChanged',
           'autoQueueGraphChanged'
         ])
+      })
+
+      it('keeps a transaction undoable when an earlier debounce finishes mid-change', async () => {
+        const initial = createState(1)
+        const changed = structuredClone(initial)
+        changed.nodes[0].pos = [10, 0]
+        const transaction = structuredClone(changed)
+        transaction.nodes[0].pos = [20, 0]
+        const tracker = createTracker(initial)
+        mockCanvasState(changed)
+        tracker.captureCanvasState()
+
+        tracker.beforeChange()
+        mockCanvasState(transaction)
+        await vi.advanceTimersByTimeAsync(50)
+        tracker.afterChange()
+        await tracker.undo()
+
+        expect(tracker.activeState).toEqual(changed)
+        expect(tracker.undoQueue).toEqual([initial])
+        expect(tracker.redoQueue).toEqual([transaction])
       })
 
       it('does not squash after canvas ownership changes', async () => {

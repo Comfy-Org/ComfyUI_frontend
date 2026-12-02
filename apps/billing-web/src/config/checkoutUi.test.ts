@@ -501,3 +501,106 @@ describe('in a billing handoff tab', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('hosted top-up methods', () => {
+  function liveHostedMethodsHandoff(userId = 'uid-1') {
+    return {
+      kind: 'session' as const,
+      session: {
+        token: 'scoped-' + userId,
+        expiresAt: Date.parse('2099-01-01T00:00:00Z'),
+        userId,
+        email: userId + '@example.com',
+        workspace: { id: 'ws-team', name: 'Team', type: 'team' as const },
+        role: 'owner' as const
+      }
+    }
+  }
+
+  it.for([true, false])(
+    'keeps the normal-session flag decision %s',
+    async (on) => {
+      const checkoutUi = await freshCheckoutUi()
+      respondToFetch(FEATURES_URL, () =>
+        answer({ billing_web_topup_hosted_methods: on })
+      )
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(on)
+    }
+  )
+
+  it.for([
+    { name: 'enabled', served: true, expected: true },
+    { name: 'disabled', served: false, expected: false },
+    { name: 'absent', served: undefined, expected: false }
+  ])(
+    'uses the handoff actor capability when $name',
+    async ({ served, expected }) => {
+      const checkoutUi = await freshCheckoutUi()
+      const { handoffTab } = await import('@/handoff/handoffTab')
+      handoffTab.value = liveHostedMethodsHandoff()
+      const read = vi.fn(async () => served)
+      checkoutUi.provideHandoffTopupHostedMethodsRead(read)
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      expect(read).toHaveBeenCalledOnce()
+      expect(h.ensureFresh).not.toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reads a replacement handoff instead of reusing the previous actor decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(
+      vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('discards an allowed decision that arrives after the handoff changes', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    let resolve = (_allowed: boolean) => {}
+    const promise = new Promise<boolean>((settle) => {
+      resolve = settle
+    })
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() => promise)
+
+    const decision = checkoutUi.awaitTopupHostedMethods()
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    resolve(true)
+
+    await expect(decision).resolves.toBe(false)
+  })
+
+  it('hides hosted methods when the handoff ends after an allowed decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(async () => true)
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('fails closed on handoff capability errors without another auth rail', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() =>
+      Promise.reject(new Error('capabilities unavailable'))
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
