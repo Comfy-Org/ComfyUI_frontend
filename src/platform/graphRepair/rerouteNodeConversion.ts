@@ -5,8 +5,16 @@ import {
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
 import { emitGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type {
+  ISlotType,
+  LGraph,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
+import {
+  LGraphEventMode,
+  LiteGraph,
+  Subgraph
+} from '@/lib/litegraph/src/litegraph'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { inputLink, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkStore } from '@/stores/linkStore'
@@ -21,7 +29,7 @@ export type RerouteNodeSkipReason =
   | 'noInput'
   | 'noOutput'
   | 'cycle'
-  | 'subgraphIO'
+  | 'subgraphInput'
   | 'virtualSource'
   | 'typeMismatch'
 
@@ -48,7 +56,7 @@ function upstreamSource(
     const link = inputLink(graph, node.id, 0)
     if (!link) return { ok: false, reason: 'noInput' }
     if (link.origin_id === SUBGRAPH_INPUT_ID)
-      return { ok: false, reason: 'subgraphIO' }
+      return { ok: false, reason: 'subgraphInput' }
     const origin = graph.getNodeById(link.origin_id)
     if (!origin) return { ok: false, reason: 'noInput' }
     if (!isRerouteNode(origin)) {
@@ -58,6 +66,20 @@ function upstreamSource(
     node = origin
   }
   return { ok: false, reason: 'noInput' }
+}
+
+function downstreamTargetType(
+  graph: LGraph,
+  link: LLink
+): ISlotType | 'reroute' | undefined {
+  if (link.target_id === SUBGRAPH_OUTPUT_ID)
+    return graph instanceof Subgraph
+      ? graph.outputs.at(link.target_slot)?.type
+      : undefined
+  const target = graph.getNodeById(link.target_id)
+  if (!target) return undefined
+  if (isRerouteNode(target)) return 'reroute'
+  return target.inputs.at(link.target_slot)?.type
 }
 
 function skipReason(
@@ -74,21 +96,17 @@ function skipReason(
     return 'floatingLink'
   const outputs = outputLinks(graph, node.id, 0)
   if (!outputs.length) return 'noOutput'
-  if (outputs.some((link) => link.target_id === SUBGRAPH_OUTPUT_ID))
-    return 'subgraphIO'
 
   const source = upstreamSource(graph, node)
   if (!source.ok) return source.reason
   const sourceType = source.node.outputs.at(source.slot)?.type
   const typesMatch = outputs.every((link) => {
-    const target = graph.getNodeById(link.target_id)
-    if (!target) return false
-    if (isRerouteNode(target)) return true
-    const input = target.inputs.at(link.target_slot)
+    const targetType = downstreamTargetType(graph, link)
+    if (targetType === 'reroute') return true
     return (
-      !!input &&
+      targetType !== undefined &&
       sourceType !== undefined &&
-      LiteGraph.isValidConnection(sourceType, input.type)
+      LiteGraph.isValidConnection(sourceType, targetType)
     )
   })
   return typesMatch ? undefined : 'typeMismatch'

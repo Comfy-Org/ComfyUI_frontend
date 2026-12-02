@@ -5530,7 +5530,7 @@
       "noInput": "no input connection",
       "noOutput": "no output connection",
       "cycle": "part of a loop",
-      "subgraphIO": "connects to a subgraph input or output",
+      "subgraphInput": "fed by a subgraph input",
       "virtualSource": "fed by a frontend-only node",
       "typeMismatch": "downstream input type does not match",
       "failed": "could not be converted"
