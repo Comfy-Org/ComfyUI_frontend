@@ -15,7 +15,7 @@
       @pointerdown.capture="forwardPointerDownPanEvent"
       @pointerup.capture="forwardPointerUpPanEvent"
       @pointermove.capture="forwardPointerMovePanEvent"
-      @keydown.space="forwardSpaceKeyEvent"
+      @keydown="forwardKeyDownToCanvas"
     >
       <LGraphNode
         v-for="nodeData in allNodes"
@@ -752,15 +752,13 @@ function forwardPointerUpPanEvent(e: PointerEvent) {
   forwardPanEvent(e, isMiddleButtonEvent)
 }
 
-function forwardSpaceKeyEvent(e: KeyboardEvent) {
+function forwardKeyDownToCanvas(e: KeyboardEvent) {
   const target = e.target
   if (
-    !layoutStore.isDraggingVueNodes.value ||
-    target instanceof HTMLInputElement ||
-    target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement ||
-    target instanceof HTMLButtonElement ||
-    (target instanceof HTMLElement && target.isContentEditable)
+    e.defaultPrevented ||
+    (target instanceof HTMLElement &&
+      (target.isContentEditable ||
+        target.closest('input, textarea, select, button, video, audio')))
   )
     return
 
