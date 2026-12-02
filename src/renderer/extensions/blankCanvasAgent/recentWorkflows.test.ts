@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatEditedAgo,
+  recentRowsThatFit,
   matchSavedWorkflows,
   pickRecentWorkflows
 } from './recentWorkflows'
@@ -124,5 +125,16 @@ describe('matchSavedWorkflows', () => {
       'krea-street',
       'street-tree'
     ])
+  })
+})
+
+describe('recentRowsThatFit', () => {
+  it.for([
+    { case: 'plenty of room', available: 400, fits: 5 },
+    { case: 'room for three rows', available: 150, fits: 3 },
+    { case: 'not even one row', available: 40, fits: 0 },
+    { case: 'no room at all', available: -20, fits: 0 }
+  ])('shows $fits rows with $case', ({ available, fits }) => {
+    expect(recentRowsThatFit({ available, rowHeight: 48, max: 5 })).toBe(fits)
   })
 })

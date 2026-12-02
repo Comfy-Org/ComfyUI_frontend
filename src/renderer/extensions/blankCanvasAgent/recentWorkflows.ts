@@ -76,3 +76,16 @@ export function matchSavedWorkflows<T extends SearchableSaved>(
     .sort((a, b) => b.editedAt - a.editedAt)
     .slice(0, limit)
 }
+
+/** How many Recents rows fit in the space left on screen, so the start screen never scrolls. */
+export function recentRowsThatFit({
+  available,
+  rowHeight,
+  max
+}: {
+  available: number
+  rowHeight: number
+  max: number
+}): number {
+  return Math.max(0, Math.min(max, Math.floor(available / rowHeight)))
+}

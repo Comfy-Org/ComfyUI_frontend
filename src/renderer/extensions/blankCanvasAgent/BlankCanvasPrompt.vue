@@ -74,9 +74,12 @@
         </div>
       </div>
 
-      <div class="relative z-2 min-h-0 flex-1 overflow-y-auto">
+      <div
+        class="relative z-2 min-h-0 flex-1 overflow-y-auto"
+        data-blank-canvas-scroll
+      >
         <div
-          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-4 pb-16"
+          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-4 pb-8"
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"

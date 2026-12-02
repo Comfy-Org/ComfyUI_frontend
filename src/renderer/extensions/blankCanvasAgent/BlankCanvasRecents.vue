@@ -1,7 +1,8 @@
 <template>
   <section
     v-if="recents.length > 0"
-    class="flex w-full flex-col gap-1"
+    ref="sectionRef"
+    :class="cn('flex w-full flex-col gap-1', rowsThatFit === 0 && 'invisible')"
     data-testid="blank-canvas-agent-recents"
   >
     <div class="flex items-center justify-between px-2 pb-1">
@@ -17,8 +18,8 @@
         <i class="icon-[lucide--chevron-right] size-3.5" />
       </Button>
     </div>
-    <ul class="m-0 flex list-none flex-col p-0">
-      <li v-for="recent in recents" :key="recent.key">
+    <ul ref="listRef" class="m-0 flex list-none flex-col p-0">
+      <li v-for="recent in shownRecents" :key="recent.key">
         <BlankCanvasResultRow
           data-testid="blank-canvas-agent-recent"
           @select="open(recent)"
@@ -35,22 +36,44 @@
 </template>
 
 <script setup lang="ts">
+import { useElementBounding } from '@vueuse/core'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import { cn } from '@comfyorg/tailwind-utils'
 
 import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
-import { formatEditedAgo } from './recentWorkflows'
+import { formatEditedAgo, recentRowsThatFit } from './recentWorkflows'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
+
+const ROW_HEIGHT_PX = 48
+const BOTTOM_PADDING_PX = 32
 
 const sectionLabelClass =
   'm-0 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
 const { t, locale } = useI18n()
 const { recents } = useSavedWorkflows()
+
+const sectionRef = useTemplateRef<HTMLElement>('sectionRef')
+const listRef = useTemplateRef<HTMLElement>('listRef')
+const scrollArea = useElementBounding(() =>
+  sectionRef.value?.closest<HTMLElement>('[data-blank-canvas-scroll]')
+)
+const list = useElementBounding(listRef)
+const rowsThatFit = computed(() =>
+  recentRowsThatFit({
+    available: scrollArea.bottom.value - BOTTOM_PADDING_PX - list.top.value,
+    rowHeight: ROW_HEIGHT_PX,
+    max: recents.value.length
+  })
+)
+const shownRecents = computed(() => recents.value.slice(0, rowsThatFit.value))
 const workflowService = useWorkflowService()
 const commandStore = useCommandStore()
 
