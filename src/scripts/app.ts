@@ -1709,6 +1709,10 @@ export class ComfyApp implements IComfyApp {
             this.canvas.ds.offset = savedCameraState.offset
             this.canvas.ds.scale = savedCameraState.scale
             this.fitViewUnlessGraphInView(graph)
+          } else if (graph.nodes.length === 0) {
+            // Nothing to fit: start a new, empty workflow at the default
+            // view instead of keeping the previous tab's zoom and offset.
+            useLitegraphService().resetView()
           } else {
             useLitegraphService().fitView()
           }
