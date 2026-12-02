@@ -542,6 +542,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     setParked(
       keptParked.map((waiting) => ({ build: waiting, notice: ownNotice() }))
     )
+    for (const waiting of keptParked) showBuildModels(waiting)
     build.value = kept
     const notice = nextBuildNotice()
     keepBuild(kept)

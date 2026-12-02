@@ -1535,6 +1535,44 @@ describe('following a build after the dialog closes', () => {
     expect(statuses()).toEqual(['completed'])
   })
 
+  it('shows a parked build models in the import toast again after the editor reloads, and marks them done once the listing shows it ready', async () => {
+    vi.useFakeTimers()
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([RUNNING])
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const first = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(first.frame)
+    receive({ ...started, models: ['juggernaut.safetensors'] }, first.frame)
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const second = framedWindow()
+    store.attach(second.frame)
+    receive(SECOND, second.frame)
+    store.close()
+    useToast().dismissAll()
+    useAssetDownloadStore().forgetBuildModels()
+    const rows = () =>
+      useAssetDownloadStore().downloadList.map((row) => ({
+        name: row.assetName,
+        status: row.status
+      }))
+
+    expect(store.resume()).toBe(true)
+    expect(rows()).toEqual([
+      { name: 'juggernaut.safetensors', status: 'running' }
+    ])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(rows()).toEqual([
+      { name: 'juggernaut.safetensors', status: 'completed' }
+    ])
+  })
+
   it('follows the first build again once the second one is ready', () => {
     const { store, frame } = startSecondBuildBeside()
 
