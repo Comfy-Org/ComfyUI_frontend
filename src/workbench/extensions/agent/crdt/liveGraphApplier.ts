@@ -31,7 +31,7 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
 import { containsCentre } from '@/lib/litegraph/src/measure'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import type {
@@ -1627,16 +1627,13 @@ export class LiveGraphApplier {
     for (const [nodeId, names] of nodes) {
       const widgets = docNodes.get(nodeId)
       if (widgets === undefined) continue
-      const mapped = this.interiorIds.get(definitionId)?.get(nodeId)
-      const live = mapped
-        ? subgraph.getNodeById(mapped)
-        : subgraph.getNodeById(toNodeId(nodeId))
+      const live = this.resolveInteriorNode(
+        subgraph,
+        definitionId,
+        nodeId,
+        docTypes?.get(nodeId)
+      )
       if (!live) continue
-      const docType = docTypes?.get(nodeId)
-      if (docType !== undefined && docType !== live.type) {
-        this.reportInteriorTypeMismatch(definitionId, nodeId, docType, live)
-        continue
-      }
       this.applyInteriorWidgets(live, widgets, names, mode)
       this.propagateInteriorToHosts(
         graph,
@@ -1647,6 +1644,22 @@ export class LiveGraphApplier {
         mode
       )
     }
+  }
+
+  private resolveInteriorNode(
+    subgraph: Subgraph,
+    definitionId: string,
+    nodeId: string,
+    docType: string | undefined
+  ): LGraphNode | undefined {
+    const mapped = this.interiorIds.get(definitionId)?.get(nodeId)
+    const live = subgraph.getNodeById(mapped ? mapped : toNodeId(nodeId))
+    if (!live) return undefined
+    if (docType !== undefined && docType !== live.type) {
+      this.reportInteriorTypeMismatch(definitionId, nodeId, docType, live)
+      return undefined
+    }
+    return live
   }
 
   private reportInteriorTypeMismatch(
