@@ -16,7 +16,6 @@ test.describe(
   () => {
     test.use({ connectWebSocketToServer: false, locale: 'en-US' })
 
-    // Cloud #10551: the approval boundary can refuse a run before dispatch.
     for (const outcome of [
       'refused',
       'failed',
@@ -85,8 +84,6 @@ test.describe(
       })
     }
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24678#discussion_r4771055802
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24678#discussion_r4773617988
     test('keeps the replayed approval refusal after a duplicate error on a restored run', async ({
       agentPanel,
       acceptedTurns,

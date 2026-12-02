@@ -288,7 +288,6 @@ export function createAgentEventTransport(
       status === 'error' &&
       part.name === 'run' &&
       data.error_code === 'approval_required'
-    // A refusal replay can enrich an already settled error.
     if (approvalBlocked) part.runApprovalBlocked = true
     if (part.state === 'done' && part.ok === (status === 'success')) return
     part.runApprovalBlocked = approvalBlocked || undefined
