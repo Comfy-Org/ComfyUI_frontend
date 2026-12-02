@@ -34,7 +34,8 @@ const i18n = createI18n({
     en: {
       actionbar: {
         freeTierRuns: '{available} / {MAX_AVAILABLE} runs left',
-        freeTierMaxDuration: enMessages.actionbar.freeTierMaxDuration
+        freeTierMaxDuration: enMessages.actionbar.freeTierMaxDuration,
+        freeTierMaxDurationHint: enMessages.actionbar.freeTierMaxDurationHint
       },
       subscription: { maxDuration: { free: '7 min' } }
     }
@@ -73,7 +74,11 @@ describe('FreeTierQuota', () => {
     render(FreeTierQuota, { global: { plugins: [i18n] } })
 
     expect(screen.getByTestId('free-tier-max-duration')).toHaveTextContent(
-      'Free runs stop after 7 min'
+      'max 7 min each'
+    )
+    expect(screen.getByTestId('free-tier-max-duration')).toHaveAttribute(
+      'title',
+      'Each run stops after 7 min and still counts as a run'
     )
   })
 })

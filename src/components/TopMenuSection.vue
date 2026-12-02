@@ -27,7 +27,7 @@
           :aria-hidden="isActionBarsHidden"
           :class="
             cn(
-              'flex max-h-28 items-start gap-2 transition-all duration-300 ease-in-out',
+              'flex max-h-24 items-start gap-2 transition-all duration-300 ease-in-out',
               isActionBarsHidden &&
                 'max-h-0 translate-x-8 overflow-hidden opacity-0'
             )

@@ -40,9 +40,7 @@ test.describe('Free Tier Quota', { tag: ['@cloud', '@vue-nodes'] }, () => {
       await expect.poll(() => freeTierQuota.getAvailable()).toBe('3')
       expect(await freeTierQuota.getMax()).toBe('5')
       await expect(freeTierQuota.maxDuration).toBeVisible()
-      await expect(freeTierQuota.maxDuration).toHaveText(
-        'Free runs stop after 10 min'
-      )
+      await expect(freeTierQuota.maxDuration).toHaveText('max 10 min each')
     })
 
     await test.step('available decrements on run', async () => {

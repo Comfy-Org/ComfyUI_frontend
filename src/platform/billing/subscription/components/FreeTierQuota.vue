@@ -55,13 +55,16 @@ const label = computed(() =>
           "
         />
       </div>
-      <div v-text="label" />
+      <div class="flex items-baseline gap-1.5">
+        <span v-text="label" />
+        <span class="text-muted-foreground" aria-hidden="true">·</span>
+        <span
+          class="text-xs text-muted-foreground"
+          data-testid="free-tier-max-duration"
+          :title="t('actionbar.freeTierMaxDurationHint')"
+          v-text="t('actionbar.freeTierMaxDuration')"
+        />
+      </div>
     </div>
-    <div
-      v-if="!hasInvalidNodes"
-      class="mt-1 text-center text-xs text-muted-foreground"
-      data-testid="free-tier-max-duration"
-      v-text="t('actionbar.freeTierMaxDuration')"
-    />
   </div>
 </template>
