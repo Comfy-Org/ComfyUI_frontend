@@ -242,6 +242,15 @@ function isTerminalTurnStatus(
   }
 }
 
+function pendingApprovalFromStreamingRows(
+  rows: AgentMessages
+): PendingAsk | undefined {
+  const row = rows.findLast(
+    (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
+  )
+  return row?.status === 'streaming' ? row.pending_ask : undefined
+}
+
 function mergeAdjacentTextParts(
   parts: AssistantMessage['parts']
 ): AssistantMessage['parts'] {
@@ -3213,10 +3222,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: rows.findLast(
-            (row) =>
-              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
-          )?.pending_ask
+          pendingAsk: pendingApprovalFromStreamingRows(rows)
         }
       return {
         kind: 'terminal',
