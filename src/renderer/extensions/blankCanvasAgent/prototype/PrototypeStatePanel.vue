@@ -70,7 +70,6 @@ import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupIte
 import type { SampleQuery } from './prototypeFixtures'
 import { SAMPLE_QUERIES } from './prototypeFixtures'
 import { usePrototypeStates } from './prototypeStates'
-import { useShellTreatment } from './shellTreatment'
 
 type SearchState = 'empty' | SampleQuery
 
@@ -82,17 +81,8 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const {
-  user,
-  exit,
-  cards,
-  openFile,
-  labels,
-  sidePanel,
-  searchBar,
-  titleWeight
-} = usePrototypeStates()
-const { treatment } = useShellTreatment()
+const { user, exit, cards, openFile, labels, sidePanel, searchBar } =
+  usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
 
@@ -112,11 +102,6 @@ const userOptions = [
   { value: 'real', label: label('realUser') },
   { value: 'returning', label: label('returningUser') },
   { value: 'new', label: label('newUser') }
-] as const
-const shellOptions = [
-  { value: 'none', label: label('shellNone') },
-  { value: 'scrim', label: label('shellScrim') },
-  { value: 'hideToolbars', label: label('shellHideToolbars') }
 ] as const
 const cardOptions = [
   { value: 'large', label: label('cardsLarge') },
@@ -138,10 +123,6 @@ const searchBarOptions = [
   { value: 'outline', label: label('searchBarOutline') },
   { value: 'none', label: label('searchBarNone') }
 ] as const
-const titleWeightOptions = [
-  { value: 'medium', label: label('titleWeightMedium') },
-  { value: 'regular', label: label('titleWeightRegular') }
-] as const
 const exitOptions = [
   { value: 'animated', label: label('exitAnimated') },
   { value: 'instant', label: label('exitInstant') }
@@ -160,13 +141,6 @@ const rows = computed(() => [
     value: user.value,
     options: userOptions,
     pick: picker(userOptions, (next) => (user.value = next))
-  },
-  {
-    key: 'shell',
-    label: label('shell'),
-    value: treatment.value,
-    options: shellOptions,
-    pick: picker(shellOptions, (next) => (treatment.value = next))
   },
   {
     key: 'cards',
@@ -202,13 +176,6 @@ const rows = computed(() => [
     value: searchBar.value,
     options: searchBarOptions,
     pick: picker(searchBarOptions, (next) => (searchBar.value = next))
-  },
-  {
-    key: 'titleWeight',
-    label: label('titleWeight'),
-    value: titleWeight.value,
-    options: titleWeightOptions,
-    pick: picker(titleWeightOptions, (next) => (titleWeight.value = next))
   },
   {
     key: 'exit',

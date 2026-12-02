@@ -2,10 +2,8 @@ import { computed, ref } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-type ShellTreatment = 'none' | 'scrim' | 'hideToolbars'
 type ChromeEdge = 'top' | 'bottom'
 
-const treatment = ref<ShellTreatment>('hideToolbars')
 // Each mounted start screen marks itself shown. A set, not a boolean, so a
 // hot reload that mounts the new screen before the old one unmounts keeps
 // the toolbars hidden.
@@ -23,14 +21,12 @@ const CHROME_TRANSITION =
   'transition duration-200 ease-out motion-reduce:transition-opacity'
 
 export function useShellTreatment() {
-  return { treatment, startScreenShown, markStartScreen }
+  return { startScreenShown, markStartScreen }
 }
 
 export function useCanvasChromeTreatment(edge: ChromeEdge) {
-  const active = computed(() =>
-    startScreenShown.value ? treatment.value : 'none'
-  )
-  const hidden = computed(() => active.value === 'hideToolbars')
+  // The start screen hides the toolbars and dims the canvas with a scrim.
+  const hidden = startScreenShown
   const chromeClass = computed(() =>
     cn(
       CHROME_TRANSITION,

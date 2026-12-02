@@ -1,7 +1,6 @@
 <template>
   <Teleport to="#main-panel">
     <div
-      v-if="treatment !== 'none'"
       class="pointer-events-none fixed z-1 bg-background/70"
       :style="cover"
       aria-hidden="true"
@@ -13,10 +12,6 @@
 <script setup lang="ts">
 import { useElementBounding } from '@vueuse/core'
 import { computed } from 'vue'
-
-import { useShellTreatment } from './shellTreatment'
-
-const { treatment } = useShellTreatment()
 
 const mainPanel = useElementBounding(() =>
   document.getElementById('main-panel')

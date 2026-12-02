@@ -6525,10 +6525,6 @@
       "strongMatch": "Strong match",
       "partialMatch": "Partial",
       "noMatch": "No match",
-      "shell": "Shell",
-      "shellNone": "None",
-      "shellScrim": "Scrim",
-      "shellHideToolbars": "Hide toolbars",
       "exit": "Exit",
       "exitAnimated": "Animated",
       "exitInstant": "Instant",
@@ -6546,10 +6542,7 @@
       "sidePanelHide": "Hide",
       "searchBar": "Search bar",
       "searchBarOutline": "Outline",
-      "searchBarNone": "No outline",
-      "titleWeight": "Title weight",
-      "titleWeightMedium": "Medium",
-      "titleWeightRegular": "Regular"
+      "searchBarNone": "No outline"
     },
     "workflows": "Workflows",
     "seeAllResults": "See all results",
