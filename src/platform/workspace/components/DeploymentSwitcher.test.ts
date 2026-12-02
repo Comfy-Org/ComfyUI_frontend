@@ -2821,7 +2821,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   })
 
   it.for([
-    { stage: 'building', progress: { step: 2, of: 5 }, width: '40%' },
+    { stage: 'building', progress: { step: 3, of: 5 }, width: '40%' },
     { stage: 'building', progress: null, width: '0%' },
     { stage: 'deploying', progress: null, width: '100%' }
   ] as const)(
@@ -2846,7 +2846,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   )
 
   it.for([
-    { stage: 'building', progress: { step: 2, of: 5 }, left: '~6 min left' },
+    { stage: 'building', progress: { step: 3, of: 5 }, left: '~6 min left' },
     { stage: 'building', progress: null, left: null },
     { stage: 'deploying', progress: null, left: null }
   ] as const)(
@@ -2945,7 +2945,10 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     expect(within(row).getByTestId('deployment-row-open')).toHaveAccessibleName(
       'Open Studio Build on Platform'
     )
-    expect(row.getAttribute('aria-keyshortcuts')).toBeNull()
+    expect(row.getAttribute('aria-keyshortcuts')).toBe('O')
+    expect(row).toHaveAccessibleDescription(
+      expect.stringContaining('Press O to open it on Platform.')
+    )
 
     await user.click(row)
     row.focus()
@@ -2953,6 +2956,23 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(framedAt()).toBeNull()
+  })
+
+  it('opens the build on Platform with O on the row being built', async () => {
+    const openPage = vi.spyOn(window, 'open').mockReturnValue(null)
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    following('building', null)
+    const user = renderSwitcher()
+    await openList(user)
+
+    screen.getByTestId(`deployment-row-${D2}`).focus()
+    await user.keyboard('o')
+
+    expect(openPage).toHaveBeenCalledWith(
+      expect.stringContaining('/profile/builds/b-1/releases/r-2?'),
+      '_blank',
+      'noopener,noreferrer'
+    )
   })
 
   it.for([
@@ -3193,7 +3213,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     )
     expect(within(row).queryAllByTestId('deployment-row-edit')).toHaveLength(0)
     expect(within(row).getByTestId('deployment-row-open')).toBeInTheDocument()
-    expect(row.getAttribute('aria-keyshortcuts')).toBeNull()
+    expect(row.getAttribute('aria-keyshortcuts')).toBe('O')
   })
 
   it('opens no update with E on the Building row before deploy-sent', async () => {
@@ -3228,7 +3248,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     const row = screen.getByTestId(`deployment-row-${PLACEHOLDER}`)
     expect(row).toHaveTextContent(/^New deployment/)
     expect(row).toHaveAccessibleDescription(
-      "New deployment isn't ready. Pick it once it's ready."
+      "New deployment isn't ready. Pick it once it's ready. Press O to open it on Platform."
     )
   })
 

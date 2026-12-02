@@ -227,33 +227,67 @@ describe('buildRowProgress', () => {
   it.for([
     {
       when: 'two of five steps took four minutes',
-      build: at('building', { step: 2, of: 5 }),
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW,
       expected: { percent: 40, minutesLeft: 6 }
     },
     {
+      when: 'two minutes pass inside the third step',
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW + 2 * MINUTE,
+      expected: { percent: 40, minutesLeft: 4 }
+    },
+    {
       when: 'the last step is running',
-      build: at('building', { step: 5, of: 5 }),
-      expected: { percent: 100, minutesLeft: 1 }
+      build: at('building', { step: 5, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 80, minutesLeft: 1 }
+    },
+    {
+      when: 'the first step is running',
+      build: at('building', { step: 1, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null }
     },
     {
       when: 'no step has reported yet',
       build: at('building', null),
+      now: NOW,
       expected: { percent: 0, minutesLeft: null }
     },
     {
-      when: 'step zero reports',
-      build: at('building', { step: 0, of: 5 }),
+      when: 'the step count is zero',
+      build: at('building', { step: 3, of: 0, at: NOW }),
+      now: NOW,
+      expected: { percent: 0, minutesLeft: null }
+    },
+    {
+      when: 'the step is negative',
+      build: at('building', { step: -2, of: 5, at: NOW }),
+      now: NOW,
       expected: { percent: 0, minutesLeft: null }
     },
     {
       when: 'it deploys, with no time from Platform',
       build: at('deploying', null),
+      now: NOW,
       expected: { percent: 100, minutesLeft: null }
     }
   ])(
     'reads $expected.percent% and $expected.minutesLeft min when $when',
-    ({ build, expected }) => {
-      expect(buildRowProgress(build, Date.now())).toEqual(expected)
+    ({ build, now, expected }) => {
+      expect(buildRowProgress(build, now)).toEqual(expected)
     }
   )
+
+  it('stamps when each step reports', () => {
+    const build = advanceBuild(following(), {
+      type: 'build-progress',
+      releaseId: 'r-2',
+      step: 2,
+      of: 5,
+      label: 'Installing nodes'
+    })
+    expect(build.progress).toEqual({ step: 2, of: 5, at: NOW })
+  })
 })

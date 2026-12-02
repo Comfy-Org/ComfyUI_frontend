@@ -25,7 +25,7 @@ export interface FollowedBuild extends BuildOwner {
   previousReleaseId: string | null
   previousVersion: number | null
   stage: BuildStage
-  progress: { step: number; of: number } | null
+  progress: { step: number; of: number; at?: number } | null
   startedAt: number
 }
 
@@ -88,25 +88,36 @@ export interface BuildRowProgress {
 
 const MS_PER_MINUTE = 60_000
 
-function minutesLeft(build: FollowedBuild, now: number): number | null {
+interface StepCount {
+  finished: number
+  of: number
+  at: number
+}
+
+function stepCount(build: FollowedBuild, now: number): StepCount | null {
   const progress = build.progress
-  if (build.stage !== 'building' || !progress || progress.step < 1) return null
-  const done = Math.min(progress.step, progress.of)
-  const elapsed = Math.max(0, now - build.startedAt) / MS_PER_MINUTE
-  return Math.max(1, Math.round((elapsed * (progress.of - done)) / done))
+  if (!progress || !(progress.of >= 1)) return null
+  const of = Math.floor(progress.of)
+  const finished = Math.min(Math.max(Math.floor(progress.step) - 1, 0), of)
+  return { finished, of, at: progress.at ?? now }
+}
+
+function minutesLeft(build: FollowedBuild, now: number): number | null {
+  const steps = stepCount(build, now)
+  if (build.stage !== 'building' || !steps || steps.finished < 1) return null
+  const perStep = Math.max(0, steps.at - build.startedAt) / steps.finished
+  const intoStep = Math.max(0, now - steps.at)
+  const left = perStep * (steps.of - steps.finished) - intoStep
+  return Math.max(1, Math.round(left / MS_PER_MINUTE))
 }
 
 export function buildRowProgress(
   build: FollowedBuild,
   now: number
 ): BuildRowProgress {
-  const progress = build.progress
-  const percent =
-    build.stage !== 'building'
-      ? 100
-      : progress && progress.of > 0
-        ? Math.round((Math.min(progress.step, progress.of) / progress.of) * 100)
-        : 0
+  if (build.stage !== 'building') return { percent: 100, minutesLeft: null }
+  const steps = stepCount(build, now)
+  const percent = steps ? Math.round((steps.finished / steps.of) * 100) : 0
   return { percent, minutesLeft: minutesLeft(build, now) }
 }
 
@@ -144,7 +155,10 @@ export function advanceBuild(
   if (build.stage === 'finishing' && !isFailure(message)) return build
   switch (message.type) {
     case 'build-progress':
-      return { ...build, progress: { step: message.step, of: message.of } }
+      return {
+        ...build,
+        progress: { step: message.step, of: message.of, at: Date.now() }
+      }
     case 'deploy-sent':
       return {
         ...withDeploymentId(build, message.deploymentId),

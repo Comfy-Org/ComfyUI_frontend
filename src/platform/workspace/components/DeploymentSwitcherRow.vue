@@ -6,7 +6,7 @@
       as-child
       :disabled
       :aria-describedby="describedBy"
-      :aria-keyshortcuts="editLabel ? 'E' : undefined"
+      :aria-keyshortcuts="shortcut?.key.toUpperCase()"
       :class="
         cn(
           switcherItemClass,
@@ -15,7 +15,7 @@
         )
       "
       @select="emit('select', $event)"
-      @keydown="editOnKey"
+      @keydown="actOnKey"
     >
       <div
         :aria-disabled="disabled || unpickable || undefined"
@@ -41,10 +41,7 @@
         >
           {{ title }}
         </span>
-        <span
-          ref="deploymentText"
-          class="w-16 shrink-0 truncate text-muted-foreground"
-        >
+        <span ref="deploymentText" :class="deploymentCellClass">
           {{ deploymentCell }}
         </span>
         <span v-if="showsAction" class="flex min-w-14 shrink-0">
@@ -73,8 +70,8 @@
           />
         </span>
         <span v-if="note" :id="noteId" hidden>{{ note }}</span>
-        <span v-if="editLabel" :id="editHintId" hidden>
-          {{ $t('platformFrame.updateShortcut') }}
+        <span v-if="shortcut" :id="shortcutHintId" hidden>
+          {{ shortcut.hint }}
         </span>
       </div>
     </MenuRadioItem>
@@ -167,6 +164,12 @@ const bodyClass = computed(() =>
 const detailText = computed(() =>
   switching ? t('deploymentSwitcher.switching') : detail
 )
+const deploymentCellClass = computed(() =>
+  cn(
+    'shrink-0 truncate text-muted-foreground',
+    progress ? 'min-w-16 whitespace-nowrap' : 'w-16'
+  )
+)
 const deploymentCell = computed(() => {
   if (!progress) return deployment
   return progress.minutesLeft
@@ -176,20 +179,37 @@ const deploymentCell = computed(() => {
 
 const noteId = useId()
 const problemId = useId()
-const editHintId = useId()
+const shortcutHintId = useId()
 const describedBy = computed(
   () =>
-    [note && noteId, problem && problemId, editLabel && editHintId]
+    [note && noteId, problem && problemId, shortcut.value && shortcutHintId]
       .filter(Boolean)
       .join(' ') || undefined
 )
 
-function editOnKey(event: KeyboardEvent) {
-  if (!editLabel || event.key.toLowerCase() !== 'e') return
+const shortcut = computed(() => {
+  if (editLabel)
+    return {
+      key: 'e',
+      hint: t('platformFrame.updateShortcut'),
+      run: () => emit('edit')
+    }
+  if (openLabel)
+    return {
+      key: 'o',
+      hint: t('deploymentSwitcher.openShortcut'),
+      run: () => emit('open')
+    }
+  return null
+})
+
+function actOnKey(event: KeyboardEvent) {
+  const action = shortcut.value
+  if (!action || event.key.toLowerCase() !== action.key) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   event.preventDefault()
   event.stopPropagation()
-  emit('edit')
+  action.run()
 }
 
 const showsAction = computed(() => actionLabel !== null && !switching)
