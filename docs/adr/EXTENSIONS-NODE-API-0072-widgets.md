@@ -81,7 +81,9 @@ This ADR records how the API reaches widgets through those owners.
      the node has the type's widgets in the type's order again.
    - Which values those widgets get depends on the host's experimental
      setting `Comfy.Workflow.NamedValuesRestore` (`LiteGraph.namedValuesRestore`),
-     off by default. Off, the values are restored by position, so after a
+     on by default (`defaultValue: true` in `coreSettings.ts`; the
+     LiteGraph field starts `false` until the settings load). Off, the
+     values are restored by position, so after a
      `reorder` or `move` each widget gets the value of the one saved in its
      place, and after a `remove` each later widget gets the value of the
      one after it and the last its default: the values land on the wrong
@@ -111,17 +113,23 @@ This ADR records how the API reaches widgets through those owners.
    node to fit with `expandToFitContent()`.
    - Vue nodes read it too, since #23428 (17 Nov): `WidgetGrid.vue` sizes
      each row from the shared `getWidgetSizing`, which gives a widget with a
-     `computeSize` a fixed row (`flex-none`, `min-height` of that height),
-     and a DOM widget without one a growing row that shares the free
-     height. So in both renderers a widget given a height keeps it and the
-     others share what is left; under Vue nodes the height is the row's
-     least, so content taller than it makes the row taller. An earlier text
+     `computeSize` a fixed row (`flex-none`, and since #24177 a `height` of
+     that height rather than a `min-height`), and a DOM widget without one a
+     growing row that shares the free height. So in both renderers a widget
+     given a height keeps it and the others share what is left. An earlier text
      of this decision, and the JSDoc of `setHeight`, `MountDef.height`,
      `CanvasDef.height` and `WidgetTypeDef.height`, said Vue nodes shared the
      free height whatever the height, which #23428 made untrue; the renderer
      tests (`LGraphNode.nodeApi.test.ts` under Vue nodes,
      `widgetCollection.test.ts` on the canvas) caught it, and the JSDoc now
      makes the claim for both renderers.
+   - In a fixed-height DOM widget's row, the control that holds the widget
+     stretches to the row, as in growable and legacy rows. It used to be
+     centred (`self-center`), so it took its content's height: a canvas
+     widget, which sizes its `<canvas>` from that control, drew on a canvas
+     0px tall while the row held its height. The Vue renderer test checks
+     the control's layout class; `canvasWidgetHeight.spec.ts` in
+     `browser_tests/` reads the `<canvas>` element's own height.
 9. `add(def)` adds a widget with `addCustomWidget` from a copy of the
    definition, its type in lower case as the host's `addWidget` makes it (so
    `'COMBO'` is a combo and is checked as one), with `serialize`,
@@ -431,19 +439,23 @@ keep the widget's own value. The ticket to file:
   `graphToPrompt` embeds. When it lands, `context` gains `'workflow'` and
   `'embedded'` as a patch.
 
-A node's widgets are restored by position unless the experimental named
-restore is on (decision 5). Filed as [#23744](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23744):
+A node's widgets are restored by name by default; restored by position
+when the experimental named restore is turned off, or for a workflow saved
+without `widgets_values_named` (decision 5). An earlier text said by position
+by default. Filed as [#23744](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23744)
+for the by-position case:
 
-- **Title:** Undo, redo and reload restore widget values by position, so a
-  widget removed or moved after its node is made shifts the values after it.
+- **Title:** With named restore off, undo, redo and reload restore widget
+  values by position, so a widget removed or moved after its node is made
+  shifts the values after it.
 - **Reproduction:** on a KSampler, move `steps` to the front from an
   extension (splice `node.widgets`), set `cfg`, then undo the `cfg` change:
   `seed` holds 8, `control_after_generate` 42 and `steps` `"fixed"`, and
   the queued prompt sends them so. With `Comfy.Workflow.NamedValuesRestore`
   on, the values stay with their widgets.
-- **Suggested direction:** restore by name by default where the saved node
-  has `widgets_values_named`, which every save already writes, and keep
-  restoring by position for workflows saved without it.
+- **Suggested direction:** make named restore stable rather than
+  experimental, keeping by-position restore for workflows saved without
+  `widgets_values_named`.
 
 A DOM widget's fixed height used to be ignored on Vue nodes (decision 8),
 filed as [#23743](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23743).

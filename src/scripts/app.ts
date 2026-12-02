@@ -1572,7 +1572,9 @@ export class ComfyApp implements IComfyApp {
         if (!backgroundRestore) {
           const replaceCanvas = useWorkflowService().beforeLoadNewGraph(clean)
           replaceCanvas()
-          if (!restoreHistory) useNodeApiHost().endDocument(this.rootGraph)
+          if (restoreHistory)
+            useNodeApiHost().startHistoryRestore(this.rootGraph)
+          else useNodeApiHost().endDocument(this.rootGraph)
         }
         if (clean || graph === this.rootGraph)
           presentRootGraph(this, graph, { clean, skipAssetScans })

@@ -150,7 +150,8 @@ function pointerEventOf(
   })
 }
 
-function keyEventOf(event: KeyboardEvent): GraphOverlayKeyEvent {
+/** The frozen copy of a key press a pack is given: the key, whether it repeats, and three modifiers. */
+export function keyEventOf(event: KeyboardEvent): GraphOverlayKeyEvent {
   return Object.freeze({
     key: event.key,
     repeat: event.repeat,

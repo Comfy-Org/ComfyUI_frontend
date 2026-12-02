@@ -1460,8 +1460,8 @@ export interface BackendHandle {
   /** The URL of a file the server serves outside its API, such as `/extensions/MyPack/icon.png`. */
   assetUrl(route: string): string
   /**
-   * Calls an API route with the host's credentials. Resolves with the response whatever its status, and rejects as `fetch` does when the server cannot be reached.
-   * `init` is `fetch`'s own `RequestInit`; one that is not an object, or headers `Headers` cannot take, throw a `TypeError`.
+   * Calls an API route with the host's credentials. Resolves with the response whatever its status; rejects as `fetch` does when the server cannot be reached, and with a `TimeoutError` when no response headers arrive within 60 seconds.
+   * Only `init`'s `RequestInit` fields are used; one that is not an object, or headers `Headers` cannot take, throw a `TypeError`.
    */
   fetch(route: string, init?: RequestInit): Promise<Response>
   /** Calls `listener` with a frozen copy of each payload the backend sends as `event`. */
@@ -1554,6 +1554,8 @@ export interface DialogDef {
   render(container: HTMLElement): void
   /** Called when the dialog closes. */
   destroy?(): void
+  /** A key pressed while the dialog has focus, except Escape, which closes it. The host keeps focus and the dialog's elements. */
+  onKeyDown?(event: GraphOverlayKeyEvent): void
 }
 
 export interface DialogHandle {

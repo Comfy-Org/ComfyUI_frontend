@@ -332,6 +332,28 @@ describe('document handles', () => {
       return { handles, occupants, handleFor }
     }
 
+    it.for(['its configure', 'the load stopping first'])(
+      'reads nothing through a handle from the start of the restore until %s, then reads its node again',
+      (end) => {
+        const { handles, occupants, handleFor } = nodeProbes(false)
+        const root = new LGraph()
+        const node = {}
+        occupants.set('1', node)
+        const kept = handleFor(root, '1')
+
+        handles.startHistoryRestore(root)
+        const readWhileHeld = kept.read()
+        if (end === 'its configure') {
+          handles.beforeHistoryRestore(root, restoring(root, ['1']))
+          handles.afterHistoryRestore()
+        } else handles.endLoad()
+
+        expect(readWhileHeld).toBeUndefined()
+        expect(kept.read()).toBe(node)
+        expect(handleFor(root, '1')).toBe(kept)
+      }
+    )
+
     it('gives a callback during the restore a new handle for a newcomer under the key, and retires the one set aside once the key is taken', () => {
       const { handles, occupants, handleFor } = nodeProbes(false)
       const root = new LGraph()

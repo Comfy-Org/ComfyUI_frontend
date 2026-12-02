@@ -209,6 +209,25 @@ describe('the node API under Vue nodes, through LGraphNode.vue', () => {
         expect(shared.style.height).not.toBe('150px')
       }
     )
+
+    it.for(fixedForms)(
+      'stretches the control that holds the DOM widget %s sizes to the row, which centring would collapse, and centres the other rows as before',
+      async ([, addFixed]) => {
+        const { root } = await vueNode({
+          build: (node) => {
+            addFixed(node)
+            node.widgets.mount({ name: 'shared', render: () => {} })
+            node.widgets.add({ type: 'number', name: 'count', value: 1 })
+          }
+        })
+
+        const controls = within(root).getAllByTestId('node-widget-control')
+
+        expect(
+          controls.map((control) => control.classList.contains('self-center'))
+        ).toEqual([false, false, true])
+      }
+    )
   })
 
   it('does not show a widget with an empty name, as the widget JSDoc says', async () => {

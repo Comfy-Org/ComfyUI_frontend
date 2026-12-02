@@ -38,13 +38,14 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
    decision 13): it must be a plain object, it is read once as a snapshot of
    its own fields (`packObject` in `packArguments.ts`, over `checkedFields`),
    and a field the member does not take is refused, so a misspelled or cut
-   field (`{ sevrity }`, a dialog's `onKeyDown`) shows at the call instead of
+   field (`{ sevrity }`, a dialog's `onClose`) shows at the call instead of
    being lost. Each member's table of fields is typed against its definition
    (`satisfies Record<keyof X, true>`). The one field accepted and ignored is
    `LocalizationCatalog.phrases`, which a stored pack's catalog may hold; the
    one argument not field-checked is `backend.fetch`'s `init`, which is
    `fetch`'s own `RequestInit`: it must be an object, and headers `Headers`
-   cannot take are refused, but its fields pass as `fetch` takes them. A scan of the converted packs' literal calls found no
+   cannot take are refused, and only its `RequestInit` fields are passed on,
+   as `fetch` takes them (decision 16). A scan of the converted packs' literal calls found no
    unknown field. A number must be finite.
    An id a host store keys a plain object by must not be a name every object
    inherits (`__proto__`, `constructor`, `toString`; `isStoreKey`):
@@ -72,7 +73,7 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
    | `commands.run`                                  | resolves `false` for an unknown id; a command that throws is reported                                           |
    | `ui.prompt`                                     | resolves `undefined` when canceled                                                                              |
    | `settings.set`                                  | rejects when the server cannot be reached                                                                       |
-   | `backend.fetch`                                 | rejects as `fetch` does; any status resolves                                                                    |
+   | `backend.fetch`                                 | rejects as `fetch` does, or with a `TimeoutError` after 60 s without response headers; any status resolves      |
    | `defs.refresh`                                  | rejects if fetching failed; `false` if the host did not apply them                                              |
    | `queue.run`, `workflow.open`                    | resolve `false` (ADR-EXTENSIONS-NODE-API-0075); `queue.run` rejects, as Run does, if the prompt cannot be built |
    | `queue.interrupt`                               | resolves either way; the host logs the failure                                                                  |
@@ -217,10 +218,15 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
     credentials, user header, timeout and retries the host adds to its own
     calls. The pack's headers are copied into a new `Headers` first, so the
     credentials the client adds are not written into the pack's object;
-    headers `Headers` cannot take are refused, naming `backend.fetch`. It
-    keeps `fetch`'s contract: it resolves with the response whatever its
-    status, and rejects when the server cannot be reached, as `fetchApi`
-    does. This is the one call here whose failure is not a value: a pack
+    headers `Headers` cannot take are refused, naming `backend.fetch`. Only
+    the `RequestInit` fields are passed on, picked by name: the client's own
+    options (`timeoutMs`, `onAuthHeader`, `onAuthScheme`, `onAuthCredential`,
+    `skipStatusRetry`) would let a pack turn off the host's request bound or
+    read which kind of credential the host sent. It keeps `fetch`'s
+    contract: it resolves with the response whatever its status, and
+    rejects when the server cannot be reached, as `fetchApi` does, or with a
+    `TimeoutError` when no response headers arrive within 60 seconds
+    (`FETCH_RESPONSE_HEADERS_TIMEOUT_MS`). This is the one call here whose failure is not a value: a pack
     replacing `api.fetchApi` or `fetch` expects that contract, and wrapping
     the response would hide the status and body it reads.
 17. `on(event, listener)` (18 / 53) hears the client's
@@ -297,6 +303,16 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
     is the host's `ExtensionSlot`, as for a sidebar tab. `close()` closes the
     dialog the call opened or raised, only while that dialog is still on the
     stack, so it cannot close a later dialog under the same key.
+    `onKeyDown(event)` (9 / 49, from V2's `MountedDialog.onKeyDown`) gets
+    each key pressed while focus is inside the dialog, as the same frozen
+    `GraphOverlayKeyEvent` an overlay gets (decision 32). The API listens on
+    the document from `render` until the content goes, and passes on a key
+    whose target is inside the element with the dialog role that holds the
+    content. Escape is not passed on: the host's dialog closes on it, and the
+    pack hears the close through `destroy`. The host keeps its focus trap
+    and focus; the API takes no focus, adds nothing to the host's elements
+    and stops no key, so the dialog's own keys (Escape, Tab) still work, and
+    the app's shortcuts already stand down while a dialog is open.
 23. `showMenu(menu)` (3 / 15) opens LiteGraph's `ContextMenu`, the menu the
     canvas and core extensions open, at the pointer of the pack's
     `MouseEvent`. A label is shown as text, never as markup. The whole item
@@ -468,15 +484,12 @@ exists only for it. A pack is trusted code in the page. The guest SDK's
   the app), and the viewport's `width`, `height`, `offset` and
   `viewportToGraph` (the event carries the graph point, and `draw` the
   size).
-- `MountedDialog.onKeyDown` and `DialogKeyEvent` (9 / 49). The host's
-  dialog has no key handler: `showExtensionDialog` takes a component, its
-  props and the frame's options (`DialogComponentProps`), none of which is a
-  key listener, and a listener on the dialog's own element would reach into
-  the dialog component's markup. A pack adds a `keydown` listener to the
-  container in `render`, gives the container `tabIndex = -1` and focuses it
-  so keys arrive before a child takes focus, and reads `event.key` and the
-  modifiers from the event; the earlier `editableTarget` is
-  `event.target.closest('input, textarea, select, [contenteditable]') !== null`.
+- `DialogKeyEvent`'s `code`, `altKey` and `editableTarget`. `onKeyDown`
+  came back as `DialogDef.onKeyDown` (decision 22) with the overlays' key
+  event, which has neither. Of the 13 stored dialogs with a key handler, 8
+  read only the fields it has; the other 5 read `editableTarget` or hand the
+  event on, and a pack that must ignore keys typed into its own fields reads
+  them from those fields' own listeners.
 - `VueSidebarTab` and `VueDialog` (0 / 0): the host would have rendered a
   pack's Vue component with its own Vue, which only the sandbox needed.
 - `BadgeContribution.icon` (0 / 0) has no use. `ViewportPanelDef.destroy`

@@ -1,9 +1,17 @@
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { render } from '@testing-library/vue'
+import { render, screen, waitFor } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { getActivePinia } from 'pinia'
 import { assert, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
-import type { DialogDef } from '@/platform/nodeApi/v4/types'
+import type {
+  DialogDef,
+  GraphOverlayKeyEvent
+} from '@/platform/nodeApi/v4/types'
 import { useDialogStore } from '@/stores/dialogStore'
 
 function uiApi() {
@@ -116,7 +124,7 @@ describe('dialogs', () => {
     {
       name: 'a field a dialog does not have',
       value: { ...dialog(), onClose: () => {} },
-      needs: 'a dialog of key, title, render, destroy only'
+      needs: 'a dialog of key, title, render, destroy, onKeyDown only'
     },
     {
       name: 'an empty key',
@@ -132,6 +140,11 @@ describe('dialogs', () => {
       name: 'no render function',
       value: { ...dialog(), render: undefined },
       needs: 'render as a function'
+    },
+    {
+      name: 'a key handler that is not a function',
+      value: { ...dialog(), onKeyDown: 'close' },
+      needs: 'onKeyDown as a function'
     }
   ])('refuses $name, and opens nothing', ({ value, needs }) => {
     const ui = uiApi()
@@ -142,6 +155,92 @@ describe('dialogs', () => {
       })
     )
     expect(useDialogStore().dialogStack).toEqual([])
+  })
+})
+
+describe('a dialog’s keys, in the host dialog', () => {
+  const i18n = createI18n({
+    legacy: false,
+    locale: 'en',
+    messages: { en: { g: { close: 'Close' } } }
+  })
+
+  async function shownWithKeys() {
+    render(GlobalDialog, { global: { plugins: [getActivePinia()!, i18n] } })
+    const keys: GraphOverlayKeyEvent[] = []
+    const definition = dialog({
+      render: (container) => {
+        const field = document.createElement('input')
+        field.setAttribute('aria-label', 'Pack field')
+        container.append(field)
+      },
+      onKeyDown: (event) => keys.push(event)
+    })
+    uiApi().showDialog(definition)
+    const field = await screen.findByLabelText('Pack field')
+    return { keys, field, definition }
+  }
+
+  it('gives the pack each key pressed in the dialog as a frozen copy of the key and its modifiers', async () => {
+    const { keys, field } = await shownWithKeys()
+    const user = userEvent.setup()
+    field.focus()
+
+    await user.keyboard('a{Control>}s{/Control}')
+
+    expect(keys).toEqual([
+      {
+        key: 'a',
+        repeat: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false
+      },
+      {
+        key: 'Control',
+        repeat: false,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false
+      },
+      {
+        key: 's',
+        repeat: false,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false
+      }
+    ])
+    expect(keys.every((event) => Object.isFrozen(event))).toBe(true)
+    expect(keys.every((event) => !('target' in event))).toBe(true)
+    expect(field).toHaveValue('a')
+    expect(field).toHaveFocus()
+  })
+
+  it('gives the pack a key pressed on the host’s own part of the dialog, such as its close button', async () => {
+    const { keys } = await shownWithKeys()
+    const user = userEvent.setup()
+    screen.getByRole('button', { name: 'Close' }).focus()
+
+    await user.keyboard('x')
+
+    expect(keys.map(({ key }) => key)).toEqual(['x'])
+  })
+
+  it('keeps Escape for the host, which closes the dialog without telling the pack the key', async () => {
+    const { keys, field, definition } = await shownWithKeys()
+    const user = userEvent.setup()
+    field.focus()
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(useDialogStore().isDialogOpen('extension-MyPack.settings')).toBe(
+        false
+      )
+    )
+    expect(keys).toEqual([])
+    await waitFor(() => expect(definition.destroy).toHaveBeenCalledOnce())
   })
 })
 

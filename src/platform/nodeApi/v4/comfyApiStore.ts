@@ -59,6 +59,7 @@ export const useComfyApiStore = defineStore('comfyApiV4', () => {
     endDocument: host.endDocument,
     loadEnded: host.loadEnded,
     beginDocument: host.beginDocument,
+    startHistoryRestore: host.startHistoryRestore,
     beforeHistoryRestore: host.beforeHistoryRestore,
     afterHistoryRestore: host.afterHistoryRestore
   }
