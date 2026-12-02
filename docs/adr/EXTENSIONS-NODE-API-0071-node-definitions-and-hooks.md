@@ -408,8 +408,11 @@ flowchart TD
     `canDrop`, `validateProperty`); notifications keep it.
     - The host asks it wherever it decides whether two slots can link: while
       a link is dragged, on the canvas (each slot's highlight,
-      `LGraphNode.canConnectTo` and the hover over a slot or a node body)
-      and on Vue nodes (the compatible-slot map the drag builds); when it
+      `LGraphNode.canConnectTo` and the hover over a slot or a node body),
+      on Vue nodes (the compatible-slot map the drag builds) and on a
+      subgraph's own input and output (`isValidTarget`, which the canvas IO
+      nodes, the IO drop check and the Vue IO panel ask; the dragged slot's
+      node is asked, with no peer node); when it
       picks a slot by type (a drop on a node body, the link-release search's
       `connectToNode`, `connectByType` and `connectByTypeOutput`, which skip
       a refused slot for the next one); and in LiteGraph's three link
@@ -423,7 +426,13 @@ flowchart TD
       (`linkQuestion.ts`), so the drop reuses what the highlight showed.
     - It is never asked for links a load, undo or redo restores (they come
       back through `configure`, which makes no link), nor for those a paste
-      or a subgraph conversion or unpack re-creates (`restoringLinks`).
+      or a subgraph conversion or unpack re-creates, nor for the links a
+      remote collaborator's edit applies (`LiveGraphApplier` runs every
+      remote apply in `restoringLinks`): that edit is already decided, and a
+      local refusal would make the two documents diverge. A local drag to
+      the same slot is still asked. Moving the slot end of a floating link
+      (one whose other end is on a reroute) links no two slots, so it is not
+      asked either; linking that chain to a real slot later is.
     - The type's own `onConnectInput` and `onConnectOutput` stay connect-time
       only and are never called during a drag; at the commit the hooks are
       asked first, so a link a hook refuses never reaches them.
@@ -852,7 +861,9 @@ above. Each is open work for this API, not part of the contract.
   `utils/collections.ts`), `LinkConnector` (which starts and ends a drag's
   remembered answers), the Vue drop resolver (`linkDropOrchestrator.ts`)
   and the three link commits; paste (`graphTransfer.ts`) and subgraph
-  conversion and unpack (`LGraph.ts`) restore links without asking. V1
+  conversion and unpack (`LGraph.ts`) and the collaboration applier
+  (`liveGraphApplier.ts`) restore links without asking; a subgraph's own
+  slots ask in `SubgraphInput.ts` and `SubgraphOutput.ts`. V1
   callbacks are not asked during a drag. The earlier `slotStays` check is
   removed, so a legacy `onConnectInput` or `onConnectOutput` that moves the
   slot it is asked about behaves as it does on `main`.
