@@ -61,7 +61,7 @@ const details = computed(() => {
     kind,
     images > 0 ? t('blankCanvasAgent.needsImages', images) : undefined,
     template.openSource === false ? t('blankCanvasAgent.partner') : undefined,
-    !best && coverage !== undefined
+    !best && coverage
       ? t('blankCanvasAgent.percentMatch', {
           percent: Math.round(coverage * 100)
         })

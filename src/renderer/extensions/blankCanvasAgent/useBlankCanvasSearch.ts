@@ -12,6 +12,7 @@ import {
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
+import { usePrototypeStates } from './prototype/prototypeStates'
 import { matchSavedWorkflows } from './recentWorkflows'
 import { matchTemplates } from './templateMatch'
 
@@ -113,6 +114,7 @@ export function useBlankCanvasSearch(
 ) {
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
+  const { matching } = usePrototypeStates()
 
   onMounted(() => {
     if (!templatesStore.isLoaded) void templatesStore.loadWorkflowTemplates()
@@ -141,7 +143,8 @@ export function useBlankCanvasSearch(
     matchTemplates(
       searchIndex.value,
       (name) => templatesStore.getTemplateByName(name),
-      settledQuery.value
+      settledQuery.value,
+      matching.value === 'weak' ? { minCoverage: 0 } : {}
     )
   )
 

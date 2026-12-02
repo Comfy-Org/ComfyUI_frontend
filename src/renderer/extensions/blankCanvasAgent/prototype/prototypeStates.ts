@@ -4,7 +4,10 @@ const PROTOTYPE_STATES_PARAM = 'blankCanvasStates'
 
 type PrototypeUser = 'real' | 'returning' | 'new'
 
+type PrototypeMatching = 'strict' | 'weak'
+
 const prototypeUser = ref<PrototypeUser>('real')
+const prototypeMatching = ref<PrototypeMatching>('strict')
 
 function isEnabled(): boolean {
   return new URLSearchParams(window.location.search).has(PROTOTYPE_STATES_PARAM)
@@ -12,5 +15,5 @@ function isEnabled(): boolean {
 
 export function usePrototypeStates() {
   const enabled = isEnabled()
-  return { enabled, user: prototypeUser }
+  return { enabled, user: prototypeUser, matching: prototypeMatching }
 }

@@ -104,7 +104,8 @@ export interface TemplateMatchResult<T extends TemplateInfo = TemplateInfo> {
 export function matchTemplates<T extends TemplateInfo & SearchableTemplate>(
   index: ReturnType<typeof createTemplateSearchIndex>,
   byName: (name: string) => T | undefined,
-  query: string
+  query: string,
+  { minCoverage = MIN_MATCH }: { minCoverage?: number } = {}
 ): TemplateMatchResult<T> {
   const typingWord = /\s$/.test(query) ? undefined : words(query).at(-1)
   const stillShort = (term: string) =>
@@ -118,7 +119,7 @@ export function matchTemplates<T extends TemplateInfo & SearchableTemplate>(
       template,
       coverage: matchCoverage(template, terms, { typingWord })
     }))
-    .filter(({ coverage }) => coverage >= MIN_MATCH)
+    .filter(({ coverage }) => coverage >= minCoverage)
     .sort((a, b) => b.coverage - a.coverage)
     .slice(0, MAX_RESULTS)
   return {

@@ -25,68 +25,22 @@
     </Button>
 
     <template v-if="open">
-      <div class="flex flex-col gap-1 px-2">
-        <span class="text-xs text-muted-foreground">
-          {{ t('blankCanvasAgent.prototypeStates.user') }}
-        </span>
+      <div
+        v-for="row in rows"
+        :key="row.key"
+        class="flex flex-col gap-1 px-2 last:pb-1"
+      >
+        <span class="text-xs text-muted-foreground">{{ row.label }}</span>
         <ToggleGroup
-          :model-value="user"
-          type="single"
-          :allow-empty="false"
-          class="justify-start"
-          data-testid="blank-canvas-prototype-user"
-          @update:model-value="pickUser"
-        >
-          <ToggleGroupItem
-            v-for="option in userOptions"
-            :key="option.value"
-            :value="option.value"
-            size="sm"
-            class="px-2"
-          >
-            {{ option.label }}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-
-      <div class="flex flex-col gap-1 px-2">
-        <span class="text-xs text-muted-foreground">
-          {{ t('blankCanvasAgent.prototypeStates.shell') }}
-        </span>
-        <ToggleGroup
-          :model-value="treatment"
-          type="single"
-          :allow-empty="false"
-          class="justify-start"
-          data-testid="blank-canvas-prototype-shell"
-          @update:model-value="pickShell"
-        >
-          <ToggleGroupItem
-            v-for="option in shellOptions"
-            :key="option.value"
-            :value="option.value"
-            size="sm"
-            class="px-2"
-          >
-            {{ option.label }}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-
-      <div class="flex flex-col gap-1 px-2 pb-1">
-        <span class="text-xs text-muted-foreground">
-          {{ t('blankCanvasAgent.prototypeStates.search') }}
-        </span>
-        <ToggleGroup
-          :model-value="search"
+          :model-value="row.value"
           type="single"
           :allow-empty="false"
           class="flex-wrap justify-start"
-          data-testid="blank-canvas-prototype-search"
-          @update:model-value="pickSearch"
+          :data-testid="`blank-canvas-prototype-${row.key}`"
+          @update:model-value="row.pick"
         >
           <ToggleGroupItem
-            v-for="option in searchOptions"
+            v-for="option in row.options"
             :key="option.value"
             :value="option.value"
             size="sm"
@@ -101,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -115,59 +69,83 @@ import { useShellTreatment } from './shellTreatment'
 
 type SearchState = 'empty' | SampleQuery
 
+interface Option<V extends string> {
+  value: V
+  label: string
+}
+
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user } = usePrototypeStates()
+const { user, matching } = usePrototypeStates()
+const { treatment } = useShellTreatment()
 const open = ref(true)
 const search = ref<SearchState>('empty')
 
-const userOptions = [
-  { value: 'real', label: t('blankCanvasAgent.prototypeStates.realUser') },
-  {
-    value: 'returning',
-    label: t('blankCanvasAgent.prototypeStates.returningUser')
-  },
-  { value: 'new', label: t('blankCanvasAgent.prototypeStates.newUser') }
-] as const
+const label = (key: string) => t(`blankCanvasAgent.prototypeStates.${key}`)
 
-const searchOptions = [
-  { value: 'empty', label: t('blankCanvasAgent.prototypeStates.emptyQuery') },
-  {
-    value: 'strongMatch',
-    label: t('blankCanvasAgent.prototypeStates.strongMatch')
-  },
-  {
-    value: 'partialMatch',
-    label: t('blankCanvasAgent.prototypeStates.partialMatch')
-  },
-  { value: 'noMatch', label: t('blankCanvasAgent.prototypeStates.noMatch') }
-] as const
-
-const { treatment } = useShellTreatment()
-const shellOptions = [
-  { value: 'none', label: t('blankCanvasAgent.prototypeStates.shellNone') },
-  { value: 'scrim', label: t('blankCanvasAgent.prototypeStates.shellScrim') },
-  {
-    value: 'hideToolbars',
-    label: t('blankCanvasAgent.prototypeStates.shellHideToolbars')
+function picker<V extends string>(
+  options: readonly Option<V>[],
+  apply: (value: V) => void
+) {
+  return (value: unknown) => {
+    const next = options.find((option) => option.value === value)?.value
+    if (next) apply(next)
   }
+}
+
+const userOptions = [
+  { value: 'real', label: label('realUser') },
+  { value: 'returning', label: label('returningUser') },
+  { value: 'new', label: label('newUser') }
+] as const
+const shellOptions = [
+  { value: 'none', label: label('shellNone') },
+  { value: 'scrim', label: label('shellScrim') },
+  { value: 'hideToolbars', label: label('shellHideToolbars') }
+] as const
+const matchingOptions = [
+  { value: 'strict', label: label('matchingStrict') },
+  { value: 'weak', label: label('matchingWeak') }
+] as const
+const searchOptions = [
+  { value: 'empty', label: label('emptyQuery') },
+  { value: 'strongMatch', label: label('strongMatch') },
+  { value: 'partialMatch', label: label('partialMatch') },
+  { value: 'noMatch', label: label('noMatch') }
 ] as const
 
-function pickShell(value: unknown): void {
-  const next = shellOptions.find((option) => option.value === value)?.value
-  if (next) treatment.value = next
-}
-
-function pickUser(value: unknown): void {
-  const next = userOptions.find((option) => option.value === value)?.value
-  if (next) user.value = next
-}
-
-function pickSearch(value: unknown): void {
-  const state = searchOptions.find((option) => option.value === value)?.value
-  if (!state) return
-  search.value = state
-  emit('setQuery', state === 'empty' ? '' : SAMPLE_QUERIES[state])
-}
+const rows = computed(() => [
+  {
+    key: 'user',
+    label: label('user'),
+    value: user.value,
+    options: userOptions,
+    pick: picker(userOptions, (next) => (user.value = next))
+  },
+  {
+    key: 'shell',
+    label: label('shell'),
+    value: treatment.value,
+    options: shellOptions,
+    pick: picker(shellOptions, (next) => (treatment.value = next))
+  },
+  {
+    key: 'matching',
+    label: label('matching'),
+    value: matching.value,
+    options: matchingOptions,
+    pick: picker(matchingOptions, (next) => (matching.value = next))
+  },
+  {
+    key: 'search',
+    label: label('search'),
+    value: search.value,
+    options: searchOptions,
+    pick: picker(searchOptions, (next) => {
+      search.value = next
+      emit('setQuery', next === 'empty' ? '' : SAMPLE_QUERIES[next])
+    })
+  }
+])
 </script>

@@ -77,6 +77,19 @@ describe('matchTemplates', () => {
     ).toEqual({ matches: [], strong: false, searched: true })
   })
 
+  it('keeps weak hits when the coverage cutoff is off', () => {
+    const query = 'video octopus saxophone jazz'
+
+    expect(matchTemplates(index, byName, query).matches).toEqual([])
+
+    const weak = matchTemplates(index, byName, query, { minCoverage: 0 })
+    expect(weak.matches.map(({ template }) => template.name)).toContain(
+      'video_i2v'
+    )
+    expect(weak.matches[0]?.coverage).toBe(0.25)
+    expect(weak.strong).toBe(false)
+  })
+
   it('returns nothing, unsearched, for a query of filler words', () => {
     expect(matchTemplates(index, byName, 'make it for me')).toEqual({
       matches: [],
