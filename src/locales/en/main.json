@@ -1633,7 +1633,8 @@
       "delete": "Delete",
       "removeJob": "Remove job",
       "copyErrorMessage": "Copy error message",
-      "reportError": "Report error"
+      "reportError": "Report error",
+      "askAgentAboutFailure": "Ask agent about this failure"
     },
     "toggleJobHistory": "Toggle Job History",
     "jobHistory": "Job History",
@@ -1658,6 +1659,7 @@
       "failedAfter": "Failed after",
       "errorMessage": "Error message",
       "report": "Report",
+      "askAgent": "Ask agent",
       "queuePositionValue": "~{count} job ahead of yours | ~{count} jobs ahead of yours",
       "eta": {
         "seconds": "~{count} second | ~{count} seconds",
@@ -2357,6 +2359,7 @@
     "defaultTitle": "An error occurred",
     "loadWorkflowTitle": "Loading aborted due to error reloading workflow data",
     "queueOpenWorkflowFailedTitle": "Failed to Open Workflow",
+    "jobWorkflowUnavailableForAgent": "Couldn't open the workflow this job ran, so the agent can't look at it.",
     "noStackTrace": "No stacktrace available",
     "extensionFileHint": "This may be due to the following script",
     "promptExecutionError": "Prompt execution failed",
@@ -6664,7 +6667,8 @@
         "ask": "Fix this issue. | Fix these issues."
       },
       "job_failure": {
-        "ask": "Why did this fail?"
+        "ask": "Why did this fail?",
+        "label": "Failed job"
       },
       "node_search": {
         "ask": "Find the node pack for this and install it.",

@@ -1,0 +1,202 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type {
+  ComfyWorkflow,
+  LoadedComfyWorkflow
+} from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDialogService } from '@/services/dialogService'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
+import type { TaskItemImpl } from '@/stores/queueStore'
+
+import { useAskAgentAboutJob } from './useAskAgentAboutJob'
+
+const port = vi.hoisted(() => ({
+  canAskAgent: { value: true },
+  askAgentAboutIssues:
+    vi.fn<
+      (context: AgentErrorContext, options?: AskAgentOptions) => Promise<void>
+    >()
+}))
+vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
+  useAskAgentPort: () => port as never
+}))
+vi.mock(import('@/platform/workflow/core/services/workflowService'))
+vi.mock(import('@/services/dialogService'))
+const getJobWorkflowMock = vi.hoisted(() => vi.fn())
+vi.mock<unknown>(import('@/services/jobOutputCache'), () => ({
+  getJobWorkflow: getJobWorkflowMock
+}))
+
+function tab(path: string, id: string): LoadedComfyWorkflow {
+  return fromPartial<LoadedComfyWorkflow>({
+    path,
+    filename: path.split('/').pop()!.replace('.json', ''),
+    activeState: { id }
+  })
+}
+
+const task = fromPartial<TaskItemImpl>({
+  jobId: 'job-1',
+  workflowId: 'wf-job',
+  errorMessage: 'boom'
+})
+
+const consent = { granted: true }
+const attached: AgentErrorContext[] = []
+
+describe('useAskAgentAboutJob', () => {
+  beforeEach(() => {
+    consent.granted = true
+    attached.length = 0
+    port.askAgentAboutIssues.mockImplementation(
+      async (context: AgentErrorContext, options?: AskAgentOptions) => {
+        if (!consent.granted) return
+        if (options?.beforeAttach && !(await options.beforeAttach())) return
+        attached.push({
+          ...context,
+          workflowName:
+            context.workflowName ?? useWorkflowStore().activeWorkflow?.filename
+        })
+      }
+    )
+  })
+
+  it("switches to the job's open workflow tab before asking", async () => {
+    const store = useWorkflowStore()
+    const jobTab = tab('workflows/portrait.json', 'wf-job')
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open'), jobTab],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    vi.mocked(useWorkflowService().openWorkflow).mockImplementation(
+      async (workflow) => {
+        store.activeWorkflow = workflow as LoadedComfyWorkflow
+        return true
+      }
+    )
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(jobTab)
+    expect(attached).toMatchObject([{ workflowName: 'portrait' }])
+  })
+
+  it("opens the job's workflow in a new tab when no tab holds it", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    const temp = tab('workflows/Job job-1.json', 'wf-job')
+    vi.mocked(store.createTemporary).mockReturnValue(temp)
+    getJobWorkflowMock.mockResolvedValue({ nodes: [] })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(store.createTemporary).toHaveBeenCalledWith('Job job-1.json', {
+      nodes: []
+    })
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(temp, {
+      initiator: 'user',
+      opening: 'brought_in'
+    })
+    expect(attached).toHaveLength(1)
+  })
+
+  it("asks without switching when the job's workflow is already active", async () => {
+    const store = useWorkflowStore()
+    const jobTab = tab('workflows/portrait.json', 'wf-job')
+    Object.assign(store, { openWorkflows: [jobTab], activeWorkflow: jobTab })
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(1)
+  })
+
+  it("explains and asks nothing when the job's workflow cannot be found", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    getJobWorkflowMock.mockResolvedValue(undefined)
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledWith(
+      new Error(
+        "Couldn't open the workflow this job ran, so the agent can't look at it."
+      ),
+      expect.objectContaining({ title: 'Failed to Open Workflow' })
+    )
+    expect(attached).toHaveLength(0)
+  })
+
+  it("explains and asks nothing when switching to the job's tab fails", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [
+        tab('workflows/open.json', 'wf-open'),
+        tab('workflows/portrait.json', 'wf-job')
+      ],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(false)
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
+    expect(attached).toHaveLength(0)
+  })
+
+  it('opens the job workflow instead of matching an unloaded tab when the job has no workflow id', async () => {
+    const store = useWorkflowStore()
+    const unloaded = fromPartial<ComfyWorkflow>({
+      path: 'workflows/unloaded.json',
+      filename: 'unloaded',
+      activeState: null
+    })
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open'), unloaded],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    const temp = tab('workflows/Job job-2.json', 'wf-temp')
+    vi.mocked(store.createTemporary).mockReturnValue(temp)
+    getJobWorkflowMock.mockResolvedValue({ nodes: [] })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-2', errorMessage: 'boom' }),
+      'Failed job'
+    )
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalledWith(unloaded)
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(temp, {
+      initiator: 'user',
+      opening: 'brought_in'
+    })
+  })
+
+  it('leaves the person on their tab when they back out of consent', async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [
+        tab('workflows/open.json', 'wf-open'),
+        tab('workflows/portrait.json', 'wf-job')
+      ],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    consent.granted = false
+
+    await useAskAgentAboutJob().ask(task, 'Failed job')
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
+  })
+})
