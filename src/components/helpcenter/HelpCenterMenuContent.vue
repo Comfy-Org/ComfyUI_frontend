@@ -7,47 +7,41 @@
     <!-- Main Menu Items -->
     <div class="w-full">
       <nav class="flex w-full flex-col gap-2" role="menubar">
-        <button
-          v-for="(menuItem, index) in menuItems"
-          v-show="menuItem.visible !== false"
-          :key="menuItem.key"
-          :style="{ order: index * 2 }"
-          type="button"
-          class="help-menu-item"
-          :class="{ 'more-item': menuItem.key === 'more' }"
-          :data-testid="`help-menu-item-${menuItem.key}`"
-          role="menuitem"
-          @click="menuItem.action"
-          @mouseenter="onMenuItemHover(menuItem.key, $event)"
-          @mouseleave="onMenuItemLeave(menuItem.key)"
-        >
-          <div class="help-menu-icon-container">
-            <div class="help-menu-icon">
-              <component
-                :is="menuItem.icon"
-                v-if="typeof menuItem.icon === 'object'"
-                :size="16"
-              />
-              <i v-else :class="menuItem.icon" />
+        <template v-for="menuItem in menuItems" :key="menuItem.key">
+          <button
+            v-show="menuItem.visible !== false"
+            type="button"
+            class="help-menu-item"
+            :class="{ 'more-item': menuItem.key === 'more' }"
+            :data-testid="`help-menu-item-${menuItem.key}`"
+            role="menuitem"
+            @click="menuItem.action"
+            @mouseenter="onMenuItemHover(menuItem.key, $event)"
+            @mouseleave="onMenuItemLeave(menuItem.key)"
+          >
+            <div class="help-menu-icon-container">
+              <div class="help-menu-icon">
+                <component
+                  :is="menuItem.icon"
+                  v-if="typeof menuItem.icon === 'object'"
+                  :size="16"
+                />
+                <i v-else :class="menuItem.icon" />
+              </div>
+              <div v-if="menuItem.showRedDot" class="menu-red-dot" />
             </div>
-            <div v-if="menuItem.showRedDot" class="menu-red-dot" />
-          </div>
-          <span class="menu-label">{{ menuItem.label }}</span>
-          <i
-            v-if="menuItem.showExternalIcon"
-            class="ml-auto icon-[lucide--external-link] text-primary"
+            <span class="menu-label">{{ menuItem.label }}</span>
+            <i
+              v-if="trailingIcon(menuItem)"
+              :class="cn('ml-auto', trailingIcon(menuItem))"
+            />
+          </button>
+          <ContentDivider
+            v-if="menuItem.key === dividerAfter"
+            role="separator"
+            :width="1"
           />
-          <i
-            v-if="menuItem.key === 'more'"
-            class="ml-auto icon-[lucide--chevron-right]"
-          />
-        </button>
-        <ContentDivider
-          v-if="showAskAgent"
-          role="separator"
-          :width="1"
-          :style="{ order: askAgentDividerOrder }"
-        />
+        </template>
       </nav>
       <div
         class="flex h-4 flex-col items-center justify-between self-stretch p-2"
@@ -163,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
@@ -484,9 +479,12 @@ const menuItems = computed<MenuItem[]>(() => {
   return items
 })
 
-const askAgentDividerOrder = computed(
-  () => menuItems.value.findIndex((item) => item.key === 'help') * 2 + 1
-)
+function trailingIcon({ key, showExternalIcon }: MenuItem): string | null {
+  if (showExternalIcon) return 'icon-[lucide--external-link] text-primary'
+  return key === 'more' ? 'icon-[lucide--chevron-right]' : null
+}
+
+const dividerAfter = computed(() => (showAskAgent.value ? 'help' : null))
 
 // Utility Functions
 const trackResourceClick = (

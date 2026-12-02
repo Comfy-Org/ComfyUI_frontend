@@ -334,9 +334,16 @@ describe('HelpCenterMenuContent ask agent item', () => {
   it('separates the agent group from the rest with a divider after Help & Support', () => {
     renderComponent()
 
-    const help = screen.getByRole('menuitem', { name: 'Help & Support' })
+    const items = screen.getAllByRole('menuitem')
+    const help = items.findIndex(
+      (item) => item.textContent.trim() === 'Help & Support'
+    )
     const separator = screen.getByRole('separator')
-    expect(Number(separator.style.order)).toBe(Number(help.style.order) + 1)
+    const follows = (a: Node, b: Node) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+    expect(follows(items[help], separator)).toBe(true)
+    expect(follows(separator, items[help + 1])).toBe(true)
   })
 
   it('opens the agent panel from the help center and closes the menu', async () => {
