@@ -2838,6 +2838,11 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       })
       expect(row.queryByTestId('deployment-row-spinner')).toBeNull()
       expect(
+        row
+          .getByTestId('deployment-row-progress')
+          .classList.contains('animate-pulse')
+      ).toBe(stage === 'deploying')
+      expect(
         within(screen.getByTestId(`deployment-row-${D1}`)).queryByTestId(
           'deployment-row-progress'
         )

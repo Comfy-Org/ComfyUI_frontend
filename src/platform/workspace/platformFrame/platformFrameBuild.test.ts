@@ -229,49 +229,55 @@ describe('buildRowProgress', () => {
       when: 'two of five steps took four minutes',
       build: at('building', { step: 3, of: 5, at: NOW }),
       now: NOW,
-      expected: { percent: 40, minutesLeft: 6 }
+      expected: { percent: 40, minutesLeft: 6, deploying: false }
     },
     {
       when: 'two minutes pass inside the third step',
       build: at('building', { step: 3, of: 5, at: NOW }),
       now: NOW + 2 * MINUTE,
-      expected: { percent: 40, minutesLeft: 4 }
+      expected: { percent: 40, minutesLeft: 4, deploying: false }
     },
     {
       when: 'the last step is running',
       build: at('building', { step: 5, of: 5, at: NOW }),
       now: NOW,
-      expected: { percent: 80, minutesLeft: 1 }
+      expected: { percent: 80, minutesLeft: 1, deploying: false }
     },
     {
       when: 'the first step is running',
       build: at('building', { step: 1, of: 5, at: NOW }),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null }
+      expected: { percent: 0, minutesLeft: null, deploying: false }
     },
     {
       when: 'no step has reported yet',
       build: at('building', null),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null }
+      expected: { percent: 0, minutesLeft: null, deploying: false }
     },
     {
       when: 'the step count is zero',
       build: at('building', { step: 3, of: 0, at: NOW }),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null }
+      expected: { percent: 0, minutesLeft: null, deploying: false }
     },
     {
       when: 'the step is negative',
       build: at('building', { step: -2, of: 5, at: NOW }),
       now: NOW,
-      expected: { percent: 0, minutesLeft: null }
+      expected: { percent: 0, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step runs past the total, still building',
+      build: at('building', { step: 7, of: 5, at: NOW }),
+      now: NOW,
+      expected: { percent: 100, minutesLeft: 1, deploying: false }
     },
     {
       when: 'it deploys, with no time from Platform',
       build: at('deploying', null),
       now: NOW,
-      expected: { percent: 100, minutesLeft: null }
+      expected: { percent: 100, minutesLeft: null, deploying: true }
     }
   ])(
     'reads $expected.percent% and $expected.minutesLeft min when $when',

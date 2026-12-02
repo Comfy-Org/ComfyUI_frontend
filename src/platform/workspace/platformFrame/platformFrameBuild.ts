@@ -84,6 +84,7 @@ export function isInFlight(build: FollowedBuild | null): boolean {
 export interface BuildRowProgress {
   percent: number
   minutesLeft: number | null
+  deploying: boolean
 }
 
 const MS_PER_MINUTE = 60_000
@@ -115,10 +116,11 @@ export function buildRowProgress(
   build: FollowedBuild,
   now: number
 ): BuildRowProgress {
-  if (build.stage !== 'building') return { percent: 100, minutesLeft: null }
+  if (build.stage !== 'building')
+    return { percent: 100, minutesLeft: null, deploying: true }
   const steps = stepCount(build, now)
   const percent = steps ? Math.round((steps.finished / steps.of) * 100) : 0
-  return { percent, minutesLeft: minutesLeft(build, now) }
+  return { percent, minutesLeft: minutesLeft(build, now), deploying: false }
 }
 
 export function holdsFrame(build: FollowedBuild | null): boolean {

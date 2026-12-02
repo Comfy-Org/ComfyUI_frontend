@@ -3,7 +3,7 @@
     :class="
       cn(
         'pointer-events-none absolute inset-y-0 left-0 -z-10 bg-primary/20 transition-[width] duration-500',
-        percent === 100 && 'animate-pulse'
+        pulse && 'animate-pulse'
       )
     "
     :style="{ width: `${percent}%` }"
@@ -15,7 +15,8 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 
-const { percent } = defineProps<{
+const { percent, pulse } = defineProps<{
   percent: number
+  pulse: boolean
 }>()
 </script>

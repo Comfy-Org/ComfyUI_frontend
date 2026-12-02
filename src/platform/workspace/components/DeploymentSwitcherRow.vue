@@ -24,6 +24,7 @@
         <DeploymentSwitcherRowFill
           v-if="progress"
           :percent="progress.percent"
+          :pulse="progress.deploying"
         />
         <DeploymentStatusIcon
           :tone
