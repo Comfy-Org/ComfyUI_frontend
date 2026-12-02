@@ -22,6 +22,7 @@
         variant="inverted"
         size="icon-lg"
         :aria-label="$t('queue.held.resumeSelected')"
+        :disabled="!canResume"
         class="hover:bg-background/10"
         @click="emit('resume')"
       >
@@ -45,7 +46,10 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 
-const { count } = defineProps<{ count: number }>()
+const { count, canResume } = defineProps<{
+  count: number
+  canResume: boolean
+}>()
 
 const emit = defineEmits<{
   deselect: []

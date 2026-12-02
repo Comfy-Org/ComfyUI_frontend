@@ -58,7 +58,9 @@ const JobAssetsListStub = defineComponent({
       triggerMenu: (item: JobListItem, event: Event) =>
         emit('menu', item, event),
       selectHeld: () =>
-        emit('update:selectedJobIds', ['held-1', 'held-2', 'gone'])
+        emit('update:selectedJobIds', ['held-1', 'held-2', 'gone']),
+      selectFrozen: () => emit('update:selectedJobIds', ['held-1', 'frozen-1']),
+      selectOnlyFrozen: () => emit('update:selectedJobIds', ['frozen-1'])
     }
   },
   template: `
@@ -74,6 +76,8 @@ const JobAssetsListStub = defineComponent({
       <button data-testid="stub-menu-second" @click="triggerMenu(secondJob, $event)" />
       <button data-testid="stub-menu-context" @contextmenu="triggerMenu(testJob, $event)" />
       <button data-testid="stub-select-held" @click="selectHeld()" />
+      <button data-testid="stub-select-frozen" @click="selectFrozen()" />
+      <button data-testid="stub-select-only-frozen" @click="selectOnlyFrozen()" />
     </div>
   `
 })
@@ -164,13 +168,22 @@ describe('QueueOverlayExpanded', () => {
       {
         key: 'today',
         label: 'Today',
-        items: ['held-1', 'held-2'].map((id) => ({
-          id,
-          title: 'On hold',
-          meta: 'Budget used up',
-          state: 'held',
-          canResume: true
-        }))
+        items: [
+          ...['held-1', 'held-2'].map((id) => ({
+            id,
+            title: 'On hold',
+            meta: 'Budget used up',
+            state: 'held' as const,
+            canResume: true
+          })),
+          {
+            id: 'frozen-1',
+            title: 'On hold',
+            meta: 'Budget used up',
+            state: 'held',
+            canResume: false
+          }
+        ]
       }
     ]
 
@@ -268,6 +281,32 @@ describe('QueueOverlayExpanded', () => {
       expect(
         screen.queryByTestId('held-job-selection-bar')
       ).not.toBeInTheDocument()
+    })
+
+    it('cancels every selected held row but resumes only those the server lets the caller resume', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-frozen'))
+      expect(screen.getByText('2 selected')).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Resume selected' }))
+      await user.click(screen.getByRole('button', { name: 'Cancel job' }))
+
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(['held-1'])
+      expect(heldJobActions.cancelJobs).toHaveBeenCalledWith([
+        'held-1',
+        'frozen-1'
+      ])
+    })
+
+    it('disables Resume when no selected row can be resumed', async () => {
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-only-frozen'))
+
+      expect(
+        screen.getByRole('button', { name: 'Resume selected' })
+      ).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Cancel job' })).toBeEnabled()
     })
 
     it('keeps the rows that failed to cancel selected', async () => {

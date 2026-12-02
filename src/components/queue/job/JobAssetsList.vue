@@ -52,7 +52,10 @@
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
             >
-              <template v-if="heldJobActions && row.job.canResume" #leading>
+              <template
+                v-if="heldJobActions && row.job.state === 'held'"
+                #leading
+              >
                 <Checkbox
                   :model-value="selectedJobIds.includes(row.job.id)"
                   :aria-label="t('queue.held.select')"

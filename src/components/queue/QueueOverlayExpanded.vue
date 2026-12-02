@@ -32,11 +32,9 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="
-          flags.workspaceBudgetsHardCapsEnabled &&
-          selectedResumableJobIds.length
-        "
-        :count="selectedResumableJobIds.length"
+        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        :count="selectedHeldIds.length"
+        :can-resume="selectedResumableJobIds.length > 0"
         @deselect="selectedHeldJobIds = []"
         @resume="resumeSelected"
         @cancel="cancelSelected"
@@ -93,14 +91,21 @@ const emit = defineEmits<{
 const { flags } = useFeatureFlags()
 const { resumeJobs, cancelJobs } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
-const selectedResumableJobIds = computed(() => {
-  const resumable = new Set(
-    displayedJobGroups.flatMap((group) =>
-      group.items.filter((item) => item.canResume).map((item) => item.id)
-    )
+const heldJobs = computed(() =>
+  displayedJobGroups.flatMap((group) =>
+    group.items.filter((item) => item.state === 'held')
   )
-  return selectedHeldJobIds.value.filter((id) => resumable.has(id))
-})
+)
+
+function selectedAmong(jobs: JobListItem[]) {
+  const ids = new Set(jobs.map((job) => job.id))
+  return selectedHeldJobIds.value.filter((id) => ids.has(id))
+}
+
+const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const selectedResumableJobIds = computed(() =>
+  selectedAmong(heldJobs.value.filter((job) => job.canResume))
+)
 
 async function resumeSelected() {
   const outcome = await resumeJobs(selectedResumableJobIds.value)
@@ -112,7 +117,7 @@ async function resumeSelected() {
 }
 
 async function cancelSelected() {
-  const cancelled = new Set(await cancelJobs(selectedResumableJobIds.value))
+  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
     (id) => !cancelled.has(id)
   )

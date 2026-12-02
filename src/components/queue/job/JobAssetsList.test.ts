@@ -548,7 +548,7 @@ describe('JobAssetsList', () => {
       expect(onResumeItem).toHaveBeenCalledWith(job)
     })
 
-    it('shows neither Resume nor a checkbox when the server says the caller cannot resume', async () => {
+    it('offers a checkbox for cancelling but no Resume when the server says the caller cannot resume', async () => {
       const job = heldJob({ canResume: false })
       const { container } = renderJobAssetsList({
         jobs: [job],
@@ -560,7 +560,9 @@ describe('JobAssetsList', () => {
       expect(
         screen.queryByRole('button', { name: 'Resume' })
       ).not.toBeInTheDocument()
-      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('checkbox', { name: 'Select job' })
+      ).toBeInTheDocument()
     })
 
     it('adds and removes a resumable held job from the selection', async () => {
