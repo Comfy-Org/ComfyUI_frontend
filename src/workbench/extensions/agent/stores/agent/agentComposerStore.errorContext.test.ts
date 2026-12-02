@@ -288,4 +288,22 @@ describe('agentComposerStore error context', () => {
 
     expect(store.prompt.text).toBe(` ${ASKS.node_search}`)
   })
+
+  it('replaces an untouched ask that sits next to a workflow reference', () => {
+    const store = useAgentComposerStore()
+    store.applyEditorPrompt({
+      text: '',
+      references: [{ kind: 'workflow', id: 'wf-a', name: 'a', textOffset: 0 }]
+    })
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+
+    store.setErrorContext(...askFor('node_search', 'ipadapter'))
+
+    expect(store.prompt.text).toContain(ASKS.node_search)
+    expect(store.prompt.text).not.toContain(ASKS.job_failure)
+    expect(store.prompt.references).toMatchObject([
+      { kind: 'error', context: { entryPoint: 'node_search' } },
+      { kind: 'workflow', id: 'wf-a' }
+    ])
+  })
 })
