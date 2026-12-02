@@ -111,17 +111,23 @@ This ADR records how the API reaches widgets through those owners.
    node to fit with `expandToFitContent()`.
    - Vue nodes read it too, since #23428 (17 Nov): `WidgetGrid.vue` sizes
      each row from the shared `getWidgetSizing`, which gives a widget with a
-     `computeSize` a fixed row (`flex-none`, `min-height` of that height),
-     and a DOM widget without one a growing row that shares the free
-     height. So in both renderers a widget given a height keeps it and the
-     others share what is left; under Vue nodes the height is the row's
-     least, so content taller than it makes the row taller. An earlier text
+     `computeSize` a fixed row (`flex-none`, and since #24177 a `height` of
+     that height rather than a `min-height`), and a DOM widget without one a
+     growing row that shares the free height. So in both renderers a widget
+     given a height keeps it and the others share what is left. An earlier text
      of this decision, and the JSDoc of `setHeight`, `MountDef.height`,
      `CanvasDef.height` and `WidgetTypeDef.height`, said Vue nodes shared the
      free height whatever the height, which #23428 made untrue; the renderer
      tests (`LGraphNode.nodeApi.test.ts` under Vue nodes,
      `widgetCollection.test.ts` on the canvas) caught it, and the JSDoc now
      makes the claim for both renderers.
+   - In a fixed-height DOM widget's row, the control that holds the widget
+     stretches to the row, as in growable and legacy rows. It used to be
+     centred (`self-center`), so it took its content's height: a canvas
+     widget, which sizes its `<canvas>` from that control, drew on a canvas
+     0px tall while the row held its height. The Vue renderer test checks
+     the control's layout class; `canvasWidgetHeight.spec.ts` in
+     `browser_tests/` reads the `<canvas>` element's own height.
 9. `add(def)` adds a widget with `addCustomWidget` from a copy of the
    definition, its type in lower case as the host's `addWidget` makes it (so
    `'COMBO'` is a combo and is checked as one), with `serialize`,
