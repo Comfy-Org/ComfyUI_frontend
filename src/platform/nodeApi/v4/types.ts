@@ -386,7 +386,7 @@ export interface SlotCollection<THandle> {
 }
 
 export interface DefRegistry {
-  /** Replays `apply` for matching types and later registrations; hooks affect newly joined nodes until disposed.
+  /** Runs `apply` for each type `selector` lists, now and whenever it registers; hooks affect newly joined nodes until disposed.
    * Pass the `registerPack` result to scope these hooks and their saved fields to that pack. */
   extend(
     packId: PackId,
@@ -429,12 +429,8 @@ export interface NodeColor {
   readonly groupColor: string
 }
 
-export type DefSelector =
-  | string
-  | readonly string[]
-  | RegExp
-  | { readonly category: string | RegExp }
-  | ((def: NodeDef) => boolean)
+/** The types an extension applies to: a type name, or a list of at least one. A pattern, a test, a category or `'*'` is refused. */
+export type DefSelector = string | readonly string[]
 
 /**
  * Extends one node type. Its methods throw a `TypeError` once the callback

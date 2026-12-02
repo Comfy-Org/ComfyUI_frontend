@@ -81,8 +81,8 @@ flowchart LR
    of and each type `define` registered, in first-registration order, with a
    frozen JSON copy of the host's definition as the hook heard it, before the
    extensions after it change it (the image upload extension adds an `upload`
-   input, for example). So `get`, a function selector and `builder.def` see
-   the same declaration whenever `extend` runs. A type registered again
+   input, for example). So `get` and `builder.def` see the same declaration
+   whenever `extend` runs. A type registered again
    replaces its entry in place.
 3. `extend(packId, selector, apply)` calls `apply` with a builder for each
    type the selector picks: at once for indexed types, and later for each
@@ -93,19 +93,23 @@ flowchart LR
    pack extends while its module evaluates: the 63 `extend` calls not at the
    top of their module, in 30 packs, run in a loop or a function the module
    calls as it loads.
-4. A selector is a type name, a list of names, a `RegExp` tested against the
-   name, `{ category }` with a name or a `RegExp`, or a function given the
-   definition; stored packs use each form. A pattern is copied without its
-   `g` and `y` flags, so it answers the same for every type. A function
-   selector runs through the listener isolation of
-   ADR-EXTENSIONS-NODE-API-0070 decision 14: one that throws is reported and
-   does not pick the type, and only `true` picks it. The definition is built
-   only when a function selector or an `apply` needs it, once per
-   registration.
+4. A selector is a type name or a list of at least one name: an extension
+   lists the types it extends. The definition is built only when an `apply`
+   needs it, once per registration.
+   - The 4.0 proposal also took a `RegExp` tested against the name,
+     `{ category }` with a name or a `RegExp`, and a function given the
+     definition. They are withdrawn, and with them every generic extend:
+     `extend` refuses a pattern, a test, a category and the name `'*'`. In
+     the converted corpus (mxToolkit excluded) 44 calls in 22 packs pass a
+     `RegExp` (`/.*/` and `/./` among them), about 32 calls in 13 packs a
+     function and 1 call a category; 124 calls in 46 packs pass a name and 29
+     calls in 10 packs a list. The converter turns a pattern or test that
+     matches a fixed set of the pack's own types, read from its stored server
+     definitions, into that list, and lists every other one for a person; that
+     feature stays on V1 for now.
 5. Anything else is refused with a `TypeError` before anything is
-   registered: a value of another kind, an object with fields other than
-   `category`, a category that is neither text nor a pattern, a list holding a
-   non-name, or an `apply` that is not a function. A selector, definition or
+   registered: a value of another kind, an empty list or name, a list holding
+   a non-name, or an `apply` that is not a function. A selector, definition or
    menu item whose reads throw, as a revoked `Proxy`'s do, is refused with a
    `TypeError` naming the member, not with the error it threw; only the
    API's own refusal (`isInvalidArgument`) passes through as it is.
@@ -352,7 +356,7 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     builder, as `extend`'s is, and adds the type's own hooks. They are
     applied as an extension of that registration only, before the type is
     announced, so they run before any other extension's hooks on the type,
-    an all-type `extend` made earlier included, and they are removed by the
+    one made earlier included, and they are removed by the
     definition's disposer; a type registered later under the same name does
     not get them. They reach only nodes made from that registration's class,
     or a class that extends it: a node of an earlier definition of the name
@@ -365,9 +369,8 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       builder's hooks under a second spelling and are withdrawn: `define`
       refuses them as unknown fields. Every converted define (17 in 9 packs)
       used them, always with `onCreated`; the converter moves them into
-      `apply`. A plain `extend` of the type would not do: it runs after the
-      25 all-type `extend` calls of 14 converted packs and outlives the
-      type.
+      `apply`. A plain `extend` of the type would not do: it runs after any
+      extension of the type made earlier and outlives the type.
 
 Both join paths deliver `onCreated` before `onConfigured`, although
 `LGraphNode.configure` can run before or after `LGraph.add`:

@@ -74,7 +74,7 @@ describe('registering node types and extensions at the edges', () => {
       registerMalformed('Malformed', fields)
       const applied = vi.fn()
 
-      const stop = defs.extend(packId, /./, applied)
+      const stop = defs.extend(packId, ['Fine', 'Malformed'], applied)
 
       expect(defs.all().map((def) => def.type)).toEqual(['Fine', 'Malformed'])
       expect(applied).toHaveBeenCalledTimes(2)
@@ -151,7 +151,11 @@ describe('registering node types and extensions at the edges', () => {
       registerHost('Fine')
       const applied = vi.fn()
 
-      const stop = defs.extend(packId, /./, applied)
+      const stop = defs.extend(
+        packId,
+        ['Unreadable', 'Fine', 'Later', 'AfterStop'],
+        applied
+      )
       registerHost('Later')
 
       expect(applied.mock.calls.map(([builder]) => builder.def.type)).toEqual([
@@ -316,10 +320,10 @@ describe('registering node types and extensions at the edges', () => {
       expect(order).toEqual(['outer', 'inner'])
     })
 
-    it('runs a definition’s own hooks before an all-type extension made earlier', () => {
+    it('runs a definition’s own hooks before an extension of its type made earlier', () => {
       const order: string[] = []
       onTestFinished(
-        defs.extend(packId, /.*/, (builder) => {
+        defs.extend(packId, 'Defined', (builder) => {
           builder.onCreated(() => order.push('extension created'))
           builder.onRemoved(() => order.push('extension removed'))
         })
@@ -341,10 +345,10 @@ describe('registering node types and extensions at the edges', () => {
       ])
     })
 
-    it('disposes a definition’s own hooks with its type, while an all-type extension made earlier stays and runs after the next definition’s own', () => {
+    it('disposes a definition’s own hooks with its type, while an extension of its type made earlier stays and runs after the next definition’s own', () => {
       const order: string[] = []
       onTestFinished(
-        defs.extend(packId, /.*/, (builder) =>
+        defs.extend(packId, 'Defined', (builder) =>
           builder.onCreated(() => order.push('extension'))
         )
       )

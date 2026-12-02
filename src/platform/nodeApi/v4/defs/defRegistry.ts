@@ -29,7 +29,7 @@ import { SELECTOR_NEEDED, checkedSelector } from './defSelector'
 import { createExtensions } from './extensions'
 import type { NodeType } from './extensions'
 import { createHookDispatch } from './hookDispatch'
-import { categoryOfHostDef, nodeDefFromHost } from './nodeDef'
+import { nodeDefFromHost } from './nodeDef'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import { NODE_TYPE_HOOKS_NAME } from './nodeTypeHooksName'
 import { createTypeColors } from './typeColors'
@@ -80,7 +80,6 @@ export function createDefRegistry(
     try {
       extensions.typeRegistered({
         type: hostDef.name,
-        category: categoryOfHostDef(declared),
         nodeClass,
         def: () => nodeDefFromHost(declared, copyOfSaved)
       })
@@ -121,7 +120,6 @@ export function createDefRegistry(
     const nodeClass = registerDefinedType(checked, owner)
     const nodeType: NodeType = {
       type: checked.type,
-      category: checked.category,
       nodeClass,
       def: () => nodeDefFromDefinition(checked)
     }
