@@ -307,6 +307,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: true
   },
   {
+    id: 'Comfy.Cloud.AskBeforeCompatibilityCheck',
+    category: ['Comfy', 'Comfy Cloud', 'AskBeforeCompatibilityCheck'],
+    name: 'Ask before sending node and model names to check Comfy Cloud compatibility',
+    type: isCloud ? 'hidden' : 'boolean',
+    defaultValue: true
+  },
+  {
     id: 'Comfy.Desktop.CloudNotificationShown',
     name: 'Cloud notification shown',
     type: 'hidden',
@@ -407,6 +414,15 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Show width × height below the image preview',
     type: 'boolean',
     defaultValue: true
+  },
+  {
+    id: 'Comfy.VueNodes.HideSafeModelExtensions',
+    category: ['LiteGraph', 'Node Widget', 'HideSafeModelExtensions'],
+    name: 'Hide .safetensors and .sft extensions',
+    type: 'boolean',
+    defaultValue: true,
+    tooltip:
+      'Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames.'
   },
   {
     id: 'Comfy.Node.DownscaleImagePreviews',
@@ -1267,6 +1283,13 @@ export const CORE_SETTINGS: SettingParams[] = [
     name: 'Template library - Selected runs on filters',
     type: 'hidden',
     defaultValue: []
+  },
+  {
+    id: 'Comfy.Templates.HasOpenedLibrary',
+    name: 'Template library - Opened at least once',
+    type: 'hidden',
+    defaultValue: false,
+    versionAdded: '1.62.0'
   },
   {
     id: 'Comfy.Templates.SortBy',

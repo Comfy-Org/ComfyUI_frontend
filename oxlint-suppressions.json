@@ -209,11 +209,6 @@
       "count": 1
     }
   },
-  "src/extensions/core/load3d/exportMenuHelper.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/extensions/core/load3d/load3dSerialize.test.ts": {
     "comfy/prefer-array-containing": {
       "count": 1
@@ -733,11 +728,6 @@
       "count": 1
     }
   },
-  "src/renderer/core/layout/slots/syncSlotOffsets.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
-    }
-  },
   "src/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry.test.ts": {
     "comfy/no-unread-hoisted-mock-state": {
       "count": 1
@@ -947,11 +937,6 @@
   "src/services/nodeOrganizationService.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
-    }
-  },
-  "src/services/useNewUserService.test.ts": {
-    "comfy/no-unread-hoisted-mock-state": {
-      "count": 1
     }
   },
   "src/stores/apiKeyAuthStore.ts": {

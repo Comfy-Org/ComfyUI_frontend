@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { readBillingErrorCode } from '@comfyorg/account-core/billing'
+import {
+  addCreditsRefusalFor,
+  readBillingErrorCode
+} from '@comfyorg/account-core/billing'
 
+import { topupCheckoutFailure } from '@/platform/billing/addCredits/addCreditsFacts'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 import { failedTopup, pendingTopup, settledTopup } from './billingSdkTestUtils'
@@ -180,6 +184,44 @@ describe('projectTopupResult', () => {
 })
 
 describe('projectHostedTopupCheckoutResult', () => {
+  it.for([
+    {
+      name: 'a local refusal',
+      failure: {
+        status: 'error',
+        code: 'INVALID_AMOUNT',
+        details: { reason: 'above_max' }
+      }
+    },
+    {
+      name: 'a server refusal',
+      failure: {
+        status: 'error',
+        code: 'INVALID_AMOUNT',
+        httpStatus: 400,
+        serverCode: readBillingErrorCode({
+          code: 'INVALID_AMOUNT',
+          message: 'Amount is above the workspace limit.'
+        }),
+        details: { reason: 'above_max' }
+      }
+    }
+  ] as const)(
+    'keeps $name above-max through the SDK-to-Cloud error conversion',
+    ({ failure }) => {
+      let thrown: unknown
+      try {
+        projectHostedTopupCheckoutResult(failure)
+      } catch (error) {
+        thrown = error
+      }
+
+      expect(addCreditsRefusalFor(topupCheckoutFailure(thrown))).toEqual({
+        kind: 'amount_above_max'
+      })
+    }
+  )
+
   it.for([
     [{ status: 'error', code: 'INVALID_RETURN_URL' }, 'validation'],
     [{ status: 'error', code: 'NOT_AVAILABLE' }, 'api_rejected'],
