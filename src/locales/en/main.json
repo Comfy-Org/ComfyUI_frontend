@@ -3532,6 +3532,12 @@
           "raiseBudget": "Raise budget",
           "moreBudgets": "View {n} more budget at its limit | View {n} more budgets at their limit",
           "ofLimit": "of {limit} credits",
+          "cannotRaise": {
+            "workspace": "This workspace has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "user": "You've used your budget: {spent} of {limit} credits this month. You can run again on {resetDate}.",
+            "apiKey": "The API key you're using has used its budget: {spent} of {limit} credits this month. It can run again on {resetDate}.",
+            "deployment": "This deployment has used its budget: {spent} of {limit} credits this month, so it's paused. Start it again on {resetDate}."
+          },
           "scope": {
             "workspace": "Workspace",
             "member": "Member",

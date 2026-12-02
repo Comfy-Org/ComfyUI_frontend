@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 
 import OwnerBudgetRefusalDialog from './OwnerBudgetRefusalDialog.vue'
@@ -16,12 +17,22 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   otherBudgets: []
 }
 
-function renderDialog(refusal: OwnerBudgetRefusal, onClose = vi.fn()) {
-  render(OwnerBudgetRefusalDialog, {
-    props: { refusal, onClose },
-    global: { plugins: [i18n] }
-  })
-  return onClose
+function renderDialog(
+  refusal: OwnerBudgetRefusal,
+  onClose = vi.fn(),
+  canSetBudgets = true
+) {
+  return {
+    onClose,
+    ...render(OwnerBudgetRefusalDialog, {
+      props: {
+        refusal,
+        canSetBudgets: receiveServerFact('can_set_budgets', canSetBudgets),
+        onClose
+      },
+      global: { plugins: [i18n] }
+    })
+  }
 }
 
 describe('OwnerBudgetRefusalDialog', () => {
@@ -54,7 +65,7 @@ describe('OwnerBudgetRefusalDialog', () => {
   })
 
   it('links Raise budget to the platform Budgets tab in a new tab and closes', async () => {
-    const onClose = renderDialog(workspaceRefusal)
+    const { onClose } = renderDialog(workspaceRefusal)
     const link = screen.getByRole('link', { name: 'Raise budget' })
     link.addEventListener('click', (event) => event.preventDefault())
 
@@ -118,11 +129,60 @@ describe('OwnerBudgetRefusalDialog', () => {
   })
 
   it('closes from Close', async () => {
-    const onClose = renderDialog(workspaceRefusal)
+    const { onClose } = renderDialog(workspaceRefusal)
 
     const closeButtons = screen.getAllByRole('button', { name: 'Close' })
     await userEvent.click(closeButtons[closeButtons.length - 1])
 
     expect(onClose).toHaveBeenCalledOnce()
   })
+
+  it('replaces the shown budget when a later refusal arrives', async () => {
+    const { rerender } = renderDialog({ ...workspaceRefusal, cap: 'user' })
+
+    await rerender({
+      refusal: {
+        ...workspaceRefusal,
+        spentCredits: 9000,
+        limitCredits: 9000
+      }
+    })
+
+    expect(
+      screen.getByText('This workspace has used its budget: 9,000 of 9,000', {
+        exact: false
+      })
+    ).toBeVisible()
+    expect(
+      screen.queryByText("You've used your budget", { exact: false })
+    ).toBeNull()
+  })
+
+  it.for([
+    [
+      'workspace',
+      'This workspace has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15.'
+    ],
+    [
+      'user',
+      "You've used your budget: 5,000 of 5,000 credits this month. You can run again on Dec 15."
+    ],
+    [
+      'apiKey',
+      "The API key you're using has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15."
+    ],
+    [
+      'deployment',
+      "This deployment has used its budget: 5,000 of 5,000 credits this month, so it's paused. Start it again on Dec 15."
+    ]
+  ] as const)(
+    'offers no Raise budget for the %s cap when Cloud serves can_set_budgets false',
+    ([cap, sentence]) => {
+      renderDialog({ ...workspaceRefusal, cap }, vi.fn(), false)
+
+      expect(screen.getByText(sentence, { exact: false })).toBeVisible()
+      expect(screen.queryByRole('link', { name: 'Raise budget' })).toBeNull()
+      expect(screen.queryByText(/Raise/)).toBeNull()
+    }
+  )
 })
