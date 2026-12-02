@@ -297,7 +297,7 @@ export const zAgentLlmOpenAiError = z.object({
 })
 
 /**
- * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
+ * The model for this send. With `option_id` it is a selection's `send` object from GET /api/agent/features, posted verbatim; without it, an exact model id (an eval or a script). Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server. The role name `title` is refused with 422 `model_unavailable`.
  */
 export const zAgentModelSelection = z.object({
   model_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,127}$/),
@@ -343,7 +343,7 @@ export const zAgentFeatures = z.object({
 })
 
 /**
- * The immutable model selection receipt for an accepted turn.
+ * The immutable model selection receipt for an accepted exact-id turn (a `model_selection` with no `option_id`); no other send gets one.
  */
 export const zAgentModelReceipt = z.object({
   contract: z.enum(['v1']),
@@ -767,7 +767,7 @@ export const zAgentToolCallFrame = z.object({
 })
 
 /**
- * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. The model selection receipt is present when the backend supports its configured wire. A client that requested selection must treat a missing receipt as selection not applied.
+ * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. `model_selection`, the receipt, answers an exact-id request (a `model_selection` with no `option_id`, as an eval sends) and nothing else: the 202 for a send with no `model_selection`, or with an `option_id` (a selection from GET /api/agent/features), has no `model_selection` key. A client that sent an exact-id request must treat a missing receipt as selection not applied (a backend that predates the contract). The frontend needs no receipt: the next features read shows the thread's selection.
  */
 export const zAgentTurnAccepted = z.object({
   message_id: z.string(),
@@ -4607,6 +4607,14 @@ export const zPlanAvailability = z.object({
   reason: zPlanAvailabilityReason.optional()
 })
 
+/**
+ * A project named by a plan change.
+ */
+export const zPlanChangeProject = z.object({
+  id: z.string(),
+  name: z.string()
+})
+
 export const zPlanFeatureItem = z.object({
   key: z.enum([
     'shortRuntime',
@@ -4632,6 +4640,14 @@ export const zPlanFeatureItem = z.object({
     .optional(),
   status: z.enum(['available', 'coming_soon']),
   text: z.string()
+})
+
+/**
+ * What a plan change does to the workspace's projects, judged by the same rule that freezes them. It answers whether the downgrade confirmation must name projects that freeze, or say that nothing freezes and only new projects are blocked. The change applies when the plan change takes effect (effective_at on the preview, the end date for a cancellation). Both fields empty or false means the change does nothing to projects and needs no projects confirmation. It is not a permission: subscribe and cancel do not check it, and it does not say who may manage projects.
+ */
+export const zPlanProjectChange = z.object({
+  freezes_projects: z.array(zPlanChangeProject),
+  over_project_limit: z.boolean()
 })
 
 /**
@@ -4681,6 +4697,30 @@ export const zPreviousPlan = z.object({
 })
 
 /**
+ * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
+ */
+export const zProjectMemberCapabilities = z.object({
+  can_change_role: z.boolean(),
+  can_remove: z.boolean()
+})
+
+/**
+ * `permission_denied`: the caller does not manage the project's members (`project.members` write). `project_frozen`: the project is frozen and takes no role changes; it still takes removals. New values may be added.
+ */
+export const zProjectMemberDenialReason = z.enum([
+  'permission_denied',
+  'project_frozen'
+])
+
+/**
+ * Why a capability is false, keyed by the capability. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export const zProjectMemberDenials = z.object({
+  can_change_role: zProjectMemberDenialReason.optional(),
+  can_remove: zProjectMemberDenialReason.optional()
+})
+
+/**
  * What the caller may do with one kind of thing in a project. `write` includes `read`. On things that belong to one person (runs, assets, usage) the level carries a scope: `_own` covers what the caller created and `_all` covers everyone's, and `_all` includes `_own`.
  */
 export const zProjectPermissionLevel = z.enum([
@@ -4706,11 +4746,28 @@ export const zProjectPermissions = z.object({
 })
 
 /**
+ * Why the caller may not create a project. `permission_denied`: the caller does not hold `workspace.projects` write (only owners and Workspace admins do), whatever the workspace's limit; hide "New project" rather than show a limit. A create answers 403 `permission_denied`. `limit_reached`: the caller may create projects but the workspace has as many as its plan allows; show the project limit and a way to change plans. A create answers 409 `project_limit_reached`. `frozen`: the caller may create projects but the workspace's plan no longer includes Projects, so its projects are read-only and none can be created until the plan includes Projects again. A create answers 403 `projects_not_available`. A caller without permission is answered `permission_denied` even when the workspace is also at its limit or frozen. Treat a value not listed here as "may not create".
+ */
+export const zProjectQuotaCreateDenialReason = z.enum([
+  'permission_denied',
+  'limit_reached',
+  'frozen'
+])
+
+/**
+ * Why a quota fact is false, keyed by the fact. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export const zProjectQuotaDenials = z.object({
+  can_create: zProjectQuotaCreateDenialReason.optional()
+})
+
+/**
  * How many projects the workspace may have and has.
  */
 export const zProjectQuota = z.object({
   active: z.int(),
   can_create: z.boolean(),
+  denied_reasons: zProjectQuotaDenials.optional(),
   max_active: z.int()
 })
 
@@ -4728,6 +4785,7 @@ export const zProject = z.object({
   description: z.string().optional(),
   id: z.string(),
   is_default: z.boolean(),
+  member_count: z.int().gte(0).optional(),
   my_role: zProjectRole.optional(),
   name: z.string(),
   permissions: zProjectPermissions,
@@ -4751,18 +4809,13 @@ export const zListProjectsResponse = z.object({
  */
 export const zProjectMember = z.object({
   added_by_user_id: z.string().optional(),
+  capabilities: zProjectMemberCapabilities.optional(),
   create_time: z.iso.datetime(),
+  denied_reasons: zProjectMemberDenials.optional(),
   email: z.string(),
   name: z.string(),
   role: zProjectRole,
   user_id: z.string()
-})
-
-/**
- * The people in a project.
- */
-export const zListProjectMembersResponse = z.object({
-  members: z.array(zProjectMember)
 })
 
 /**
@@ -4781,6 +4834,50 @@ export const zCreateProjectRequest = z.object({
   members: z.array(zProjectMemberInput).optional(),
   name: z.string().min(1).max(80),
   shared_cloud_allowed: z.boolean().optional().default(true)
+})
+
+/**
+ * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
+ */
+export const zProjectWorkspaceAccess = z.enum([
+  'workspace_owner',
+  'workspace_admin'
+])
+
+/**
+ * A workspace member the caller may add to the project.
+ */
+export const zProjectMemberCandidate = z.object({
+  email: z.string(),
+  name: z.string(),
+  roles: z.array(zProjectRole),
+  user_id: z.string(),
+  workspace_access: zProjectWorkspaceAccess.optional()
+})
+
+/**
+ * The people the caller may add to a project.
+ */
+export const zListProjectMemberCandidatesResponse = z.object({
+  candidates: z.array(zProjectMemberCandidate)
+})
+
+/**
+ * A person who reaches the project through their workspace role.
+ */
+export const zProjectWorkspaceAccessMember = z.object({
+  access: zProjectWorkspaceAccess,
+  email: z.string(),
+  name: z.string(),
+  user_id: z.string()
+})
+
+/**
+ * The people in a project.
+ */
+export const zListProjectMembersResponse = z.object({
+  members: z.array(zProjectMember),
+  workspace_access: z.array(zProjectWorkspaceAccessMember).optional()
 })
 
 /**
@@ -5669,6 +5766,7 @@ export const zPlan = z.object({
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
     }),
+  project_change: zPlanProjectChange.optional(),
   seat_summary: zPlanSeatSummary,
   slug: z.string(),
   tier: zSubscriptionTier
@@ -5810,6 +5908,7 @@ export const zPreviewSubscribeResponse = z.object({
   is_immediate: z.boolean(),
   new_plan: zPreviewPlanInfo,
   payment_method_configuration_id: z.string().optional(),
+  project_change: zPlanProjectChange.optional(),
   promotion_code: z.string().optional(),
   proration_at: z.iso.datetime().optional(),
   proration_remaining_cents: z.coerce
@@ -5985,7 +6084,8 @@ export const zTeamCreditStopPrice = z.object({
     })
     .max(BigInt('9223372036854775807'), {
       error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
-    })
+    }),
+  project_change: zPlanProjectChange.optional()
 })
 
 /**
@@ -6097,6 +6197,7 @@ export const zTeamCreditStops = z.object({
  * List of available billing plans for subscription.
  */
 export const zBillingPlansResponse = z.object({
+  cancel_project_change: zPlanProjectChange.optional(),
   current_plan_slug: z.string().optional(),
   plans: z.array(zPlan),
   subscription_payment_recovery: zSubscriptionPaymentRecovery.optional(),
@@ -6883,12 +6984,12 @@ export const zBillingCapabilityDenialParams = z.object({
  * Effective billing UI guidance for one authenticated user and workspace.
  */
 export const zBillingCapabilitiesResponse = z.object({
-  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   auto_top_up_enabled: z.boolean(),
   auto_top_up_member_view: zAutoTopUpMemberView.optional(),
   auto_top_up_setup: zAutoTopUpSetup.optional(),
   billing_notice_audience: z.enum(['none', 'team', 'personal']).optional(),
   billing_web_checkout_ui: z.enum(['embedded', 'full_page']),
+  billing_web_topup_hosted_methods: z.boolean().optional().default(false),
   cancel_takes_effect_immediately: z.boolean().optional(),
   capabilities: zBillingCapabilities,
   denied_reason_params: zBillingCapabilityDenialParams.optional(),
@@ -6896,6 +6997,7 @@ export const zBillingCapabilitiesResponse = z.object({
   ending_notice_starts_at: z.iso.datetime().optional(),
   expires_at: z.iso.datetime(),
   has_parked_billing_operation: z.boolean().optional(),
+  has_resumable_held_jobs: z.boolean().optional(),
   payment_recovery_available: z.boolean().optional(),
   plan_kind: z.enum(['none', 'self_serve', 'sales_managed']).optional(),
   primary_billing_action: z
@@ -8738,7 +8840,7 @@ export const zGetLegacyObjectInfoByNodeClassPath = z.object({
 })
 
 /**
- * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0` and `can_create: false`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
+ * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0`, `can_create: false` and, for a caller who could otherwise create, `denied_reasons: {can_create: frozen}`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
  */
 export const zListProjectsResponse2 = zListProjectsResponse
 
@@ -8768,6 +8870,16 @@ export const zUpdateProjectPath = z.object({
  * Project updated
  */
 export const zUpdateProjectResponse = zProject
+
+export const zListProjectMemberCandidatesPath = z.object({
+  id: z.string()
+})
+
+/**
+ * The people the caller may add
+ */
+export const zListProjectMemberCandidatesResponse2 =
+  zListProjectMemberCandidatesResponse
 
 export const zListProjectMembersPath = z.object({
   id: z.string()
@@ -9798,6 +9910,21 @@ export const zGetCccWebsiteRootPresentationQuery = z.object({
  */
 export const zGetCccWebsiteRootPresentationResponse =
   zCccWebsiteRootPresentation
+
+/**
+ * Current Live revision and the public uids
+ */
+export const zGetCccWebsiteRootPublicUidsResponse = z.object({
+  revision_id: z.coerce
+    .bigint()
+    .min(BigInt('-9223372036854775808'), {
+      error: 'Invalid value: Expected int64 to be >= -9223372036854775808'
+    })
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807'
+    }),
+  uids: z.array(z.uuid()).max(200000)
+})
 
 export const zGetCccTypeSchemaPath = z.object({
   type: z.enum(['model', 'workflow', 'app', 'template_set', 'media']),

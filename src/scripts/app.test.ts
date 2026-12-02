@@ -109,9 +109,8 @@ import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingH
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import * as executionContextUtils from '@/platform/telemetry/utils/getExecutionContext'
-import * as distribution from '@/platform/distribution/types'
+import { isCloud } from '@/platform/distribution/types'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import { api } from '@/scripts/api'
@@ -122,6 +121,8 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -169,7 +170,21 @@ const {
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
-vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
+  spy: true
+})
+
+const distribution = vi.hoisted(() => ({
+  isCloud: undefined as boolean | undefined
+}))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: __DISTRIBUTION__,
+  isDesktop: __DISTRIBUTION__ === 'desktop',
+  isNightly: __IS_NIGHTLY__,
+  get isCloud() {
+    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
+  }
+}))
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -3691,7 +3706,7 @@ describe('ComfyApp', () => {
       expect(showDialog).toHaveBeenCalledOnce()
     })
 
-    it.skipIf(distribution.isCloud)(
+    it.skipIf(isCloud)(
       'uses a workspace initialized while local authentication is pending',
       async () => {
         prepareEmptyPromptQueue()
@@ -3719,7 +3734,7 @@ describe('ComfyApp', () => {
       }
     )
 
-    it.skipIf(!distribution.isCloud)(
+    it.skipIf(!isCloud)(
       'does not submit when a cloud workspace appears during authentication',
       async () => {
         prepareEmptyPromptQueue()
@@ -4273,7 +4288,10 @@ describe('ComfyApp', () => {
       'routes a served subscription refusal with new billing UX enabled=$enabled',
       async ({ enabled, dialogCount }) => {
         prepareEmptyPromptQueue()
-        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = enabled
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
         const refusal = {
           type: 'PAYMENT_REQUIRED',
           message: 'Run refused',
@@ -4302,9 +4320,15 @@ describe('ComfyApp', () => {
     ])(
       'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
       async ({ cloud, enabled, reason }) => {
-        vi.spyOn(distribution, 'isCloud', 'get').mockReturnValue(cloud)
+        distribution.isCloud = cloud
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
         prepareEmptyPromptQueue()
-        vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = enabled
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
         vi.spyOn(api, 'queuePrompt').mockRejectedValue(
           new PromptExecutionError({
             error: {
@@ -4861,6 +4885,97 @@ describe('ComfyApp', () => {
 
       await expect(firstQueue).resolves.toBe(true)
       expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    })
+
+    describe('a hard-cap budget refusal', () => {
+      const ownerCapRefusal = {
+        error_type: 'budget_exceeded',
+        denied_reason: 'workspace_cap_exceeded',
+        error: {
+          type: 'PAYMENT_REQUIRED',
+          message: 'A workspace budget has been reached.',
+          details: '',
+          reason: 'budget_exceeded'
+        },
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-15T12:00:00Z',
+          set_by: 'u1',
+          spent_credits: 50000,
+          limit_credits: 50000
+        },
+        node_errors: {}
+      }
+
+      function refuseRun(
+        response: Record<string, unknown>,
+        {
+          onCloud,
+          hardCapsEnabled
+        }: { onCloud: boolean; hardCapsEnabled: boolean },
+        status = 402
+      ) {
+        distribution.isCloud = onCloud
+        vi.mocked(useBillingCapabilities).mockClear()
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        useRemoteConfigStore().acceptConfig(
+          {
+            billing_new_ux_enabled: true,
+            workspace_budgets_hard_caps_enabled: hardCapsEnabled
+          },
+          false
+        )
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, status)
+        )
+      }
+
+      const budgetRefusalDialogOpen = () =>
+        useDialogStore().isDialogOpen('budget-refusal')
+
+      it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      const unchangedRunError = {
+        type: 'PAYMENT_REQUIRED',
+        message: 'A workspace budget has been reached.',
+        details: ''
+      }
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false },
+          { ...unchangedRunError, reason: 'budget_exceeded' }
+        ],
+        [
+          'off Cloud',
+          { onCloud: false, hardCapsEnabled: true },
+          unchangedRunError
+        ]
+      ] as const)(
+        'keeps an Owner refusal in the unchanged run error %s',
+        async ([, gate, runError]) => {
+          refuseRun(ownerCapRefusal, gate)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useBillingCapabilities).not.toHaveBeenCalled()
+          expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
+            runError
+          )
+        }
+      )
     })
   })
 

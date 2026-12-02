@@ -35,6 +35,13 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
+import {
+  dropBuildModels,
+  finishBuildModels,
+  forgetBuildModels,
+  reflectInBuildModels,
+  showBuildModels
+} from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type {
   FrameMessage,
   HandedWorkflow
@@ -162,6 +169,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session.value = null
     contentHeight.value = null
     isLimitShown.value = false
+    dropBuildModels(build.value)
     build.value = null
     isHidden.value = false
   }
@@ -226,6 +234,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     for (const id of ownedNotices) toast.dismiss(id)
     ownedNotices.clear()
     buildNotice = undefined
+    forgetBuildModels()
     if (!session.value) return
     forgetBuild()
     close()
@@ -290,7 +299,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       { accountId: kept.accountId, workspaceId: kept.workspaceId }
     )
     isHidden.value = true
-    noticeBuildStarted(kept, notice)
+    if (!showBuildModels(kept)) noticeBuildStarted(kept, notice)
     checkWhileQuiet()
     return true
   }
@@ -306,14 +315,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
+    clearTimeout(finishGrace)
+    finishGrace = undefined
     contentHeight.value = null
     isLimitShown.value = false
+    forgetBuildModels(message.releaseId)
+    dropBuildModels(build.value)
     build.value = startFollowing(message, running, currentOwner())
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
     isHidden.value = true
-    noticeBuildStarted(build.value, notice)
+    if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()
   }
 
@@ -381,6 +394,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function finishFromListing(done: FollowedBuild, id: ToastId) {
     stopResumeCheck()
     forgetBuild()
+    finishBuildModels(done)
     tellReady(done, id)
     build.value = { ...done, stage: 'finishing' }
     finishGrace = setTimeout(close, PLATFORM_FRAME_FINISH_GRACE_MS)
@@ -451,6 +465,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type !== 'deployment-ready') stopResumeCheck()
     const next = advanceBuild(current, message)
     settle(next)
+    reflectInBuildModels(next, message)
     tellOutcome(current, next, id, message)
   }
 

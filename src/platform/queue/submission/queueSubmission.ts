@@ -24,6 +24,7 @@ import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
@@ -35,6 +36,7 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import {
   promptErrorHasLockedCredits,
   promptErrorNeedsGoogleSignIn,
+  ownerBudgetRefusal,
   promptRefusalPrecondition,
   resolveAccountPrecondition,
   servedRunRefusal,
@@ -66,6 +68,18 @@ function hasQueueingGraphReloadedInPlace(
     isGraphLoading(graph) ||
     getGraphLoadGeneration(graph) !== queueingGraphGeneration
   )
+}
+
+function servedOwnerBudgetRefusal(error: unknown) {
+  const { flags } = useFeatureFlags()
+  if (
+    !isCloud ||
+    !flags.billingNewUxEnabled ||
+    !flags.workspaceBudgetsHardCapsEnabled ||
+    !(error instanceof PromptExecutionError)
+  )
+    return undefined
+  return ownerBudgetRefusal(error.response)
 }
 
 function servedRefusal(error: unknown): unknown {
@@ -405,6 +419,12 @@ export class QueueSubmission {
             }
             if (handledReleaseChange(error)) {
               queueResultOverride = false
+              break
+            }
+            const ownerRefusal = servedOwnerBudgetRefusal(error)
+            if (ownerRefusal) {
+              showOwnerBudgetRefusalDialog(ownerRefusal)
+              console.error(error)
               break
             }
             const hasPromptNodeErrors =
