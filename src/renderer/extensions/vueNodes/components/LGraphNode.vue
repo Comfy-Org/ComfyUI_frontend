@@ -129,8 +129,10 @@
             :show-missing-warning="
               errorSeverity === 'missing' && !showErrorsTabEnabled
             "
+            :title-buttons
             @collapse="handleCollapse"
             @update:title="handleHeaderTitleUpdate"
+            @title-button-click="handleTitleButtonClick"
           />
         </div>
 
@@ -278,6 +280,7 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
@@ -800,6 +803,20 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+
+const titleButtons = computed(
+  () =>
+    lgraphNode.value?.title_buttons.filter(
+      (button) => button.visible && button.name !== 'enter_subgraph'
+    ) ?? []
+)
+
+function handleTitleButtonClick(button: LGraphButton) {
+  const canvas = canvasStore.canvas
+  const node = lgraphNode.value
+  if (!canvas || !node || !allowsNodeInteraction(canvas, node)) return
+  node.onTitleButtonClick(button, canvas)
+}
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.

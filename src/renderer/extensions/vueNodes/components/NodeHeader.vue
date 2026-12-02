@@ -89,6 +89,10 @@
         "
         class="icon-[lucide--triangle-alert]"
       />
+      <NodeTitleButtons
+        :buttons="titleButtons"
+        @click="emit('titleButtonClick', $event)"
+      />
     </div>
   </div>
 </template>
@@ -101,8 +105,10 @@ import Button from '@comfyorg/design-system/button/Button'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
+import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, RenderShape } from '@/lib/litegraph/src/litegraph'
 import NodeBadge from '@/renderer/extensions/vueNodes/components/NodeBadge.vue'
+import NodeTitleButtons from '@/renderer/extensions/vueNodes/components/NodeTitleButtons.vue'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { cn } from '@comfyorg/tailwind-utils'
@@ -113,14 +119,20 @@ interface NodeHeaderProps {
   nodeData?: NodeState
   collapsed?: boolean
   showMissingWarning?: boolean
+  titleButtons?: LGraphButton[]
 }
 
-const { nodeData, collapsed, showMissingWarning } =
-  defineProps<NodeHeaderProps>()
+const {
+  nodeData,
+  collapsed,
+  showMissingWarning,
+  titleButtons = []
+} = defineProps<NodeHeaderProps>()
 
 const emit = defineEmits<{
   collapse: []
   'update:title': [newTitle: string]
+  titleButtonClick: [button: LGraphButton]
 }>()
 
 // Error boundary implementation
