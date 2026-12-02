@@ -22,10 +22,8 @@ import {
 } from '@/core/graph/widgets/documentSlots'
 import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
 import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import {
-  isValueControlWidget,
-  isValueControlMode
-} from '@/core/graph/widgets/valueControl'
+import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'

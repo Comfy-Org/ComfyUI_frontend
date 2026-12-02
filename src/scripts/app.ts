@@ -794,6 +794,7 @@ export class ComfyApp implements IComfyApp {
           const totalMedia =
             imageFiles.length + audioFiles.length + videoFiles.length
           const hasMultipleMedia = totalMedia > 1
+          const dropAsMedia = event.altKey && totalMedia > 0
 
           const createdNodes: LGraphNode[] = []
           const handleFileOptions: HandleFileOptions = {
@@ -804,7 +805,10 @@ export class ComfyApp implements IComfyApp {
             }
           }
 
-          if (hasMultipleMedia) {
+          if (hasMultipleMedia || dropAsMedia) {
+            for (const file of files.filter((f) => !isMediaFile(f))) {
+              await this.handleFile(file, 'file_drop', handleFileOptions)
+            }
             if (imageFiles.length > 0) {
               await this.handleFileList(imageFiles)
             }
@@ -813,9 +817,6 @@ export class ComfyApp implements IComfyApp {
             }
             if (videoFiles.length > 0) {
               await this.handleVideoFileList(videoFiles)
-            }
-            for (const file of files.filter((f) => !isMediaFile(f))) {
-              await this.handleFile(file, 'file_drop', handleFileOptions)
             }
           } else {
             for (const file of files) {

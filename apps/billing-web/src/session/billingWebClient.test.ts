@@ -12,7 +12,10 @@ import type {
 } from '@comfyorg/account-core/session'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 
+import type { CheckoutUiVariant } from '@/config/checkoutUi'
+import * as handoffBillingSession from '@/handoff/handoffBillingSession'
 import { createHandoffBillingSession } from '@/handoff/handoffBillingSession'
+import '@/session/billingWebAuth'
 import type { HandoffState } from '@/handoff/handoffTab'
 import {
   endHandoffSession,
@@ -31,7 +34,25 @@ import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 import { createSubscriptionCheckoutTelemetry } from '@/telemetry/subscriptionCheckoutTelemetry'
 
 const h = vi.hoisted(() => ({
-  boundWorkspaceId: undefined as string | undefined
+  boundWorkspaceId: undefined as string | undefined,
+  checkoutUiRead: (): Promise<CheckoutUiVariant | undefined> =>
+    Promise.resolve(undefined),
+  hostedMethodsRead: (): Promise<boolean | undefined> =>
+    Promise.resolve(undefined)
+}))
+
+vi.mock(import('@/config/checkoutUi'), () => ({
+  provideWebSessionCloudRead: vi.fn(),
+  provideHandoffCheckoutUiRead(
+    read: () => Promise<CheckoutUiVariant | undefined>
+  ) {
+    h.checkoutUiRead = read
+  },
+  provideHandoffTopupHostedMethodsRead(
+    read: () => Promise<boolean | undefined>
+  ) {
+    h.hostedMethodsRead = read
+  }
 }))
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
@@ -562,6 +583,71 @@ describe('createHandoffBillingClient', () => {
     onTestFinished(() => disposeBillingWebClient(client))
     return client
   }
+
+  it('offers hosted methods from the active handoff capability without another identity', async () => {
+    openHandoffTab()
+    respondToFetch(/\/api\/billing\/capabilities$/, () =>
+      Response.json({ ...CAN_TOP_UP, billing_web_topup_hosted_methods: true })
+    )
+
+    await expect(h.hostedMethodsRead()).resolves.toBe(true)
+
+    const reads = fetchRequests(/\/api\/billing\/capabilities$/)
+    expect(reads).toHaveLength(1)
+    expect(reads[0].headers.get('Authorization')).toBe(
+      'Bearer comfy-scoped-session-1'
+    )
+    expect(fetchRequests()).toHaveLength(1)
+    expect(fetchRequests(/\/api\/features$/)).toHaveLength(0)
+  })
+
+  it.for(['success', 'error'] as const)(
+    'releases temporary handoff capability listeners after %s',
+    async (outcome) => {
+      const createSession = handoffBillingSession.createHandoffBillingSession
+      handoffTab.value = LIVE_HANDOFF
+      onTestFinished(() => {
+        handoffTab.value = undefined
+      })
+      let listeners = 0
+      let peakListeners = 0
+      vi.spyOn(
+        handoffBillingSession,
+        'createHandoffBillingSession'
+      ).mockImplementation((...args) => {
+        const session = createSession(...args)
+        return {
+          ...session,
+          subscribe(listener) {
+            listeners += 1
+            peakListeners = Math.max(peakListeners, listeners)
+            const stop = session.subscribe(listener)
+            return () => {
+              stop()
+              listeners -= 1
+            }
+          }
+        }
+      })
+      respondToFetch(/\/api\/billing\/capabilities$/, () =>
+        outcome === 'success'
+          ? Response.json({
+              ...CAN_TOP_UP,
+              billing_web_topup_hosted_methods: true
+            })
+          : new Response(null, { status: 500 })
+      )
+      await expect(h.hostedMethodsRead()).resolves.toBe(
+        outcome === 'success' ? true : undefined
+      )
+      expect(listeners).toBe(0)
+      await expect(h.checkoutUiRead()).resolves.toBe(
+        outcome === 'success' ? 'full_page' : undefined
+      )
+      expect(peakListeners).toBeGreaterThan(0)
+      expect(listeners).toBe(0)
+    }
+  )
 
   function howTheSessionEnds(): HandoffState | undefined {
     endHandoffSession(sessionTabStorage)
