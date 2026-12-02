@@ -44,6 +44,28 @@ describe('Video', () => {
     ])
   })
 
+  it('covers the video with its poster until playback advances', async () => {
+    renderVideo({
+      sources: [{ src: WEBM, type: 'video/webm' }],
+      posterSrc: POSTER,
+      playbackLabels: { play: 'Play', pause: 'Pause' }
+    })
+    const video = screen.getByTestId<HTMLVideoElement>('clip')
+    expect(screen.getByAltText('')).toHaveAttribute('src', POSTER)
+
+    await video.play()
+    await fireEvent.timeUpdate(video)
+    expect(screen.getByAltText('')).toBeInTheDocument()
+
+    video.currentTime = 0.04
+    await fireEvent.timeUpdate(video)
+    expect(screen.queryByAltText('')).not.toBeInTheDocument()
+
+    video.pause()
+    await nextTick()
+    expect(screen.queryByAltText('')).not.toBeInTheDocument()
+  })
+
   it('keeps playing the mp4 when the webm fails, and falls back once the mp4 fails too', async () => {
     renderVideo({
       sources: [

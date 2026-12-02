@@ -1,8 +1,13 @@
 <template>
-  <div v-if="sources.length && !failed" class="relative">
+  <div
+    v-if="sources.length && !failed"
+    class="relative"
+    :class="{ grid: playbackLabels }"
+  >
     <video
       ref="video"
       v-bind="$attrs"
+      :class="{ 'col-start-1 row-start-1': playbackLabels }"
       :poster="posterSrc || undefined"
       :autoplay="shouldAutoplay"
       :muted
@@ -10,6 +15,7 @@
       :playsinline="playsInline"
       @play="playing = true"
       @pause="playing = false"
+      @timeupdate="noteFramePlayed"
       @error="failed = true"
     >
       <source
@@ -20,6 +26,13 @@
         @error="failed = index === sources.length - 1"
       />
     </video>
+    <img
+      v-if="showsPoster"
+      :src="posterSrc"
+      alt=""
+      class="pointer-events-none col-start-1 row-start-1"
+      :class="$attrs.class"
+    />
     <Button
       v-if="playbackLabels"
       variant="overlay-white"
@@ -66,6 +79,10 @@ defineOptions({ inheritAttrs: false })
 const video = useTemplateRef('video')
 const failed = ref(false)
 const playing = ref(false)
+const framePlayed = ref(false)
+const showsPoster = computed(
+  () => playbackLabels && posterSrc && !framePlayed.value
+)
 
 const reducedMotion = usePreferredReducedMotion()
 const shouldAutoplay = computed(
@@ -75,6 +92,10 @@ const shouldAutoplay = computed(
 watchEffect(() => {
   if (autoplay && !shouldAutoplay.value) video.value?.pause()
 })
+
+function noteFramePlayed() {
+  framePlayed.value ||= (video.value?.currentTime ?? 0) > 0
+}
 
 function togglePlayback() {
   const element = video.value
