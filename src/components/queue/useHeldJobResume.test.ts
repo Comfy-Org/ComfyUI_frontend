@@ -148,9 +148,36 @@ describe('useHeldJobResume', () => {
   it('cancels the given jobs and refreshes the queue', async () => {
     const { cancelJobs } = setupComposable()
 
-    await cancelJobs(['held-1', 'held-2'])
+    const cancelled = await cancelJobs(['held-1', 'held-2'])
 
     expect(cancelJobsSpy).toHaveBeenCalledWith(['held-1', 'held-2'])
+    expect(cancelled).toEqual(['held-1', 'held-2'])
+    expect(updateQueue).toHaveBeenCalled()
+  })
+
+  it('cancels more than 100 jobs in requests of at most 100 ids', async () => {
+    const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
+    const { cancelJobs } = setupComposable()
+
+    const cancelled = await cancelJobs(jobIds)
+
+    expect(cancelJobsSpy.mock.calls).toEqual([
+      [jobIds.slice(0, 100)],
+      [jobIds.slice(100)]
+    ])
+    expect(cancelled).toEqual(jobIds)
+  })
+
+  it('reports only the batches the server accepted as cancelled', async () => {
+    const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
+    cancelJobsSpy
+      .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
+      .mockResolvedValueOnce()
+    const { cancelJobs } = setupComposable()
+
+    const cancelled = await cancelJobs(jobIds)
+
+    expect(cancelled).toEqual(['held-100'])
     expect(updateQueue).toHaveBeenCalled()
   })
 })

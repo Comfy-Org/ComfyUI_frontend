@@ -19,7 +19,7 @@ vi.mock(import('@/composables/useFeatureFlags'))
 
 const heldJobActions = vi.hoisted(() => ({
   resumeJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>(),
-  cancelJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>()
+  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>()
 }))
 vi.mock(import('@/components/queue/useHeldJobResume'), () => ({
   useHeldJobResume: () => heldJobActions
@@ -233,7 +233,8 @@ describe('QueueOverlayExpanded', () => {
       expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
     })
 
-    it('cancels the selected rows from the bar', async () => {
+    it('cancels the selected rows from the bar and clears them', async () => {
+      heldJobActions.cancelJobs.mockResolvedValue(['held-1', 'held-2'])
       const user = renderWithSelection()
 
       await user.click(screen.getByTestId('stub-select-held'))
@@ -243,6 +244,19 @@ describe('QueueOverlayExpanded', () => {
         'held-1',
         'held-2'
       ])
+      expect(
+        screen.queryByTestId('held-job-selection-bar')
+      ).not.toBeInTheDocument()
+    })
+
+    it('keeps the rows that failed to cancel selected', async () => {
+      heldJobActions.cancelJobs.mockResolvedValue(['held-1'])
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      await user.click(screen.getByRole('button', { name: 'Cancel job' }))
+
+      expect(await screen.findByText('1 selected')).toBeVisible()
     })
   })
 })

@@ -1,11 +1,13 @@
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
-import { isPlainObject } from 'es-toolkit'
+import { chunk, isPlainObject } from 'es-toolkit'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { api } from '@/scripts/api'
 import { useQueueStore } from '@/stores/queueStore'
+
+const CANCEL_BATCH_LIMIT = 100
 
 const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   workspace_cap_exceeded: 'workspace',
@@ -67,10 +69,19 @@ export function useHeldJobResume() {
     return outcome
   })
 
-  const cancelJobs = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
+  const cancelBatch = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
     await api.cancelJobs(jobIds)
-    await queueStore.update()
+    return jobIds
   })
+
+  async function cancelJobs(jobIds: string[]): Promise<string[]> {
+    const cancelled: string[] = []
+    for (const batch of chunk(jobIds, CANCEL_BATCH_LIMIT)) {
+      cancelled.push(...((await cancelBatch(batch)) ?? []))
+    }
+    await queueStore.update()
+    return cancelled
+  }
 
   return { resumeJobs, cancelJobs }
 }

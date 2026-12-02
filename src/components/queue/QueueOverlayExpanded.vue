@@ -109,9 +109,10 @@ async function resumeSelected() {
 }
 
 async function cancelSelected() {
-  const jobIds = selectedResumableJobIds.value
-  selectedHeldJobIds.value = []
-  await cancelJobs(jobIds)
+  const cancelled = new Set(await cancelJobs(selectedResumableJobIds.value))
+  selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
+    (id) => !cancelled.has(id)
+  )
 }
 
 const currentMenuItem = ref<JobListItem | null>(null)
