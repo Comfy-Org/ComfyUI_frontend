@@ -2608,3 +2608,112 @@ describe('agent_extension_changed', () => {
     ])
   })
 })
+
+describe('agent_turn_status', () => {
+  function turnStatus(
+    overrides: Partial<{
+      phase: 'wait' | 'pause' | 'fail'
+      reason: string
+      position: number
+      wait_seconds: number
+      limit: number
+    }> = {}
+  ): AgentChatEvent {
+    return {
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        thread_id: 't',
+        message_id: 'm',
+        ...overrides
+      }
+    }
+  }
+
+  it('records waitHint on wait frames and suppresses duplicate emits', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 4 }))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 4 }))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(emit.mock.calls[0][0].waitHint).toEqual({
+      reason: 'turn_user_full',
+      position: 0,
+      limit: 4,
+      episode: 1
+    })
+  })
+
+  it('keeps the same wait episode across continuous wait updates and advances it after work resumes', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_queue_position', position: 2 }))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      reason: 'turn_user_full',
+      position: 0,
+      episode: 1
+    })
+
+    transport.ingest(thinking('Planning edits'))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toBeUndefined()
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      reason: 'turn_user_full',
+      position: 0,
+      episode: 2
+    })
+  })
+
+  it.for([
+    {
+      name: 'pause status',
+      event: () => turnStatus({ phase: 'pause', reason: 'no_funds' })
+    },
+    {
+      name: 'fail status',
+      event: () => turnStatus({ phase: 'fail', reason: 'paused_expired' })
+    },
+    { name: 'thinking event', event: () => thinking('Starting') },
+    { name: 'text delta', event: () => delta('Hello') },
+    {
+      name: 'extension change',
+      event: (): AgentChatEvent => ({
+        type: 'agent_extension_changed',
+        data: {
+          thread_id: 't',
+          message_id: 'm',
+          action: 'enabled',
+          pack: 'comfy-cushions',
+          agent_created: false,
+          restart_required: false
+        }
+      })
+    }
+  ])('clears waitHint when $name arrives', ({ event }) => {
+    const message = drive([turnStatus({ reason: 'turn_user_full' }), event()])
+
+    expect(message.waitHint).toBeUndefined()
+  })
+
+  it('clears waitHint when the turn settles', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'fleet_capacity' }))
+    transport.settle()
+
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toBeUndefined()
+    expect(emit.mock.calls.at(-1)?.[0].streaming).toBe(false)
+  })
+})

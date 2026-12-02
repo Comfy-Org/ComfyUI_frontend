@@ -38,11 +38,20 @@ export type AgentChatEvent = Extract<
       | 'agent_ask'
       | 'agent_ask_resolved'
       | 'agent_extension_changed'
+      | 'agent_turn_status'
   }
 >
 type AgentNonTerminalEvent = Exclude<
   AgentChatEvent,
-  { type: 'agent_message_done' | 'agent_extension_changed' }
+  { type: 'agent_message_done' }
+>
+type AgentWorkEvent = Exclude<
+  AgentNonTerminalEvent,
+  { type: 'agent_turn_status' }
+>
+type AgentTurnStatusEvent = Extract<
+  AgentChatEvent,
+  { type: 'agent_turn_status' }
 >
 
 type AgentToolCallEvent = Extract<AgentChatEvent, { type: 'agent_tool_call' }>
@@ -563,7 +572,32 @@ export function createAgentEventTransport(
     return part
   }
 
-  function applyChatEvent(event: AgentNonTerminalEvent): boolean {
+  let waitEpisode = 0
+
+  function applyTurnStatusEvent(data: AgentTurnStatusEvent['data']): boolean {
+    if (data.phase === 'wait') {
+      const current = message.waitHint
+      if (
+        current?.reason === data.reason &&
+        current.position === data.position &&
+        current.limit === data.limit
+      )
+        return false
+      const episode = current ? current.episode : ++waitEpisode
+      message.waitHint = {
+        reason: data.reason,
+        position: data.position,
+        ...(data.limit !== undefined && { limit: data.limit }),
+        episode
+      }
+      return true
+    }
+    if (message.waitHint === undefined) return false
+    message.waitHint = undefined
+    return true
+  }
+
+  function applyWorkEvent(event: AgentWorkEvent): boolean {
     switch (event.type) {
       case 'agent_thinking':
         handleThinkingEvent(event.data)
@@ -577,6 +611,9 @@ export function createAgentEventTransport(
         return handleAskEvent(event.data)
       case 'agent_ask_resolved':
         return handleAskResolvedEvent(event.data)
+      case 'agent_extension_changed':
+        handleExtensionChangedEvent(event.data)
+        return true
       case 'agent_message_delta':
         handleMessageDeltaEvent(event.data)
         return true
@@ -587,6 +624,14 @@ export function createAgentEventTransport(
         handleThinkingDraftEvent(event.data)
         return true
     }
+  }
+
+  function applyChatEvent(event: AgentNonTerminalEvent): boolean {
+    if (event.type === 'agent_turn_status')
+      return applyTurnStatusEvent(event.data)
+    const changed = applyWorkEvent(event)
+    if (changed) message.waitHint = undefined
+    return changed
   }
 
   function ingest(event: AgentChatEvent): void {
@@ -602,11 +647,6 @@ export function createAgentEventTransport(
       settle()
       return
     }
-    if (event.type === 'agent_extension_changed') {
-      handleExtensionChangedEvent(event.data)
-      emit(snapshotMessage(message))
-      return
-    }
     if (applyChatEvent(event)) emit(snapshotMessage(message))
   }
 
@@ -619,6 +659,7 @@ export function createAgentEventTransport(
     settleUnresolvedToolParts()
     message.thinking = false
     message.thinkingText = undefined
+    message.waitHint = undefined
     message.streaming = false
     emit(snapshotMessage(message))
   }

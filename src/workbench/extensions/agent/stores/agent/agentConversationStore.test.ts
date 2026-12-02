@@ -330,6 +330,48 @@ describe('useAgentConversationStore', () => {
     expect(tabLinkIds(store)).toEqual(['wf-9'])
   })
 
+  it('records a turn wait hint on a stashed background turn and restores it on return', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'work in the background')
+    store.stashActiveTurn()
+    store.setThreadId('th-other')
+    store.hydrate([])
+    store.startTurn(T2)
+
+    store.ingest({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+
+    const activeAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(activeAssistant?.waitHint).toBeUndefined()
+
+    store.setThreadId('th')
+    store.hydrate([])
+    store.resumeBackgroundTurn()
+    const restoredAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(restoredAssistant?.waitHint).toEqual({
+      reason: 'turn_user_full',
+      position: 0,
+      limit: 4,
+      episode: 1
+    })
+  })
+
   it('places no tab link when two live stashes on the thread could have sent it', () => {
     const store = useAgentConversationStore()
     store.setThreadId('th')
