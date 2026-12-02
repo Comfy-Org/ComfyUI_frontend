@@ -203,7 +203,7 @@ function emptyKeptDraft(): KeptDraft {
 
 type PrefillState =
   | { status: 'none' }
-  | { status: 'prefilled'; text: string; chipId: string }
+  | { status: 'prefilled'; text: string; chipId: string; askSuffix: string }
 
 const NO_PREFILL: PrefillState = { status: 'none' }
 
@@ -214,10 +214,20 @@ function isUntouchedPrefill(
   return (
     state.status === 'prefilled' &&
     current.text === state.text &&
-    current.references.length === 1 &&
-    current.references[0].kind === 'error' &&
-    current.references[0].id === state.chipId
+    current.references.some(
+      (item) => item.kind === 'error' && item.id === state.chipId
+    )
   )
+}
+
+function withoutPrefilledAsk(
+  state: Extract<PrefillState, { status: 'prefilled' }>,
+  current: ComposerPrompt
+): ComposerPrompt {
+  return {
+    ...current,
+    text: current.text.slice(0, current.text.length - state.askSuffix.length)
+  }
 }
 
 function isBlankDraft(current: ComposerPrompt): boolean {
@@ -493,11 +503,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   }
 
   function setErrorContext(context: AgentErrorContext, ask?: string): void {
+    const owned = prefill.value
     const current: ComposerPrompt =
-      isUntouchedPrefill(prefill.value, prompt.value) ||
-      isBlankDraft(prompt.value)
-        ? { text: '', references: [] }
-        : prompt.value
+      owned.status === 'prefilled' && isUntouchedPrefill(owned, prompt.value)
+        ? withoutPrefilledAsk(owned, prompt.value)
+        : isBlankDraft(prompt.value)
+          ? { text: '', references: [] }
+          : prompt.value
     const chip = {
       kind: 'error' as const,
       id: uuidv4(),
@@ -508,7 +520,12 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
     const prefills = ask !== undefined && current.text.trim() === ''
     const next = prefills ? withAsk(placed, ask) : placed
     prefill.value = prefills
-      ? { status: 'prefilled', text: next.text, chipId: chip.id }
+      ? {
+          status: 'prefilled',
+          text: next.text,
+          chipId: chip.id,
+          askSuffix: next.text.slice(placed.text.length)
+        }
       : NO_PREFILL
     const end = {
       textOffset: next.text.length,
@@ -1330,7 +1347,9 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
       if (threadId === undefined) return
       if (threadId === null && tabPath === null) return
       const references = workflowReferences.value
-      const hasContent = state.text.trim() !== '' || references.length > 0
+      const hasContent =
+        !isUntouchedPrefill(prefill.value, prompt.value) &&
+        (state.text.trim() !== '' || references.length > 0)
       if (!hasContent && deferredSavedBlankDraft !== null) return
       savedDraft.value = hasContent
         ? {
