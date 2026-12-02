@@ -845,7 +845,7 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it('does not fall back to an older approval after the newest row moves on', () => {
+  it('drops earlier pending asks when the newest live row has none', () => {
     const first = row(1, 'assistant', 'turn-a', '', 'row-1')
     first.status = 'streaming'
     first.pending_ask = {
@@ -863,7 +863,7 @@ describe('normalizeAgentTranscript', () => {
     second.pending_ask = {
       ...first.pending_ask,
       message_id: 'row-2',
-      ask_id: 'ask-retired'
+      ask_id: 'ask-latest'
     }
     const latest = row(3, 'assistant', 'turn-a', '', 'row-3')
     latest.status = 'streaming'

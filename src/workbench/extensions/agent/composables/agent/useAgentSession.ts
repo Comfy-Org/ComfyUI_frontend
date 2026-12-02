@@ -2484,7 +2484,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       resolution,
       event.data.thread_id,
       true,
-      undefined,
+      toTurnId(event.data.message_id),
       !namesAnswer
     )
     recordDeliveredAsk(event.data.ask_id)
@@ -2796,7 +2796,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const deliveredAtRecoveryStart = new Set(deliveredAsks)
     const state: RecoveryObservationState = {
       previousObservation: undefined,
-      hasUnconfirmedObservation: false,
+      needsAnotherObservation: false,
       sawStreamingObservation: false,
       consecutiveThreadMissing: 0,
       deliveredAtRecoveryStart,
@@ -2831,12 +2831,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
         return false
     }
-    return state.hasUnconfirmedObservation && state.sawStreamingObservation
+    return state.needsAnotherObservation && state.sawStreamingObservation
   }
 
   interface RecoveryObservationState {
     previousObservation: PendingAskObservation | undefined
-    hasUnconfirmedObservation: boolean
+    needsAnotherObservation: boolean
     sawStreamingObservation: boolean
     consecutiveThreadMissing: number
     deliveredAtRecoveryStart: Set<string>
@@ -2858,7 +2858,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       state.consecutiveThreadMissing
     )
     if (isTransientMissingTurn(outcome, state.consecutiveThreadMissing)) {
-      state.hasUnconfirmedObservation = true
+      state.needsAnotherObservation = true
       return false
     }
     if (settleFinishedTurn(turn, outcome)) {
@@ -2866,7 +2866,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return true
     }
     if (outcome.kind !== 'streaming') {
-      state.hasUnconfirmedObservation = true
+      state.needsAnotherObservation = true
       return false
     }
     state.sawStreamingObservation = true
@@ -2875,14 +2875,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
       state.previousObservation !== undefined &&
       state.previousObservation.pendingAskId === pendingAskId
     trackDeliveredAsksAwaitingSnapshot(state, pendingAskId)
-    state.hasUnconfirmedObservation = !pendingAskConfirmed
-    reconcileStreamingApproval(
+    const deferred = reconcileStreamingApproval(
       turn,
       outcome,
       cause,
       pendingAskConfirmed,
       state.deliveredAsksAwaitingSnapshot
     )
+    state.needsAnotherObservation = !pendingAskConfirmed || deferred
     if (pendingAskConfirmed)
       consumeDeliveredAskSnapshotProtection(state, pendingAskId)
     state.previousObservation = recordPendingAskObservation(
@@ -2947,18 +2947,35 @@ export function useAgentSession(deps: AgentSessionDeps) {
     cause: RecoveryCause,
     pendingAskConfirmed: boolean,
     deliveredDuringPoll: ReadonlySet<string>
-  ): void {
-    if (outcome.kind !== 'streaming') return
+  ): boolean {
+    if (outcome.kind !== 'streaming') return false
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      !pendingAskConfirmed &&
-      outcome.pendingAsk !== undefined &&
-      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
-      conversationStore.hasApprovalShown(turn)
+      shouldDeferApprovalReplacement(
+        turn,
+        outcome.pendingAsk,
+        pendingAskConfirmed,
+        deliveredDuringPoll
+      )
     )
-      return
+      return true
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
+    return false
+  }
+
+  function shouldDeferApprovalReplacement(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    confirmed: boolean,
+    protectedAskIds: ReadonlySet<string>
+  ): boolean {
+    if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
+      return false
+    if (!confirmed) return conversationStore.hasApprovalShown(turn)
+    return [...protectedAskIds].some((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
   }
 
   function reconcileConfirmedApproval(
@@ -2985,7 +3002,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     cause: RecoveryCause,
     snapshotConfirmed: boolean
   ): void {
-    if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
+    if (
+      !pendingAsk ||
+      !shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)
+    )
+      return
     const wasDeliveredBefore = observedDeliveredAsks.has(pendingAsk.ask_id)
     if (snapshotConfirmed)
       conversationStore.confirmAskPending(pendingAsk.ask_id, turn.threadId)
@@ -3005,10 +3026,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function shouldRestoreApproval(
     turn: LiveTurn,
-    pendingAsk: PendingAsk | undefined,
+    pendingAsk: PendingAsk,
     snapshotConfirmed: boolean
-  ): pendingAsk is PendingAsk {
-    if (!pendingAsk) return false
+  ): boolean {
     if (!snapshotConfirmed && deliveredAsks.has(pendingAsk.ask_id)) return false
     if (conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined)
       return false

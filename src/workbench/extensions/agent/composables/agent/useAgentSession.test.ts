@@ -6600,6 +6600,129 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it.for([false, true])(
+    'keeps an approval retired after history churn when its card was shown: %s',
+    async (showCard) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(
+            async (): Promise<AgentMessages> => [
+              historyRow(1, 'user', 'msg-1', 'go'),
+              parkedRow()
+            ]
+          )
+        })
+        const { source, emit, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (showCard) {
+          emit(runApproval('msg-1'))
+          expect(approvalParts(session)).toHaveLength(1)
+        }
+        emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+        for (let index = 0; index < 128; index++)
+          emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(3_001)
+        emit(runApproval('msg-1'))
+
+        expect(approvalParts(session)).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('recovers a confirmed approval while the previous answer is still in flight', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+            }
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(3_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers again when the final confirmed poll defers approval replacement', async () => {
+    vi.useFakeTimers()
+    try {
+      const currentAskId = 'turn-1:call-2'
+      const getMessages = vi.fn(
+        async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          {
+            ...parkedRow(),
+            pending_ask: { ...PARKED_ASK, ask_id: currentAskId }
+          }
+        ]
+      )
+      for (let poll = 0; poll < 4; poll++)
+        getMessages.mockRejectedValueOnce(new Error('transcript unavailable'))
+
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+      await vi.advanceTimersByTimeAsync(1_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        currentAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
@@ -6883,7 +7006,7 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery does not fall back to an older ask-bearing row', async () => {
+  it('(g45) does not restore a pending ask from an earlier streaming row', async () => {
     vi.useFakeTimers()
     try {
       const rest = fakeRest({
@@ -6893,7 +7016,6 @@ describe('useAgentSession (v1 composition root)', () => {
             parkedRow(),
             {
               ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-              content: {},
               status: 'streaming'
             }
           ]
@@ -6907,9 +7029,10 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(31_000)
 
-      expect(approvalParts(session)).toEqual([])
+      expect(session.isStreaming.value).toBe(true)
+      expect(approvalParts(session)).toHaveLength(0)
     } finally {
       vi.useRealTimers()
     }
