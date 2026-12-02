@@ -10,16 +10,11 @@ const ADDED_INPUT = 'proof_mask'
 type ServedPack = 'missing' | 'installed' | 'updated'
 
 interface RestartableServer {
-  /** The proof pack the server serves through `/object_info`. */
   pack: ServedPack
-  /** `/object_info` reads since the last `resetObjectInfoReads()`. */
   objectInfoReads: () => number
   resetObjectInfoReads: () => void
-  /** Drop the socket and reconnect to the same server process. */
   reconnect: () => Promise<void>
-  /** Drop the socket and reconnect to a new server process serving `pack`. */
   restart: (pack: ServedPack) => Promise<void>
-  /** What the open workflow's proof node (id 1) looks like right now. */
   proofNode: () => Promise<ProofNodeState>
 }
 
@@ -67,7 +62,6 @@ function withProofPack(
       optional: { ...optional, [ADDED_INPUT]: ['MASK', {}] }
     }
     if (base.input_order) {
-      // KSampler has no optional inputs, so its order has no `optional` key.
       const { optional = [], ...order } = base.input_order
       proof.input_order = { ...order, optional: [...optional, ADDED_INPUT] }
     }
@@ -76,10 +70,8 @@ function withProofPack(
 }
 
 /**
- * Proxies the ComfyUI socket to the real backend but stamps every
- * `feature_flags` reply with a test-controlled `server_boot_id`, so a dropped
- * socket can stand in for either a reconnect to the same process or a real
- * restart, whatever backend build the suite runs against.
+ * Simulates a same-server reconnect or a restart by stamping a test-controlled
+ * `server_boot_id` on the proxied socket's `feature_flags` reply.
  */
 export const restartableServerTest = comfyPageFixture.extend<{
   initialPack: ServedPack
@@ -133,9 +125,7 @@ export const restartableServerTest = comfyPageFixture.extend<{
       async function dropSocket(beforeReconnect: () => void): Promise<void> {
         const socket = current
         if (!socket) throw new Error('ComfyUI socket is not open')
-        // Settles once the new connection has finished its feature-flag
-        // handshake, so the next drop cannot overlap this one.
-        const reconnected = page.evaluateHandle(() => ({
+        const handshakeAfterReconnect = page.evaluateHandle(() => ({
           done: new Promise<void>((resolve) => {
             const api = window.app!.api
             api.addEventListener(
@@ -148,7 +138,7 @@ export const restartableServerTest = comfyPageFixture.extend<{
             )
           })
         }))
-        const armed = await reconnected
+        const armed = await handshakeAfterReconnect
         const next = new Promise<WebSocketRoute>((resolve) =>
           waiters.add(resolve)
         )
