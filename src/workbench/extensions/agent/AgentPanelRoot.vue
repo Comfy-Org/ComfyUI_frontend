@@ -693,19 +693,25 @@ const crdtLogLevel = computed({
 })
 const dialogStore = useDialogStore()
 watch(
-  () => canvasStore.canvas?.graph,
+  () => canvasStore.currentGraph,
   (graph, _previous, onCleanup) => {
-    if (!graph?.events) return
+    if (!graph?.isRootGraph) return
     const events = graph.events as EventTarget
     const onNodeRemoved: EventListener = (event) => {
-      if (!(event instanceof CustomEvent)) return
+      const state = graphActivity.state
+      if (
+        state.phase === 'idle' ||
+        state.rootGraphId !== String(graph.id) ||
+        !(event instanceof CustomEvent)
+      )
+        return
       const nodeId = parseNodeId(String(event.detail.node?.id))
       if (nodeId) graphActivity.removeNodes([nodeId])
     }
     events.addEventListener('node:removed', onNodeRemoved)
     onCleanup(() => events.removeEventListener('node:removed', onNodeRemoved))
   },
-  { immediate: true }
+  { immediate: true, flush: 'sync' }
 )
 // Claimed on mount rather than in setup so a setup failure cannot leave the id
 // registered with no unmount to release it.

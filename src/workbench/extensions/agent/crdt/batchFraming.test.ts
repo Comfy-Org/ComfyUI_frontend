@@ -70,7 +70,7 @@ describe('shouldFrameAgentBatch', () => {
       input: {
         batch: [OFFSCREEN_NODE],
         nodesNotInBatch: 0,
-        viewport: [0, 0, 0, 0]
+        viewport: [0, 0, 0, 900]
       },
       expected: false
     },

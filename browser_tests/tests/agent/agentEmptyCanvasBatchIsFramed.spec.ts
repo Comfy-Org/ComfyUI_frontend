@@ -72,5 +72,47 @@ test.describe(
         })
       }
     )
+
+    test('keeps the camera still when the pending batch is removed after switching workflows', async ({
+      page,
+      agentEmptyCanvasFraming
+    }) => {
+      const originalGraphId = await page.evaluate(() => window.app!.graph.id)
+      await agentEmptyCanvasFraming.sendPrompt(
+        'Build me an image edit workflow'
+      )
+      await page.clock.install()
+      await page.clock.pauseAt(Date.now() + 1000)
+      await agentEmptyCanvasFraming.insertTemplate()
+
+      await expect
+        .poll(() => page.evaluate(() => window.app!.graph.id))
+        .not.toBe(originalGraphId)
+      await expect(
+        page.getByRole('button', { name: 'View nodes' })
+      ).toBeVisible()
+
+      const camera = () =>
+        page.evaluate(() => {
+          const { scale, offset } = window.app!.canvas.ds
+          return [scale, ...offset]
+        })
+      const beforeRemoval = await camera()
+      await page.evaluate((ids) => {
+        const { graph } = window.app!
+        for (const id of ids) {
+          const node = graph.nodes.find((node) => String(node.id) === id)
+          if (!node) throw new Error(`Cannot remove missing node ${id}`)
+          graph.remove(node)
+        }
+      }, TEMPLATE_NODE_IDS.map(String))
+      await expect
+        .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
+        .toBe(0)
+      await page.clock.runFor(1000)
+      expect(await camera()).toEqual(beforeRemoval)
+      await expect(page.getByTestId('agent-graph-activity-bar')).toHaveCount(0)
+      await expect(page.getByTestId('agent-graph-added-toast')).toHaveCount(0)
+    })
   }
 )

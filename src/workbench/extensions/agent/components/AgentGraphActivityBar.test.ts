@@ -10,6 +10,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { ComfyApp } from '@/scripts/app'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
 
@@ -52,18 +53,12 @@ for (const graphNode of [node, secondNode]) {
 const graph = markRaw(
   fromPartial<LGraph>({ id: 'graph-1', nodes: [node, secondNode] })
 )
-const canvasElement = document.createElement('canvas')
+const dragAndScale = createTestDragAndScale(
+  CANVAS_RECT.width,
+  CANVAS_RECT.height
+)
+const canvasElement = dragAndScale.element
 canvasElement.getBoundingClientRect = () => CANVAS_RECT
-const dragAndScale = fromPartial<LGraphCanvas['ds']>({
-  element: canvasElement,
-  scale: 1,
-  offset: [0, 0],
-  getViewportSize: () => [CANVAS_RECT.width, CANVAS_RECT.height],
-  convertCanvasToOffset: (pos) => [
-    pos[0] / dragAndScale.scale - dragAndScale.offset[0],
-    pos[1] / dragAndScale.scale - dragAndScale.offset[1]
-  ]
-})
 const canvas = markRaw(
   fromPartial<LGraphCanvas>({
     graph,
