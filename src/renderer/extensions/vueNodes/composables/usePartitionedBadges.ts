@@ -12,7 +12,7 @@ import { NodeBadgeMode } from '@/types/nodeSource'
 import { resolveNode } from '@/utils/litegraphUtil'
 
 export interface NodeBadgeGroup {
-  kind: 'core' | 'source' | 'extension' | 'credits'
+  kind: 'core' | 'source' | 'extension' | 'status' | 'credits'
   badges: NodeBadgeProps[]
 }
 
@@ -39,8 +39,18 @@ export function usePartitionedBadges(nodeData: NodeState) {
       .map(toValue)
       .filter((badge) => badge.text)
     const credits: NodeBadgeProps[] = []
+    const status: NodeBadgeProps[] = []
 
     for (const row of node ? nodeBadges(node) : []) {
+      if (row.kind === 'status') {
+        status.push({
+          text: row.text,
+          fgColor: row.fgColor,
+          bgColor: row.bgColor,
+          title: row.tooltip
+        })
+        continue
+      }
       if (row.kind === 'credits') {
         credits.push({
           text: row.text,
@@ -70,6 +80,7 @@ export function usePartitionedBadges(nodeData: NodeState) {
       { kind: 'core', badges: core },
       { kind: 'source', badges: source },
       { kind: 'extension', badges: extension },
+      { kind: 'status', badges: status },
       { kind: 'credits', badges: credits }
     ]
 

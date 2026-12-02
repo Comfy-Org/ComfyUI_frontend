@@ -5,7 +5,8 @@ import type {
 import { checkedString } from './checkedArguments'
 import type { EditCore } from './edits'
 import type { SlotHandles } from './liveSlot'
-import { attachBadge, checkedBadge } from './nodeBadges'
+import { setNodeProgress, setNodeStatus } from '@/systems/nodeStatus'
+import { checkedProgress, checkedStatus } from './nodeStatus'
 import { slotCollection } from './slotCollection'
 import type { NodePatch } from './nodePatch'
 import { snapshotOf } from './nodeSnapshot'
@@ -14,7 +15,8 @@ export function nodeHandleMembers(
   handle: object,
   edits: EditCore,
   nodes: NodeHandles,
-  slots: SlotHandles
+  slots: SlotHandles,
+  packOf: (member: string, packId: unknown) => string
 ): NodeHandleMembers {
   const update = (member: string, patch: NodePatch) =>
     edits.updateNode(handle, patch, member)
@@ -57,10 +59,21 @@ export function nodeHandleMembers(
       const node = live()
       return node && snapshotOf(node)
     },
-    addBadge(badge) {
-      const entry = checkedBadge(badge)
+    setStatus(packId, level, text) {
+      const owner = packOf('setStatus', packId)
+      const status = checkedStatus(level, text)
       const node = live()
-      return node ? attachBadge(node, entry) : () => {}
+      if (!node) return false
+      setNodeStatus(node, owner, status)
+      return true
+    },
+    setProgress(packId, fraction) {
+      const owner = packOf('setProgress', packId)
+      const shown = checkedProgress(fraction)
+      const node = live()
+      if (!node) return false
+      setNodeProgress(node, owner, shown)
+      return true
     }
   }
 }

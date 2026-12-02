@@ -8,7 +8,10 @@ import type {
   LGraphNode,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
-import { registerBadgeRowsProvider } from '@/lib/litegraph/src/nodeBadgeDraw'
+import {
+  registerBadgeRowsProvider,
+  registerStatusProgressProvider
+} from '@/lib/litegraph/src/nodeBadgeDraw'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -21,6 +24,8 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { NodeBadgeMode } from '@/types/nodeSource'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
+import { nodeStatusProgress, nodeStatuses } from '@/systems/nodeStatus'
+import type { NodeStatus, NodeStatusLevel } from '@/systems/nodeStatus'
 import type { UUID } from '@/utils/uuid'
 
 /** The badge-relevant projection of a node's definition. */
@@ -49,7 +54,13 @@ export interface BadgeSources {
     lifecycle: NodeBadgeMode
     source: NodeBadgeMode
   }
-  colors: { fgColor: string; bgColor: string; creditsBgColor: string }
+  colors: {
+    fgColor: string
+    bgColor: string
+    creditsBgColor: string
+    statusBgColors: Readonly<Record<NodeStatusLevel, string>>
+  }
+  statuses: readonly NodeStatus[]
   pricing: PricingBadgeSources
 }
 
@@ -65,7 +76,7 @@ function badgeTextVisible(
 
 /** Projects a node's core and credits badge rows from their sources. */
 export function computeBadges(sources: BadgeSources): BadgeData[] {
-  const { nodeId, nodeDef, badgeModes, colors, pricing } = sources
+  const { nodeId, nodeDef, badgeModes, colors, statuses, pricing } = sources
   const corePartsByPart: Record<CoreBadgePart, [NodeBadgeMode, string]> = {
     id: [badgeModes.id, `#${nodeId}`],
     lifecycle: [badgeModes.lifecycle, nodeDef?.lifecycleText ?? ''],
@@ -88,6 +99,17 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
       fgColor: colors.fgColor,
       bgColor: colors.bgColor
     }))
+
+  for (const { level, text, tooltip } of statuses) {
+    rows.push({
+      kind: 'status',
+      level,
+      text,
+      tooltip,
+      fgColor: colors.fgColor,
+      bgColor: colors.statusBgColors[level]
+    })
+  }
 
   const creditsText = computeCreditsText(pricing)
   if (creditsText) {
@@ -118,6 +140,10 @@ function computeCreditsText(pricing: PricingBadgeSources): string {
 }
 
 const CREDITS_BASE_BG_COLOR = '#8D6932'
+const STATUS_BASE_BG_COLORS = {
+  warning: '#7A5A12',
+  error: '#8B2D2D'
+} as const
 
 /**
  * Reads the pricing-relevant store state so the calling computed re-runs
@@ -230,8 +256,14 @@ function gatherSources(node: LGraphNode): BadgeSources {
     colors: {
       fgColor: palette.canvas.badgeForegroundColor,
       bgColor: palette.canvas.badgeBackgroundColor,
-      creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR)
+      creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR),
+      statusBgColors: {
+        info: palette.canvas.badgeBackgroundColor,
+        warning: themeStore.toNodeColor(STATUS_BASE_BG_COLORS.warning),
+        error: themeStore.toNodeColor(STATUS_BASE_BG_COLORS.error)
+      }
     },
+    statuses: nodeStatuses(node),
     pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' }
   }
 }
@@ -291,7 +323,12 @@ export function graphCreditsBadges(
   return entries.value
 }
 
-/** Installs {@link nodeBadges} as the legacy canvas's badge row source. */
+/** Installs {@link nodeBadges} as the legacy canvas's badge row source, and the progress packs show on its nodes' bars. */
 export function installNodeBadges(): () => void {
-  return registerBadgeRowsProvider(nodeBadges)
+  const stopRows = registerBadgeRowsProvider(nodeBadges)
+  const stopProgress = registerStatusProgressProvider(nodeStatusProgress)
+  return () => {
+    stopRows()
+    stopProgress()
+  }
 }

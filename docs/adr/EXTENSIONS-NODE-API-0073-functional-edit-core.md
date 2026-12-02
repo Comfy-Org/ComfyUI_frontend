@@ -398,22 +398,33 @@ flowchart TD
     size; a shape with no name here reads as `'default'`, and a mode with no
     name as `undefined`, in `getMode()` too. The names are a `Map`, so a mode stored
     as `'toString'` or `'__proto__'` finds no inherited member.
-23. `addBadge(badge)` is a registration, not an edit: badges are not saved
-    and make no undo step. It pushes an `LGraphBadge` onto `node.badges` and
-    returns a disposer that removes that entry only and is safe to call
-    twice. An object badge is read once. A function badge is one
-    `LGraphBadge` whose text and colors the function sets each time the
-    canvas draws it; a function that throws or returns something that is
-    not a badge is reported once and hides the badge from then on. A
-    badge's `onClick` is deferred from 4.0: three converted packs give one,
-    two of them for a "?" help badge that a menu item can carry; `addBadge`
-    refuses it as an unknown field, and the converter drops it and lists the
-    site for a person. The host's clickable badges stay as they are.
-    Rebuilding the node removes the badge, and a gone
-    node gets a disposer that does nothing. Under Vue nodes a badge added or
-    removed after the node is first drawn shows or goes only when the
-    node's badges are next recomputed
-    ([#24163](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24163)).
+23. A pack shows a node's state, not overlays of its own:
+    `setStatus(packId, level, text)` shows one status per pack per node,
+    `'info'`, `'warning'` or `'error'`, in the host's style for the level in
+    both renderers, and `null` clears it; `setProgress(packId, fraction)`
+    shows a fraction from 0 to 1 on the host's progress bar of the node, the
+    latest pack's showing, and a running node's own progress over it. Both
+    are registrations, not edits: not saved, no undo step, gone when undo or
+    a load rebuilds the node, and `false` for a node that is gone. The host
+    owns them (`systems/nodeStatus.ts`): a reactive store per node, read by
+    the badge rows both renderers draw (`badgeSystem.ts`; the classic
+    canvas's `drawBadges`, Vue nodes' `NodeBadges.vue` as a `status` group)
+    and by both progress bars (`LGraphNode.drawProgressBar` through a
+    provider in `nodeBadgeDraw.ts`, and `NodeProgressBar.vue`). Because the
+    store is reactive, a status set after a Vue node is first drawn shows at
+    once. The badge shows `NODE_STATUS_TEXT_LIMIT` (24) characters, a longer
+    text cut with an ellipsis, and Vue nodes show the whole text, up to
+    `NODE_STATUS_TOOLTIP_LIMIT` (200), in a tooltip; the classic canvas has
+    no tooltip for it.
+    - The 4.0 proposal's `addBadge(badge)`, with the pack's colors, a badge
+      function asked on every draw, and a disposer, is withdrawn: 16 sites
+      in 7 converted packs, mxToolkit excluded, show state (a missing
+      preset, a relay's readout, a detector's state, a resolution), which a
+      status covers, or a help "?" marker (comfyui-kjnodes,
+      comfyui-videohelpersuite), which the host's node help covers. The
+      converter lists every site for a person. Its `onClick`, already
+      deferred, goes with it; the host's own clickable badges stay as they
+      are.
 
 ### Persistence limits
 
@@ -569,27 +580,27 @@ unusable argument leaves: always the document unchanged, with a `TypeError`.
 "Gone" is what a call does with a handle whose entity is deleted or whose
 document is no longer open.
 
-| Edit                                     | Host owner it goes through                                                                                  | Step                                                                   | Gone                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------- |
-| `updateNode` `title`                     | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                             | One step                                                               | `false`, nothing changed               |
-| `updateNode` `mode`                      | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                              | One step                                                               | `false`                                |
-| `updateNode` `collapsed`                 | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                       | One step                                                               | `false`                                |
-| `updateNode` `color`, `bgColor`, `shape` | `LGraphNode` setters: node state store                                                                      | One step                                                               | `false`                                |
-| `updateNode` `properties`                | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name | One step                                                               | `false`                                |
-| `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                      | One step                                                               | `false`                                |
-| `updateNode` `size`, `fitHeight`         | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                      | One step                                                               | `false`                                |
-| `updateNode` with several fields         | All of the above in one transaction                                                                         | One step for the patch                                                 | `false`                                |
-| `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                       | One step                                                               | `false`                                |
-| `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent       | One step                                                               | `undefined`, nothing added             |
-| `updateSlot`                             | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)   | One step                                                               | `false`                                |
-| `addInput`, `addOutput`                  | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                              | One step                                                               | `undefined`, nothing added             |
-| `removeSlot`                             | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                        | One step                                                               | `false`                                |
-| `reorderSlots`                           | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node          | One step; `false` if the link store refuses, slots and links unchanged | `false`                                |
-| `connect`                                | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent     | One step; `undefined` if the host refuses                              | `undefined`                            |
-| `disconnect`                             | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent        | One step; `false` and no step for a slot with no link                  | `false`                                |
-| `batch`                                  | The change tracker's transaction around the pack's function                                                 | One step for all edits inside                                          | Each edit inside answers for itself    |
-| `updateGroup` `bounds`                   | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28) | One step                                                               | `false`                                |
-| `addBadge` (registration)                | `LGraphNode.badges`                                                                                         | No step: not saved                                                     | No badge, a disposer that does nothing |
+| Edit                                       | Host owner it goes through                                                                                  | Step                                                                   | Gone                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------- |
+| `updateNode` `title`                       | `LGraphNode.title` setter: node state store and a `set_node_field` graph intent                             | One step                                                               | `false`, nothing changed            |
+| `updateNode` `mode`                        | `LGraphNode.mode` setter: node state store and a `set_node_field` graph intent                              | One step                                                               | `false`                             |
+| `updateNode` `collapsed`                   | `LGraphNode.collapse(true)`: flag and a `set_node_field` graph intent                                       | One step                                                               | `false`                             |
+| `updateNode` `color`, `bgColor`, `shape`   | `LGraphNode` setters: node state store                                                                      | One step                                                               | `false`                             |
+| `updateNode` `properties`                  | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name | One step                                                               | `false`                             |
+| `updateNode` `position`                    | `LGraphNode.pos` setter: a `moveNode` layout operation                                                      | One step                                                               | `false`                             |
+| `updateNode` `size`, `fitHeight`           | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                      | One step                                                               | `false`                             |
+| `updateNode` with several fields           | All of the above in one transaction                                                                         | One step for the patch                                                 | `false`                             |
+| `removeNode`                               | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                       | One step                                                               | `false`                             |
+| `addNode`                                  | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent       | One step                                                               | `undefined`, nothing added          |
+| `updateSlot`                               | The slot's own fields; `setOutputDataType` for an output's type; refused on a subgraph node (decision 26)   | One step                                                               | `false`                             |
+| `addInput`, `addOutput`                    | `LGraphNode.addInput`, `addOutput`; refused on a subgraph node                                              | One step                                                               | `undefined`, nothing added          |
+| `removeSlot`                               | `LGraphNode.removeInput`, `removeOutput`; refused on a subgraph node                                        | One step                                                               | `false`                             |
+| `reorderSlots`                             | Inputs: `replaceNodeInputs`; outputs: `updateEndpoints`, then the list; refused on a subgraph node          | One step; `false` if the link store refuses, slots and links unchanged | `false`                             |
+| `connect`                                  | `LGraphNode.connect`: the type check, `onConnectInput`, `onConnectionsChange`, a `connect` graph intent     | One step; `undefined` if the host refuses                              | `undefined`                         |
+| `disconnect`                               | `LGraphNode.disconnectInput`, `disconnectOutput`: `onConnectionsChange`, a `disconnect` graph intent        | One step; `false` and no step for a slot with no link                  | `false`                             |
+| `batch`                                    | The change tracker's transaction around the pack's function                                                 | One step for all edits inside                                          | Each edit inside answers for itself |
+| `updateGroup` `bounds`                     | `LGraphGroup.pos`, then `size`: two `setGroupBounds` layout operations; the nodes inside stay (decision 28) | One step                                                               | `false`                             |
+| `setStatus`, `setProgress` (registrations) | `systems/nodeStatus.ts`, drawn by both renderers' badges and progress bars                                  | No step: not saved                                                     | `false`                             |
 
 In a document bound to a shared document, `updateSlot`, `addInput`,
 `addOutput`, `removeSlot` and `reorderSlots` answer as in the "Gone" column and make no step (decision 27).
@@ -659,11 +670,11 @@ ADR-EXTENSIONS-NODE-API-0070.
   [#23382](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23382)). The
   API refuses these edits on a shared document and applies them everywhere
   else; once core announces them, the refusal is removed.
-- **Vue nodes** (Nodes 2.0 team). Late badges
+- **Vue nodes** (Nodes 2.0 team). Late legacy badges
   ([#24163](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24163)):
   `usePartitionedBadges` computes from `node.badges`, a plain array no
-  reactive state depends on, and the API cannot make it reactive without
-  changing a host object's field. Slot visuals
+  reactive state depends on, so a V1 badge added late shows only when the
+  badges are next recomputed; a pack status is reactive. Slot visuals
   ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)):
   `SlotConnectionDot.vue` draws `RenderShape.ARROW` as a circle, which is
   why `'directional'` is deferred. Double click
@@ -724,8 +735,6 @@ ADR-EXTENSIONS-NODE-API-0070.
   reused in both directions. LiteGraph's `NAMED_SHAPES` is not exported, so
   the snapshot keeps the reverse table, and a write passes the name to the
   node's setter, which uses LiteGraph's table.
-- **The isolated call** (`callIsolated` in `shared/listeners.ts`), exported
-  so a badge function reports as listeners do.
 - **Undo grouping.** `batch` is the change tracker's own counting
   transaction, not a second one.
 - **Slot ids** (`edit/slotIds.ts`). The host keys a slot by node, side and

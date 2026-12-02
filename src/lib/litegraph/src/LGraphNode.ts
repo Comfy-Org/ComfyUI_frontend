@@ -86,7 +86,7 @@ import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
 import type { DragAndScale } from './DragAndScale'
 
 import { LGraphBadge } from './LGraphBadge'
-import { badgeDrawObjects, badgeRows } from './nodeBadgeDraw'
+import { badgeDrawObjects, badgeRows, statusProgress } from './nodeBadgeDraw'
 import { isDrawnEmphasized } from './nodeEmphasis'
 import { LGraphButton } from './LGraphButton'
 import type { LGraphButtonOptions } from './LGraphButton'
@@ -4235,11 +4235,12 @@ export class LGraphNode
    * @param ctx The canvas context to draw on
    */
   drawProgressBar(ctx: CanvasRenderingContext2D): void {
-    if (!this.progress) return
+    const progress = this.progress ?? statusProgress(this)
+    if (!progress) return
 
     const originalFillStyle = ctx.fillStyle
     ctx.fillStyle = 'green'
-    ctx.fillRect(0, 0, this.width * this.progress, 6)
+    ctx.fillRect(0, 0, this.width * progress, 6)
     ctx.fillStyle = originalFillStyle
   }
 }

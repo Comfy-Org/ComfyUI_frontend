@@ -1,3 +1,5 @@
+import type { NodeStatusLevel } from '@/systems/nodeStatus'
+
 /** The display order shared by badge renderers. */
 export const CORE_PART_ORDER = ['id', 'lifecycle', 'source'] as const
 
@@ -18,6 +20,17 @@ interface CreditsBadgeData {
   fgColor?: string
 }
 
+/** A pack's status of a node, in the host's colors for its level. */
+interface StatusBadgeData {
+  kind: 'status'
+  level: NodeStatusLevel
+  text: string
+  /** The whole text, when the badge's is cut. */
+  tooltip: string | undefined
+  bgColor: string
+  fgColor: string
+}
+
 /**
  * A badge row: plain presentation data projected from its sources
  * (settings, node definition, palette, pricing, connectivity).
@@ -26,4 +39,4 @@ interface CreditsBadgeData {
  * Extension badges are not rows — they live on `node.badges`.
  * Never serialized.
  */
-export type BadgeData = CoreBadgeData | CreditsBadgeData
+export type BadgeData = CoreBadgeData | StatusBadgeData | CreditsBadgeData

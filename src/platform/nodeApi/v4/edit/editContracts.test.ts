@@ -349,17 +349,6 @@ describe('edit contracts', () => {
       })
     })
 
-    it('draws badges in the order packs add them', () => {
-      handle.addBadge({ text: 'first' })
-      handle.addBadge({ text: 'second' })
-
-      expect(
-        node.badges.map((badge) =>
-          typeof badge === 'function' ? badge().text : badge.text
-        )
-      ).toEqual(['first', 'second'])
-    })
-
     it('reads and writes the right direction', () => {
       handle.outputs.at(0)?.modify({ direction: 'right' })
 

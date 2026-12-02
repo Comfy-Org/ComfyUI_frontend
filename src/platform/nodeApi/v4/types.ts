@@ -157,10 +157,20 @@ export interface NodeHandle {
   readonly inputs: SlotCollection<InputSlotHandle>
   readonly outputs: SlotCollection<OutputSlotHandle>
   /**
-   * Adds a badge until the disposer is called or undo rebuilds the node; not an edit. Under Vue nodes, a badge
-   * added or removed after the node is first drawn shows or goes only when its badges are next recomputed (#24163).
+   * Shows `text` as the pack's status of the node, in the host's style for `level`, in both renderers; `null` clears it.
+   * One per pack per node; not an edit, not saved, and gone when undo or a load rebuilds the node. About 24 characters
+   * show; under Vue nodes a longer text shows whole, up to 200, in a tooltip.
    */
-  addBadge(badge: BadgeDef | (() => BadgeDef)): Unsubscribe
+  setStatus(
+    packId: PackId,
+    level: NodeStatusLevel,
+    text: string | null
+  ): boolean
+  /**
+   * Shows `fraction`, from 0 to 1, on the host's progress bar of the node; `null` clears the pack's. The latest pack's
+   * shows, and a running node's own progress shows over it. Not an edit and not saved.
+   */
+  setProgress(packId: PackId, fraction: number | null): boolean
 }
 
 /** `'never'` mutes the node and `'bypass'` passes its inputs through; the host's other modes read as `undefined`. */
@@ -194,13 +204,8 @@ export interface NodeSnapshot {
   readonly size: Size
 }
 
-/** A label on a node's title bar. */
-export interface BadgeDef {
-  readonly text: string
-  /** The text color. */
-  readonly color?: string
-  readonly bgColor?: string
-}
+/** How a status reads: the host gives each its own style. */
+export type NodeStatusLevel = 'info' | 'warning' | 'error'
 
 export interface NodeInit {
   /** The type's own title when left out. */

@@ -49,7 +49,13 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
   const lifecycle = createAppLifecycle()
   const handles = createDocumentHandles(() => services.shownRoot?.())
   const nodes = createNodeHandles(handles, (handle) =>
-    nodeHandleMembers(handle, edit, nodes, slots)
+    nodeHandleMembers(
+      handle,
+      edit,
+      nodes,
+      slots,
+      (member, packId) => packs.checked(member, packId).packId.id
+    )
   )
   const slots = createSlotHandles(handles, nodes, () => edit)
   const groups = createGroupHandles(handles, nodes, (handle) => ({
