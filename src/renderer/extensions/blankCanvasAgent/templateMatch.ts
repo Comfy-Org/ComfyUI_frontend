@@ -51,14 +51,26 @@ export function meaningfulTerms(query: string): string[] {
   return [...new Set(words(query).filter((word) => !STOP_WORDS.has(word)))]
 }
 
-function termMatches(term: string, word: string): boolean {
+const MIN_PREFIX = 2
+
+function termMatches(
+  term: string,
+  word: string,
+  { asPrefix }: { asPrefix: boolean }
+): boolean {
   if (term === word) return true
+  if (asPrefix && term.length >= MIN_PREFIX && word.startsWith(term))
+    return true
   if (term.length < 4 || word.length < 4) return false
   return word.startsWith(term) || term.startsWith(word)
 }
 
 /** The share of the query's meaningful terms that the template mentions, 0 to 1. */
-export function matchCoverage(template: TemplateInfo, terms: string[]): number {
+export function matchCoverage(
+  template: TemplateInfo,
+  terms: string[],
+  { typingWord }: { typingWord?: string } = {}
+): number {
   if (terms.length === 0) return 0
   const haystack = words(
     [
@@ -70,7 +82,9 @@ export function matchCoverage(template: TemplateInfo, terms: string[]): number {
     ].join(' ')
   )
   const hits = terms.filter((term) =>
-    haystack.some((word) => termMatches(term, word))
+    haystack.some((word) =>
+      termMatches(term, word, { asPrefix: term === typingWord })
+    )
   )
   return hits.length / terms.length
 }
@@ -83,6 +97,8 @@ interface TemplateMatch<T extends TemplateInfo = TemplateInfo> {
 export interface TemplateMatchResult<T extends TemplateInfo = TemplateInfo> {
   matches: TemplateMatch<T>[]
   strong: boolean
+  /** False when the query had no searchable words yet, such as "turn my". */
+  searched: boolean
 }
 
 export function matchTemplates<T extends TemplateInfo & SearchableTemplate>(
@@ -90,18 +106,25 @@ export function matchTemplates<T extends TemplateInfo & SearchableTemplate>(
   byName: (name: string) => T | undefined,
   query: string
 ): TemplateMatchResult<T> {
-  const terms = meaningfulTerms(query)
-  if (terms.length === 0) return { matches: [], strong: false }
+  const typingWord = /\s$/.test(query) ? undefined : words(query).at(-1)
+  const stillShort = (term: string) =>
+    term === typingWord && term.length < MIN_PREFIX
+  const terms = meaningfulTerms(query).filter((term) => !stillShort(term))
+  if (terms.length === 0) return { matches: [], strong: false, searched: false }
   const matches = searchTemplates(index, terms.join(' '))
     .map((name) => byName(name))
     .filter((template) => template !== undefined)
-    .map((template) => ({ template, coverage: matchCoverage(template, terms) }))
+    .map((template) => ({
+      template,
+      coverage: matchCoverage(template, terms, { typingWord })
+    }))
     .filter(({ coverage }) => coverage >= MIN_MATCH)
     .sort((a, b) => b.coverage - a.coverage)
     .slice(0, MAX_RESULTS)
   return {
     matches,
-    strong: (matches[0]?.coverage ?? 0) >= STRONG_MATCH
+    strong: (matches[0]?.coverage ?? 0) >= STRONG_MATCH,
+    searched: true
   }
 }
 

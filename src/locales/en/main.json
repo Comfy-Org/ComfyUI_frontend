@@ -6538,7 +6538,8 @@
     "workflows": "Workflows",
     "apps": "Apps",
     "app": "App",
-    "seeAllResults": "See all results"
+    "seeAllResults": "See all results",
+    "loadingTemplates": "Loading templates…"
   },
   "agent": {
     "previewAsset": "Preview {name}",

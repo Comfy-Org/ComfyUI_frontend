@@ -1,5 +1,4 @@
-import { refDebounced } from '@vueuse/core'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import type { Ref } from 'vue'
 
 import { createTemplateSearchIndex } from '@comfyorg/shared-frontend-utils/templateSearch'
@@ -11,9 +10,8 @@ import {
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
+import type { TemplateMatchResult } from './templateMatch'
 import { matchTemplates } from './templateMatch'
-
-const SEARCH_DEBOUNCE_MS = 200
 
 /** Something Enter or a click can act on: a row in the results list. */
 export type BlankCanvasTarget =
@@ -64,6 +62,15 @@ export function sameTarget(
   return a.template.name === b.template.name
 }
 
+const MIN_QUERY_LENGTH = 2
+const EMPTY_LIST: BlankCanvasResultList = {
+  topHit: null,
+  workflows: [],
+  apps: [],
+  agent: null,
+  targets: []
+}
+
 /** DES-1383 prototype: template search and keyboard focus for the blank canvas prompt. */
 export function useBlankCanvasSearch(
   query: Ref<string>,
@@ -76,10 +83,8 @@ export function useBlankCanvasSearch(
     if (!templatesStore.isLoaded) void templatesStore.loadWorkflowTemplates()
   })
 
-  const debouncedQuery = refDebounced(query, SEARCH_DEBOUNCE_MS)
-  const isSearching = computed(
-    () => query.value.trim() !== debouncedQuery.value.trim()
-  )
+  const isLoading = computed(() => !templatesStore.isLoaded)
+  const isListShown = computed(() => shownResult.value !== null)
 
   const searchIndex = computed(() => {
     const distributions = templateDistributions(
@@ -92,24 +97,34 @@ export function useBlankCanvasSearch(
     )
   })
 
-  const result = computed(() =>
+  const latest = computed(() =>
     matchTemplates(
       searchIndex.value,
       (name) => templatesStore.getTemplateByName(name),
-      debouncedQuery.value
+      query.value
     )
+  )
+  const shownResult = shallowRef<TemplateMatchResult | null>(null)
+  watchEffect(() => {
+    if (query.value.trim().length < MIN_QUERY_LENGTH) shownResult.value = null
+    else if (latest.value.searched) shownResult.value = latest.value
+  })
+  const result = computed(
+    () => shownResult.value ?? { matches: [], strong: false, searched: false }
   )
 
   const list = computed(() =>
-    buildResultList(
-      result.value.matches.map(({ template }) => template),
-      { strong: result.value.strong, canAskAgent: canAskAgent.value }
-    )
+    isLoading.value
+      ? EMPTY_LIST
+      : buildResultList(
+          result.value.matches.map(({ template }) => template),
+          { strong: result.value.strong, canAskAgent: canAskAgent.value }
+        )
   )
   const targets = computed(() => list.value.targets)
 
   const activeIndex = ref<number | null>(null)
-  watch(debouncedQuery, () => (activeIndex.value = null))
+  watch(query, () => (activeIndex.value = null))
   const activeTarget = computed(() =>
     activeIndex.value === null
       ? null
@@ -130,7 +145,8 @@ export function useBlankCanvasSearch(
   return {
     matches: computed(() => result.value.matches),
     list,
-    isSearching,
+    isLoading,
+    isListShown,
     enterTarget,
     moveActive
   }

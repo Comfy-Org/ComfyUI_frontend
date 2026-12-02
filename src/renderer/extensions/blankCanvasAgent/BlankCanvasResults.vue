@@ -3,9 +3,16 @@
     class="absolute inset-x-0 top-full z-10 mt-2 flex max-h-96 flex-col overflow-y-auto rounded-lg border border-border bg-background p-1 text-left shadow-lg"
     role="region"
     :aria-label="t('blankCanvasAgent.results')"
-    :aria-busy="isSearching"
+    :aria-busy="isLoading"
     data-testid="blank-canvas-agent-results"
   >
+    <p
+      v-if="isLoading"
+      class="m-0 px-2 py-1.5 text-xs text-muted-foreground"
+      data-testid="blank-canvas-agent-loading"
+    >
+      {{ t('blankCanvasAgent.loadingTemplates') }}
+    </p>
     <p v-if="noMatch" class="m-0 px-2 py-1.5 text-xs text-muted-foreground">
       {{ t('blankCanvasAgent.noMatch') }}
     </p>
@@ -45,7 +52,10 @@
       />
     </section>
 
-    <div class="mt-1 flex flex-col border-t border-border pt-1">
+    <div
+      v-if="!isLoading"
+      class="mt-1 flex flex-col border-t border-border pt-1"
+    >
       <BlankCanvasResultRow
         :active="isActive(SEE_ALL)"
         :hint="t('blankCanvasAgent.browseAll')"
@@ -91,14 +101,14 @@ const {
   query,
   matches,
   list,
-  isSearching,
+  isLoading,
   activeTarget,
   loadingTemplateId = null
 } = defineProps<{
   query: string
   matches: TemplateMatchResult['matches']
   list: BlankCanvasResultList
-  isSearching: boolean
+  isLoading: boolean
   isOpeningAgent: boolean
   activeTarget: BlankCanvasTarget | null
   loadingTemplateId?: string | null
@@ -117,7 +127,7 @@ const SEE_ALL: BlankCanvasTarget = { kind: 'seeAll' }
 const sectionLabelClass =
   'm-0 px-2 pt-2 pb-1 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
-const noMatch = computed(() => !isSearching && matches.length === 0)
+const noMatch = computed(() => !isLoading && matches.length === 0)
 
 const sections = computed(() =>
   [

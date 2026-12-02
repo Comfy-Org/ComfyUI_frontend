@@ -39,11 +39,11 @@
         </InputGroup>
 
         <BlankCanvasResults
-          v-if="hasQuery && isListOpen"
+          v-if="isListShown && isListOpen"
           :query="trimmedQuery"
           :matches
           :list
-          :is-searching="isSearching"
+          :is-loading="isLoading"
           :is-opening-agent="isOpeningAgent"
           :active-target="enterTarget"
           :loading-template-id="loadingTemplateId"
@@ -108,7 +108,6 @@ const {
 
 const query = ref('')
 const trimmedQuery = computed(() => query.value.trim())
-const hasQuery = computed(() => trimmedQuery.value.length > 0)
 watch(activePath, () => (query.value = ''))
 
 const isListOpen = ref(false)
@@ -122,7 +121,7 @@ function onSearchFocusOut(event: FocusEvent): void {
   isListOpen.value = false
 }
 
-const { matches, list, isSearching, enterTarget, moveActive } =
+const { matches, list, isLoading, isListShown, enterTarget, moveActive } =
   useBlankCanvasSearch(query, canAskAgent)
 
 const prototypeStates = usePrototypeStates()
@@ -135,7 +134,7 @@ function setQuery(next: string): void {
 }
 
 async function act(target: BlankCanvasTarget | null): Promise<void> {
-  if (!target || !hasQuery.value) return
+  if (!target || !isListShown.value) return
   if (target.kind === 'agent') await askAgent(query.value)
   else if (target.kind === 'seeAll') await browseAllTemplates()
   else await openTemplate(target.template)

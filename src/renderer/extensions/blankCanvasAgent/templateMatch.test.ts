@@ -74,11 +74,15 @@ describe('matchTemplates', () => {
   it('returns nothing when no template fits', () => {
     expect(
       matchTemplates(index, byName, 'a knitted octopus playing saxophone')
-    ).toEqual({ matches: [], strong: false })
+    ).toEqual({ matches: [], strong: false, searched: true })
   })
 
-  it('returns nothing for a query of filler words', () => {
-    expect(matchTemplates(index, byName, 'make it for me').matches).toEqual([])
+  it('returns nothing, unsearched, for a query of filler words', () => {
+    expect(matchTemplates(index, byName, 'make it for me')).toEqual({
+      matches: [],
+      strong: false,
+      searched: false
+    })
   })
 })
 
@@ -86,5 +90,22 @@ describe('imageInputCount', () => {
   it('counts image inputs only', () => {
     expect(imageInputCount(catalog[1])).toBe(1)
     expect(imageInputCount(catalog[0])).toBe(0)
+  })
+
+  describe('matchTemplates while the last word is still being typed', () => {
+    const byName = (name: string) => catalog.find((t) => t.name === name)
+
+    it('counts a partly typed last word as a prefix', () => {
+      const result = matchTemplates(index, byName, 'image to vid')
+
+      expect(result.matches[0]?.template.name).toBe('video_i2v')
+      expect(result.strong).toBe(true)
+    })
+
+    it('treats the last word as whole once a space follows it', () => {
+      const result = matchTemplates(index, byName, 'image to vid ')
+
+      expect(result.strong).toBe(false)
+    })
   })
 })
