@@ -254,7 +254,7 @@ describe('useMinimapInteraction', () => {
       canvasRef
     )
 
-    mockCanvas.ds.scale = 0.11
+    mockCanvas.ds.scale = 0.011
 
     const wheelEvent = new WheelEvent('wheel', {
       deltaY: 100,
@@ -265,7 +265,7 @@ describe('useMinimapInteraction', () => {
 
     interaction.handleWheel(wheelEvent)
 
-    expect(mockCanvas.ds.scale).toBe(0.11)
+    expect(mockCanvas.ds.scale).toBe(0.011)
     expect(centerViewOnMock).not.toHaveBeenCalled()
   })
 

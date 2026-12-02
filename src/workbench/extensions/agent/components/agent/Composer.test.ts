@@ -6,6 +6,7 @@ import type {
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import {
   isInaccessible,
@@ -195,14 +196,14 @@ describe('Composer', () => {
     )
   })
 
-  it('preserves new input on Enter while a previous send is submitting', async () => {
+  it('submits a follow-up draft on Enter while a previous send is submitting, so it can be queued', async () => {
     useAgentComposerStore().setText('Next draft')
     const { emitted } = mount({ submitting: true })
     const textbox = screen.getByRole('textbox')
     await userEvent.click(textbox)
     await userEvent.keyboard('{Enter}')
-    expect(useAgentComposerStore().draft).toBe('Next draft')
-    expect(emitted().send).toBeUndefined()
+    expect(emitted().stop).toBeUndefined()
+    expect(emitted().send).toEqual([['Next draft', []]])
   })
 
   it('sends a Send click while a previous send is still submitting, so it can be queued', async () => {
@@ -281,14 +282,65 @@ describe('Composer', () => {
     expect(emitted().send).toBeUndefined()
   })
 
-  it('preserves new input on Enter without stopping an active run', async () => {
+  it('submits a non-empty queued prompt edit on Enter while running without stopping the active run', async () => {
+    const composer = useAgentComposerStore()
+    const queue = useAgentPromptQueueStore()
+    composer.setText('first')
+    queue.enqueueFromComposer('first', [], [])
+    queue.begin(queue.items[0].id)
+    composer.setText('second')
+    queue.enqueueFromComposer('second', [], [])
+    composer.clearDraft()
+    expect(queue.startEdit(queue.items[1].id)).toBe(true)
+    composer.setText('revised second')
+    const { emitted } = mount({ streaming: true })
+
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}')
+
+    expect(emitted().stop).toBeUndefined()
+    expect(emitted().send).toEqual([['revised second', []]])
+  })
+
+  it('submits a follow-up draft on Enter while running without stopping the active run', async () => {
     const { emitted } = mount({ streaming: true })
     const textbox = screen.getByRole('textbox')
     await userEvent.type(textbox, 'Next draft{Enter}')
-    expect(textbox).toHaveTextContent('Next draft')
     expect(emitted().stop).toBeUndefined()
-    expect(emitted().send).toBeUndefined()
+    expect(emitted().send).toEqual([['Next draft', []]])
   })
+
+  it.for([
+    { label: 'empty draft', props: { streaming: true }, text: '' },
+    {
+      label: 'derivingWorkflow',
+      props: { streaming: true, derivingWorkflow: true },
+      text: 'Next draft'
+    },
+    {
+      label: 'workflowSelecting',
+      props: { streaming: true, workflowSelecting: true },
+      text: 'Next draft'
+    },
+    {
+      label: 'missing workflow target',
+      props: { streaming: true, hasWorkflowTarget: false },
+      text: 'Next draft'
+    },
+    {
+      label: 'openingChat',
+      props: { streaming: true, openingChat: true },
+      text: 'Next draft'
+    }
+  ])(
+    'ignores Enter while running when blocked by $label without stopping the active run',
+    async ({ props, text }) => {
+      const { emitted } = mount(props)
+      const textbox = screen.getByRole('textbox')
+      await userEvent.type(textbox, `${text}{Enter}`)
+      expect(emitted().stop).toBeUndefined()
+      expect(emitted().send).toBeUndefined()
+    }
+  )
 
   it('attaches the error context as an inline reference and serializes it into the sent message', async () => {
     useAgentComposerStore().setErrorContext({
@@ -385,6 +437,38 @@ describe('Composer', () => {
     })
     render(Harness, { global: { plugins: [i18n] } })
   }
+
+  it('replaces an untouched entry point ask after it round-trips through the editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(
+      buildEntryPointContext('template_search', {
+        label: 'gguf',
+        problems: [{ message: 'gguf' }]
+      }),
+      'Help me find or build a workflow for this.'
+    )
+    await nextTick()
+    await nextTick()
+    store.setErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'ipadapter' }]
+      }),
+      'Find the node pack for this and install it.'
+    )
+    await nextTick()
+
+    expect(store.prompt.text).toBe(
+      ' Find the node pack for this and install it.'
+    )
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'ipadapter Find the node pack for this and install it.'
+    )
+  })
 
   it.for(['closed', 'open'] as const)(
     'an error attachment focuses the %s composer after the chip',
@@ -767,16 +851,13 @@ describe('Composer', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Stop Esc')
   })
 
-  it('emits stop on Escape while running and ignores Enter', async () => {
+  it('emits stop on Escape while running and ignores empty Enter', async () => {
     const { emitted } = mount({ submitting: true })
     const box = screen.getByRole('textbox')
-    await userEvent.type(box, 'hello{Enter}')
+    await userEvent.type(box, '{Enter}')
     expect(emitted().stop).toBeUndefined()
     expect(emitted().send).toBeUndefined()
 
-    // An auto-repeated Escape is still contained by the registered override
-    // (which keybindHandler would otherwise let dispatch ExitSubgraph), but
-    // it doesn't itself trigger a stop.
     const repeatedEscapeEvent = new KeyboardEvent('keydown', {
       key: 'Escape',
       repeat: true,
@@ -923,7 +1004,7 @@ describe('Composer', () => {
 
     const { emitted } = mount({ streaming: true })
     const box = screen.getByRole('textbox')
-    await userEvent.type(box, 'hello{Enter}')
+    await userEvent.type(box, '{Enter}')
     expect(emitted().send).toBeUndefined()
     expect(emitted().stop).toBeUndefined()
     await userEvent.type(box, '{Escape}')
