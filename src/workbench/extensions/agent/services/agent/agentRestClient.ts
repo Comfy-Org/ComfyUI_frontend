@@ -373,6 +373,14 @@ export interface PostMessageInput {
    * presenting the turn to the model as having no workflow selected.
    */
   currentTabUnbound?: boolean
+  /**
+   * The uuid this send already reports on its own `app:agent_message_sent`
+   * event. Sent so the server can echo it onto `agent_turn_started`, which is
+   * the only way to tell which message started which turn - `turn_id` is minted
+   * server-side after the request arrives, so it cannot be on the client event.
+   * Optional: when absent the correlation is unknown for that turn, which is a
+   * gap in the funnel read, never a failed send.
+   */
   clientMessageId?: string
   modelSelection?: AgentModelSelection
 }
@@ -705,6 +713,10 @@ export function createAgentRestClient() {
     const retryAfterSeconds = parseRetryAfter(
       response.headers.get('Retry-After')
     )
+    // PM-1802: a prior auth-rejection alert (AgentApiError: authentication
+    // method not allowed) arrived with no failing endpoint and no record of
+    // which auth path was taken, so it couldn't be diagnosed. Reporting both
+    // here means the next occurrence can be.
     const apiError = rememberAgentRequestFailure(
       new AgentApiError(
         message,
@@ -729,6 +741,9 @@ export function createAgentRestClient() {
         diagnostics: describeAgentRequestFailure(apiError)
       })
     ) {
+      // Callers still receive the backend text for the UI, but their generic
+      // catch boundaries must not emit it as a second, separately-grouped
+      // report after the complete bounded diagnostic above.
       markErrorReported(apiError)
     }
     return apiError
@@ -996,6 +1011,10 @@ export function createAgentRestClient() {
       current_tab_unbound: req.currentTabUnbound,
       client_message_id: req.clientMessageId,
       model_selection: req.modelSelection,
+      // Not `client_message_id`'s sibling: this is THIS TAB's ComfyUI socket
+      // id, which local agent runs are submitted under so their execution
+      // events reach this canvas (PM-1875). Read ambiently rather than taken
+      // from `req` because it belongs to the socket, not to the message.
       client_id: api.clientId,
       client_version: CLIENT_VERSION
     })
