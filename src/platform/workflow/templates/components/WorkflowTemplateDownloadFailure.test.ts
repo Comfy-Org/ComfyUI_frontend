@@ -23,6 +23,10 @@ const i18n = createI18n({
           downloadCancelledOptions:
             'The download was cancelled. Click for options.',
           retryDownload: 'Retry',
+          retryDownloadNamed: 'Retry download for {model}',
+          failedShort: 'Failed',
+          cancelledShort: 'Cancelled',
+          moreFailureOptions: 'More options for {model}',
           askAgentAboutFailure: 'Ask agent about this failure'
         }
       }
@@ -56,40 +60,27 @@ function renderFailure(
   return { onRetry, agent }
 }
 
-const failureButton = () =>
-  screen.getByRole('button', { name: 'Download failed for model.safetensors' })
+const retryButton = () =>
+  screen.getByRole('button', { name: 'Retry download for model.safetensors' })
+const moreButton = () =>
+  screen.queryByRole('button', { name: 'More options for model.safetensors' })
 
 describe('WorkflowTemplateDownloadFailure', () => {
-  it('explains the failure on hover', async () => {
-    const user = userEvent.setup()
-    renderFailure('error')
-
-    await user.hover(failureButton())
-
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      "The download couldn't be completed. Click for options."
-    )
-  })
-
-  it('retries from the menu', async () => {
+  it('says the download failed and retries in one click', async () => {
     const user = userEvent.setup()
     const { onRetry } = renderFailure('error')
 
-    await user.click(failureButton())
-    await user.click(await screen.findByRole('menuitem', { name: 'Retry' }))
+    expect(screen.getByText('Failed')).toBeVisible()
+    await user.click(retryButton())
 
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
-  it('asks the agent about this failure from the menu', async () => {
+  it('asks the agent about a failure from the more-options menu', async () => {
     const user = userEvent.setup()
-    const { agent } = renderFailure('cancelled')
+    const { agent } = renderFailure('error')
 
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Download cancelled for model.safetensors'
-      })
-    )
+    await user.click(moreButton()!)
     await user.click(
       await screen.findByRole('menuitem', {
         name: 'Ask agent about this failure'
@@ -97,19 +88,22 @@ describe('WorkflowTemplateDownloadFailure', () => {
     )
 
     expect(agent.ask).toHaveBeenCalledWith([
-      { name: 'model.safetensors', reason: 'cancelled' }
+      { name: 'model.safetensors', reason: 'error' }
     ])
   })
 
-  it('offers only Retry when the agent is off', async () => {
-    const user = userEvent.setup()
+  it('offers only Retry for a download the person cancelled', () => {
+    renderFailure('cancelled')
+
+    expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(retryButton()).toBeVisible()
+    expect(moreButton()).toBeNull()
+  })
+
+  it('offers only Retry when the agent is off', () => {
     renderFailure('error', { canAsk: ref(false), ask: vi.fn() })
 
-    await user.click(failureButton())
-
-    expect(await screen.findByRole('menuitem', { name: 'Retry' })).toBeVisible()
-    expect(
-      screen.queryByRole('menuitem', { name: 'Ask agent about this failure' })
-    ).toBeNull()
+    expect(retryButton()).toBeVisible()
+    expect(moreButton()).toBeNull()
   })
 })

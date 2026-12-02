@@ -15,6 +15,10 @@ const emit = defineEmits<{ retryAll: [] }>()
 const { t } = useI18n()
 const agent = inject(TemplateDownloadAgentKey, null)
 
+const askable = computed(() =>
+  failures.filter(({ reason }) => reason === 'error')
+)
+
 const menuItems = computed<MenuItem[]>(() => [
   {
     key: 'retry-all',
@@ -26,8 +30,8 @@ const menuItems = computed<MenuItem[]>(() => [
     key: 'ask-agent',
     label: t('templateWorkflows.detail.askAgentAboutFailures'),
     icon: 'icon-[lucide--astroid]',
-    visible: () => agent?.canAsk.value ?? false,
-    command: () => agent?.ask(failures)
+    visible: () => (agent?.canAsk.value ?? false) && askable.value.length > 0,
+    command: () => agent?.ask(askable.value)
   }
 ])
 </script>
@@ -36,9 +40,9 @@ const menuItems = computed<MenuItem[]>(() => [
   <Menu :items="menuItems" align="end">
     <template #trigger>
       <Button
-        variant="textonly"
-        size="unset"
-        class="ml-auto h-6 gap-1 px-1 text-xs font-normal text-destructive"
+        variant="destructive-textonly"
+        size="sm"
+        class="ml-auto font-normal"
       >
         {{
           t(

@@ -323,10 +323,9 @@ describe('WorkflowTemplateDetail', () => {
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'Download failed for failed.safetensors'
+        name: 'Retry download for failed.safetensors'
       })
     )
-    await user.click(await screen.findByRole('menuitem', { name: 'Retry' }))
 
     expect(emitted()['download-model']).toEqual([
       ['download-this-model'],
@@ -538,11 +537,11 @@ describe('WorkflowTemplateDetail', () => {
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
   })
   it.for([
-    ['error', 'Download failed for failed.safetensors'],
-    ['cancelled', 'Download cancelled for failed.safetensors']
+    ['error', 'Failed'],
+    ['cancelled', 'Cancelled']
   ] as const)(
-    'names a %s download on the control that opens its options',
-    ([reason, name]) => {
+    'labels a %s download and offers Retry on its row',
+    ([reason, label]) => {
       renderDetail({
         renderedGroups: [
           {
@@ -564,7 +563,12 @@ describe('WorkflowTemplateDetail', () => {
         ]
       })
 
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
+      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', {
+          name: 'Retry download for failed.safetensors'
+        })
+      ).toBeInTheDocument()
     }
   )
   it('keeps focus in the row when a download request replaces its button', async () => {
@@ -623,12 +627,11 @@ describe('WorkflowTemplateDetail', () => {
     })
 
     const user = userEvent.setup()
-    await user.click(
-      screen.getByRole('button', {
-        name: 'Download failed for model.safetensors'
-      })
-    )
-    await user.click(await screen.findByRole('menuitem', { name: 'Retry' }))
+    const retry = screen.getByRole('button', {
+      name: 'Retry download for model.safetensors'
+    })
+    retry.focus()
+    await user.click(retry)
 
     await rerender({
       groups: [

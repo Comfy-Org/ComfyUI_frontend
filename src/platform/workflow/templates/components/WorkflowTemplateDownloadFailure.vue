@@ -16,52 +16,53 @@ const emit = defineEmits<{ retry: [] }>()
 const { t } = useI18n()
 const agent = inject(TemplateDownloadAgentKey, null)
 
-const cancelled = computed(() => state.reason === 'cancelled')
-const failureLabel = computed(() =>
-  t(
-    cancelled.value
-      ? 'templateWorkflows.detail.downloadCancelledNamed'
-      : 'templateWorkflows.detail.downloadFailedNamed',
-    { model: rowName },
-    { escapeParameter: false }
-  )
+const offersAgent = computed(
+  () => state.reason === 'error' && (agent?.canAsk.value ?? false)
 )
 
 const menuItems = computed<MenuItem[]>(() => [
   {
-    key: 'retry',
-    label: t('templateWorkflows.detail.retryDownload'),
-    icon: 'icon-[lucide--rotate-ccw]',
-    command: () => emit('retry')
-  },
-  {
     key: 'ask-agent',
     label: t('templateWorkflows.detail.askAgentAboutFailure'),
     icon: 'icon-[lucide--astroid]',
-    visible: () => agent?.canAsk.value ?? false,
     command: () => agent?.ask([{ name: rowName, reason: state.reason }])
   }
 ])
+
+function named(key: string): string {
+  return t(key, { model: rowName }, { escapeParameter: false })
+}
 </script>
 
 <template>
-  <Menu :items="menuItems" align="end">
-    <template #trigger>
-      <Button
-        :aria-label="failureLabel"
-        :tooltip="
-          t(
-            cancelled
-              ? 'templateWorkflows.detail.downloadCancelledOptions'
-              : 'templateWorkflows.detail.downloadFailedOptions'
-          )
-        "
-        variant="textonly"
-        size="unset"
-        class="col-start-3 row-start-1 size-8 shrink-0 p-1.5 text-destructive"
-      >
-        <i aria-hidden="true" class="icon-[lucide--circle-alert]" />
-      </Button>
-    </template>
-  </Menu>
+  <span class="col-start-3 row-start-1 flex shrink-0 items-center gap-2">
+    <span class="text-xs text-destructive">
+      {{
+        t(
+          state.reason === 'cancelled'
+            ? 'templateWorkflows.detail.cancelledShort'
+            : 'templateWorkflows.detail.failedShort'
+        )
+      }}
+    </span>
+    <Button
+      variant="secondary"
+      size="sm"
+      :aria-label="named('templateWorkflows.detail.retryDownloadNamed')"
+      @click="emit('retry')"
+    >
+      {{ t('templateWorkflows.detail.retryDownload') }}
+    </Button>
+    <Menu v-if="offersAgent" :items="menuItems" align="end">
+      <template #trigger>
+        <Button
+          variant="muted-textonly"
+          size="icon-sm"
+          :aria-label="named('templateWorkflows.detail.moreFailureOptions')"
+        >
+          <i aria-hidden="true" class="icon-[lucide--ellipsis]" />
+        </Button>
+      </template>
+    </Menu>
+  </span>
 </template>
