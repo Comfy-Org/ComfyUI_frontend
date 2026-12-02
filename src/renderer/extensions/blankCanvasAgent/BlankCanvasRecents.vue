@@ -55,6 +55,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
+import { useSectionLabelClass } from './sectionLabel'
 import { formatEditedAgo, recentRowsThatFit } from './recentWorkflows'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
@@ -66,7 +67,7 @@ const BOTTOM_PADDING_PX = 32
 // screen. The freed space centers the content; it does not add rows.
 const COMPACT_RAISE_FRACTION = 1 / 4 - 1 / 6
 
-const sectionLabelClass = 'm-0 text-sm font-normal text-muted-foreground'
+const sectionLabelClass = useSectionLabelClass()
 
 const { t, locale } = useI18n()
 const { recents } = useSavedWorkflows()

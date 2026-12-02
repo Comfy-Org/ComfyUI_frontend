@@ -82,7 +82,7 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user, exit, cards, openFile } = usePrototypeStates()
+const { user, exit, cards, openFile, labels } = usePrototypeStates()
 const { treatment } = useShellTreatment()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -116,6 +116,10 @@ const cardOptions = [
 const openFileOptions = [
   { value: 'card', label: label('openFileCard') },
   { value: 'button', label: label('openFileButton') }
+] as const
+const labelOptions = [
+  { value: 'sentence', label: label('labelsSentence') },
+  { value: 'uppercase', label: label('labelsUppercase') }
 ] as const
 const exitOptions = [
   { value: 'animated', label: label('exitAnimated') },
@@ -156,6 +160,13 @@ const rows = computed(() => [
     value: openFile.value,
     options: openFileOptions,
     pick: picker(openFileOptions, (next) => (openFile.value = next))
+  },
+  {
+    key: 'labels',
+    label: label('labels'),
+    value: labels.value,
+    options: labelOptions,
+    pick: picker(labelOptions, (next) => (labels.value = next))
   },
   {
     key: 'exit',

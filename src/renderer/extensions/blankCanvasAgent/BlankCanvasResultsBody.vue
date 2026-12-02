@@ -59,6 +59,7 @@ import type {
   BlankCanvasTarget,
   SavedWorkflowRow
 } from './useBlankCanvasSearch'
+import { useSectionLabelClass } from './sectionLabel'
 import { sameTarget } from './useBlankCanvasSearch'
 
 const {
@@ -80,8 +81,8 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const sectionLabelClass =
-  'm-0 px-2 pt-5 pb-1 text-xs font-normal tracking-wide text-muted-foreground uppercase'
+const labelClass = useSectionLabelClass()
+const sectionLabelClass = computed(() => cn(labelClass.value, 'px-2 pt-5 pb-1'))
 
 const templateSections = computed(() =>
   [

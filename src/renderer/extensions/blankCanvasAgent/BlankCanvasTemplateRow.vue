@@ -1,7 +1,7 @@
 <template>
   <section class="flex w-full flex-col gap-2">
     <div class="flex items-center justify-between px-2">
-      <h2 class="m-0 text-sm font-normal text-muted-foreground">
+      <h2 :class="sectionLabelClass">
         {{ t('blankCanvasAgent.templates') }}
       </h2>
       <div class="-mr-2 flex items-center">
@@ -89,6 +89,7 @@ import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
 import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
 import { usePrototypeStates } from './prototype/prototypeStates'
+import { useSectionLabelClass } from './sectionLabel'
 
 const ROW_COUNT = 10
 const SKELETON_COUNT = 3
@@ -111,6 +112,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const sectionLabelClass = useSectionLabelClass()
 const { openFile, cards } = usePrototypeStates()
 const isLarge = computed(() => cards.value === 'large')
 // Large shows four and a half cards, so the half card says the row scrolls.

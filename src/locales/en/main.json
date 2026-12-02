@@ -6534,7 +6534,10 @@
       "cardsLarge": "Large",
       "openFile": "Open file",
       "openFileCard": "Card",
-      "openFileButton": "Button"
+      "openFileButton": "Button",
+      "labels": "Labels",
+      "labelsSentence": "Sentence",
+      "labelsUppercase": "Caps"
     },
     "workflows": "Workflows",
     "apps": "Apps",
