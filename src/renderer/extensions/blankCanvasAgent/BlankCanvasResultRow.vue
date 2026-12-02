@@ -7,7 +7,7 @@
       cn(
         resultRowClass,
         'group/row hover:bg-muted/40',
-        active && 'bg-muted/70 hover:bg-muted/70',
+        active && 'bg-muted/50 hover:bg-muted/50',
         busy && 'pointer-events-none opacity-60'
       )
     "
