@@ -1,5 +1,6 @@
 const SLOT_LOCK_NAME = 'Comfy.Messaging.PushedSlot'
 const DEFAULT_RENDER_TIMEOUT_MS = 5_000
+const MAX_RENDER_TIMEOUT_MS = 60_000
 
 type BudgetUse = 'none' | 'daily' | 'tester'
 
@@ -95,7 +96,7 @@ export function claimPushedSlot(
   store: BudgetStore,
   request: SlotRequest
 ): Promise<SlotResult> {
-  const timeoutMs = request.renderTimeoutMs ?? DEFAULT_RENDER_TIMEOUT_MS
+  const timeoutMs = renderTimeout(request.renderTimeoutMs)
   return new Promise<SlotResult>((resolveResult, rejectResult) => {
     locks
       .request(SLOT_LOCK_NAME, { ifAvailable: true }, (lock) => {
@@ -114,6 +115,14 @@ export function claimPushedSlot(
       })
       .catch(rejectResult)
   })
+}
+
+function renderTimeout(requested: number | undefined): number {
+  if (requested === undefined) return DEFAULT_RENDER_TIMEOUT_MS
+  if (!Number.isFinite(requested) || requested <= 0) {
+    return DEFAULT_RENDER_TIMEOUT_MS
+  }
+  return Math.min(requested, MAX_RENDER_TIMEOUT_MS)
 }
 
 function holdSlot(

@@ -186,6 +186,40 @@ describe('claimPushedSlot', () => {
     expect(next.claimed).toBe(true)
   })
 
+  it('bounds invalid and excessive render timeouts', async () => {
+    const locks = sharedLocks()
+    const invalid = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'invalid-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.NaN
+      })
+    )
+
+    await vi.advanceTimersByTimeAsync(4_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'still-held',
+        day: DAY,
+        budget: 'daily'
+      })
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(invalid.released).resolves.toBe('render_timeout')
+
+    const bounded = await claimed(
+      claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-timeout',
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: Number.MAX_SAFE_INTEGER
+      })
+    )
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(bounded.released).resolves.toBe('render_timeout')
+  })
+
   it('holds the slot while a rendered message stays open', async () => {
     const locks = sharedLocks()
     const store = memoryStore()
