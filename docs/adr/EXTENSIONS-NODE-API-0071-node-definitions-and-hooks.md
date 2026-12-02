@@ -267,10 +267,10 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       that added it, not by the function, so a function two extensions share
       is still called for the one that stays. A hook sees a frozen copy and changes the
       outcome only where its contract says (`onBeforeConnect` refuses with
-      `false`, `onSerialize` returns fields, the property event's `setValue`,
-      `onDragOver` and `onDrop` answer `true`); with several
-      extensions any `false` refuses, returned fields merge in order, and the
-      last `setValue` wins.
+      `false`, `onSerialize` returns fields, `onBeforePropertyChange`
+      returns the value to store, `canDrop` answers `true`); with several
+      extensions any `false` refuses, returned fields merge in order, and
+      each `onBeforePropertyChange` sees the value the one before it chose.
     - A dispatcher delivers only for a node whose type is the one it was made
       for: a class registered under another name that extends a registered
       class hears none of its hooks; extend that type. `onCreated` and menus
@@ -419,26 +419,39 @@ flowchart TD
     refuse the link (`null`, or no link from a subgraph's input or output)
     unless both are unchanged once every callback has answered. A subgraph's
     own input or output at the other end is not a node and is not checked.
-27. `onPropertyChanged` hears every call of the node's `onPropertyChanged`:
-    `setProperty`, and each property `configure` restores. `value` is a lazy
-    frozen copy as a workflow would save it. `setValue` stores a copy of a
-    workflow-saveable value in place of the edited one; `undefined`, an
-    unsaveable value and the pack properties of decision 45 throw a
-    `TypeError`, since `setValue` replaces a value and does not delete one. A
-    deletion through `setProperty(name, undefined)` is heard with `value`
-    `undefined`, and a hook that gives a value keeps the property. `setValue`
-    works only while the hook that received the event runs, and the last
-    answer wins. `reject()` is withdrawn: one converted pack called it
-    (comfy-join-prompt, 2 sites; 2 V1 packs did the same), and a pack checks
-    a value before it sets it. A refusal by the type's own method still stands. A load never
-    rewrites saved data: `configure` ignores `setValue` for a value it
-    restores, which the API knows by a dispatcher on the class's `configure`
-    that holds the saved node while it runs. A property a pack sets during
-    the load (from `onConfigured`, say) is not a restored value, and an
-    explicit `setProperty` from a hook is an edit like any other. A refusal
-    by the type's own method stands and the hooks are not told. A bound
-    widget can still show the original edit after a hook replaces it,
-    because the host updates the widget after the hooks run.
+27. Property changes have a check and a notification, both delivered from
+    the node's `onPropertyChanged`, which `setProperty` and each property
+    `configure` restores call.
+    - `onBeforePropertyChange((node, { name, value }) => valueToStore)` runs
+      first, following the `onBefore…` convention of `onBeforeConnect`.
+      `value` is a lazy frozen copy as a workflow would save it. The hook
+      returns the value to store: `undefined` stores `value` as given, so a
+      hook that returns nothing changes nothing; the node's current value
+      refuses the change (the host puts the old value back and `setProperty`
+      answers `false`); any other value is stored as a copy. Each hook sees
+      the value the one before it chose. A value the workflow cannot save, or
+      a different value for a pack property of decision 45, is reported as a
+      failing hook and ignored. A deletion through `setProperty(name,
+      undefined)` is asked about with `value` `undefined`, and a hook that
+      returns a value keeps the property.
+    - `onPropertyChanged` is a pure notification of the value stored, after
+      the checks.
+    - The 4.0 proposal let `onPropertyChanged` replace the value with
+      `event.setValue(value)`; it is withdrawn, and the check replaces it.
+      Converted packs call it at 2 sites (rgthree-comfy's fast actions button
+      and power prompt), which the converter lists for a person.
+      `reject()` is withdrawn too: one converted pack called it
+      (comfy-join-prompt, 2 sites; 2 V1 packs did the same); returning the
+      current value refuses a change now.
+    - A load never rewrites saved data: no check is asked about a value
+      `configure` restores, which the API knows by a dispatcher on the
+      class's `configure` that holds the saved node while it runs. A property
+      a pack sets during the load (from `onConfigured`, say) is not a
+      restored value, and an explicit `setProperty` from a hook is an edit
+      like any other. A refusal by the type's own method stands and the hooks
+      are not told. A bound widget can still show the original edit after a
+      check replaces it, because the host updates the widget after the hooks
+      run.
 28. `onHover` is delivered from the node's `onMouseEnter` and
     `onMouseLeave`, which both renderers call (Vue nodes from
     `useNodeMouseCallbacks`). `onDoubleClick` is delivered from `onDblClick`,
@@ -677,8 +690,9 @@ flowchart TD
     (`onPropertyChanged`, in any key order, or `onConfigured`) sees one. A node saved with none of them gains the
     stamp when it loads, the one exception to "a load never rewrites saved
     data" (decision 27). A pack cannot change `cnr_id`, `aux_id` or `ver`:
-    `setProperty`, the edit core's property patch and
-    `PropertyChangeEvent.setValue` refuse those names with a `TypeError`.
+    `setProperty` and the edit core's property patch refuse those names with
+    a `TypeError`, and an `onBeforePropertyChange` that gives them another
+    value is reported and ignored.
 
 ## Known gaps in the current code
 

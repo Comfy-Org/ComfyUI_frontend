@@ -138,7 +138,7 @@ export interface NodeHandle {
   setShape(shape: NodeShape): boolean
   /**
    * Stores a copy of `value` as the workflow saves it; `undefined` deletes it. A value the workflow cannot save
-   * unchanged, or the name `cnr_id`, `aux_id` or `ver`, throws a `TypeError`. `false` if a pack's hook kept the old value.
+   * unchanged, or the name `cnr_id`, `aux_id` or `ver`, throws a `TypeError`. `false` if a pack's hook kept the old value or stored another.
    */
   setProperty(name: string, value: unknown): boolean
   /** The top-left corner of the node's body, in graph space. Pass `{ x, y }`: a `Bounds` is refused for its extra fields. */
@@ -446,7 +446,14 @@ export interface NodeDefBuilder {
   onBeforeConnect(
     callback: (node: NodeHandle, event: BeforeConnectEvent) => boolean | void
   ): void
-  /** One of a node's properties was set, or restored from a saved workflow. */
+  /**
+   * One of a node's properties is about to be set, not restored by a load. Returns the value to store: `undefined` stores
+   * `event.value`, and the node's current value refuses the change. Each hook sees the value the one before it chose.
+   */
+  onBeforePropertyChange(
+    callback: (node: NodeHandle, event: PropertyChangeEvent) => unknown
+  ): void
+  /** One of a node's properties was set, or restored from a saved workflow; `event.value` is what was stored. */
   onPropertyChanged(
     callback: (node: NodeHandle, event: PropertyChangeEvent) => void
   ): void
@@ -546,9 +553,6 @@ export interface PropertyChangeEvent {
   readonly name: string
   /** A frozen copy of the new value, as a workflow would save it. */
   readonly value: unknown
-  /** Stores a detached workflow-savable value; the last call wins, and a load keeps its restored value.
-   * Throws `TypeError` for an unsavable value, a reserved pack property or a call after the hook returns. */
-  setValue(value: unknown): void
 }
 
 export interface ExecutionResult {

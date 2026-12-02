@@ -40,6 +40,10 @@ export interface HookCallbacks {
     node: NodeHandle,
     event: BeforeConnectEvent
   ) => boolean | void
+  onBeforePropertyChange: (
+    node: NodeHandle,
+    event: PropertyChangeEvent
+  ) => unknown
   onPropertyChanged: (node: NodeHandle, event: PropertyChangeEvent) => void
   onHover: (node: NodeHandle, hovering: boolean) => void
   onDoubleClick: (node: NodeHandle) => void
@@ -63,6 +67,7 @@ export const HOOK_NAMES = [
   'onResized',
   'onConnectionsChanged',
   'onBeforeConnect',
+  'onBeforePropertyChange',
   'onPropertyChanged',
   'onHover',
   'onDoubleClick',
@@ -107,6 +112,7 @@ export function createNodeDefBuilder(
     onResized: [],
     onConnectionsChanged: [],
     onBeforeConnect: [],
+    onBeforePropertyChange: [],
     onPropertyChanged: [],
     onHover: [],
     onDoubleClick: [],
@@ -159,6 +165,7 @@ export function createNodeDefBuilder(
     onResized: hook('onResized'),
     onConnectionsChanged: hook('onConnectionsChanged'),
     onBeforeConnect: hook('onBeforeConnect'),
+    onBeforePropertyChange: hook('onBeforePropertyChange'),
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),
     onDoubleClick: hook('onDoubleClick'),

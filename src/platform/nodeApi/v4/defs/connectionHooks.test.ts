@@ -487,7 +487,7 @@ describe('connection, property and pointer hooks', () => {
     })
   })
 
-  describe('onPropertyChanged', () => {
+  describe('onPropertyChanged and onBeforePropertyChange', () => {
     function changes(respond: (event: PropertyChangeEvent) => void = () => {}) {
       const events: PropertyChangeEvent[] = []
       extend((builder) =>
@@ -498,6 +498,20 @@ describe('connection, property and pointer hooks', () => {
       )
       return events
     }
+
+    function checks(answer: (event: PropertyChangeEvent) => unknown) {
+      const seen: PropertyChangeEvent[] = []
+      extend((builder) =>
+        builder.onBeforePropertyChange((_, event) => {
+          seen.push(event)
+          return answer(event)
+        })
+      )
+      return seen
+    }
+
+    const atMostTen = (event: PropertyChangeEvent) =>
+      Math.min(Number(event.value), 10)
 
     it('hears a property set, with a frozen copy of the value', () => {
       const events = changes()
@@ -512,21 +526,48 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.isFrozen(events[0].value)).toBe(true)
     })
 
-    it('stores the value a hook gives instead', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
-      const node = probe()
-
-      node.setProperty('max', 50)
-
-      expect(node.properties.max).toBe(10)
-    })
-
-    it('gives a hook no way to reject the change: it notifies, and setValue replaces', () => {
+    it('stores the value a check returns, and tells the listeners that value', () => {
+      checks(atMostTen)
       const events = changes()
       const node = probe()
 
       node.setProperty('max', 50)
 
+      expect(node.properties.max).toBe(10)
+      expect(events.map((event) => event.value)).toEqual([10])
+    })
+
+    it('stores the value set when a check returns nothing', () => {
+      const seen = checks(() => undefined)
+      const node = probe()
+
+      node.setProperty('max', 50)
+
+      expect(seen[0]).toMatchObject({ name: 'max', value: 50 })
+      expect(node.properties.max).toBe(50)
+    })
+
+    it('refuses the change when a check returns the current value, and tells no listener', () => {
+      checks(() => 5)
+      const events = changes()
+      const node = probe()
+      node.properties.max = 5
+      const handle = comfy.graph.node(String(node.id))
+      assert(handle)
+
+      expect(handle.setProperty('max', 50)).toBe(false)
+
+      expect(node.properties.max).toBe(5)
+      expect(events).toEqual([])
+    })
+
+    it('gives the listeners a pure notification: setValue and reject are gone', () => {
+      const events = changes()
+      const node = probe()
+
+      node.setProperty('max', 50)
+
+      expect(events[0]).not.toHaveProperty('setValue')
       expect(events[0]).not.toHaveProperty('reject')
       expect(node.properties.max).toBe(50)
     })
@@ -545,8 +586,8 @@ describe('connection, property and pointer hooks', () => {
       expect(Object.hasOwn(node.properties, 'max')).toBe(false)
     })
 
-    it('keeps the value a hook gives instead of a deletion', () => {
-      changes((event) => event.setValue(1))
+    it('keeps the value a check gives instead of a deletion', () => {
+      checks(() => 1)
       const node = probe()
       node.properties.max = 5
       const handle = comfy.graph.node(String(node.id))
@@ -557,26 +598,24 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.max).toBe(1)
     })
 
-    it('keeps a value a workflow load restores when a hook gives another, so the next save writes the saved one', () => {
-      const restored: unknown[] = []
-      changes((event) => {
-        restored.push(event.value)
-        event.setValue(Math.min(Number(event.value), 10))
-      })
+    it('is not asked for a value a workflow load restores, so the next save writes the saved one', () => {
+      const seen = checks(atMostTen)
+      const restored = changes()
       probe().properties.level = 99
       const saved = graph.serialize()
       const loaded = new LGraph()
 
       loaded.configure(saved)
 
-      expect(restored).toContain(99)
+      expect(seen).toEqual([])
+      expect(restored.map((event) => event.value)).toContain(99)
       expect(loaded.serialize().nodes[0].properties).toMatchObject({
         level: 99
       })
     })
 
-    it('stores the value a hook gives for a property a pack sets while the node loads', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
+    it('is asked for a property a pack sets while the node loads', () => {
+      checks(atMostTen)
       extend((builder) =>
         builder.onConfigured((handle) => handle.setProperty('level', 50))
       )
@@ -587,8 +626,8 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.level).toBe(10)
     })
 
-    it('still stores the value a hook gives for a property set after a load', () => {
-      changes((event) => event.setValue(Math.min(Number(event.value), 10)))
+    it('is asked for a property set after a load', () => {
+      checks(atMostTen)
       const node = probe()
       node.configure({ ...node.serialize(), properties: { level: 99 } })
 
@@ -597,63 +636,38 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.level).toBe(10)
     })
 
-    it('lets the last pack that answers win', () => {
-      changes((event) => event.setValue(3))
-      changes((event) => event.setValue(7))
+    it('chains the checks: each sees the value the one before it chose', () => {
+      checks(() => 30)
+      const second = checks(atMostTen)
       const node = probe()
 
       node.setProperty('max', 50)
 
-      expect(node.properties.max).toBe(7)
+      expect(second[0].value).toBe(30)
+      expect(node.properties.max).toBe(10)
     })
 
-    it('refuses a replacement a workflow cannot save, and keeps the value set', () => {
-      let refusal: unknown
-      changes((event) => {
-        try {
-          event.setValue(10n)
-        } catch (error) {
-          refusal = error
-        }
-      })
+    it('reports a value a workflow cannot save, and stores the value set', () => {
+      checks(() => 10n)
       const node = probe()
 
       node.setProperty('max', 50)
 
-      expect(refusal).toBeInstanceOf(TypeError)
       expect(node.properties.max).toBe(50)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(TypeError),
+        expect.objectContaining({ tags: { event: 'onBeforePropertyChange' } })
+      )
     })
 
-    it('refuses an unset replacement, quietly, and keeps the value set', () => {
-      let refusal: unknown
-      changes((event) => {
-        try {
-          event.setValue(undefined)
-        } catch (error) {
-          refusal = error
-        }
-      })
+    it('reports a check that replaces a pack property, and stores the value set', () => {
+      checks(() => 'other-pack')
       const node = probe()
 
-      node.setProperty('max', 50)
+      node.setProperty('cnr_id', 'mine')
 
-      expect(refusal).toBeInstanceOf(TypeError)
-      expect(node.properties.max).toBe(50)
-      expect(reportError).not.toHaveBeenCalled()
-    })
-
-    it('refuses to settle a change once the hook that received it has returned', () => {
-      let kept: PropertyChangeEvent | undefined
-      changes((event) => {
-        kept = event
-      })
-      const node = probe()
-      node.setProperty('max', 50)
-      assert(kept)
-      const event = kept
-
-      expect(() => event.setValue(1)).toThrow(/^setValue can only be called/)
-      expect(node.properties.max).toBe(50)
+      expect(node.properties.cnr_id).toBe('mine')
+      expect(reportError).toHaveBeenCalledOnce()
     })
 
     it('gives every hook one frozen copy of the new value, apart from the value set', () => {

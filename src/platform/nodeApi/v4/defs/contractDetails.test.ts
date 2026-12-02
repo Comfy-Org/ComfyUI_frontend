@@ -297,12 +297,12 @@ describe('contract details', () => {
   })
 
   describe('properties', () => {
-    it('stores a copy of the value a hook gives, as setProperty does', () => {
+    it('stores a copy of the value a check gives, as setProperty does', () => {
       const type = hostType()
       const replacement = { nested: [1] }
       onTestFinished(
         defs.extend(packId, type, (builder) =>
-          builder.onPropertyChanged((_, event) => event.setValue(replacement))
+          builder.onBeforePropertyChange(() => replacement)
         )
       )
       const node = added(type)

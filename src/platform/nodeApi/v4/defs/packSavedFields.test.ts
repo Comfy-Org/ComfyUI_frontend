@@ -497,18 +497,14 @@ describe('a pack’s saved fields and identity', () => {
       }
     )
 
-    it('refuses a hook’s setValue of a restored pack property', () => {
+    it('does not ask a check about a restored pack property, and keeps the saved one', () => {
       const [alpha] = served(ALPHA)
-      const refusals: unknown[] = []
+      const asked: string[] = []
       onTestFinished(
         api.comfy.defs.define(alpha, { type: 'Alpha/Guarded' }, (builder) =>
-          builder.onPropertyChanged((_, event) => {
-            if (event.name !== 'cnr_id') return
-            try {
-              event.setValue('edited')
-            } catch (error) {
-              refusals.push(error)
-            }
+          builder.onBeforePropertyChange((_, event) => {
+            asked.push(event.name)
+            return 'edited'
           })
         )
       )
@@ -516,7 +512,7 @@ describe('a pack’s saved fields and identity', () => {
 
       node.configure({ ...node.serialize(), properties: { cnr_id: 'saved' } })
 
-      expect(refusals).toEqual([expect.any(TypeError)])
+      expect(asked).not.toContain('cnr_id')
       expect(node.properties.cnr_id).toBe('saved')
     })
   })
