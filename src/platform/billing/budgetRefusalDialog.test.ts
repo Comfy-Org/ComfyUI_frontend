@@ -6,7 +6,12 @@ import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogStore } from '@/stores/dialogStore'
 
-import { showOwnerBudgetRefusalDialog } from './budgetRefusalDialog'
+import BudgetCheckUnavailableDialog from './components/BudgetCheckUnavailableDialog.vue'
+import OwnerBudgetRefusalDialog from './components/OwnerBudgetRefusalDialog.vue'
+import {
+  showBudgetCheckUnavailableDialog,
+  showOwnerBudgetRefusalDialog
+} from './budgetRefusalDialog'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
@@ -57,4 +62,53 @@ describe('showOwnerBudgetRefusalDialog', () => {
       expect(shownDialogs()[0].contentProps.canSetBudgets).toBe(served)
     }
   )
+})
+
+describe('a budget refusal arriving while another is shown', () => {
+  it('replaces an open outage dialog with the Owner refusal', () => {
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 30,
+      onTryAgain: vi.fn()
+    })
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+
+    const dialogs = shownDialogs()
+    expect(dialogs).toHaveLength(1)
+    expect(dialogs[0].component).toBe(OwnerBudgetRefusalDialog)
+    expect(dialogs[0].contentProps.refusal).toEqual(workspaceRefusal)
+    expect(dialogs[0].contentProps).not.toHaveProperty('onTryAgain')
+  })
+
+  it('replaces an open Owner refusal with the outage dialog', () => {
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 30,
+      onTryAgain: vi.fn()
+    })
+
+    const dialogs = shownDialogs()
+    expect(dialogs).toHaveLength(1)
+    expect(dialogs[0].component).toBe(BudgetCheckUnavailableDialog)
+    expect(dialogs[0].contentProps).not.toHaveProperty('refusal')
+  })
+
+  it('wires Try again to the latest outage', () => {
+    const earlierRetry = vi.fn()
+    const latestRetry = vi.fn()
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 30,
+      onTryAgain: earlierRetry
+    })
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 5,
+      onTryAgain: latestRetry
+    })
+
+    const dialogs = shownDialogs()
+    expect(dialogs).toHaveLength(1)
+    expect(dialogs[0].contentProps).toMatchObject({
+      retryAfterSeconds: 5,
+      onTryAgain: latestRetry
+    })
+  })
 })
