@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-0 flex-col overflow-y-auto">
-    <h2 v-if="!hasRows" role="status" :class="sectionLabelClass">
+    <h2 v-if="!hasRows" role="status" :class="cn(sectionLabelClass, 'pt-2')">
       {{ t('blankCanvasAgent.noMatches') }}
     </h2>
     <BlankCanvasTemplateResult
@@ -47,6 +47,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { cn } from '@comfyorg/tailwind-utils'
+
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasSavedResult from './BlankCanvasSavedResult.vue'
@@ -79,7 +81,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const sectionLabelClass =
-  'm-0 px-2 pt-2 pb-1 text-xs font-normal tracking-wide text-muted-foreground uppercase'
+  'm-0 px-2 pt-5 pb-1 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
 const templateSections = computed(() =>
   [

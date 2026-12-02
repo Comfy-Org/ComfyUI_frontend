@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex shrink-0 flex-col',
-        divided && 'mt-1 border-t border-border pt-1'
+        divided && 'mt-3 border-t border-border pt-1'
       )
     "
   >
