@@ -87,11 +87,11 @@
             <template #askAgent>
               <Button
                 variant="link"
-                size="unset"
-                class="font-normal text-foreground underline opacity-70 hover:opacity-100"
+                size="link"
+                class="underline"
                 @click="askAgentAboutSearch"
               >
-                {{ $t(ASSET_SEARCH_ASK_KEY) }}
+                {{ $t(MODEL_SEARCH_ROW_KEYS.link) }}
               </Button>
             </template>
           </i18n-t>
@@ -112,8 +112,10 @@
 </template>
 
 <script setup lang="ts">
-import { modelSearchAgentContext } from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
-import { isCloud } from '@/platform/distribution/types'
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, ref } from 'vue'
@@ -284,14 +286,16 @@ const askAgentPort = useAskAgentPort()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
 )
-const ASSET_SEARCH_ASK_KEY = isCloud
-  ? 'assetBrowser.askAgent.findSimilar'
-  : 'assetBrowser.askAgent.findAndDownload'
 
 function askAgentAboutSearch() {
   const query = agentQuery.value
   if (props.nodeType === undefined) handleClose()
-  void askAgentPort.askAgentAboutIssues(modelSearchAgentContext(query))
+  void askAgentPort.askAgentAboutIssues(
+    modelSearchAgentContext(query, {
+      folder: activeCategoryTag.value,
+      nodeType: props.nodeType
+    })
+  )
 }
 
 function handleAssetFocus(asset: AssetDisplayItem) {

@@ -17,4 +17,15 @@ describe('modelSearchAgentContext', () => {
       ]
     })
   })
+
+  it('names the folder and the node the model is for, when known', () => {
+    const [problem] = modelSearchAgentContext('juggernaut', {
+      folder: 'checkpoints',
+      nodeType: 'CheckpointLoaderSimple'
+    }).problems
+
+    expect(problem.details).toBe(
+      'Folder: checkpoints\nFor node: CheckpointLoaderSimple'
+    )
+  })
 })

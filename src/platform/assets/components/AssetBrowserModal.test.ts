@@ -231,7 +231,10 @@ describe('AssetBrowserModal', () => {
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
         expect.objectContaining({
           entryPoint: 'model_search',
-          label: 'juggernaut'
+          label: 'juggernaut',
+          problems: [
+            expect.objectContaining({ details: 'Folder: checkpoints' })
+          ]
         })
       )
       expect(onClose).toHaveBeenCalled()

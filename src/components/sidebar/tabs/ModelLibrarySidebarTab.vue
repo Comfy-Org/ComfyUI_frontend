@@ -98,7 +98,7 @@
       </TreeExplorer>
       <SidebarAskAgentRow
         v-if="agentQuery"
-        :label="$t(MODEL_SEARCH_ASK_KEY)"
+        :label="$t(MODEL_SEARCH_ROW_KEYS.label)"
         :divided="!hasNoMatches"
         @click="askAgentAboutSearch"
       />
@@ -116,7 +116,7 @@ import TreeExplorer from '@/components/common/TreeExplorer.vue'
 import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
 import {
-  MODEL_SEARCH_ASK_KEY,
+  MODEL_SEARCH_ROW_KEYS,
   modelSearchAgentContext
 } from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
