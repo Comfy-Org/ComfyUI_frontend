@@ -1066,6 +1066,55 @@ describe('composer draft persistence (PM-2002)', () => {
     expect(reloaded.hasDraft).toBe(false)
   })
 
+  it('does not save an untouched ask for a chat left in the background', async () => {
+    const store = useAgentComposerStore()
+    store.activateDraft('thread:a')
+    store.trackDraftThread('a')
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+    await nextTick()
+    store.activateDraft('thread:b')
+    store.trackDraftThread('b')
+    await nextTick()
+
+    const reloaded = await reloadPage()
+    reloaded.activateDraft('thread:a')
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.draft).not.toContain('Why did this fail?')
+  })
+
+  it('keeps the rest of the draft when an untouched ask is left out of the save', async () => {
+    const store = useAgentComposerStore()
+    store.trackDraftThread('a')
+    store.applyEditorPrompt({
+      text: '',
+      references: [
+        { kind: 'workflow', id: 'wf-portrait', name: 'portrait', textOffset: 0 }
+      ]
+    })
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
+
+    const reloaded = await reloadPage()
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.draft).not.toContain('Why did this fail?')
+    expect(reloaded.prompt.references).toMatchObject([
+      { kind: 'workflow', id: 'wf-portrait' }
+    ])
+  })
+
   it('does not restore a draft into a different chat', async () => {
     const store = useAgentComposerStore()
     store.trackDraftThread('thread-a')
