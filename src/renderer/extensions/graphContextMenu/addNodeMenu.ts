@@ -1,0 +1,114 @@
+import { partition } from 'es-toolkit'
+
+import type { CategoryMenuEntry } from '@/base/common/categoryMenu'
+import { buildCategoryMenu } from '@/base/common/categoryMenu'
+import type {
+  IContextMenuValue,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+
+type NodeClass = typeof LGraphNode
+type AddNodeEntry = IContextMenuValue<string> | null
+
+function listedNodeTypes(canvas: LGraphCanvas): NodeClass[] {
+  const filter = canvas.filter || canvas.graph?.filter
+  return Object.values(LiteGraph.registered_node_types).filter(
+    (type) => type.filter == filter && !type.skip_list
+  )
+}
+
+function addNodeAt(
+  type: string,
+  event: CanvasPointerEvent,
+  onCreated?: (node: LGraphNode) => void
+) {
+  const { graph } = LGraphCanvas.active_canvas
+  if (!graph) return
+  graph.beforeChange()
+  const node = LiteGraph.createNode(type)
+  if (node) {
+    node.pos = [event.canvasX, event.canvasY]
+    graph.add(node)
+    onCreated?.(node)
+  } else {
+    console.warn('Failed to create node of type:', type)
+  }
+  graph.afterChange()
+}
+
+function toEntries(
+  entries: CategoryMenuEntry<NodeClass>[],
+  event: CanvasPointerEvent,
+  onCreated?: (node: LGraphNode) => void
+): AddNodeEntry[] {
+  return entries.map((entry) =>
+    entry.kind === 'category'
+      ? {
+          content: entry.label,
+          has_submenu: true,
+          submenu: { options: toEntries(entry.children, event, onCreated) }
+        }
+      : {
+          content: entry.label,
+          value: entry.item.type,
+          callback: () => {
+            if (entry.item.type) addNodeAt(entry.item.type, event, onCreated)
+          }
+        }
+  )
+}
+
+function categoryEntries(
+  types: NodeClass[],
+  event: CanvasPointerEvent,
+  onCreated?: (node: LGraphNode) => void
+): AddNodeEntry[] {
+  return toEntries(
+    buildCategoryMenu(
+      types,
+      (type) => type.category,
+      (type) => type.title ?? ''
+    ),
+    event,
+    onCreated
+  )
+}
+
+/**
+ * An "Add Node" item whose submenu lists node categories declaratively,
+ * led by a search item when `openSearch` is given.
+ */
+export function createAddNodeMenuItem(
+  event: CanvasPointerEvent,
+  {
+    onCreated,
+    openSearch
+  }: {
+    onCreated?: (node: LGraphNode) => void
+    openSearch?: (event: CanvasPointerEvent) => void
+  } = {}
+): IContextMenuValue<string> {
+  const [coreTypes, customTypes] = partition(
+    listedNodeTypes(LGraphCanvas.active_canvas),
+    (type) => type.nodeData?.isCoreNode === true
+  )
+  const core = categoryEntries(coreTypes, event, onCreated)
+  const custom = categoryEntries(customTypes, event, onCreated)
+  const search: AddNodeEntry[] = openSearch
+    ? [{ content: 'Search Nodes', callback: () => openSearch(event) }, null]
+    : []
+  return {
+    content: 'Add Node',
+    has_submenu: true,
+    submenu: {
+      options: [
+        ...search,
+        ...core,
+        ...(core.length && custom.length ? [null] : []),
+        ...custom
+      ]
+    }
+  }
+}

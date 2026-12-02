@@ -71,10 +71,11 @@ export function projectNodeMenu(
   items: LegacyItems,
   node: LGraphNode | undefined
 ): MenuItem[] {
-  return projectItems(items, { extra: node })
+  return projectLegacyMenu(items, { extra: node })
 }
 
-function projectItems(
+/** Projects any litegraph-built menu into Vue items; callbacks run only when chosen. */
+export function projectLegacyMenu(
   items: LegacyItems,
   menuOptions: IContextMenuOptions
 ): MenuItem[] {
@@ -121,7 +122,7 @@ function projectSubmenu(
   submenu: NonNullable<IContextMenuValue['submenu']>,
   metadata: Presentation | undefined
 ): MenuItemSubmenu | MenuItemRadioGroup {
-  const children = projectItems(submenu.options, submenu)
+  const children = projectLegacyMenu(submenu.options, submenu)
   const shape = metadata?.shape
   if (
     shape === undefined ||

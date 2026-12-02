@@ -1,0 +1,64 @@
+# ADR-NODE-MENU-0068: Render canvas and link menus in Vue
+
+Date: 2026-12-02
+
+## Status
+
+Proposed
+
+## Context
+
+ADR-NODE-MENU-0003 put the node menu in the Vue menu and ran legacy callbacks
+there. The canvas background, reroute, link, and link stack menus still opened
+the native `LiteGraph.ContextMenu`, so the graph had two menu stacks with
+different styling, keyboard support, and accessibility.
+
+The canvas Add Node item built every category level inside a callback
+(`LGraphCanvas.onMenuAdd`). A Vue menu cannot nest a menu built that way,
+because the callback needs a live parent `ContextMenu`. The link menu reused the
+same callback to add and connect a node.
+
+Undo for native menu actions comes from `changeTracker` patching
+`ContextMenu.prototype.close`. A Vue menu never calls it.
+
+## Decision
+
+Litegraph builds the canvas, reroute, link, and link stack items as before and
+hands them to `graphMenuHooks.showMenu`. When the app has set the hook, the app
+prepares and translates the items, projects them with `projectLegacyMenu`, and
+shows them in the same Vue menu as the node menu, in both renderers. Without the
+hook, litegraph opens the native menu. Node and slot menus keep their current
+paths.
+
+Add Node is declarative. `graphMenuHooks.addNodeMenuItem` returns an item whose
+submenu lists node categories, built by the generic `buildCategoryMenu` in
+`src/base/common/categoryMenu.ts`. Litegraph swaps it in for the item whose
+callback is `onMenuAdd`, so extensions that reorder canvas items keep the app
+item. The canvas version starts with Search Nodes, which opens the node search
+box at the click point. The link version connects the new node to the link
+origin. `onMenuAdd` uses the same builder for the native menu.
+
+An item that builds its submenu in a callback stays a command. Choosing it runs
+the callback, which opens a native submenu at the pointer without a parent
+menu.
+
+The Vue menu captures canvas state after every chosen item, so undo records
+menu actions on both paths.
+
+## Alternatives
+
+- Keeping the classic renderer on native menus keeps two menu stacks alive.
+- Replacing Add Node with only the search box removes browsing by category.
+- Porting slot menus now overlaps open slot menu work and waits on its author.
+- Porting the link release menu needs a new close and reset contract with the
+  node search popover.
+
+## Consequences
+
+Extensions that select `.litecontextmenu` or `.litemenu-entry`, wrap
+`LiteGraph.ContextMenu`, or read the `title`, `className`, or `scale` options
+no longer see the canvas and link menus. HTML item labels render as text.
+Callbacks that call `getFirstEvent()` or `close()` on the parent menu receive
+none. Extensions that find Add Node by its `onMenuAdd` callback get the app
+item instead. Browser tests that drive these menus query menu roles instead of
+native classes.

@@ -4,6 +4,7 @@
     :items="menuItems"
     :reference="menuReference"
     update-position-strategy="always"
+    @activate="captureCanvasState"
   >
     <template #item="{ item, hasSubmenu }">
       <div class="flex w-full items-center gap-2">
@@ -38,15 +39,21 @@ import {
   registerNodeOptionsInstance,
   useMoreOptionsMenu
 } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { createAddNodeMenuItem } from '@/renderer/extensions/graphContextMenu/addNodeMenu'
 import {
+  projectLegacyMenu,
   projectNodeMenu,
   toLegacyNodeMenu
 } from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
 import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
+import type { IContextMenuOptions } from '@/lib/litegraph/src/types/contextMenu'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
@@ -141,11 +148,31 @@ function toggle(event: Event) {
   toggleMenu(event)
 }
 
+function captureCanvasState() {
+  useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+}
+
+function showGraphMenu(
+  values: Parameters<typeof projectLegacyMenu>[0],
+  options: IContextMenuOptions
+) {
+  menuItems.value = projectLegacyMenu(values, options)
+  if (options.event) showMenu(options.event)
+}
+
 onMounted(() => {
   registerNodeOptionsInstance({ toggle, show, hide, isOpen })
+  graphMenuHooks.showMenu = showGraphMenu
+  graphMenuHooks.addNodeMenuItem = (event, onCreated) =>
+    createAddNodeMenuItem(event, {
+      onCreated,
+      openSearch: onCreated ? undefined : useSearchBoxStore().showAt
+    })
 })
 
 onUnmounted(() => {
   registerNodeOptionsInstance(null)
+  graphMenuHooks.showMenu = undefined
+  graphMenuHooks.addNodeMenuItem = undefined
 })
 </script>
