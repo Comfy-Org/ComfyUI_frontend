@@ -463,6 +463,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (inFlight !== batch) return
     batch.timer = setTimeout(() => {
       if (inFlight !== batch) return
+      if (shouldPark(batch)) {
+        batch.parked = true
+        return
+      }
       if (batch.resent) {
         retire(batch, 0)
         settle({ state: 'unacknowledged', ops: batch.ops }, 'result_timeout')
@@ -799,6 +803,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
       suspended = false
       if (inFlight?.parked) {
         inFlight.parked = false
+        inFlight.resent = inFlight.sends > 0
         transmit(inFlight, 0)
       }
     },

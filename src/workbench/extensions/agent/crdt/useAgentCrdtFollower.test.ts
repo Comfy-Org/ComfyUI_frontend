@@ -3416,7 +3416,7 @@ describe('useAgentCrdtFollower', () => {
     vi.advanceTimersByTime(10_000)
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(6)
-    expect(projectionState.noteLocalWrites).toHaveBeenCalledWith([edit])
+    expect(projectionState.noteLocalWrites).toHaveBeenCalledWith([edit], 'wf-1')
     expect(projectionState.settleLocalWrites).not.toHaveBeenCalled()
     expect(
       vi
@@ -3616,7 +3616,7 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('a doc switch settles the transmitted in-flight batch for the old doc unconfirmed immediately, without waiting the resend', async () => {
+  it('a doc switch parks the transmitted batch until its original workflow subscribes again', async () => {
     vi.useFakeTimers()
     const { recordDevEvent } = await import('./crdtLog')
     const workflowId = ref<string | null>('wf-1')
@@ -3646,13 +3646,12 @@ describe('useAgentCrdtFollower', () => {
     workflowId.value = 'wf-2'
     await nextTick()
 
-    // No timer advance: the retarget itself is the abort signal.
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
     const settledStates = vi
       .mocked(recordDevEvent)
       .mock.calls.filter(([event]) => event === 'human_ops_settled')
       .map(([, detail]) => (detail as BatchOutcome).state)
-    expect(settledStates).toEqual(['unconfirmed'])
+    expect(settledStates).toEqual([])
     unmount()
   })
 
@@ -3752,7 +3751,7 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('unbinding settles queued human batches and sends nothing more', async () => {
+  it('unbinding parks queued human batches until teardown', async () => {
     vi.useFakeTimers()
     const { enqueue, workflowId, unmount } = mountWithHumanOps()
     bridge().unsubscribe.mockImplementation(() => {
@@ -3770,12 +3769,13 @@ describe('useAgentCrdtFollower', () => {
     await nextTick()
 
     expect(clientState.sendOps).toHaveBeenCalledTimes(1)
+    expect(await settledHumanOpStates()).toEqual([])
+    unmount()
     expect(await settledHumanOpStates()).toEqual([
       'unconfirmed',
       'undeliverable',
       'undeliverable'
     ])
-    unmount()
   })
 
   describe('tab suspension of the human write leg', () => {
@@ -3870,15 +3870,19 @@ describe('useAgentCrdtFollower', () => {
         value: 'hello'
       }
       enqueue([setWidget])
-      expect(projectionState.noteLocalWrites).toHaveBeenCalledWith([setWidget])
+      expect(projectionState.noteLocalWrites).toHaveBeenCalledWith(
+        [setWidget],
+        'wf-1'
+      )
       expect(projectionState.settleLocalWrites).not.toHaveBeenCalled()
 
       await Promise.resolve()
       ackSent(0)
 
-      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith([
-        expect.objectContaining(setWidget)
-      ])
+      expect(projectionState.settleLocalWrites).toHaveBeenCalledWith(
+        [expect.objectContaining(setWidget)],
+        'wf-1'
+      )
       unmount()
     })
 
@@ -3911,6 +3915,8 @@ describe('useAgentCrdtFollower', () => {
       isTargetActive.value = true
       await nextTick()
 
+      expect(clientState.sendOps).toHaveBeenCalledTimes(1)
+      dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-1' })
       expect(clientState.sendOps).toHaveBeenCalledTimes(2)
       expect(clientState.sendOps).toHaveBeenLastCalledWith(
         'wf-1',
@@ -3921,7 +3927,7 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
-    it('a rebind to another workflow while its tab is not active settles the held batch undeliverable at once', async () => {
+    it('a rebind to another workflow while its tab is not active keeps the original batch parked', async () => {
       const { unmount, workflowId, isTargetActive, enqueue } =
         mountWriter('wf-1')
       enqueue([deleteNode('1')])
@@ -3935,18 +3941,12 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
 
       expect(clientState.sendOps).toHaveBeenCalledTimes(1)
-      expect(await settledStates()).toEqual(['acknowledged', 'undeliverable'])
-      expect(telemetryState.reportError).toHaveBeenCalledWith(
-        expect.any(Error),
-        expect.objectContaining({
-          tags: expect.objectContaining({ reason: 'retarget' }),
-          context: expect.objectContaining({ reason: 'retarget' })
-        })
-      )
+      expect(await settledStates()).toEqual(['acknowledged'])
+      expect(hasUnsyncedHumanOps('wf-1')).toBe(true)
       unmount()
     })
 
-    it('a rebind to another workflow fired together with the inactive edge aborts instead of holding', async () => {
+    it('a rebind to another workflow fired together with the inactive edge keeps the original pending batches', async () => {
       const { unmount, workflowId, isTargetActive, enqueue } =
         mountWriter('wf-1')
       enqueue([deleteNode('1')])
@@ -3958,7 +3958,7 @@ describe('useAgentCrdtFollower', () => {
       await nextTick()
 
       expect(clientState.sendOps).toHaveBeenCalledTimes(1)
-      expect(await settledStates()).toEqual(['unconfirmed', 'undeliverable'])
+      expect(await settledStates()).toEqual([])
       unmount()
     })
 
@@ -4033,6 +4033,7 @@ describe('useAgentCrdtFollower', () => {
         ackSent(0)
 
         await returnToTab(writer, 'wf-hc-03a')
+        dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-03a' })
 
         expect(bridge().subscribe.mock.lastCall?.[0]).toBe('wf-hc-03a')
         expect(clientState.sendOps).toHaveBeenCalledTimes(2)
@@ -4053,6 +4054,7 @@ describe('useAgentCrdtFollower', () => {
         await followToBlankTab(writer)
 
         await returnToTab(writer, 'wf-hc-03b')
+        dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-03b' })
         expect(clientState.sendOps).toHaveBeenCalledTimes(1)
         ackSent(0)
 
@@ -4081,21 +4083,16 @@ describe('useAgentCrdtFollower', () => {
         writer.unmount()
       })
 
-      it('HC-05: settles the sent batch unconfirmed and the queued one undeliverable when another workflow is bound', async () => {
+      it('HC-05: keeps both batches parked when another workflow is bound', async () => {
         const writer = await startUnconfirmed('wf-hc-05')
         await followToBlankTab(writer)
 
         await returnToTab(writer, 'wf-hc-05-other')
 
         expect(clientState.sendOps).toHaveBeenCalledTimes(1)
-        expect(await settledStates()).toEqual(['unconfirmed', 'undeliverable'])
-        expect(telemetryState.reportError).toHaveBeenCalledWith(
-          expect.any(Error),
-          expect.objectContaining({
-            tags: expect.objectContaining({ reason: 'retarget' })
-          })
-        )
-        expect(writer.holdsWorkflow('wf-hc-05')).toBe(false)
+        expect(await settledStates()).toEqual([])
+        expect(lostEditReports()).toEqual([])
+        expect(writer.holdsWorkflow('wf-hc-05')).toBe(true)
         writer.unmount()
       })
 
@@ -4141,12 +4138,13 @@ describe('useAgentCrdtFollower', () => {
 
         ackSent(0)
         await returnToTab(writer, 'wf-hc-10')
+        dispatchFrame('doc_subscribed', { ok: true, workflowId: 'wf-hc-10' })
         expect(clientState.sendOps).toHaveBeenCalledTimes(2)
         expect(writer.holdsWorkflow('wf-hc-10')).toBe(false)
         writer.unmount()
       })
 
-      it('HC-11: keeps the parked batch through a detach while its tab is inactive, and settles it undeliverable when another workflow is bound', async () => {
+      it('HC-11: keeps the parked batch through a detach while its tab is inactive, and after another workflow is bound', async () => {
         const writer = mountWriter('wf-hc-11')
         writer.enqueue([deleteNode('1')])
         await Promise.resolve()
@@ -4160,7 +4158,8 @@ describe('useAgentCrdtFollower', () => {
         expect(await settledStates()).toEqual(['acknowledged'])
 
         await returnToTab(writer, 'wf-hc-11-other')
-        expect(await settledStates()).toEqual(['acknowledged', 'undeliverable'])
+        expect(await settledStates()).toEqual(['acknowledged'])
+        expect(writer.holdsWorkflow('wf-hc-11')).toBe(true)
         writer.unmount()
       })
 
@@ -4182,9 +4181,19 @@ describe('useAgentCrdtFollower', () => {
         const writer = await startUnconfirmed('wf-t1-25-lost')
         writer.workflowId.value = 'wf-t1-25-other'
         await nextTick()
+        await returnToTab(writer, 'wf-t1-25-lost')
+        bridge().subscribedWorkflowId = null
+        dispatchFrame('doc_subscribed', {
+          ok: false,
+          workflowId: 'wf-t1-25-lost'
+        })
         expect(await settledStates()).toEqual(['unconfirmed', 'undeliverable'])
 
-        await returnToTab(writer, 'wf-t1-25-lost')
+        bridge().subscribedWorkflowId = 'wf-t1-25-lost'
+        dispatchFrame('doc_subscribed', {
+          ok: true,
+          workflowId: 'wf-t1-25-lost'
+        })
         writer.enqueue([deleteNode('3')])
         await Promise.resolve()
         await followToBlankTab(writer)
