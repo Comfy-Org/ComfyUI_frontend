@@ -32,6 +32,7 @@ interface PlatformFrame {
   openPreinstall: () => Promise<void>
   openReviewAndUpdate: () => Promise<void>
   askForHeight: (height: number | null) => Promise<void>
+  showLimit: (shown: boolean) => Promise<void>
   dialogBox: () => Promise<DialogBox | null>
 }
 
@@ -80,7 +81,7 @@ async function openFrame(
   )
 }
 
-async function askForHeight(page: Page, height: number | null) {
+async function postFromPlatform(page: Page, message: Record<string, unknown>) {
   const platformUrl = /^https:\/\/platform\.e2e\.test\//
   await expect
     .poll(() => page.frame({ url: platformUrl }) !== null, {
@@ -90,9 +91,8 @@ async function askForHeight(page: Page, height: number | null) {
   const platformPage = page.frame({ url: platformUrl })
   if (!platformPage) throw new Error('The Platform frame is not loaded')
   await platformPage.evaluate(
-    (asked) =>
-      window.parent.postMessage({ type: 'content-height', height: asked }, '*'),
-    height
+    (sent) => window.parent.postMessage(sent, '*'),
+    message
   )
 }
 
@@ -127,7 +127,10 @@ export const platformFrameTest = base.extend<{
           { step: 'update', deploymentId: 'dep-1', handsOverWorkflow: true },
           'errors_panel'
         ),
-      askForHeight: (height) => askForHeight(page, height),
+      askForHeight: (height) =>
+        postFromPlatform(page, { type: 'content-height', height }),
+      showLimit: (shown) =>
+        postFromPlatform(page, { type: 'limit-shown', shown }),
       dialogBox: () => roundedDialogBox(page)
     })
   }

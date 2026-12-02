@@ -83,7 +83,7 @@ import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { getFetchRouteTemplate } from './fetchRouteTemplate'
 import { retryingSend } from './fetchWithRetry'
-import { NO_RETRY_POLICY } from './retryPolicy'
+import { NO_RETRY_POLICY, withSignInRefusalRetry } from './retryPolicy'
 import type { RetryPolicy } from './retryPolicy'
 import {
   fetchHistory,
@@ -635,7 +635,7 @@ export class ComfyApi extends EventTarget {
   ): WebSessionSend {
     return retryingSend(
       (url, init) => requests.send(url, init, scope),
-      retryPolicy
+      withSignInRefusalRetry(retryPolicy)
     )
   }
 

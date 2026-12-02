@@ -4,7 +4,10 @@ import {
   isAccountPreconditionCatalogId,
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
+  budgetCapRefusalMessage,
+  promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
+  servedRunRefusal,
   withRefusalReason,
   resolveAccountPrecondition
 } from './accountPreconditionRouting'
@@ -190,6 +193,25 @@ describe('preconditionForCatalogId / isAccountPreconditionCatalogId', () => {
   })
 })
 
+describe('promptErrorNeedsGoogleSignIn', () => {
+  it('is true only for the google_sign_in_required reason', () => {
+    expect(
+      promptErrorNeedsGoogleSignIn({
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        reason: 'google_sign_in_required'
+      })
+    ).toBe(true)
+    expect(
+      promptErrorNeedsGoogleSignIn({ type: 'CLOUD_SUBSCRIPTION_REQUIRED' })
+    ).toBe(false)
+    expect(
+      promptErrorNeedsGoogleSignIn({ reason: 'subscription_inactive' })
+    ).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn('google_sign_in_required')).toBe(false)
+    expect(promptErrorNeedsGoogleSignIn(null)).toBe(false)
+  })
+})
+
 describe('promptErrorHasLockedCredits', () => {
   it('is true only when the refusal says the credits are locked', () => {
     expect(
@@ -260,5 +282,94 @@ describe('withRefusalReason', () => {
     [undefined]
   ])('leaves the prompt error as it is for %o', ([served]) => {
     expect(withRefusalReason(promptError, served)).toEqual(promptError)
+  })
+})
+
+describe('servedRunRefusal', () => {
+  const capRefusal = (
+    deniedReason: string,
+    budget: Record<string, unknown> = {
+      scope_kind: 'workspace',
+      resets_at: '2026-12-01T00:00:00Z',
+      set_by: 'u1'
+    }
+  ) => ({
+    error_type: 'budget_exceeded',
+    denied_reason: deniedReason,
+    error: {
+      type: 'PAYMENT_REQUIRED',
+      reason: 'budget_exceeded',
+      message: 'A workspace budget has been reached.'
+    },
+    budget
+  })
+  const readBudgetCaps = (response: unknown) =>
+    budgetCapRefusalMessage(
+      withRefusalReason(
+        { type: 'PAYMENT_REQUIRED', message: '', details: '' },
+        servedRunRefusal(response, { readsBudgetCaps: true })
+      )
+    )
+
+  it.for([
+    [
+      'workspace_cap_exceeded',
+      'subscription.plansLink.budgetRefused.workspace'
+    ],
+    ['user_cap_exceeded', 'subscription.plansLink.budgetRefused.user'],
+    ['api_key_cap_exceeded', 'subscription.plansLink.budgetRefused.apiKey']
+  ] as const)(
+    'names the %s sentence and its reset date',
+    ([deniedReason, key]) => {
+      expect(readBudgetCaps(capRefusal(deniedReason))).toEqual({
+        key,
+        resetsAt: '2026-12-01T00:00:00Z'
+      })
+    }
+  )
+
+  it('names the deployment sentence without a reset date', () => {
+    expect(readBudgetCaps(capRefusal('deployment_cap_exceeded'))).toEqual({
+      key: 'subscription.plansLink.budgetRefused.deployment'
+    })
+  })
+
+  it('drops the reset date from the sentence when the budget has none', () => {
+    expect(
+      readBudgetCaps(
+        capRefusal('workspace_cap_exceeded', { scope_kind: 'workspace' })
+      )
+    ).toEqual({ key: 'subscription.plansLink.budgetRefused.workspaceNoDate' })
+  })
+
+  it('keeps the served error when budget caps are not read', () => {
+    expect(
+      servedRunRefusal(capRefusal('workspace_cap_exceeded'), {
+        readsBudgetCaps: false
+      })
+    ).toEqual(capRefusal('workspace_cap_exceeded').error)
+  })
+
+  it('serves no budget sentence for a cap reason it does not know', () => {
+    expect(readBudgetCaps(capRefusal('project_cap_exceeded'))).toBeUndefined()
+  })
+
+  it('passes a refusal that is not a hard cap through unchanged', () => {
+    const noFunds = {
+      error: { type: 'PAYMENT_REQUIRED', reason: 'no_funds' }
+    }
+    expect(
+      promptRefusalPrecondition(
+        servedRunRefusal(noFunds, { readsBudgetCaps: true })
+      )
+    ).toBe('credits')
+  })
+
+  it.for([
+    [null],
+    ['a plain string body'],
+    [{ error_type: 'budget_exceeded' }]
+  ])('serves no budget sentence for %o', ([response]) => {
+    expect(readBudgetCaps(response)).toBeUndefined()
   })
 })

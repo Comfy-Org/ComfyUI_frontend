@@ -6,6 +6,7 @@ import type {
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import {
   isInaccessible,
@@ -440,6 +441,38 @@ describe('Composer', () => {
     render(Harness, { global: { plugins: [i18n] } })
   }
 
+  it('replaces an untouched entry point ask after it round-trips through the editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(
+      buildEntryPointContext('template_search', {
+        label: 'gguf',
+        problems: [{ message: 'gguf' }]
+      }),
+      'Help me find or build a workflow for this.'
+    )
+    await nextTick()
+    await nextTick()
+    store.setErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'ipadapter' }]
+      }),
+      'Find the node pack for this and install it.'
+    )
+    await nextTick()
+
+    expect(store.prompt.text).toBe(
+      ' Find the node pack for this and install it.'
+    )
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'ipadapter Find the node pack for this and install it.'
+    )
+  })
+
   it.for(['closed', 'open'] as const)(
     'an error attachment focuses the %s composer after the chip',
     async (panelState) => {
@@ -472,6 +505,55 @@ describe('Composer', () => {
       expect(useAgentComposerStore().pendingCaret).toBeNull()
     }
   )
+
+  it('a focus request focuses the already open composer at the end of the draft', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().applyEditorPrompt({ text: 'draft', references: [] })
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+
+    const textbox = screen.getByRole('textbox')
+    expect(textbox).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('draft!')
+  })
+
+  it('a focus request made before the draft is restored lands at the end of the restored draft', async () => {
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    useAgentComposerStore().applyEditorPrompt({ text: 'hello', references: [] })
+    useAgentPanelStore().open('topbar_button')
+    await nextTick()
+
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('hello!')
+  })
+
+  it('puts the caret at the end of a draft restored into the empty editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    const store = useAgentComposerStore()
+    store.setText('hello')
+    store.resetPromptHistory()
+    await nextTick()
+
+    await userEvent.keyboard('!')
+    expect(store.prompt.text).toBe('hello!')
+  })
 
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'

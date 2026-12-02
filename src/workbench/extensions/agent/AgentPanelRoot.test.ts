@@ -18,7 +18,7 @@ import type {
 } from '@comfyorg/ingest-types'
 import type { User } from 'firebase/auth'
 import { getActivePinia } from 'pinia'
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
   afterEach,
@@ -18033,45 +18033,55 @@ describe('AgentPanelRoot workflow binding', () => {
     }
   )
 
-  it('syncs and opens a closed workflow from a sent reference chip without changing the Agent target', async () => {
-    const current = makeTab('wf-cloud-current')
-    const reference = addTab('workflows/reference.json')
-    await workflowStore.closeWorkflow(reference)
-    mockMessagesEndpoint('wf-cloud-current', [
-      { id: 'wf-cloud-current', name: 'current' },
-      { id: 'wf-reference', name: 'reference' }
-    ])
+  it.for([
+    { binding: 'no', staleBinding: undefined },
+    { binding: 'an unlisted', staleBinding: 'wf-unlisted' }
+  ])(
+    'syncs and opens a closed workflow with $binding tab binding from a sent reference chip without changing the Agent target',
+    async ({ staleBinding }) => {
+      const current = makeTab('wf-cloud-current')
+      const reference = addTab('workflows/reference.json')
+      if (staleBinding !== undefined)
+        useAgentWorkflowTabBindingStore().bind(staleBinding, reference.path)
+      await workflowStore.closeWorkflow(reference)
+      mockMessagesEndpoint('wf-cloud-current', [
+        { id: 'wf-cloud-current', name: 'current' },
+        { id: 'wf-reference', name: 'reference' }
+      ])
 
-    renderWithSelectedTarget()
-    const conversation = useAgentConversationStore()
-    useAgentPanelStore().retainWorkflowTarget()
-    const historyMessageId = 'history-message' as TurnId
-    conversation.startTurn(historyMessageId)
-    conversation.recordUser(
-      historyMessageId,
-      'Compare these',
-      undefined,
-      undefined,
-      [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
-    )
-    conversation.ingest({
-      type: 'agent_message_done',
-      data: { message_id: 'history-message', thread_id: 'th-history' }
-    })
+      renderWithSelectedTarget()
+      const conversation = useAgentConversationStore()
+      useAgentPanelStore().retainWorkflowTarget()
+      const historyMessageId = 'history-message' as TurnId
+      conversation.startTurn(historyMessageId)
+      conversation.recordUser(
+        historyMessageId,
+        'Compare these',
+        undefined,
+        undefined,
+        [{ id: 'wf-reference', name: 'reference', textOffset: 0 }]
+      )
+      conversation.ingest({
+        type: 'agent_message_done',
+        data: { message_id: 'history-message', thread_id: 'th-history' }
+      })
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Open reference' })
-    )
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Open reference' })
+      )
 
-    await vi.waitFor(() =>
-      expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(reference)
-    )
-    expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
-    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
-    expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
-    )
-  })
+      await vi.waitFor(() =>
+        expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+          reference
+        )
+      )
+      expect(workflowStore.syncWorkflows).toHaveBeenCalledOnce()
+      expect(useAgentPanelStore().selectedWorkflow?.path).toBe(current.path)
+      expect(screen.getByRole('note')).toHaveTextContent(
+        i18n.global.t('agent.viewingDifferentWorkflow')
+      )
+    }
+  )
 
   it('sends every open tab that has a cloud id with the message', async () => {
     makeTab('wf-42')
@@ -18736,6 +18746,304 @@ describe('AgentPanelRoot workflow binding', () => {
         data: expect.objectContaining({ workflow_id: 'wf-fresh' })
       })
     ])
+  })
+
+  function holdMintAck(
+    workflowId = 'wf-fresh',
+    workflows: { id: string; name: string }[] = []
+  ): {
+    posted: () => boolean
+    release: () => void
+    bodies: unknown[]
+  } {
+    let posted = false
+    const bodies: unknown[] = []
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+
+        if (url.includes('/messages') && init?.method === 'POST') {
+          bodies.push(JSON.parse(String(init.body)))
+          if (posted) return json(202, ack('wf-second', 'm-2'))
+          posted = true
+          await held
+          return json(202, ack(workflowId, 'm-1'))
+        }
+        if (url.includes('/messages')) return json(200, [])
+        if (url.includes('/agent/threads')) return json(200, agentThreadList())
+        if (url.includes('/workflows'))
+          return json(200, {
+            data: workflows,
+            pagination: {
+              offset: 0,
+              limit: 100,
+              total: workflows.length,
+              has_more: false
+            }
+          })
+        return new Response('{}', { status: 200 })
+      }
+    )
+    return { posted: () => posted, release: () => release(), bodies }
+  }
+
+  async function sendWhileMintAckIsHeld(
+    workflowId?: string,
+    workflows?: { id: string; name: string }[]
+  ): Promise<() => void> {
+    const ackHold = holdMintAck(workflowId, workflows)
+    renderWithSelectedTarget()
+    await sendFromComposer('build a graph')
+    await vi.waitFor(() => expect(ackHold.posted()).toBe(true))
+    return ackHold.release
+  }
+
+  async function releaseAndAwaitAck(releaseAck: () => void): Promise<void> {
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+    )
+    await settleFollow()
+  }
+
+  it('does not bind a replacement tab at the origin path when a stale mint ack arrives', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, {
+      instanceId: 'replacement',
+      isTemporary: true
+    })
+    workflowStore.activeWorkflow = replacement
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(origin.path)
+    ).toBeUndefined()
+    expect(
+      socketSend.mock.calls.some(([frame]) =>
+        String(frame).includes('doc_subscribe')
+      )
+    ).toBe(false)
+  })
+
+  it('follows the same temporary tab instance when it is saved before the ack', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(tab, 'workflows/saved.json')
+    Object.assign(tab, { isTemporary: false })
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')).toBe(
+        'workflows/saved.json'
+      )
+    )
+  })
+
+  it('does not adopt a minted workflow when the originating tab acquired a binding while the message was in flight', async () => {
+    const tab = makeTab()
+    Object.assign(tab, { isTemporary: true })
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().tabPathFor('wf-fresh')
+    ).toBeUndefined()
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-other')).toBe(
+      tab.path
+    )
+  })
+
+  it('keeps a tab rebound while the message was in flight when a late ack names its previous workflow', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(useAgentWorkflowTabBindingStore().workflowIdFor(tab.path)).toBe(
+      'wf-other'
+    )
+  })
+
+  it.for([
+    {
+      binding: 'unlisted',
+      workflows: [{ id: 'wf-42', name: 'current' }]
+    },
+    {
+      binding: 'stale',
+      workflows: [
+        { id: 'wf-42', name: 'current' },
+        { id: 'wf-old', name: 'elsewhere' }
+      ]
+    }
+  ])(
+    'adopts the listed workflow over a tab binding that was $binding before the send',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-old')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+      const framesBeforeAck = socketSend.mock.calls.length
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-42')).toBe(
+        tab.path
+      )
+      await vi.waitFor(() =>
+        expect(
+          socketSend.mock.calls
+            .slice(framesBeforeAck)
+            .map(
+              ([frame]) =>
+                JSON.parse(String(frame)) as {
+                  type: string
+                  data: { workflow_id?: string }
+                }
+            )
+            .map(({ type, data }) => [type, data.workflow_id])
+        ).toContainEqual(['doc_subscribe', 'wf-42'])
+      )
+    }
+  )
+
+  it.for([
+    { listing: 'listed', workflows: [{ id: 'wf-42', name: 'current' }] },
+    { listing: 'unlisted', workflows: [] }
+  ])(
+    'does not pair the late ack thread with the rebound workflow when the previous workflow is $listing',
+    async ({ workflows }) => {
+      const tab = makeTab('wf-42')
+      const releaseAck = await sendWhileMintAckIsHeld('wf-42', workflows)
+
+      useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+      await releaseAndAwaitAck(releaseAck)
+
+      expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+    }
+  )
+
+  it('keeps the active tab in sync when a background late ack names the rebound origin tab previous workflow', async () => {
+    const origin = makeTab('wf-42')
+    const active = addTab('workflows/active.json')
+    useAgentWorkflowTabBindingStore().bind('wf-active', active.path)
+    useAgentOpenChatsStore().remember('wf-active', 'th-active')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', origin.path)
+    await activateTabAsUser(active)
+    await settleFollow()
+    const framesBeforeAck = socketSend.mock.calls.length
+    releaseAck()
+    await vi.waitFor(() =>
+      expect(
+        useAgentConversationStore()
+          .liveTurns()
+          .some((turn) => turn.threadId === 'th-1')
+      ).toBe(true)
+    )
+    await settleFollow()
+
+    const docFrames = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .map(({ type, data }) => [type, data.workflow_id])
+    expect(docFrames).not.toContainEqual(['doc_subscribe', 'wf-other'])
+    expect(docFrames).not.toContainEqual(['doc_unsubscribe', 'wf-active'])
+    expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-active')).toBe(
+      active.path
+    )
+  })
+
+  it('does not pair the late ack thread with the rebound workflow after the panel remounts', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    await releaseAndAwaitAck(releaseAck)
+    cleanup()
+    renderWithSelectedTarget()
+    await settleFollow()
+
+    expect(useAgentOpenChatsStore().recall('wf-other')).not.toBe('th-1')
+  })
+
+  it('does not follow a late ack for the previous workflow onto a rebound tab canvas', async () => {
+    const tab = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42', [
+      { id: 'wf-42', name: 'current' }
+    ])
+
+    useAgentWorkflowTabBindingStore().bind('wf-other', tab.path)
+    const framesBeforeAck = socketSend.mock.calls.length
+    await releaseAndAwaitAck(releaseAck)
+
+    const subscribedIds = socketSend.mock.calls
+      .slice(framesBeforeAck)
+      .map(
+        ([frame]) =>
+          JSON.parse(String(frame)) as {
+            type: string
+            data: { workflow_id?: string }
+          }
+      )
+      .filter(({ type }) => type === 'doc_subscribe')
+      .map(({ data }) => data.workflow_id)
+    expect(subscribedIds).not.toContain('wf-42')
+  })
+
+  it('does not bind a replacement tab at the origin path when the bound origin closes before the ack', async () => {
+    const origin = makeTab('wf-42')
+    const releaseAck = await sendWhileMintAckIsHeld('wf-42')
+
+    await workflowStore.closeWorkflow(origin)
+    const replacement = addTab(origin.path, { instanceId: 'replacement' })
+    workflowStore.activeWorkflow = replacement
+    await releaseAndAwaitAck(releaseAck)
+
+    expect(
+      useAgentWorkflowTabBindingStore().workflowIdFor(replacement.path)
+    ).not.toBe('wf-42')
+  })
+
+  it('remembers the chat for a minted workflow whose tab was saved and backgrounded in flight', async () => {
+    const origin = makeTab()
+    Object.assign(origin, { isTemporary: true })
+    const background = addTab('workflows/background.json')
+    const releaseAck = await sendWhileMintAckIsHeld()
+
+    await workflowStore.renameWorkflow(origin, 'workflows/saved.json')
+    Object.assign(origin, { isTemporary: false })
+    await activateTabAsUser(background)
+    await settleFollow()
+    releaseAck()
+
+    await vi.waitFor(() =>
+      expect(useAgentOpenChatsStore().recall('wf-fresh')).toBe('th-1')
+    )
   })
 
   it('does not subscribe a minted workflow after its tab is backgrounded', async () => {
