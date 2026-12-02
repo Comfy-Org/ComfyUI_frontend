@@ -79,7 +79,11 @@ export function createSettingsHandle(): SettingsHandle {
     set(id, value) {
       const key = settingId('settings.set', id)
       const saved = savableValue('settings.set', value)
-      return useSettingStore().set(key, hostSettingValue(saved))
+      return useSettingStore()
+        .set(key, hostSettingValue(saved))
+        .then((outcome) => {
+          if (outcome.status === 'unconfirmed') throw outcome.cause
+        })
     },
 
     onChange(id, listener) {

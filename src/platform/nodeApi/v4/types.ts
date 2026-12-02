@@ -1339,8 +1339,8 @@ export interface SettingsHandle {
   /** The value, else the default; `undefined` for an undeclared id holding nothing. */
   get(id: string): SettingValue | undefined
   /**
-   * Applies `value` at once. Rejects if the server cannot be reached; resolves once it answers,
-   * even if it refused to save the value.
+   * Applies `value` at once. Rejects if the server cannot be reached; resolves once it answers, even if it
+   * refused to save the value, in which case the previous value comes back.
    */
   set(id: string, value: SettingValue): Promise<void>
   /** Calls `listener` after a declared setting's value changes, and when it is declared. */
