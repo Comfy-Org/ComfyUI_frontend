@@ -1,4 +1,4 @@
-import { countBy } from 'es-toolkit'
+import { countBy, sortBy } from 'es-toolkit'
 import { computed, ref, toRef } from 'vue'
 import type { Ref } from 'vue'
 
@@ -38,9 +38,16 @@ export function useComboOptions(
   const searchQuery = ref('')
   const directory = ref<string[]>([])
   const revision = ref(0)
+  const summarizeFilename = computed(
+    () => config.filenameSummary() && !options.value?.getOptionLabel
+  )
   const normalized = computed(() => {
     void revision.value
-    return resolveOptions(options.value)
+    const resolved = resolveOptions(options.value)
+    return summarizeFilename.value &&
+      settings.get('Comfy.VueNodes.CaseInsensitiveModelSort')
+      ? sortBy(resolved, [(option) => option.label.toLocaleLowerCase()])
+      : resolved
   })
   const dynamicOptions = computed(
     () => typeof options.value?.values === 'function'
@@ -61,9 +68,6 @@ export function useComboOptions(
   )
   const selectedOption = computed(() =>
     normalized.value.find((option) => option.value === selectedValue.value)
-  )
-  const summarizeFilename = computed(
-    () => config.filenameSummary() && !options.value?.getOptionLabel
   )
   const showContainingPath = computed(() => {
     const mode = settings.get('Comfy.VueNodes.ShowNestedValuePath')

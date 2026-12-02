@@ -208,6 +208,41 @@ describe('WidgetSelectDefault', () => {
     }
   )
 
+  it.for([
+    {
+      filenameSummary: true,
+      caseInsensitive: false,
+      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
+    },
+    {
+      filenameSummary: true,
+      caseInsensitive: true,
+      expected: ['Alpha.pt', 'beta.pt', 'Delta.pt', 'gamma.pt']
+    },
+    {
+      filenameSummary: false,
+      caseInsensitive: true,
+      expected: ['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']
+    }
+  ])(
+    'lists options as $expected with model summary $filenameSummary and case-insensitive sorting $caseInsensitive',
+    async ({ filenameSummary, caseInsensitive, expected }) => {
+      useSettingStore().settingValues[
+        'Comfy.VueNodes.CaseInsensitiveModelSort'
+      ] = caseInsensitive
+      const { user } = renderComponent(
+        createWidget(['beta.pt', 'Alpha.pt', 'gamma.pt', 'Delta.pt']),
+        'beta.pt',
+        undefined,
+        filenameSummary
+      )
+
+      await openDropdown(user)
+
+      expect(optionLabels()).toEqual(expected)
+    }
+  )
+
   it('updates summaries live without hiding option extensions or changing raw selections', async () => {
     const settings = useSettingStore()
     const first = 'studio/model.safetensors'

@@ -456,6 +456,10 @@
   "Comfy_Validation_Workflows": {
     "name": "Validate workflows"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Case insensitive sorting",
+    "tooltip": "Nodes 2.0 only. Sort model widget options alphabetically regardless of letter case. When off, options keep the order the server sends."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Modern Node Design (Nodes 2.0)",
     "tooltip": "Modern: DOM-based rendering with enhanced interactivity, native browser features, and updated visual design. Classic: Traditional canvas rendering."
