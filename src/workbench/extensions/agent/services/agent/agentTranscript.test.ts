@@ -845,7 +845,7 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it('keeps the pending ask attached to an earlier row of the live turn', () => {
+  it('drops earlier pending asks when the newest live row has none', () => {
     const first = row(1, 'assistant', 'turn-a', '', 'row-1')
     first.status = 'streaming'
     first.pending_ask = {
@@ -871,9 +871,7 @@ describe('normalizeAgentTranscript', () => {
     const transcript = normalizeAgentTranscript([first, second, latest])
 
     expect(transcript.pending?.message.streaming).toBe(true)
-    expect(transcript.messages[0].parts).toEqual([
-      expect.objectContaining({ askId: 'ask-latest' })
-    ])
+    expect(transcript.messages[0].parts).toEqual([])
   })
 
   // Only a transport can resolve an ask, and a demoted row is not getting one.

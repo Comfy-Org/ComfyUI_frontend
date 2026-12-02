@@ -75,6 +75,7 @@ interface BackgroundTurn {
   settled: boolean
   tab: TurnTab
   pendingAskIds: readonly string[]
+  hydratedTurnIds?: ReadonlyMap<string, TurnId>
 }
 
 interface ActiveTurnSlot {
@@ -744,14 +745,18 @@ export const useAgentConversationStore = defineStore(
         pruneRetiredAsks(owner)
     }
 
+    // The selected transcript changes on navigation. A stashed turn keeps the
+    // aliases it needs to associate late resolution frames with that turn.
     function logicalRetirementTurnId(owner: string, messageId: TurnId): TurnId {
       const hydratedTurnId =
         threadId.value === owner ? hydratedTurnIds.get(messageId) : undefined
-      return (
-        hydratedTurnId ??
-        liveTurnMessage({ threadId: owner, messageId })?.id ??
-        messageId
-      )
+      if (hydratedTurnId !== undefined) return hydratedTurnId
+      for (const entry of backgroundTurns.values()) {
+        if (entry.threadId !== owner) continue
+        const turnId = entry.hydratedTurnIds?.get(messageId)
+        if (turnId === entry.message.id) return turnId
+      }
+      return liveTurnMessage({ threadId: owner, messageId })?.id ?? messageId
     }
 
     function isLiveApprovalTurn(
@@ -1338,7 +1343,9 @@ export const useAgentConversationStore = defineStore(
         skillReference: userSkillReferences.value.get(slot.message.id),
         settled: false,
         tab: slot.tab,
-        pendingAskIds: pendingAskIdsOf(slot.message)
+        pendingAskIds: pendingAskIdsOf(slot.message),
+        hydratedTurnIds:
+          threadId.value === slot.threadId ? hydratedTurnIds : undefined
       })
       clearActive()
     }

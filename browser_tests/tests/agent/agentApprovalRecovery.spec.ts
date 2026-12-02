@@ -89,6 +89,77 @@ test.describe(
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
+    // Shared race with the core/1.60 carrier.
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24656
+    test('retries when a late card defers the final confirmed poll', async ({
+      page,
+      turnLock
+    }) => {
+      await page.clock.install()
+      const responseAfter = (action: () => Promise<unknown>) =>
+        Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.url().endsWith('/messages') &&
+              response.request().method() === 'GET'
+          ),
+          action()
+        ])
+
+      await responseAfter(() => turnLock.dropSocket())
+      for (const delay of [1000, 2000, 4000])
+        await responseAfter(() => page.clock.fastForward(delay + 1))
+
+      turnLock.holdNextTranscript()
+      await page.clock.fastForward(8001)
+      await turnLock.waitForHeldTranscript()
+      turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+      await expect(turnLock.runApprovalButton).toBeVisible()
+      const recoveredWorkflow = 'Recovered approval workflow'
+      turnLock.primePendingAsk({
+        ...RUN_APPROVAL_EVENT,
+        data: {
+          ...RUN_APPROVAL_EVENT.data,
+          ask_id: 'recovered-approval',
+          context: {
+            ...RUN_APPROVAL_EVENT.data.context,
+            workflow_name: recoveredWorkflow
+          }
+        }
+      })
+      await responseAfter(async () => turnLock.releaseHeldTranscript())
+      await responseAfter(() => page.clock.fastForward(16_001))
+      await page.clock.fastForward(1_001)
+      await expect(turnLock.panel.getByText(recoveredWorkflow)).toBeVisible()
+
+      // Clicks on the recovered card must address the server's current ask.
+      await page.route('**/asks/recovered-approval/answer', (route) =>
+        route.fulfill({ json: { status: 'answered', selected: ['run'] } })
+      )
+      const answer = page.waitForRequest('**/asks/recovered-approval/answer', {
+        timeout: 10_000
+      })
+      await turnLock.runApprovalButton.click()
+      await answer
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24655
+    test('a refresh does not revive an ask from an earlier assistant row', async ({
+      page,
+      turnLock
+    }) => {
+      const continuation = 'The workflow is still being prepared.'
+      turnLock.primePendingAsk(RUN_APPROVAL_EVENT)
+      turnLock.continueAfterApproval(continuation)
+
+      await page.reload()
+      await expect(turnLock.panel.getByText(continuation)).toBeVisible({
+        timeout: 30_000
+      })
+      await expect(turnLock.runApprovalButton).toBeHidden()
+      expect(turnLock.answeredAsks()).toEqual([])
+    })
+
     test('a refresh restores the persisted approval ask', async ({
       page,
       turnLock

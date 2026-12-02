@@ -143,7 +143,7 @@ export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
  * the turn does not proceed until an answer posts back, so a client that drops
  * this frame strands the user with no way to answer and no error.
  */
-export const RUN_APPROVAL_EVENT: AgentWsEvent = {
+export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
     message_id: TURN_ID,
@@ -169,7 +169,7 @@ export const RUN_APPROVAL_EVENT: AgentWsEvent = {
     max_selections: 1,
     allow_other: false
   }
-}
+} satisfies AgentWsEvent
 
 export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   type: 'agent_ask_resolved',
@@ -308,6 +308,8 @@ class TurnLockServer {
     await held.released
   }
 
+  lateStreamingText?: string
+
   transcript(threadId = THREAD_ID): AgentMessage[] {
     if (threadId === OTHER_THREAD_ID)
       return [
@@ -427,6 +429,17 @@ class TurnLockServer {
           ? undefined
           : pendingAskForWire(this.pendingAsk)
     })
+    if (this.lateStreamingText !== undefined)
+      rows.push({
+        id: 'continued-assistant',
+        thread_id: THREAD_ID,
+        turn_id: TURN_ID,
+        seq: 3,
+        role: 'assistant',
+        status: 'streaming',
+        workflow_id: WORKFLOW_ID,
+        content: { text: this.lateStreamingText }
+      })
     return rows
   }
 
@@ -721,6 +734,10 @@ export class AgentTurnLockHarness {
 
   lockThreadFromAnotherClient(prompt: string): void {
     this.server.lockThreadElsewhere(prompt)
+  }
+
+  continueAfterApproval(text: string): void {
+    this.server.lateStreamingText = text
   }
 
   /** Makes an ask available through transcript hydration, independently of WS delivery. */
