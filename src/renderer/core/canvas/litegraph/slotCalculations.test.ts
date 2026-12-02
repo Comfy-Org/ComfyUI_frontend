@@ -294,10 +294,17 @@ describe('Vue slot geometry', () => {
       makeInput({ name: 'b' })
     ]
     const node = makeNode({ inputs, position: [300, 400] })
-    const [, yB] = getSlotPosition(node, 2, true)
-    const [, yA] = getSlotPosition(node, 1, true)
+    const dense = makeNode({
+      inputs: [makeInput({ name: 'a' }), makeInput({ name: 'b' })],
+      position: [300, 400]
+    })
 
-    expect(yB - yA).toBeCloseTo(SLOT_HEIGHT)
+    expect(getSlotPosition(node, 1, true)).toEqual(
+      getSlotPosition(dense, 0, true)
+    )
+    expect(getSlotPosition(node, 2, true)).toEqual(
+      getSlotPosition(dense, 1, true)
+    )
   })
 
   it('places slots below the Vue header before the node publishes anchors', () => {

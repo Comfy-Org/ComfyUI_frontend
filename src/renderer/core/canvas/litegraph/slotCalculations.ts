@@ -111,7 +111,6 @@ function countDefaultVerticalInputsBefore(
   context: SlotPositionContext,
   inputIndex: number
 ): number {
-  // Serialized or extension-built inputs can contain empty entries
   const inputs: readonly (INodeInputSlot | undefined)[] = context.inputs
   return inputs
     .slice(0, inputIndex)
@@ -277,7 +276,6 @@ function calculateVueInputSlotPosition(
     return [x, getVueNodeContentY(node, nodeY) + widgetSlotY]
   }
 
-  // Serialized or extension-built inputs can contain empty entries
   const inputs: readonly (INodeInputSlot | undefined)[] = node.inputs
   const renderedIndex = inputs
     .slice(0, slotIndex)
