@@ -508,9 +508,8 @@ Host changes outside the folder:
   `afterLoadGraph` hooks left it as the loaded state
   (`adoptLoadedGraph()`), so an edit such a hook makes, through a handle or
   not, is part of what the load gives, and the user's next undo does not take
-  it back. It serializes the graph again for that only when something could
-  have changed it: an `afterLoadGraph` hook ran, or, for an undo or redo, an
-  `onWorkflowLoaded` listener (`workflowLoaded()` says whether one listens).
+  it back. It serializes the graph again for that only when an
+  `afterLoadGraph` hook ran.
   Otherwise it keeps the state the activation serialized, so a load runs the
   node serializers, legacy ones included, once. It moves the saved state with it only when the saved state was the
   loaded one: a saved workflow opened from a restored draft keeps the saved
