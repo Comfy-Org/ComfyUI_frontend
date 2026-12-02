@@ -184,6 +184,7 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       endDocument: handles.endDocument,
       loadEnded: handles.endLoad,
       beginDocument: handles.beginDocument,
+      startHistoryRestore: handles.startHistoryRestore,
       beforeHistoryRestore: handles.beforeHistoryRestore,
       afterHistoryRestore: handles.afterHistoryRestore
     }
