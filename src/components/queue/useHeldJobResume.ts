@@ -1,14 +1,21 @@
+import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import type { BudgetHeldJobNotResumed } from '@comfyorg/ingest-types'
 import { chunk, isPlainObject } from 'es-toolkit'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import {
+  reportHeldJobsFailure,
+  trackHeldJobsEvent
+} from '@/components/queue/heldJobsTelemetry'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { api } from '@/scripts/api'
 import { useQueueStore } from '@/stores/queueStore'
 
 const CANCEL_BATCH_LIMIT = 100
+
+type ResumeSource = 'row' | 'selected' | 'all'
 
 const RETRY_KEY_BY_REASON: Partial<
   Record<BudgetHeldJobNotResumed['reason'], string>
@@ -36,12 +43,34 @@ function budgetResetsAt(stayed: BudgetHeldJobNotResumed): string | undefined {
   return typeof resetsAt === 'string' ? resetsAt : undefined
 }
 
+function trackResumeOutcome(
+  outcome: HeldJobsResumeOutcome,
+  source: ResumeSource
+) {
+  if (!outcome.ok) {
+    reportHeldJobsFailure(
+      new Error(`Held jobs resume ${outcome.reason}: ${outcome.status}`),
+      'held_jobs_resume_failed',
+      { reason: outcome.reason, status: outcome.status }
+    )
+    return
+  }
+  trackHeldJobsEvent({
+    operation: 'held_jobs',
+    stage: 'resumed',
+    outcome: 'success',
+    source,
+    resumed_count: outcome.resumed.length,
+    not_resumed_count: outcome.not_resumed.length
+  })
+}
+
 /** Resumes and cancels budget-held jobs from the job queue, then refreshes it. */
 export function useHeldJobResume() {
   const { t, locale } = useI18n()
   const toast = useToast()
   const queueStore = useQueueStore()
-  const { wrapWithErrorHandlingAsync } = useErrorHandling()
+  const { wrapWithErrorHandlingAsync, toastErrorHandler } = useErrorHandling()
   const savedResult = ref<{ resumed: number; heldIds: string[] } | null>(null)
   const lastResult = computed(() => {
     if (!savedResult.value) return null
@@ -91,26 +120,35 @@ export function useHeldJobResume() {
     }
   }
 
-  const resumeJobs = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
-    if (!jobIds.length) return
-    const outcome = await api.resumeHeldJobs(jobIds)
-    await queueStore.update()
-    if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
-    else if (outcome.resumed.length)
-      savedResult.value = {
-        resumed: outcome.resumed.length,
-        heldIds: outcome.not_resumed
-          .filter(({ reason }) => !NOT_ON_HOLD_REASONS.has(reason))
-          .map(({ job_id }) => job_id)
-      }
-    else showRefusal(outcome.not_resumed)
-    return outcome
-  })
+  const resumeJobs = wrapWithErrorHandlingAsync(
+    async (jobIds: string[], source: ResumeSource) => {
+      if (!jobIds.length) return
+      const outcome = await api.resumeHeldJobs(jobIds)
+      await queueStore.update()
+      trackResumeOutcome(outcome, source)
+      if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
+      else if (outcome.resumed.length)
+        savedResult.value = {
+          resumed: outcome.resumed.length,
+          heldIds: outcome.not_resumed
+            .filter(({ reason }) => !NOT_ON_HOLD_REASONS.has(reason))
+            .map(({ job_id }) => job_id)
+        }
+      else showRefusal(outcome.not_resumed)
+      return outcome
+    }
+  )
 
-  const cancelBatch = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
-    await api.cancelJobs(jobIds)
-    return jobIds
-  })
+  const cancelBatch = wrapWithErrorHandlingAsync(
+    async (jobIds: string[]) => {
+      await api.cancelJobs(jobIds)
+      return jobIds
+    },
+    (error) => {
+      reportHeldJobsFailure(error, 'held_jobs_cancel_failed')
+      toastErrorHandler(error)
+    }
+  )
 
   async function cancelJobs(jobIds: string[]): Promise<string[]> {
     const cancelled: string[] = []
@@ -118,6 +156,15 @@ export function useHeldJobResume() {
       cancelled.push(...((await cancelBatch(batch)) ?? []))
     }
     await queueStore.update()
+    if (cancelled.length) {
+      trackHeldJobsEvent({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'selected',
+        job_count: cancelled.length
+      })
+    }
     return cancelled
   }
 

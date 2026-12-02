@@ -6,6 +6,7 @@ import type { CheckoutChallengeBillingEvent } from './checkoutChallengeEvent'
 import type { CheckoutRedirectBillingEvent } from './checkoutRedirectEvent'
 import type { DowngradeToPersonalBillingEvent } from './downgradeToPersonalEvent'
 import type { EntryBillingEvent } from './entryEvent'
+import type { HeldJobsBillingEvent } from './heldJobsEvent'
 import type { LocalHandoffBillingEvent } from './localHandoffEvent'
 import type { BillingOperationBillingEvent } from './operationEvent'
 import type { PlatformHandoffBillingEvent } from './platformHandoffEvent'
@@ -41,6 +42,7 @@ export type BillingTelemetryEvent = {
   | PortalBillingEvent
   | AutoTopUpCardBillingEvent
   | AutoTopUpOfferBillingEvent
+  | HeldJobsBillingEvent
   | PlatformHandoffBillingEvent
   | LocalHandoffBillingEvent
   | CheckoutChallengeBillingEvent

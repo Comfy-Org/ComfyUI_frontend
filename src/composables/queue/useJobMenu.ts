@@ -2,6 +2,7 @@ import { computed } from 'vue'
 
 import { downloadFile } from '@/base/common/downloadUtil'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { trackHeldJobsEvent } from '@/components/queue/heldJobsTelemetry'
 import type { JobListItem } from '@/composables/queue/useJobList'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -79,8 +80,16 @@ export function useJobMenu(
   const cancelJob = async (item?: JobListItem | null) => {
     const target = resolveItem(item)
     if (!target) return
-    if (isActiveJobState(target.state) || target.state === 'held') {
+    if (isActiveJobState(target.state)) await api.cancelJob(target.id)
+    if (target.state === 'held') {
       await api.cancelJob(target.id)
+      trackHeldJobsEvent({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'menu',
+        job_count: 1
+      })
     }
     executionStore.clearInitializationByJobId(target.id)
     await queueStore.update()
