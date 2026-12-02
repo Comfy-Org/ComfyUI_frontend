@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWidgetFolderLockStore } from '@/stores/widgetFolderLockStore'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -174,6 +175,36 @@ describe('WidgetSelectDefault', () => {
       )
 
       expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+    }
+  )
+
+  const studioLock = { directory: ['studio'] }
+  const sdxlLock = { directory: ['studio', 'sdxl'] }
+  const otherLock = { directory: ['other'] }
+
+  it.for([
+    { mode: 'Never', lock: undefined, summary: 'model' },
+    { mode: 'Never', lock: studioLock, summary: 'model' },
+    { mode: 'Always', lock: undefined, summary: 'studio/sdxl/model' },
+    { mode: 'Always', lock: studioLock, summary: 'sdxl/model' },
+    { mode: 'When Locked', lock: undefined, summary: 'model' },
+    { mode: 'When Locked', lock: studioLock, summary: 'sdxl/model' },
+    { mode: 'When Locked', lock: sdxlLock, summary: 'model' },
+    { mode: 'When Locked', lock: otherLock, summary: 'studio/sdxl/model' }
+  ] as const)(
+    'summarizes with containing path mode $mode and lock $lock as $summary',
+    ({ mode, lock, summary }) => {
+      const settings = useSettingStore()
+      settings.settingValues['Comfy.VueNodes.HideSafeModelExtensions'] = true
+      settings.settingValues['Comfy.VueNodes.ShowNestedValuePath'] = mode
+      const raw = 'studio/sdxl/model.safetensors'
+      const widgetId = createWidget([raw])
+      useWidgetFolderLockStore().set(widgetId, lock)
+      renderComponent(widgetId, raw, undefined, true)
+
+      expect(
+        screen.getByTestId('widget-select-default-trigger').textContent.trim()
+      ).toBe(summary)
     }
   )
 

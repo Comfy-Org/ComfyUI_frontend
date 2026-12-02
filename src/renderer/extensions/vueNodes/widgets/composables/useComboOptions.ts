@@ -65,6 +65,13 @@ export function useComboOptions(
   const summarizeFilename = computed(
     () => config.filenameSummary() && !options.value?.getOptionLabel
   )
+  const showContainingPath = computed(() => {
+    const mode = settings.get('Comfy.VueNodes.ShowNestedValuePath')
+    return (
+      mode === 'Always' ||
+      (mode === 'When Locked' && Boolean(config.lockedDirectory.value))
+    )
+  })
   const selection = computed(() => {
     const option = selectedOption.value
     const invalid =
@@ -72,9 +79,11 @@ export function useComboOptions(
       Boolean(selectedValue.value) &&
       !option
     const label = option ? option.label : invalid ? String(value.value) : ''
-    const summary = summarizeFilename.value
-      ? label.split(/[/\\]/).at(-1)
-      : label
+    const summary = !summarizeFilename.value
+      ? label
+      : showContainingPath.value
+        ? pathWithinLock(label, config.lockedDirectory.value)
+        : label.split(/[/\\]/).at(-1)
     return {
       option,
       invalid,
@@ -212,6 +221,12 @@ function fileParts(value: string) {
   return /[/\\][^/\\]+\.[a-z][a-z0-9]{0,15}$/i.test(value)
     ? value.split(/[/\\]/).filter(Boolean)
     : undefined
+}
+
+function pathWithinLock(value: string, lock: string[] | undefined) {
+  return lock && isInDirectory(value, lock)
+    ? fileParts(value)?.slice(lock.length).join('/')
+    : value
 }
 
 function isInDirectory(value: string, path: string[]) {

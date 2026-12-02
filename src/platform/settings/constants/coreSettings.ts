@@ -425,6 +425,16 @@ export const CORE_SETTINGS: SettingParams[] = [
       'Nodes 2.0 only. Hide these extensions in closed model widgets. Other extensions remain visible; dropdown options and saved values keep full filenames.'
   },
   {
+    id: 'Comfy.VueNodes.ShowNestedValuePath',
+    category: ['LiteGraph', 'Node Widget', 'ShowNestedValuePath'],
+    name: 'Show the containing path for nested values',
+    type: 'combo',
+    options: ['Never', 'Always', 'When Locked'],
+    defaultValue: 'Never',
+    tooltip:
+      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, the path is relative to the locked folder.'
+  },
+  {
     id: 'Comfy.Node.DownscaleImagePreviews',
     category: ['LiteGraph', 'Node Widget', 'DownscaleImagePreviews'],
     name: 'Downscale large image previews',
