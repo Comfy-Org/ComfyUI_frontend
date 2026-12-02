@@ -43,18 +43,25 @@ export function documentInputSlot(
   documentNames: DocumentSlotNames | null,
   node: LGraphNode | null | undefined,
   input: INodeInputSlot | undefined,
-  liveSlot: number
+  liveSlot: number,
+  isDocumentDeclared: (name: string) => boolean
 ): DocumentInputSlot {
   const slot = documentInputIndex(documentNames, input, liveSlot)
   if (slot !== undefined) return { kind: 'slot', slot }
-  return node && input ? inputGrowth(node, input) : { kind: 'absent' }
+  if (!node || !input) return { kind: 'absent' }
+  return inputGrowth(node, input, isDocumentDeclared)
 }
 
 function inputGrowth(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
+  isDocumentDeclared: (name: string) => boolean
 ): DocumentInputSlot {
-  if (isDeclaredHostInput(node, input))
+  if (
+    node.isSubgraphNode() &&
+    isDocumentDeclared(input.name) &&
+    node.subgraph.inputs.some((declared) => declared.name === input.name)
+  )
     return {
       kind: 'grow',
       grow: {
@@ -80,19 +87,6 @@ function inputGrowth(
     },
     ...(selection ? { selection } : {})
   }
-}
-
-/**
- * A subgraph host input its definition declares. The host rebuilds these from
- * the definition at configure, so a document that saved the host with fewer
- * inputs (an agent insert, an older save) lacks them; the document host
- * materializes one by its declared name on a `promoted` grow.
- */
-function isDeclaredHostInput(node: LGraphNode, input: INodeInputSlot): boolean {
-  return (
-    node.isSubgraphNode() &&
-    node.subgraph.inputs.some((declared) => declared.name === input.name)
-  )
 }
 
 /**

@@ -1,13 +1,3 @@
-/**
- * A subgraph host rebuilds its inputs from the definition at configure, so the
- * bound document can carry the host with fewer inputs than the live node (an
- * agent `insert_workflow`, an older save). A hand-wired link into one of the
- * missing declared inputs used to be reported as
- * `agent_crdt_link_slot_not_in_doc` and dropped (CLOUD-FRONTEND-PROD-3KB): the
- * minter only grew autogrow and widget sockets on non-subgraph nodes. It now
- * mints a `promoted` grow, which the document host materializes under the
- * declared name.
- */
 import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import {
@@ -32,6 +22,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { attachDocOpMinter } from './docOpMinter'
 import type { DocOpMinter } from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
@@ -77,11 +68,6 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
 
   afterEach(() => minter?.detach())
 
-  /**
-   * A root graph with a number source and one subgraph host whose definition
-   * declares a widget-backed `steps` and a socket-only `extra`; the document
-   * carries the host with no inputs at all.
-   */
   function bench() {
     const graph = new LGraph()
     const subgraph = createTestSubgraph({
@@ -131,17 +117,20 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
         readDocSlotNames(doc, String(nodeId), 'inputs'),
       docWidgetValue: (nodeId, widgetName) =>
         readDocWidgetValue(doc, String(nodeId), widgetName),
-      docPromotedWidgets: () => null,
+      docPromotedWidgets: (nodeId) =>
+        readDocPromotedWidgets(doc, String(nodeId)),
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
       onWidgetWriteRefused: () => {}
     })
 
+    let version = 1
     function echo() {
+      const baseVersion = ++version
       const ops = unsent
         .splice(0)
         .flatMap((operation) =>
-          mintWireOps([operation], { actor: 'human:user:tab', baseVersion: 2 })
+          mintWireOps([operation], { actor: 'human:user:tab', baseVersion })
         )
       return applyOps(doc, ops, CATALOG).outcomes.map(({ outcome }) => outcome)
     }
@@ -198,15 +187,32 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
     }
   )
 
+  it('keeps a link to an input declared only in the live definition local', async () => {
+    const { host, source, unsent, docHostInputs } = bench()
+    host.subgraph.addInput('local_only', 'NUMBER')
+    const slot = host.inputs.findIndex(({ name }) => name === 'local_only')
+    expect(slot).toBeGreaterThanOrEqual(0)
+
+    assert.exists(source.connect(0, host, slot))
+    await afterFlush()
+
+    expect(unsent).toEqual([])
+    expect(docHostInputs()).toEqual([])
+    expect(reportedErrorTypes()).toContain('agent_crdt_link_slot_not_in_doc')
+  })
+
   it('addresses a later disconnect by the grown name', async () => {
     const { host, source, unsent, echo, docHostInputs } = bench()
     source.connect(0, host, 1)
     await afterFlush()
-    echo()
+    expect(unsent).toHaveLength(1)
 
     host.disconnectInput(1)
     await afterFlush()
+    expect(unsent).toHaveLength(1)
 
+    expect(echo()).toEqual(['applied'])
+    await vi.waitFor(() => expect(unsent).toHaveLength(1))
     expect(unsent).toMatchObject([{ op: 'disconnect', to_slot: 0 }])
     expect(echo()).toEqual(['applied'])
     expect(docHostInputs()).toEqual([['extra', null]])
