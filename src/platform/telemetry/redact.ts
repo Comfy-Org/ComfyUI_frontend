@@ -44,6 +44,10 @@ const SECRET_VALUE_PATTERN =
   /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|[^\s,;]+)/gi
 function sanitizePrivateValue(value: string): string {
   if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
+  return sanitizeSecretAssignments(value)
+}
+
+function sanitizeSecretAssignments(value: string): string {
   return value
     .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
     .replace(
@@ -52,6 +56,20 @@ function sanitizePrivateValue(value: string): string {
         `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}`
     )
 }
+const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
+const PRIVATE_DIAGNOSTIC_PATH =
+  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\s"'<>),]+/gim
+
+export function sanitizeDiagnosticText(value: string): string {
+  return sanitizeSecretAssignments(
+    value.replace(PRIVATE_DIAGNOSTIC_URL, REDACTED)
+  ).replace(
+    PRIVATE_DIAGNOSTIC_PATH,
+    (_match, quote: string | undefined, prefix: string | undefined) =>
+      quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
+  )
+}
+
 export function sanitizeArgv(argv: readonly string[]): string {
   const parts: string[] = []
   let flagWantsSecretValue = false

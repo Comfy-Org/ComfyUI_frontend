@@ -2,7 +2,13 @@ import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 
-import { sanitizeArgv, sanitizeSecrets } from '@/platform/telemetry/redact'
+import {
+  sanitizeArgv,
+  sanitizeDiagnosticText,
+  sanitizeSecrets
+} from '@/platform/telemetry/redact'
+
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { fence, truncate } from './diagnosticReportFormat'
 
@@ -22,10 +28,19 @@ const MAX_JSON_LENGTH = 20000
 const MAX_LOG_CHARS = 40000
 const MAX_SECTION_CHARS = 60000
 
-function renderSource(render: () => string): string {
+type ReportSource = 'workflow' | 'system' | 'logs' | 'stack' | 'devices'
+
+function renderSource(source: ReportSource, render: () => string): string {
   try {
     return render()
   } catch {
+    reportError(
+      new Error(`Could not render diagnostic report section: ${source}`),
+      {
+        surface: 'platform',
+        errorType: 'diagnostic_report_source_failed'
+      }
+    )
     return '_Source unavailable._'
   }
 }
@@ -35,7 +50,7 @@ function redactText(value: string): string {
 }
 
 export function generateErrorReport(error: ErrorReportData): string {
-  const workflow = renderSource(() => {
+  const workflow = renderSource('workflow', () => {
     const serialized = JSON.stringify(sanitizeSecrets(error.workflow))
     return fence(
       'json',
@@ -44,7 +59,7 @@ export function generateErrorReport(error: ErrorReportData): string {
         : serialized
     )
   })
-  const system = renderSource(() => {
+  const system = renderSource('system', () => {
     const { system } = error.systemStats
     return `- **ComfyUI Version:** ${redactText(system.comfyui_version)}
 - **Arguments:** ${sanitizeArgv(system.argv)}
@@ -53,7 +68,7 @@ export function generateErrorReport(error: ErrorReportData): string {
 - **Embedded Python:** ${system.embedded_python}
 - **PyTorch Version:** ${redactText(system.pytorch_version)}`
   })
-  const logs = renderSource(() => {
+  const logs = renderSource('logs', () => {
     const rawLogs = error.serverLogs
     const body =
       typeof rawLogs === 'string'
@@ -61,11 +76,11 @@ export function generateErrorReport(error: ErrorReportData): string {
         : JSON.stringify(sanitizeSecrets(rawLogs), null, 2)
     return fence('text', truncate(body, MAX_LOG_CHARS))
   })
-  const stack = renderSource(() =>
+  const stack = renderSource('stack', () =>
     fence(
       'text',
       truncate(
-        redactText(error.traceback || 'No stack trace available'),
+        sanitizeDiagnosticText(error.traceback || 'No stack trace available'),
         MAX_SECTION_CHARS
       )
     )
@@ -77,13 +92,13 @@ export function generateErrorReport(error: ErrorReportData): string {
 - **Node ID:** ${redactText(String(error.nodeId ?? '')) || 'N/A'}
 - **Node Type:** ${redactText(error.nodeType || '') || 'N/A'}
 - **Exception Type:** ${redactText(error.exceptionType || '') || 'N/A'}
-- **Exception Message:** ${redactText(error.exceptionMessage || '') || 'N/A'}
+- **Exception Message:** ${sanitizeDiagnosticText(error.exceptionMessage || '') || 'N/A'}
 ## Stack Trace
 ${stack}
 ## System Information
 ${system}
 ## Devices
-${renderSource(() =>
+${renderSource('devices', () =>
   error.systemStats.devices
     .map(
       (device) => `

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { REDACTED } from '@/platform/telemetry/redact'
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
@@ -34,9 +35,10 @@ function buildError(serverLogs: unknown): ErrorReportData {
 
 describe('generateErrorReport', () => {
   it('embeds string serverLogs verbatim', () => {
-    const report = generateErrorReport(buildError('line one\nline two'))
+    const logs = 'Listening on http://127.0.0.1:8188\nruntime limit exceeded'
+    const report = generateErrorReport(buildError(logs))
 
-    expect(report).toContain('line one\nline two')
+    expect(report).toContain(logs)
     expect(report).not.toContain('[object Object]')
   })
 
@@ -52,16 +54,44 @@ describe('generateErrorReport', () => {
 })
 
 describe('report source safety', () => {
-  it('redacts nested credentials before rendering structured logs', () => {
-    const report = generateErrorReport(
-      buildError({
-        entries: [{ apiKey: 'private-value', msg: 'runtime limit' }]
-      })
-    )
+  it('redacts credentials from structured logs, workflow and arguments', () => {
+    const report = generateErrorReport({
+      ...buildError({
+        entries: [{ apiKey: 'private-log', msg: 'runtime limit' }]
+      }),
+      workflow: {
+        ...baseWorkflow,
+        extra: { apiKey: 'private-workflow', note: 'workflow note' }
+      },
+      systemStats: {
+        ...baseSystemStats,
+        system: {
+          ...baseSystemStats.system,
+          argv: ['main.py', '--api-token', 'private-argv', '--cpu']
+        }
+      }
+    })
 
     expect(report).toContain('runtime limit')
-    expect(report).toContain('[redacted by the debug report]')
-    expect(report).not.toContain('private-value')
+    expect(report).toContain('workflow note')
+    expect(report).toContain('--cpu')
+    expect(report).toContain(REDACTED)
+    expect(report).not.toMatch(/private-(log|workflow|argv)/)
+  })
+
+  it('keeps diagnostic text around redacted URLs and paths', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Failed to download https://example.org/model?token=private-query in load_model',
+      traceback:
+        'File "/home/private-user/Comfy UI/main.py", line 8, in load_model\n    RuntimeError: password=private-password'
+    })
+
+    expect(report).toContain(`Failed to download ${REDACTED} in load_model`)
+    expect(report).toContain(`File "${REDACTED}", line 8, in load_model`)
+    expect(report).toContain(`RuntimeError: password=${REDACTED}`)
+    expect(report).not.toMatch(/private-(query|user|password)/)
   })
 
   it('keeps log fences intact and truncates at a character boundary', () => {
