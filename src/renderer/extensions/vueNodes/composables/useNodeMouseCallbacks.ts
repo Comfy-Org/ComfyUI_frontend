@@ -4,6 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import type { CanvasMouseEvent } from '@comfyorg/graph-model/events'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
@@ -135,7 +136,7 @@ export function useNodeMouseCallbacks(
 
   function interactiveNode(canvas: LGraphCanvas) {
     const node = canvas.graph?.getNodeById(toValue(nodeId)) ?? undefined
-    if (canvas.allow_interaction || node?.flags.allow_interaction) return node
+    if (allowsNodeInteraction(canvas, node)) return node
   }
 
   useEventListener(target, 'pointerdown', (event: PointerEvent) => {
