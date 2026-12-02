@@ -575,30 +575,38 @@ describe('useAgentConversationStore', () => {
     expect(store.isAskRetired('live-ask-0', 'th-A')).toBe(true)
   })
 
-  it('keeps an earlier row retirement while its logical turn is live', () => {
-    const store = useAgentConversationStore()
-    const [row] = parkedApprovalTranscript('th-A').filter(
-      (message) => message.role === 'assistant'
-    )
-    store.setThreadId('th-A')
-    store.hydrate([
-      { ...row, id: 'earlier-row' },
-      { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
-    ])
-    expect(store.activeTurnId).toBe('latest-row')
-    store.retireAsk(
-      'earlier-ask',
-      { status: 'retired' },
-      'th-A',
-      true,
-      toTurnId('earlier-row')
-    )
+  it.for([{ scope: 'selected' }, { scope: 'background' }])(
+    'keeps an earlier row retirement while its logical turn is live in the $scope thread',
+    ({ scope }) => {
+      const store = useAgentConversationStore()
+      const [row] = parkedApprovalTranscript('th-A').filter(
+        (message) => message.role === 'assistant'
+      )
+      store.setThreadId('th-A')
+      store.hydrate([
+        { ...row, id: 'earlier-row' },
+        { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
+      ])
+      expect(store.activeTurnId).toBe('latest-row')
+      if (scope === 'background') {
+        store.stashActiveTurn()
+        store.setThreadId('th-B')
+        store.hydrate([])
+      }
+      store.retireAsk(
+        'earlier-ask',
+        { status: 'retired' },
+        'th-A',
+        true,
+        toTurnId('earlier-row')
+      )
 
-    for (let index = 0; index < 128; index++)
-      store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
+      for (let index = 0; index < 128; index++)
+        store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')
 
-    expect(store.isAskRetired('earlier-ask', 'th-A')).toBe(true)
-  })
+      expect(store.isAskRetired('earlier-ask', 'th-A')).toBe(true)
+    }
+  )
 
   it('keeps the retirement timer when answer reporting is awaiting a frame', () => {
     vi.useFakeTimers()

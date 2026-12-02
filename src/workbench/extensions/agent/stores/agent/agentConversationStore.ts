@@ -923,6 +923,7 @@ export const useAgentConversationStore = defineStore(
     type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
 
     const retiredAsks = new Map<string, Map<string, RetiredAsk>>()
+    const retirementTurnAliases = new Map<string, Map<string, TurnId>>()
     const provisionalRetiredAsks = new Map<
       string,
       Map<string, { turnId: string; resolution: AskUserResolution }>
@@ -975,6 +976,7 @@ export const useAgentConversationStore = defineStore(
         threadId.value === owner ? hydratedTurnIds.get(messageId) : undefined
       return (
         hydratedTurnId ??
+        retirementTurnAliases.get(owner)?.get(messageId) ??
         liveTurnMessage({ threadId: owner, messageId })?.id ??
         messageId
       )
@@ -993,10 +995,11 @@ export const useAgentConversationStore = defineStore(
       )
     }
 
-    function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
-      const retired = retiredAsks.get(owner)
-      if (retired === undefined) return
-      const liveTurnIds = new Set(
+    function liveRetirementTurnIds(
+      owner: string,
+      settledTurnId?: TurnId
+    ): Set<TurnId> {
+      return new Set(
         liveTurns()
           .filter(
             (turn) =>
@@ -1004,11 +1007,40 @@ export const useAgentConversationStore = defineStore(
           )
           .map((turn) => logicalRetirementTurnId(owner, turn.messageId))
       )
+    }
+
+    function retainHydratedRetirementAliases(owner: string): void {
+      const liveTurnIds = liveRetirementTurnIds(owner)
+      const aliases =
+        retirementTurnAliases.get(owner) ?? new Map<string, TurnId>()
+      for (const [rowId, turnId] of hydratedTurnIds)
+        if (liveTurnIds.has(turnId)) aliases.set(rowId, turnId)
+      if (aliases.size > 0) retirementTurnAliases.set(owner, aliases)
+    }
+
+    function pruneRetirementAliases(
+      owner: string,
+      liveTurnIds: ReadonlySet<TurnId>
+    ): void {
+      const aliases = retirementTurnAliases.get(owner)
+      if (!aliases) return
+      for (const [rowId, turnId] of aliases)
+        if (!liveTurnIds.has(turnId)) aliases.delete(rowId)
+      if (aliases.size === 0) retirementTurnAliases.delete(owner)
+    }
+
+    function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
+      const liveTurnIds = liveRetirementTurnIds(owner, settledTurnId)
+      pruneRetirementAliases(owner, liveTurnIds)
+      const retired = retiredAsks.get(owner)
+      if (retired === undefined || retired.size <= MAX_RETIRED_ASKS_PER_THREAD)
+        return
       const inactiveAskIds: string[] = []
-      for (const [askId, entry] of retired) {
-        if (entry.turnId !== undefined)
-          entry.turnId = logicalRetirementTurnId(owner, entry.turnId)
-        if (entry.turnId === undefined || !liveTurnIds.has(entry.turnId))
+      for (const [askId, { turnId }] of retired) {
+        if (
+          turnId === undefined ||
+          !liveTurnIds.has(logicalRetirementTurnId(owner, turnId))
+        )
           inactiveAskIds.push(askId)
       }
       const overflow = inactiveAskIds.length - MAX_RETIRED_ASKS_PER_THREAD
@@ -1277,6 +1309,8 @@ export const useAgentConversationStore = defineStore(
       if (threadId.value !== null) retainedThreads.add(threadId.value)
       for (const owner of retiredAsks.keys())
         if (!retainedThreads.has(owner)) retiredAsks.delete(owner)
+      for (const owner of retirementTurnAliases.keys())
+        if (!retainedThreads.has(owner)) retirementTurnAliases.delete(owner)
       for (const owner of provisionalRetiredAsks.keys())
         if (!retainedThreads.has(owner)) provisionalRetiredAsks.delete(owner)
       for (const [askId, submitted] of submittedAskAnswers) {
@@ -2701,6 +2735,7 @@ export const useAgentConversationStore = defineStore(
 
     function discardAskState(owner: string): void {
       retiredAsks.delete(owner)
+      retirementTurnAliases.delete(owner)
       provisionalRetiredAsks.delete(owner)
       for (const [askId, watchdog] of askRetirementWatchdogs)
         if (watchdog.owner === owner) clearAskRetirementWatchdog(askId)
@@ -2941,7 +2976,10 @@ export const useAgentConversationStore = defineStore(
               : resolveTurnTab()
         }
       }
-      if (threadId.value !== null) pruneRetiredAsks(threadId.value)
+      if (threadId.value !== null) {
+        retainHydratedRetirementAliases(threadId.value)
+        pruneRetiredAsks(threadId.value)
+      }
     }
 
     /**
