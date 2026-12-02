@@ -4,10 +4,13 @@ import { useBillingContext } from '@/platform/billing/composables/useBillingCont
 import type { AccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { setOutOfCreditsTopUpResume } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { t } from '@/i18n'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import type { PersonalWalletCredential } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
+import { useAuthStore } from '@/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const PERSONAL_WALLET_DIALOG_KEY = 'personal-wallet-credits'
@@ -32,6 +35,16 @@ function subscriptionDialogOptions(context: AccountPreconditionContext) {
     ...(context.runRefused && { runRefused: true }),
     ...(context.googleSignInRequired && { googleSignInRequired: true })
   }
+}
+
+/** A signed-in user refused for sign-in holds an expired token, not a missing account. */
+async function refreshSignedInToken(): Promise<boolean> {
+  const authStore = useAuthStore()
+  if (!authStore.isAuthenticated) return false
+  const token = await authStore
+    .getAuthToken({ forceRefresh: true })
+    .catch(() => undefined)
+  return !!token
 }
 
 export function useAccountPreconditionDialog() {
@@ -95,6 +108,12 @@ export function useAccountPreconditionDialog() {
   ): Promise<boolean> {
     switch (precondition) {
       case 'sign_in':
+        if (await refreshSignedInToken()) {
+          useToast().info(t('apiNodesSignInDialog.sessionRefreshed'), {
+            duration: 6000
+          })
+          return true
+        }
         void showApiNodesSignInDialog(
           context.nodeType ? [context.nodeType] : []
         )

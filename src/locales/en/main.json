@@ -2370,7 +2370,8 @@
     "partnerNodesInWorkflow": "Partner nodes in this workflow",
     "whatArePartnerNodes": "What are partner nodes?",
     "tooltip": "Partner nodes run on third-party services. They use credits, the only paid part of Comfy.",
-    "signIn": "Sign In"
+    "signIn": "Sign In",
+    "sessionRefreshed": "Your sign-in was refreshed. Run the workflow again."
   },
   "desktopUpdate": {
     "title": "Updating ComfyUI Desktop",
