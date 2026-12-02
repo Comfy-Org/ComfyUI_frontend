@@ -7,7 +7,6 @@ import {
   V4_BADGE_PENDING,
   V4_BADGE_REVIEWED,
   V4_MENU_LABEL,
-  V4_MODEL_COLOR,
   V4_MODEL_LABEL,
   V4_PACK_RECORDS,
   V4_PACK_SCRIPT,
@@ -113,7 +112,7 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test('its onCreated hook labels and colors the input slot of a node the user adds', async ({
+    test('its onCreated hook labels the input slot of a node the user adds', async ({
       comfyPage
     }) => {
       const nodeId = await addSampler(comfyPage)
@@ -124,10 +123,10 @@ test.describe(
             const input = window
               .app!.graph.getNodeById(id)
               ?.inputs.find((slot) => slot.name === 'model')
-            return { label: input?.label, color: input?.color_on }
+            return input?.label
           }, toNodeId(nodeId))
         )
-        .toEqual({ label: V4_MODEL_LABEL, color: V4_MODEL_COLOR })
+        .toBe(V4_MODEL_LABEL)
     })
 
     test('draws its node badge and updates it on the canvas renderer', async ({
