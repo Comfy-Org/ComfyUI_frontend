@@ -1123,17 +1123,16 @@ describe('success response parsing', () => {
     expect((result as Record<string, unknown>).workflow_id).toBe('w1')
   })
 
-  it('parses a postMessage 202 model_selection receipt on openai_responses wire', async () => {
+  it('parses a postMessage 202 model_selection receipt loosely across unknown strategies, contracts, sources, and wires', async () => {
     respond(
       jsonResponse(202, {
         ...turnAccepted,
         model_selection: {
-          contract: 'v1',
+          contract: 'v2',
           model_id: 'gpt-6.1-sol-v1',
-          requested: { model_id: 'gpt-6.1-sol-v1' },
-          source: 'request',
-          strategy: 'anthropic',
-          wire: 'openai_responses'
+          source: 'thread_selection',
+          strategy: 'openai',
+          wire: 'future_wire'
         }
       })
     )
@@ -1141,9 +1140,26 @@ describe('success response parsing', () => {
     const result = await makeClient().postMessage('t1', { content: 'hi' })
 
     expect(result.model_selection).toMatchObject({
+      contract: 'v2',
       model_id: 'gpt-6.1-sol-v1',
-      wire: 'openai_responses'
+      source: 'thread_selection',
+      strategy: 'openai',
+      wire: 'future_wire'
     })
+  })
+
+  it('degrades a non-object postMessage 202 model_selection receipt without rejecting the accepted turn', async () => {
+    respond(
+      jsonResponse(202, {
+        ...turnAccepted,
+        model_selection: 'unexpected-receipt-shape'
+      })
+    )
+
+    const result = await makeClient().postMessage('t1', { content: 'hi' })
+
+    expect(result.message_id).toBe('m1')
+    expect(result.model_selection).toBeUndefined()
   })
 
   it.for([
