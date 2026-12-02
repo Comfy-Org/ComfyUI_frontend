@@ -240,6 +240,7 @@ describe('prepareMessageDelivery', () => {
     const locks = createTabLocalLocks()
     const store = memoryStore()
     const attempt = await ready(tracker, locks, store)
+    expect(store.read()).toBeNull()
     expect(attempt.cancel(NOW + 1, 'deferred', 'surface_closed')).toMatchObject(
       {
         kind: 'deferred',
@@ -247,14 +248,27 @@ describe('prepareMessageDelivery', () => {
       }
     )
     await expect(attempt.released).resolves.toBe('released')
+    expect(store.read()).toBeNull()
 
     const next = await prepareMessageDelivery(tracker, locks, store, {
-      message: message('critical', { class: 'critical' }),
+      message: message('next-announcement'),
       at: NOW + 2,
       day: DAY,
-      budget: 'none'
+      budget: 'daily'
     })
     expect(next.ready).toBe(true)
+  })
+
+  it('releases a shown claim even when another path ended the attempt', async () => {
+    const { tracker } = harness()
+    const locks = createTabLocalLocks()
+    const attempt = await ready(tracker, locks, memoryStore())
+    expect(attempt.confirmShown(NOW + 1)).toBe(true)
+
+    tracker.record(attempt.attemptId, 'dismissed', NOW + 2)
+
+    expect(attempt.finish(NOW + 3, 'completed')).toBeNull()
+    await expect(attempt.released).resolves.toBe('released')
   })
 
   it('turns a lock-manager failure into a lifecycle outcome', async () => {

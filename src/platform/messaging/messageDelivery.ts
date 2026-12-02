@@ -90,11 +90,12 @@ function createDeliveryAttempt(
     reason?: string
   ): LifecycleEvent | null {
     if (phase !== 'ready') return null
-    const event = tracker.record(attemptId, kind, at, reason)
-    if (!event) return null
-    phase = 'ended'
-    slot?.release()
-    return event
+    try {
+      return tracker.record(attemptId, kind, at, reason)
+    } finally {
+      phase = 'ended'
+      slot?.release()
+    }
   }
 
   function finish(
@@ -103,11 +104,12 @@ function createDeliveryAttempt(
     reason?: string
   ): LifecycleEvent | null {
     if (phase !== 'shown') return null
-    const event = tracker.record(attemptId, kind, at, reason)
-    if (!event) return null
-    phase = 'ended'
-    slot?.release()
-    return event
+    try {
+      return tracker.record(attemptId, kind, at, reason)
+    } finally {
+      phase = 'ended'
+      slot?.release()
+    }
   }
 
   return {
