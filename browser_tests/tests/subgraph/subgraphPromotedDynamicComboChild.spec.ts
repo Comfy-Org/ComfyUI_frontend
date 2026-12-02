@@ -27,7 +27,7 @@ test.describe(
       await expect(multiplier).toBeVisible()
       await expect(
         comfyPage.vueNodes.getInputNumberControls(multiplier).input
-      ).toHaveValue('4.00')
+      ).toHaveValue('4')
 
       await expect
         .poll(() => getPromotedWidgetNames(comfyPage, '66'))

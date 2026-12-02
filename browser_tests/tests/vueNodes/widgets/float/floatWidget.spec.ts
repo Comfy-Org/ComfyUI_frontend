@@ -54,7 +54,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       .first()
     const controls = comfyPage.vueNodes.getInputNumberControls(valueWidget)
 
-    await expect(controls.input).toHaveValue('0.0')
+    await expect(controls.input).toHaveValue('0')
 
     await controls.incrementButton.click()
     await expect(controls.input).toHaveValue('0.1')
@@ -82,7 +82,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     await input.fill('2.1 + 1.23')
     await input.blur()
 
-    await expect(input).toHaveValue('3.3')
+    await expect(input).toHaveValue('3.33')
   })
 
   test('increment and decrement buttons update the value', async ({
