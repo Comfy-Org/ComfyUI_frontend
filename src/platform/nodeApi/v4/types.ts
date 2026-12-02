@@ -1554,6 +1554,8 @@ export interface DialogDef {
   render(container: HTMLElement): void
   /** Called when the dialog closes. */
   destroy?(): void
+  /** A key pressed while the dialog has focus, except Escape, which closes it. The host keeps focus and the dialog's elements. */
+  onKeyDown?(event: GraphOverlayKeyEvent): void
 }
 
 export interface DialogHandle {
