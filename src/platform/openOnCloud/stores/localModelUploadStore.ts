@@ -553,13 +553,16 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     return { stop, waitingForFiles }
   }
 
+  function canStartBatch(models: MissingModel[]): boolean {
+    return !batch && !isUploading.value && canUpload(models)
+  }
+
   async function start(
     models: MissingModel[],
     { refreshWorkflow = true }: { refreshWorkflow?: boolean } = {}
   ): Promise<void> {
     const targetWorkspaceId = workspaceId.value
-    if (!targetWorkspaceId || batch || isUploading.value || !canUpload(models))
-      return
+    if (!targetWorkspaceId || !canStartBatch(models)) return
     const workflows = useWorkflowStore()
     const workflow = workflows.activeWorkflow
     const { pending, newTransfers } = uploadQueue(models)

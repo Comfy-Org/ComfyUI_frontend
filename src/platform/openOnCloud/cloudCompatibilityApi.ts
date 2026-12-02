@@ -253,6 +253,15 @@ async function compatibilityAuth(expectedWorkspaceId?: string) {
   return workspaceCompatibilityAuth(expectedWorkspaceId)
 }
 
+function matchesRequestedWorkspace(
+  required: boolean,
+  actual?: string,
+  expected?: string
+): boolean {
+  if (required && !actual) return false
+  return !expected || actual === expected
+}
+
 async function workspaceCompatibilityAuth(expectedWorkspaceId?: string) {
   const { isApiKeyLogin, isLoggedIn } = useCurrentUser()
   const requireWorkspace =
@@ -262,9 +271,14 @@ async function workspaceCompatibilityAuth(expectedWorkspaceId?: string) {
       requireWorkspace
     }
   )
-  if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
+  if (
+    !matchesRequestedWorkspace(
+      requireWorkspace,
+      workspaceId,
+      expectedWorkspaceId
+    )
+  )
     return { ok: false } as const
-  if (requireWorkspace && !workspaceId) return { ok: false } as const
   if (!headers && (requireWorkspace || isLoggedIn.value))
     return { ok: false } as const
   return {
