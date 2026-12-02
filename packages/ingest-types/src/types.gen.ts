@@ -364,7 +364,7 @@ export type CatalogTemplate = {
   date?: string
   searchRank?: number
   /**
-   * Download size in bytes, a whole number. A plain JSON number, as in the static index.json, so a client sorts it with number math.
+   * Download size in bytes. A plain JSON number with no format, as in the static index.json, so generated clients keep it exact (Go int) and sort it with number math (zod number, never BigInt).
    */
   size?: number
   /**
@@ -23115,7 +23115,7 @@ export type ListCatalogTemplatesError =
 
 export type ListCatalogTemplatesResponses = {
   /**
-   * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has a strong ETag. `X-Catalog-Snapshot` equals `snapshot_id`.
+   * `CatalogTemplatesFullList` for `view=full`, else `CatalogTemplatesPage`. The body has an ETag, weak for `view=full` because the gzip and the plain body share it. `Access-Control-Allow-Origin` is always `*` with no credentials, so the edge copy serves every origin. `X-Catalog-Snapshot` equals `snapshot_id`.
    */
   200: CatalogTemplatesFullList | CatalogTemplatesPage
 }
