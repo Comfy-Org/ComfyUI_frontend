@@ -242,6 +242,20 @@ describe(checkCloudCompatibility, () => {
     })
   })
 
+  it('does not recheck a prior upload without its workspace credential', async () => {
+    vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({
+      headers: null,
+      workspaceId: 'ws-upload'
+    })
+    await expect(
+      readCloudMissingModels(
+        [{ folder: 'loras', name: 'model.safetensors' }],
+        'ws-upload'
+      )
+    ).resolves.toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('checks a previous upload by model in the signed-in workspace', async () => {
     const model = { folder: 'loras', name: 'model.safetensors' }
     vi.mocked(useAuthStore().getWorkspaceAuthContext).mockResolvedValue({

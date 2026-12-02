@@ -265,7 +265,8 @@ async function workspaceCompatibilityAuth(expectedWorkspaceId?: string) {
   if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
     return { ok: false } as const
   if (requireWorkspace && !workspaceId) return { ok: false } as const
-  if (!headers && isLoggedIn.value) return { ok: false } as const
+  if (!headers && (requireWorkspace || isLoggedIn.value))
+    return { ok: false } as const
   return {
     ok: true,
     headers,
