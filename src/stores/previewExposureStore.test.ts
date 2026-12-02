@@ -77,6 +77,15 @@ describe(usePreviewExposureStore, () => {
         'preview_2'
       ])
     })
+
+    it('never names an exposure after the host preview region', () => {
+      const entry = store.addExposure(rootGraphA, hostA, {
+        sourceNodeId: '42',
+        sourcePreviewName: '$$subgraph-host-preview'
+      })
+
+      expect(entry.name).toBe('$$subgraph-host-preview_1')
+    })
   })
 
   describe('setExposures', () => {
