@@ -2,6 +2,7 @@ import { watch } from 'vue'
 import type { WatchSource } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { AttemptTracker } from './messageLifecycle'
 import {
@@ -40,6 +41,8 @@ interface TourRun {
   attemptId?: string
   shown: boolean
   ended: boolean
+  /** This run's own ending, kept even if a next run clears `lastEnding`. */
+  ending?: TourEndingLike
   claim?: Extract<SlotResult, { claimed: true }>['claim']
 }
 
@@ -58,7 +61,6 @@ export function holdPushedSlotDuringTours(
   deps: TourSlotDeps
 ): () => void {
   let run: TourRun | null = null
-  let ending: TourEndingLike | null = null
 
   function start(tour: string) {
     const current: TourRun = { tour, shown: false, ended: false }
@@ -84,7 +86,11 @@ export function holdPushedSlotDuringTours(
         if (current.shown) result.claim.confirmRender()
       })
       .catch((error: unknown) => {
-        console.error('onboarding tour could not claim the pushed slot', error)
+        reportError(error, {
+          surface: 'platform',
+          errorType: 'onboarding_tour_slot_claim_failed',
+          level: 'warning'
+        })
       })
   }
 
@@ -97,14 +103,19 @@ export function holdPushedSlotDuringTours(
       deps.tracker?.record(current.attemptId, kind, deps.now(), reason)
   }
 
-  function end(current: TourRun) {
+  function end(current: TourRun, cause: 'tour_changed' | 'stopped') {
     current.ended = true
     current.claim?.release()
-    const own = ending?.tour === current.tour ? ending : null
+    const own = current.ending
     if (!current.shown) {
-      record(current, 'suppressed', own?.skipReason ?? 'not_started')
+      record(
+        current,
+        'suppressed',
+        own?.skipReason ?? (cause === 'stopped' ? 'stopped' : 'not_started')
+      )
     } else if (!own) {
-      record(current, 'displaced', 'next_tour')
+      if (cause === 'stopped') record(current, 'expired', 'stopped')
+      else record(current, 'displaced', 'next_tour')
     } else if (own.outcome === 'completed') {
       record(current, 'completed')
     } else if (own.skipReason === undefined || own.skipReason === 'user') {
@@ -117,16 +128,16 @@ export function holdPushedSlotDuringTours(
   const stopEnding = watch(
     source.lastEnding,
     (next) => {
-      ending = next
+      if (next && run && !run.ended && next.tour === run.tour) run.ending = next
     },
-    { immediate: true, flush: 'sync' }
+    { flush: 'sync' }
   )
 
   const stopTour = watch(
     source.activeTour,
     (tour) => {
       if (run && run.tour !== tour) {
-        end(run)
+        end(run, 'tour_changed')
         run = null
       }
       if (tour && !run) start(tour)
@@ -134,18 +145,22 @@ export function holdPushedSlotDuringTours(
     { immediate: true }
   )
 
-  const stopShown = watch(source.stepSettled, (settled) => {
-    if (!settled || !run || run.shown) return
-    run.shown = true
-    run.claim?.confirmRender()
-    record(run, 'shown')
-  })
+  const stopShown = watch(
+    source.stepSettled,
+    (settled) => {
+      if (!settled || !run || run.shown) return
+      run.shown = true
+      run.claim?.confirmRender()
+      record(run, 'shown')
+    },
+    { immediate: true }
+  )
 
   return () => {
     stopEnding()
     stopTour()
     stopShown()
-    if (run) end(run)
+    if (run) end(run, 'stopped')
     run = null
   }
 }

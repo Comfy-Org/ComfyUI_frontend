@@ -192,6 +192,64 @@ describe('holdPushedSlotDuringTours', () => {
     if (other.claimed) other.claim.release()
   })
 
+  it('keeps the outgoing ending when the next tour starts in the same tick', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+
+    t.activeTour.value = null
+    t.lastEnding.value = { tour: 'firstRun', outcome: 'completed' }
+    t.activeTour.value = 'appMode'
+    t.lastEnding.value = null
+    await settle()
+
+    expect(t.kinds().slice(0, 3)).toEqual([
+      ['eligible', undefined],
+      ['shown', undefined],
+      ['completed', undefined]
+    ])
+    expect(t.kinds()[3]).toEqual(['eligible', undefined])
+  })
+
+  it('confirms a tour already showing when tracking starts', async () => {
+    const activeTour = shallowRef<string | null>('firstRun')
+    const stepSettled = shallowRef(true)
+    const events: LifecycleEvent[] = []
+    const store = memoryStore()
+    const locks = createTabLocalLocks()
+    holdPushedSlotDuringTours(
+      { activeTour, stepSettled, lastEnding: shallowRef(null) },
+      {
+        locks,
+        store,
+        today: () => DAY,
+        now: () => 1,
+        tracker: createAttemptTracker({ installId: 'i' }, (e) => events.push(e))
+      }
+    )
+    await settle()
+    await vi.advanceTimersByTimeAsync(20_000)
+
+    expect(events.map((e) => e.kind)).toEqual(['eligible', 'shown'])
+    const other = await claimPushedSlot(locks, store, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+    expect(other).toEqual({ claimed: false, reason: 'slot_held' })
+  })
+
+  it('reports a shown tour as expired, not displaced, when stopped', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+    t.stop()
+
+    expect(t.kinds().at(-1)).toEqual(['expired', 'stopped'])
+  })
+
   it('releases the slot when stopped mid-tour', async () => {
     const t = setup('firstRun')
     await settle()

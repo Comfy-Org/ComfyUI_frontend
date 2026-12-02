@@ -29,7 +29,9 @@ popup already waits for `activeTour`.
 - With a tracker, one attempt per tour run: `eligible`, `shown` on the first
   settled step, then `completed`, `dismissed` (user skip), `expired` (any
   other skip reason, as the reason), `suppressed` (ended before any step
-  showed) or `displaced` (a new run replaced it before an ending was known).
+  showed) or `displaced` (a new run replaced it with no ending); stopping the
+  adapter mid-tour records `expired` with reason `stopped`. Each run keeps
+  its own ending, so a next run clearing `lastEnding` cannot erase it.
   Production passes no tracker yet: there is no event sink until a consumer
   exists.
 - The release store's own "defer while a tour runs" check stays until the
