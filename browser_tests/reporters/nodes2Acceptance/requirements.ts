@@ -17,6 +17,7 @@ export interface Requirement {
   notGating?: string
   punted?: string
   nodeTypes?: string[]
+  causes?: string[]
 }
 
 const t = (title: string, context?: string): TestRef => ({ title, context })
@@ -437,6 +438,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Reroute: Shift+Z move shortcut',
+    causes: ['NC-03'],
     nodeTypes: ['Reroute (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4442',
@@ -445,6 +447,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Reroute: label',
+    causes: ['NC-01'],
     nodeTypes: ['Reroute (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
@@ -453,6 +456,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Mute / Bypass Relay: status text',
+    causes: ['NC-01'],
     nodeTypes: ['Mute / Bypass Relay (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4441',
@@ -465,6 +469,7 @@ const PACKS: Requirement[] = [
   {
     group: 'rgthree-comfy',
     text: 'Label: double-click opens properties',
+    causes: ['NC-04'],
     nodeTypes: ['Label (rgthree)'],
     priority: 'MUST',
     ticket: 'FRONT-4447',
@@ -499,11 +504,13 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-custom-scripts',
     text: 'Workflow Image export (PNG) contains the nodes',
+    causes: ['NC-16'],
     tests: [t('Workflow Image export (PNG) contains the nodes of the graph')]
   },
   {
     group: 'comfyui-custom-scripts',
     text: 'Math Expression result readout',
+    causes: ['NC-01'],
     tests: [
       t(
         'Math Expression shows its result (run output delivered by an `executed` message)'
@@ -513,11 +520,13 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-custom-scripts',
     text: 'Autocomplete in prompt boxes',
+    causes: ['NC-09'],
     tests: [t('Autocomplete offers words while typing in a prompt box')]
   },
   {
     group: 'comfyui-custom-scripts',
     text: 'Preset Text missing-preset warning',
+    causes: ['NC-10'],
     priority: 'NICE',
     tests: [
       t('Preset Text marks itself red when its preset is missing at queue time')
@@ -533,6 +542,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-impact-pack',
     text: 'Progress badge',
+    causes: ['NC-01'],
     priority: 'NICE',
     tests: [
       t(
@@ -543,6 +553,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-impact-pack',
     text: 'Red X on SEGM output',
+    causes: ['NC-01'],
     priority: 'NICE',
     ticket: 'FRONT-4441',
     notTested:
@@ -551,6 +562,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mixlab-nodes',
     text: 'Grid Input and SVG Image overlays',
+    causes: ['NC-11'],
     priority: 'NICE',
     tests: [
       t('Grid Input overlay buttons sit inside the node and follow a pan'),
@@ -560,23 +572,27 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mixlab-nodes',
     text: 'Mixlab badge',
+    causes: ['NC-01'],
     priority: 'NICE',
     tests: [t('Node badge with the node id is drawn above the node')]
   },
   {
     group: 'comfyui_custom_nodes_alekpet',
     text: 'IDE node UPDATE toggle',
+    causes: ['NC-01'],
     tests: [t('IDE node UPDATE toggle switches off when clicked')]
   },
   {
     group: 'comfyui_custom_nodes_alekpet',
     text: 'IDE type labels',
+    causes: ['NC-01'],
     priority: 'NICE',
     tests: [t('IDE node labels its slots with their types')]
   },
   {
     group: 'comfyui_custom_nodes_alekpet',
     text: 'Speech / recognition overlay',
+    causes: ['NC-01', 'NC-08'],
     tests: [
       t(
         'Speech and recognition buttons overlay the CLIP Text Encode prompt (enabled by its setting)'
@@ -593,6 +609,7 @@ const PACKS: Requirement[] = [
   {
     group: 'crt-nodes',
     text: 'YuE2 Music Generator: run output',
+    causes: ['NC-01', 'NC-08'],
     tests: [
       t(
         'YuE Music Generator loads its run output (delivered by an `executed` message)'
@@ -602,6 +619,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Slider and Slider 2D',
+    causes: ['NC-01', 'NC-02'],
     nodeTypes: ['mxSlider', 'mxSlider2D'],
     priority: 'SHOULD',
     ticket: 'FRONT-4441, FRONT-4442',
@@ -613,6 +631,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Seed and Stop title buttons',
+    causes: ['NC-01'],
     nodeTypes: ['mxSeed', 'mxStop'],
     priority: 'SHOULD',
     ticket: 'FRONT-4441',
@@ -624,6 +643,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-mxtoolkit',
     text: 'Reroute dot shape',
+    causes: ['NC-13'],
     tests: [
       t(
         'Reroute is a titleless dot whose input sits at the top centre when inputDir is UP'
@@ -643,17 +663,20 @@ const PACKS: Requirement[] = [
   {
     group: 'comfy-mtb',
     text: 'Note+ edit icon is drawn',
+    causes: ['NC-01'],
     tests: [t('Note+ draws its edit icon in the title bar')]
   },
   {
     group: 'comfy-mtb',
     text: 'Help "?" popup',
+    causes: ['NC-01'],
     priority: 'NICE',
     tests: [t('Help "?" in the title opens the node documentation popup')]
   },
   {
     group: 'comfyui_fill-nodes',
     text: 'Gradient Image Generator editor',
+    causes: ['NC-01', 'NC-02'],
     tests: [
       t('Gradient Image Generator draws its gradient preview'),
       t(
@@ -664,6 +687,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui_fill-nodes',
     text: 'Bullet Hell and Tetris games',
+    causes: ['NC-01'],
     priority: 'NICE',
     tests: [
       t('Bullet Hell draws its game field with the ship and enemies'),
@@ -673,6 +697,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui_fill-nodes',
     text: 'Save Images folder view',
+    causes: ['NC-01'],
     tests: [
       t('Save Images shows its folder tree and removes the folder picked in it')
     ]
@@ -680,6 +705,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui_fill-nodes',
     text: 'Image Adjuster preview',
+    causes: ['NC-01', 'NC-08'],
     tests: [
       t(
         'Image Adjuster draws the adjusted image it receives (fl_image_adjuster event)'
@@ -689,6 +715,7 @@ const PACKS: Requirement[] = [
   {
     group: 'bjornulf_custom_nodes',
     text: 'Images Compare slider',
+    causes: ['NC-01'],
     tests: [
       t(
         'Images Compare (run output delivered by an `executed` message) splits the two images where it is clicked'
@@ -698,6 +725,7 @@ const PACKS: Requirement[] = [
   {
     group: 'deno-custom-nodes',
     text: 'Image Compare hover and modes',
+    causes: ['NC-12'],
     tests: [
       t(
         'Image Compare (run output delivered by an `executed` message) moves the split to the hovered point'
@@ -710,6 +738,7 @@ const PACKS: Requirement[] = [
   {
     group: 'deno-custom-nodes',
     text: 'Resolution helper crop drag',
+    causes: ['NC-01'],
     tests: [t('Resize Box crop position moves when the crop box is dragged')]
   },
   {
@@ -720,6 +749,7 @@ const PACKS: Requirement[] = [
   {
     group: 'deno-custom-nodes',
     text: 'Multi-LoRA, Image Compare, Resize Box layout',
+    causes: ['NC-05'],
     nodeTypes: [
       'DenoMultiLoraLoader',
       'DenoImageCompare',
@@ -738,6 +768,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-easy-use',
     text: 'Image Chooser (Always Pause): pick an image and confirm',
+    causes: ['NC-01', 'NC-08'],
     nodeTypes: ['easy imageChooser'],
     priority: 'MUST',
     ticket: 'FRONT-4444',
@@ -750,6 +781,7 @@ const PACKS: Requirement[] = [
   {
     group: 'cg-use-everywhere',
     text: 'Rename an input slot on a UE node',
+    causes: ['NC-18'],
     tests: [t('an input slot on a Use Everywhere node can be renamed')]
   },
   {
@@ -778,6 +810,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-kjnodes',
     text: 'Help "?" button',
+    causes: ['NC-07'],
     nodeTypes: ['BlockifyMask'],
     priority: 'SHOULD',
     ticket: 'FRONT-4446',
@@ -795,6 +828,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-videohelpersuite',
     text: 'Drag the node by its video preview',
+    causes: ['NC-06'],
     nodeTypes: ['VHS_LoadVideo'],
     priority: 'MUST',
     ticket: 'FRONT-4445',
@@ -803,6 +837,7 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-videohelpersuite',
     text: '"?" help button',
+    causes: ['NC-01'],
     priority: 'NICE',
     ticket: 'FRONT-4441',
     tests: [
@@ -832,6 +867,7 @@ const PACKS: Requirement[] = [
   {
     group: 'efficiency-nodes-comfyui',
     text: 'KSampler (Efficient) GIF preview',
+    causes: ['NC-11'],
     tests: [
       t(
         'KSampler (Efficient) preview from an `executed` gifs output sits inside the node and follows a pan'
@@ -841,18 +877,21 @@ const PACKS: Requirement[] = [
   {
     group: 'comfyui-inspire-pack',
     text: 'Progress badge above node',
+    causes: ['NC-01'],
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },
   {
     group: 'comfyui-wd14-tagger',
     text: 'Status badge',
+    causes: ['NC-01'],
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },
   {
     group: 'comfyui-tooling-nodes',
     text: 'Decorative node icon',
+    causes: ['NC-01'],
     priority: 'NICE',
     notTested: NOT_INSTALLED
   },

@@ -225,4 +225,33 @@ describe('renderAcceptance', () => {
     expect(html).toContain('src="layout/img/pack/0.classic.png"')
     expect(html).toContain('src="layout/img/pack/0.nodes2.png"')
   })
+
+  it('lists each Nodes 2.0 feature custom nodes rely on, failing while a test that cites it fails', () => {
+    const html = renderAcceptance(
+      [
+        section(PACKS, [
+          row('fail', {
+            text: 'drawn badge',
+            priority: 'NICE',
+            causes: ['NC-01']
+          }),
+          row('pass', {
+            text: 'key shortcut',
+            priority: 'MUST',
+            causes: ['NC-03']
+          })
+        ])
+      ],
+      [],
+      [],
+      ['main abc'],
+      'now'
+    )
+
+    expect(html).toMatch(
+      /<tr id="NC-01" class="failing">[\s\S]*?FAIL[\s\S]*?drawn badge/
+    )
+    expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
+    expect(html).toContain('Cause: <a href="#NC-01">NC-01</a>')
+  })
 })

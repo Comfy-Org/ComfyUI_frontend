@@ -125,9 +125,16 @@ function writeAcceptancePage(generatedAt: string) {
       triaged,
       baseline,
       [...projects, ...layout].map((data) => data.commit).filter(Boolean),
-      generatedAt
+      generatedAt,
+      inlineImage
     )
   )
+}
+
+function inlineImage(relativePath: string) {
+  const file = path.join(OUTPUT_DIR, relativePath)
+  if (!fs.existsSync(file)) return relativePath
+  return `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`
 }
 
 const subfolders = (folder: string) =>

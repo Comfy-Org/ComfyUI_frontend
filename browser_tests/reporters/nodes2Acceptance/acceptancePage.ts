@@ -1,3 +1,5 @@
+import type { CompatibilityIssue } from '@e2e/reporters/nodes2Acceptance/compatibilityIssues'
+import { COMPATIBILITY_ISSUES } from '@e2e/reporters/nodes2Acceptance/compatibilityIssues'
 import { findingText } from '@e2e/reporters/nodes2Acceptance/layout'
 import type {
   BaselineEntry,
@@ -19,6 +21,7 @@ interface Item {
   detail: string
   ticket?: string
   nodeTypes: string[]
+  causes: string[]
 }
 
 interface Screenshots {
@@ -64,7 +67,7 @@ const counted = (section: string, row: Row) =>
   !(row.nodes2 === 'notTested' && row.requirement.notTested)
 
 function rowItem(section: string, row: Row): Item[] {
-  const { priority, punted, ticket, nodeTypes } = row.requirement
+  const { priority, punted, ticket, nodeTypes, causes } = row.requirement
   if (!counted(section, row)) return []
   const outcome = outcomeOf(row)
   const required = isRequired(priority)
@@ -88,7 +91,8 @@ function rowItem(section: string, row: Row): Item[] {
           ? `Skipped: ${punted} ${row.result}`
           : row.result,
       ticket,
-      nodeTypes: nodeTypes ?? []
+      nodeTypes: nodeTypes ?? [],
+      causes: causes ?? []
     }
   ]
 }
@@ -139,7 +143,9 @@ function knownBrokenItem(
   const tickets = [
     ...new Set(entries.flatMap((entry) => (entry.ticket ? [entry.ticket] : [])))
   ]
+  const causes = [...new Set(entries.flatMap((entry) => entry.causes ?? []))]
   return {
+    causes,
     category: PACKS,
     group: pack,
     text: type,
@@ -164,7 +170,8 @@ function untriagedItem(triaged: TriagedNode): Item[] {
       outcome: 'NO RESULT',
       blocks: true,
       detail: `New difference, needs triage: ${fresh.map((item) => findingText(item.finding)).join(' · ')}`,
-      nodeTypes: [triaged.node.type]
+      nodeTypes: [triaged.node.type],
+      causes: []
     }
   ]
 }
@@ -352,6 +359,56 @@ function resultCell(item: Item) {
   return `<td class="fail">${item.outcome}</td>`
 }
 
+const causeLinks = (causes: string[]) =>
+  causes.length
+    ? `<br><small>Cause: ${causes.map((code) => `<a href="#${escapeHtml(code)}">${escapeHtml(code)}</a>`).join(', ')}</small>`
+    : ''
+
+const notPassing = (item: Item) =>
+  item.outcome === 'FAIL' || item.outcome === 'NO RESULT'
+
+function issueRow(issue: CompatibilityIssue, items: Item[]) {
+  const citing = items.filter(
+    (item) => item.category === PACKS && item.causes.includes(issue.code)
+  )
+  const broken = citing.filter(notPassing)
+  const outcome = citing.length === 0 ? '—' : broken.length ? 'FAIL' : 'PASS'
+  const cell =
+    outcome === 'FAIL'
+      ? '<td class="fail">FAIL</td>'
+      : outcome === 'PASS'
+        ? '<td class="pass">PASS</td>'
+        : '<td>—</td>'
+  const names = broken.map((item) => `${item.group} · ${item.text}`)
+  const shown =
+    names.length > 8
+      ? `${names.slice(0, 8).join('; ')}; and ${names.length - 8} more`
+      : names.join('; ')
+  const breaks = broken.length
+    ? `Breaks ${broken.length} of the ${citing.length} custom node tests that depend on it: ${shown}.`
+    : citing.length
+      ? `All ${citing.length} custom node tests that depend on it pass.`
+      : 'No custom node test depends on it yet.'
+  return `<tr id="${escapeHtml(issue.code)}" class="${broken.length ? 'failing' : ''}"><td><b>${escapeHtml(issue.code)}</b> ${escapeHtml(issue.title)}</td>${cell}<td>${escapeHtml(issue.detail)}<br><small>${escapeHtml(breaks)}</small></td><td>${ticketLinks(issue.ticket)}</td></tr>`
+}
+
+function issuesHtml(items: Item[]) {
+  const failing = COMPATIBILITY_ISSUES.filter((issue) =>
+    items.some(
+      (item) =>
+        item.category === PACKS &&
+        item.causes.includes(issue.code) &&
+        notPassing(item)
+    )
+  ).length
+  return `<h2>Nodes 2.0 features that custom nodes rely on: ${failing} of ${COMPATIBILITY_ISSUES.length} breaking custom nodes</h2>
+<p>Each is a Litegraph behaviour Nodes 2.0 does not provide yet. The custom node rows below cite the code of the cause where it is known. A feature passes once every custom node test that depends on it passes; its failures are counted once, in those custom node rows.</p>
+<table>
+<tr><th>Feature</th><th>Nodes 2.0</th><th>What breaks</th><th>Ticket</th></tr>
+${COMPATIBILITY_ISSUES.map((issue) => issueRow(issue, items)).join('\n')}
+</table>`
+}
+
 function itemRow(item: Item, screenshots: ReadonlyMap<string, Screenshots>) {
   const note = item.note ? `<br><small>${escapeHtml(item.note)}</small>` : ''
   const blocks =
@@ -360,7 +417,7 @@ function itemRow(item: Item, screenshots: ReadonlyMap<string, Screenshots>) {
       : item.blocks
         ? 'Yes'
         : 'No'
-  return `<tr class="${item.blocks ? 'failing' : ''}"><td>${escapeHtml(item.text)}${note}</td><td>${item.priority ?? '—'}</td>${resultCell(item)}<td>${blocks}</td><td>${escapeHtml(item.detail)}</td><td>${ticketLinks(item.ticket)}</td></tr>${comparison(item, screenshots)}`
+  return `<tr class="${item.blocks ? 'failing' : ''}"><td>${escapeHtml(item.text)}${note}</td><td>${item.priority ?? '—'}</td>${resultCell(item)}<td>${blocks}</td><td>${escapeHtml(item.detail)}${causeLinks(item.causes)}</td><td>${ticketLinks(item.ticket)}</td></tr>${comparison(item, screenshots)}`
 }
 
 function categoryHtml(
@@ -464,6 +521,7 @@ ${totals.map(totalsRow).join('\n')}
 <tr class="overall">${totalsRow(overall).slice(4)}
 </table>
 <p>The categories are the acceptance criteria page's. Each pack lists its feature tests and then its node types the layout survey found broken, with Litegraph and Nodes 2.0 screenshots; a fixed node shows PASS and a node the team accepts shows SKIP. The input and performance categories list every required (MUST or SHOULD) criterion and any other test that fails. Criteria the team removed or exempted under the GTM gate are not counted.</p>
+${issuesHtml(items)}
 ${CATEGORY_ORDER.map((category) =>
   categoryHtml(
     totals.find((entry) => entry.category === category)!,

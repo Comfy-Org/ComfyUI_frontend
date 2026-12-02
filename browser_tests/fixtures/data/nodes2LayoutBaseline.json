@@ -174,7 +174,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -190,7 +191,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -206,7 +208,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -222,7 +225,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -230,7 +234,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -246,7 +251,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -254,7 +260,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -270,7 +277,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -278,7 +286,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -286,7 +295,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -294,7 +304,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -302,7 +313,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -310,7 +322,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -318,7 +331,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -326,7 +340,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -334,7 +349,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -342,7 +358,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -350,7 +367,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -358,7 +376,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -366,7 +385,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -374,7 +394,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -382,7 +403,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -390,7 +412,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -398,7 +421,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -406,7 +430,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -414,7 +439,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -422,7 +448,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -430,7 +457,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -438,7 +466,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -446,7 +475,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -454,7 +484,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -462,7 +493,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -470,7 +502,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -478,7 +511,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -486,7 +520,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -494,7 +529,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -502,7 +538,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -510,7 +547,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-VideoHelperSuite",
@@ -518,7 +556,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The \"?\" help button in the title bar is not drawn, so the node help cannot be opened.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-mxToolkit",
@@ -526,7 +565,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The pause button in the title bar is not drawn.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-mxToolkit",
@@ -534,7 +574,8 @@
       "kind": "differentResponse",
       "status": "broken",
       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI-mxToolkit",
@@ -542,7 +583,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI-mxToolkit",
@@ -550,7 +592,8 @@
       "kind": "differentResponse",
       "status": "broken",
       "summary": "The slider is not drawn and a drag updates only the stored property, not the widgets.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI-mxToolkit",
@@ -558,7 +601,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "Drawn as an empty card with two dots instead of a compact reroute line.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-13"]
     },
     {
       "pack": "ComfyUI_Custom_Nodes_AlekPet",
@@ -566,7 +610,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The UPDATE toggle in the title bar is not drawn.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Custom_Nodes_AlekPet",
@@ -574,7 +619,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "The UPDATE toggle in the title bar is not drawn.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -582,7 +628,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -590,7 +637,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "The gradient editor and colour picker are not drawn; clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -598,7 +646,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -606,7 +655,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -614,7 +664,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The game board is not drawn; clicks do nothing.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "comfy_mtb",
@@ -622,7 +673,8 @@
       "kind": "clipped",
       "status": "broken",
       "summary": "The curve end handles are clipped at the corners.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-17"]
     },
     {
       "pack": "comfy_mtb",
@@ -630,7 +682,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The edit icon in the title bar is not drawn.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -638,7 +691,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The size preview (box with dimensions and megapixels) is not drawn.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -654,7 +708,8 @@
       "kind": "tooBig",
       "status": "broken",
       "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-05"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -662,7 +717,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-05"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -670,7 +726,8 @@
       "kind": "tooBig",
       "status": "broken",
       "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-05"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -678,7 +735,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "Hundreds of hidden widgets render as socket rows; the toggle and strength controls are gone and clicks do nothing.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-05"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -718,7 +776,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The red cross Impact Pack draws on the SEGM_DETECTOR output when the selected model has no segmentation (a bbox model) is not drawn, so users are not warned that the output is unusable. Nodes 2.0 does not call the node's onDrawForeground.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "ComfyUI-KJNodes",
@@ -830,7 +889,8 @@
       "kind": "differentResponse",
       "status": "broken",
       "summary": "Clicking or typing in x_plot, y_plot or z_plot never opens the pack's node and widget autocomplete menu, and the \"Example:\" placeholder is gone. The pack listens on the widget's inputEl, which Nodes 2.0 does not render.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-09"]
     },
     {
       "pack": "Comfyui_TTP_Toolset",
@@ -838,7 +898,8 @@
       "kind": "covered",
       "status": "broken",
       "summary": "The Smart Tile editor panel is drawn too high and covers auto_detect_mode through auto_max_tiles, so those widgets cannot be seen or clicked; its bottom button rows run past the node.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-14"]
     },
     {
       "pack": "Comfyui_TTP_Toolset",
@@ -870,7 +931,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "The Visual Tag Builder panel is drawn about 60 px too high and covers the node title bar and the string output label; its buttons still work.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-14"]
     },
     {
       "pack": "TTS-Audio-Suite",
@@ -878,7 +940,8 @@
       "kind": "noResponse",
       "status": "broken",
       "summary": "The SRT options panel is drawn far above its row, over and outside the node, so its presets and sections are off the node and cannot be clicked where they appear to be; the node below is empty.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-14"]
     },
     {
       "pack": "TTS-Audio-Suite",
@@ -918,7 +981,8 @@
       "kind": "hidden",
       "status": "broken",
       "summary": "The \"choose file to upload\" button is missing and nothing replaces it, so a file cannot be uploaded from the node. Nodes 2.0 hides the upload widget expecting an image combo, and this node has a URL text box instead.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-15"]
     },
     {
       "pack": "comfyui-art-venture",
@@ -926,7 +990,8 @@
       "kind": "hidden",
       "status": "broken",
       "summary": "The \"choose file to upload\" button is missing and nothing replaces it, so a file cannot be uploaded from the node. Nodes 2.0 hides the upload widget expecting an image combo, and this node has a URL text box instead.",
-      "ticket": null
+      "ticket": null,
+      "causes": ["NC-15"]
     },
     {
       "pack": "comfyui-deno-custom-nodes",
@@ -1038,7 +1103,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The slider track, knob and value are not drawn, so the node is an empty card and the user cannot see or set the value.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01", "NC-02"]
     },
     {
       "pack": "ComfyUI_Fill-Nodes",
@@ -1046,7 +1112,8 @@
       "kind": "drawingMissing",
       "status": "broken",
       "summary": "The folder tree under the buttons is not drawn, so the user cannot see or pick the target subfolder, and Remove Selected Folder works blind.",
-      "ticket": "FRONT-4441"
+      "ticket": "FRONT-4441",
+      "causes": ["NC-01"]
     },
     {
       "pack": "TTS-Audio-Suite",
