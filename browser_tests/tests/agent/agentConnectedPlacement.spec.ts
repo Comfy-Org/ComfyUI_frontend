@@ -42,6 +42,10 @@ test(
       expect(existingPositions(before, after)).toEqual(
         existingPositions(before, before)
       )
+      expect([after[CONTROL].linkedFrom, after[COLLIDING].linkedFrom]).toEqual([
+        String(SOURCE),
+        String(SOURCE)
+      ])
       expect(after[CONTROL].pos).toEqual(clearPosition)
       const { unmeasured, overlapping, distance } = collisionGeometry(after)
       expect(unmeasured).toEqual([])

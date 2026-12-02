@@ -3,14 +3,9 @@ import type { Page } from '@playwright/test'
 
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
-  BLANK_WORKFLOW,
   agentTest,
-  bootAgentApp,
-  loadIntoBootWorkflow,
-  mockAgentTurnApi,
-  mockWorkflowPersistence
+  bootSubscribedAgentTab
 } from '@e2e/fixtures/agentPanelFixture'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   COLLIDING,
   SOURCE,
@@ -20,7 +15,6 @@ import {
   catalog,
   seed
 } from '@e2e/fixtures/data/agentConnectedPlacement'
-import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
 function readNodes(page: Page) {
@@ -92,23 +86,12 @@ export const connectedPlacementTest = test.extend<{
 }>({
   connectWebSocketToServer: false,
   connectedTab: async ({ page, getAgentSocket }, use) => {
-    await bootAgentApp(page, true, {
-      beforeNavigate: async (page) => {
-        await mockAgentTurnApi(page, TURN_IDS)
-        await mockWorkflowPersistence(page, WORKFLOW_ID)
-      }
-    })
-    await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
-
-    const agentPanel = new AgentPanel(page)
-    await agentPanel.open()
-    const socket = await getAgentSocket()
-    await subscribeAgentWorkflow({
-      agentPanel,
-      socket,
-      workflowId: WORKFLOW_ID,
-      prompt: 'Add connected image outputs'
-    })
+    const socket = await bootSubscribedAgentTab(
+      page,
+      getAgentSocket,
+      TURN_IDS,
+      'Add connected image outputs'
+    )
 
     const host = new HostDoc(WORKFLOW_ID, seed, catalog)
     for (const frame of host.initialSync()) socket.send(JSON.stringify(frame))

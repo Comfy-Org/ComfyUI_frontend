@@ -117,6 +117,18 @@ describe('placementOffset', () => {
     ).toEqual(expected)
   })
 
+  it('moves left when that is the shortest clear translation', () => {
+    expect(
+      placementOffset({
+        existing: [rect(490, 0, 200, 500)],
+        viewport: null,
+        incoming: [rect(300, 0, 200, 500)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual({ dx: -90, dy: 0 })
+  })
+
   it.for([
     {
       name: 'inside the existing hull without touching a node',
