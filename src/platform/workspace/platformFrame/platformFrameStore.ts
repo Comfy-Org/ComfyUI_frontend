@@ -319,9 +319,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     finishGrace = undefined
     contentHeight.value = null
     isLimitShown.value = false
-    if (build.value?.releaseId === message.releaseId)
-      forgetBuildModels(message.releaseId)
-    else dropBuildModels(build.value)
+    forgetBuildModels(message.releaseId)
+    dropBuildModels(build.value)
     build.value = startFollowing(message, running, currentOwner())
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)

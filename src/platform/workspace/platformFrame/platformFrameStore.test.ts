@@ -789,6 +789,23 @@ describe('following a build after the dialog closes', () => {
       expect(rows()).toEqual([])
     })
 
+    it('takes failed rows away when the same release starts again after the frame was closed', () => {
+      const { store, frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+      store.close()
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      const { frame: reopened } = framedWindow()
+      store.attach(reopened)
+      receive(started, reopened)
+
+      expect(rows()).toEqual([])
+    })
+
     it('clears the rows, finished or not, when the account changes', () => {
       const { frame } = startModelBuild()
       receive(
