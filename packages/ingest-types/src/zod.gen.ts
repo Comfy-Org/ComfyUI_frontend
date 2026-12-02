@@ -2086,7 +2086,8 @@ export const zBudgetUpdateRequest = z.object({
 
 export const zBudgetWriteResult = z.object({
   auto_top_up_conflict: z.boolean(),
-  budget: zBudget
+  budget: zBudget,
+  held_jobs_count: z.int().gte(0).optional()
 })
 
 /**
