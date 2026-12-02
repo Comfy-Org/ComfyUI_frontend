@@ -708,8 +708,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const id = buildNotice
     if (!current || id === undefined || !isAbout(current, message)) return
     if (!isReadyNewsFor(current, message)) return
-    if (message.type !== 'deployment-ready' && parked.length === 0)
-      stopResumeCheck()
     const next = advanceBuild(current, message)
     settle(next)
     tellOutcome(current, next, id, message)

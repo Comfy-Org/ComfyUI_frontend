@@ -1849,24 +1849,28 @@ describe('following a build after the dialog closes', () => {
     expect(query(store.session?.url ?? '')).toMatchObject({ step: 'new' })
   })
 
-  it('stops reading the listing once the resumed page sends news of the build', async () => {
+  it('tells a resumed build failed from the listing when its page sends progress and then goes quiet', async () => {
     vi.useFakeTimers()
     const { store, load } = startBuild()
     reloadEditor(store)
     store.resume()
     const { frame } = framedWindow()
     store.attach(frame)
-    load.mockClear()
 
     receive(
       { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
       frame
     )
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, release_id: 'r-2', status: 'failed' }
+      ])
+    })
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
-    expect(load).not.toHaveBeenCalled()
-    expect(store.build?.stage).toBe('deploying')
-    expect(store.session).not.toBeNull()
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+    expect(toastTitles()).toHaveLength(1)
   })
 
   function funnelEvents() {
