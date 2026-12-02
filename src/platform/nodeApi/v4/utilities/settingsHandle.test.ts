@@ -370,6 +370,27 @@ describe('changing a setting', () => {
     ])
   })
 
+  it('rejects when the server cannot be reached', async () => {
+    const settings = settingsApi()
+    settings.declare(sizeSetting)
+    const unreachable = new TypeError('Failed to fetch')
+    vi.mocked(fetch).mockRejectedValue(unreachable)
+
+    await expect(settings.set('MyPack.size', 6)).rejects.toBe(unreachable)
+  })
+
+  it('resolves when the server refuses the value, and the previous value comes back', async () => {
+    const settings = settingsApi()
+    settings.declare(sizeSetting)
+    await settings.set('MyPack.size', 4)
+    vi.mocked(fetch).mockResolvedValue(
+      new Response('{}', { status: 400, statusText: 'Bad Request' })
+    )
+
+    await expect(settings.set('MyPack.size', 6)).resolves.toBeUndefined()
+    expect(settings.get('MyPack.size')).toBe(4)
+  })
+
   it('saves nested values', async () => {
     const value = { list: [1, 'two', null, { deep: true }] }
 
