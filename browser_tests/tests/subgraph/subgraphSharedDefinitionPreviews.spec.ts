@@ -1,5 +1,6 @@
 import { mergeTests } from '@playwright/test'
 
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture
@@ -14,6 +15,32 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const HOST_A = '5'
 const HOST_B = '6'
+
+function dominantColourOfBodyImages(comfyPage: ComfyPage, nodeIds: string[]) {
+  return comfyPage.page.evaluate(
+    (ids) =>
+      Object.fromEntries(
+        ids.map((id) => [
+          id,
+          Array.from(
+            document.querySelectorAll<HTMLImageElement>(
+              `[data-testid="node-body-${id}"] img`
+            ),
+            (image) => {
+              if (!image.complete || !image.naturalWidth) return 'loading'
+              const canvas = document.createElement('canvas')
+              canvas.width = canvas.height = 1
+              const context = canvas.getContext('2d')!
+              context.drawImage(image, 0, 0, 1, 1)
+              const [red, , blue] = context.getImageData(0, 0, 1, 1).data
+              return red > blue ? 'red' : 'blue'
+            }
+          )
+        ])
+      ),
+    nodeIds
+  )
+}
 
 test.describe(
   'Subgraph shared-definition previews',
@@ -52,18 +79,8 @@ test.describe(
       execution.latentPreview(jobId, `${HOST_B}:10`, BLUE_PIXEL_PNG)
 
       await expect
-        .poll(async () => {
-          const srcs = await comfyPage.vueNodes.getBodyImageSources([
-            HOST_A,
-            HOST_B
-          ])
-          return { ...srcs, distinct: srcs[HOST_A]?.[0] !== srcs[HOST_B]?.[0] }
-        })
-        .toEqual({
-          [HOST_A]: [expect.stringMatching(/^blob:/)],
-          [HOST_B]: [expect.stringMatching(/^blob:/)],
-          distinct: true
-        })
+        .poll(() => dominantColourOfBodyImages(comfyPage, [HOST_A, HOST_B]))
+        .toEqual({ [HOST_A]: ['red'], [HOST_B]: ['blue'] })
     })
 
     test('A deleted copy of a subgraph brought back with undo shows no image until it runs again', async ({

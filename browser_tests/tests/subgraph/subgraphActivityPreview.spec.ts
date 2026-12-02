@@ -175,13 +175,18 @@ test.describe(
           'subgraphs/shared-definition-two-hosts-save-image'
         )
         const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+        const liveFrame = { name: 'Live sampling preview' }
         const liveFramesIn = (hostId: string) =>
+          comfyPage.vueNodes.getNodeLocator(hostId).getByRole('img', liveFrame)
+        const exposedLiveFramesIn = (hostId: string) =>
           comfyPage.vueNodes
             .getNodeLocator(hostId)
-            .getByRole('img', { name: 'Live sampling preview' })
+            .locator('[data-media-region="$$canvas-image-preview"]')
+            .getByRole('img', liveFrame)
 
         execution.latentPreview(await execution.run(), '5:10')
 
+        await expect(exposedLiveFramesIn('5')).toHaveCount(1)
         await expect(liveFramesIn('5')).toHaveCount(1)
         await expect(liveFramesIn('6')).toHaveCount(0)
       }

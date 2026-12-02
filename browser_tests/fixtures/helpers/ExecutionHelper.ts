@@ -19,7 +19,7 @@ import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 const PROMPT_ROUTE_PATTERN = /\/api\/prompt$/
 const PREVIEW_IMAGE_WITH_METADATA = 4
 const RED_PIXEL_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwADhQGAWjR9awAAAABJRU5ErkJggg==',
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC',
   'base64'
 )
 export const BLUE_PIXEL_PNG = Buffer.from(
