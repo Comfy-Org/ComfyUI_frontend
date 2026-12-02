@@ -172,9 +172,10 @@ describe('AgentGraphActivityBar', () => {
     graph.nodes.push(secondNode)
     activity.recordMaterialized(TARGET, [toNodeId(2)])
     await nextTick()
-    await vi.advanceTimersByTimeAsync(BATCH_SETTLED_MS - 1)
+    // Cross the first materialization’s deadline without reaching the new one.
+    await vi.advanceTimersByTimeAsync(75)
     expect(canvas.animateToBounds).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(BATCH_SETTLED_MS - 75)
 
     expect(canvas.animateToBounds).toHaveBeenCalledTimes(1)
     expect(
@@ -185,7 +186,8 @@ describe('AgentGraphActivityBar', () => {
   })
 
   it('frames a collapsed node by its rendered bounds', async () => {
-    node.pos = [7000, 6500]
+    // The saved body overlaps the viewport while the rendered header is above it.
+    node.pos = [10, -50]
     node.flags.collapsed = true
     graph.nodes.splice(0, graph.nodes.length, node)
     const view = mount()
@@ -196,7 +198,7 @@ describe('AgentGraphActivityBar', () => {
 
     expect(
       Array.from(vi.mocked(canvas.animateToBounds).mock.calls[0][0])
-    ).toEqual([6950, 6440, 120, 110])
+    ).toEqual([-40, -110, 120, 110])
     view.unmount()
   })
 
