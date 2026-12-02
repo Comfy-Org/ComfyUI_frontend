@@ -38,7 +38,7 @@ describe('ModelImportProgressDialog cancellation', () => {
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
     const cancelButton = screen.getByRole('button', {
-      name: 'Cancel'
+      name: 'Cancel Download'
     })
     await user.click(cancelButton)
 
@@ -73,7 +73,7 @@ describe('ModelImportProgressDialog cancellation', () => {
       })
 
       await user.click(screen.getByRole('button', { name: 'Expand' }))
-      screen.getByRole('button', { name: 'Cancel' }).focus()
+      screen.getByRole('button', { name: 'Cancel Download' }).focus()
       await user.keyboard('{Enter}')
 
       await waitFor(() =>
@@ -93,14 +93,16 @@ describe('ModelImportProgressDialog cancellation', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
-    screen.getByRole('button', { name: 'Cancel' }).focus()
+    screen.getByRole('button', { name: 'Cancel Download' }).focus()
     await user.keyboard('{Enter}')
     const filterButton = screen.getByRole('button', { name: 'All' })
     filterButton.focus()
     resolve({ ok: true, value: 'cancelling' })
 
     await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+      expect(
+        screen.queryByRole('button', { name: 'Cancel Download' })
+      ).toBeNull()
     )
     await nextTick()
     expect(filterButton).toHaveFocus()
@@ -111,12 +113,12 @@ describe('ModelImportProgressDialog cancellation', () => {
     const store = renderDialog()
     vi.spyOn(store, 'cancelDownload').mockImplementation(async () => {
       // Chromium drops focus to <body> while Cancel is disabled; happy-dom does not.
-      screen.getByRole('button', { name: 'Cancel' }).blur()
+      screen.getByRole('button', { name: 'Cancel Download' }).blur()
       return { ok: false, error: new Error('Cancellation unavailable') }
     })
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
-    screen.getByRole('button', { name: 'Cancel' }).focus()
+    screen.getByRole('button', { name: 'Cancel Download' }).focus()
     await user.keyboard('{Enter}')
 
     await waitFor(() =>
@@ -131,7 +133,7 @@ describe('ModelImportProgressDialog cancellation', () => {
     vi.spyOn(store, 'cancelDownload').mockResolvedValue({ ok: false, error })
 
     await user.click(screen.getByRole('button', { name: 'Expand' }))
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
 
     await waitFor(() => {
       expect(reportError).toHaveBeenCalledWith(error, {

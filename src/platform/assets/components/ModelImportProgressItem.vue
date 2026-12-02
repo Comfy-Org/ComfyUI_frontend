@@ -72,7 +72,7 @@ const isCancelled = computed(() => isDownloadCancelled(job.status))
         :disabled="isCancelling"
         @click="emit('cancel', job.taskId)"
       >
-        {{ t('g.cancel') }}
+        {{ t('electronFileDownload.cancel') }}
       </Button>
     </div>
   </div>

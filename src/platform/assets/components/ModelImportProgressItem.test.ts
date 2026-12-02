@@ -18,9 +18,9 @@ const i18n = createI18n({
         pending: 'Pending'
       },
       electronFileDownload: {
+        cancel: 'Cancel Download',
         cancelled: 'Cancelled'
-      },
-      g: { cancel: 'Cancel' }
+      }
     }
   }
 })
@@ -64,7 +64,7 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel Download' }))
     expect(emitted().cancel).toEqual([['task-1']])
   })
 
@@ -76,7 +76,7 @@ describe('ProgressToastItem — cancellation', () => {
     })
 
     expect(screen.getByText('Cancelled')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancel Download' })).toBeNull()
   })
 
   it('disables duplicate cancellation while the request is pending', () => {
@@ -86,6 +86,8 @@ describe('ProgressToastItem — cancellation', () => {
       global: { plugins: [i18n] }
     })
 
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Cancel Download' })
+    ).toBeDisabled()
   })
 })
