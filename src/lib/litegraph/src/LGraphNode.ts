@@ -3075,26 +3075,17 @@ export class LGraphNode
     }
     const allowed = this._mayLinkOn(node, findInputs, fromSlot)
     const peer = node
-    const find = (type: ISlotType, doNotUseOccupied?: boolean): number =>
-      (findInputs
-        ? peer._findSlotByType(
-            peer.inputs,
-            true,
-            type,
-            false,
-            true,
-            doNotUseOccupied,
-            allowed
-          )
-        : peer._findSlotByType(
-            peer.outputs,
-            false,
-            type,
-            false,
-            true,
-            doNotUseOccupied,
-            allowed
-          )) as number
+    const slots: INodeSlot[] = findInputs ? peer.inputs : peer.outputs
+    const find = (type: ISlotType, doNotUseOccupied?: boolean) =>
+      peer._findSlotByType(
+        slots,
+        findInputs,
+        type,
+        false,
+        true,
+        doNotUseOccupied,
+        allowed
+      ) as number
     const slot = find(slotType)
     if (slot >= 0) return slot
 
