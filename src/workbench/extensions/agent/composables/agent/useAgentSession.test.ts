@@ -7411,8 +7411,6 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(runApproval('msg-1'))
       expect(approvalParts(session)).toHaveLength(1)
 
-      // The first poll after delivery grants one-poll protection; the next
-      // confirmed omission consumes it instead of re-adding it forever.
       await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
     } finally {
