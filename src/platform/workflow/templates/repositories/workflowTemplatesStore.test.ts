@@ -226,6 +226,24 @@ describe('workflowTemplatesStore in catalog mode', () => {
     expect(store.isKnownTemplateName('static-one')).toBe(true)
   })
 
+  it('tries the static index again on the next open after a load that returned nothing', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}))
+    const store = useWorkflowTemplatesStore()
+    await store.loadWorkflowTemplates()
+    sourceMocks.source = 'static'
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValueOnce([])
+
+    await store.loadWorkflowTemplates()
+    expect(store.isKnownTemplateName('static-one')).toBe(false)
+
+    apiMocks.getCoreWorkflowTemplates.mockResolvedValue(staticIndex)
+    await store.loadWorkflowTemplates()
+
+    expect(apiMocks.getCoreWorkflowTemplates).toHaveBeenCalledTimes(2)
+    expect(store.isKnownTemplateName('static-one')).toBe(true)
+  })
+
   it('keeps the static list when a catalog-mode load ends after it', async () => {
     sourceMocks.source = 'catalog'
     let finishCatalogLogos: (response: Response) => void = () => {}

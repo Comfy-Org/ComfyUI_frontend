@@ -534,6 +534,7 @@ export const useWorkflowTemplatesStore = defineStore(
       ])
 
       if (useStatic) {
+        staticIndexRequested = coreResult.length > 0
         coreTemplates.value = coreResult
         englishTemplates.value = englishResult
       }
