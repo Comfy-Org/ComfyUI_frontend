@@ -331,6 +331,14 @@ describe('HelpCenterMenuContent ask agent item', () => {
     expect(labels).toEqual(['Give Feedback', 'Ask agent', 'Help & Support'])
   })
 
+  it('separates the agent group from the rest with a divider after Help & Support', () => {
+    renderComponent()
+
+    const help = screen.getByRole('menuitem', { name: 'Help & Support' })
+    const separator = screen.getByRole('separator')
+    expect(Number(separator.style.order)).toBe(Number(help.style.order) + 1)
+  })
+
   it('opens the agent panel from the help center and closes the menu', async () => {
     const telemetry = mockTelemetry()
     const { user, emitted } = renderComponent()
@@ -371,5 +379,6 @@ describe('HelpCenterMenuContent ask agent item', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Ask agent' })
     ).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
   })
 })

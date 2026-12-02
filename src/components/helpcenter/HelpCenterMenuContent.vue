@@ -8,12 +8,13 @@
     <div class="w-full">
       <nav class="flex w-full flex-col gap-2" role="menubar">
         <button
-          v-for="menuItem in menuItems"
+          v-for="(menuItem, index) in menuItems"
           v-show="menuItem.visible !== false"
           :key="menuItem.key"
+          :style="{ order: index * 2 }"
           type="button"
           class="help-menu-item"
-          :class="[{ 'more-item': menuItem.key === 'more' }, menuItem.class]"
+          :class="{ 'more-item': menuItem.key === 'more' }"
           :data-testid="`help-menu-item-${menuItem.key}`"
           role="menuitem"
           @click="menuItem.action"
@@ -41,6 +42,12 @@
             class="ml-auto icon-[lucide--chevron-right]"
           />
         </button>
+        <ContentDivider
+          v-if="showAskAgent"
+          role="separator"
+          :width="1"
+          :style="{ order: askAgentDividerOrder }"
+        />
       </nav>
       <div
         class="flex h-4 flex-col items-center justify-between self-stretch p-2"
@@ -156,6 +163,7 @@
 </template>
 
 <script setup lang="ts">
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
 import {
@@ -201,7 +209,6 @@ interface MenuItem {
   items?: MenuItem[]
   showRedDot?: boolean
   showExternalIcon?: boolean
-  class?: string
 }
 
 // Constants
@@ -367,9 +374,6 @@ const menuItems = computed<MenuItem[]>(() => {
     {
       key: 'help',
       type: 'item',
-      class: showAskAgent.value
-        ? 'relative mb-2 after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-2 after:border-b'
-        : undefined,
       icon: 'icon-[lucide--message-circle-question]',
       label: t('helpCenter.help'),
       action: () => {
@@ -479,6 +483,10 @@ const menuItems = computed<MenuItem[]>(() => {
 
   return items
 })
+
+const askAgentDividerOrder = computed(
+  () => menuItems.value.findIndex((item) => item.key === 'help') * 2 + 1
+)
 
 // Utility Functions
 const trackResourceClick = (
