@@ -8,26 +8,6 @@ import {
 } from '@e2e/fixtures/agentTurnLockFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 
-// The worst shape a stall can take, from a real user report: they asked for an
-// img2img workflow, then for img2video, and the panel went dead. They restarted
-// the agent tab to get out of it.
-//
-// A session-id trace said the backend never hung. The turn was alive the whole
-// time, parked waiting for the user to approve a tool call — and the approval
-// prompt never made it into the panel. The product was working and waiting on
-// the user; the user had no way to answer.
-//
-// The mechanism is the socket blip. `useAgentSession.onStatus(false)` answers a
-// transient close with `abortActiveTurn()` + `dropBackgroundTurns()`, so the
-// transport slot is null and the background map is empty. The server, which
-// never learned the socket went away, then emits `agent_ask` for the approval
-// it is parked on, and `agentConversationStore.ingest` has nothing to route it
-// to: `ingestBackgroundTurnEvent` returns at `!entry` and the frame is gone.
-// Nothing errors, the panel looks idle, the server looks healthy.
-//
-// A refresh restores the card from the persisted row's `pending_ask`; a socket
-// blip does not. That asymmetry is why restarting the tab "fixed" it for the
-// user and why this only ever showed up through a feedback form.
 test.describe.configure({ timeout: 120_000 })
 test.use({ connectWebSocketToServer: false })
 
@@ -66,14 +46,10 @@ test.describe(
       turnLock.push(reconnected, RUN_APPROVAL_EVENT)
       expect(turnLock.pendingAskIsPrimed()).toBe(false)
 
-      // Recovery must restore both the card and its active turn identity;
-      // `answerAsk` deliberately refuses to POST without `activeTurnId`.
       await turnLock.runApprovalButton.click({ timeout: 10_000 })
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
-    // Keeps the reconnect cases' locators honest if the approval card stops
-    // rendering under this fixture.
     test('the same ask renders when the socket never drops', async ({
       turnLock
     }) => {
@@ -89,7 +65,6 @@ test.describe(
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24656#discussion_r4765433025
     test('retries when a late card defers the final confirmed poll', async ({
       page,
       turnLock
@@ -126,7 +101,6 @@ test.describe(
       await responseAfter(async () => turnLock.releaseHeldTranscript())
       await responseAfter(() => page.clock.fastForward(16_001))
 
-      // Clicks on the recovered card must address the server's current ask.
       await page.route('**/asks/recovered-approval/answer', (route) =>
         route.fulfill({ json: { status: 'answered', selected: ['run'] } })
       )
@@ -137,7 +111,6 @@ test.describe(
       await answer
     })
 
-    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24656#discussion_r4765433041
     test('an accepted answer stays non-actionable after stale hydration', async ({
       page,
       turnLock
@@ -162,7 +135,6 @@ test.describe(
       await expect(turnLock.runApprovalButton).toBeDisabled()
       expect(answerRequests).toBe(1)
 
-      // With the resolution frame missing, the answer watchdog retires the card.
       await page.clock.fastForward(15_001)
       await expect(turnLock.runApprovalButton).toHaveCount(0)
       await turnLock.minimizePanel()
