@@ -429,6 +429,48 @@ describe('skillPacksStore', () => {
     expect(store.packs).toEqual([makePack()])
   })
 
+  it('keeps the loopback-only reason, skips Sentry for it, and clears it on success', async () => {
+    const refusal = new SkillPacksApiError(
+      "The agent only answers ComfyUI's own page on this computer.",
+      403,
+      'agent_loopback_only'
+    )
+    vi.mocked(listSkillPacks)
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValueOnce([makePack()])
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBe(refusal.message)
+    expect(store.routesAvailable).toBe(true)
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      refusal,
+      expect.objectContaining({ sentryMode: 'never' })
+    )
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(false)
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
+  it('leaves the reason empty for a retryable failure', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValue(
+      new SkillPacksApiError('unavailable', 503)
+    )
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+    expect(mocks.reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sentryMode: 'never' })
+    )
+  })
+
   it('rethrows a non-404 failure rather than hiding the surface', async () => {
     vi.mocked(listSkillPacks).mockRejectedValue(
       new SkillPacksApiError('boom', 500)

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 
 import {
   deleteSkillPack as deleteSkillPackApi,
+  skillPacksReporting,
   SkillPacksApiError
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -21,7 +22,11 @@ export function useSkillPacks() {
   const operatingPackName = ref<string | null>(null)
 
   function reportUnexpected(error: unknown, errorType: string) {
-    reportError(error, { errorType, surface: 'agent' })
+    reportError(error, {
+      errorType,
+      surface: 'agent',
+      ...skillPacksReporting(error)
+    })
     toast.error(t('g.error'), {
       description:
         error instanceof SkillPacksApiError

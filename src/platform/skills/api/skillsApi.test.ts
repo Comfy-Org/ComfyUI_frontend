@@ -2,11 +2,39 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
 
-import { listSkillPacks } from './skillsApi'
+import {
+  isLoopbackOnlyRefusal,
+  listSkillPacks,
+  skillPacksReporting,
+  SkillPacksApiError
+} from './skillsApi'
 
 vi.mock(import('@/scripts/api'))
 
 describe('skill pack error responses', () => {
+  it('keeps the loopback-only refusal code and keeps it out of Sentry', async () => {
+    vi.mocked(api.fetchApi).mockResolvedValue(
+      Response.json(
+        {
+          error: "The agent only answers ComfyUI's own page on this computer.",
+          code: 'agent_loopback_only'
+        },
+        { status: 403 }
+      )
+    )
+
+    const error = await listSkillPacks().catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 403, code: 'agent_loopback_only' })
+    expect(isLoopbackOnlyRefusal(error)).toBe(true)
+    expect(skillPacksReporting(error)).toEqual({ sentryMode: 'never' })
+  })
+
+  it('still reports other 403s to Sentry', () => {
+    const error = new SkillPacksApiError('Forbidden', 403)
+    expect(isLoopbackOnlyRefusal(error)).toBe(false)
+    expect(skillPacksReporting(error)).toEqual({})
+  })
+
   it('preserves plain-text proxy failure messages', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       new Response('Upstream service unavailable', { status: 502 })

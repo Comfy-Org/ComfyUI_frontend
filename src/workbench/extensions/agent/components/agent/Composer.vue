@@ -358,22 +358,27 @@ const mentionMenuHeading = computed(() => {
   return mentionSection.value === 'root' ? t('agent.reference') : undefined
 })
 const skillsRetryVisible = computed(
-  () => mentionSection.value === 'skills' && skills.loadFailed
+  () =>
+    mentionSection.value === 'skills' &&
+    skills.loadFailed &&
+    !skills.loadFailureReason
 )
 const emptyMentionLabel = computed(() =>
-  mentionSection.value === 'skills'
-    ? t(
-        skills.loading
-          ? 'agent.skillsLoading'
-          : skills.loadFailed
-            ? 'agent.skillsLoadError'
-            : 'agent.noSkillsFound'
-      )
-    : t(
-        mentionSection.value === 'workflows'
-          ? 'agent.noWorkflowsToReference'
-          : 'agent.noNodesToReference'
-      )
+  mentionSection.value === 'skills' && skills.loadFailureReason
+    ? skills.loadFailureReason
+    : mentionSection.value === 'skills'
+      ? t(
+          skills.loading
+            ? 'agent.skillsLoading'
+            : skills.loadFailed
+              ? 'agent.skillsLoadError'
+              : 'agent.noSkillsFound'
+        )
+      : t(
+          mentionSection.value === 'workflows'
+            ? 'agent.noWorkflowsToReference'
+            : 'agent.noNodesToReference'
+        )
 )
 
 function openReferenceMenu(): void {
