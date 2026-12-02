@@ -9,6 +9,15 @@ import { useQueueStore } from '@/stores/queueStore'
 
 const CANCEL_BATCH_LIMIT = 100
 
+const RETRY_KEY_BY_REASON: Partial<
+  Record<BudgetHeldJobNotResumed['reason'], string>
+> = {
+  budget_check_unavailable: 'queue.held.checkUnavailable',
+  spend_denied: 'queue.held.spendDenied',
+  no_free_slot: 'queue.held.noFreeSlot',
+  failed: 'queue.held.notMoved'
+}
+
 const BUDGET_REFUSAL_KEY_BY_DENIED_REASON: Record<string, string> = {
   workspace_cap_exceeded: 'workspace',
   user_cap_exceeded: 'user',
@@ -46,15 +55,19 @@ export function useHeldJobResume() {
     return t(base, { resetDate })
   }
 
-  function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
+  function refusalDescription(notResumed: BudgetHeldJobNotResumed[]) {
     const capRefusal = notResumed.find(
       ({ reason }) => reason === 'budget_exceeded'
     )
-    const description = capRefusal
-      ? budgetRefusalSentence(capRefusal)
-      : notResumed.some(({ reason }) => reason === 'budget_check_unavailable')
-        ? t('queue.held.checkUnavailable')
-        : undefined
+    if (capRefusal) return budgetRefusalSentence(capRefusal)
+    const retryKey = notResumed
+      .map(({ reason }) => RETRY_KEY_BY_REASON[reason])
+      .find(Boolean)
+    return retryKey && t(retryKey)
+  }
+
+  function showRefusal(notResumed: BudgetHeldJobNotResumed[]) {
+    const description = refusalDescription(notResumed)
     if (description) {
       toast.warning(t('queue.held.stillOnHold'), { description })
     }

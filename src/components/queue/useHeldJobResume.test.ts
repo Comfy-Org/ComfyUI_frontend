@@ -126,6 +126,43 @@ describe('useHeldJobResume', () => {
     )
   })
 
+  it.for([
+    {
+      reason: 'spend_denied',
+      description:
+        "This workspace can't spend credits right now. Check its credits and billing, then resume again."
+    },
+    {
+      reason: 'no_free_slot',
+      description:
+        'Too many jobs are running at once. Resume again when a running job finishes.'
+    },
+    {
+      reason: 'failed',
+      description: "Some jobs couldn't be resumed. Try again in a moment."
+    }
+  ] as const)(
+    'explains a $reason refusal that leaves the job on hold',
+    async ({ reason, description }) => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: true,
+        resumed: [],
+        not_resumed: [{ job_id: 'held-1', reason }]
+      })
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs(['held-1'])
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: 'Jobs are still on hold',
+          description
+        })
+      ])
+    }
+  )
+
   it('tells the user when the server refuses the resume', async () => {
     resumeHeldJobs.mockResolvedValue({
       ok: false,

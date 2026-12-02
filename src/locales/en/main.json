@@ -1622,6 +1622,9 @@
       "resumeSelected": "Resume selected",
       "stillOnHold": "Jobs are still on hold",
       "checkUnavailable": "Budgets couldn't be checked. Try again in a moment.",
+      "spendDenied": "This workspace can't spend credits right now. Check its credits and billing, then resume again.",
+      "noFreeSlot": "Too many jobs are running at once. Resume again when a running job finishes.",
+      "notMoved": "Some jobs couldn't be resumed. Try again in a moment.",
       "resumeFailed": "Couldn't resume jobs. Try again in a moment."
     },
     "jobAddedToQueue": "Job queued",

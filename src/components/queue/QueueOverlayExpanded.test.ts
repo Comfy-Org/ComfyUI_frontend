@@ -4,6 +4,7 @@ import { computed, defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import type { JobGroup, JobListItem } from '@/composables/queue/useJobList'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
@@ -18,7 +19,8 @@ vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 const heldJobActions = vi.hoisted(() => ({
-  resumeJobs: vi.fn<(jobIds: string[]) => Promise<undefined>>(),
+  resumeJobs:
+    vi.fn<(jobIds: string[]) => Promise<HeldJobsResumeOutcome | undefined>>(),
   cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>()
 }))
 vi.mock(import('@/components/queue/useHeldJobResume'), () => ({
@@ -220,6 +222,11 @@ describe('QueueOverlayExpanded', () => {
     })
 
     it('resumes the selected rows that are still resumable and clears the selection', async () => {
+      heldJobActions.resumeJobs.mockResolvedValue({
+        ok: true,
+        resumed: ['held-1', 'held-2'],
+        not_resumed: []
+      })
       const user = renderWithSelection()
 
       await user.click(screen.getByTestId('stub-select-held'))
@@ -231,6 +238,20 @@ describe('QueueOverlayExpanded', () => {
         'held-2'
       ])
       expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
+    })
+
+    it('keeps the rows the server left on hold selected', async () => {
+      heldJobActions.resumeJobs.mockResolvedValue({
+        ok: true,
+        resumed: ['held-1'],
+        not_resumed: [{ job_id: 'held-2', reason: 'no_free_slot' }]
+      })
+      const user = renderWithSelection()
+
+      await user.click(screen.getByTestId('stub-select-held'))
+      await user.click(screen.getByRole('button', { name: 'Resume selected' }))
+
+      expect(await screen.findByText('1 selected')).toBeVisible()
     })
 
     it('cancels the selected rows from the bar and clears them', async () => {
