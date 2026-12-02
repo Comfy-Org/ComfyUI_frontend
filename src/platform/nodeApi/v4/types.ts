@@ -426,10 +426,7 @@ export interface NodeDefBuilder {
       data: Readonly<Record<string, unknown>>
     ) => void
   ): void
-  /**
-   * A node is leaving the graph its workflow owns: removed, rebuilt by a load, undo or redo, or the graph released (its tab closed,
-   * or a sync reloading a clean tab not on screen). Opening another document removes none. Its handle reads it unless its tab is not on screen.
-   */
+  /** The host reported a node leaving the graph its workflow owns; the node's handle may already be retired. */
   onRemoved(callback: (node: NodeHandle) => void): void
   /** The server finished running a node. */
   onExecuted(

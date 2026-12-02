@@ -314,9 +314,12 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
     the same name, in that pack's view only, so a field the host starts to
     save later never shadows one a published pack saves. Legacy fields carry
     no owner: every V4 pack sees every V1 extension's top-level fields.
-20. `onRemoved` runs before the node leaves its graph, so its handle still
-    reads it, except in a tab not on screen, where the handle is retired as
-    it is made (ADR-EXTENSIONS-NODE-API-0070 decision 10). A load, undo or
+20. `onRemoved` runs when the host reports the node leaving its graph, and
+    its handle may already be retired: in a tab not on screen it is retired
+    as it is made (ADR-EXTENSIONS-NODE-API-0070 decision 10), and a load in
+    place retires the outgoing document's handles at the tracker freeze,
+    before the old nodes are removed. The JSDoc promises neither a live read
+    nor a call for every node. A load, undo or
     redo of the node's document removes every node and adds it again, so the
     hook does not mean the user deleted the node. The hook is tied to the
     node leaving the graph its workflow owns, not to the life of a tab.
