@@ -4438,7 +4438,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         : toAskResolution(event.data),
       event.data.thread_id,
       true,
-      undefined,
+      toTurnId(event.data.message_id),
       preserveSubmitted
     )
     if (preserveAnswering)
