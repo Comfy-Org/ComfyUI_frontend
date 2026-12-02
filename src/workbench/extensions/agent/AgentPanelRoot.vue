@@ -15,6 +15,7 @@ import {
   onMounted,
   provide,
   ref,
+  toRaw,
   watch
 } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
@@ -3320,12 +3321,18 @@ watch(
 )
 
 function sendPendingPrompt(): void {
-  const prompt = agentPanelStore.pendingSendPrompt
-  if (!prompt) return
+  const pending = agentPanelStore.pendingSendPrompt
+  if (!pending) return
+  if (pending.tab && toRaw(workflowStore.activeWorkflow) !== toRaw(pending.tab))
+    return
   agentPanelStore.pendingSendPrompt = null
-  handleComposerSend(prompt, [])
+  showBlankChatForVisibleWorkflow()
+  void nextTick(() => handleComposerSend(pending.text, []))
 }
-watch(() => agentPanelStore.pendingSendPrompt, sendPendingPrompt)
+watch(
+  [() => agentPanelStore.pendingSendPrompt, () => workflowStore.activeWorkflow],
+  sendPendingPrompt
+)
 onMounted(() => void nextTick(sendPendingPrompt))
 
 watch(() => canvasStore.currentGraph, canvasStore.stopNodePicking, {

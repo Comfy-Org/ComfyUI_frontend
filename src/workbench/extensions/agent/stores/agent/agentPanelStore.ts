@@ -125,7 +125,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     if (open && !wasOpen) panelOpenEpoch.value += 1
   })
   const pendingCloudHandoff = ref<string | null>(null)
-  const pendingSendPrompt = ref<string | null>(null)
+  const pendingSendPrompt = shallowRef<{
+    text: string
+    tab: object | null
+  } | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
   const workflowStore = useWorkflowStore()

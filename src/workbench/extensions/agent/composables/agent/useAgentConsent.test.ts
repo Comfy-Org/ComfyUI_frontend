@@ -800,7 +800,7 @@ describe('useAgentConsent', () => {
       opener.open('A knitted octopus', () => true, 'send')
     ).resolves.toBe(true)
 
-    expect(panel.pendingSendPrompt).toBe('A knitted octopus')
+    expect(panel.pendingSendPrompt).toMatchObject({ text: 'A knitted octopus' })
     expect(panel.pendingCloudHandoff).toBeNull()
   })
 

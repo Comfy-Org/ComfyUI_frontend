@@ -1,7 +1,8 @@
 import { storeToRefs } from 'pinia'
-import { onScopeDispose, ref } from 'vue'
+import { onScopeDispose, ref, toRaw } from 'vue'
 
 import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -19,8 +20,9 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
     isStillWanted: () => boolean = () => true,
     mode: 'prefill' | 'send' = 'prefill'
   ): Promise<boolean> {
+    const askingTab = toRaw(useWorkflowStore().activeWorkflow)
     const handOff = (text: string) => {
-      if (mode === 'send') panel.pendingSendPrompt = text
+      if (mode === 'send') panel.pendingSendPrompt = { text, tab: askingTab }
       else panel.pendingCloudHandoff = text
     }
     const canOpen = () => isActive && enabled.value && isStillWanted()
