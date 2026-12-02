@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatEditedAgo, pickRecentWorkflows } from './recentWorkflows'
+import {
+  formatEditedAgo,
+  matchSavedWorkflows,
+  pickRecentWorkflows
+} from './recentWorkflows'
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0)
 const MINUTE = 60_000
@@ -76,5 +80,49 @@ describe('formatEditedAgo', () => {
         timeZone: 'UTC'
       })
     ).toBe('Nov 20')
+  })
+})
+
+describe('matchSavedWorkflows', () => {
+  const rows = [
+    { path: 'workflows/krea-street.json', name: 'krea-street', editedAt: 3 },
+    {
+      path: 'workflows/portraits/hero-shot.json',
+      name: 'hero-shot',
+      editedAt: 9
+    },
+    { path: 'workflows/tree-house.json', name: 'tree-house', editedAt: 1 },
+    { path: 'workflows/street-tree.json', name: 'street-tree', editedAt: 2 },
+    { path: 'workflows/oak-tree.json', name: 'oak-tree', editedAt: 5 }
+  ]
+
+  it('matches a word anywhere in the name, as Mar does ("tree" finds krea-street)', () => {
+    expect(matchSavedWorkflows(rows, 'krea').map((row) => row.name)).toEqual([
+      'krea-street'
+    ])
+    expect(
+      matchSavedWorkflows(rows, 'tree', { limit: 5 }).map((row) => row.name)
+    ).toContain('krea-street')
+  })
+
+  it('matches the folder path too', () => {
+    expect(
+      matchSavedWorkflows(rows, 'portraits').map((row) => row.name)
+    ).toEqual(['hero-shot'])
+  })
+
+  it('needs every meaningful word, ignoring filler', () => {
+    expect(
+      matchSavedWorkflows(rows, 'make an oak tree').map((row) => row.name)
+    ).toEqual(['oak-tree'])
+    expect(matchSavedWorkflows(rows, 'make it for me')).toEqual([])
+  })
+
+  it('shows at most three, most recently edited first', () => {
+    expect(matchSavedWorkflows(rows, 'tree').map((row) => row.name)).toEqual([
+      'oak-tree',
+      'krea-street',
+      'street-tree'
+    ])
   })
 })

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
-import type { BlankCanvasTarget } from './useBlankCanvasSearch'
+import type {
+  BlankCanvasTarget,
+  SavedWorkflowRow
+} from './useBlankCanvasSearch'
 import { buildResultList, sameTarget } from './useBlankCanvasSearch'
 
 function template(name: string, isApp = false): TemplateInfo {
@@ -15,78 +18,95 @@ function template(name: string, isApp = false): TemplateInfo {
   }
 }
 
+function saved(name: string): SavedWorkflowRow {
+  return { key: name, name, editedAt: 0, workflow: null }
+}
+
 const best = template('best')
 const flow = template('flow')
 const app = template('app', true)
+const street = saved('krea-street')
 
 function names(targets: BlankCanvasTarget[]): string[] {
-  return targets.map((target) =>
-    target.kind === 'template' ? target.template.name : target.kind
-  )
+  return targets.map((target) => {
+    if (target.kind === 'template') return target.template.name
+    if (target.kind === 'saved') return target.row.name
+    return target.kind
+  })
 }
 
 describe('buildResultList', () => {
-  it('leads with the agent when no match is strong', () => {
-    const list = buildResultList([best, app, flow], {
-      strong: false,
-      canAskAgent: true
-    })
-
-    expect(list.topHit).toBeNull()
-    expect(list.agent).toBe('first')
-    expect(names(list.targets)).toEqual([
-      'agent',
-      'best',
-      'flow',
-      'app',
-      'seeAll'
-    ])
-  })
-
-  it('puts a strong match on top and the agent last', () => {
-    const list = buildResultList([best, app, flow], {
+  it('puts a strong match on top, then Workflows, Apps, Recent, See all and the agent', () => {
+    const list = buildResultList({
+      templates: [best, app, flow],
       strong: true,
+      saved: [street],
       canAskAgent: true
     })
 
     expect(list.topHit?.name).toBe('best')
-    expect(list.agent).toBe('last')
     expect(names(list.targets)).toEqual([
       'best',
       'flow',
       'app',
+      'krea-street',
       'seeAll',
       'agent'
     ])
+    expect(names([list.enterDefault!])).toEqual(['best'])
   })
 
-  it('groups workflows apart from apps, without repeating the top hit', () => {
-    const list = buildResultList([app, best, flow], {
-      strong: true,
+  it('keeps the agent last and Enter on the first row when no match is strong', () => {
+    const list = buildResultList({
+      templates: [flow, app],
+      strong: false,
+      saved: [],
       canAskAgent: true
     })
 
-    expect(list.topHit?.name).toBe('app')
-    expect(list.workflows.map((t) => t.name)).toEqual(['best', 'flow'])
-    expect(list.apps).toEqual([])
+    expect(list.topHit).toBeNull()
+    expect(names(list.targets)).toEqual(['flow', 'app', 'seeAll', 'agent'])
+    expect(names([list.enterDefault!])).toEqual(['flow'])
   })
 
-  it('offers the agent and See all when nothing matches', () => {
-    const list = buildResultList([], { strong: false, canAskAgent: true })
+  it('sends Enter to the agent when nothing matches', () => {
+    const list = buildResultList({
+      templates: [],
+      strong: false,
+      saved: [],
+      canAskAgent: true
+    })
 
-    expect(names(list.targets)).toEqual(['agent', 'seeAll'])
+    expect(names(list.targets)).toEqual(['seeAll', 'agent'])
+    expect(names([list.enterDefault!])).toEqual(['agent'])
   })
 
-  it('leaves the agent out when it is unavailable', () => {
-    const list = buildResultList([best], { strong: true, canAskAgent: false })
+  it('counts a saved workflow as a result row for Enter', () => {
+    const list = buildResultList({
+      templates: [],
+      strong: false,
+      saved: [street],
+      canAskAgent: true
+    })
 
-    expect(list.agent).toBeNull()
-    expect(names(list.targets)).toEqual(['best', 'seeAll'])
+    expect(names([list.enterDefault!])).toEqual(['krea-street'])
+  })
+
+  it('falls back to See all when the agent is unavailable and nothing matches', () => {
+    const list = buildResultList({
+      templates: [],
+      strong: false,
+      saved: [],
+      canAskAgent: false
+    })
+
+    expect(names(list.targets)).toEqual(['seeAll'])
+    expect(names([list.enterDefault!])).toEqual(['seeAll'])
   })
 })
 
 describe('sameTarget', () => {
-  it('compares templates by name and other rows by kind', () => {
+  it('compares templates by name, saved workflows by key, other rows by kind', () => {
     expect(
       sameTarget(
         { kind: 'template', template: best },
@@ -99,6 +119,12 @@ describe('sameTarget', () => {
         { kind: 'template', template: flow }
       )
     ).toBe(false)
+    expect(
+      sameTarget(
+        { kind: 'saved', row: street },
+        { kind: 'saved', row: saved('krea-street') }
+      )
+    ).toBe(true)
     expect(sameTarget(null, { kind: 'agent' })).toBe(false)
     expect(sameTarget({ kind: 'agent' }, { kind: 'agent' })).toBe(true)
     expect(sameTarget({ kind: 'seeAll' }, { kind: 'agent' })).toBe(false)

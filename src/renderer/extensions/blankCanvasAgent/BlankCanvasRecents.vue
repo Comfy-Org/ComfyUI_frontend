@@ -52,14 +52,14 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
 import { formatEditedAgo } from './recentWorkflows'
-import type { RecentRow } from './useBlankCanvasRecents'
-import { useBlankCanvasRecents } from './useBlankCanvasRecents'
+import type { SavedWorkflowRow } from './useBlankCanvasSearch'
+import { useSavedWorkflows } from './useSavedWorkflows'
 
 const sectionLabelClass =
   'm-0 text-xs font-normal tracking-wide text-muted-foreground uppercase'
 
 const { t, locale } = useI18n()
-const { recents } = useBlankCanvasRecents()
+const { recents } = useSavedWorkflows()
 const workflowService = useWorkflowService()
 const commandStore = useCommandStore()
 
@@ -72,7 +72,7 @@ function editedLabel(editedAt: number): string {
   return t('blankCanvasAgent.editedAgo', { time })
 }
 
-async function open(recent: RecentRow): Promise<void> {
+async function open(recent: SavedWorkflowRow): Promise<void> {
   if (!recent.workflow) return
   await workflowService.openWorkflow(recent.workflow, { initiator: 'user' })
 }

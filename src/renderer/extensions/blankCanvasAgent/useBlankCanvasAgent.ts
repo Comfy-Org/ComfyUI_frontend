@@ -4,6 +4,7 @@ import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { useAppMode } from '@/composables/useAppMode'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
@@ -12,6 +13,7 @@ import { useApp } from '@/scripts/appInstance'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
+import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
 const dismissedPaths = reactive(new Set<string>())
 
@@ -110,6 +112,13 @@ export function useBlankCanvasAgent() {
     await workflowStore.renameWorkflow(into, path)
   }
 
+  async function openSaved(row: SavedWorkflowRow): Promise<void> {
+    if (!row.workflow) return
+    await useWorkflowService().openWorkflow(row.workflow, {
+      initiator: 'user'
+    })
+  }
+
   function browseAllTemplates(query = ''): void {
     templateDialog.show('blank_canvas', { initialSearch: query.trim() })
   }
@@ -122,6 +131,7 @@ export function useBlankCanvasAgent() {
     askAgent,
     startBlank: dismiss,
     openTemplate,
+    openSaved,
     loadingTemplateId,
     browseAllTemplates
   }

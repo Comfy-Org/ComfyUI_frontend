@@ -25,6 +25,7 @@
             <i class="icon-[lucide--astroid]" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
+            ref="inputRef"
             v-model="query"
             class="text-sm"
             :placeholder="t('blankCanvasAgent.placeholder')"
@@ -36,6 +37,16 @@
             @keydown.up.prevent="moveActive(-1)"
             @keydown.escape.prevent="query = ''"
           />
+          <InputGroupAddon v-if="query" align="inline-end">
+            <InputGroupButton
+              size="icon-xs"
+              :aria-label="t('blankCanvasAgent.clearSearch')"
+              data-testid="blank-canvas-agent-clear"
+              @click="clearQuery"
+            >
+              <i class="icon-[lucide--x]" />
+            </InputGroupButton>
+          </InputGroupAddon>
         </InputGroup>
 
         <BlankCanvasResults
@@ -43,13 +54,15 @@
           :query="trimmedQuery"
           :matches
           :list
-          :is-loading="isLoading"
+          :is-pending="isPending"
+          :can-ask-agent="canAskAgent"
           :is-opening-agent="isOpeningAgent"
           :active-target="enterTarget"
           :loading-template-id="loadingTemplateId"
           @mousedown.prevent
           @ask="act({ kind: 'agent' })"
           @open="openTemplate"
+          @open-saved="openSaved"
           @browse-all="browseAllTemplates(query)"
         />
       </div>
@@ -80,6 +93,7 @@ import { useI18n } from 'vue-i18n'
 
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
+import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
@@ -88,6 +102,7 @@ import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
 import { useBlankCanvasAgent } from './useBlankCanvasAgent'
 import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
+import { useSavedWorkflows } from './useSavedWorkflows'
 import PrototypeStatePanel from './prototype/PrototypeStatePanel.vue'
 import ShellScrim from './prototype/ShellScrim.vue'
 import { usePrototypeStates } from './prototype/prototypeStates'
@@ -102,6 +117,7 @@ const {
   askAgent,
   startBlank,
   openTemplate,
+  openSaved,
   loadingTemplateId,
   browseAllTemplates
 } = useBlankCanvasAgent()
@@ -121,8 +137,15 @@ function onSearchFocusOut(event: FocusEvent): void {
   isListOpen.value = false
 }
 
-const { matches, list, isLoading, isListShown, enterTarget, moveActive } =
-  useBlankCanvasSearch(query, canAskAgent)
+const { saved } = useSavedWorkflows()
+const { matches, list, isPending, isListShown, enterTarget, moveActive } =
+  useBlankCanvasSearch(query, canAskAgent, saved)
+
+const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
+function clearQuery(): void {
+  query.value = ''
+  inputRef.value?.$el?.focus()
+}
 
 const prototypeStates = usePrototypeStates()
 const { startScreenShown } = useShellTreatment()
@@ -137,6 +160,7 @@ async function act(target: BlankCanvasTarget | null): Promise<void> {
   if (!target || !isListShown.value) return
   if (target.kind === 'agent') await askAgent(query.value)
   else if (target.kind === 'seeAll') browseAllTemplates(query.value)
+  else if (target.kind === 'saved') await openSaved(target.row)
   else await openTemplate(target.template)
 }
 </script>

@@ -6495,24 +6495,16 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "blankCanvasAgent": {
-    "placeholder": "Describe what you want to make, or search templates and apps",
+    "placeholder": "Search workflows and apps, or ask the agent",
     "inputLabel": "Describe what you want to make",
-    "askAgent": "Ask agent",
-    "openTemplate": "Open template",
-    "openApp": "Open app",
     "askTheAgent": "Ask the agent",
-    "notQuiteIt": "Not quite it? Ask the agent",
     "templates": "Templates",
-    "noMatch": "No templates match.",
-    "browseAll": "Browse all templates",
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
     "percentMatch": "{percent}% match",
     "needsImages": "Needs an image | Needs {n} images",
     "partner": "Partner",
     "results": "Template and agent results",
-    "loadFailed": "Couldn't load templates.",
-    "retry": "Try again",
     "recents": "Recents",
     "seeAll": "See all",
     "editedAgo": "Edited {time}",
@@ -6539,7 +6531,10 @@
     "apps": "Apps",
     "app": "App",
     "seeAllResults": "See all results",
-    "loadingTemplates": "Loading templates…"
+    "findingTemplates": "Finding templates…",
+    "bestMatch": "Best match",
+    "recent": "Recent",
+    "clearSearch": "Clear search"
   },
   "agent": {
     "previewAsset": "Preview {name}",

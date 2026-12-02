@@ -5,7 +5,7 @@
     size="unset"
     :class="
       cn(
-        'h-auto w-full justify-start gap-3 rounded-md px-2 py-1.5 text-left font-normal whitespace-normal hover:bg-secondary',
+        'h-auto w-full justify-start gap-3 rounded-lg px-2 py-1.5 text-left font-normal whitespace-normal hover:bg-secondary',
         active && 'bg-secondary',
         busy && 'pointer-events-none opacity-60'
       )
@@ -14,7 +14,12 @@
     @click="emit('select')"
   >
     <span
-      class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary"
+      :class="
+        cn(
+          'flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground',
+          plain ? 'size-6' : 'size-9 bg-secondary'
+        )
+      "
       aria-hidden="true"
     >
       <slot name="leading" />
@@ -25,20 +30,26 @@
       </span>
       <span
         v-if="$slots.subtitle"
-        class="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground"
+        class="truncate text-xs text-muted-foreground"
       >
         <slot name="subtitle" />
       </span>
     </span>
     <span
-      v-if="active && hint"
-      class="flex shrink-0 items-center gap-2 text-xs text-muted-foreground"
+      v-if="label"
+      class="shrink-0 text-xs text-muted-foreground"
+      data-testid="blank-canvas-result-label"
     >
-      {{ hint }}
-      <Badge variant="outline" aria-hidden="true">
-        <i class="icon-[lucide--corner-down-left] size-3" />
-      </Badge>
+      {{ label }}
     </span>
+    <Badge
+      v-if="active"
+      variant="outline"
+      class="text-muted-foreground"
+      aria-hidden="true"
+    >
+      <i class="icon-[lucide--corner-down-left] size-3" />
+    </Badge>
   </Button>
 </template>
 
@@ -53,11 +64,13 @@ import Button from '@comfyorg/design-system/button/Button'
 const {
   active = false,
   busy = false,
-  hint
+  plain = false,
+  label
 } = defineProps<{
   active?: boolean
   busy?: boolean
-  hint?: string
+  plain?: boolean
+  label?: string
 }>()
 
 const emit = defineEmits<{ select: [] }>()

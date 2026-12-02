@@ -2,11 +2,7 @@
   <BlankCanvasResultRow
     :active
     :busy="loading"
-    :hint="
-      template.isApp
-        ? t('blankCanvasAgent.openApp')
-        : t('blankCanvasAgent.openTemplate')
-    "
+    :label="best ? t('blankCanvasAgent.bestMatch') : undefined"
     :data-testid="`blank-canvas-result-${template.name}`"
     @select="emit('select')"
   >
@@ -19,16 +15,7 @@
       />
     </template>
     <template #title>{{ title }}</template>
-    <template #subtitle>
-      <span class="truncate">{{ details }}</span>
-      <Badge
-        v-if="template.openSource === false"
-        variant="compact"
-        severity="secondary"
-      >
-        {{ t('blankCanvasAgent.partner') }}
-      </Badge>
-    </template>
+    <template v-if="details" #subtitle>{{ details }}</template>
   </BlankCanvasResultRow>
 </template>
 
@@ -36,7 +23,6 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
@@ -46,11 +32,13 @@ import { imageInputCount } from './templateMatch'
 const {
   template,
   coverage,
+  best = false,
   active = false,
   loading = false
 } = defineProps<{
   template: TemplateInfo
   coverage?: number
+  best?: boolean
   active?: boolean
   loading?: boolean
 }>()
@@ -67,17 +55,19 @@ const thumbnailSrc = computed(() =>
 const title = computed(() => getTemplateTitle(template, sourceModule.value))
 
 const details = computed(() => {
-  const parts: string[] = []
   const kind = template.isApp ? t('blankCanvasAgent.app') : template.models?.[0]
-  if (kind) parts.push(kind)
-  if (coverage !== undefined)
-    parts.push(
-      t('blankCanvasAgent.percentMatch', {
-        percent: Math.round(coverage * 100)
-      })
-    )
   const images = imageInputCount(template)
-  if (images > 0) parts.push(t('blankCanvasAgent.needsImages', images))
-  return parts.join(' · ')
+  return [
+    kind,
+    images > 0 ? t('blankCanvasAgent.needsImages', images) : undefined,
+    template.openSource === false ? t('blankCanvasAgent.partner') : undefined,
+    !best && coverage !== undefined
+      ? t('blankCanvasAgent.percentMatch', {
+          percent: Math.round(coverage * 100)
+        })
+      : undefined
+  ]
+    .filter(Boolean)
+    .join(' · ')
 })
 </script>

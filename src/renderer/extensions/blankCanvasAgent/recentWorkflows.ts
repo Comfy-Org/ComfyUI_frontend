@@ -1,3 +1,5 @@
+import { meaningfulTerms } from './templateMatch'
+
 interface SavedWorkflowLike {
   path: string
   lastModified: number
@@ -48,4 +50,29 @@ export function formatEditedAgo(
   }
   if (elapsed < DAY) return relative.format(-Math.floor(elapsed / HOUR), 'hour')
   return relative.format(-Math.floor(elapsed / DAY), 'day')
+}
+
+interface SearchableSaved {
+  name: string
+  editedAt: number
+  path?: string
+}
+
+const SAVED_MATCH_LIMIT = 3
+
+/** Saved workflows whose name or folder contains every meaningful word of the query, newest edit first. */
+export function matchSavedWorkflows<T extends SearchableSaved>(
+  rows: readonly T[],
+  query: string,
+  { limit = SAVED_MATCH_LIMIT }: { limit?: number } = {}
+): T[] {
+  const terms = meaningfulTerms(query)
+  if (terms.length === 0) return []
+  return rows
+    .filter((row) => {
+      const haystack = (row.path ?? row.name).toLowerCase()
+      return terms.every((term) => haystack.includes(term))
+    })
+    .sort((a, b) => b.editedAt - a.editedAt)
+    .slice(0, limit)
 }

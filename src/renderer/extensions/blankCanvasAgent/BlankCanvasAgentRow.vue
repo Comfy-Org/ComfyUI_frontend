@@ -2,19 +2,15 @@
   <BlankCanvasResultRow
     :active
     :busy="disabled"
-    :hint="t('blankCanvasAgent.askAgent')"
+    plain
     data-testid="blank-canvas-agent-ask-row"
     @select="emit('ask')"
   >
     <template #leading>
-      <i class="icon-[lucide--astroid] text-foreground" />
+      <i class="icon-[lucide--astroid]" />
     </template>
     <template #title>
-      {{
-        afterMatch
-          ? t('blankCanvasAgent.notQuiteIt')
-          : t('blankCanvasAgent.askTheAgent')
-      }}
+      {{ t('blankCanvasAgent.askTheAgent') }}
       <span class="text-muted-foreground">“{{ query }}”</span>
     </template>
   </BlankCanvasResultRow>
@@ -27,12 +23,10 @@ import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 
 const {
   query,
-  afterMatch = false,
   active = false,
   disabled = false
 } = defineProps<{
   query: string
-  afterMatch?: boolean
   active?: boolean
   disabled?: boolean
 }>()
