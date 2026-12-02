@@ -6546,7 +6546,10 @@
       "sidePanelHide": "Hide",
       "searchBar": "Search bar",
       "searchBarOutline": "Outline",
-      "searchBarNone": "No outline"
+      "searchBarNone": "No outline",
+      "titleWeight": "Title weight",
+      "titleWeightMedium": "Medium",
+      "titleWeightRegular": "Regular"
     },
     "workflows": "Workflows",
     "seeAllResults": "See all results",

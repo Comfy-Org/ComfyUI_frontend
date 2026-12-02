@@ -191,12 +191,19 @@ watch(activePath, () => (query.value = ''))
 
 const isListOpen = ref(false)
 const searchRef = useTemplateRef<HTMLElement>('searchRef')
-onClickOutside(searchRef, () => (isListOpen.value = false))
+// The prototype states panel is a tool for comparing options, so using it
+// leaves the results menu open.
+const PROTOTYPE_PANEL =
+  '[data-testid="blank-canvas-prototype-states"], [data-testid="blank-canvas-prototype-states-toggle"]'
+onClickOutside(searchRef, () => (isListOpen.value = false), {
+  ignore: [PROTOTYPE_PANEL]
+})
 watch(query, () => (isListOpen.value = true))
 
 function onSearchFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget
   if (next instanceof Node && searchRef.value?.contains(next)) return
+  if (next instanceof Element && next.closest(PROTOTYPE_PANEL)) return
   isListOpen.value = false
 }
 
