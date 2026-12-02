@@ -89,6 +89,10 @@ import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates
 
 import { useMaskEditorStore } from '@comfyorg/mask-editor/maskEditorStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import {
+  FOCUS_START_SCREEN_SEARCH,
+  focusStartScreenSearch
+} from '@/renderer/extensions/blankCanvasAgent/startScreenSearchShortcut'
 
 const moveSelectedNodesVersionAdded = '1.22.2'
 let onboardingReplayInProgress: Promise<void> | undefined
@@ -481,6 +485,12 @@ export function useCoreCommands(): ComfyCommand[] {
         const current = settingStore.get('Comfy.VueNodes.Enabled')
         await settingStore.set('Comfy.VueNodes.Enabled', !current)
       }
+    },
+    {
+      id: FOCUS_START_SCREEN_SEARCH,
+      icon: 'icon-[lucide--search]',
+      label: 'Focus start screen search',
+      function: focusStartScreenSearch
     },
     {
       id: 'Comfy.Canvas.FitView',

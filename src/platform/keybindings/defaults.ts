@@ -4,6 +4,13 @@ export const CORE_KEYBINDINGS: Keybinding[] = [
   {
     combo: {
       ctrl: true,
+      key: '/'
+    },
+    commandId: 'Comfy.BlankCanvas.FocusSearch'
+  },
+  {
+    combo: {
+      ctrl: true,
       key: 'Enter'
     },
     commandId: 'Comfy.QueuePrompt'

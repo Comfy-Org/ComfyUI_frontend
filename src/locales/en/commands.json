@@ -53,6 +53,9 @@
   "Comfy_Canvas_DeleteSelectedLinks": {
     "label": "Delete Selected Links"
   },
+  "Comfy_BlankCanvas_FocusSearch": {
+    "label": "Focus start screen search"
+  },
   "Comfy_Canvas_FitView": {
     "label": "Fit view to selected nodes"
   },

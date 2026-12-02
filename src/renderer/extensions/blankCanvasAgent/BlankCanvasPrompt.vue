@@ -42,6 +42,19 @@
               @keydown.escape.prevent="query = ''"
             />
             <InputGroupAddon
+              v-if="!query && !searchFocused && shortcutHint"
+              align="inline-end"
+              class="pr-4"
+            >
+              <Badge
+                variant="outline"
+                class="text-muted-foreground"
+                data-testid="blank-canvas-agent-shortcut-hint"
+              >
+                {{ shortcutHint }}
+              </Badge>
+            </InputGroupAddon>
+            <InputGroupAddon
               v-if="query"
               align="inline-end"
               class="has-[>button]:pr-1.75"
@@ -119,12 +132,13 @@
 </template>
 
 <script setup lang="ts">
-import { onClickOutside } from '@vueuse/core'
+import { onClickOutside, useFocusWithin } from '@vueuse/core'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
+import Badge from '@comfyorg/design-system/badge/Badge'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
@@ -139,6 +153,10 @@ import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
 import { startScreenExitClasses } from './startScreenExit'
+import {
+  onStartScreenSearchFocusRequest,
+  useStartScreenSearchHint
+} from './startScreenSearchShortcut'
 import PrototypeStatePanel from './prototype/PrototypeStatePanel.vue'
 import ShellScrim from './prototype/ShellScrim.vue'
 import { usePrototypeStates } from './prototype/prototypeStates'
@@ -180,10 +198,16 @@ const { list, isPending, isListShown, enterTarget, moveActive } =
   useBlankCanvasSearch(query, canAskAgent, saved)
 
 const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
-function clearQuery(): void {
-  query.value = ''
+function focusSearch(): void {
   inputRef.value?.$el?.focus()
 }
+function clearQuery(): void {
+  query.value = ''
+  focusSearch()
+}
+onStartScreenSearchFocusRequest(focusSearch)
+const shortcutHint = useStartScreenSearchHint()
+const { focused: searchFocused } = useFocusWithin(searchRef)
 
 const prototypeStates = usePrototypeStates()
 const isLarge = computed(() => prototypeStates.cards.value === 'large')
