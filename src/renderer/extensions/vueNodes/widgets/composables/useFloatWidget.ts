@@ -21,8 +21,7 @@ function onFloatValueChange(this: INumericWidget, v: number | null) {
 function roundToOption(v: number, options: INumericWidget['options']) {
   const { round } = options
   if (!round) return v
-  const precision =
-    options.precision ?? Math.max(0, -Math.floor(Math.log10(round)))
+  const precision = options.precision ?? decimalPlaces(round)
   return Number((Math.round(v / round) * round).toFixed(precision))
 }
 
