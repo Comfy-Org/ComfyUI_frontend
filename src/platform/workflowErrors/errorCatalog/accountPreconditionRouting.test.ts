@@ -5,6 +5,7 @@ import {
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
   budgetCapRefusalMessage,
+  ownerBudgetRefusal,
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   servedRunRefusal,
@@ -371,5 +372,87 @@ describe('servedRunRefusal', () => {
     [{ error_type: 'budget_exceeded' }]
   ])('serves no budget sentence for %o', ([response]) => {
     expect(readBudgetCaps(response)).toBeUndefined()
+  })
+})
+
+describe('ownerBudgetRefusal', () => {
+  const ownerBudget = (scopeKind: string, spent: number, limit: number) => ({
+    scope_kind: scopeKind,
+    resets_at: '2026-12-15T12:00:00Z',
+    set_by: 'u1',
+    spent_credits: spent,
+    limit_credits: limit
+  })
+  const ownerRefusal = (overrides: Record<string, unknown> = {}) => ({
+    error_type: 'budget_exceeded',
+    denied_reason: 'workspace_cap_exceeded',
+    error: { type: 'PAYMENT_REQUIRED', reason: 'budget_exceeded' },
+    budget: ownerBudget('workspace', 5000, 5000),
+    blocking_budgets: [
+      ownerBudget('workspace', 5000, 5000),
+      ownerBudget('member', 1200, 1000),
+      ownerBudget('api_key', 300, 250)
+    ],
+    ...overrides
+  })
+
+  it('reads the deciding budget and the other budgets at their limit as served', () => {
+    expect(ownerBudgetRefusal(ownerRefusal())).toEqual({
+      cap: 'workspace',
+      scopeKind: 'workspace',
+      spentCredits: 5000,
+      limitCredits: 5000,
+      resetsAt: '2026-12-15T12:00:00Z',
+      otherBudgets: [
+        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 },
+        { scopeKind: 'api_key', spentCredits: 300, limitCredits: 250 }
+      ]
+    })
+  })
+
+  it('lists no other budgets when only the deciding one is served', () => {
+    expect(
+      ownerBudgetRefusal(ownerRefusal({ blocking_budgets: undefined }))
+        ?.otherBudgets
+    ).toEqual([])
+  })
+
+  it('skips another budget served without its amounts', () => {
+    expect(
+      ownerBudgetRefusal(
+        ownerRefusal({
+          blocking_budgets: [
+            ownerBudget('workspace', 5000, 5000),
+            { scope_kind: 'member', resets_at: '2026-12-15T12:00:00Z' }
+          ]
+        })
+      )?.otherBudgets
+    ).toEqual([])
+  })
+
+  it.for([
+    [
+      'a member refusal without amounts',
+      {
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-15T12:00:00Z',
+          set_by: 'u1'
+        }
+      }
+    ],
+    ['a refusal that is not a hard cap', { error_type: undefined }],
+    [
+      'a cap reason it does not know',
+      { denied_reason: 'project_cap_exceeded' }
+    ],
+    [
+      'a budget without a reset date',
+      {
+        budget: { scope_kind: 'workspace', spent_credits: 1, limit_credits: 1 }
+      }
+    ]
+  ] as const)('reads no Owner refusal from %s', ([, overrides]) => {
+    expect(ownerBudgetRefusal(ownerRefusal(overrides))).toBeUndefined()
   })
 })
