@@ -1374,6 +1374,27 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toContain('portrait-upscale now runs v2.')
   })
 
+  it('keeps following a build when another deployment on its release fails', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startBuild()
+    store.open({ step: 'new' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        {
+          ...RUNNING,
+          deployment_id: 'dep-5',
+          release_id: 'r-2',
+          status: 'failed'
+        }
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+  })
+
   it('tells a build failed when the listing shows its deployment failed while another dialog is open, then stops reading the listing', async () => {
     vi.useFakeTimers()
     const { store, load, frame } = startSecondBuildBeside()

@@ -385,23 +385,23 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     resumeCheck = undefined
   }
 
-  function landedDeployment(current: FollowedBuild) {
+  function listedWithTone(current: FollowedBuild, tone: 'ready' | 'failed') {
     return useDeploymentPickStore().deployments.find(
       (deployment) =>
         deployment.release_id === current.releaseId &&
-        deployment.status === 'ready' &&
+        deploymentStatusTone(deployment.status) === tone &&
         (current.deploymentId
           ? deployment.deployment_id === current.deploymentId
           : current.kind === 'new')
     )
   }
 
+  function landedDeployment(current: FollowedBuild) {
+    return listedWithTone(current, 'ready')
+  }
+
   function failedDeployment(current: FollowedBuild) {
-    return useDeploymentPickStore().deployments.find(
-      (deployment) =>
-        deployment.release_id === current.releaseId &&
-        deploymentStatusTone(deployment.status) === 'failed'
-    )
+    return listedWithTone(current, 'failed')
   }
 
   function tellListedFailure(failed: FollowedBuild, id: ToastId) {
