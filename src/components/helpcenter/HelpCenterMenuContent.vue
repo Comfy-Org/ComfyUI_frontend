@@ -163,6 +163,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { injectConfigProviderContext } from 'reka-ui'
 import {
   computed,
+  effectScope,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -231,7 +232,13 @@ const commandStore = useCommandStore()
 const settingStore = useSettingStore()
 const telemetry = useTelemetry()
 const agentPanelStore = useAgentPanelStore()
-const agentPanel = useOpenAgentPanel('help_center')
+const agentPanelScope = effectScope(true)
+const agentPanel = agentPanelScope.run(() => useOpenAgentPanel('help_center'))!
+let isMenuMounted = true
+onBeforeUnmount(() => {
+  isMenuMounted = false
+  if (!agentPanel.isOpening.value) agentPanelScope.stop()
+})
 const composerStore = useAgentComposerStore()
 
 // Track when help center was opened
@@ -361,9 +368,14 @@ const menuItems = computed<MenuItem[]>(() => {
       action: () => {
         trackResourceClick('agent', false)
         emit('close')
-        void agentPanel.open().then((opened) => {
-          if (opened) composerStore.focusAtEnd()
-        })
+        void agentPanel
+          .open()
+          .then((opened) => {
+            if (opened) composerStore.focusAtEnd()
+          })
+          .finally(() => {
+            if (!isMenuMounted) agentPanelScope.stop()
+          })
       }
     },
     {

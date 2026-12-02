@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/vue'
 import axios from 'axios'
 import { ConfigProvider } from 'reka-ui'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -375,6 +375,35 @@ describe('HelpCenterMenuContent ask agent item', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
 
     expect(emitted('close')).toHaveLength(1)
+  })
+
+  it('still opens the panel after the closed menu unmounts', async () => {
+    vi.spyOn(consent, 'withConsent').mockImplementationOnce(
+      async (_trigger, onAccept) => {
+        await nextTick()
+        await nextTick()
+        onAccept()
+      }
+    )
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { ...enMessages, commands: enCommands } }
+    })
+    const Host = defineComponent({
+      setup() {
+        const open = ref(true)
+        return () =>
+          open.value
+            ? h(HelpCenterMenuContent, { onClose: () => (open.value = false) })
+            : null
+      }
+    })
+    render(Host, { global: { plugins: [i18n] } })
+
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Ask agent' }))
+
+    await waitFor(() => expect(useAgentPanelStore().isVisible).toBe(true))
   })
 
   it('switches an open panel back to the chat', async () => {
