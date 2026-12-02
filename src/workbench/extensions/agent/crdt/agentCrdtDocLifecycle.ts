@@ -12,6 +12,7 @@ import {
 } from './lifecycleTiming'
 import type { PermanentDocSubscribeRefusalCode } from './docFrameCodes'
 import {
+  invalidatesConfirmedSubscribe,
   isPermanentSubscribeRefusalCode,
   retryableDocSubscribeRefusalTelemetryCode
 } from './docFrameCodes'
@@ -153,7 +154,8 @@ export class AgentCrdtDocLifecycle {
   // both be the answer to the SAME subscribe, so once this is true, any
   // refusal that arrives before another subscribe is sent cannot
   // be answering the one that just confirmed - it must be the older
-  // attempt's late answer - and `onSubscribeRefused` discards it instead of
+  // attempt's late answer unless it invalidates the active subscription.
+  // `onSubscribeRefused` discards late answers instead of
   // tearing down the confirm's own probe/latch. Cleared by the next actual
   // send (`onSubscribeSent`), which starts a fresh round.
   private confirmedSinceLastSend = false
@@ -209,13 +211,14 @@ export class AgentCrdtDocLifecycle {
     if (workflowId !== null) this.persistConfirmedDocId(workflowId)
   }
 
-  isLateSubscribeRefusal(): boolean {
-    return this.confirmedSinceLastSend
+  isLateSubscribeRefusal(code: unknown): boolean {
+    return this.confirmedSinceLastSend && !invalidatesConfirmedSubscribe(code)
   }
 
   /** Returns whether this refusal newly triggered a give-up notification. */
   onSubscribeRefused(code?: string): boolean {
-    if (this.isLateSubscribeRefusal()) return false
+    if (this.isLateSubscribeRefusal(code)) return false
+    this.confirmedSinceLastSend = false
     if (code !== undefined && isPermanentSubscribeRefusalCode(code)) {
       const supersedesRecoverableGiveUp = this.recoverableGiveUpReason !== null
       this.recoverableGiveUpReason = null

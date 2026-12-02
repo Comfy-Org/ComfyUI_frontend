@@ -1181,7 +1181,7 @@ function startAgentCrdtFollower(
       lineageSeq?: number
     } | null
     const ok = detail?.ok === true
-    if (!ok && lifecycle.isLateSubscribeRefusal()) return
+    if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)

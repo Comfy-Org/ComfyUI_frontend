@@ -1254,6 +1254,33 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it.for([
+      { code: 'overloaded', connected: true, retries: 0, terminal: null },
+      { code: 'resubscribe', connected: false, retries: 1, terminal: null },
+      { code: 'unsupported', connected: false, retries: 0, terminal: 'refused' }
+    ])(
+      'handles $code after a confirmed subscription',
+      ({ code, connected, retries, terminal }) => {
+        vi.useFakeTimers()
+        const { unmount, status } = mountFollower('wf-1')
+        dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1' })
+        expect(status().connected).toBe(true)
+        bridge().resubscribe.mockClear()
+
+        dispatchFrame('doc_subscribed', {
+          ok: false,
+          workflow_id: 'wf-1',
+          code
+        })
+        vi.advanceTimersByTime(500)
+
+        expect(status().connected).toBe(connected)
+        expect(status().terminal).toBe(terminal)
+        expect(bridge().resubscribe).toHaveBeenCalledTimes(retries)
+        unmount()
+      }
+    )
+
     describe('a subscribe refused for the socket credential', () => {
       beforeEach(() => {
         vi.useFakeTimers()

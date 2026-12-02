@@ -10,7 +10,11 @@ import type {
   DocUpdate
 } from './docFrameClient'
 import { wireLog } from './crdtLog'
-import { RESEED_CONFLICT, STALE_SCHEMA_RESEED_REQUIRED } from './docFrameCodes'
+import {
+  RESEED_CONFLICT,
+  STALE_SCHEMA_RESEED_REQUIRED,
+  invalidatesConfirmedSubscribe
+} from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
@@ -478,8 +482,12 @@ export class LayoutFollowerBridge extends EventTarget {
     if (!(event instanceof CustomEvent)) return
     const subscribed = event.detail as DocSubscribed
     if (subscribed.workflowId !== this.sentWorkflowId) return
-    // Once this attempt confirmed, a refusal belongs to an earlier send.
-    if (!subscribed.ok && this.ackSeq !== null) return
+    if (
+      !subscribed.ok &&
+      this.ackSeq !== null &&
+      !invalidatesConfirmedSubscribe(subscribed.code)
+    )
+      return
     this.reseedToken =
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&
