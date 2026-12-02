@@ -57,14 +57,18 @@ export type TemplateQueryState =
       query: TemplateQuery
       page: TemplatePage
     }
-  | { mode: 'browser'; reason: FallbackReason }
+  | { mode: 'browser'; reason: FallbackReason; httpStatus?: number }
 
 export type TemplateQueryEvent =
   | { type: 'query'; query: TemplateQuery }
   | { type: 'answer'; query: TemplateQuery; page: CatalogTemplatesPage }
   | { type: 'load_more' }
   | { type: 'more_answer'; query: TemplateQuery; page: CatalogTemplatesPage }
-  | { type: 'failed'; reason: Exclude<FallbackReason, 'flag_off'> }
+  | {
+      type: 'failed'
+      reason: Exclude<FallbackReason, 'flag_off'>
+      httpStatus?: number
+    }
 
 function isUnfiltered(query: TemplateQuery): boolean {
   return (
@@ -140,7 +144,11 @@ export function nextTemplateQueryState(
       }
     }
     case 'failed':
-      return { mode: 'browser', reason: event.reason }
+      return {
+        mode: 'browser',
+        reason: event.reason,
+        httpStatus: event.httpStatus
+      }
   }
 }
 
@@ -189,7 +197,7 @@ export function useTemplateQuery(
     state.value = nextTemplateQueryState(before, event)
     if (before.mode === 'server' && state.value.mode === 'browser') {
       controller?.abort()
-      source.fallBackToStatic(state.value.reason)
+      source.fallBackToStatic(state.value.reason, state.value.httpStatus)
     }
   }
 
@@ -209,7 +217,12 @@ export function useTemplateQuery(
     if (current.signal.aborted) return
     if (result.ok) dispatch(toEvent(result.value))
     else if (result.failure.reason !== 'aborted')
-      dispatch({ type: 'failed', reason: result.failure.reason })
+      dispatch({
+        type: 'failed',
+        reason: result.failure.reason,
+        httpStatus:
+          result.failure.reason === 'http' ? result.failure.status : undefined
+      })
   }
 
   let lastRequest: { query: TemplateQuery; locale: CatalogLocale } | undefined

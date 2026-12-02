@@ -162,13 +162,13 @@ describe('useCatalogTemplateSource', () => {
     const { source, fallBackToStatic } = useCatalogTemplateSource()
 
     expect(source()).toBe('catalog')
+    fallBackToStatic('http', 503)
     fallBackToStatic('timeout')
-    fallBackToStatic('http')
     deliverFlag(true)
     expect(source()).toBe('static')
     expect(mocks.reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      expect.objectContaining({ tags: { reason: 'timeout' } })
+      expect.objectContaining({ tags: { reason: 'http', http_status: 503 } })
     )
   })
 })
