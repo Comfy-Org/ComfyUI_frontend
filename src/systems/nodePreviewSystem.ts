@@ -2,12 +2,13 @@ import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import { supportsVirtualCanvasImagePreview } from '@/composables/node/canvasImagePreviewTypes'
 import {
   isMediaPreviewWidgetName,
   ownPreviewName
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewDisplayStore } from '@/stores/widgetPreviewDisplayStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
@@ -172,10 +173,29 @@ export function activityInside(
     : []
 }
 
-/** Whether `node` can show a media preview, whether or not the canvas has drawn one yet. */
+const LIVE_PREVIEW_NODE_TYPES = new Set([
+  'KSampler',
+  'KSamplerAdvanced',
+  'GLSLShader'
+])
+const MEDIA_INPUT_TYPES = new Set(['IMAGE', 'VIDEO', 'AUDIO', 'MASK'])
+
+function willShowPreview(node: LGraphNode): boolean {
+  const nodeDef = useNodeDefStore().fromLGraphNode(node)
+  return pendingServerFact(
+    'BE-28119',
+    LIVE_PREVIEW_NODE_TYPES.has(node.type) ||
+      (!!nodeDef?.output_node &&
+        Object.values(nodeDef.inputs).some(({ type }) =>
+          type.split(',').some((part) => MEDIA_INPUT_TYPES.has(part))
+        ))
+  )
+}
+
+/** Whether `node` can show a media preview, whether or not it has run yet. */
 export function canHavePreview(node: LGraphNode): boolean {
   return (
-    supportsVirtualCanvasImagePreview(node) ||
+    willShowPreview(node) ||
     !!node.widgets?.some((widget) => isMediaPreviewWidgetName(widget.name)) ||
     !!useNodeOutputStore().getNodeOutputs(node)?.images?.length
   )

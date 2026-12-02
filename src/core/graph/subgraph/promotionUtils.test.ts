@@ -10,6 +10,7 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useLinkStore } from '@/stores/linkStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
@@ -236,56 +237,57 @@ describe('pruneDisconnected', () => {
 })
 
 describe('getPromotableWidgets', () => {
-  it('adds virtual canvas preview widget for PreviewImage nodes', () => {
-    const node = new LGraphNode('PreviewImage', 'PreviewImage')
+  it.for<{
+    type: string
+    nodeDef?: { outputNode: boolean; inputType: string }
+    promotesPreview: boolean
+  }>([
+    {
+      type: 'PreviewImage',
+      nodeDef: { outputNode: true, inputType: 'IMAGE' },
+      promotesPreview: true
+    },
+    {
+      type: 'SaveVideo',
+      nodeDef: { outputNode: true, inputType: 'VIDEO' },
+      promotesPreview: true
+    },
+    { type: 'GLSLShader', promotesPreview: true },
+    {
+      type: 'SaveText',
+      nodeDef: { outputNode: true, inputType: 'STRING' },
+      promotesPreview: false
+    },
+    {
+      type: 'ImageInvert',
+      nodeDef: { outputNode: false, inputType: 'IMAGE' },
+      promotesPreview: false
+    }
+  ])(
+    'offers the preview of a $type node before it runs: $promotesPreview',
+    ({ type, nodeDef, promotesPreview }) => {
+      if (nodeDef)
+        useNodeDefStore().addNodeDef({
+          name: type,
+          display_name: type,
+          category: 'test',
+          python_module: 'nodes',
+          description: '',
+          input: { required: { value: [nodeDef.inputType, {}] } },
+          output: [],
+          output_is_list: [],
+          output_name: [],
+          output_node: nodeDef.outputNode
+        })
+      const node = new LGraphNode(type, type)
 
-    const widgets = getPromotableWidgets(node)
-
-    expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
-    ).toBe(true)
-  })
-
-  it('adds virtual canvas preview widget for SaveImage nodes', () => {
-    const node = new LGraphNode('SaveImage', 'SaveImage')
-
-    const widgets = getPromotableWidgets(node)
-
-    expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
-    ).toBe(true)
-  })
-
-  it('adds virtual canvas preview widget for GLSLShader nodes', () => {
-    const node = new LGraphNode('GLSLShader', 'GLSLShader')
-
-    const widgets = getPromotableWidgets(node)
-
-    expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
-    ).toBe(true)
-  })
-
-  it('does not add virtual canvas preview widget for non-image nodes', () => {
-    const node = new LGraphNode('TextNode')
-    node.addOutput('TEXT', 'STRING')
-
-    const widgets = getPromotableWidgets(node)
-
-    expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
-    ).toBe(false)
-  })
-
-  it('does not add virtual canvas preview widget for ImageInvert nodes', () => {
-    const node = new LGraphNode('ImageInvert', 'ImageInvert')
-
-    const widgets = getPromotableWidgets(node)
-
-    expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
-    ).toBe(false)
-  })
+      expect(
+        getPromotableWidgets(node).some(
+          (widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET
+        )
+      ).toBe(promotesPreview)
+    }
+  )
 })
 
 describe('promoteRecommendedWidgets', () => {

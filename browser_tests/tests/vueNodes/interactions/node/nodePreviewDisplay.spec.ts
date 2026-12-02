@@ -102,7 +102,7 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     await node.waitForImageLoaded('example.png')
   })
 
-  test('A video output fills a preview zone the user made shorter, without the zone growing back', async ({
+  test('A Save Video node reserves a preview zone before its first run, and its video fills the zone the user made shorter without it growing back', async ({
     comfyPage,
     getWebSocket
   }) => {
@@ -110,7 +110,9 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     await mockViewFiles(comfyPage.page, {
       [video]: { path: assetPath(`video/${video}`), contentType: 'video/webm' }
     })
-    const node = await addPreviewImage(comfyPage)
+    await comfyPage.nodeOps.clearGraph()
+    await comfyPage.searchBoxV2.addNode('Save Video')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('Save Video')
     const zone = node.root.getByTestId('node-preview-region')
     const execution = new ExecutionHelper(comfyPage, await getWebSocket())
 
