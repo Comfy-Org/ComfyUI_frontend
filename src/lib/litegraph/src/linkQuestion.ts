@@ -105,12 +105,17 @@ export function slotsMayLink(
   )
 }
 
-/** For a search of `node`'s slots on `side`: whether the slot at an index may link to the end a link is dragged from. */
+/**
+ * For a search of `node`'s slots on `side`: whether the slot at an index may link to the end a link is dragged from.
+ * A floating link's own slot end, moved to another slot of its side, links no two slots, so nothing is asked.
+ */
 export function mayLinkFrom(
   from: { readonly node: unknown; readonly fromSlot: SlotLike },
   node: LGraphNode,
   side: 'input' | 'output'
 ): (index: number) => boolean {
+  const own = isGraphNode(from.node) ? from.node[`${side}s`] : []
+  if ((own as readonly SlotLike[]).includes(from.fromSlot)) return () => true
   return (index) => {
     const slot: SlotLike | undefined =
       side === 'input' ? node.inputs.at(index) : node.outputs.at(index)

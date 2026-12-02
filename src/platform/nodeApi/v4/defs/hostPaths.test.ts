@@ -15,6 +15,12 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { graphToPrompt } from '@/utils/executionUtil'
@@ -436,6 +442,42 @@ describe('node hooks on the host paths', () => {
       const link = source.connectByType(0, node, 'MODEL')
 
       expect(link?.target_slot).toBe(1)
+    })
+
+    it('is not asked when a floating link moves its slot end: it still links no two slots', () => {
+      const ask = vi.fn(() => false)
+      extend((builder) => builder.canConnect(ask))
+      const from = new LGraphNode('From')
+      from.addInput('in', 'INT')
+      graph.add(from)
+      const to = created()
+      to.addInput('in', 'INT')
+      graph.add(to)
+      const reroute = graph.setReroute({ pos: [0, 0], linkIds: [] })
+      assert(reroute)
+      const floating = new LLink(
+        toLinkId(-1),
+        'INT',
+        UNASSIGNED_NODE_ID,
+        -1,
+        from.id,
+        0
+      )
+      floating.parentId = reroute.id
+      graph.addFloatingLink(floating)
+      const connector = new LinkConnector(() => {})
+
+      connector.moveInputLink(graph, from, from.inputs[0])
+      connector.connectToNode(to, fromPartial<CanvasPointerEvent>({}))
+      connector.reset()
+
+      expect(ask).not.toHaveBeenCalled()
+      expect(floating).toMatchObject({
+        origin_id: UNASSIGNED_NODE_ID,
+        target_id: to.id,
+        target_slot: 0
+      })
+      expect(graph.links.size).toBe(0)
     })
 
     it('is not asked for the links a paste or a load restores', () => {
