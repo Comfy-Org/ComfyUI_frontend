@@ -501,7 +501,8 @@ import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoin
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   TemplateDownloadAgentKey,
-  templateDownloadAgentContext
+  templateDownloadAgentContext,
+  withModelSources
 } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import {
@@ -841,16 +842,14 @@ provide(TemplateDownloadAgentKey, {
     const context = templateDownloadAgentContext(
       activeDetailTitle.value,
       t('templateWorkflows.detail.modelDownloads'),
-      failures.map((failure) => {
-        const model = models.find((row) => row.model.name === failure.name)
-        return model
-          ? {
-              ...failure,
-              url: model.model.url,
-              directory: model.model.directory
-            }
-          : failure
-      })
+      withModelSources(
+        failures,
+        models.map(({ model }) => ({
+          id: `model:${getModelFileKey(model)}`,
+          url: model.url,
+          directory: model.directory
+        }))
+      )
     )
     handleClose()
     void askAgentPort.askAgentAboutIssues(context)

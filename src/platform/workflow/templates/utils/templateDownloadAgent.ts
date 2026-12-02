@@ -4,6 +4,7 @@ import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoin
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
 export interface FailedTemplateDownload {
+  id: string
   name: string
   reason: 'error' | 'cancelled'
   url?: string
@@ -41,6 +42,25 @@ export function templateDownloadAgentContext(
         ...(details && { details })
       }
     })
+  })
+}
+
+interface TemplateModelSource {
+  id: string
+  url?: string
+  directory?: string
+}
+
+/** Adds each failure's URL and folder from the model row with the same id. */
+export function withModelSources(
+  failures: readonly FailedTemplateDownload[],
+  sources: readonly TemplateModelSource[]
+): FailedTemplateDownload[] {
+  return failures.map((failure) => {
+    const source = sources.find(({ id }) => id === failure.id)
+    return source
+      ? { ...failure, url: source.url, directory: source.directory }
+      : failure
   })
 }
 

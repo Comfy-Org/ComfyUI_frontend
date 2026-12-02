@@ -88,8 +88,8 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     )
 
     expect(agent.ask).toHaveBeenCalledWith([
-      { name: 'a.safetensors', reason: 'error' },
-      { name: 'c.safetensors', reason: 'error' }
+      { id: 'a', name: 'a.safetensors', reason: 'error' },
+      { id: 'c', name: 'c.safetensors', reason: 'error' }
     ])
   })
 
@@ -112,8 +112,8 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
       })
     )
     expect(agent.ask).toHaveBeenCalledWith([
-      { name: 'a.safetensors', reason: 'error' },
-      { name: 'c.safetensors', reason: 'error' }
+      { id: 'a', name: 'a.safetensors', reason: 'error' },
+      { id: 'c', name: 'c.safetensors', reason: 'error' }
     ])
   })
 
@@ -148,7 +148,7 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
       })
     )
     expect(agent.ask).toHaveBeenCalledWith([
-      { name: 'a.safetensors', reason: 'error' }
+      { id: 'a', name: 'a.safetensors', reason: 'error' }
     ])
   })
 

@@ -52,7 +52,7 @@ const failureAnnouncement = computed(() => {
 })
 
 const failures = computed(() =>
-  erroredRows.value.map(({ name, reason }) => ({ name, reason }))
+  erroredRows.value.map(({ id, name, reason }) => ({ id, name, reason }))
 )
 
 function retryAll() {

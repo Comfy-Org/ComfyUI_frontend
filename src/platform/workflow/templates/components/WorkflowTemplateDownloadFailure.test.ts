@@ -45,6 +45,7 @@ function renderFailure(
       setup: () => () =>
         h(TooltipProvider, null, () =>
           h(WorkflowTemplateDownloadFailure, {
+            rowId: 'model-row',
             rowName: 'model.safetensors',
             state: { attempt: 1, reason, status: 'failed' },
             onRetry
@@ -90,7 +91,7 @@ describe('WorkflowTemplateDownloadFailure', () => {
     )
 
     expect(agent.ask).toHaveBeenCalledWith([
-      { name: 'model.safetensors', reason: 'error' }
+      { id: 'model-row', name: 'model.safetensors', reason: 'error' }
     ])
   })
 

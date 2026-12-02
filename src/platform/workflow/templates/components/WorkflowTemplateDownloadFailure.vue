@@ -11,8 +11,9 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { TemplateDownloadAgentKey } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { TemplateModelDownloadState } from '@/platform/workflow/templates/utils/templateModelDownloadState'
 
-const { state, rowName } = defineProps<{
+const { state, rowId, rowName } = defineProps<{
   state: Extract<TemplateModelDownloadState, { status: 'failed' }>
+  rowId: string
   rowName: string
 }>()
 const emit = defineEmits<{ retry: [] }>()
@@ -28,7 +29,8 @@ const menuItems = computed<MenuItem[]>(() => [
     key: 'ask-agent',
     label: t('templateWorkflows.detail.askAgentAboutFailure'),
     icon: 'icon-[lucide--astroid]',
-    command: () => agent?.ask([{ name: rowName, reason: state.reason }])
+    command: () =>
+      agent?.ask([{ id: rowId, name: rowName, reason: state.reason }])
   }
 ])
 
