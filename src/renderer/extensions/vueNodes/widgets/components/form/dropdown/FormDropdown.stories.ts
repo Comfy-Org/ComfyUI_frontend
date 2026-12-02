@@ -8,10 +8,23 @@ import FormDropdown from './FormDropdown.vue'
 import { AssetKindKey } from './types'
 import type { FormDropdownItem } from './types'
 
-const images: FormDropdownItem[] = Array.from({ length: 24 }, (_, index) => {
-  const name = `fennec-daisies-${String(index + 1).padStart(2, '0')}.png`
-  return { id: name, name, preview_url: '/assets/images/fennec-daisies.png' }
+const variedImages: FormDropdownItem[] = Object.entries(
+  import.meta.glob<string>(
+    '../../../../../../../../browser_tests/assets/images/picker-*',
+    { eager: true, query: '?url', import: 'default' }
+  )
+).map(([path, url]) => {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  return { id: name, name, preview_url: url }
 })
+
+const images: FormDropdownItem[] = [
+  ...variedImages,
+  ...Array.from({ length: 16 }, (_, index) => {
+    const name = `fennec-daisies-${String(index + 1).padStart(2, '0')}.png`
+    return { id: name, name, preview_url: '/assets/images/fennec-daisies.png' }
+  })
+]
 
 const videos: FormDropdownItem[] = [
   {
@@ -80,7 +93,7 @@ export const Default: Story = {}
 
 export const BrowseMedia: Story = {
   play: async ({ args, canvas, canvasElement, userEvent }) => {
-    const name = args.kind === 'image' ? 'fennec-daisies-01.png' : 'wide.webm'
+    const { name } = (args.kind === 'image' ? images : videos)[0]
     await userEvent.click(canvas.getByRole('button', { name }))
     const picker = within(canvasElement.ownerDocument.body).getByRole('dialog')
     await expect(picker).toBeVisible()

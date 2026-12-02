@@ -1,4 +1,4 @@
-import { copyFile } from 'node:fs/promises'
+import { copyFile, readFile } from 'node:fs/promises'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
@@ -8,8 +8,42 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { framedImageAspect } from '@e2e/fixtures/utils/framedImageAspect'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+
+const FRAMED_IMAGES = [
+  { name: 'picker-panorama-1600x400.webp', width: 1600, height: 400 },
+  { name: 'picker-ultrawide-4096x512.webp', width: 4096, height: 512 },
+  { name: 'picker-tower-300x1200.webp', width: 300, height: 1200 },
+  { name: 'picker-portrait-768x1024.webp', width: 768, height: 1024 },
+  { name: 'picker-widescreen-1280x720.webp', width: 1280, height: 720 },
+  { name: 'picker-whiteboard-1200x800.webp', width: 1200, height: 800 },
+  { name: 'picker-transparent-512x512.png', width: 512, height: 512 },
+  { name: 'picker-tiny-24x24.png', width: 24, height: 24 }
+]
+
+async function framedAspects(dropdown: WidgetSelectDropdownFixture) {
+  const search = dropdown.menu.getByRole('textbox')
+  const aspects = []
+  for (const { name } of FRAMED_IMAGES) {
+    await search.fill(name)
+    const thumbnail = dropdown.menu.getByRole('img', { name, exact: true })
+    await expect(thumbnail).toBeVisible()
+    await expect
+      .poll(() =>
+        thumbnail.evaluate(
+          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
+        )
+      )
+      .toBe(true)
+    aspects.push({
+      name,
+      aspectLog2: Math.log2(await framedImageAspect(thumbnail))
+    })
+  }
+  return aspects
+}
 
 test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
   test.describe('media selection', { tag: '@widget' }, () => {
@@ -113,6 +147,52 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           .click()
         await expect.poll(width).toBeCloseTo(defaultWidth, 0)
       })
+    })
+
+    test('shows every image whole, whatever its size or aspect ratio', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      await Promise.all(
+        FRAMED_IMAGES.map(async ({ name }) => {
+          const response = await page.request.post(
+            `${comfyPage.url}/api/upload/image`,
+            {
+              multipart: {
+                image: {
+                  name,
+                  mimeType: name.endsWith('.png') ? 'image/png' : 'image/webp',
+                  buffer: await readFile(assetPath(`images/${name}`))
+                },
+                overwrite: 'true',
+                type: 'input'
+              }
+            }
+          )
+          expect(response.ok()).toBe(true)
+          comfyFiles.deleteAfterTest({ filename: name, type: 'input' })
+        })
+      )
+      await comfyPage.workflow.reloadAndWaitForApp()
+
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(
+        comfyPage.vueNodes
+          .getNodeByTitle('Load Image')
+          .getByRole('button', { name: 'image', exact: true })
+      )
+      await dropdown.open()
+      const { thumbnailSize } = enMessages.widgets.uploadSelect
+      await dropdown.menu.getByRole('button', { name: thumbnailSize }).click()
+      await page.getByRole('slider', { name: thumbnailSize }).press('End')
+      await page.keyboard.press('Escape')
+
+      expect(await framedAspects(dropdown)).toEqual(
+        FRAMED_IMAGES.map(({ name, width, height }) => ({
+          name,
+          aspectLog2: expect.closeTo(Math.log2(width / height), 1)
+        }))
+      )
     })
 
     test.describe('in a viewport shorter than the image picker', () => {
