@@ -69,7 +69,7 @@ test.describe('Cloud Billing refresh', { tag: '@cloud' }, () => {
       prepaid_balance_micros: 373.5,
       pending_charges_cents: 135.5
     }
-    const deduction = 'Pending usage deducted: 286 credits'
+    const deduction = 'Already subtracts 286 credits from recent runs'
 
     const content = await billing.settings.openPlanAndCreditsSettings('Billing')
     await expect(content.getByTestId('billing-credits-available')).toHaveText(
@@ -100,7 +100,9 @@ test.describe('Cloud Billing refresh', { tag: '@cloud' }, () => {
     await expect(refreshed.getByTestId('billing-credits-available')).toHaveText(
       '788'
     )
-    await expect(refreshed.getByText(/Pending usage deducted/)).toHaveCount(0)
+    await expect(
+      refreshed.getByText(/Already subtracts .* from recent runs/)
+    ).toHaveCount(0)
   })
 
   test('FRONT-4141: replaces an ended Pro plan with Team on return and after reload', async ({

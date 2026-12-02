@@ -30,9 +30,11 @@ import {
   askExpiresAtMsOf,
   askIdOf,
   askKindOf,
+  askMinSelectionsOf,
   createAssistantMessage,
   isOpenAskPart,
   isPendingAskPart,
+  retireKnownAskParts,
   retireAskParts,
   settleResolution,
   snapshotMessage
@@ -564,6 +566,7 @@ function finishWithPersistedParts(
 }
 
 const MAX_DEPARTED_TURNS = 32
+const MAX_RETIRED_ASKS_PER_THREAD = 128
 let blankChatCounter = 0
 
 function nextBlankChatId(): string {
@@ -573,8 +576,13 @@ function nextBlankChatId(): string {
 interface SubmittedAskAnswer {
   answer: AgentAnswerRequest
   kind: RenderedAskKind | 'unknown'
+  minSelections?: number
   owner: string
+  messageId?: TurnId
   awaitingResolution?: 'accepted' | 'conflict'
+  onResolutionExpired?: () => boolean | void
+  resolutionDeadline?: number
+  cleanupDeferred?: 'conflict' | 'unconfirmed'
 }
 
 export const useAgentConversationStore = defineStore(
@@ -874,9 +882,15 @@ export const useAgentConversationStore = defineStore(
       askId: string,
       resolution: AskUserResolution,
       owner?: string,
-      permanent = true
+      permanent = true,
+      provisionalTurnId?: TurnId,
+      preserveSubmitted = false
     ): void {
       const key = threadKey(owner)
+      const askTurnId =
+        provisionalTurnId ??
+        askOwnerMessageId(askId, owner) ??
+        submittedAskAnswers.get(askId)?.messageId
       if (key === threadKey()) {
         messages.value = messages.value.map((message) => {
           const parts = retireAskParts(message.parts, askId, resolution)
@@ -897,32 +911,87 @@ export const useAgentConversationStore = defineStore(
             turn.message = { ...turn.message, parts }
         }
       }
-      if (permanent) {
-        const retired = retiredAsksFor(key)
-        retired.set(askId, settleResolution(retired.get(askId), resolution))
-        provisionalRetiredAsksFor(key).delete(askId)
-      } else provisionalRetiredAsksFor(key).add(askId)
-      clearAskResolutionWatchdog(askId)
-      submittedAskAnswers.delete(askId)
+      rememberRetiredAsk(key, askId, resolution, permanent, askTurnId)
+      clearAskRetirementWatchdog(askId)
+      if (!preserveSubmitted) {
+        clearAskResolutionReportWatchdog(askId)
+        submittedAskAnswers.delete(askId)
+      }
       setAskAnswering(askId, false)
     }
 
-    const retiredAsks = new Map<string, Map<string, AskUserResolution>>()
-    const provisionalRetiredAsks = new Map<string, Set<string>>()
+    type RetiredAsk = { turnId?: TurnId; resolution: AskUserResolution }
+
+    const retiredAsks = new Map<string, Map<string, RetiredAsk>>()
+    const provisionalRetiredAsks = new Map<
+      string,
+      Map<string, { turnId: string; resolution: AskUserResolution }>
+    >()
+
+    function rememberRetiredAsk(
+      owner: string,
+      askId: string,
+      resolution: AskUserResolution,
+      permanent: boolean,
+      askTurnId?: TurnId
+    ): void {
+      if (!permanent) {
+        const provisional = provisionalRetiredAsksFor(owner)
+        provisional.delete(askId)
+        provisional.set(askId, {
+          turnId: askTurnId ?? '',
+          resolution
+        })
+        while (provisional.size > MAX_RETIRED_ASKS_PER_THREAD)
+          provisional.delete(provisional.keys().next().value!)
+        return
+      }
+      const retired = retiredAsksFor(owner)
+      const prior = retired.get(askId)
+      retired.delete(askId)
+      retired.set(askId, {
+        turnId: askTurnId ?? prior?.turnId,
+        resolution: settleResolution(prior?.resolution, resolution)
+      })
+      pruneRetiredAsks(owner)
+      provisionalRetiredAsksFor(owner).delete(askId)
+    }
+
+    function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
+      const retired = retiredAsks.get(owner)
+      if (retired === undefined || retired.size <= MAX_RETIRED_ASKS_PER_THREAD)
+        return
+      const liveTurnIds = new Set(
+        liveTurns()
+          .filter(
+            (turn) =>
+              turn.threadId === owner && turn.messageId !== settledTurnId
+          )
+          .map((turn) => turn.messageId)
+      )
+      for (const [askId, { turnId }] of retired) {
+        if (retired.size <= MAX_RETIRED_ASKS_PER_THREAD) break
+        if (turnId === undefined || !liveTurnIds.has(turnId))
+          retired.delete(askId)
+      }
+    }
 
     const threadKey = (owner?: string) => owner ?? threadId.value ?? ''
 
-    function retiredAsksFor(owner?: string): Map<string, AskUserResolution> {
+    function retiredAsksFor(owner?: string): Map<string, RetiredAsk> {
       const key = threadKey(owner)
-      const retired =
-        retiredAsks.get(key) ?? new Map<string, AskUserResolution>()
+      const retired = retiredAsks.get(key) ?? new Map<string, RetiredAsk>()
       retiredAsks.set(key, retired)
       return retired
     }
 
-    function provisionalRetiredAsksFor(owner?: string): Set<string> {
+    function provisionalRetiredAsksFor(
+      owner?: string
+    ): Map<string, { turnId: string; resolution: AskUserResolution }> {
       const key = threadKey(owner)
-      const retired = provisionalRetiredAsks.get(key) ?? new Set<string>()
+      const retired =
+        provisionalRetiredAsks.get(key) ??
+        new Map<string, { turnId: string; resolution: AskUserResolution }>()
       provisionalRetiredAsks.set(key, retired)
       return retired
     }
@@ -967,21 +1036,69 @@ export const useAgentConversationStore = defineStore(
     function recordAskAnswer(
       askId: string,
       answer: AgentAnswerRequest,
-      owner?: string
+      owner?: string,
+      knownKind?: RenderedAskKind | 'unknown',
+      knownMessageId?: TurnId,
+      knownMinSelections?: number
     ): void {
+      clearAskResolutionReportWatchdog(askId)
+      const prior = submittedAskAnswers.get(askId)
       const kind =
+        knownKind ??
         messages.value
           .map((message) => askKindOf(message.parts, askId))
-          .find((found) => found !== undefined) ?? 'unknown'
+          .find((found) => found !== undefined) ??
+        'unknown'
       submittedAskAnswers.set(askId, {
         answer,
         kind,
-        owner: threadKey(owner)
+        minSelections:
+          knownMinSelections ??
+          messages.value
+            .map((message) => askMinSelectionsOf(message.parts, askId))
+            .find((found) => found !== undefined) ??
+          prior?.minSelections,
+        owner: threadKey(owner),
+        messageId:
+          knownMessageId ?? askOwnerMessageId(askId, owner) ?? prior?.messageId
       })
+    }
+
+    function askOwnerMessageId(
+      askId: string,
+      owner?: string
+    ): TurnId | undefined {
+      const key = threadKey(owner)
+      if (
+        activeSlot.value?.threadId === key &&
+        activeSlot.value.message.parts.some((part) => askIdOf(part) === askId)
+      )
+        return activeSlot.value.turnId
+      for (const entry of backgroundTurns.values())
+        if (
+          entry.threadId === key &&
+          entry.message.parts.some((part) => askIdOf(part) === askId)
+        )
+          return entry.messageId
+      return undefined
     }
 
     function submittedAskAnswer(askId: string): AgentAnswerRequest | undefined {
       return submittedAskAnswers.get(askId)?.answer
+    }
+
+    function submittedAskKind(
+      askId: string
+    ): RenderedAskKind | 'unknown' | undefined {
+      return submittedAskAnswers.get(askId)?.kind
+    }
+
+    function submittedAskMessageId(askId: string): TurnId | undefined {
+      return submittedAskAnswers.get(askId)?.messageId
+    }
+
+    function submittedAskMinSelections(askId: string): number | undefined {
+      return submittedAskAnswers.get(askId)?.minSelections
     }
 
     function takeSubmittedAskAnswer(
@@ -994,58 +1111,169 @@ export const useAgentConversationStore = defineStore(
 
     function markAskAwaitingResolution(
       askId: string,
-      kind: 'accepted' | 'conflict'
+      kind: 'accepted' | 'conflict',
+      onExpired?: () => boolean | void
     ): void {
       const submitted = submittedAskAnswers.get(askId)
-      if (submitted) submitted.awaitingResolution = kind
+      if (!submitted) return
+      submitted.awaitingResolution = kind
+      submitted.onResolutionExpired = onExpired
+      submitted.resolutionDeadline ??= Date.now() + ASK_RESOLUTION_GRACE_MS
+      clearAskResolutionReportWatchdog(askId)
+      askResolutionReportWatchdogs.set(
+        askId,
+        setTimeout(
+          () => {
+            clearAskResolutionReportWatchdog(askId)
+            expireAskResolution(askId)
+          },
+          Math.max(0, submitted.resolutionDeadline - Date.now())
+        )
+      )
     }
 
     function asksAwaitingResolution(): Array<{
       askId: string
       kind: 'accepted' | 'conflict'
+      owner: string
+      cleanupDeferred?: 'conflict' | 'unconfirmed'
     }> {
       return [...submittedAskAnswers]
         .filter(([, submitted]) => submitted.awaitingResolution !== undefined)
         .map(([askId, submitted]) => ({
           askId,
-          kind: submitted.awaitingResolution!
+          kind: submitted.awaitingResolution!,
+          owner: submitted.owner,
+          ...(submitted.cleanupDeferred !== undefined
+            ? { cleanupDeferred: submitted.cleanupDeferred }
+            : {})
         }))
     }
 
     function clearAskAwaitingResolution(askId: string): void {
       const submitted = submittedAskAnswers.get(askId)
-      if (submitted) submitted.awaitingResolution = undefined
+      if (submitted) {
+        submitted.awaitingResolution = undefined
+        submitted.onResolutionExpired = undefined
+        submitted.resolutionDeadline = undefined
+      }
+      clearAskResolutionReportWatchdog(askId)
     }
 
-    function clearSettledAskState(owner: string): void {
-      provisionalRetiredAsks.delete(owner)
+    function deferSubmittedAskCleanup(
+      askId: string,
+      source: 'conflict' | 'unconfirmed' = 'conflict'
+    ): void {
+      const submitted = submittedAskAnswers.get(askId)
+      if (!submitted) return
+      submitted.cleanupDeferred = source
+      submitted.awaitingResolution = 'conflict'
+      submitted.resolutionDeadline ??= Date.now() + ASK_RESOLUTION_GRACE_MS
+      clearAskResolutionReportWatchdog(askId)
+      askResolutionReportWatchdogs.set(
+        askId,
+        setTimeout(
+          () => {
+            clearAskResolutionReportWatchdog(askId)
+            completeAskResolutionReport(askId)
+          },
+          Math.max(0, submitted.resolutionDeadline - Date.now())
+        )
+      )
+    }
+
+    function completeAskResolutionReport(askId: string): void {
+      const submitted = submittedAskAnswers.get(askId)
+      if (!submitted) return
+      clearAskAwaitingResolution(askId)
+      submittedAskAnswers.delete(askId)
+      setAskAnswering(askId, false)
+    }
+
+    function expireAskResolution(askId: string): void {
+      const onExpired = submittedAskAnswers.get(askId)?.onResolutionExpired
+      if (onExpired?.() === false) return
+      completeAskResolutionReport(askId)
+    }
+
+    function clearSettledAskState(turn: LiveTurn | string): void {
+      if (typeof turn === 'string') {
+        provisionalRetiredAsks.delete(turn)
+        for (const [askId, submitted] of submittedAskAnswers)
+          if (
+            submitted.owner === turn &&
+            submitted.cleanupDeferred === undefined &&
+            submitted.awaitingResolution === undefined &&
+            !answeringAskIds.value.has(askId)
+          )
+            submittedAskAnswers.delete(askId)
+        return
+      }
+      clearSettledProvisionalAsks(turn)
+      pruneRetiredAsks(turn.threadId, turn.messageId)
       for (const [askId, submitted] of submittedAskAnswers)
-        if (submitted.owner === owner) submittedAskAnswers.delete(askId)
+        if (
+          submitted.owner === turn.threadId &&
+          submitted.messageId === turn.messageId &&
+          submitted.cleanupDeferred === undefined &&
+          submitted.awaitingResolution === undefined &&
+          !answeringAskIds.value.has(askId)
+        )
+          submittedAskAnswers.delete(askId)
+    }
+
+    function clearSettledProvisionalAsks(turn: LiveTurn): void {
+      const provisional = provisionalRetiredAsks.get(turn.threadId)
+      if (provisional === undefined) return
+      for (const [askId, retired] of provisional)
+        if (retired.turnId === turn.messageId) provisional.delete(askId)
+      if (provisional.size === 0) provisionalRetiredAsks.delete(turn.threadId)
     }
 
     function discardDetachedAskState(): void {
       const retainedThreads = new Set(
         [...backgroundTurns.values()].map((turn) => turn.threadId)
       )
+      if (threadId.value !== null) retainedThreads.add(threadId.value)
       for (const owner of retiredAsks.keys())
         if (!retainedThreads.has(owner)) retiredAsks.delete(owner)
       for (const owner of provisionalRetiredAsks.keys())
         if (!retainedThreads.has(owner)) provisionalRetiredAsks.delete(owner)
-      for (const [askId, submitted] of submittedAskAnswers)
-        if (!retainedThreads.has(submitted.owner))
+      for (const [askId, submitted] of submittedAskAnswers) {
+        if (retainedThreads.has(submitted.owner)) continue
+        if (submitted.awaitingResolution === undefined) {
+          clearAskRetirementWatchdog(askId)
           submittedAskAnswers.delete(askId)
+          setAskAnswering(askId, false)
+        }
+      }
     }
 
-    const askResolutionWatchdogs = new Map<
+    const askRetirementWatchdogs = new Map<
+      string,
+      { owner: string; timer: ReturnType<typeof setTimeout> }
+    >()
+    const askResolutionReportWatchdogs = new Map<
       string,
       ReturnType<typeof setTimeout>
     >()
 
-    function clearAskResolutionWatchdog(askId: string): void {
-      const timer = askResolutionWatchdogs.get(askId)
+    function clearAskRetirementWatchdog(askId: string): void {
+      const watchdog = askRetirementWatchdogs.get(askId)
+      if (watchdog === undefined) return
+      clearTimeout(watchdog.timer)
+      askRetirementWatchdogs.delete(askId)
+    }
+
+    function hasPendingAskCommit(askId: string): boolean {
+      return askRetirementWatchdogs.has(askId)
+    }
+
+    function clearAskResolutionReportWatchdog(askId: string): void {
+      const timer = askResolutionReportWatchdogs.get(askId)
       if (timer === undefined) return
       clearTimeout(timer)
-      askResolutionWatchdogs.delete(askId)
+      askResolutionReportWatchdogs.delete(askId)
     }
 
     const answeringAskIds = ref<ReadonlySet<string>>(new Set())
@@ -1066,14 +1294,16 @@ export const useAgentConversationStore = defineStore(
         retireAsk(askId, committed, owner)
         return
       }
-      clearAskResolutionWatchdog(askId)
-      askResolutionWatchdogs.set(
-        askId,
-        setTimeout(
-          () => retireAsk(askId, committed, owner),
-          ASK_RESOLUTION_GRACE_MS
-        )
-      )
+      clearAskRetirementWatchdog(askId)
+      askRetirementWatchdogs.set(askId, {
+        owner,
+        timer: setTimeout(() => {
+          expireAskResolution(askId)
+          const preserveSubmitted =
+            submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
+          retireAsk(askId, committed, owner, true, undefined, preserveSubmitted)
+        }, ASK_RESOLUTION_GRACE_MS)
+      })
     }
 
     function currentOrigin(): PendingSendOrigin {
@@ -1669,6 +1899,11 @@ export const useAgentConversationStore = defineStore(
     // reason to stay reachable.
     function settleActiveTurn(activeTransport: AgentEventTransport): void {
       const slot = activeSlot.value
+      if (slot?.threadId !== null && slot?.threadId !== undefined)
+        clearSettledAskState({
+          threadId: slot.threadId,
+          messageId: slot.turnId
+        })
       rememberDepartedActiveTurn('settled-turn')
       activeTransport.settle()
       if (slot) syncKnownTurnMessage(slot.threadId, slot.turnId, slot.message)
@@ -1766,6 +2001,10 @@ export const useAgentConversationStore = defineStore(
       }
       if (event.type === 'agent_message_done') {
         if (entry.settled) return
+        clearSettledAskState({
+          threadId: entry.threadId,
+          messageId: entry.messageId
+        })
         entry.transport.ingest(event)
         entry.transport.settle()
         syncKnownTurnMessage(entry.threadId, entry.messageId, entry.message)
@@ -2183,20 +2422,11 @@ export const useAgentConversationStore = defineStore(
       return removedIds
     }
 
-    function dropAsksForThread(targetThreadId: string): void {
-      retiredAsks.delete(targetThreadId)
-      provisionalRetiredAsks.delete(targetThreadId)
-      for (const [askId, submitted] of submittedAskAnswers) {
-        if (submitted.owner === targetThreadId)
-          submittedAskAnswers.delete(askId)
-      }
-    }
-
     function dropTurnsForThread(targetThreadId: string): string[] {
       if (activeSlot.value?.threadId === targetThreadId) abortActiveTurn()
       dropBackgroundTurnsForThread(targetThreadId)
       const removedPendingSendIds = dropPendingSendsForThread(targetThreadId)
-      dropAsksForThread(targetThreadId)
+      discardAskState(targetThreadId)
       return removedPendingSendIds
     }
 
@@ -2250,6 +2480,7 @@ export const useAgentConversationStore = defineStore(
         turn.threadId === slot.threadId &&
         turn.messageId === slot.turnId
       if (isActive) {
+        clearSettledAskState(turn)
         finishActiveTurn(
           slot,
           persistedParts,
@@ -2265,6 +2496,7 @@ export const useAgentConversationStore = defineStore(
       }
       const entry = backgroundTurns.get(turn.messageId)
       if (!entry || entry.messageId !== turn.messageId || entry.settled) return
+      clearSettledAskState(turn)
       finishWithPersistedParts(entry.message, persistedParts)
       entry.transport.settle()
       syncKnownTurnMessage(turn.threadId, turn.messageId, entry.message)
@@ -2353,7 +2585,13 @@ export const useAgentConversationStore = defineStore(
           : []
       })
       for (const askId of stale)
-        retireAsk(askId, { status: 'retired' }, turn.threadId, false)
+        retireAsk(
+          askId,
+          { status: 'retired' },
+          turn.threadId,
+          false,
+          turn.messageId
+        )
       return stale
     }
 
@@ -2421,9 +2659,30 @@ export const useAgentConversationStore = defineStore(
       userAttachments.value = new Map()
     }
 
-    function reset(blankChatId?: string): void {
+    function discardAskState(owner: string): void {
+      retiredAsks.delete(owner)
+      provisionalRetiredAsks.delete(owner)
+      for (const [askId, watchdog] of askRetirementWatchdogs)
+        if (watchdog.owner === owner) clearAskRetirementWatchdog(askId)
+      for (const [askId, submitted] of submittedAskAnswers) {
+        if (submitted.owner !== owner) continue
+        clearAskResolutionReportWatchdog(askId)
+        submittedAskAnswers.delete(askId)
+        setAskAnswering(askId, false)
+      }
+    }
+
+    function reset(
+      options:
+        | string
+        | { discardCurrentThread?: boolean; blankChatId?: string } = {}
+    ): void {
+      const { discardCurrentThread = false, blankChatId } =
+        typeof options === 'string' ? { blankChatId: options } : options
       unreconciledSnapshotTurns.clear()
       disposeActiveAndSettledTransports()
+      if (discardCurrentThread && threadId.value !== null)
+        discardAskState(threadId.value)
       discardDetachedAskState()
       messages.value = []
       userTexts.value = new Map()
@@ -2454,16 +2713,23 @@ export const useAgentConversationStore = defineStore(
     function reapplyRetiredAsks(
       transcript: ReturnType<typeof normalizeAgentTranscript>
     ): void {
-      const retired = retiredAsksFor()
+      const retiredResolutions = new Map(
+        [...retiredAsksFor()].map(([askId, retired]) => [
+          askId,
+          retired.resolution
+        ])
+      )
       const provisional = provisionalRetiredAsksFor()
-      for (const message of transcript.messages)
-        for (const [askId, resolution] of retired)
-          message.parts = retireAskParts(message.parts, askId, resolution)
-      for (const message of transcript.messages)
-        for (const askId of provisional)
-          message.parts = retireAskParts(message.parts, askId, {
-            status: 'retired'
-          })
+      const provisionalResolutions = new Map(
+        [...provisional].map(([askId, retired]) => [askId, retired.resolution])
+      )
+      for (const message of transcript.messages) {
+        message.parts = retireKnownAskParts(message.parts, retiredResolutions)
+        message.parts = retireKnownAskParts(
+          message.parts,
+          provisionalResolutions
+        )
+      }
     }
 
     function extractHydratedUserTurns(
@@ -2563,14 +2829,7 @@ export const useAgentConversationStore = defineStore(
       displayedTurnServerIds.clear()
       disposeActiveAndSettledTransports()
       clearActive()
-      const transcript = normalizeAgentTranscript(
-        history,
-        (askId) =>
-          isAskRetired(askId) ||
-          submittedAskAnswer(askId) !== undefined ||
-          answeringAskIds.value.has(askId),
-        (askId) => isAskRetired(askId)
-      )
+      const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
       restoreReportedCredits(history, transcript.messages)
       messages.value = transcript.messages
@@ -3578,12 +3837,19 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering,
       recordAskAnswer,
       submittedAskAnswer,
+      submittedAskKind,
+      submittedAskMessageId,
+      submittedAskMinSelections,
       takeSubmittedAskAnswer,
       markAskAwaitingResolution,
       asksAwaitingResolution,
       clearAskAwaitingResolution,
+      completeAskResolutionReport,
+      deferSubmittedAskCleanup,
+      discardAskState,
       askKind,
       commitAsk,
+      hasPendingAskCommit,
       retireAsk,
       isAskRetired,
       isAskPermanentlyRetired,
