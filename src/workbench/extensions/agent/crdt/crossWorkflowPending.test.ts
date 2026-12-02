@@ -272,8 +272,6 @@ describe('R-73 cross-workflow pending operations', () => {
     await switchWorkflow(workflowId, 'wf-a')
     expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a')
 
-    // The bridge adopts the replacement lineage without a reset event
-    // because there was no previous lineage to compare with.
     bridge().currentLineageSeq = 7
     bridge().isCatchingUp = false
     ackResubscribe('wf-a', 7)
@@ -284,7 +282,6 @@ describe('R-73 cross-workflow pending operations', () => {
     expect(clientState.sent[0].ops[0]).toMatchObject({ node_id: 'a-after-ack' })
   })
 
-  // Review: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24691#pullrequestreview-6159371795
   it('keeps an edit made after returning, before the ack, when an older pre-lineage edit was parked', async () => {
     const { workflowId, enqueue } = mountFollower('wf-a')
     bridge().currentLineageSeq = null

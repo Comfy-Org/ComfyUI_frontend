@@ -895,9 +895,6 @@ function startAgentCrdtFollower(
   }
 
   let counterReadFailureReported = false
-  // One sender per edited workflow for the composable's lifetime. Each keeps
-  // that document's Lamport cursors and late-result credits, which must
-  // outlive a drained queue, so entries are released only at teardown.
   const senders = new Map<string | null, OpSender>()
   const heldSenders = new Map<string, number | null>()
   const resultListeners = new Map<
@@ -955,9 +952,6 @@ function startAgentCrdtFollower(
     return sender
   }
   const activeSender = () => senders.get(subscribedWorkflowId.value)
-  // Ops pending when a workflow was held before any lineage was known. Edits
-  // made after the hold, including after returning to the workflow, are not
-  // in this set and survive the acknowledgment that settles it.
   const unprovenHeldOps = new Map<string, ReadonlySet<string>>()
   const holdSender = (workflowId: string): void => {
     const sender = senders.get(workflowId)
@@ -981,8 +975,6 @@ function startAgentCrdtFollower(
     acknowledgedWorkflowId: string | undefined
   ): void => {
     if (workflowId === null || acknowledgedWorkflowId !== workflowId) return
-    // A first acknowledgment cannot prove what an edit made before it
-    // belongs to. A persisted lineage learned on return cannot prove it either.
     const unproven = unprovenHeldOps.get(workflowId)
     if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)

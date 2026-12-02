@@ -56,9 +56,6 @@ test.describe(
         await expect(note).toBeVisible()
         expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
 
-        // An edit made after returning, while the acknowledgment is still
-        // held, must reach the same document once the workflow resumes.
-        // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24691#pullrequestreview-6159371795
         const returnNoteId = await agentConversation.addNoteThroughSearchBox({
           x: 640,
           y: 260
