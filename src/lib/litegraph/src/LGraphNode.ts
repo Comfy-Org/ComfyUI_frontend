@@ -454,6 +454,7 @@ export class LGraphNode
   static filter?: string
   static skip_list?: boolean
   static nodeData?: {
+    isCoreNode?: boolean
     dev_only?: boolean
     deprecated?: boolean
     experimental?: boolean
