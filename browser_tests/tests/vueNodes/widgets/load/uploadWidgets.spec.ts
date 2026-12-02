@@ -247,6 +247,19 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         await expect(tooltip).toBeHidden()
       })
 
+      await test.step('a name that fits has no tooltip', async () => {
+        await page.clock.install()
+        await dropdown.menu.getByRole('textbox').fill('')
+        await dropdown.menu.getByText('example.png', { exact: true }).hover()
+        await page.clock.runFor(2000)
+        await expect(new Tooltip(page).open).toHaveCount(0)
+        await label.hover()
+        await page.clock.runFor(2000)
+        await expect(tooltip).toBeVisible()
+        await page.mouse.move(0, 0)
+        await dropdown.menu.getByRole('textbox').fill(longName)
+      })
+
       await test.step('a long press shows it whole without selecting the image', async () => {
         const box = (await label.boundingBox())!
         const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
