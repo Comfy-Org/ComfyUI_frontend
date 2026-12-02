@@ -178,6 +178,19 @@ describe('BillingCreditsCard', () => {
     ).toBe(row.note)
   })
 
+  it('shows the pending usage deducted from Available', () => {
+    renderCard({ ...PLAN, availableCents: 564.5, pendingChargesCents: 135.5 })
+
+    expect(textOf('billing-credits-available')).toBe('1,191')
+    expect(screen.getByText('Pending usage deducted: 286 credits')).toBeTruthy()
+  })
+
+  it('omits the deduction when pending usage is zero', () => {
+    renderCard({ ...PLAN, pendingChargesCents: 0 })
+
+    expect(screen.queryByText(/Pending usage deducted/)).toBeNull()
+  })
+
   it('shows the served plan credit note', () => {
     renderCard(
       { kind: 'noPlan', availableCents: 200 },

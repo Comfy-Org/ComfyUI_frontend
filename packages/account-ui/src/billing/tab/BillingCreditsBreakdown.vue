@@ -51,6 +51,9 @@
       </div>
       <slot name="topUpNote" />
     </div>
+    <p v-if="pendingUsage" class="m-0 text-xs text-muted-foreground">
+      {{ pendingUsage }}
+    </p>
   </div>
 </template>
 
@@ -64,6 +67,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import {
   centsToCredits,
   formatWholeCredits,
+  pendingUsageLine,
   planDateLine,
   planUsedPercent,
   splitPlanOfPool
@@ -86,6 +90,11 @@ const SKELETON = 'h-3 animate-pulse rounded-sm bg-secondary'
 
 const loading = computed(() => state.kind === 'loading')
 const plan = computed(() => (state.kind === 'plan' ? state : null))
+const pendingUsage = computed(() =>
+  state.kind === 'plan' || state.kind === 'noPlan'
+    ? pendingUsageLine(state.pendingChargesCents, copy, locale)
+    : undefined
+)
 
 const credits = (cents: number) =>
   formatWholeCredits(centsToCredits(cents), locale)

@@ -277,11 +277,76 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
   })
 
-  it('keeps the full frame for the other steps', async () => {
+  it('fits the full frame to the height Platform asks for, within the viewport', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.contentHeight = 786
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
+  })
+
+  it('keeps the full frame while it follows a build from the update step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.build = KEPT
+    store.contentHeight = 786
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame for steps that do not fit their content', async () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'new' }, 'extensions')
     store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('fits the frame to the build limit screen while Platform shows it', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.isLimitShown = true
+    store.contentHeight = 546
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('546px')
+
+    store.isLimitShown = false
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame once pre-install moves to the models step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'step-shown', step: 'models' },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame when Platform asks for no height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
     await nextTick()
 
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('')

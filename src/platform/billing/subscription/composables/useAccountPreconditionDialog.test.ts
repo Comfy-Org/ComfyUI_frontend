@@ -86,6 +86,21 @@ describe('useAccountPreconditionDialog', () => {
     })
   })
 
+  it('carries the Google sign-in refusal to the subscription dialog', async () => {
+    await useAccountPreconditionDialog().open('subscription', {
+      runRefused: true,
+      googleSignInRequired: true
+    })
+
+    expect(
+      useBillingDialogs().showSubscriptionRequiredDialog
+    ).toHaveBeenCalledExactlyOnceWith({
+      reason: 'subscription_required',
+      runRefused: true,
+      googleSignInRequired: true
+    })
+  })
+
   it('marks a refused run so the subscription dialog explains it instead of opening a tab', async () => {
     await useAccountPreconditionDialog().open('subscription', {
       runRefused: true
