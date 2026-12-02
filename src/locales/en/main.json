@@ -6538,7 +6538,10 @@
     "recent": "Recent",
     "clearSearch": "Clear search",
     "finding": "Finding…",
-    "noMatches": "No matches"
+    "noMatches": "No matches",
+    "openFile": "Open a file",
+    "openFileHint": "From your computer",
+    "dropToOpen": "Drop to open workflow"
   },
   "agent": {
     "previewAsset": "Preview {name}",

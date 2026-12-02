@@ -10,6 +10,7 @@ import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
@@ -146,6 +147,30 @@ export function useBlankCanvasAgent() {
     await workflowStore.renameWorkflow(into, path)
   }
 
+  async function openFile(
+    file: File,
+    source: 'file_button' | 'file_drop'
+  ): Promise<void> {
+    const app = useApp()
+    const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
+      isEmpty: isRootGraphEmpty.value
+    })
+    try {
+      const outcome = await app.handleFile(file, source, {
+        initiator: 'user',
+        into
+      })
+      if (outcome === false || !into) return
+      const path = templateTabPath(
+        file.name.replace(/\.\w+$/, ''),
+        (candidate) => workflowStore.getWorkflowByPath(candidate) !== null
+      )
+      await workflowStore.renameWorkflow(into, path)
+    } catch (error) {
+      if (!isGraphLoadFailurePresented(error)) app.showErrorOnFileLoad(file)
+    }
+  }
+
   async function openSaved(row: SavedWorkflowRow): Promise<void> {
     if (!row.workflow) return
     await useWorkflowService().openWorkflow(row.workflow, {
@@ -165,6 +190,7 @@ export function useBlankCanvasAgent() {
     askAgent,
     startBlank: dismiss,
     openTemplate,
+    openFile,
     openSaved,
     loadingTemplateId,
     browseAllTemplates

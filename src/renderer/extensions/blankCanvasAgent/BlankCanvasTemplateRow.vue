@@ -34,37 +34,17 @@
           class="aspect-48/27 w-full rounded-lg"
         />
       </template>
-      <CardContainer
-        size="auto"
-        variant="outline"
-        rounded="lg"
-        role="button"
-        tabindex="0"
-        class="min-w-0 gap-2 border-dashed p-2 hover:bg-secondary focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+      <BlankCanvasActionCard
+        icon="icon-[lucide--plus]"
+        :title="t('blankCanvasAgent.blankCanvas')"
+        :subtitle="t('blankCanvasAgent.startFromScratch')"
         data-testid="blank-canvas-agent-blank-card"
-        @click="emit('startBlank')"
-        @keydown.enter.prevent="emit('startBlank')"
-        @keydown.space.prevent="emit('startBlank')"
-      >
-        <template #top>
-          <CardTop ratio="landscape" class="flex items-center justify-center">
-            <i
-              class="icon-[lucide--plus] size-5 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </CardTop>
-        </template>
-        <template #bottom>
-          <CardBottom :full-height="false" class="flex flex-col gap-1">
-            <span class="text-sm font-medium">
-              {{ t('blankCanvasAgent.blankCanvas') }}
-            </span>
-            <span class="text-xs text-muted-foreground">
-              {{ t('blankCanvasAgent.startFromScratch') }}
-            </span>
-          </CardBottom>
-        </template>
-      </CardContainer>
+        @select="emit('startBlank')"
+      />
+      <BlankCanvasOpenFileCard
+        :highlighted="fileDragging"
+        @open="emit('openFile', $event)"
+      />
     </div>
   </section>
 </template>
@@ -74,26 +54,27 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
-import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
-import CardTop from '@comfyorg/design-system/content-card/CardTop'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 
+import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
+import BlankCanvasOpenFileCard from './BlankCanvasOpenFileCard.vue'
 import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
 
-const ROW_COUNT = 4
+const ROW_COUNT = 3
 
-const { loadingTemplateId = null } = defineProps<{
+const { loadingTemplateId = null, fileDragging = false } = defineProps<{
   loadingTemplateId?: string | null
+  fileDragging?: boolean
 }>()
 
 const emit = defineEmits<{
   open: [template: TemplateInfo]
   startBlank: []
   browseAll: []
+  openFile: [file: File]
 }>()
 
 const { t } = useI18n()

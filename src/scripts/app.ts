@@ -312,6 +312,8 @@ interface GraphActivationOptions {
 interface HandleFileOptions extends GraphActivationOptions {
   deferWarnings?: boolean
   onNodeCreated?: (node: LGraphNode) => void
+  /** Load a file's workflow into this tab instead of a new one named after the file. */
+  into?: ComfyWorkflow
 }
 
 function reportActiveWorkflowIfCurrent(
@@ -2508,7 +2510,7 @@ export class ComfyApp implements IComfyApp {
             graphData,
             true,
             true,
-            fileName,
+            options?.into ?? fileName,
             {
               openSource,
               deferWarnings: options?.deferWarnings,

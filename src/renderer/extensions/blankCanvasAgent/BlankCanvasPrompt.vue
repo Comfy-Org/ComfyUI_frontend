@@ -83,6 +83,8 @@
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"
+            :file-dragging="isDraggingFile"
+            @open-file="openFile($event, 'file_button')"
             @open="openTemplate"
             @start-blank="startBlank"
             @browse-all="browseAllTemplates()"
@@ -90,6 +92,11 @@
           <BlankCanvasRecents />
         </div>
       </div>
+
+      <BlankCanvasDropZone
+        v-model:dragging="isDraggingFile"
+        @drop="openFile($event, 'file_drop')"
+      />
 
       <PrototypeStatePanel
         v-if="prototypeStates.enabled"
@@ -109,6 +116,7 @@ import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
+import BlankCanvasDropZone from './BlankCanvasDropZone.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasResults from './BlankCanvasResults.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
@@ -131,12 +139,14 @@ const {
   askAgent,
   startBlank,
   openTemplate,
+  openFile,
   openSaved,
   loadingTemplateId,
   browseAllTemplates
 } = useBlankCanvasAgent()
 
 const query = ref('')
+const isDraggingFile = ref(false)
 const trimmedQuery = computed(() => query.value.trim())
 watch(activePath, () => (query.value = ''))
 

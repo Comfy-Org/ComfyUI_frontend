@@ -5702,6 +5702,33 @@ describe('ComfyApp', () => {
       ])
     })
   })
+  describe('loading a file into a given tab', () => {
+    it("loads the file's workflow into that tab instead of a new one named after the file", async () => {
+      const load = vi.spyOn(app, 'loadGraphData').mockResolvedValue(true)
+      vi.mocked(getWorkflowDataFromFile).mockResolvedValue({
+        workflow: { version: 0.4, nodes: [], links: [] }
+      })
+      const currentTab = new ComfyWorkflow({
+        path: 'workflows/Unsaved Workflow.json',
+        modified: 0,
+        size: -1
+      })
+
+      await app.handleFile(
+        createTestFile('portrait.json', 'application/json'),
+        'file_drop',
+        { into: currentTab }
+      )
+
+      expect(load).toHaveBeenCalledWith(
+        expect.objectContaining({ version: 0.4 }),
+        true,
+        true,
+        currentTab,
+        expect.objectContaining({ openSource: 'file_drop' })
+      )
+    })
+  })
   describe('A1111 import', () => {
     it('clears missing node packs, which its graph swap skips clean() for', async () => {
       const graph = new LGraph()

@@ -218,6 +218,7 @@ export interface ComfyApp {
       deferWarnings?: boolean
       onNodeCreated?: (node: LGraphNode) => void
       initiator?: 'user'
+      into?: ComfyWorkflow
     }
   ): Promise<void | false>
   handleFileList(fileList: File[]): Promise<void>

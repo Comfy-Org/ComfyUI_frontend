@@ -63,4 +63,39 @@ test.describe('Blank canvas prompt', { tag: '@ui' }, () => {
     expect(await comfyPage.workflow.getOpenWorkflowCount()).toBe(workflowCount)
     expect(await comfyPage.workflow.getActiveWorkflowPath()).not.toBe(blankPath)
   })
+
+  test('opens a dropped workflow file in the current tab', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.newBlankWorkflow()
+    const workflowCount = await comfyPage.workflow.getOpenWorkflowCount()
+    const dataTransfer = await comfyPage.page.evaluateHandle(() => {
+      const transfer = new DataTransfer()
+      const workflow = {
+        version: 0.4,
+        nodes: [
+          { id: 1, type: 'EmptyLatentImage', pos: [0, 0], size: [300, 100] }
+        ],
+        links: []
+      }
+      transfer.items.add(
+        new File([JSON.stringify(workflow)], 'dropped.json', {
+          type: 'application/json'
+        })
+      )
+      return transfer
+    })
+
+    await comfyPage.page
+      .locator('body')
+      .dispatchEvent('dragenter', { dataTransfer })
+    const dropZone = comfyPage.page.getByTestId('blank-canvas-drop-zone')
+    await expect(dropZone).toBeVisible()
+    await dropZone.dispatchEvent('drop', { dataTransfer })
+
+    await expect
+      .poll(() => comfyPage.nodeOps.getGraphNodesCount())
+      .toBeGreaterThan(0)
+    expect(await comfyPage.workflow.getOpenWorkflowCount()).toBe(workflowCount)
+  })
 })
