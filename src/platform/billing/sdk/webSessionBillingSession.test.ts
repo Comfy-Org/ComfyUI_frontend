@@ -301,7 +301,7 @@ describe('the web-session billing session', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 
-  it('does not retry after the shared deadline expires during a 401 re-mint', async () => {
+  it('surfaces the original 401 without a retry when the shared deadline expires during a 401 re-mint', async () => {
     const remint = deferred<SessionTokenResult>()
     const fetchImpl = abortAwareFetch([
       Response.json({}, { status: 401 }),
@@ -332,8 +332,52 @@ describe('the web-session billing session', () => {
     await pending
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(observed).toEqual(REQUEST_FAILED)
+    expect(observed).toMatchObject({
+      status: 'ok',
+      value: { httpStatus: 401 }
+    })
     expect(fetchImpl).toHaveBeenCalledOnce()
+  })
+
+  it.for(['ensureFresh', 'remint'] as const)(
+    'resolves an aborted %s wait as a transient session failure',
+    async (method) => {
+      const mint = deferred<SessionTokenResult>()
+      const session = createWebSessionBillingSession(
+        fromPartial<WebSessionRequests>({
+          scope: async () => REQUEST_SCOPE,
+          workspaceToken: () => mint.promise,
+          remintWorkspaceToken: () => mint.promise
+        })
+      )
+      const caller = new AbortController()
+      const pending = session[method](undefined, { signal: caller.signal })
+      await vi.advanceTimersByTimeAsync(0)
+
+      caller.abort()
+      const observed = await observedPromptly(pending)
+      mint.resolve(MINTED)
+
+      expect(observed).toEqual({
+        status: 'error',
+        code: 'TOKEN_EXCHANGE_FAILED'
+      })
+    }
+  )
+
+  it('still rejects when session work fails without an abort', async () => {
+    const failure = new TypeError('scope read failed')
+    const session = createWebSessionBillingSession(
+      fromPartial<WebSessionRequests>({
+        scope: () => Promise.reject(failure),
+        workspaceToken: async () => MINTED,
+        remintWorkspaceToken: async () => MINTED
+      })
+    )
+
+    await expect(
+      session.remint(undefined, { signal: new AbortController().signal })
+    ).rejects.toBe(failure)
   })
 
   it('cancels one caller without cancelling its shared mint or another caller', async () => {

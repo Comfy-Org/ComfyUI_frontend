@@ -11,7 +11,10 @@ import type {
 } from '@comfyorg/account-core/session'
 import type { SessionTokenResult } from '@comfyorg/account-core/sessionTokenMint'
 import type { WebSessionErrorCode } from '@comfyorg/account-core/webSession'
-import { throwIfAborted } from '@comfyorg/api-client/abortSignal'
+import {
+  awaitWithAbort,
+  throwIfAborted
+} from '@comfyorg/api-client/abortSignal'
 import { watch } from 'vue'
 
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
@@ -55,34 +58,6 @@ function sessionResult(result: SessionTokenResult): SessionResult | undefined {
   }
 }
 
-function observeUntilAborted<T>(
-  promise: Promise<T>,
-  signal: AbortSignal | undefined
-): Promise<T> {
-  if (!signal) return promise
-  if (signal.aborted) {
-    void promise.catch(() => undefined)
-    return Promise.reject(signal.reason)
-  }
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      signal.removeEventListener('abort', onAbort)
-      reject(signal.reason)
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(value)
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      }
-    )
-  })
-}
-
 /**
  * The billing SDK's session on a tab signed in on the web session: tokens
  * come from the session mint, and the scope from the session user and the
@@ -122,16 +97,22 @@ export function createWebSessionBillingSession(
       options?: SessionRequestOptions
     ): Promise<SessionResult | undefined> => {
       const signal = options?.signal
-      throwIfAborted(signal)
-      const scope = await observeUntilAborted(requests.scope(), signal)
-      if (!scope) return undefined
-      throwIfAborted(signal)
-      return sessionResult(
-        await observeUntilAborted(
-          mint({ ...scope, workspaceId: options?.workspaceId }),
-          signal
+      try {
+        throwIfAborted(signal)
+        const scope = await awaitWithAbort(requests.scope(), signal)
+        if (!scope) return undefined
+        throwIfAborted(signal)
+        return sessionResult(
+          await awaitWithAbort(
+            mint({ ...scope, workspaceId: options?.workspaceId }),
+            signal
+          )
         )
-      )
+      } catch (error) {
+        if (signal?.aborted)
+          return { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
+        throw error
+      }
     }
 
   return {
