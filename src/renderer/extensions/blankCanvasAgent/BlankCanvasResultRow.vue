@@ -29,6 +29,12 @@
       </span>
     </span>
     <span
+      v-if="$slots.trailing"
+      class="shrink-0 text-xs text-muted-foreground tabular-nums"
+    >
+      <slot name="trailing" />
+    </span>
+    <span
       v-if="label"
       class="shrink-0 text-xs text-muted-foreground"
       data-testid="blank-canvas-result-label"

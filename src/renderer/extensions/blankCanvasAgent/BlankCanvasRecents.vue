@@ -19,26 +19,16 @@
     </div>
     <ul class="m-0 flex list-none flex-col p-0">
       <li v-for="recent in recents" :key="recent.key">
-        <Button
-          variant="textonly"
-          size="unset"
-          class="h-auto w-full justify-start gap-3 rounded-lg p-2 text-left font-normal hover:bg-secondary"
+        <BlankCanvasResultRow
           data-testid="blank-canvas-agent-recent"
-          @click="open(recent)"
+          @select="open(recent)"
         >
-          <span
-            class="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary"
-            aria-hidden="true"
-          >
-            <i class="icon-[comfy--workflow] text-muted-foreground" />
-          </span>
-          <span class="min-w-0 flex-1 truncate text-sm text-foreground">
-            {{ recent.name }}
-          </span>
-          <span class="shrink-0 text-xs text-muted-foreground tabular-nums">
-            {{ editedLabel(recent.editedAt) }}
-          </span>
-        </Button>
+          <template #leading>
+            <i class="icon-[comfy--workflow]" />
+          </template>
+          <template #title>{{ recent.name }}</template>
+          <template #trailing>{{ editedLabel(recent.editedAt) }}</template>
+        </BlankCanvasResultRow>
       </li>
     </ul>
   </section>
@@ -51,6 +41,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
+import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import { formatEditedAgo } from './recentWorkflows'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'

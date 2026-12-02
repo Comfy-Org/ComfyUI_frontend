@@ -1,56 +1,61 @@
 <template>
+  <Button
+    v-if="!open"
+    variant="secondary"
+    size="icon-lg"
+    class="pointer-events-auto absolute bottom-4 left-4 z-4 border border-border shadow-lg"
+    :aria-label="t('blankCanvasAgent.prototypeStates.show')"
+    :aria-expanded="false"
+    data-testid="blank-canvas-prototype-states-toggle"
+    @click="open = true"
+  >
+    <i class="icon-[lucide--sliders-horizontal]" aria-hidden="true" />
+  </Button>
   <aside
-    class="pointer-events-auto absolute top-16 left-4 z-4 flex w-72 flex-col gap-3 rounded-lg border border-border bg-background p-2 shadow-lg"
+    v-else
+    class="pointer-events-auto absolute bottom-4 left-4 z-4 flex w-72 flex-col gap-3 rounded-lg border border-border bg-background p-2 shadow-lg"
     data-testid="blank-canvas-prototype-states"
   >
-    <Button
-      variant="textonly"
-      size="sm"
-      class="justify-between"
-      :aria-expanded="open"
-      :aria-label="
-        open
-          ? t('blankCanvasAgent.prototypeStates.hide')
-          : t('blankCanvasAgent.prototypeStates.show')
-      "
-      @click="open = !open"
-    >
-      {{ t('blankCanvasAgent.prototypeStates.title') }}
-      <i
-        :class="
-          open ? 'icon-[lucide--chevron-down]' : 'icon-[lucide--chevron-up]'
-        "
-        aria-hidden="true"
-      />
-    </Button>
-
-    <template v-if="open">
-      <div
-        v-for="row in rows"
-        :key="row.key"
-        class="flex flex-col gap-1 px-2 last:pb-1"
+    <div class="flex items-center justify-between pl-2">
+      <span class="text-sm font-medium text-foreground">
+        {{ t('blankCanvasAgent.prototypeStates.title') }}
+      </span>
+      <Button
+        variant="textonly"
+        size="icon"
+        :aria-label="t('blankCanvasAgent.prototypeStates.hide')"
+        :aria-expanded="true"
+        @click="open = false"
       >
-        <span class="text-xs text-muted-foreground">{{ row.label }}</span>
-        <ToggleGroup
-          :model-value="row.value"
-          type="single"
-          :allow-empty="false"
-          class="flex-wrap justify-start"
-          :data-testid="`blank-canvas-prototype-${row.key}`"
-          @update:model-value="row.pick"
+        <i class="icon-[lucide--minimize-2]" aria-hidden="true" />
+      </Button>
+    </div>
+
+    <div
+      v-for="row in rows"
+      :key="row.key"
+      class="flex flex-col gap-1 px-2 last:pb-1"
+    >
+      <span class="text-xs text-muted-foreground">{{ row.label }}</span>
+      <ToggleGroup
+        :model-value="row.value"
+        type="single"
+        :allow-empty="false"
+        class="flex-wrap justify-start"
+        :data-testid="`blank-canvas-prototype-${row.key}`"
+        @update:model-value="row.pick"
+      >
+        <ToggleGroupItem
+          v-for="option in row.options"
+          :key="option.value"
+          :value="option.value"
+          size="sm"
+          class="px-2"
         >
-          <ToggleGroupItem
-            v-for="option in row.options"
-            :key="option.value"
-            :value="option.value"
-            size="sm"
-            class="px-2"
-          >
-            {{ option.label }}
-          </ToggleGroupItem>
-        </ToggleGroup>
-      </div>
-    </template>
+          {{ option.label }}
+        </ToggleGroupItem>
+      </ToggleGroup>
+    </div>
   </aside>
 </template>
 
