@@ -7553,9 +7553,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(125_000)
       const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
       await vi.advanceTimersByTimeAsync(10_000)
-      expect(rest.getMessages).toHaveBeenCalledTimes(
-        readsBeforeAnswer
-      )
+      expect(rest.getMessages).toHaveBeenCalledTimes(readsBeforeAnswer)
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
         'turn-1:call-1'
