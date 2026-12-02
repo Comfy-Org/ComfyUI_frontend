@@ -4,6 +4,7 @@ export type FrameMessage =
   | { type: 'token-wanted'; userId: string }
   | { type: 'step-shown'; step: 'models' }
   | { type: 'content-height'; height: number | null }
+  | { type: 'limit-shown'; shown: boolean }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -145,6 +146,10 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
         : null
     case 'content-height':
       return readContentHeight(data)
+    case 'limit-shown':
+      return typeof data.shown === 'boolean'
+        ? { type: 'limit-shown', shown: data.shown }
+        : null
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':
