@@ -35,8 +35,7 @@ export function nodeHandleMembers(
       update('setSerializeWidgets', { serializeWidgets }),
     setPosition: (position) => update('setPosition', { position }),
     setSize: (size) => update('setSize', { size }),
-    setSizeConstraints: (sizeConstraints) =>
-      update('setSizeConstraints', { sizeConstraints }),
+    fitHeight: () => update('fitHeight', { fitHeight: true }),
     remove: () => edits.removeNode(handle),
 
     inputs: slotCollection(handle, nodes, {

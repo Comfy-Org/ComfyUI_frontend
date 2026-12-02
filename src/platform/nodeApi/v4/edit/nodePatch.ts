@@ -16,8 +16,7 @@ import type {
   NodeMode,
   NodeShape,
   Point,
-  Size,
-  SizeConstraints
+  Size
 } from '@/platform/nodeApi/v4/types'
 import {
   checkedBoolean,
@@ -27,7 +26,7 @@ import {
   checkedPoint,
   checkedString
 } from './checkedArguments'
-import { checkedSizeConstraints, fitToConstraints } from './nodeSizing'
+import { fitHeight } from './nodeSizing'
 
 type NodeWrite = (node: LGraphNode) => boolean | void
 
@@ -55,7 +54,8 @@ export interface NodePatch {
   readonly serializeWidgets?: boolean
   readonly position?: Point
   readonly size?: Size
-  readonly sizeConstraints?: SizeConstraints
+  /** `true` sets the height to what the node needs, after `size`. */
+  readonly fitHeight?: true
 }
 
 /** A checked patch: its writes in a fixed order, and whether it turns widget saving off. */
@@ -90,7 +90,7 @@ const FIELDS = {
   serializeWidgets: true,
   position: true,
   size: true,
-  sizeConstraints: true
+  fitHeight: true
 } satisfies Record<keyof NodePatch, true>
 
 function fieldChecks(
@@ -157,9 +157,10 @@ function fieldChecks(
       const { width, height } = checkedDimensions(member, value)
       return (node) => node.setSize([width, height])
     },
-    sizeConstraints(value) {
-      const constraints = checkedSizeConstraints(member, value)
-      return (node) => fitToConstraints(node, constraints)
+    fitHeight(value) {
+      if (value !== true)
+        throw invalidArgument(member, 'fitHeight as true', value)
+      return fitHeight
     }
   }
 }

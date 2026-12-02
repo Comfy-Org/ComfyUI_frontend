@@ -148,10 +148,10 @@ export interface NodeHandle {
   /** The size of the node's body, title bar excluded. */
   setSize(size: Size): boolean
   /**
-   * Requests one size that fits them, once. A resize callback that runs during the call may set another size, which stands,
-   * and a later resize is not held to them.
+   * Sets the height, once, to what the node's slots and widgets need; the width stays. A resize callback that runs during the
+   * call may set another size, which stands. Nodes have no size limits.
    */
-  setSizeConstraints(constraints: SizeConstraints): boolean
+  fitHeight(): boolean
   /** Removes the node and its links. `false` too if it cannot be removed. */
   remove(): boolean
   /** The node's state now, frozen. */
@@ -181,16 +181,6 @@ export interface Size {
 export interface Bounds extends Point, Size {}
 
 export type NodeShape = 'default' | 'box' | 'round' | 'circle' | 'card'
-
-/** Limits in graph units, each zero or more. */
-export interface SizeConstraints {
-  readonly minWidth?: number
-  readonly minHeight?: number
-  readonly maxWidth?: number
-  readonly maxHeight?: number
-  /** Sets the height to what the node's slots and widgets need. */
-  readonly autoHeight?: boolean
-}
 
 export interface NodeSnapshot {
   readonly id: string

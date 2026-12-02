@@ -133,9 +133,9 @@ flowchart TD
 
 6. `updateNode(node, patch)` checks the whole patch and leaves omitted fields
    alone. Fields apply in a fixed order (title, mode, collapsed, colors,
-   shape, properties, serializeWidgets, position, size, sizeConstraints),
-   whatever the order of the patch's keys, so `size` and
-   `sizeConstraints` together fit the new size to the constraints.
+   shape, properties, serializeWidgets, position, size, fitHeight),
+   whatever the order of the patch's keys, so `size` and `fitHeight`
+   together fit the new size's height.
    - `mode` is `'always'`, `'never'` or `'bypass'`. LiteGraph's `ON_EVENT`
      and `ON_TRIGGER` have no name: ComfyUI gives them no meaning (the prompt
      builder skips only `NEVER` and `BYPASS`), no stored pack uses them, and
@@ -156,21 +156,18 @@ flowchart TD
      stays applied.
    - `position` and `size` need finite numbers, and a size cannot be
      negative. `size` goes through `node.setSize`, so `onResize` runs.
-7. `sizeConstraints` resizes the node into the limits once: width and height
-   are clamped between their minimum and maximum, and `autoHeight` first
-   sets the height to `node.computeSize()`'s. The fitted size is requested
-   once, through `setSize`; the node's `onResize` runs inside that call and
-   may set another size, which stands, so the size when the call returns can
-   be outside the limits. A later resize, by the user or a pack, is not held
-   to them either. Each limit must be finite and zero or more,
-   and a minimum may not exceed its maximum. Holding a node to limits needs a
-   host owner both renderers honor (see "Known gaps in the host"). Every
-   field stays in 4.0 because the converted packs use each one: of 86
-   calls in 50 packs, `autoHeight` is in 59 calls (33 packs), `minWidth` in
-   49 (36), `minHeight` in 38 (29), `maxWidth` in 6 (3) and `maxHeight` in
-   6 (3). The maximums fix a node to one size (mxToolkit's sliders,
-   radar-weight-node, a pose editor) or cap a viewer's height; with no
-   field unused, none is dropped.
+7. Nodes have no size limits, by intent. `fitHeight` (`NodeHandle.fitHeight()`)
+   sets the height once to `node.computeSize()`'s, keeping the width,
+   through `setSize`; the node's `onResize` runs inside that call and may set
+   another size, which stands. A patch takes it only as `fitHeight: true`.
+   - The 4.0 proposal's `sizeConstraints` (`setSizeConstraints`) also clamped
+     the node between `minWidth`, `minHeight`, `maxWidth` and `maxHeight`,
+     once. The limits are cut, and the patch field and the setter with them;
+     `updateNode` refuses `sizeConstraints` as an unknown field. Of 86
+     converted calls in 50 packs, `autoHeight` is in 59 (33 packs) and
+     becomes `fitHeight()`; the converter lists every call that set a limit
+     for a person. A clamp held for one call only, and holding a node to
+     limits would need a host owner both renderers honor.
 8. `resizable` is cut from 4.0, and with it `NodeHandle.setResizable`: a
    patch that names it is refused as an unknown field. A defined type's
    `presentation.resizable` (ADR-EXTENSIONS-NODE-API-0071 decision 10) stays,
@@ -575,7 +572,7 @@ document is no longer open.
 | `updateNode` `properties`                | `LGraphNode.setProperty` per name: `onPropertyChanged`, property widgets; `undefined` then deletes the name       | One step                                                               | `false`                                |
 | `updateNode` `serializeWidgets`          | `LGraphNode.serialize_widgets`; `false` refused on a node whose class sets `widgetsHoldUserContent` (decision 25) | One step; a load gives the type's own value                            | `false`                                |
 | `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                            | One step                                                               | `false`                                |
-| `updateNode` `size`, `sizeConstraints`   | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                            | One step                                                               | `false`                                |
+| `updateNode` `size`, `fitHeight`         | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                            | One step                                                               | `false`                                |
 | `updateNode` with several fields         | All of the above in one transaction                                                                               | One step for the patch                                                 | `false`                                |
 | `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                             | One step                                                               | `false`                                |
 | `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent             | One step                                                               | `undefined`, nothing added             |
@@ -640,12 +637,6 @@ ADR-EXTENSIONS-NODE-API-0070.
 - **Slot identity across undo** (decision 14). Ticket draft: _Title:_ "Give
   node slots an id that survives serialization". _Direction:_ a slot id kept
   in the saved workflow, as links keep theirs.
-- **Size limits after the call** (decision 7). LiteGraph's resize uses
-  `computeSize` and `constructor.min_height`, and the Vue renderer reads the
-  element's CSS `min-width` and measures content. Ticket draft: _Title:_
-  "Give nodes a declared minimum and maximum size that both renderers
-  honor". _Direction:_ a min/max size in the node's layout state, read by
-  `useNodeResize` and by LiteGraph's resize.
 - **Floating links on an input reorder** (decision 18).
   `replaceNodeInputs` does not move floating links, so after an input
   reorder a floating link names whichever input moved to its index. This is
@@ -700,9 +691,9 @@ ADR-EXTENSIONS-NODE-API-0070.
 - **Rolling back a failed batch.** Main has no inverse for most edits, and
   restoring the tracker's last snapshot would also discard edits the user
   made before the batch.
-- **Holding size constraints with a resize hook on the node**, as V2 did by
+- **Holding size limits with a resize hook on the node**, as V2 did by
   chaining `node.onResize`. The Vue renderer's resize does not call it, and
-  it put API behavior on host objects.
+  it put API behavior on host objects. Nodes have no size limits in 4.0.
 - **Putting a resizable choice back after the host's unpin**, with a
   graph-intent listener. It made a second writer of a host field, outside
   the edit runner and the undo step; the fix belongs in `pin()`.
