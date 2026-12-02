@@ -11,6 +11,23 @@ import { isCallback, isName, isObject } from './packArguments'
 
 type BackendMessages = (listener: (detail: unknown) => void) => Unsubscribe
 
+const REQUEST_INIT_FIELDS = [
+  'body',
+  'cache',
+  'credentials',
+  'headers',
+  'integrity',
+  'keepalive',
+  'method',
+  'mode',
+  'priority',
+  'redirect',
+  'referrer',
+  'referrerPolicy',
+  'signal',
+  'window'
+] as const satisfies readonly (keyof RequestInit)[]
+
 export function createBackendHandle(): BackendHandle {
   const copyOfPayload = payloadCopier()
   const messagesByEvent = new Map<string, BackendMessages>()
@@ -26,7 +43,7 @@ export function createBackendHandle(): BackendHandle {
       if (init !== undefined && !isObject(init)) {
         throw invalidArgument('backend.fetch', 'request options', init)
       }
-      const { headers, ...options } = init ?? {}
+      const { headers, ...options } = requestInitOf(init ?? {})
       return api.fetchApi(path, { ...options, headers: headersOf(headers) })
     },
 
@@ -103,6 +120,14 @@ function payloadCopier(): (event: string, detail: unknown) => unknown {
 
 function isBlob(value: object): boolean {
   return value instanceof Blob
+}
+
+function requestInitOf(init: object): RequestInit {
+  const picked: Record<string, unknown> = {}
+  for (const field of REQUEST_INIT_FIELDS) {
+    if (field in init) picked[field] = Reflect.get(init, field)
+  }
+  return picked
 }
 
 function headersOf(headers: HeadersInit | undefined): Headers {

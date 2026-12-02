@@ -88,6 +88,51 @@ describe('calling the backend', () => {
     expect(headers).toEqual({ 'X-Pack': 'yes' })
   })
 
+  it('hands the host client only fetch’s own request options, not the client’s timeout, auth callbacks or retry switch', async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response('done'))
+    const fetchApi = vi.spyOn(api, 'fetchApi')
+    const onAuthHeader = vi.fn()
+    const onAuthScheme = vi.fn()
+    const onAuthCredential = vi.fn()
+    const requestInit = {
+      method: 'PUT',
+      body: 'payload',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      integrity: 'sha256-abc',
+      keepalive: true,
+      mode: 'same-origin',
+      priority: 'low',
+      redirect: 'error',
+      referrer: '',
+      referrerPolicy: 'no-referrer'
+    } satisfies RequestInit
+
+    const withClientOptions = {
+      ...requestInit,
+      timeoutMs: null,
+      onAuthHeader,
+      onAuthScheme,
+      onAuthCredential,
+      skipStatusRetry: true
+    }
+
+    await backendApi().fetch('/my-pack/items', withClientOptions)
+
+    const [[, given]] = fetchApi.mock.calls
+    const expectedKeys = [...Object.keys(requestInit), 'headers']
+    expect(Object.keys(given ?? {})).toEqual(
+      expect.arrayContaining(expectedKeys)
+    )
+    expect(Object.keys(given ?? {})).toHaveLength(expectedKeys.length)
+    expect(onAuthHeader).not.toHaveBeenCalled()
+    expect(onAuthScheme).not.toHaveBeenCalled()
+    expect(onAuthCredential).not.toHaveBeenCalled()
+    const [, init] = vi.mocked(fetch).mock.calls[0]
+    expect(init).toMatchObject(requestInit)
+    expect(init?.signal).toBeInstanceOf(AbortSignal)
+  })
+
   it('reads the pack headers once', async () => {
     vi.mocked(fetch).mockResolvedValue(new Response('done'))
     const readHeaders = vi.fn(() => ({ 'X-Pack': 'yes' }))
@@ -109,6 +154,30 @@ describe('calling the backend', () => {
     vi.mocked(fetch).mockResolvedValue(new Response('no', { status: 500 }))
 
     expect((await backendApi().fetch('/my-pack/items')).status).toBe(500)
+  })
+
+  it('rejects with a TimeoutError when no response headers arrive within 60 seconds', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    vi.mocked(fetch).mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason)
+          )
+        })
+    )
+
+    const settled = vi.fn()
+    const response = backendApi().fetch('/my-pack/slow')
+    response.catch(settled)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(settled).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(response).rejects.toMatchObject({ name: 'TimeoutError' })
   })
 
   it('rejects as fetch does when the server cannot be reached', async () => {

@@ -44,7 +44,8 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
    `LocalizationCatalog.phrases`, which a stored pack's catalog may hold; the
    one argument not field-checked is `backend.fetch`'s `init`, which is
    `fetch`'s own `RequestInit`: it must be an object, and headers `Headers`
-   cannot take are refused, but its fields pass as `fetch` takes them. A scan of the converted packs' literal calls found no
+   cannot take are refused, and only its `RequestInit` fields are passed on,
+   as `fetch` takes them (decision 16). A scan of the converted packs' literal calls found no
    unknown field. A number must be finite.
    An id a host store keys a plain object by must not be a name every object
    inherits (`__proto__`, `constructor`, `toString`; `isStoreKey`):
@@ -72,7 +73,7 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
    | `commands.run`                                  | resolves `false` for an unknown id; a command that throws is reported                                           |
    | `ui.prompt`                                     | resolves `undefined` when canceled                                                                              |
    | `settings.set`                                  | rejects when the server cannot be reached                                                                       |
-   | `backend.fetch`                                 | rejects as `fetch` does; any status resolves                                                                    |
+   | `backend.fetch`                                 | rejects as `fetch` does, or with a `TimeoutError` after 60 s without response headers; any status resolves      |
    | `defs.refresh`                                  | rejects if fetching failed; `false` if the host did not apply them                                              |
    | `queue.run`, `workflow.open`                    | resolve `false` (ADR-EXTENSIONS-NODE-API-0075); `queue.run` rejects, as Run does, if the prompt cannot be built |
    | `queue.interrupt`                               | resolves either way; the host logs the failure                                                                  |
@@ -217,10 +218,15 @@ calls, counted by the census of 128 stored packs (`census/CENSUS.md`,
     credentials, user header, timeout and retries the host adds to its own
     calls. The pack's headers are copied into a new `Headers` first, so the
     credentials the client adds are not written into the pack's object;
-    headers `Headers` cannot take are refused, naming `backend.fetch`. It
-    keeps `fetch`'s contract: it resolves with the response whatever its
-    status, and rejects when the server cannot be reached, as `fetchApi`
-    does. This is the one call here whose failure is not a value: a pack
+    headers `Headers` cannot take are refused, naming `backend.fetch`. Only
+    the `RequestInit` fields are passed on, picked by name: the client's own
+    options (`timeoutMs`, `onAuthHeader`, `onAuthScheme`, `onAuthCredential`,
+    `skipStatusRetry`) would let a pack turn off the host's request bound or
+    read which kind of credential the host sent. It keeps `fetch`'s
+    contract: it resolves with the response whatever its status, and
+    rejects when the server cannot be reached, as `fetchApi` does, or with a
+    `TimeoutError` when no response headers arrive within 60 seconds
+    (`FETCH_RESPONSE_HEADERS_TIMEOUT_MS`). This is the one call here whose failure is not a value: a pack
     replacing `api.fetchApi` or `fetch` expects that contract, and wrapping
     the response would hide the status and body it reads.
 17. `on(event, listener)` (18 / 53) hears the client's
