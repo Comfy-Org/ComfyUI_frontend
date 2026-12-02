@@ -482,6 +482,20 @@ describe('usePlatformFrameStore', () => {
       expect(store.contentHeight).toBeNull()
     })
 
+    it('forgets that the first page was signed out', () => {
+      vi.useFakeTimers()
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      store.attach(frame)
+
+      receive({ type: 'ready', signedIn: false }, frame)
+      expect(store.isSignedOut).toBe(true)
+      vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
+
+      expect(store.isSignedOut).toBe(false)
+    })
+
     it('waits for the reloaded page to answer', () => {
       vi.useFakeTimers()
       const store = usePlatformFrameStore()
