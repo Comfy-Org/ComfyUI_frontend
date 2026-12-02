@@ -1,5 +1,6 @@
 import { expect, mergeTests } from '@playwright/test'
 
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
@@ -72,5 +73,70 @@ test.describe(
         }
       })
     }
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24678#discussion_r4771055802
+    test('updates the restored failed run when its approval refusal replays', async ({
+      agentPanel,
+      acceptedTurns,
+      getAgentSocket,
+      nextAgentSocket,
+      page
+    }) => {
+      const prompt = 'Run this workflow'
+      await agentPanel.open()
+      await agentPanel.sendMessage(prompt)
+      await expect(agentPanel.stopButton).toBeVisible()
+      await expect.poll(() => acceptedTurns.length).toBe(1)
+      const { thread_id, message_id, workflow_id } = acceptedTurns[0]
+      const run = { tool_call_id: 'call-run', tool_name: 'run' }
+
+      await page.route(`**/api/agent/threads/${thread_id}/messages`, (route) =>
+        route.fulfill(
+          jsonRoute([
+            {
+              id: 'user-run',
+              turn_id: message_id,
+              thread_id,
+              workflow_id,
+              role: 'user',
+              status: 'complete',
+              seq: 1,
+              content: { text: prompt }
+            },
+            {
+              id: message_id,
+              turn_id: message_id,
+              thread_id,
+              role: 'assistant',
+              status: 'streaming',
+              seq: 2,
+              content: {
+                tool_calls: [{ ...run, id: run.tool_call_id, status: 'error' }]
+              }
+            }
+          ])
+        )
+      )
+
+      await getAgentSocket()
+      const restoredSocket = nextAgentSocket()
+      await agentPanel.reload()
+      await expect(agentPanel.activityRows).toHaveText(['Run'])
+
+      pushAgentEvent(await restoredSocket, {
+        type: 'agent_tool_call',
+        data: {
+          ...run,
+          thread_id,
+          message_id,
+          status: 'error',
+          error_code: 'approval_required'
+        }
+      })
+
+      await expect(agentPanel.activityRows).toHaveText([
+        'Workflow run blocked because approval could not be verified'
+      ])
+    })
   }
 )
