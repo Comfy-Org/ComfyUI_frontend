@@ -237,6 +237,26 @@ describe('AssetBrowserModal', () => {
       expect(onClose).toHaveBeenCalled()
     })
 
+    it('keeps the browser open when it was opened from a node to pick a model', async () => {
+      askAgentPort.canAskAgent.value = true
+      const user = userEvent.setup()
+      const onClose = vi.fn()
+      renderModal({
+        nodeType: 'CheckpointLoaderSimple',
+        overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
+        onClose
+      })
+
+      await user.type(screen.getByRole('combobox'), 'juggernaut')
+      await waitFor(() => expect(askLink()).toBeInTheDocument())
+      await user.click(askLink()!)
+
+      expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
+        expect.objectContaining({ entryPoint: 'model_search' })
+      )
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
     it('leaves the agent out when it is off', async () => {
       askAgentPort.canAskAgent.value = false
       const user = userEvent.setup()

@@ -290,7 +290,7 @@ const ASSET_SEARCH_ASK_KEY = isCloud
 
 function askAgentAboutSearch() {
   const query = agentQuery.value
-  handleClose()
+  if (props.nodeType === undefined) handleClose()
   void askAgentPort.askAgentAboutIssues(modelSearchAgentContext(query))
 }
 
