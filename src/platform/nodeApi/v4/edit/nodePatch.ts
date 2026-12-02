@@ -27,11 +27,7 @@ import {
   checkedPoint,
   checkedString
 } from './checkedArguments'
-import {
-  checkedSizeConstraints,
-  chooseResizable,
-  fitToConstraints
-} from './nodeSizing'
+import { checkedSizeConstraints, fitToConstraints } from './nodeSizing'
 
 type NodeWrite = (node: LGraphNode) => boolean | void
 
@@ -60,7 +56,6 @@ export interface NodePatch {
   readonly position?: Point
   readonly size?: Size
   readonly sizeConstraints?: SizeConstraints
-  readonly resizable?: boolean
 }
 
 /** A checked patch: its writes in a fixed order, and whether it turns widget saving off. */
@@ -95,8 +90,7 @@ const FIELDS = {
   serializeWidgets: true,
   position: true,
   size: true,
-  sizeConstraints: true,
-  resizable: true
+  sizeConstraints: true
 } satisfies Record<keyof NodePatch, true>
 
 function fieldChecks(
@@ -166,10 +160,6 @@ function fieldChecks(
     sizeConstraints(value) {
       const constraints = checkedSizeConstraints(member, value)
       return (node) => fitToConstraints(node, constraints)
-    },
-    resizable(value) {
-      const allowed = checkedBoolean(member, 'resizable', value)
-      return (node) => chooseResizable(node, { resizable: allowed })
     }
   }
 }

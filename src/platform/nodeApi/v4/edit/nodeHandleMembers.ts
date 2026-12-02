@@ -37,7 +37,6 @@ export function nodeHandleMembers(
     setSize: (size) => update('setSize', { size }),
     setSizeConstraints: (sizeConstraints) =>
       update('setSizeConstraints', { sizeConstraints }),
-    setResizable: (resizable) => update('setResizable', { resizable }),
     remove: () => edits.removeNode(handle),
 
     inputs: slotCollection(handle, nodes, {

@@ -133,8 +133,8 @@ flowchart TD
 
 6. `updateNode(node, patch)` checks the whole patch and leaves omitted fields
    alone. Fields apply in a fixed order (title, mode, collapsed, colors,
-   shape, properties, serializeWidgets, position, size, sizeConstraints,
-   resizable), whatever the order of the patch's keys, so `size` and
+   shape, properties, serializeWidgets, position, size, sizeConstraints),
+   whatever the order of the patch's keys, so `size` and
    `sizeConstraints` together fit the new size to the constraints.
    - `mode` is `'always'`, `'never'` or `'bypass'`. LiteGraph's `ON_EVENT`
      and `ON_TRIGGER` have no name: ComfyUI gives them no meaning (the prompt
@@ -171,14 +171,15 @@ flowchart TD
    6 (3). The maximums fix a node to one size (mxToolkit's sliders,
    radar-weight-node, a pose editor) or cap a viewer's height; with no
    field unused, none is dropped.
-8. `resizable` sets the node's flag to the pack's choice unless the node is
-   pinned, as the host keeps a pinned node unresizable. The API keeps no
-   copy of the choice: LiteGraph's `pin()` sets the flag to `!pinned`, so
-   pinning and unpinning a node makes it resizable whatever the pack chose,
-   and the API keeps that host behavior
+8. `resizable` is cut from 4.0, and with it `NodeHandle.setResizable`: a
+   patch that names it is refused as an unknown field. A defined type's
+   `presentation.resizable` (ADR-EXTENSIONS-NODE-API-0071 decision 10) stays,
+   so a pack still says once, per type, that the user may not resize its
+   nodes. One converted pack called the setter (rgthree-comfy's reroute, 5
+   sites, from a property the user toggles); the converter lists them for a
+   person. LiteGraph's `pin()` still sets the flag to `!pinned`, so unpinning
+   a node of such a type makes it resizable
    ([#23731](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23731)).
-   The flag is not saved, so a node undo or a load rebuilds has the type's
-   own. There is no `isResizable()`: no stored pack reads it back.
 9. `removeNode(node)` removes the node through `LGraph.remove`, which removes
    its links. It returns `false` if the node is gone or the host keeps it
    (`ignore_remove`).
@@ -575,7 +576,6 @@ document is no longer open.
 | `updateNode` `serializeWidgets`          | `LGraphNode.serialize_widgets`; `false` refused on a node whose class sets `widgetsHoldUserContent` (decision 25) | One step; a load gives the type's own value                            | `false`                                |
 | `updateNode` `position`                  | `LGraphNode.pos` setter: a `moveNode` layout operation                                                            | One step                                                               | `false`                                |
 | `updateNode` `size`, `sizeConstraints`   | `LGraphNode.setSize`: a `resizeNode` layout operation, then `onResize`                                            | One step                                                               | `false`                                |
-| `updateNode` `resizable`                 | `LGraphNode.resizable` (node state store); the host's unpin sets it to `true`                                     | No step: not saved                                                     | `false`                                |
 | `updateNode` with several fields         | All of the above in one transaction                                                                               | One step for the patch                                                 | `false`                                |
 | `removeNode`                             | `LGraph.remove`: links, stores, selection, `node:removed`, `remove_node` graph intent                             | One step                                                               | `false`                                |
 | `addNode`                                | `LiteGraph.createNode`, then `LGraph.add`: id, stores, layout, `onNodeAdded`, `add_node` graph intent             | One step                                                               | `undefined`, nothing added             |
@@ -675,14 +675,11 @@ ADR-EXTENSIONS-NODE-API-0070.
   ADR-EXTENSIONS-NODE-API-0071 decision 28).
 - **Unpinning makes a node resizable** (decision 8,
   [#23731](https://github.com/Comfy-Org/ComfyUI_frontend/issues/23731)).
-  `updateNode`'s `resizable: false` and a definition's
-  `presentation.resizable: false` last until the user unpins the node.
+  A definition's `presentation.resizable: false` lasts until the user
+  unpins the node.
   _Direction:_ leave `resizable` alone in `pin()` and `configure()`, and have
   the resize paths check `pinned` as well; `chooseResizable` in
   `edit/nodeSizing.ts` then sets the flag to the choice alone.
-- **A resizable choice after undo** (decision 8). Undo rebuilds nodes from
-  the saved workflow, which does not hold the flag. Saving it would change
-  the workflow format.
 
 ## Alternatives considered
 

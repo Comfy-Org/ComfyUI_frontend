@@ -152,8 +152,6 @@ export interface NodeHandle {
    * and a later resize is not held to them.
    */
   setSizeConstraints(constraints: SizeConstraints): boolean
-  /** Not saved. A pinned node cannot be resized, and unpinning makes it resizable whatever was chosen. */
-  setResizable(resizable: boolean): boolean
   /** Removes the node and its links. `false` too if it cannot be removed. */
   remove(): boolean
   /** The node's state now, frozen. */

@@ -63,8 +63,7 @@ describe('node edits', () => {
       properties: { ...node.properties },
       serializeWidgets: node.serialize_widgets,
       pos: Array.from(node.pos),
-      size: Array.from(node.size),
-      resizable: node.resizable
+      size: Array.from(node.size)
     }
   }
 
@@ -401,7 +400,7 @@ describe('node edits', () => {
         'a minimum height above the maximum',
         { sizeConstraints: { minHeight: 9, maxHeight: 3 } }
       ],
-      ['resizable that is not a boolean', { resizable: 'no' }]
+      ['a resizable flag, cut from 4.0', { resizable: false }]
     ]
 
     function circular() {
@@ -603,8 +602,7 @@ describe('node handle edit methods', () => {
       'setSizeConstraints',
       (h) => h.setSizeConstraints({ minWidth: 500 }),
       { sizeConstraints: { minWidth: 500 } }
-    ],
-    ['setResizable', (h) => h.setResizable(false), { resizable: false }]
+    ]
   ]
 
   it.for(wrappers)('%s is updateNode with one field', ([, wrapper, patch]) => {
@@ -619,7 +617,6 @@ describe('node handle edit methods', () => {
       id: viaHandle.handle.id
     })
     expect(viaHandle.node.properties).toEqual(viaEdit.node.properties)
-    expect(viaHandle.node.resizable).toBe(viaEdit.node.resizable)
     expect(viaHandle.node.serialize_widgets).toBe(
       viaEdit.node.serialize_widgets
     )
@@ -770,56 +767,13 @@ describe('node handle edit methods', () => {
     })
   })
 
-  describe('resizable', () => {
-    it('sets the node to what the pack chose', () => {
-      const { node, handle } = add()
+  it('has no way to make a node resizable or not: a definition’s presentation says so', () => {
+    const { handle } = add()
 
-      expect(handle.setResizable(false)).toBe(true)
-      expect(node.resizable).toBe(false)
-      expect(handle.setResizable(true)).toBe(true)
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a pack’s refusal while the node is pinned, and the host’s unpin makes the node resizable again', () => {
-      const { node, handle } = add()
-      handle.setResizable(false)
-
-      node.pin(true)
-      expect(node.resizable).toBe(false)
-      node.pin(false)
-
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a pinned node from being resized when the pack allows it, until the unpin', () => {
-      const { node, handle } = add()
-      node.pin(true)
-
-      handle.setResizable(true)
-
-      expect(node.resizable).toBe(false)
-
-      node.pin(false)
-
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a refusal made after the unpin', () => {
-      const { node, handle } = add()
-      node.pin(true)
-      node.pin(false)
-
-      handle.setResizable(false)
-
-      expect(node.resizable).toBe(false)
-    })
-
-    it('changes nothing once the node is gone', () => {
-      const { node, handle } = add()
-      graph.remove(node)
-
-      expect(handle.setResizable(false)).toBe(false)
-      expect(node.resizable).not.toBe(false)
-    })
+    expect(handle).not.toHaveProperty('setResizable')
+    expectRefusal(
+      () => edit.updateNode(handle, { resizable: false }),
+      'updateNode'
+    )
   })
 })
