@@ -2715,7 +2715,15 @@ describe('agent_turn_status', () => {
       turn_id: 't1',
       content: {
         text: '',
-        thinking: [{ text: 'Round one.', tool_call_id: 'call-1' }]
+        thinking: [{ text: 'Round one.', tool_call_id: 'call-1' }],
+        tool_calls: [
+          {
+            id: 'audit-row-1',
+            tool_call_id: 'call-1',
+            tool_name: 'add_node',
+            status: 'success'
+          }
+        ]
       }
     }
     return normalizeAgentTranscript([streamingRow]).messages[0]
@@ -2761,6 +2769,95 @@ describe('agent_turn_status', () => {
     expect(message.waitHint).toEqual(waited)
     expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
   })
+
+  it('keeps a live wait when a completed tool frame is replayed', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(toolCall('add_node', 'success', 'call-1'))
+    transport.ingest(toolCall('add_node', 'running', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it('publishes a draft withdrawal on a replayed completed tool frame without ending the wait episode', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls.at(-1)?.[0].waitHint
+    const callsBeforeReplay = emit.mock.calls.length
+
+    transport.ingest(toolCall('add_node', 'success', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual(waited)
+    expect(message.thinking).toBe(false)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(message.waitHint).toEqual(waited)
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+  })
+
+  it('clears waitHint when a new tool starts or a restored running tool settles', () => {
+    const withNewTool = drive([
+      turnStatus({ reason: 'turn_user_full' }),
+      toolCall('add_node', 'running', 'call-new')
+    ])
+    expect(withNewTool.waitHint).toBeUndefined()
+
+    const restoredRunning = createAssistantMessage(T)
+    restoredRunning.parts.push({
+      type: 'tool',
+      callId: 'call-running',
+      name: 'add_node',
+      state: 'streaming'
+    })
+    const transport = createAgentEventTransport(restoredRunning, vi.fn())
+    transport.ingest(turnStatus({ reason: 'turn_user_full' }))
+    transport.ingest(toolCall('add_node', 'success', 'call-running'))
+    expect(restoredRunning.waitHint).toBeUndefined()
+  })
+
+  it('keeps a live wait when empty draft withdrawals arrive without an open draft', () => {
+    const message = createAssistantMessage(T)
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(draft(''))
+    transport.ingest(thinkingDraft(''))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it.for(['pause', 'fail'] as const)(
+    'ignores %s status frames when no wait is active',
+    (phase) => {
+      const message = createAssistantMessage(T)
+      const emit = vi.fn<(m: AssistantMessage) => void>()
+      const transport = createAgentEventTransport(message, emit)
+
+      transport.ingest(turnStatus({ phase, reason: 'no_funds' }))
+
+      expect(emit).not.toHaveBeenCalled()
+      expect(message.waitHint).toBeUndefined()
+    }
+  )
 
   it('clears waitHint when the turn settles', () => {
     const message = createAssistantMessage(T)

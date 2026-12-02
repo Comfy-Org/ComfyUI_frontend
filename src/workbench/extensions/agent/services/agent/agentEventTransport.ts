@@ -53,6 +53,7 @@ type AgentTurnStatusEvent = Extract<
   AgentChatEvent,
   { type: 'agent_turn_status' }
 >
+type WorkEventOutcome = 'none' | 'publish' | 'work'
 
 type AgentToolCallEvent = Extract<AgentChatEvent, { type: 'agent_tool_call' }>
 type AgentActiveTabEvent = Extract<AgentChatEvent, { type: 'agent_active_tab' }>
@@ -121,12 +122,19 @@ const TOOLS_THAT_KEEP_ANSWER_DRAFT: ReadonlySet<string> = new Set([
   'forget'
 ])
 
-function updateSkill(part: ToolPart, skill: string | null | undefined): void {
-  if (skill) part.skill = skill
+function updateSkill(
+  part: ToolPart,
+  skill: string | null | undefined
+): boolean {
+  if (!skill || part.skill === skill) return false
+  part.skill = skill
+  return true
 }
 
-function updateDownload(part: ToolPart, download: string | undefined): void {
-  if (download) part.download = download
+function updateDownload(part: ToolPart, download: string | undefined): boolean {
+  if (!download || part.download === download) return false
+  part.download = download
+  return true
 }
 
 export function createAgentEventTransport(
@@ -292,8 +300,9 @@ export function createAgentEventTransport(
     status: 'success' | 'error',
     durationMs: number | undefined,
     data: AgentToolCallEvent['data']
-  ): void {
-    if (part.state === 'done' && part.ok === (status === 'success')) return
+  ): boolean {
+    if (part.state === 'done' && part.ok === (status === 'success'))
+      return false
     part.ok = status === 'success'
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)
@@ -303,17 +312,17 @@ export function createAgentEventTransport(
     const confirmation = canvasConfirmationFor(part, status, correlation)
     if (confirmation === 'none') {
       part.state = 'done'
-      return
+      return true
     }
     if (confirmation === 'unavailable') {
       settlePendingCanvasSync(part, { canvasConfirmed: false })
-      return
+      return true
     }
     if (canvasWasObserved(correlation, baseline)) {
       settlePendingCanvasSync(part, {
         canvasConfirmed: observedCanvasOutcome(correlation)
       })
-      return
+      return true
     }
     pendingCanvasSync.set(part, {
       correlation,
@@ -322,10 +331,27 @@ export function createAgentEventTransport(
         emit(snapshotMessage(message))
       }, STALE_AFTER_MS)
     })
+    return true
   }
 
-  function handleToolCallEvent(data: AgentToolCallEvent['data']): void {
+  function isCompletedToolReplay(data: AgentToolCallEvent['data']): boolean {
+    const existing = tools.get(data.tool_call_id)
+    if (existing?.state !== 'done') return false
+    return (
+      data.status === 'running' || existing.ok === (data.status === 'success')
+    )
+  }
+
+  function clearThinkingState(): boolean {
+    if (!message.thinking && message.thinkingText === undefined) return false
+    message.thinking = false
+    message.thinkingText = undefined
+    return true
+  }
+
+  function handleToolCallEvent(data: AgentToolCallEvent['data']): boolean {
     let part = tools.get(data.tool_call_id)
+    let changed = false
     if (!part) {
       part = {
         type: 'tool',
@@ -337,27 +363,39 @@ export function createAgentEventTransport(
       tools.set(data.tool_call_id, part)
       message.parts.push(part)
       canvasSyncBaseline.set(part, canvasSyncOutcomeAtStart)
+      changed = true
     }
-    part.name = data.tool_name
-    updateSkill(part, data.skill)
-    updateDownload(part, data.download)
+    if (part.name !== data.tool_name) {
+      part.name = data.tool_name
+      changed = true
+    }
+    changed = updateSkill(part, data.skill) || changed
+    changed = updateDownload(part, data.download) || changed
     if (data.status !== 'running') {
-      resolveToolCallState(part, data.status, data.duration_ms, data)
+      changed =
+        resolveToolCallState(part, data.status, data.duration_ms, data) ||
+        changed
     }
+    return changed
   }
 
-  function handleToolCallFrame(data: AgentToolCallEvent['data']): void {
+  function handleToolCallFrame(
+    data: AgentToolCallEvent['data']
+  ): WorkEventOutcome {
+    const completedReplay = isCompletedToolReplay(data)
+    let changed: boolean
     if (TOOLS_THAT_KEEP_ANSWER_DRAFT.has(data.tool_name)) {
-      answerToolRunning = data.status === 'running'
-      dropThinkingDraft()
+      if (!completedReplay) answerToolRunning = data.status === 'running'
+      changed = dropThinkingDraft()
     } else {
-      dropDrafts()
+      changed = dropDrafts()
     }
-    closeOpenText()
-    closeOpenThinking()
-    message.thinking = false
-    message.thinkingText = undefined
-    handleToolCallEvent(data)
+    changed = closeOpenText() || changed
+    changed = closeOpenThinking() || changed
+    changed = clearThinkingState() || changed
+    changed = handleToolCallEvent(data) || changed
+    if (!changed) return 'none'
+    return completedReplay ? 'publish' : 'work'
   }
 
   function handleActiveTabEvent(data: AgentActiveTabEvent['data']): boolean {
@@ -427,18 +465,17 @@ export function createAgentEventTransport(
     )
   }
 
-  function handleThinkingEvent(data: AgentThinkingEvent['data']): boolean {
-    if (roundWasRestored(data.tool_call_id)) {
-      const withdrewDraft = thinkingDraft !== null
-      dropThinkingDraft()
-      return withdrewDraft
-    }
+  function handleThinkingEvent(
+    data: AgentThinkingEvent['data']
+  ): WorkEventOutcome {
+    if (roundWasRestored(data.tool_call_id))
+      return dropThinkingDraft() ? 'publish' : 'none'
     closeOpenText()
     adoptThinkingDraft()
     message.thinking = true
     ;(openThinking ?? openNewThinking()).text += data.delta
     message.thinkingText = openThinking?.text
-    return true
+    return 'work'
   }
 
   function adoptThinkingDraft(): void {
@@ -451,11 +488,8 @@ export function createAgentEventTransport(
 
   function handleThinkingDraftEvent(
     data: AgentThinkingDraftEvent['data']
-  ): void {
-    if (!data.text) {
-      if (thinkingDraft) dropThinkingDraft()
-      return
-    }
+  ): WorkEventOutcome {
+    if (!data.text) return dropThinkingDraft() ? 'publish' : 'none'
     if (!thinkingDraft) {
       closeOpenText()
       closeOpenThinking()
@@ -467,6 +501,7 @@ export function createAgentEventTransport(
     thinkingDraft.text = data.text
     message.thinking = true
     message.thinkingText = data.text
+    return 'work'
   }
 
   function keepAnswerDraftLast(): void {
@@ -475,14 +510,15 @@ export function createAgentEventTransport(
     message.parts = [...message.parts.filter((part) => part !== answer), answer]
   }
 
-  function dropThinkingDraft(): void {
-    if (!thinkingDraft) return
+  function dropThinkingDraft(): boolean {
+    if (!thinkingDraft) return false
     const stale = thinkingDraft
     if (openThinking === stale) openThinking = null
     message.parts = message.parts.filter((part) => part !== stale)
     thinkingDraft = null
     message.thinking = false
     message.thinkingText = undefined
+    return true
   }
 
   function handleAskResolvedEvent(
@@ -498,8 +534,6 @@ export function createAgentEventTransport(
     return true
   }
 
-  /** Applies one `agent_message_delta` frame: appends its delta to the open
-   * text part, opening one first if none is open. */
   function handleMessageDeltaEvent(data: AgentMessageDeltaEvent['data']): void {
     dropDrafts()
     closeOpenThinking()
@@ -508,11 +542,11 @@ export function createAgentEventTransport(
     ;(openText ?? openNewText()).text += data.delta
   }
 
-  function closeOpenText(): void {
-    if (openText) {
-      openText.state = 'done'
-      openText = null
-    }
+  function closeOpenText(): boolean {
+    if (!openText) return false
+    openText.state = 'done'
+    openText = null
+    return true
   }
 
   function openNewText(): TextPart {
@@ -522,23 +556,26 @@ export function createAgentEventTransport(
     return part
   }
 
-  function dropDraft(): void {
-    if (!draft) return
+  function dropDraft(): boolean {
+    if (!draft) return false
     const stale = draft
     message.parts = message.parts.filter((part) => part !== stale)
     draft = null
+    return true
   }
 
-  function dropDrafts(): void {
-    dropDraft()
-    dropThinkingDraft()
+  function dropDrafts(): boolean {
+    const droppedAnswer = dropDraft()
+    const droppedThinking = dropThinkingDraft()
+    return droppedAnswer || droppedThinking
   }
 
-  /** Applies one `agent_message_draft` frame: the whole reply so far replaces
-   * the last draft, and an empty one withdraws it. */
-  function handleMessageDraftEvent(data: AgentMessageDraftEvent['data']): void {
-    if (data.text) showDraft(data.text)
-    else dropDraft()
+  function handleMessageDraftEvent(
+    data: AgentMessageDraftEvent['data']
+  ): WorkEventOutcome {
+    if (!data.text) return dropDraft() ? 'publish' : 'none'
+    showDraft(data.text)
+    return 'work'
   }
 
   function showDraft(text: string): void {
@@ -553,13 +590,13 @@ export function createAgentEventTransport(
     draft.text = text
   }
 
-  function closeOpenThinking(): void {
-    if (openThinking) {
-      openThinking.state = 'done'
-      const durationMs = Date.now() - openThinkingStartedAt
-      if (durationMs > 0) openThinking.durationMs = durationMs
-      openThinking = null
-    }
+  function closeOpenThinking(): boolean {
+    if (!openThinking) return false
+    openThinking.state = 'done'
+    const durationMs = Date.now() - openThinkingStartedAt
+    if (durationMs > 0) openThinking.durationMs = durationMs
+    openThinking = null
+    return true
   }
 
   function openNewThinking(): ThinkingPart {
@@ -607,54 +644,44 @@ export function createAgentEventTransport(
       | { type: 'agent_message_delta' }
       | { type: 'agent_message_draft' }
     >
-  ): boolean {
+  ): WorkEventOutcome {
     switch (event.type) {
       case 'agent_thinking':
         return handleThinkingEvent(event.data)
       case 'agent_message_delta':
         handleMessageDeltaEvent(event.data)
-        return true
+        return 'work'
       case 'agent_message_draft':
-        handleMessageDraftEvent(event.data)
-        return true
+        return handleMessageDraftEvent(event.data)
       case 'agent_thinking_draft':
-        handleThinkingDraftEvent(event.data)
-        return true
+        return handleThinkingDraftEvent(event.data)
     }
   }
 
-  function applyWorkEvent(event: AgentWorkEvent): boolean {
+  function applyWorkEvent(event: AgentWorkEvent): WorkEventOutcome {
     switch (event.type) {
       case 'agent_tool_call':
-        handleToolCallFrame(event.data)
-        return true
+        return handleToolCallFrame(event.data)
       case 'agent_active_tab':
-        return handleActiveTabEvent(event.data)
+        return handleActiveTabEvent(event.data) ? 'work' : 'none'
       case 'agent_ask':
-        return handleAskEvent(event.data)
+        return handleAskEvent(event.data) ? 'work' : 'none'
       case 'agent_ask_resolved':
-        return handleAskResolvedEvent(event.data)
+        return handleAskResolvedEvent(event.data) ? 'work' : 'none'
       case 'agent_extension_changed':
         handleExtensionChangedEvent(event.data)
-        return true
+        return 'work'
       default:
         return applyContentEvent(event)
     }
   }
 
-  function droppedRestoredThinking(event: AgentNonTerminalEvent): boolean {
-    return (
-      event.type === 'agent_thinking' &&
-      roundWasRestored(event.data.tool_call_id)
-    )
-  }
-
   function applyChatEvent(event: AgentNonTerminalEvent): boolean {
     if (event.type === 'agent_turn_status')
       return applyTurnStatusEvent(event.data)
-    const changed = applyWorkEvent(event)
-    if (changed && !droppedRestoredThinking(event)) message.waitHint = undefined
-    return changed
+    const outcome = applyWorkEvent(event)
+    if (outcome === 'work') message.waitHint = undefined
+    return outcome !== 'none'
   }
 
   function ingest(event: AgentChatEvent): void {
