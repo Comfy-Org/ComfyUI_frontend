@@ -11,6 +11,7 @@ import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingCont
 
 import { useAccountPreconditionDialog } from './useAccountPreconditionDialog'
 
+vi.mock(import('firebase/auth'))
 vi.mock(import('@/services/dialogService'))
 vi.mock(import('@/composables/auth/useAuthDialogs'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
