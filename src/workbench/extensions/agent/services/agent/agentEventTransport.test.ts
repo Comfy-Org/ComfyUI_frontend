@@ -2705,6 +2705,63 @@ describe('agent_turn_status', () => {
     expect(message.waitHint).toBeUndefined()
   })
 
+  function restoredRound(): AssistantMessage {
+    const streamingRow: AgentMessages[number] = {
+      id: 'row-1',
+      thread_id: 'thread-1',
+      seq: 1,
+      role: 'assistant',
+      status: 'streaming',
+      turn_id: 't1',
+      content: {
+        text: '',
+        thinking: [{ text: 'Round one.', tool_call_id: 'call-1' }]
+      }
+    }
+    return normalizeAgentTranscript([streamingRow]).messages[0]
+  }
+
+  it('keeps a live wait when a restored round replays its thinking frame', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls[0][0].waitHint
+
+    transport.ingest(thinking('Round one.', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+    expect(thinkingTexts(message)).toEqual(['Round one.'])
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(emit).toHaveBeenCalledTimes(1)
+    expect(message.waitHint).toEqual(waited)
+  })
+
+  it('publishes a restored-round draft withdrawal without ending the wait episode', () => {
+    const message = restoredRound()
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(message, emit)
+
+    transport.ingest(thinkingDraft('Round on'))
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    const waited = emit.mock.calls.at(-1)?.[0].waitHint
+    const callsBeforeReplay = emit.mock.calls.length
+
+    transport.ingest(thinking('Round one.', 'call-1'))
+
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+    expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual(waited)
+    expect(thinkingTexts(message)).toEqual(['Round one.'])
+    expect(message.thinking).toBe(false)
+
+    transport.ingest(turnStatus({ reason: 'turn_user_full', limit: 2 }))
+    expect(message.waitHint).toEqual(waited)
+    expect(emit).toHaveBeenCalledTimes(callsBeforeReplay + 1)
+  })
+
   it('clears waitHint when the turn settles', () => {
     const message = createAssistantMessage(T)
     const emit = vi.fn<(m: AssistantMessage) => void>()

@@ -427,16 +427,18 @@ export function createAgentEventTransport(
     )
   }
 
-  function handleThinkingEvent(data: AgentThinkingEvent['data']): void {
+  function handleThinkingEvent(data: AgentThinkingEvent['data']): boolean {
     if (roundWasRestored(data.tool_call_id)) {
+      const withdrewDraft = thinkingDraft !== null
       dropThinkingDraft()
-      return
+      return withdrewDraft
     }
     closeOpenText()
     adoptThinkingDraft()
     message.thinking = true
     ;(openThinking ?? openNewThinking()).text += data.delta
     message.thinkingText = openThinking?.text
+    return true
   }
 
   function adoptThinkingDraft(): void {
@@ -605,11 +607,10 @@ export function createAgentEventTransport(
       | { type: 'agent_message_delta' }
       | { type: 'agent_message_draft' }
     >
-  ): true {
+  ): boolean {
     switch (event.type) {
       case 'agent_thinking':
-        handleThinkingEvent(event.data)
-        return true
+        return handleThinkingEvent(event.data)
       case 'agent_message_delta':
         handleMessageDeltaEvent(event.data)
         return true
@@ -641,11 +642,18 @@ export function createAgentEventTransport(
     }
   }
 
+  function droppedRestoredThinking(event: AgentNonTerminalEvent): boolean {
+    return (
+      event.type === 'agent_thinking' &&
+      roundWasRestored(event.data.tool_call_id)
+    )
+  }
+
   function applyChatEvent(event: AgentNonTerminalEvent): boolean {
     if (event.type === 'agent_turn_status')
       return applyTurnStatusEvent(event.data)
     const changed = applyWorkEvent(event)
-    if (changed) message.waitHint = undefined
+    if (changed && !droppedRestoredThinking(event)) message.waitHint = undefined
     return changed
   }
 

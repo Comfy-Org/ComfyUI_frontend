@@ -1511,9 +1511,24 @@ describe('AgentPanel turn wait notice', () => {
         'All agent slots are busy. This starts when one finishes.'
       )
       expect(screen.getByText('Waiting to start…')).toBeInTheDocument()
-      expect(screen.getByRole('textbox')).toBeInTheDocument()
+      expect(screen.getByRole('textbox')).toBeEnabled()
     }
   )
+
+  it('sends a follow-up while the own-limit notice is showing', async () => {
+    const { emitted } = renderPanel(waitingEntries())
+    const stack = screen.getByTestId('agent-composer-stack')
+    const textbox = screen.getByRole('textbox')
+    await userEvent.click(textbox)
+    await userEvent.paste('queue a follow-up')
+
+    expect(within(stack).getByRole('status')).toHaveTextContent(
+      'All agent slots are busy. This starts when one finishes.'
+    )
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(emitted().send).toEqual([['queue a follow-up', []]])
+  })
 
   it('renders the server concurrency limit copy when waitHint includes limit', () => {
     renderPanel(waitingEntries({ reason: 'turn_user_full', limit: 3 }))
