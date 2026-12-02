@@ -164,6 +164,20 @@ describe('EmptyState', () => {
       ])
     })
 
+    it('puts the fix prompt first in the greeting control arm too', () => {
+      render(EmptyState, {
+        props: {
+          issueCount: 2,
+          greeting: { variant: 'A', canvas: 'workflow' }
+        },
+        global: { plugins: [i18n] }
+      })
+
+      const buttons = screen.getAllByRole('button')
+      expect(buttons[0]).toHaveTextContent('Fix the 2 issues in this workflow')
+      expect(buttons[1]).toHaveTextContent('Generate an image')
+    })
+
     it('leaves the prompts as they are without issues', () => {
       render(EmptyState, {
         props: { hasSelection: true, issueCount: 0 },

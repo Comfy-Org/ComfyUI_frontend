@@ -63,9 +63,7 @@ type Suggestion =
       icon: string
     }
 
-const showsFixIssues = computed(
-  () => issueCount > 0 && greeting?.variant !== 'A'
-)
+const showsFixIssues = computed(() => issueCount > 0)
 const prompts = computed(() => tm(selectedPromptKey.value) as string[])
 const starterSuggestions = computed<Extract<Suggestion, { kind: 'starter' }>[]>(
   () =>
