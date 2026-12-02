@@ -3,7 +3,6 @@ import type { ComponentAttrs } from 'vue-component-type-helpers'
 
 import BudgetCheckUnavailableDialog from '@/platform/billing/components/BudgetCheckUnavailableDialog.vue'
 import OwnerBudgetRefusalDialog from '@/platform/billing/components/OwnerBudgetRefusalDialog.vue'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -26,7 +25,6 @@ function showLatestBudgetRefusal<C extends Component>(
 export function showOwnerBudgetRefusalDialog(refusal: OwnerBudgetRefusal) {
   showLatestBudgetRefusal(OwnerBudgetRefusalDialog, {
     refusal,
-    canSetBudgets: useBillingCapabilities().canSetBudgets.value,
     onClose: closeBudgetRefusalDialog
   })
 }
