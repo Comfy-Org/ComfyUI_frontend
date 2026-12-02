@@ -736,13 +736,30 @@ const canAskAgentAboutSearch = computed(
   () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== ''
 )
 
+function activeFilterDetails(): string | undefined {
+  const lines = [
+    ['Models', selectedModelObjects.value],
+    ['Tasks', selectedUseCaseObjects.value],
+    ['Runs on', selectedRunsOnObjects.value]
+  ] as const
+  const details = lines
+    .filter(([, options]) => options.length > 0)
+    .map(
+      ([name, options]) => `${name}: ${options.map((o) => o.name).join(', ')}`
+    )
+  return details.length > 0 ? details.join('\n') : undefined
+}
+
 function askAgentAboutSearch(): void {
   const query = searchQuery.value.trim()
+  const details = activeFilterDetails()
   handleClose()
   void askAgentPort.askAgentAboutIssues(
     buildEntryPointContext('template_search', {
       label: query,
-      problems: [{ message: `Template search with no results: "${query}"` }]
+      problems: [
+        { message: `Template search with no results: "${query}"`, details }
+      ]
     })
   )
 }

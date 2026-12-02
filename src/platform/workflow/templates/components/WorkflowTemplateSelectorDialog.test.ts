@@ -273,6 +273,25 @@ describe('template search with no results', () => {
     await waitFor(() => expect(afterClose).toHaveBeenCalled())
   })
 
+  it('tells the agent which filters were on', async () => {
+    useSettingStore().settingValues['Comfy.Templates.SelectedRunsOn'] = [
+      'ComfyUI'
+    ]
+    const port = askAgentPort()
+    renderPicker(port)
+    await searchFor('gguf')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'ask agent for help' })
+    )
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        problems: [expect.objectContaining({ details: 'Runs on: ComfyUI' })]
+      })
+    )
+  })
+
   it('keeps the plain hint when the agent is not available', async () => {
     renderPicker(askAgentPort(false))
     await searchFor('gguf')
