@@ -284,10 +284,6 @@ export interface SlotPatch {
   readonly localizedName?: string | null
   /** An output's links take the new type; an input's link is kept. */
   readonly type?: SlotType
-  /** The dot's color when the slot is connected; the canvas renderer draws it, Vue nodes not yet (#24161). */
-  readonly color?: string | null
-  /** The dot's color when the slot is not connected; as for `color` (#24161). */
-  readonly colorWhenUnconnected?: string | null
   /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
   readonly shape?: SlotShape | null
   /** The direction links leave the slot in, in either renderer; only the canvas renderer moves the label for it. */

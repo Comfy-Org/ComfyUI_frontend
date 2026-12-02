@@ -74,8 +74,6 @@ describe('slot edits', () => {
         label: 'Shown',
         localizedName: 'Übersetzt',
         type: ['INT', 'FLOAT'],
-        color: '#1',
-        colorWhenUnconnected: '#2',
         shape: 'list',
         direction: 'down'
       })
@@ -86,8 +84,6 @@ describe('slot edits', () => {
         label: 'Shown',
         localized_name: 'Übersetzt',
         type: 'INT,FLOAT',
-        color_on: '#1',
-        color_off: '#2',
         shape: RenderShape.GRID,
         dir: LinkDirection.DOWN
       })
@@ -100,8 +96,6 @@ describe('slot edits', () => {
       Object.assign(slot, {
         label: 'L',
         localized_name: 'N',
-        color_on: '#1',
-        color_off: '#2',
         shape: RenderShape.ARROW,
         pos: [1, 1],
         dir: LinkDirection.UP
@@ -110,8 +104,6 @@ describe('slot edits', () => {
       input('x').modify({
         label: null,
         localizedName: undefined,
-        color: null,
-        colorWhenUnconnected: undefined,
         shape: 'default',
         direction: undefined
       })
@@ -119,8 +111,6 @@ describe('slot edits', () => {
       expect(slot).toMatchObject({
         label: undefined,
         localized_name: undefined,
-        color_on: undefined,
-        color_off: undefined,
         shape: undefined,
         pos: [1, 1],
         dir: undefined
@@ -263,7 +253,16 @@ describe('slot edits', () => {
         on: anOutput,
         patch: { position: null }
       },
-      { name: 'a color that is not text', on: anOutput, patch: { color: 1 } },
+      {
+        name: 'a color, cut from 4.0',
+        on: anOutput,
+        patch: { color: '#c08040' }
+      },
+      {
+        name: 'an unconnected color, cut from 4.0',
+        on: anInput,
+        patch: { colorWhenUnconnected: '#c08040' }
+      },
       {
         name: 'a widget name that is not text',
         on: anInput,

@@ -280,20 +280,24 @@ flowchart TD
     `byName`, and is refused where a pack asked for one slot (`remove`,
     `connectTo`).
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
-    type, colors, shape and direction, and an input's `widget`. A slot's
+    type, shape and direction, and an input's `widget`. A slot's
     position is deferred from 4.0, in the patch and in `snapshot()`: two
     converted packs set it through a typed patch (comfyui-mxtoolkit,
     comfyui-radar-weight-node) and rgthree through a patch it builds; the
     host places a widget's socket by its widget and does not save that
     position, and Vue nodes lay slots out themselves. The converter drops
     the field from those patches and lists each site for a person.
-    - The canvas renderer draws the colors and the shape; under Vue nodes the
-      dot keeps its type's color and is round
+    - A slot's `color` and `colorWhenUnconnected` are cut from 4.0 and
+      refused as unknown fields: a pack colors its own slot types with the
+      CSS variable `--color-datatype-<TYPE>`, which Nodes 2.0 reads and the
+      classic canvas does not (ADR-EXTENSIONS-NODE-API-0071 decision 33).
+      Three converted packs set them (cg-use-everywhere, comfyui-kjnodes
+      and rgthree-comfy, mxToolkit excluded); the converter drops the fields and lists each
+      site for a person.
+    - The canvas renderer draws the shape; under Vue nodes the dot is round
       ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
-      while `direction` shapes the links in both renderers. The slot colors
-      and shapes stay in 4.0: rgthree-comfy, comfyui-kjnodes,
-      cg-use-everywhere and comfyui-mxtoolkit set them, and the canvas
-      renderer is the default. The `'directional'` shape, an arrow, is
+      while `direction` shapes the links in both renderers. The
+      `'directional'` shape, an arrow, is
       deferred: only rgthree's relay uses it (1 pack), and Vue nodes draw it
       as a circle, so it waits for #24161. A host slot drawn as an arrow
       snapshots as `'default'`, as any shape with no name here does.
@@ -314,7 +318,7 @@ flowchart TD
       goes through `setOutputDataType`, which retypes its links; an input's
       link is kept.
     - `null` or `undefined` clears a field that has a default (label,
-      localized name, colors, shape, direction). Decisions 24 and
+      localized name, shape, direction). Decisions 24 and
       26 say what a load gives back and refuse a subgraph node's slots.
 17. `addInput` and `addOutput` append through `node.addInput` and
     `node.addOutput` with the same name rule. `removeSlot` removes one through
@@ -651,9 +655,8 @@ ADR-EXTENSIONS-NODE-API-0070.
   reactive state depends on, and the API cannot make it reactive without
   changing a host object's field. Slot visuals
   ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)):
-  `SlotConnectionDot.vue` colors a dot by its type only and draws
-  `RenderShape.ARROW` as a circle, which is why `'directional'` is
-  deferred. Double click
+  `SlotConnectionDot.vue` draws `RenderShape.ARROW` as a circle, which is
+  why `'directional'` is deferred. Double click
   ([#24162](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24162),
   ADR-EXTENSIONS-NODE-API-0071 decision 28).
 - **Unpinning makes a node resizable** (decision 8,

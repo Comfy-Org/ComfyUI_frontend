@@ -21,8 +21,6 @@ const PATCH_FIELDS = {
   label: true,
   localizedName: true,
   type: true,
-  color: true,
-  colorWhenUnconnected: true,
   shape: true,
   direction: true,
   widget: true
@@ -182,18 +180,6 @@ function fieldChecks(
         if (live.side === 'output')
           live.node.setOutputDataType(live.index, type)
         else live.slot.type = type
-      }
-    },
-    color(value) {
-      const color = text('color')(value)
-      return ({ slot }) => {
-        slot.color_on = color
-      }
-    },
-    colorWhenUnconnected(value) {
-      const color = text('colorWhenUnconnected')(value)
-      return ({ slot }) => {
-        slot.color_off = color
       }
     },
     shape(value) {

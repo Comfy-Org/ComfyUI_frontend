@@ -150,19 +150,12 @@ describe('edits and what a load keeps of them', () => {
       expect(names(reloaded().inputs)).toEqual(['model', 'latent', 'steps'])
     })
 
-    it('keeps a label and a color on a declared slot across a load', () => {
-      handle.inputs.at(0)?.modify({
-        label: 'Checkpoint',
-        color: '#123'
-      })
+    it('keeps a label on a declared slot across a load', () => {
+      handle.inputs.at(0)?.modify({ label: 'Checkpoint' })
 
       const [model] = reloaded().inputs
 
-      expect(model).toMatchObject({
-        name: 'model',
-        label: 'Checkpoint',
-        color_on: '#123'
-      })
+      expect(model).toMatchObject({ name: 'model', label: 'Checkpoint' })
     })
 
     it('keeps every edit of a slot a pack added across a load', () => {
