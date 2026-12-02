@@ -89,6 +89,18 @@ describe('placementOffset', () => {
     }
   )
 
+  it('clears every member of a connected batch without using the graph edge', () => {
+    expect(
+      placementOffset({
+        existing: [rect(0, 0), rect(300, 0), rect(300, 150), rect(8000, 0)],
+        viewport: null,
+        incoming: [rect(300, 0), rect(600, 0)],
+        moveCollisions: true,
+        connectedBatch: true
+      })
+    ).toEqual({ dx: 0, dy: -180 })
+  })
+
   it.for([
     {
       name: 'inside the existing hull without touching a node',
