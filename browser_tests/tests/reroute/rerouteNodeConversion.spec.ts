@@ -104,6 +104,9 @@ test.describe(
         await expect(comfyPage.vueNodes.getNodeLocator('6')).toBeVisible()
         const loaded = await comfyPage.workflow.getExportedWorkflow()
         expect(loaded.extra?.reroutes).toHaveLength(2)
+        await expect
+          .poll(() => comfyPage.workflow.isCurrentWorkflowModified())
+          .toBe(false)
 
         await comfyPage.canvasOps.rightClick(1150, 250)
         await expect(comfyPage.contextMenu.menuItem('Add Group')).toBeVisible()
