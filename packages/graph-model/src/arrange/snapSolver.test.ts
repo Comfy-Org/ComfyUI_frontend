@@ -323,7 +323,7 @@ describe('snapResize', () => {
     const unalignable = box(1000, 1000, 240, 130)
     const index = buildSnapIndex([unalignable], edgesOnly, {
       movingStart: moving,
-      resizeEdges: edges
+      resize: { edges, targets: [unalignable] }
     })
     expect(snapResize(index, moving, edges, { threshold }).box).toMatchObject(
       expected
@@ -336,7 +336,7 @@ describe('snapResize', () => {
     const nearer = box(1000, 1000, 240, 130)
     const index = buildSnapIndex([farther, nearer], edgesOnly, {
       movingStart: moving,
-      resizeEdges: { x: 'right' }
+      resize: { edges: { x: 'right' }, targets: [farther, nearer] }
     })
     expect(
       snapResize(index, moving, { x: 'right' }, { threshold }).guides

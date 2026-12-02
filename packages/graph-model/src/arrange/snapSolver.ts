@@ -341,14 +341,14 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
   })
 }
 
-/** Indexes snap lines for `targets`; `resizeEdges` adds lines that match each target's width or height. */
+/** Indexes snap lines for `targets`; `resize` adds lines that match the width or height of each of its `targets`. */
 export function buildSnapIndex(
   targets: VisualBox[],
   options: SnapOptions,
   moving?: {
     movingStart: VisualBox
     wires?: WireAnchor[]
-    resizeEdges?: ResizeEdges
+    resize?: { edges: ResizeEdges; targets: VisualBox[] }
   }
 ): SnapIndex {
   const lines: SnapIndex['lines'] = { x: {}, y: {} }
@@ -364,10 +364,10 @@ export function buildSnapIndex(
   if (options.spacing) addSpacingLines(add, targets)
   if (options.wires && moving?.wires)
     wireLines(moving.movingStart, moving.wires).forEach(add)
-  const resizeEdges = moving?.resizeEdges
-  if (options.edges && moving && resizeEdges)
-    for (const target of targets)
-      sizeLines(moving.movingStart, resizeEdges, target).forEach(add)
+  const resize = moving?.resize
+  if (options.edges && moving && resize)
+    for (const target of resize.targets)
+      sizeLines(moving.movingStart, resize.edges, target).forEach(add)
   return { lines }
 }
 

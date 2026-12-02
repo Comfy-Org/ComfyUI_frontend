@@ -62,6 +62,11 @@ function groupScene() {
   group.size = [400, 400]
   graph.add(group)
 
+  const otherGroup = new LGraphGroup('Other')
+  otherGroup.pos = [2000, 2000]
+  otherGroup.size = [300, 250]
+  graph.add(otherGroup)
+
   const child = new LGraphNode('Child')
   child.pos = [50, 100]
   child.size = [150, 60]
@@ -196,4 +201,42 @@ describe('createSmartGuidesProvider resize', () => {
     })
     expect(out?.width).toBe(200)
   })
+
+  it.for([
+    {
+      name: 'a group matches another group',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 297, height: 400 },
+      width: 300
+    },
+    {
+      name: 'a group ignores a node',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 152, height: 400 },
+      width: 152
+    },
+    {
+      name: 'a node matches another node',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 147, height: 60 },
+      width: 150
+    },
+    {
+      name: 'a node ignores a group',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 297, height: 60 },
+      width: 297
+    }
+  ] as const)(
+    'matches widths of its own kind only: $name',
+    ({ resized, bounds, width }) => {
+      const scene = groupScene()
+      const snap = providerWith(defaults).resize(scene.canvas, scene[resized])
+      const out = snap?.resize(bounds, 'SE', {
+        ...free,
+        min: { width: 0, height: 0 }
+      })
+      expect(out?.width).toBe(width)
+    }
+  )
 })

@@ -13,7 +13,7 @@ import type {
 } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { getLinkEndpointPositions } from '@/lib/litegraph/src/canvas/linkGeometry'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import { LGraphGroup, LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsRect, overlapBounding } from '@/lib/litegraph/src/measure'
 import { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -42,11 +42,11 @@ export interface SmartGuidesConfig extends SnapOptions {
 }
 
 function targetsIn(
-  graph: LGraph,
+  items: Positionable[],
   area: ReadOnlyRect,
   excluded: ReadonlySet<unknown>
 ): VisualBox[] {
-  return [...graph.nodes, ...graph.groups]
+  return items
     .filter(
       (item) => !excluded.has(item) && overlapBounding(area, item.boundingRect)
     )
@@ -161,10 +161,14 @@ function moveSnap(
     const area = snapSearchArea(canvas.visible_area)
     return {
       area,
-      index: buildSnapIndex(targetsIn(graph, area, moving), options, {
-        movingStart: start,
-        wires
-      })
+      index: buildSnapIndex(
+        targetsIn([...graph.nodes, ...graph.groups], area, moving),
+        options,
+        {
+          movingStart: start,
+          wires
+        }
+      )
     }
   }
   let scene = buildScene(graph, start)
@@ -204,10 +208,13 @@ function resizeSnap(
 
   const shift = item instanceof LGraphNode ? item.boundingOffset[1] : 0
   const { titleHeight } = positionableBox(item)
-  const targets = targetsIn(
-    graph,
-    snapSearchArea(canvas.visible_area),
-    new Set([item])
+  const area = snapSearchArea(canvas.visible_area)
+  const excluded = new Set([item])
+  const targets = targetsIn([...graph.nodes, ...graph.groups], area, excluded)
+  const sameKind = targetsIn(
+    item instanceof LGraphGroup ? graph.groups : graph.nodes,
+    area,
+    excluded
   )
   let index: SnapIndex | undefined
   let attachment: SnapAttachment = {}
@@ -230,7 +237,7 @@ function resizeSnap(
       index ??= buildSnapIndex(
         targets,
         { ...config, spacing: false, wires: false },
-        { movingStart: box, resizeEdges: edges }
+        { movingStart: box, resize: { edges, targets: sameKind } }
       )
       const result = snapResize(
         index,
