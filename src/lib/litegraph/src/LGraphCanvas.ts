@@ -108,7 +108,12 @@ import { markNodeMenuCallback } from './types/nodeMenu'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
+import {
+  inputHasLink,
+  nodeLinkIds,
+  outputLinks,
+  slotLinkIds
+} from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -132,6 +137,7 @@ import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
+  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
@@ -8606,6 +8612,22 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             : node.isInputConnected(slot.slot)
           if (slotConnected) {
             menu_info.push({ content: 'Disconnect Links', slot })
+          }
+
+          if (node.graph) {
+            const scope = graphScopeOf(node.graph)
+            const direction = slot.output ? 'output' : 'input'
+            const toHide = getSlotLinksToHide(
+              scope,
+              direction,
+              slotLinkIds(node.graph, node.id, direction, slot.slot)
+            )
+            if (toHide) {
+              menu_info.push({
+                content: toHide.label,
+                callback: () => hideLinks(this, scope, toHide.linkIds)
+              })
+            }
           }
 
           const _slot = slot.input || slot.output

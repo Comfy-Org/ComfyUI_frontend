@@ -2,7 +2,12 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import {
+  getSlotLinksToHide,
+  hideLinks
+} from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -11,7 +16,9 @@ import {
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import { getExtraOptionsForWidget } from '@/services/litegraphService'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { filterUnavailableCoreMediaMenuActions } from '@/utils/coreMediaMenuActionUtils'
 import type { CoreMediaMenuActionKind } from '@/utils/coreMediaMenuActionUtils'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
@@ -30,7 +37,13 @@ import { useSelectionState } from './useSelectionState'
 // Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null
 
-const invocationContext = ref<{ nodeId: NodeId; widgetName?: string }>()
+interface NodeOptionsContext {
+  nodeId: NodeId
+  widgetName?: string
+  slot?: { direction: SlotDirection; index: number }
+}
+
+const invocationContext = ref<NodeOptionsContext>()
 
 /**
  * Toggle the node options popover
@@ -50,7 +63,7 @@ export function toggleNodeOptions(event: Event) {
  */
 export function showNodeOptions(
   event: MouseEvent,
-  context?: { nodeId: NodeId; widgetName?: string }
+  context?: NodeOptionsContext
 ) {
   invocationContext.value = context
   if (nodeOptionsInstance?.show) {
@@ -248,6 +261,24 @@ export function useMoreOptionsMenu() {
         node
       )
       options.push(...widgetOptions)
+    }
+
+    const slot = invocationContext.value?.slot
+    const canvas = canvasStore.canvas
+    if (node?.graph && slot && canvas) {
+      const scope = graphScopeOf(node.graph)
+      const toHide = getSlotLinksToHide(
+        scope,
+        slot.direction,
+        slotLinkIds(node.graph, node.id, slot.direction, slot.index)
+      )
+      if (toHide) {
+        options.push({
+          id: 'hideSlotLinks',
+          label: toHide.label,
+          action: () => hideLinks(canvas, scope, toHide.linkIds)
+        })
+      }
     }
 
     options.push(
