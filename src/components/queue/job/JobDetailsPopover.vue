@@ -72,7 +72,7 @@
           <Button
             v-if="askAgentAboutJob.canAskAgent.value"
             variant="outline"
-            size="sm"
+            size="md"
             @click.stop="askAgentAboutFailure"
           >
             {{ t('queue.jobDetails.askAgent') }}
