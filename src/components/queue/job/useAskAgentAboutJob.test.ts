@@ -183,6 +183,23 @@ describe('useAskAgentAboutJob', () => {
     })
   })
 
+  it("explains instead of asking in the current tab when a job without a workflow id can't be opened", async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    getJobWorkflowMock.mockResolvedValue(undefined)
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-3', errorMessage: 'boom' }),
+      'Failed job'
+    )
+
+    expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
+    expect(attached).toHaveLength(0)
+  })
+
   it('leaves the person on their tab when they back out of consent', async () => {
     const store = useWorkflowStore()
     Object.assign(store, {

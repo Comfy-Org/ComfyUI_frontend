@@ -42,8 +42,7 @@ export function useAskAgentAboutJob() {
       )
       if (open) return workflowService.openWorkflow(open)
     }
-    if (await openJobWorkflowInNewTab(task.jobId)) return true
-    return workflowId === undefined
+    return openJobWorkflowInNewTab(task.jobId)
   }
 
   async function switchToJobWorkflow(task: TaskItemImpl): Promise<boolean> {
