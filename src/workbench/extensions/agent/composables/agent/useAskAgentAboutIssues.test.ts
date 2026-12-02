@@ -10,11 +10,13 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
 
 vi.mock(import('@comfyorg/telemetry'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const consent = vi.hoisted(() => ({
   withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
@@ -253,6 +255,40 @@ describe('useAskAgentAboutIssues', () => {
 
     expect(beforeAttach).not.toHaveBeenCalled()
     expect(panel.pendingErrorContext).toBeNull()
+  })
+
+  it("keeps a request that must move tabs first out of the sign-in reload, which can't move tabs", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    consent.withConsent.mockImplementation(async () => {})
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => true })
+
+    expect(consent.withConsent).toHaveBeenCalledWith(
+      'button_click',
+      expect.any(Function),
+      { errorContext: undefined }
+    )
+  })
+
+  it('reports a failure to attach after consent instead of dropping it', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const failure = new Error('panel failed to open')
+    vi.spyOn(panel, 'open').mockImplementation(() => {
+      throw failure
+    })
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach: async () => true })
+
+    await vi.waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(failure, {
+        surface: 'agent',
+        errorType: 'agent_ask_attach_failure'
+      })
+    )
   })
 
   it("attaches nothing when the caller's preparation fails", async () => {

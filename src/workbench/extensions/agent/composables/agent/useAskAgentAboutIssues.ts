@@ -43,6 +43,15 @@ export function useAskAgentAboutIssues() {
       attachRequest(requestIn(workflowStore.activeWorkflow))
     }
 
+    const attachReportingFailure = (): void => {
+      attach().catch((error: unknown) =>
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'agent_ask_attach_failure'
+        })
+      )
+    }
+
     if (panelStore.isVisible) {
       await attach()
       return
@@ -50,8 +59,8 @@ export function useAskAgentAboutIssues() {
 
     panelStore.suppressRestoredOpen()
     try {
-      await withConsent('button_click', () => void attach(), {
-        errorContext: request
+      await withConsent('button_click', attachReportingFailure, {
+        errorContext: beforeAttach ? undefined : request
       })
     } catch (error) {
       reportError(error, {
