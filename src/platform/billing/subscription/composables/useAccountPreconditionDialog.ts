@@ -7,6 +7,7 @@ import { setOutOfCreditsTopUpResume } from '@/platform/billing/subscription/comp
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { t } from '@/i18n'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import type { PersonalWalletCredential } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
@@ -37,14 +38,18 @@ function subscriptionDialogOptions(context: AccountPreconditionContext) {
   }
 }
 
-/** A signed-in user refused for sign-in holds an expired token, not a missing account. */
-async function refreshSignedInToken(): Promise<boolean> {
-  const authStore = useAuthStore()
-  if (!authStore.isAuthenticated) return false
-  const token = await authStore
-    .getAuthToken({ forceRefresh: true })
-    .catch(() => undefined)
-  return !!token
+const REPEAT_SIGN_IN_REFUSAL_WINDOW_MS = 10 * 60 * 1000
+
+let lastSignedInRefusalAt = Number.NEGATIVE_INFINITY
+
+/** A signed-in user's first refusal is a stale run token; a repeat within the window needs a real sign-in. */
+function claimSignedInRetry(): boolean {
+  if (!useAuthStore().isAuthenticated) return false
+  const now = Date.now()
+  const repeated =
+    now - lastSignedInRefusalAt < REPEAT_SIGN_IN_REFUSAL_WINDOW_MS
+  lastSignedInRefusalAt = now
+  return !repeated
 }
 
 export function useAccountPreconditionDialog() {
@@ -108,7 +113,8 @@ export function useAccountPreconditionDialog() {
   ): Promise<boolean> {
     switch (precondition) {
       case 'sign_in':
-        if (await refreshSignedInToken()) {
+        if (claimSignedInRetry()) {
+          void partnerNodeTokens.revokeAll()
           useToast().info(t('apiNodesSignInDialog.sessionRefreshed'), {
             duration: 6000
           })

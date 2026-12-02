@@ -1,10 +1,11 @@
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useAuthStore } from '@/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
@@ -65,41 +66,54 @@ describe('useAccountPreconditionDialog', () => {
   })
 
   describe('when a signed-in user is refused for sign-in', () => {
-    function signIn(refreshedToken: string | undefined) {
-      const authStore = useAuthStore()
-      Object.assign(authStore, { isAuthenticated: true })
-      const getAuthToken = vi
-        .spyOn(authStore, 'getAuthToken')
-        .mockResolvedValue(refreshedToken)
-      return { getAuthToken }
-    }
+    const MINUTE = 60 * 1000
+    let clock = Date.UTC(2026, 0, 1)
 
-    it('refreshes the token and asks to run again instead of opening sign-in', async () => {
-      const { getAuthToken } = signIn('fresh-token')
+    beforeEach(() => {
+      clock += 24 * 60 * MINUTE
+      vi.useFakeTimers({ now: clock })
+      Object.assign(useAuthStore(), { isAuthenticated: true })
+    })
 
-      await useAccountPreconditionDialog().open('sign_in', {
-        nodeType: 'ApiNode'
-      })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-      expect(getAuthToken).toHaveBeenCalledWith({ forceRefresh: true })
+    const refusedSignIn = () =>
+      useAccountPreconditionDialog().open('sign_in', { nodeType: 'ApiNode' })
+    const toastTitles = () => useToast().toasts.map((toast) => toast.title)
+
+    it('drops the cached partner-node tokens and asks to run again instead of opening sign-in', async () => {
+      const revokeAll = vi
+        .spyOn(partnerNodeTokens, 'revokeAll')
+        .mockResolvedValue()
+
+      await refusedSignIn()
+
+      expect(revokeAll).toHaveBeenCalledOnce()
       expect(useAuthDialogs().showApiNodesSignInDialog).not.toHaveBeenCalled()
-      expect(useToast().toasts.map((toast) => toast.title)).toEqual([
+      expect(toastTitles()).toEqual([
         'Your sign-in was refreshed. Run the workflow again.'
       ])
     })
 
-    it('opens sign-in when no fresh token can be minted', async () => {
-      signIn(undefined)
+    it.for([
+      { gapMinutes: 1, opensSignIn: true },
+      { gapMinutes: 11, opensSignIn: false }
+    ])(
+      'a second refusal $gapMinutes minutes later opens sign-in: $opensSignIn',
+      async ({ gapMinutes, opensSignIn }) => {
+        vi.spyOn(partnerNodeTokens, 'revokeAll').mockResolvedValue()
 
-      await useAccountPreconditionDialog().open('sign_in', {
-        nodeType: 'ApiNode'
-      })
+        await refusedSignIn()
+        vi.advanceTimersByTime(gapMinutes * MINUTE)
+        await refusedSignIn()
 
-      expect(useAuthDialogs().showApiNodesSignInDialog).toHaveBeenCalledWith([
-        'ApiNode'
-      ])
-      expect(useToast().toasts).toEqual([])
-    })
+        expect(
+          vi.mocked(useAuthDialogs().showApiNodesSignInDialog).mock.calls
+        ).toEqual(opensSignIn ? [[['ApiNode']]] : [])
+      }
+    )
   })
 
   it('routes a subscription precondition to the subscription dialog', async () => {
