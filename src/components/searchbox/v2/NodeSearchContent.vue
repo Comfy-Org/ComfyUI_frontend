@@ -100,7 +100,9 @@
           >
             {{ $t('nodeSearch.noMatch', { query: agentQuery }) }}
           </p>
-          <div v-else aria-hidden="true" class="mx-4 my-2 border-t" />
+          <div v-else aria-hidden="true" class="px-4 py-2">
+            <ContentDivider :width="1" />
+          </div>
           <div
             :id="`result-item-${agentOptionIndex}`"
             role="option"
@@ -137,6 +139,7 @@ import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import NodeSearchAgentOption from '@/components/searchbox/v2/NodeSearchAgentOption.vue'
 import NodeSearchFilterBar from '@/components/searchbox/v2/NodeSearchFilterBar.vue'
 import NodeSearchCategorySidebar, {

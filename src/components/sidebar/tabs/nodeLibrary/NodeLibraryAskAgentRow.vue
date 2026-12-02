@@ -1,5 +1,6 @@
 <template>
-  <div :class="cn('px-2', divided && 'mt-2 border-t pt-2')">
+  <div :class="cn('px-2', divided && 'pt-2')">
+    <ContentDivider v-if="divided" :width="1" class="mb-2" />
     <button
       type="button"
       :class="cn(treeItemClass, 'px-2')"
@@ -17,6 +18,7 @@
 </template>
 
 <script setup lang="ts">
+import ContentDivider from '@comfyorg/design-system/common/ContentDivider'
 import { treeItemClass } from '@comfyorg/design-system/lib/tree/treeStyles'
 import { cn } from '@comfyorg/tailwind-utils'
 
