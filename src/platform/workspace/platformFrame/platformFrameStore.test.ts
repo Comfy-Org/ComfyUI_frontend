@@ -710,9 +710,16 @@ describe('following a build after the dialog closes', () => {
       const { frame } = startModelBuild()
 
       receive(
-        { type: 'deploy-failed', releaseId: 'r-2', reason: 'Timed out' },
+        {
+          type: 'deploy-failed',
+          releaseId: 'r-2',
+          deploymentId: 'dep-1',
+          reason: 'Timed out'
+        },
         frame
       )
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+
       receive(
         { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
         frame
