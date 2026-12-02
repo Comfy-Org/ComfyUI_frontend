@@ -30,6 +30,14 @@ export async function holdSidePanelWhileLoading<T>(
   }
 }
 
+/**
+ * Fits the graph once the side panel is back, for a load that happens
+ * outside the start screen, such as from the templates dialog.
+ */
+export function fitWhenSidePanelReturns(fit: boolean): void {
+  fitOnReturn = fit
+}
+
 function afterLayout(run: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(run))
 }

@@ -60,6 +60,20 @@ function remainingBytes(name: string): Promise<number | null> {
  * is installed, or until the total is fully known. Resolved only for the
  * results on screen, and cached per template.
  */
+/**
+ * What a template still needs to download before it can run: bytes, null
+ * when not yet fully known, or undefined where models are not downloaded
+ * here (Cloud, or templates from custom node packs).
+ */
+export async function remainingDownload(
+  template: TemplateInfo
+): Promise<number | null | undefined> {
+  const { sourceModule = 'default' } = template
+  if (sourceModule !== 'default') return undefined
+  if (!isLocalDesktopHost() && !isSelfHostedBrowser()) return undefined
+  return remainingBytes(template.name)
+}
+
 export function useRemainingDownload(
   template: () => TemplateInfo
 ): Ref<number | undefined> {

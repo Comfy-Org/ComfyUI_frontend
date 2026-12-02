@@ -448,6 +448,7 @@ import {
   watch
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 
@@ -540,11 +541,17 @@ const { t } = useI18n()
 const {
   onClose: originalOnClose,
   initialCategory = 'all',
-  initialSearch = ''
+  initialSearch = '',
+  initialTemplate,
+  openInto
 } = defineProps<{
   onClose: () => void
   initialCategory?: string
   initialSearch?: string
+  /** Opens straight to this template, as if it had been picked from the list. */
+  initialTemplate?: string
+  /** Loads the picked template into this tab instead of a new one. */
+  openInto?: ComfyWorkflow
 }>()
 
 // Track session time for telemetry
@@ -1284,7 +1291,8 @@ async function openPreparedTemplate(
   try {
     const result = await openPreparedWorkflowTemplate(prepared, {
       downloadAssets,
-      ...(inputAssets && { inputAssets })
+      ...(inputAssets && { inputAssets }),
+      ...(openInto && { into: openInto })
     })
     if (result === 'not-started') return
 
@@ -1406,13 +1414,13 @@ function handleTemplateSelectionError(
   })
 }
 
-async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
+async function onLoadWorkflow(template: TemplateInfo, event?: MouseEvent) {
   if (openPending.value) return
 
   invalidateDetailWork()
   const generation = detailGeneration
   detailOrigin =
-    event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+    event?.currentTarget instanceof HTMLElement ? event.currentTarget : null
   listScrollTop = modalLayout.value?.getContentScrollTop() ?? 0
   const prepared = await prepareWorkflowTemplate(
     template.name,
@@ -1436,6 +1444,26 @@ async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
     }
   } catch (error) {
     handleTemplateSelectionError(error, prepared, generation)
+  }
+}
+
+function openInitialTemplate(name: string) {
+  const template = workflowTemplatesStore.getTemplateByName(name)
+  if (template) void onLoadWorkflow(template)
+}
+
+if (initialTemplate) {
+  if (workflowTemplatesStore.isLoaded) {
+    openInitialTemplate(initialTemplate)
+  } else {
+    const stop = watch(
+      () => workflowTemplatesStore.isLoaded,
+      (loaded) => {
+        if (!loaded) return
+        stop()
+        openInitialTemplate(initialTemplate)
+      }
+    )
   }
 }
 

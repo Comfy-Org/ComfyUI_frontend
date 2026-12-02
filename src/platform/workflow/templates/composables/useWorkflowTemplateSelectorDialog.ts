@@ -1,3 +1,4 @@
+import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import WorkflowTemplateSelectorDialog from '@/platform/workflow/templates/components/WorkflowTemplateSelectorDialog.vue'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -57,6 +58,8 @@ export const useWorkflowTemplateSelectorDialog = () => {
     options?: {
       initialCategory?: string
       initialSearch?: string
+      initialTemplate?: string
+      openInto?: ComfyWorkflow
       afterClose?: () => void
     }
   ) {
@@ -84,7 +87,9 @@ export const useWorkflowTemplateSelectorDialog = () => {
           options?.afterClose?.()
         },
         initialCategory,
-        initialSearch: options?.initialSearch
+        initialSearch: options?.initialSearch,
+        initialTemplate: options?.initialTemplate,
+        openInto: options?.openInto
       }
     })
   }

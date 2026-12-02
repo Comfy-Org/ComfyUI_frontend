@@ -15,7 +15,11 @@ import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agen
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
-import { holdSidePanelWhileLoading } from './prototype/startScreenSidePanel'
+import {
+  fitWhenSidePanelReturns,
+  holdSidePanelWhileLoading
+} from './prototype/startScreenSidePanel'
+import { remainingDownload } from './remainingDownload'
 import { createTabDismissals } from './tabDismissals'
 import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
@@ -130,8 +134,52 @@ export function useBlankCanvasAgent() {
     return opened
   }
 
+  const checkingTemplateId = ref<string | null>(null)
+  const busyTemplateId = computed(
+    () => loadingTemplateId.value ?? checkingTemplateId.value
+  )
+
+  /** A template with models still to download opens on its detail first. */
   async function openTemplate(template: TemplateInfo): Promise<void> {
-    if (loadingTemplateId.value) return
+    if (busyTemplateId.value) return
+    checkingTemplateId.value = template.name
+    let bytes: number | null | undefined
+    try {
+      bytes = await remainingDownload(template)
+    } finally {
+      checkingTemplateId.value = null
+    }
+    // Unknown (null) also goes to the dialog, which resolves it itself.
+    if (bytes === null || (bytes ?? 0) > 0) {
+      openTemplateDetail(template)
+      return
+    }
+    await openTemplateDirectly(template)
+  }
+
+  function openTemplateDetail(template: TemplateInfo): void {
+    const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
+      isEmpty: isRootGraphEmpty.value
+    })
+    fitWhenSidePanelReturns(true)
+    templateDialog.show('blank_canvas', {
+      initialTemplate: template.name,
+      ...(into && { openInto: into }),
+      afterClose: () => {
+        fitWhenSidePanelReturns(false)
+        if (!into || isRootGraphEmpty.value) return
+        void workflowStore.renameWorkflow(
+          into,
+          templateTabPath(
+            template.name,
+            (candidate) => workflowStore.getWorkflowByPath(candidate) !== null
+          )
+        )
+      }
+    })
+  }
+
+  async function openTemplateDirectly(template: TemplateInfo): Promise<void> {
     const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
       isEmpty: isRootGraphEmpty.value
     })
@@ -192,7 +240,7 @@ export function useBlankCanvasAgent() {
     openTemplate,
     openFile,
     openSaved,
-    loadingTemplateId,
+    loadingTemplateId: busyTemplateId,
     browseAllTemplates
   }
 }
