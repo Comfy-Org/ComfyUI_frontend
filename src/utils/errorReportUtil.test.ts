@@ -158,7 +158,6 @@ describe('report source safety', () => {
   })
 
   it('redacts a long unterminated quoted value within a subprocess deadline', () => {
-    // A synchronous regex stall must be interrupted outside the executing thread.
     const result = spawnSync(
       process.execPath,
       [
@@ -194,7 +193,6 @@ describe('report source safety', () => {
   })
 
   it('keeps logs and the error when workflow serialization fails', () => {
-    vi.mocked(reportError).mockClear()
     const privateCause = 'synthetic private workflow details'
     const error = buildError('runtime limit')
     Object.defineProperty(error, 'workflow', {

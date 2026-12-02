@@ -17,6 +17,7 @@ import {
   getClipboardText
 } from '@e2e/fixtures/utils/clipboardSpy'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { REDACTED } from '@/platform/telemetry/redact'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -115,7 +116,6 @@ test.describe('Error dialog', () => {
   test('Should copy report to clipboard when "Copy to Clipboard" is clicked', async ({
     comfyPage
   }) => {
-    // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/24652
     const errorDialog = await triggerConfigureError(
       comfyPage,
       `Load failed: token=example'credential; password="sample private value`
@@ -125,18 +125,17 @@ test.describe('Error dialog', () => {
     await errorDialog.getByTestId(TestIds.dialogs.errorDialogShowReport).click()
     await expect(errorDialog.locator('pre')).toBeVisible()
 
-    await interceptClipboardWrite(comfyPage.page)
-
-    await errorDialog.getByTestId(TestIds.dialogs.errorDialogCopyReport).click()
-
     const report = errorDialog.locator('pre')
     await expect(report).toContainText(
-      'Load failed: token=[redacted by the debug report]; password="[redacted by the debug report]"'
+      `Load failed: token=${REDACTED}; password="${REDACTED}"`
     )
     await expect(report).not.toContainText("example'credential")
     await expect(report).not.toContainText('sample private value')
 
-    const reportText = await errorDialog.locator('pre').textContent()
+    await interceptClipboardWrite(comfyPage.page)
+    await errorDialog.getByTestId(TestIds.dialogs.errorDialogCopyReport).click()
+
+    const reportText = await report.textContent()
     await expect
       .poll(async () => await getClipboardText(comfyPage.page))
       .toBe(reportText)
