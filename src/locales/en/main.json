@@ -6542,8 +6542,7 @@
       "sidePanelHide": "Hide",
       "searchBar": "Search bar",
       "searchBarOutline": "Outline",
-      "searchBarNone": "No outline",
-      "scrim": "Scrim"
+      "searchBarNone": "No outline"
     },
     "workflows": "Workflows",
     "seeAllResults": "See all results",
