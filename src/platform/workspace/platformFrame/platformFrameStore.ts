@@ -287,13 +287,11 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (request.step === 'follow') return true
     const deploymentId = request.deploymentId
     if (!deploymentId) return false
-    return (
-      deploymentId === current.deploymentId ||
-      useDeploymentPickStore().deployments.some(
-        (deployment) =>
-          deployment.deployment_id === deploymentId &&
-          deployment.release_id === current.releaseId
-      )
+    if (current.deploymentId) return deploymentId === current.deploymentId
+    return useDeploymentPickStore().deployments.some(
+      (deployment) =>
+        deployment.deployment_id === deploymentId &&
+        deployment.release_id === current.releaseId
     )
   }
 
@@ -401,6 +399,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function failedDeployment(current: FollowedBuild) {
+    if (!current.deploymentId) return undefined
     return listedWithTone(current, 'failed')
   }
 

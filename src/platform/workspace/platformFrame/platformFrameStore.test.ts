@@ -1146,6 +1146,19 @@ describe('following a build after the dialog closes', () => {
     }
   )
 
+  it('opens another deployment on the building release, not the build progress', () => {
+    const { store } = startBuild()
+    useDeploymentPickStore().state = listing([
+      { ...RUNNING, release_id: 'r-2' },
+      { ...RUNNING, deployment_id: 'dep-2', release_id: 'r-2' }
+    ])
+
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    expect(store.followsBuild).toBe(false)
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+  })
+
   it('follows the build again, hidden, when the other dialog closes', () => {
     const { store } = startBuild()
     store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
@@ -1393,6 +1406,29 @@ describe('following a build after the dialog closes', () => {
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
     expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+  })
+
+  it('keeps a new build running while another dialog is open and another deployment on its release fails', async () => {
+    vi.useFakeTimers()
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([RUNNING])
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.attach(frame)
+    receive(startedNew, frame)
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        RUNNING,
+        { ...NEW_DEPLOYMENT, deployment_id: 'dep-5', status: 'failed' }
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', stage: 'building' })
   })
 
   it('tells a build failed when the listing shows its deployment failed while another dialog is open, then stops reading the listing', async () => {
