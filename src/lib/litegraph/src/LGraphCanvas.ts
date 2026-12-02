@@ -4419,9 +4419,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      // TODO: Switch
       if (e.key === ' ') {
-        // space
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only
@@ -4447,7 +4445,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // TODO
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
           node.onKeyDown?.(e)
@@ -4459,8 +4456,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    // TODO: Do we need to remeasure and recalculate everything on every key down/up?
-    graph.change()
+    if (
+      !e.repeat ||
+      (!this.selectOnly &&
+        selectedCanvasNodes(this).some((node) => node.onKeyDown))
+    )
+      graph.change()
 
     if (block_default) {
       e.preventDefault()

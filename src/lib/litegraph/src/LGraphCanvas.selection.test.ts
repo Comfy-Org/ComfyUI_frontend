@@ -1441,4 +1441,62 @@ describe('LGraphCanvas selection', () => {
       expect(canvas.read_only).toBe(true)
     })
   })
+
+  describe('key redraws', () => {
+    const selectPlainNode = (canvas: LGraphCanvas, node: LGraphNode) =>
+      canvas.select(node)
+    const selectNodeWithKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      node.onKeyDown = vi.fn()
+      canvas.select(node)
+    }
+
+    it.for<{
+      name: string
+      event: KeyboardEvent
+      arrange?: (canvas: LGraphCanvas, node: LGraphNode) => void
+      redraws: boolean
+    }>([
+      {
+        name: 'a first key press',
+        event: keyEvent('keydown', ' '),
+        redraws: true
+      },
+      {
+        name: 'a key release',
+        event: keyEvent('keyup', ' '),
+        redraws: true
+      },
+      {
+        name: 'a held key repeat with nothing selected',
+        event: keyEvent('keydown', ' ', { repeat: true }),
+        redraws: false
+      },
+      {
+        name: 'a held key repeat on a node without key handlers',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectPlainNode,
+        redraws: false
+      },
+      {
+        name: 'a held key repeat on a node with onKeyDown',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithKeyHandler,
+        redraws: true
+      }
+    ])('$name redraws: $redraws', ({ event, arrange, redraws }) => {
+      arrange?.(canvas, a)
+      canvas.dirty_canvas = false
+      canvas.dirty_bgcanvas = false
+
+      canvas.processKey(event)
+
+      expect([canvas.dirty_canvas, canvas.dirty_bgcanvas]).toEqual([
+        redraws,
+        redraws
+      ])
+    })
+  })
 })
