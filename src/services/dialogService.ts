@@ -11,7 +11,10 @@ import PromptDialogContent from '@/components/dialog/content/PromptDialogContent
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { withRefusalReason } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import {
+  servedRunRefusal,
+  withRefusalReason
+} from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { RunErrorMessageSource } from '@/platform/workflowErrors/errorCatalog/types'
 import type { PromptError } from '@comfyorg/api-client/types'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -53,6 +56,7 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
   if (!parsed.success) return []
 
   const promptError = getCatalogPromptError(parsed.data.error)
+  const { flags } = useFeatureFlags()
   const nodeErrors: Record<string, unknown> = isPlainObject(
     parsed.data.node_errors
   )
@@ -65,8 +69,13 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
           {
             kind: 'prompt' as const,
             error:
-              isCloud && useFeatureFlags().flags.billingNewUxEnabled
-                ? withRefusalReason(promptError, parsed.data.error)
+              isCloud && flags.billingNewUxEnabled
+                ? withRefusalReason(
+                    promptError,
+                    servedRunRefusal(response, {
+                      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+                    })
+                  )
                 : promptError,
             isCloud
           }

@@ -6,13 +6,13 @@ import {
 import { cn } from '@comfyorg/tailwind-utils'
 
 export const inlineReferenceNodeViewClass =
-  'inline-flex rounded-sm align-middle ring-offset-background data-[selected=true]:ring-2 data-[selected=true]:ring-foreground data-[selected=true]:ring-offset-1 [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+  'inline-flex rounded-sm align-top ring-offset-background data-[selected=true]:ring-2 data-[selected=true]:ring-foreground data-[selected=true]:ring-offset-1 [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
 export const inlineReferenceChipClass = cn(
   tagVariants({ interactive: true, removable: true }),
-  'group/inline-reference h-4 p-0 align-middle whitespace-nowrap'
+  'group/inline-reference h-5 px-1 py-0.5 align-top whitespace-nowrap'
 )
 export const inlineReferenceRemoveAnchorClass =
-  'relative inline-block h-4 w-0 align-middle'
+  'relative -mr-1 inline-block h-5 w-0 align-middle'
 export const inlineReferenceRemoveButtonClass = cn(
   buttonVariants({ variant: 'textonly', size: 'icon-sm' }),
   tagRemoveButtonVariants(),

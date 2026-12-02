@@ -725,10 +725,13 @@
     "Unpin": "Unpin",
     "Clone": "Clone",
     "Remove": "Remove",
+    "Show Advanced": "Show Advanced",
+    "Hide Advanced": "Hide Advanced",
     "Colors": "Colors",
     "Shapes": "Shapes",
     "Bypass": "Bypass",
     "Copy (Clipspace)": "Copy (Clipspace)",
+    "Paste (Clipspace)": "Paste (Clipspace)",
     "Add Node": "Add Node",
     "Hide Link": "Hide Link",
     "Show Link": "Show Link",
@@ -745,8 +748,8 @@
     "Paste Image": "Paste Image",
     "Save Image": "Save Image",
     "Download Images": "Download Images",
-    "Show Full Resolution": "Show Full Resolution",
-    "Show Downscaled Preview": "Show Downscaled Preview",
+    "Show Full Resolution": "Always Show Full Resolution",
+    "Use Automatic Preview": "Use Automatic Preview",
     "Rename": "Rename",
     "RenameWidget": "Rename Widget",
     "FavoriteWidget": "Favorite Widget",
@@ -1084,7 +1087,8 @@
         "partnerNodes": "Partner Nodes",
         "extensions": "Extensions"
       },
-      "noBookmarkedNodes": "No bookmarks yet"
+      "noBookmarkedNodes": "No bookmarks yet",
+      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment."
     },
     "modelLibrary": "Model Library",
     "modelLibraryLoadFailed": "Failed to load models. Check the server connection and use Refresh to retry.",
@@ -2749,7 +2753,6 @@
     "unableToGetModelFilePath": "Unable to get model file path",
     "couldNotDetermineFileType": "Could not determine file type",
     "errorLoadingModel": "Error loading model",
-    "modelTooLargeToPreview": "Model is too large to preview (max {maxSize} MB)",
     "updateRequested": "Update requested",
     "nodeDefinitionsUpdated": "Node definitions updated",
     "nodeDefinitionsUpdateFailed": "Failed to update node definitions",
@@ -3515,6 +3518,18 @@
       "runRefusedWorkspaceCap": "This workspace has reached its spending limit.",
       "runRefusedProjectCap": "This project has reached its spending limit.",
       "runRefusedUserCap": "You've reached your spending limit in this workspace.",
+      "budgetRefused": {
+        "workspace": "This workspace has used its budget for this month. You can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "workspaceNoDate": "This workspace has used its budget for this month. Contact a workspace owner to raise it.",
+        "user": "You've used your budget in this workspace for this month. You can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "userNoDate": "You've used your budget in this workspace for this month. Contact a workspace owner to raise it.",
+        "apiKey": "The API key you're using has used its budget for this month. It can run again on {resetDate}, or contact a workspace owner to raise it.",
+        "apiKeyNoDate": "The API key you're using has used its budget for this month. Contact a workspace owner to raise it.",
+        "deployment": "This deployment has used its budget for this month, so it's paused. Contact a workspace owner to raise the budget, then start it again.",
+        "runningJobsMayStop": "Jobs that are already running may also stop if they need more of this budget."
+      },
+      "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
+      "runRefusedGoogleSignIn": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
       "choosePlan": "Choose a plan"
     },
     "paymentRecovery": {
@@ -3864,6 +3879,7 @@
         "availableUntil": "Available until {date}",
         "inUse": "In use now",
         "overdrawn": "You used {count} more credit than you had. Add credits to keep running. | You used {count} more credits than you had. Add credits to keep running.",
+        "pendingUsage": "Already subtracts {count} credit from recent runs | Already subtracts {count} credits from recent runs",
         "plan": "Plan",
         "planOfPool": "{remaining} of {total}",
         "planUsed": "{percent}% used",
@@ -4353,6 +4369,7 @@
     "labelWithDetail": "{label} · {detail}",
     "status": {
       "building": "Building",
+      "deploying": "Deploying",
       "stopped": "Stopped",
       "stopping": "Stopping",
       "failed": "Failed",
@@ -4608,8 +4625,8 @@
     "linkDestinations": {
       "goTo": "Go to {node}",
       "goToLinkedNode": "Go to a linked node",
-      "subgraphInputs": "Subgraph Inputs",
-      "subgraphOutputs": "Subgraph Outputs"
+      "subgraphInputs": "Subgraph inputs",
+      "subgraphOutputs": "Subgraph outputs"
     },
     "executeButton": {
       "tooltip": "Execute to selected output nodes (Highlighted with orange border)",
@@ -4678,6 +4695,8 @@
       "randomizeDesc": "Shuffles the value randomly after each generation",
       "increment": "Increment Value",
       "incrementDesc": "Adds 1 to value or selects the next option",
+      "incrementWrap": "Increment and Wrap",
+      "incrementWrapDesc": "Selects the next option, returning to the first after the last",
       "decrement": "Decrement Value",
       "decrementDesc": "Subtracts 1 from value or selects the previous option",
       "fixed": "Fixed Value",
@@ -6637,6 +6656,28 @@
     "greetingQuestion": "What do you want to make?",
     "placeholder": "Describe what you want to create",
     "placeholderWithoutSkills": "Describe what you want to create",
+    "entryPoints": {
+      "workflow_issues": {
+        "ask": "Fix this issue. | Fix these issues."
+      },
+      "job_failure": {
+        "ask": "Why did this fail?"
+      },
+      "node_search": {
+        "ask": "Find the node pack for this and install it.",
+        "askCloud": "Find an alternative I can use here."
+      },
+      "template_search": {
+        "ask": "Help me find or build a workflow for this."
+      },
+      "model_search": {
+        "ask": "Find this model and download it.",
+        "askCloud": "Find a similar model I can use."
+      },
+      "download_failure": {
+        "ask": "Why did this download fail?"
+      }
+    },
     "errorContext": {
       "remove": "Remove attached issue",
       "problemCount": "{count} problem | {count} problems",
@@ -6646,10 +6687,14 @@
       "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
     },
     "skills": "Skills",
+    "yourSkills": "Your skills",
+    "comfySkills": "Comfy skills",
     "typeToSearch": "type to search",
     "skillNotAvailable": "Not available",
     "skillsLoading": "Loading skills…",
     "skillsLoadError": "Could not load skills. Try again.",
+    "comfySkillsLoading": "Loading Comfy skills…",
+    "comfySkillsLoadError": "Could not load Comfy skills. Try again.",
     "noSkillsFound": "No skills found",
     "noSkillsYet": "No skills yet",
     "noSkillsHint": "Add one to teach the agent a preference you keep repeating.",
@@ -6798,6 +6843,7 @@
     "noNodesToMention": "No nodes in this workflow",
     "friend": "there",
     "sendFailed": "Message failed to send",
+    "deleteFailed": "Couldn't delete the chat",
     "sendFailedOffscreen": "Your message couldn't be sent",
     "sendFailedOffscreenShow": "Show",
     "sendFailedNetwork": "Message didn't reach the server. Check your connection and try again.",

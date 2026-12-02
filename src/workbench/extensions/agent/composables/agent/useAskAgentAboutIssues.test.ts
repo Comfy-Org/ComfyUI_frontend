@@ -7,7 +7,14 @@ import type { useAgentConsent } from '@/workbench/extensions/agent/composables/a
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
+import { fromPartial } from '@total-typescript/shoehorn'
+
+import { useTelemetry } from '@comfyorg/telemetry'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+
 import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
+
+vi.mock(import('@comfyorg/telemetry'))
 
 const consent = vi.hoisted(() => ({
   withConsent: vi.fn<ReturnType<typeof useAgentConsent>['withConsent']>()
@@ -52,6 +59,19 @@ describe('useAskAgentAboutIssues', () => {
     expect(panel.pendingErrorContext).toMatchObject(CONTEXT)
   })
 
+  it('routes an issues ask through the workflow issues entry point so it pre-fills', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT)
+
+    expect(panel.pendingErrorContext).toMatchObject({
+      ...CONTEXT,
+      entryPoint: 'workflow_issues'
+    })
+  })
+
   it('leaves the skills screen so the attached context is visible', async () => {
     const panel = useAgentPanelStore()
     panel.enabled = true
@@ -63,6 +83,30 @@ describe('useAskAgentAboutIssues', () => {
 
     expect(panel.view).toEqual({ screen: 'chat' })
     expect(panel.pendingErrorContext).toMatchObject(CONTEXT)
+  })
+
+  it.for([
+    { name: 'an issues ask', context: CONTEXT, source: 'error_context' },
+    {
+      name: 'an entry point ask',
+      context: buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      source: 'job_failure'
+    }
+  ])('logs $name as opened from its source', async ({ context, source }) => {
+    const trackAgentPanelOpened = vi.fn()
+    vi.mocked(useTelemetry).mockReturnValue(
+      fromPartial({ trackAgentPanelOpened })
+    )
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(context)
+
+    expect(trackAgentPanelOpened).toHaveBeenCalledWith({ source })
   })
 
   it('does nothing when the agent is unavailable', async () => {

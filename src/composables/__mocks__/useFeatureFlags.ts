@@ -43,6 +43,7 @@ const defaultFlags: FeatureFlags = {
   localMcpConnectEnabled: false,
   billingControlEnabled: false,
   memberCreditLimitsEnabled: false,
+  workspaceBudgetsHardCapsEnabled: false,
   billingNewUxEnabled: false,
   billingAutoTopUpAtCheckoutEnabled: false,
   billingSdkRailEnabled: false,
