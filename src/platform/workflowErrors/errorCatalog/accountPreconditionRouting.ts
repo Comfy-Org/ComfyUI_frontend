@@ -1,3 +1,4 @@
+import type { BudgetCapDeniedReason } from '@comfyorg/account-core/billing'
 import { isPlainObject } from 'es-toolkit'
 
 import {
@@ -124,7 +125,10 @@ export function promptRefusalMessageKey(error: unknown): string | undefined {
 
 type BudgetCapScope = 'workspace' | 'user' | 'apiKey' | 'deployment'
 
-const BUDGET_CAP_SCOPE_BY_REASON = new Map<string, BudgetCapScope>([
+const BUDGET_CAP_SCOPE_BY_REASON = new Map<
+  BudgetCapDeniedReason,
+  BudgetCapScope
+>([
   ['workspace_cap_exceeded', 'workspace'],
   ['user_cap_exceeded', 'user'],
   ['api_key_cap_exceeded', 'apiKey'],
@@ -134,6 +138,17 @@ const BUDGET_CAP_SCOPE_BY_REASON = new Map<string, BudgetCapScope>([
 interface BudgetCapRefusal {
   budget_cap: BudgetCapScope
   budget_resets_at?: string
+}
+
+function servedBudgetCap(
+  response: Record<string, unknown>
+): { reason: BudgetCapDeniedReason; scope: BudgetCapScope } | undefined {
+  if (response.error_type !== 'budget_exceeded') return undefined
+  const reason = [...BUDGET_CAP_SCOPE_BY_REASON.keys()].find(
+    (candidate) => candidate === response.denied_reason
+  )
+  const scope = reason && BUDGET_CAP_SCOPE_BY_REASON.get(reason)
+  return reason && scope ? { reason, scope } : undefined
 }
 
 function budgetResetsAt(response: Record<string, unknown>): string | undefined {
@@ -150,12 +165,7 @@ export function servedRunRefusal(
 ): unknown {
   if (!isPlainObject(response)) return undefined
   const refusal = response.error
-  const scope =
-    readsBudgetCaps &&
-    response.error_type === 'budget_exceeded' &&
-    typeof response.denied_reason === 'string'
-      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
-      : undefined
+  const scope = readsBudgetCaps ? servedBudgetCap(response)?.scope : undefined
   if (!scope || !isPlainObject(refusal)) return refusal
   const resetsAt = budgetResetsAt(response)
   return {
@@ -172,6 +182,7 @@ interface BudgetAmounts {
 }
 
 export interface OwnerBudgetRefusal extends BudgetAmounts {
+  reason: BudgetCapDeniedReason
   cap: BudgetCapScope
   resetsAt: string
   otherBudgets: BudgetAmounts[]
@@ -195,12 +206,8 @@ function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
 export function ownerBudgetRefusal(
   response: unknown
 ): OwnerBudgetRefusal | undefined {
-  if (!isPlainObject(response) || response.error_type !== 'budget_exceeded')
-    return undefined
-  const cap =
-    typeof response.denied_reason === 'string'
-      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
-      : undefined
+  if (!isPlainObject(response)) return undefined
+  const cap = servedBudgetCap(response)
   const amounts = budgetAmounts(response.budget)
   const resetsAt = budgetResetsAt(response)
   if (!cap || !amounts || resetsAt === undefined) return undefined
@@ -209,13 +216,28 @@ export function ownerBudgetRefusal(
     : []
   return {
     ...amounts,
-    cap,
+    reason: cap.reason,
+    cap: cap.scope,
     resetsAt,
     otherBudgets: blocking.slice(1).flatMap((budget: unknown) => {
       const other = budgetAmounts(budget)
       return other ? [other] : []
     })
   }
+}
+
+/** The `denied_reason` of a hard-cap refusal Cloud served, and whether its budget names a reset date. */
+export function servedBudgetCapRefusal(
+  response: unknown
+): { reason: BudgetCapDeniedReason; hasResetDate: boolean } | undefined {
+  if (!isPlainObject(response)) return undefined
+  const cap = servedBudgetCap(response)
+  return (
+    cap && {
+      reason: cap.reason,
+      hasResetDate: budgetResetsAt(response) !== undefined
+    }
+  )
 }
 
 /** Cloud refused the run because it could not check a hard budget, not because one is used up. */

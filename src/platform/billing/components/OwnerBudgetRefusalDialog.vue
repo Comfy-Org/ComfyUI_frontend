@@ -19,7 +19,7 @@
           size="md"
           class="self-start"
           :aria-expanded="showsOtherBudgets"
-          @click="showsOtherBudgets = !showsOtherBudgets"
+          @click="toggleOtherBudgets"
         >
           {{
             t(
@@ -72,7 +72,7 @@
         :href="budgetsHref"
         target="_blank"
         :rel="platformLinkRel()"
-        @click="onClose"
+        @click="raiseBudget"
       >
         {{ t('subscription.plansLink.budgetRefused.owner.raiseBudget') }}
         <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
@@ -91,10 +91,9 @@ import { formatCredits } from '@/base/credits/comfyCredits'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
-import {
-  platformLink,
-  platformLinkRel
-} from '@/platform/workspace/utils/platformLink'
+import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 const { refusal, canSetBudgets, onClose } = defineProps<{
   refusal: OwnerBudgetRefusal
@@ -105,7 +104,26 @@ const { refusal, canSetBudgets, onClose } = defineProps<{
 const { t, te, locale } = useI18n()
 
 const showsOtherBudgets = ref(false)
-const budgetsHref = platformLink('/profile/billing?tab=budgets')
+const { href: budgetsHref, track: trackRaiseBudget } = usePlatformHandoff(
+  '/profile/billing?tab=budgets',
+  { target: 'budgets' }
+)
+
+function raiseBudget() {
+  trackRaiseBudget()
+  onClose()
+}
+
+function toggleOtherBudgets() {
+  showsOtherBudgets.value = !showsOtherBudgets.value
+  if (!showsOtherBudgets.value) return
+  useTelemetry()?.trackBillingEvent({
+    operation: 'budget_refusal',
+    stage: 'other_budgets_expanded',
+    outcome: 'pending',
+    reason: refusal.reason
+  })
+}
 
 function credits(value: number): string {
   return formatCredits({

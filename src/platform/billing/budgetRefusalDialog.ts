@@ -1,10 +1,13 @@
 import type { Component } from 'vue'
 import type { ComponentAttrs } from 'vue-component-type-helpers'
 
+import { useTelemetry } from '@comfyorg/telemetry'
+
 import BudgetCheckUnavailableDialog from '@/platform/billing/components/BudgetCheckUnavailableDialog.vue'
 import OwnerBudgetRefusalDialog from '@/platform/billing/components/OwnerBudgetRefusalDialog.vue'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { servedBudgetCapRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -24,20 +27,61 @@ function showLatestBudgetRefusal<C extends Component>(
 
 /** Opens the run refusal for a hard cap with the amounts Cloud served to the Owner, replacing any refusal already shown. */
 export function showOwnerBudgetRefusalDialog(refusal: OwnerBudgetRefusal) {
+  const canSetBudgets = useBillingCapabilities().canSetBudgets.value
   showLatestBudgetRefusal(OwnerBudgetRefusalDialog, {
     refusal,
-    canSetBudgets: useBillingCapabilities().canSetBudgets.value,
+    canSetBudgets,
     onClose: closeBudgetRefusalDialog
+  })
+  useTelemetry()?.trackBillingEvent({
+    operation: 'budget_refusal',
+    stage: 'viewed',
+    outcome: 'pending',
+    reason: refusal.reason,
+    view: 'owner',
+    has_reset_date: true,
+    can_set_budgets: canSetBudgets
   })
 }
 
-/** Opens the run refusal for a budget check outage, replacing any refusal already shown; Try again waits `retryAfterSeconds` and never resubmits on its own. */
-export function showBudgetCheckUnavailableDialog(options: {
+/** Reports a hard-cap refusal that a member sees in the run error; any other refusal reports nothing. */
+export function trackMemberBudgetRefusalViewed(response: unknown) {
+  const refusal = servedBudgetCapRefusal(response)
+  if (!refusal) return
+  useTelemetry()?.trackBillingEvent({
+    operation: 'budget_refusal',
+    stage: 'viewed',
+    outcome: 'pending',
+    reason: refusal.reason,
+    view: 'member',
+    has_reset_date: refusal.hasResetDate
+  })
+}
+
+/** Opens the run refusal for a budget check outage, replacing any refusal already shown; Try again waits `retryAfterSeconds`, never resubmits on its own, and `onTryAgain` says whether it resubmitted. */
+export function showBudgetCheckUnavailableDialog({
+  retryAfterSeconds,
+  onTryAgain
+}: {
   retryAfterSeconds: number
-  onTryAgain: () => void
+  onTryAgain: () => 'resubmitted' | 'workflow_changed'
 }) {
   showLatestBudgetRefusal(BudgetCheckUnavailableDialog, {
-    ...options,
+    retryAfterSeconds,
+    onTryAgain: () => {
+      const result = onTryAgain()
+      useTelemetry()?.trackBillingEvent({
+        operation: 'budget_check_unavailable',
+        stage: 'retried',
+        outcome: 'pending',
+        result
+      })
+    },
     onClose: closeBudgetRefusalDialog
+  })
+  useTelemetry()?.trackBillingEvent({
+    operation: 'budget_check_unavailable',
+    stage: 'viewed',
+    outcome: 'pending'
   })
 }

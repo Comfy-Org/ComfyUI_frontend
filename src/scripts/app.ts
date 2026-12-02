@@ -128,7 +128,8 @@ import type { BaseDOMWidget } from '@/types/domWidget'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   showBudgetCheckUnavailableDialog,
-  showOwnerBudgetRefusalDialog
+  showOwnerBudgetRefusalDialog,
+  trackMemberBudgetRefusalViewed
 } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import {
@@ -2287,11 +2288,12 @@ export class ComfyApp implements IComfyApp {
                 retryAfterSeconds: outageRetryAfterSeconds,
                 onTryAgain: () => {
                   if (hasQueueingScopeChanged(this.rootGraph, queueingScope))
-                    return
+                    return 'workflow_changed'
                   void this.queuePrompt(number, remainingBatchCount, {
                     queueNodeIds,
                     intent: workflowQueueIntent
                   })
+                  return 'resubmitted'
                 }
               })
               reportError(error, {
@@ -2306,6 +2308,7 @@ export class ComfyApp implements IComfyApp {
               console.error(error)
               break
             }
+            trackMemberBudgetRefusalViewed(servedBudgetRefusal(error)?.response)
             const hasPromptNodeErrors =
               error instanceof PromptExecutionError &&
               Object.keys(error.response.node_errors ?? {}).length > 0

@@ -380,6 +380,7 @@ describe('ownerBudgetRefusal', () => {
 
   it('reads the deciding budget and the other budgets at their limit as served', () => {
     expect(ownerBudgetRefusal(ownerRefusal())).toEqual({
+      reason: 'workspace_cap_exceeded',
       cap: 'workspace',
       scopeKind: 'workspace',
       spentCredits: 5000,
