@@ -692,7 +692,7 @@ const agentTabGraph: ComfyWorkflowJSON = {
 const canvasStore = useCanvasStore()
 const graphActivity = useAgentGraphActivityStore()
 useAgentGraphActivityPresentation({
-  graph: () => canvasStore.canvas?.graph
+  graph: () => canvasStore.currentGraph
 })
 const settingStore = useSettingStore()
 const crdtLogLevel = computed({
@@ -3651,7 +3651,10 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
 </script>
 
 <template>
-  <AgentGraphActivityBar :canvas="canvasStore.canvas" />
+  <AgentGraphActivityBar
+    :canvas="canvasStore.canvas"
+    :graph="canvasStore.currentGraph"
+  />
   <div
     id="agent-panel-root"
     class="agent-scope relative size-full"
