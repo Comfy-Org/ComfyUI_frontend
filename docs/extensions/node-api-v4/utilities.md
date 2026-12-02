@@ -80,16 +80,19 @@ const loras = await comfy.models.list('loras')
 console.info(loras?.length ?? 'the server did not list them')
 ```
 
-A pack's own route runs in the pack's own Python process. While that process
-restarts, the route answers `503` with the text `pack <id> stopped (exit code
-<n>)`, and a retry may succeed. After three stops in ten minutes ComfyUI
-disables the pack, and its routes answer `503` with `pack <id> is disabled:
-<why>` for the rest of the session. `backend.fetch` hands back that response
-as it is, so the retry is the pack's: read `await response.text()`, retry a
-few times with a growing delay while the process restarts, and stop once the
-pack is disabled. `backend.fetch` also rejects with a `TimeoutError` when no
-response headers arrive within 60 seconds. The Python side is described in
-[`comfy_api/v4/docs/pack-process.md`](https://github.com/Comfy-Org/ComfyUI/blob/benjcooley/v4-api-docs/comfy_api/v4/docs/pack-process.md)
+A pack's own route runs in the pack's own Python process, which ComfyUI starts
+when a request needs it. If the process stops while it answers a request, that
+request gets `503` with the text `pack <folder> stopped (exit code <n>)`, where
+`<folder>` is the pack's folder name, and the next request starts the process
+again. After three stops in ten minutes ComfyUI disables the pack, and its routes
+answer `503` with `pack <folder> is disabled: <why>` for the rest of the session.
+Other `503` texts (`is no longer loaded`, `was unloaded`) also mean the pack is
+gone. `backend.fetch` hands back that response as it is, so retrying is the
+pack's job: read `await response.text()`, and retry, with a growing delay, only
+when it contains `stopped (exit code`. `backend.fetch` also rejects with a
+`TimeoutError` when no response headers arrive within 60 seconds. The Python side
+is described in
+[`comfy_api/v4/docs/pack-process.md`](https://github.com/Comfy-Org/ComfyUI/blob/master/comfy_api/v4/docs/pack-process.md)
 (Comfy-Org/ComfyUI#17748).
 
 ```ts
@@ -100,7 +103,8 @@ async function packStatus(): Promise<unknown> {
     const response = await comfy.backend.fetch('/mypack/status')
     if (response.status !== 503)
       return response.ok ? response.json() : undefined
-    if ((await response.text()).includes(' is disabled: ')) return undefined
+    if (!(await response.text()).includes(' stopped (exit code '))
+      return undefined
     await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt))
   }
   return undefined
