@@ -1400,15 +1400,18 @@ const {
   // right after `app.setup()`) makes the follower's graph watch fire once the
   // root graph exists.
   getGraph: () =>
-    canvasStore.canvas && useApp().isGraphReady ? useApp().rootGraph : null,
+    canvasStore.canvas && useApp().isGraphReady
+      ? (useApp().rootGraphOrUndefined ?? null)
+      : null,
   events: {
     onAppliedUpdate({ workflowId, opIds, isLive }) {
       conversationStore.notifyCanvasCaughtUp({ workflowId, opIds, isLive })
     },
     onMaterialized({ workflowId, nodeIds }) {
-      if (useApp().isGraphReady) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (rootGraph) {
         graphActivity.recordMaterialized(
-          { workflowId, rootGraphId: toRootGraphId(useApp().rootGraph.id) },
+          { workflowId, rootGraphId: toRootGraphId(rootGraph.id) },
           nodeIds,
           conversationTurnId.value
         )
@@ -1473,7 +1476,8 @@ const docOpMinter = retainDocOpMinterForPage(docTransport, {
       bound !== null && boundOrOpenWorkflowFor(bound)?.path === workflow.path
     )
   },
-  getGraph: () => (useApp().isGraphReady ? useApp().rootGraph : null),
+  getGraph: () =>
+    useApp().isGraphReady ? (useApp().rootGraphOrUndefined ?? null) : null,
   boundRootGraphId
 })
 watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
@@ -3372,9 +3376,10 @@ function onSelectNodes(): void {
       .filter(isLGraphNode)
       .map((node) => [workflowStore.nodeToNodeLocatorId(node), node] as const)
   )
+  const rootGraph = useApp().rootGraphOrUndefined
   for (const tag of selectionTags.value) {
     const key = selectedNodeKey(tag)
-    const node = getNodeByLocatorId(useApp().rootGraph, key)
+    const node = rootGraph && getNodeByLocatorId(rootGraph, key)
     if (node) merged.set(key, node)
   }
   if (merged.size) {
