@@ -656,6 +656,7 @@ const { bootDeployment, changeSinceBoot } = storeToRefs(
   useDeploymentPickStore()
 )
 const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = computed(() => bootDeployment.value?.build_name?.trim())
 const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
   if (!runsOnDeployment.value || !bootDeployment.value) return undefined
@@ -807,6 +808,12 @@ watch(selectionEmphasisSignature, () => {
 })
 
 function setupDescription(): string {
+  if (buildFixesAllSetup.value && bootBuildName.value)
+    return t(
+      'rightSidePanel.addToBuild',
+      { build: bootBuildName.value },
+      { escapeParameter: false }
+    )
   if (buildFixesAllSetup.value)
     return t(
       'rightSidePanel.addToDeploymentBuild',
