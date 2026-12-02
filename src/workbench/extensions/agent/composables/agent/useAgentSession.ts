@@ -471,12 +471,12 @@ type AnswerReceiptSource =
   | AgentAnswerReceipt
   | ZodInfer<typeof zAgentAskConflict>
 
-type AskNoticeSink = (owner: string, notice: string) => boolean
+type AskNoticeSink = (owner: string, askId: string, notice: string) => boolean
 
 let activeAskNoticeSink: AskNoticeSink | undefined
 const pendingAskNotices = new Map<
   string,
-  { text: string; queuedAt: number }[]
+  Map<string, { text: string; queuedAt: number }>
 >()
 const inFlightAskAnswers = new Set<string>()
 
@@ -821,27 +821,28 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return true
   }
 
-  function showOrQueueSupersededNotice(owner: string): void {
+  function showOrQueueSupersededNotice(owner: string, askId: string): void {
     showOrQueueAskNotice(
       owner,
+      askId,
       i18n.global.t('agent.runApproval.answerSuperseded')
     )
   }
 
-  function showOrQueueAskNotice(owner: string, notice: string): void {
-    if (
-      activeAskNoticeSink === askNoticeSink &&
-      !stopped &&
-      ownedGeneration === sessionGeneration &&
-      owner === conversationStore.threadId
-    ) {
-      pushError(notice)
-      return
-    }
-    if (activeAskNoticeSink?.(owner, notice)) return
-    const pending = pendingAskNotices.get(owner) ?? []
-    pending.push({ text: notice, queuedAt: Date.now() })
-    if (pending.length > MAX_DELIVERED_ASKS) pending.shift()
+  function showOrQueueAskNotice(
+    owner: string,
+    askId: string,
+    notice: string
+  ): void {
+    if (activeAskNoticeSink?.(owner, askId, notice)) return
+    const pending =
+      pendingAskNotices.get(owner) ??
+      new Map<string, { text: string; queuedAt: number }>()
+    const key = JSON.stringify([owner, askId, notice])
+    pending.delete(key)
+    pending.set(key, { text: notice, queuedAt: Date.now() })
+    if (pending.size > MAX_DELIVERED_ASKS)
+      pending.delete(pending.keys().next().value!)
     pendingAskNotices.delete(owner)
     pendingAskNotices.set(owner, pending)
     while (pendingAskNotices.size > MAX_DELIVERED_ASKS)
@@ -852,8 +853,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const pending = pendingAskNotices.get(owner)
     if (!pending) return
     pendingAskNotices.delete(owner)
-    for (const { text, queuedAt } of pending)
-      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS) pushError(text)
+    for (const [key, { text, queuedAt }] of pending)
+      if (Date.now() - queuedAt <= TURN_RECOVERY_DEADLINE_MS)
+        pushAskNotice(key, text)
   }
 
   function recordPendingAskObservation(
@@ -891,14 +893,24 @@ export function useAgentSession(deps: AgentSessionDeps) {
     notices.value.push({ level: 'error', text })
   }
 
-  const askNoticeSink: AskNoticeSink = (owner, notice) => {
+  const shownAskNotices = new Set<string>()
+
+  function pushAskNotice(key: string, notice: string): void {
+    if (shownAskNotices.has(key)) return
+    shownAskNotices.add(key)
+    if (shownAskNotices.size > MAX_DELIVERED_ASKS)
+      shownAskNotices.delete(shownAskNotices.values().next().value!)
+    pushError(notice)
+  }
+
+  const askNoticeSink: AskNoticeSink = (owner, askId, notice) => {
     if (
       stopped ||
       ownedGeneration !== sessionGeneration ||
       owner !== conversationStore.threadId
     )
       return false
-    pushError(notice)
+    pushAskNotice(JSON.stringify([owner, askId, notice]), notice)
     return true
   }
 
@@ -965,12 +977,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
             reportAcceptedRecoveredAnswer(awaiting.askId, true, false)
             showOrQueueAskNotice(
               awaiting.owner,
+              awaiting.askId,
               i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
             )
           } else {
             reportUnconfirmedConflict(awaiting.askId, false)
             showOrQueueAskNotice(
               awaiting.owner,
+              awaiting.askId,
               i18n.global.t('agent.runApproval.answerUncertain')
             )
           }
@@ -3444,6 +3458,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       reportAcceptedRecoveredAnswer(askId, true, false)
       showOrQueueAskNotice(
         currentThreadId,
+        askId,
         i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
       )
     }
@@ -3465,6 +3480,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         reportAcceptedRecoveredAnswer(askId, true, false)
         showOrQueueAskNotice(
           currentThreadId,
+          askId,
           i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
         )
         return true
@@ -3549,12 +3565,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
         conversationStore.setAskAnswering(askId, false)
         showOrQueueAskNotice(
           threadId,
+          askId,
           i18n.global.t('agent.askUser.answerRejected')
         )
       },
       refused: () => {
         showOrQueueAskNotice(
           threadId,
+          askId,
           i18n.global.t('agent.runApproval.answerFailed')
         )
         conversationStore.retireAsk(askId, { status: 'retired' }, threadId)
@@ -3573,6 +3591,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           conversationStore.deferSubmittedAskCleanup(askId, 'unconfirmed')
         showOrQueueAskNotice(
           threadId,
+          askId,
           i18n.global.t('agent.runApproval.answerUncertain')
         )
       }
@@ -3659,6 +3678,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         reportUnconfirmedConflict(askId, false)
         showOrQueueAskNotice(
           threadId,
+          askId,
           i18n.global.t('agent.runApproval.answerUncertain')
         )
         conversationStore.completeAskResolutionReport(askId)
@@ -3670,6 +3690,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       reportUnconfirmedConflict(askId, false)
       showOrQueueAskNotice(
         threadId,
+        askId,
         i18n.global.t('agent.runApproval.answerUncertain')
       )
       conversationStore.completeAskResolutionReport(askId)
@@ -3689,6 +3710,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           reportUnconfirmedConflict(askId, false)
           showOrQueueAskNotice(
             threadId,
+            askId,
             i18n.global.t('agent.runApproval.answerUncertain')
           )
           return true
@@ -3702,6 +3724,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     showOrQueueAskNotice(
       threadId,
+      askId,
       i18n.global.t('agent.runApproval.answerUncertain')
     )
     conversationStore.completeAskResolutionReport(askId)
@@ -3743,7 +3766,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         ask_kind: submitted.kind
       }
     })
-    showOrQueueSupersededNotice(submitted.owner)
+    showOrQueueSupersededNotice(submitted.owner, askId)
   }
 
   async function sendAnswer(
@@ -4609,12 +4632,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
         reportAcceptedRecoveredAnswer(awaiting.askId, true, false)
         showOrQueueAskNotice(
           awaiting.owner,
+          awaiting.askId,
           i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed')
         )
       } else {
         reportUnconfirmedConflict(awaiting.askId, false)
         showOrQueueAskNotice(
           awaiting.owner,
+          awaiting.askId,
           i18n.global.t('agent.runApproval.answerUncertain')
         )
       }

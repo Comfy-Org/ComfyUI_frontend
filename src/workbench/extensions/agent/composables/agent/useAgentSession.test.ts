@@ -14,6 +14,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { listSkillPacks } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -3551,6 +3552,31 @@ describe('useAgentSession (v1 composition root)', () => {
         level: 'error',
         text: enMessages.agent.runApproval.answerSuperseded
       }
+    ])
+  })
+
+  it('shows the same resolution notice for two different approvals', async () => {
+    const answerAsk = vi.fn<AgentRestClient['answerAsk']>().mockResolvedValue({
+      status: 'answered',
+      selected: ['run']
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: source
+    })
+    session.start()
+    status(true)
+    await session.sendMessage('build it')
+
+    for (const askId of ['turn-1:call-1', 'turn-1:call-2']) {
+      emit(runApproval('msg-1', askId))
+      await session.answerAsk(askId, { selected: ['cancel'] })
+    }
+
+    expect(session.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerSuperseded,
+      enMessages.agent.runApproval.answerSuperseded
     ])
   })
 
