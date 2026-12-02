@@ -597,11 +597,33 @@ export function createAgentEventTransport(
     return true
   }
 
-  function applyWorkEvent(event: AgentWorkEvent): boolean {
+  function applyContentEvent(
+    event: Extract<
+      AgentWorkEvent,
+      | { type: 'agent_thinking' }
+      | { type: 'agent_thinking_draft' }
+      | { type: 'agent_message_delta' }
+      | { type: 'agent_message_draft' }
+    >
+  ): true {
     switch (event.type) {
       case 'agent_thinking':
         handleThinkingEvent(event.data)
         return true
+      case 'agent_message_delta':
+        handleMessageDeltaEvent(event.data)
+        return true
+      case 'agent_message_draft':
+        handleMessageDraftEvent(event.data)
+        return true
+      case 'agent_thinking_draft':
+        handleThinkingDraftEvent(event.data)
+        return true
+    }
+  }
+
+  function applyWorkEvent(event: AgentWorkEvent): boolean {
+    switch (event.type) {
       case 'agent_tool_call':
         handleToolCallFrame(event.data)
         return true
@@ -614,15 +636,8 @@ export function createAgentEventTransport(
       case 'agent_extension_changed':
         handleExtensionChangedEvent(event.data)
         return true
-      case 'agent_message_delta':
-        handleMessageDeltaEvent(event.data)
-        return true
-      case 'agent_message_draft':
-        handleMessageDraftEvent(event.data)
-        return true
-      case 'agent_thinking_draft':
-        handleThinkingDraftEvent(event.data)
-        return true
+      default:
+        return applyContentEvent(event)
     }
   }
 

@@ -59,4 +59,13 @@ describe('TurnWaitNotice', () => {
 
     expect(emitted('dismiss')).toHaveLength(1)
   })
+
+  it('renders nothing when visible is false', () => {
+    render(TurnWaitNotice, {
+      props: { visible: false, limit: 3 },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })

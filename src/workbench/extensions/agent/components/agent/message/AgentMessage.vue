@@ -115,20 +115,28 @@ const composing = computed(
     message.parts.every((part) => !('state' in part) || part.state === 'done')
 )
 
-const status = computed(() => {
-  if (message.streaming && message.waitHint !== undefined && !hasOpenAsk.value)
-    return {
-      icon: 'icon-[lucide--hourglass]',
-      text:
-        classifyTurnWaitReason(message.waitHint.reason) === 'ownLimit'
-          ? t('agent.turnWaitStarting')
-          : t('agent.turnWaitBusy'),
-      shimmer: false
-    }
-  const narrating =
+const narrating = computed(
+  () =>
     activityParts.value.length === 0 &&
     (message.thinking || (message.streaming && !message.parts.length))
-  if (narrating)
+)
+
+const waitingStatus = computed(() => {
+  if (!message.streaming || message.waitHint === undefined || hasOpenAsk.value)
+    return null
+  return {
+    icon: 'icon-[lucide--hourglass]',
+    text:
+      classifyTurnWaitReason(message.waitHint.reason) === 'ownLimit'
+        ? t('agent.turnWaitStarting')
+        : t('agent.turnWaitBusy'),
+    shimmer: false
+  }
+})
+
+const status = computed(() => {
+  if (waitingStatus.value) return waitingStatus.value
+  if (narrating.value)
     return {
       icon: 'icon-[lucide--brain]',
       text: message.thinkingText || t('agent.thinking'),

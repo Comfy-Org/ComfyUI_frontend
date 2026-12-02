@@ -217,6 +217,15 @@ const visibleOwnLimitWait = computed(() => {
   }
   return null
 })
+const hasVisibleOwnLimitWait = computed(
+  () => visibleOwnLimitWait.value !== null
+)
+const visibleOwnLimit = computed(() => visibleOwnLimitWait.value?.limit)
+
+function dismissOwnLimitWait(): void {
+  if (visibleOwnLimitWait.value)
+    panelStore.dismissTurnWait(visibleOwnLimitWait.value.key)
+}
 const showHistory = computed(() => view.value.screen === 'history')
 const showSkills = computed(() => view.value.screen === 'skills')
 const showChat = computed(() => view.value.screen === 'chat')
@@ -520,9 +529,9 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           />
           <AgentCostNotice v-else-if="showAgentCostNotice" />
           <TurnWaitNotice
-            v-if="visibleOwnLimitWait"
-            :limit="visibleOwnLimitWait.limit"
-            @dismiss="panelStore.dismissTurnWait(visibleOwnLimitWait.key)"
+            :visible="hasVisibleOwnLimitWait"
+            :limit="visibleOwnLimit"
+            @dismiss="dismissOwnLimitWait"
           />
           <Composer
             ref="composerRef"
