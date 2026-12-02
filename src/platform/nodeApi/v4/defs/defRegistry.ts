@@ -9,9 +9,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { optionalCallback } from '@/platform/nodeApi/v4/checkedFields'
-import { createListeners } from '@/platform/nodeApi/shared/listeners'
 import { savedCopier, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
-import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import type {
   DefRegistry,
@@ -33,7 +31,7 @@ import { createExtensions } from './extensions'
 import type { NodeType } from './extensions'
 import type { NodeHookSource } from './dispatchContext'
 import { createHookDispatch } from './hookDispatch'
-import { categoryOfHostDef, nodeDefFromHost } from './nodeDef'
+import { nodeDefFromHost } from './nodeDef'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import { NODE_TYPE_HOOKS_NAME } from './nodeTypeHooksName'
 import { createTypeColors } from './typeColors'
@@ -44,7 +42,6 @@ export interface NodeTypeHooks extends ComfyExtension {
     nodeClass: typeof LGraphNode,
     hostDef: ComfyNodeDefV1
   ): void
-  refreshComboInNodes(): void
   getNodeMenuItems(node: LGraphNode): IContextMenuValue[]
 }
 
@@ -64,7 +61,6 @@ interface DefRegistryParts {
   readonly nodeTypeHooks: NodeTypeHooks
   readonly resolvers: DefinedResolvers
   readonly nodeHooks: NodeHookSource
-  reapplyTypeColors(): void
 }
 
 export function createDefRegistry(
@@ -85,7 +81,6 @@ export function createDefRegistry(
     copyOfSaved
   )
   const extensions = createExtensions(dispatch)
-  const refreshed = createListeners('onRefreshed')
   const colors = createTypeColors()
   const resolving = new Map<string, DefinedResolver>()
   const hostRegistering = new Set<string>()
@@ -99,7 +94,6 @@ export function createDefRegistry(
     try {
       extensions.typeRegistered({
         type: hostDef.name,
-        category: categoryOfHostDef(declared),
         nodeClass,
         def: () => nodeDefFromHost(declared, copyOfSaved)
       })
@@ -140,7 +134,6 @@ export function createDefRegistry(
     const nodeClass = registerDefinedType(checked, owner)
     const nodeType: NodeType = {
       type: checked.type,
-      category: checked.category,
       nodeClass,
       def: () => nodeDefFromDefinition(checked)
     }
@@ -187,10 +180,7 @@ export function createDefRegistry(
     has: (type: string) =>
       extensions.nodeType(checkedTypeName('has', type)) !== undefined,
     all: () => Object.freeze(extensions.nodeTypes().map(({ def }) => def())),
-    refresh: () => useApp().reloadNodeDefs(),
-    onRefreshed: refreshed.subscribe,
     typeColor: colors.typeColor,
-    setTypeColor: colors.setTypeColor,
     nodeColor: colors.nodeColor,
     isTypeCompatible: colors.isTypeCompatible,
     defineWidgetType: widgetTypes.define
@@ -201,10 +191,8 @@ export function createDefRegistry(
     nodeTypeHooks: {
       name: NODE_TYPE_HOOKS_NAME,
       beforeRegisterNodeDef: registerHostType,
-      refreshComboInNodes: () => refreshed.notify(),
       getNodeMenuItems: dispatch.menuItemsFor
     },
-    reapplyTypeColors: colors.reapply,
     resolvers: {
       resolverFor(node) {
         const resolver = resolving.get(node.type)

@@ -10,13 +10,11 @@ import {
 } from 'vitest'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { app } from '@/scripts/app'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
   DefRegistry,
-  NodeDef,
   NodeDefBuilder,
   PackId
 } from '@/platform/nodeApi/v4/types'
@@ -100,22 +98,6 @@ describe('node definitions', () => {
         name: 'a list of names',
         selector: ['Pick', 'Also'],
         picked: ['Pick', 'Also']
-      },
-      { name: 'a pattern', selector: /^P/, picked: ['Pick'] },
-      {
-        name: 'a category',
-        selector: { category: 'mine' },
-        picked: ['Pick', 'Also']
-      },
-      {
-        name: 'a category pattern',
-        selector: { category: /^other/ },
-        picked: ['Skip']
-      },
-      {
-        name: 'a test of the definition',
-        selector: (def: NodeDef) => def.type.length === 4,
-        picked: ['Pick', 'Also', 'Skip']
       }
     ])('picks types by $name', ({ selector, picked }) => {
       registerHost('Pick', 'mine')
@@ -125,21 +107,10 @@ describe('node definitions', () => {
       expect(typesExtended(selector).types).toEqual(picked)
     })
 
-    it('tests a global category pattern the same way for each type', () => {
-      const { types } = typesExtended({ category: /^mine/g })
-
-      registerHost('First', 'mine')
-      registerHost('Second', 'mine')
-
-      expect(types).toEqual(['First', 'Second'])
-    })
-
-    it('names the selector forms when it refuses an object without a category', () => {
+    it('names the selector forms when it refuses one', () => {
       expect(() =>
         Reflect.apply(defs.extend, defs, [packId, { type: 'Pick' }, () => {}])
-      ).toThrow(
-        'extend needs a type name, a list of names, a RegExp, { category } or a function'
-      )
+      ).toThrow('extend needs a type name or a list of type names')
     })
 
     it('does not apply an extension another apply unsubscribed during the same registration', () => {
@@ -157,7 +128,7 @@ describe('node definitions', () => {
       const nested = vi.fn()
       onTestFinished(
         defs.extend(packId, 'Second', () => {
-          onTestFinished(defs.extend(packId, /./, nested))
+          onTestFinished(defs.extend(packId, 'Second', nested))
         })
       )
 
@@ -166,51 +137,19 @@ describe('node definitions', () => {
       expect(nested).toHaveBeenCalledOnce()
     })
 
-    it('tests a global pattern the same way for each type', () => {
-      const { types } = typesExtended(/^P/g)
-
-      registerHost('Pick')
-      registerHost('Pack')
-
-      expect(types).toEqual(['Pick', 'Pack'])
-    })
-
-    it('gives a selector test the definition, and skips a type whose test throws', () => {
-      const broken = new Error('selector failed')
-      const seen: NodeDef[] = []
-      registerHost('First')
-      registerHost('Second')
-
-      const { types } = typesExtended((def) => {
-        seen.push(def)
-        if (def.type === 'First') throw broken
-        return true
-      })
-
-      expect(seen.map((def) => def.type)).toEqual(['First', 'Second'])
-      expect(types).toEqual(['Second'])
-      expect(reportError).toHaveBeenCalledWith(
-        broken,
-        expect.objectContaining({ tags: { event: 'extend selector' } })
-      )
-    })
-
-    it('does not pick a type when a selector test returns something other than true', () => {
-      registerHost('Pick')
-      const apply = vi.fn()
-
-      Reflect.apply(defs.extend, defs, [packId, () => 'yes', apply])
-
-      expect(apply).not.toHaveBeenCalled()
-    })
-
     it.for([
       { name: 'a number', selector: 5 },
       { name: 'null', selector: null },
       { name: 'an empty object', selector: {} },
-      { name: 'a category that is not text', selector: { category: 5 } },
-      { name: 'more than a category', selector: { category: 'a', type: 'b' } },
-      { name: 'a list holding a number', selector: ['Pick', 5] }
+      { name: 'a list holding a number', selector: ['Pick', 5] },
+      { name: 'an empty list', selector: [] },
+      { name: 'an empty name', selector: '' },
+      { name: 'a pattern', selector: /^P/ },
+      { name: 'a pattern for every type', selector: /.*/ },
+      { name: 'a test of the definition', selector: () => true },
+      { name: 'a category', selector: { category: 'a' } },
+      { name: 'the wildcard', selector: '*' },
+      { name: 'a list holding the wildcard', selector: ['Pick', '*'] }
     ])('refuses $name as a selector and registers nothing', ({ selector }) => {
       const apply = vi.fn()
 
@@ -273,7 +212,7 @@ describe('node definitions', () => {
       registerHost('First')
       onTestFinished(
         defs.extend(packId, 'First', () => {
-          onTestFinished(defs.extend(packId, /./, nested))
+          onTestFinished(defs.extend(packId, ['First', 'Second'], nested))
         })
       )
 
@@ -290,7 +229,7 @@ describe('node definitions', () => {
       registerHost('First')
 
       onTestFinished(
-        defs.extend(packId, /./, (builder) => {
+        defs.extend(packId, ['First', 'Defined'], (builder) => {
           apply(builder.def.type)
           if (builder.def.type === 'First')
             onTestFinished(defs.define(packId, { type: 'Defined' }))
@@ -696,61 +635,10 @@ describe('node definitions', () => {
     })
   })
 
-  describe('refresh', () => {
-    it.for([true, false])(
-      'answers %s as the host does when it reloads the definitions',
-      async (applied) => {
-        const reload = vi
-          .spyOn(app, 'reloadNodeDefs')
-          .mockResolvedValue(applied)
-
-        await expect(defs.refresh()).resolves.toBe(applied)
-        expect(reload).toHaveBeenCalledExactlyOnceWith()
-      }
-    )
-
-    it('tells listeners each time the host reloads the definitions', () => {
-      const listener = vi.fn()
-      const control = vi.fn()
-      const stop = defs.onRefreshed(listener)
-      defs.onRefreshed(control)
-
-      host.nodeTypeHooks.refreshComboInNodes()
-      host.nodeTypeHooks.refreshComboInNodes()
-      stop()
-      stop()
-      host.nodeTypeHooks.refreshComboInNodes()
-
-      expect(listener).toHaveBeenCalledTimes(2)
-      expect(control).toHaveBeenCalledTimes(3)
-    })
-
-    it('reports a listener that throws and still tells the others', () => {
-      const broken = new Error('listener failed')
-      const after = vi.fn()
-      defs.onRefreshed(() => {
-        throw broken
-      })
-      defs.onRefreshed(after)
-
-      host.nodeTypeHooks.refreshComboInNodes()
-
-      expect(after).toHaveBeenCalledOnce()
-      expect(reportError).toHaveBeenCalledWith(
-        broken,
-        expect.objectContaining({ tags: { event: 'onRefreshed' } })
-      )
-    })
-
-    it.for([undefined, 'listener', {}])(
-      'refuses %j as a listener',
-      (listener) => {
-        expectRefusal(
-          () => Reflect.apply(defs.onRefreshed, defs, [listener]),
-          'onRefreshed'
-        )
-      }
-    )
+  it('has no way to reload the node definitions or hear a reload', () => {
+    expect(defs).not.toHaveProperty('refresh')
+    expect(defs).not.toHaveProperty('onRefreshed')
+    expect(host.nodeTypeHooks).not.toHaveProperty('refreshComboInNodes')
   })
 
   it('cannot be changed by a pack', () => {

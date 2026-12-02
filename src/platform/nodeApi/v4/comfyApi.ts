@@ -95,7 +95,13 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
     () => services.isLoading?.() ?? false
   )
   const nodes = createNodeHandles(handles, (handle) => ({
-    ...nodeHandleMembers(handle, edit, nodes, slots),
+    ...nodeHandleMembers(
+      handle,
+      edit,
+      nodes,
+      slots,
+      (member, packId) => packs.checked(member, packId).packId.id
+    ),
     ...nodeViewMembers(handle, nodes, canvas),
     widgets: widgets.widgetsOf(() => nodes.locator(handle)?.())
   }))
@@ -193,7 +199,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
       topbarBadges: chrome.topbarBadges,
       actionBarButtons: chrome.actionBarButtons,
       nodeTypeHooks: definitions.nodeTypeHooks,
-      reapplyTypeColors: definitions.reapplyTypeColors,
       frontendExecution: execution.prompt,
       deliverPreview: execution.deliverPreview,
       markStarting: lifecycle.markStarting,

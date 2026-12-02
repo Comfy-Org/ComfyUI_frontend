@@ -89,7 +89,7 @@ scope.
      `VersionHost` contract in `shared/versionHost.ts`, one member per call:
      publishing, readiness, the packs the backend verified
      (ADR-EXTENSIONS-NODE-API-0071), the document and restore calls of
-     decision 10, the palette's `reapplyTypeColors`, and the calls later
+     decision 10, and the calls later
      features add, each named in its ADR. Adding a version adds one entry to
      the dispatcher's list and edits no file of an earlier version and none of
      the host files that call the API.
@@ -498,9 +498,9 @@ Host changes outside the folder:
   tab modified, as on main.
 - A background restore (`app.ts`, a workflow whose graph is not on screen)
   makes no document call.
-- `GraphCanvas.vue`, `src/scripts/app.ts`, `workflowService.ts`,
-  `themeService.ts` and `extensionLoader.ts` make every call into the API
-  through `useNodeApiHost()` (decision 7).
+- `GraphCanvas.vue`, `src/scripts/app.ts`, `workflowService.ts` and
+  `extensionLoader.ts` make every call into the API through
+  `useNodeApiHost()` (decision 7).
 - `src/scripts/changeTracker.ts` sets `restoreHistory` only for a state from
   its own undo or redo queue, and remembers each state an undo or redo
   pushed across a load and each state next to a load of another state into
@@ -509,9 +509,8 @@ Host changes outside the folder:
   `afterLoadGraph` hooks left it as the loaded state
   (`adoptLoadedGraph()`), so an edit such a hook makes, through a handle or
   not, is part of what the load gives, and the user's next undo does not take
-  it back. It serializes the graph again for that only when something could
-  have changed it: an `afterLoadGraph` hook ran, or, for an undo or redo, an
-  `onWorkflowLoaded` listener (`workflowLoaded()` says whether one listens).
+  it back. It serializes the graph again for that only when an
+  `afterLoadGraph` hook ran.
   Otherwise it keeps the state the activation serialized, so a load runs the
   node serializers, legacy ones included, once. It moves the saved state with it only when the saved state was the
   loaded one: a saved workflow opened from a restored draft keeps the saved

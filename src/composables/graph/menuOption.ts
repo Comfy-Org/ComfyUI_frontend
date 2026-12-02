@@ -13,6 +13,8 @@ export interface MenuOption {
   disabled?: boolean
   isColorPicker?: boolean
   isShapePicker?: boolean
+  /** The section of the extension area a pack's entry belongs to; a divider separates sections. */
+  section?: string
 }
 
 export interface SubMenuOption {

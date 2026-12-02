@@ -6,6 +6,7 @@
       color: fgColor,
       backgroundColor: bgColor
     }"
+    :title
     @click="(e) => onClick?.(e)"
   >
     {{ text }}
@@ -21,6 +22,8 @@ export interface NodeBadgeProps {
   fgColor?: LGraphBadge['fgColor']
   bgColor?: LGraphBadge['bgColor']
   cssIcon?: string
+  /** The whole text of a cut status badge. */
+  title?: string
   onClick?: (e: MouseEvent) => void
 }
 
@@ -28,6 +31,7 @@ const {
   text,
   fgColor = 'currentColor',
   bgColor = '',
-  cssIcon
+  cssIcon,
+  title
 } = defineProps<NodeBadgeProps>()
 </script>

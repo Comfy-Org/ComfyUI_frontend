@@ -12,6 +12,11 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { getNodeOrSlotOwnerOnPos } from '@/lib/litegraph/src/canvas/hitTesting'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
+import {
+  forgetLinkAnswers,
+  mayLinkFrom,
+  rememberLinkAnswers
+} from '@/lib/litegraph/src/linkQuestion'
 import { inputLinkId, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 
 import {
@@ -1002,7 +1007,10 @@ export class LinkConnector {
     // Use a single type check before looping; ensures all dropped links go to the same slot
     if (connectingTo === 'output') {
       // Dropping new output link
-      const output = node.findOutputByType(firstLink.fromSlot.type)?.slot
+      const output = node.findOutputByType(
+        firstLink.fromSlot.type,
+        mayLinkFrom(firstLink, node, 'output')
+      )?.slot
       if (output === undefined) {
         console.warn(
           `Could not find slot for link type: [${firstLink.fromSlot.type}].`
@@ -1013,7 +1021,10 @@ export class LinkConnector {
       this._dropOnOutput(node, output)
     } else if (connectingTo === 'input') {
       // Dropping new input link
-      const input = node.findInputByType(firstLink.fromSlot.type)?.slot
+      const input = node.findInputByType(
+        firstLink.fromSlot.type,
+        mayLinkFrom(firstLink, node, 'input')
+      )?.slot
       if (input === undefined) {
         console.warn(
           `Could not find slot for link type: [${firstLink.fromSlot.type}].`
@@ -1117,6 +1128,7 @@ export class LinkConnector {
 
   /** Sets connecting_links, used by some extensions still. */
   private _setLegacyLinks(fromSlotIsInput: boolean): void {
+    rememberLinkAnswers()
     const links = this.renderLinks.map((link) => {
       const input = fromSlotIsInput ? (link.fromSlot as INodeInputSlot) : null
       const output = fromSlotIsInput ? null : (link.fromSlot as INodeOutputSlot)
@@ -1181,6 +1193,7 @@ export class LinkConnector {
   reset(force = false): void {
     const mayContinue = this.events.dispatch('reset', force)
     if (!mayContinue) return
+    forgetLinkAnswers()
 
     const {
       state,

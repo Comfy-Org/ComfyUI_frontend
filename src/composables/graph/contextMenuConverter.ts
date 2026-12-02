@@ -8,6 +8,7 @@ import type {
   ContextMenu
 } from '@/lib/litegraph/src/litegraph'
 import {
+  getExtensionMenuSection,
   getNodeMenuCallbackId,
   NODE_MENU_SECTIONS
 } from '@/lib/litegraph/src/types/nodeMenu'
@@ -58,7 +59,7 @@ export function buildStructuredMenu(
             type: 'category',
             disabled: true
           } satisfies MenuOption,
-          ...extensions
+          ...withSectionDividers(extensions)
         ]
       : [],
     itemsFor(deleteIds)
@@ -67,6 +68,23 @@ export function buildStructuredMenu(
   return groups.flatMap((group, index) =>
     index ? [{ type: 'divider' }, ...group] : group
   )
+}
+
+function withSectionDividers(extensions: MenuOption[]): MenuOption[] {
+  const legacy = extensions.filter((option) => option.section === undefined)
+  const sectioned = extensions.filter((option) => option.section !== undefined)
+  return [
+    ...legacy,
+    ...sectioned.flatMap((option, index) => {
+      const divides =
+        index > 0
+          ? sectioned[index - 1].section !== option.section
+          : legacy.length > 0
+      return divides
+        ? [{ type: 'divider' } satisfies MenuOption, option]
+        : [option]
+    })
+  ]
 }
 
 export function convertContextMenuToOptions(
@@ -94,6 +112,8 @@ export function convertContextMenuToOptions(
 
     const option: MenuOption = { id, label: item.content }
     if (item.disabled) option.disabled = true
+    const section = getExtensionMenuSection(item)
+    if (section !== undefined) option.section = section
 
     if (item.has_submenu) {
       if (item.submenu?.options) {

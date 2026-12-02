@@ -14,6 +14,13 @@ import {
   LGraphNode,
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
+import { NodeInputSlot } from '@/lib/litegraph/src/node/NodeInputSlot'
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { graphToPrompt } from '@/utils/executionUtil'
@@ -307,6 +314,244 @@ describe('node hooks on the host paths', () => {
         name: 'subgraph_side',
         connected: false
       })
+    })
+  })
+
+  describe('canConnect on the canvas', () => {
+    function placed(node: LGraphNode, x: number): LGraphNode {
+      node.pos = [x, 100]
+      node.size = [160, 80]
+      graph.add(node)
+      node.updateArea()
+      return node
+    }
+
+    function target(x: number): LGraphNode {
+      const node = new LGraphNode('Target')
+      node.addInput('model', 'MODEL')
+      return placed(node, x)
+    }
+
+    function refusing(refusedId: () => string) {
+      const asked: string[] = []
+      extend((builder) =>
+        builder.canConnect((_, candidate) => {
+          asked.push(`${candidate.peerNodeId}:${candidate.peerIndex}`)
+          return candidate.peerNodeId !== refusedId()
+        })
+      )
+      return asked
+    }
+
+    function dragAt(clientX: number, clientY: number): PointerEvent {
+      return new PointerEvent('pointermove', {
+        clientX,
+        clientY,
+        isPrimary: true,
+        buttons: 1
+      })
+    }
+
+    function slotDraws(canvas: LGraphCanvas, node: LGraphNode) {
+      const ctx = canvas.ctx
+      assert(ctx)
+      const draws: { highlight: boolean | undefined; alpha: number }[] = []
+      const draw = vi
+        .spyOn(NodeInputSlot.prototype, 'draw')
+        .mockImplementation(function (this: NodeInputSlot, _, options) {
+          draws.push({ highlight: options.highlight, alpha: ctx.globalAlpha })
+        })
+      canvas.drawNode(node, ctx)
+      draw.mockRestore()
+      return draws
+    }
+
+    it('shows a refused input as no target while a link is dragged, asks each slot once, and does not link it on the drop', () => {
+      let refusedId = ''
+      const asked = refusing(() => refusedId)
+      const source = created()
+      source.addOutput('model', 'MODEL')
+      placed(source, 0)
+      const refused = target(300)
+      const allowed = target(600)
+      refusedId = String(refused.id)
+      const canvas = canvasShowing(graph)
+      canvas.visible_nodes = [source, refused, allowed]
+      const [fromX, fromY] = source.getOutputPos(0)
+      const over = (node: LGraphNode) => node.getInputPos(0)
+
+      canvas.processMouseDown(pointerAt(fromX, fromY, 'pointerdown', 10))
+      for (const node of [refused, allowed, refused, allowed]) {
+        canvas.processMouseMove(dragAt(...over(node)))
+        canvas.processMouseMove(dragAt(over(node)[0] + 40, over(node)[1]))
+      }
+      canvas.processMouseMove(dragAt(...over(refused)))
+      const highlightedOverRefused = canvas._highlight_input
+      const refusedDraws = slotDraws(canvas, refused)
+      const allowedDraws = slotDraws(canvas, allowed)
+      canvas.processMouseUp(pointerAt(...over(refused), 'pointerup', 200))
+
+      expect(highlightedOverRefused).toBeUndefined()
+      expect(refusedDraws).toEqual([{ highlight: false, alpha: 0.4 }])
+      expect(allowedDraws).toEqual([{ highlight: false, alpha: 1 }])
+      expect(refused.isInputConnected(0)).toBe(false)
+      expect(graph.links.size).toBe(0)
+      expect(asked).toEqual(
+        expect.arrayContaining([`${refused.id}:0`, `${allowed.id}:0`])
+      )
+      expect(asked).toHaveLength(2)
+    })
+
+    it('links a dragged link dropped on an input the hooks allow', () => {
+      const asked = refusing(() => 'none')
+      const source = created()
+      source.addOutput('model', 'MODEL')
+      placed(source, 0)
+      const allowed = target(300)
+      const canvas = canvasShowing(graph)
+      canvas.visible_nodes = [source, allowed]
+      const [fromX, fromY] = source.getOutputPos(0)
+      const [toX, toY] = allowed.getInputPos(0)
+
+      canvas.processMouseDown(pointerAt(fromX, fromY, 'pointerdown', 10))
+      canvas.processMouseMove(dragAt(toX, toY))
+      expect(canvas._highlight_input).toBe(allowed.inputs[0])
+      canvas.processMouseUp(pointerAt(toX, toY, 'pointerup', 200))
+
+      expect(allowed.isInputConnected(0)).toBe(true)
+      expect(asked).toEqual([`${allowed.id}:0`])
+    })
+
+    it('skips a refused input when it picks one by type, as a drop on the node does', () => {
+      let refusedName = ''
+      extend((builder) =>
+        builder.canConnect(
+          (node, candidate) =>
+            node.inputs.at(candidate.index)?.name !== refusedName
+        )
+      )
+      const source = new LGraphNode('Source')
+      source.addOutput('model', 'MODEL')
+      graph.add(source)
+      const node = created()
+      node.addInput('first', 'MODEL')
+      node.addInput('second', 'MODEL')
+      graph.add(node)
+      refusedName = 'first'
+
+      const link = source.connectByType(0, node, 'MODEL')
+
+      expect(link?.target_slot).toBe(1)
+    })
+
+    it.for([
+      { io: 'input', side: 'inputs', drag: 'dragNewFromInput' },
+      { io: 'output', side: 'outputs', drag: 'dragNewFromOutput' }
+    ] as const)(
+      "shows a subgraph's own $io as no target for a slot whose node refuses it, as the link it would make is refused",
+      ({ io, side, drag }) => {
+        extend((builder) =>
+          builder.canConnect(
+            (node, candidate) =>
+              candidate.peerNodeId !== undefined ||
+              node.getTitle() !== 'Refusing'
+          )
+        )
+        const subgraph = createTestSubgraph({
+          rootGraph: graph,
+          inputs: [{ name: 'in', type: 'STRING' }],
+          outputs: [{ name: 'out', type: 'STRING' }]
+        })
+        graph.subgraphs.set(subgraph.id, subgraph)
+        const [refusing, allowing] = ['Refusing', 'Allowing'].map((title) => {
+          const node = created()
+          node.title = title
+          if (side === 'inputs') node.addInput('text', 'STRING')
+          else node.addOutput('text', 'STRING')
+          subgraph.add(node)
+          return node
+        })
+        const ioSlot = io === 'input' ? subgraph.inputs[0] : subgraph.outputs[0]
+        const shown = (node: LGraphNode) => {
+          const connector = new LinkConnector(() => {})
+          if (drag === 'dragNewFromInput')
+            connector.dragNewFromInput(subgraph, node, node.inputs[0])
+          else connector.dragNewFromOutput(subgraph, node, node.outputs[0])
+          const target = ioSlot.isValidTarget(node[side][0])
+          connector.reset()
+          return target
+        }
+        const linked = (node: LGraphNode) =>
+          io === 'input'
+            ? subgraph.inputs[0].connect(node.inputs[0], node)
+            : subgraph.outputs[0].connect(node.outputs[0], node)
+
+        expect([shown(refusing), shown(allowing)]).toEqual([false, true])
+        expect(linked(refusing)).toBeUndefined()
+        expect(linked(allowing)).toBeDefined()
+      }
+    )
+
+    it('is not asked when a floating link moves its slot end: it still links no two slots', () => {
+      const ask = vi.fn(() => false)
+      extend((builder) => builder.canConnect(ask))
+      const from = new LGraphNode('From')
+      from.addInput('in', 'INT')
+      graph.add(from)
+      const to = created()
+      to.addInput('in', 'INT')
+      graph.add(to)
+      const reroute = graph.setReroute({ pos: [0, 0], linkIds: [] })
+      assert(reroute)
+      const floating = new LLink(
+        toLinkId(-1),
+        'INT',
+        UNASSIGNED_NODE_ID,
+        -1,
+        from.id,
+        0
+      )
+      floating.parentId = reroute.id
+      graph.addFloatingLink(floating)
+      const connector = new LinkConnector(() => {})
+
+      connector.moveInputLink(graph, from, from.inputs[0])
+      connector.connectToNode(to, fromPartial<CanvasPointerEvent>({}))
+      connector.reset()
+
+      expect(ask).not.toHaveBeenCalled()
+      expect(floating).toMatchObject({
+        origin_id: UNASSIGNED_NODE_ID,
+        target_id: to.id,
+        target_slot: 0
+      })
+      expect(graph.links.size).toBe(0)
+    })
+
+    it('is not asked for the links a paste or a load restores', () => {
+      const saved = new LGraph()
+      const from = created()
+      from.addOutput('out', '*')
+      saved.add(from)
+      const to = created()
+      to.addInput('in', '*')
+      saved.add(to)
+      from.connect(0, to, 0)
+      const data = saved.serialize()
+      const ask = vi.fn(() => false)
+      extend((builder) => builder.canConnect(ask))
+
+      graph.configure(data)
+      canvasShowing(graph)._deserializeItems(
+        {
+          nodes: data.nodes,
+          links: [...saved.links.values()].map((link) => link.asSerialisable())
+        },
+        {}
+      )
+
+      expect(ask).not.toHaveBeenCalled()
+      expect(graph.links.size).toBe(2)
     })
   })
 

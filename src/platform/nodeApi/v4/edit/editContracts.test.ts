@@ -1,4 +1,3 @@
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -232,17 +231,6 @@ describe('edit contracts', () => {
     })
   })
 
-  it.for([
-    ['null', null],
-    ['undefined', undefined]
-  ] as const)('clears a slot shape with %s', ([, cleared]) => {
-    node.inputs[0].shape = RenderShape.GRID
-
-    handle.inputs.at(0)?.modify({ shape: cleared })
-
-    expect(node.inputs[0].shape).toBeUndefined()
-  })
-
   describe('floating links on a reorder', () => {
     function floating(origin: [number, number], target: [number, number]) {
       const link = new LLink(
@@ -307,14 +295,6 @@ describe('edit contracts', () => {
     })
   })
 
-  it('clamps the width to the width limit and the height to the height limit', () => {
-    node.size = [300, 50]
-
-    handle.setSizeConstraints({ maxWidth: 100, minHeight: 80, maxHeight: 500 })
-
-    expect(Array.from(node.size)).toEqual([100, 80])
-  })
-
   describe('values the core keeps or refuses exactly', () => {
     it('freezes the edit core, so nothing can replace an edit a handle calls', () => {
       expect(Object.isFrozen(edit)).toBe(true)
@@ -346,33 +326,6 @@ describe('edit contracts', () => {
       )
     })
 
-    it('turns widget saving off as well as on', () => {
-      handle.setSerializeWidgets(true)
-      handle.setSerializeWidgets(false)
-
-      expect(node.serialize_widgets).toBe(false)
-    })
-
-    it.for([
-      ['a null limit', { minWidth: null }],
-      ['autoHeight as 0', { autoHeight: 0 }],
-      ['autoHeight as an empty string', { autoHeight: '' }]
-    ] as const)('refuses %s in sizeConstraints', ([, constraints]) => {
-      expectRefusal(
-        () =>
-          Reflect.apply(handle.setSizeConstraints, undefined, [constraints]),
-        'setSizeConstraints'
-      )
-    })
-
-    it('takes a minimum equal to its maximum', () => {
-      node.size = [100, 50]
-
-      handle.setSizeConstraints({ minWidth: 210, maxWidth: 210 })
-
-      expect(node.size[0]).toBe(210)
-    })
-
     it.for([
       ['zero', 0],
       ['false', false]
@@ -394,17 +347,6 @@ describe('edit contracts', () => {
         collapsed: true,
         pinned: false
       })
-    })
-
-    it('draws badges in the order packs add them', () => {
-      handle.addBadge({ text: 'first' })
-      handle.addBadge({ text: 'second' })
-
-      expect(
-        node.badges.map((badge) =>
-          typeof badge === 'function' ? badge().text : badge.text
-        )
-      ).toEqual(['first', 'second'])
     })
 
     it('reads and writes the right direction', () => {

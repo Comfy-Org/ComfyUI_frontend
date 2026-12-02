@@ -47,8 +47,6 @@ export interface VersionNotices {
   afterHistoryRestore(): void
   /** Tells packs a workflow finished loading, or an undo or redo restored one; true if a pack listens. */
   workflowLoaded(): boolean
-  /** Puts back the colors packs gave their types, after a palette cleared them. */
-  reapplyTypeColors(): void
   /** Gives a preview the server sent for the node with `executionId` to packs. */
   deliverPreview(rootGraph: LGraph, executionId: string, blob: Blob): void
 }

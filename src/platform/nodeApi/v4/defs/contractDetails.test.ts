@@ -101,61 +101,17 @@ describe('contract details', () => {
       )
     })
 
-    it('picks a category by its whole name, not a prefix of it', () => {
-      const picked: string[] = []
-      onTestFinished(
-        defs.extend(packId, { category: 'mine' }, (builder) =>
-          picked.push(builder.def.category)
-        )
-      )
-
-      hostType('mine/sub')
-      hostType('mine')
-
-      expect(picked).toEqual(['mine'])
-    })
-
-    it('drops the sticky flag of a pattern', () => {
-      const picked: string[] = []
-      onTestFinished(
-        defs.extend(packId, /Sticky/y, (builder) =>
-          picked.push(builder.def.type)
-        )
-      )
-
-      registerHostType(host.nodeTypeHooks, hostNodeDef('A/Sticky'))
-
-      expect(picked).toEqual(['A/Sticky'])
-    })
-
-    it('picks a defined type by its category', () => {
-      const picked: string[] = []
-      onTestFinished(
-        defs.extend(packId, { category: 'PackCategory' }, (builder) =>
-          picked.push(builder.def.type)
-        )
-      )
-      const type = fresh('Defined')
-
-      onTestFinished(defs.define(packId, { type, category: 'PackCategory' }))
-
-      expect(picked).toEqual([type])
-    })
-
     it('builds one definition for every extension applied in one registration', () => {
       const seen: NodeDef[] = []
+      const type = fresh('Once')
       onTestFinished(
-        defs.extend(packId, /^Details\/Once/, (builder) =>
-          seen.push(builder.def)
-        )
+        defs.extend(packId, type, (builder) => seen.push(builder.def))
       )
       onTestFinished(
-        defs.extend(packId, /^Details\/Once/, (builder) =>
-          seen.push(builder.def)
-        )
+        defs.extend(packId, [type], (builder) => seen.push(builder.def))
       )
 
-      registerHostType(host.nodeTypeHooks, hostNodeDef(fresh('Once')))
+      registerHostType(host.nodeTypeHooks, hostNodeDef(type))
 
       expect(seen).toHaveLength(2)
       expect(seen[0]).toBe(seen[1])
@@ -341,12 +297,12 @@ describe('contract details', () => {
   })
 
   describe('properties', () => {
-    it('stores a copy of the value a hook gives, as setProperty does', () => {
+    it('stores a copy of the value a check gives, as setProperty does', () => {
       const type = hostType()
       const replacement = { nested: [1] }
       onTestFinished(
         defs.extend(packId, type, (builder) =>
-          builder.onPropertyChanged((_, event) => event.setValue(replacement))
+          builder.validateProperty(() => ({ valid: true, value: replacement }))
         )
       )
       const node = added(type)

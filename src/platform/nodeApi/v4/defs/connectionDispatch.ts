@@ -4,29 +4,23 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
-import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/litegraph'
 import { isNodeSlot } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
 
+import { linkQuestion } from '@/lib/litegraph/src/linkQuestion'
+import type { LinkEnd } from '@/lib/litegraph/src/linkQuestion'
+
+import { asking } from '@/platform/nodeApi/v4/edit/questionHooks'
 import type {
-  BeforeConnectEvent,
+  ConnectCandidate,
   ConnectionChangeEvent
 } from '@/platform/nodeApi/v4/types'
 import type { Deliver, MethodInstaller } from './dispatchContext'
 
-/** Delivers the hooks about a node's links: before one is made and after one changes. */
+/** Delivers the hooks about a node's links: whether one may be made, and after one changes. */
 export function connectionInstallers(
   deliver: Deliver
 ): Record<string, MethodInstaller> {
-  function mayConnect(
-    type: string,
-    node: LGraphNode,
-    event: BeforeConnectEvent
-  ): boolean {
-    return !deliver(type, 'onBeforeConnect', node, (callback, handle) =>
-      callback(handle, event)
-    ).includes(false)
-  }
-
   return {
     onConnectionsChange(target, type) {
       const previous = target.onConnectionsChange
@@ -55,44 +49,14 @@ export function connectionInstallers(
         )
       }
     },
-    onConnectInput(target, type) {
-      const previous = target.onConnectInput
-      target.onConnectInput = function (
-        index,
-        peerType,
-        slot,
-        peer,
-        peerIndex
-      ) {
-        if (
-          previous?.call(this, index, peerType, slot, peer, peerIndex) === false
-        )
-          return false
-        return mayConnect(
-          type,
-          this,
-          beforeConnectEvent('input', index, peerType, peer, peerIndex)
-        )
-      }
-    },
-    onConnectOutput(target, type) {
-      const previous = target.onConnectOutput
-      target.onConnectOutput = function (
-        index,
-        peerType,
-        slot,
-        peer,
-        peerIndex
-      ) {
-        if (
-          previous?.call(this, index, peerType, slot, peer, peerIndex) === false
-        )
-          return false
-        return mayConnect(
-          type,
-          this,
-          beforeConnectEvent('output', index, peerType, peer, peerIndex)
-        )
+    linkQuestion(target, type) {
+      const previous = target[linkQuestion]
+      target[linkQuestion] = function (side, index, peer) {
+        if (previous?.call(this, side, index, peer) === false) return false
+        const candidate = connectCandidate(side, index, peer)
+        return !deliver(type, 'canConnect', this, (callback, handle) =>
+          asking('canConnect', () => callback(handle, candidate))
+        ).includes(false)
       }
     }
   }
@@ -121,21 +85,17 @@ function peerAt(nodeId: unknown, peerIndex: number): Peer {
     : { peerNodeId: String(nodeId), peerIndex }
 }
 
-function beforeConnectEvent(
-  side: BeforeConnectEvent['side'],
+function connectCandidate(
+  side: ConnectCandidate['side'],
   index: number,
-  peerType: unknown,
-  peer: unknown,
-  peerIndex: number
-): BeforeConnectEvent {
-  const peerNodeId =
-    typeof peer === 'object' && peer !== null && 'id' in peer
-      ? peer.id
-      : undefined
+  peer: LinkEnd
+): ConnectCandidate {
   return Object.freeze({
     side,
     index,
-    ...(peerNodeId === undefined ? NO_PEER : peerAt(peerNodeId, peerIndex)),
-    peerType: String(peerType)
+    ...(peer.node === undefined || peer.index === undefined
+      ? NO_PEER
+      : peerAt(peer.node.id, peer.index)),
+    peerType: String(peer.type)
   })
 }

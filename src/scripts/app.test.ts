@@ -107,6 +107,7 @@ import {
   hostNodeDef,
   registerHostType
 } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
+import { dragEvent } from '@/platform/nodeApi/v4/__tests__/dragEvents'
 import {
   addBackendNode,
   addNodeOfType
@@ -3707,7 +3708,7 @@ describe('ComfyApp', () => {
                 })
                 resized.push(() => {
                   mounted?.setHeight(40)
-                  node.setSizeConstraints({ autoHeight: true })
+                  node.fitHeight()
                 })
               })
             )
@@ -4842,9 +4843,9 @@ describe('ComfyApp', () => {
         )
         const heard: string[] = []
         onTestFinished(
-          comfy.defs.extend(packId, 'HandleProbe', (builder) =>
+          comfy.defs.extend(packId, 'HandleProbe', (builder) => {
+            builder.setSerializeWidgets(true)
             builder.onCreated((node) => {
-              node.setSerializeWidgets(true)
               const mounted = node.widgets.mount({
                 name: 'm',
                 defaultValue: 'default',
@@ -4857,7 +4858,7 @@ describe('ComfyApp', () => {
                 heard.push(`activate ${String(value)}`)
               )
             })
-          )
+          })
         )
         return { heard }
       }
@@ -10335,15 +10336,15 @@ describe('ComfyApp', () => {
       }
     })
 
-    it('marks a node as the drag target when an onDragOver hook of the node API accepts the drag', () => {
+    it('marks a node as the drag target when a canDrop hook of the node API takes a dragged file', () => {
       const graph = new LGraph()
       const { comfy, host } = createComfyApi({ getGraph: () => graph })
       const packId = registerTestPack({ comfy, host })
       registerHostType(host.nodeTypeHooks, hostNodeDef('DragTargetProbe'))
-      let accepts = true
+      let takes = true
       onTestFinished(
         comfy.defs.extend(packId, 'DragTargetProbe', (builder) =>
-          builder.onDragOver(() => accepts)
+          builder.canDrop(() => takes)
         )
       )
       const node = LiteGraph.createNode('DragTargetProbe')
@@ -10358,31 +10359,31 @@ describe('ComfyApp', () => {
       })
       addScopedDropHandler()
 
-      canvasElement.dispatchEvent(new DragEvent('dragover'))
+      canvasElement.dispatchEvent(dragEvent('dragover'))
       expect(app.dragOverNode).toBe(node)
 
-      accepts = false
-      canvasElement.dispatchEvent(new DragEvent('dragover'))
+      takes = false
+      canvasElement.dispatchEvent(dragEvent('dragover'))
       expect(app.dragOverNode).toBeNull()
     })
 
     it.for([
-      { hook: 'claims it', claims: true, editorReadsFiles: 0 },
-      { hook: 'leaves it', claims: false, editorReadsFiles: 1 }
+      { canDrop: 'takes the file', takes: true, editorReadsFiles: 0 },
+      { canDrop: 'leaves it', takes: false, editorReadsFiles: 1 }
     ])(
-      'gives a drop on the drag target to an onDrop hook of the node API, and the editor handles it only when the hook $hook',
-      async ({ claims, editorReadsFiles }) => {
+      'hands a file dropped on the drag target to onDrop, and the editor handles the drop only when canDrop $canDrop',
+      async ({ takes, editorReadsFiles }) => {
         const graph = new LGraph()
         const { comfy, host } = createComfyApi({ getGraph: () => graph })
         const packId = registerTestPack({ comfy, host })
         registerHostType(host.nodeTypeHooks, hostNodeDef('DropTargetProbe'))
-        const dropped: [string, DragEvent][] = []
+        const dropped: [string, string][] = []
+        let dragging = true
         onTestFinished(
           comfy.defs.extend(packId, 'DropTargetProbe', (builder) => {
-            builder.onDragOver(() => true)
-            builder.onDrop(async (handle, event) => {
-              dropped.push([handle.id, event])
-              return claims
+            builder.canDrop(() => dragging || takes)
+            builder.onDrop(async (handle, file) => {
+              dropped.push([handle.id, file.name])
             })
           })
         )
@@ -10399,14 +10400,14 @@ describe('ComfyApp', () => {
         })
         const delivered = vi.spyOn(node, 'onDragDrop')
         addScopedDropHandler()
-        canvasElement.dispatchEvent(new DragEvent('dragover'))
+        canvasElement.dispatchEvent(dragEvent('dragover'))
+        dragging = false
 
-        const drop = new DragEvent('drop')
-        document.dispatchEvent(drop)
+        document.dispatchEvent(dragEvent('drop'))
 
         await vi.waitFor(() => expect(delivered).toHaveBeenCalledOnce())
         await delivered.mock.results[0].value
-        expect(dropped).toEqual([[String(node.id), drop]])
+        expect(dropped).toEqual(takes ? [[String(node.id), 'image.png']] : [])
         expect(extractFilesFromDragEvent).toHaveBeenCalledTimes(
           editorReadsFiles
         )

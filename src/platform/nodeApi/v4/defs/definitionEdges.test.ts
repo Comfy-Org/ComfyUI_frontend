@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
@@ -67,20 +67,5 @@ describe('selectors, definitions and colors at their edges', () => {
       Reflect.apply(defs.define, defs, [packId, definition])
     ).toThrow(/^define needs/)
     expect(defs.all()).toEqual([])
-  })
-
-  it('gives the table back as it found it when the claim on a type the palette cleared is released', () => {
-    const type = 'EDGES_CLEARED'
-    LGraphCanvas.link_type_colors[type] = ''
-    const first = defs.setTypeColor(type, '#111111')
-    first()
-    delete LGraphCanvas.link_type_colors[type]
-    const second = defs.setTypeColor(type, '#222222')
-    LGraphCanvas.link_type_colors[type] = ''
-    host.reapplyTypeColors()
-
-    second()
-
-    expect(Object.hasOwn(LGraphCanvas.link_type_colors, type)).toBe(false)
   })
 })

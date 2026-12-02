@@ -34,7 +34,7 @@ export function nodeDefFromHost(
     title:
       resolveNodeDefText('display_name', type, textOf(hostDef.display_name)) ||
       type,
-    category: categoryOfHostDef(hostDef),
+    category: textOf(hostDef.category) ?? '',
     description: resolveNodeDefText(
       'description',
       type,
@@ -55,13 +55,6 @@ export function nodeDefFromHost(
       NO_OPTIONS,
     isOutputNode: isTrue(hostDef.output_node)
   })
-}
-
-/** The category a definition the host registers declares, or none if it is malformed. */
-export function categoryOfHostDef(
-  hostDef: Readonly<Record<string, unknown>>
-): string {
-  return textOf(hostDef.category) ?? ''
 }
 
 function hostInput(

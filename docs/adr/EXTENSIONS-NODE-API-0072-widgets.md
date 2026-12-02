@@ -478,9 +478,7 @@ held at run time; the default value type stays `object | string`
 carries as a type parameter and passes them to each listener through
 `callListener`, so a widget's listeners share the one isolation path with
 `onReady` and the node type hooks; `render`, `destroy`, `draw` and pointer
-handlers are called through `callListener` too. The definitions registry now calls
-`onRefreshed` listeners with no arguments, so the arguments the host passes
-its extension hook do not reach a pack.
+handlers are called through `callListener` too.
 
 ## What this feature replaces or duplicates, and why
 
