@@ -306,4 +306,22 @@ describe('agentComposerStore error context', () => {
       { kind: 'workflow', id: 'wf-a' }
     ])
   })
+
+  it('keeps reference offsets inside the text when an untouched ask is replaced', () => {
+    const store = useAgentComposerStore()
+    store.setErrorContext(...askFor('job_failure', 'Failed job'))
+    const { text, references } = store.prompt
+    store.applyEditorPrompt({
+      text,
+      references: [
+        ...references,
+        { kind: 'workflow', id: 'wf-a', name: 'a', textOffset: text.length }
+      ]
+    })
+
+    store.setErrorContext(errorContext({ label: 'Second' }))
+
+    for (const reference of store.prompt.references)
+      expect(reference.textOffset).toBeLessThanOrEqual(store.prompt.text.length)
+  })
 })
