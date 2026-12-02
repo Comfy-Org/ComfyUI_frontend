@@ -51,15 +51,19 @@ export function formatNumericWidgetValue(
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
+  if (intl)
+    return new Intl.NumberFormat(intl.locale, {
+      maximumFractionDigits: precision,
+      signDisplay: 'negative',
+      useGrouping: intl.useGrouping
+    }).format(number)
   const digits = shownFractionDigits(number, precision)
-  const shown = Number(number.toFixed(digits)) + 0
-  return intl
-    ? new Intl.NumberFormat(intl.locale, {
-        minimumFractionDigits: digits,
-        maximumFractionDigits: digits,
-        useGrouping: intl.useGrouping
-      }).format(shown)
-    : shown.toFixed(digits)
+  return (Number(number.toFixed(digits)) + 0).toFixed(digits)
+}
+
+/** The fewest decimal places that represent `value` exactly. */
+export function decimalPlaces(value: number): number {
+  return shownFractionDigits(value, 20)
 }
 
 function localeNumberSymbols(locale: string) {

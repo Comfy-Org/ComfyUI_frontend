@@ -73,7 +73,21 @@ describe('formatNumericWidgetValue', () => {
     ['float error', 0.1 + 0.2, 2, undefined, '0.3'],
     ['rounded at precision', 0.123456, 5, undefined, '0.12346'],
     ['integer precision', 7, 0, undefined, '7'],
-    ['localized', 1234.5, 2, { locale: 'de', useGrouping: false }, '1234,5']
+    ['localized', 1234.5, 2, { locale: 'de', useGrouping: false }, '1234,5'],
+    [
+      'localized half-up',
+      2.55,
+      1,
+      { locale: 'en-US', useGrouping: false },
+      '2.6'
+    ],
+    [
+      'localized negative zero',
+      -0.04,
+      1,
+      { locale: 'en-US', useGrouping: false },
+      '0'
+    ]
   ])(
     'trims trailing zeros from %s',
     ([_label, value, precision, intl, expected]) => {
