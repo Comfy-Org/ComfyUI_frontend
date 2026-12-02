@@ -73,7 +73,7 @@ export function useGroupMenuOptions() {
       label: colorOption.localizedName,
       color: themeStore.toNodeColor(colorOption.value),
       action: () => {
-        applyColor(colorOption.name === 'noColor' ? null : colorOption)
+        applyColor(colorOption)
         bump()
       }
     }))

@@ -19,6 +19,7 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -2018,9 +2019,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return false
   }
 
-  /** @param value Parameter is never used */
   static onMenuNodeColors(
-    value: IContextMenuValue<string | null>,
+    _value: IContextMenuValue<string | null>,
     _options: IContextMenuOptions,
     e: MouseEvent,
     menu: ContextMenu<string | null>,
@@ -2030,23 +2030,20 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       string | null,
       unknown,
       { value: string | null }
-    >[] = []
-    values.push({
-      value: null,
-      content:
-        "<span style='display: block; padding-left: 4px;'>No color</span>"
-    })
-
-    for (const i in LGraphCanvas.node_colors) {
-      const color = LGraphCanvas.node_colors[i]
-      value = {
-        value: i,
-        content:
-          `<span style='display: block; color: #999; padding-left: 4px;` +
-          ` border-left: 8px solid ${color.color}; background-color:${color.bgcolor}'>${i}</span>`
-      }
-      values.push(value)
-    }
+    >[] = nodeColorChoices(LGraphCanvas.node_colors).map(({ name, option }) =>
+      option
+        ? {
+            value: name,
+            content:
+              `<span style='display: block; color: #999; padding-left: 4px;` +
+              ` border-left: 8px solid ${option.color}; background-color:${option.bgcolor}'>${name}</span>`
+          }
+        : {
+            value: null,
+            content:
+              "<span style='display: block; padding-left: 4px;'>No color</span>"
+          }
+    )
     new LiteGraph.ContextMenu<string | null>(values, {
       event: e,
       callback: inner_clicked,
