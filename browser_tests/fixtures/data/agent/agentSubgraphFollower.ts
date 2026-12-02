@@ -283,6 +283,49 @@ export function agentSubgraphInteriorFrames(): {
   return { initial, stepsEdit, textEdit }
 }
 
+export const AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS = 20
+export const AGENT_SUBGRAPH_SHIFTED_INTERIOR_STEPS = 77
+
+/**
+ * Interior 11 is a KSampler on the canvas. The document then says interior 11
+ * is a BasicScheduler, which also has a `steps` widget, and gives it a value.
+ * Writing that value onto the KSampler is the shifted-interior defect fixed by
+ * https://github.com/Comfy-Org/ComfyUI_frontend/pull/24052. The text edit on
+ * interior 10 is a legitimate write to a node of the same type.
+ */
+export function agentSubgraphShiftedInteriorFrames(): {
+  initial: HostFrame[]
+  shifted: HostFrame
+  textEdit: HostFrame
+} {
+  const definitionId = subgraphWorkflow.definitions.subgraphs[0].id
+  const host = new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    subgraphWorkflow,
+    catalog
+  )
+  host.apply(initialOps)
+  const initial = host.initialSync()
+  const shifted = host.retypeDefinitionInterior(
+    definitionId,
+    11,
+    'BasicScheduler',
+    'steps',
+    AGENT_SUBGRAPH_SHIFTED_INTERIOR_STEPS
+  )
+  const textEdit = host.apply([
+    {
+      op: 'set_widget',
+      node_id: 10,
+      widget: 'text',
+      value: AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT,
+      path: ['11', '10'],
+      inner_widget: 'text'
+    }
+  ])
+  return { initial, shifted, textEdit }
+}
+
 export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   const workflow = structuredClone(subgraphWorkflow)
   const host = workflow.nodes.find((node) => node.id === AGENT_SUBGRAPH_HOST_ID)
