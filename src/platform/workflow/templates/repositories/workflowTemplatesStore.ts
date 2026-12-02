@@ -399,6 +399,29 @@ export const useWorkflowTemplatesStore = defineStore(
     /**
      * New navigation structure dynamically built from JSON categories
      */
+    const extensionNavGroup = computed<NavGroupData | undefined>(() => {
+      const extensionModules = Array.from(
+        new Set(
+          enhancedTemplates.value
+            .filter((t) => t.sourceModule !== 'default')
+            .map((t) => t.sourceModule)
+        )
+      ).sort()
+      if (extensionModules.length === 0) return undefined
+      return {
+        title: st('templateWorkflows.category.Extensions', 'Extensions'),
+        items: extensionModules.map((moduleName) => ({
+          id: `extension-${moduleName}`,
+          label: st(
+            `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
+            moduleName
+          ),
+          icon: getCategoryIcon('extensions')
+        })),
+        collapsible: true
+      }
+    })
+
     const navGroupedTemplates = computed<(NavItemData | NavGroupData)[]>(() => {
       if (!isLoaded.value) return []
 
@@ -490,36 +513,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const partnerNodesItem = virtualNavItem('partner-nodes')
       if (partnerNodeCount > 0 && partnerNodesItem) items.push(partnerNodesItem)
 
-      const extensionCounts = enhancedTemplates.value.filter(
-        (t) => t.sourceModule !== 'default'
-      ).length
-
-      if (extensionCounts > 0) {
-        const extensionModules = Array.from(
-          new Set(
-            enhancedTemplates.value
-              .filter((t) => t.sourceModule !== 'default')
-              .map((t) => t.sourceModule)
-          )
-        ).sort()
-
-        const extensionItems: NavItemData[] = extensionModules.map(
-          (moduleName) => ({
-            id: `extension-${moduleName}`,
-            label: st(
-              `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
-              moduleName
-            ),
-            icon: getCategoryIcon('extensions')
-          })
-        )
-
-        items.push({
-          title: st('templateWorkflows.category.Extensions', 'Extensions'),
-          items: extensionItems,
-          collapsible: true
-        })
-      }
+      if (extensionNavGroup.value) items.push(extensionNavGroup.value)
 
       return items
     })
@@ -672,6 +666,7 @@ export const useWorkflowTemplatesStore = defineStore(
     return {
       groupedTemplates,
       navGroupedTemplates,
+      extensionNavGroup,
       enhancedTemplates,
       filterTemplatesByCategory,
       isLoaded,

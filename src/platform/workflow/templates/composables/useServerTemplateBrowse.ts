@@ -16,6 +16,7 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import { getCategoryIcon } from '@/utils/categoryUtil'
+import { isExtensionCategoryKey } from '@comfyorg/shared-frontend-utils/templateCategories'
 
 type FacetCategory = NonNullable<
   CatalogTemplatesPage['facets']
@@ -66,14 +67,24 @@ export function useServerTemplateBrowse(input: {
   sort: Ref<TemplateSortMode>
 }) {
   const store = useWorkflowTemplatesStore()
-  const filters = computed<Omit<TemplateQuery, 'q'>>(() => ({
-    category: input.navItem.value ?? 'all',
-    isApp: input.type.value === 'all' ? undefined : input.type.value === 'apps',
-    models: input.models.value,
-    tags: input.tags.value,
-    runsOn: input.runsOn.value,
-    sort: serverSort(input.sort.value)
-  }))
+  const extensionSelected = computed(() =>
+    isExtensionCategoryKey(input.navItem.value ?? '')
+  )
+  const filters = computed<Omit<TemplateQuery, 'q'>>((previous) =>
+    extensionSelected.value && previous
+      ? previous
+      : {
+          category: input.navItem.value ?? 'all',
+          isApp:
+            input.type.value === 'all'
+              ? undefined
+              : input.type.value === 'apps',
+          models: input.models.value,
+          tags: input.tags.value,
+          runsOn: input.runsOn.value,
+          sort: serverSort(input.sort.value)
+        }
+  )
   const locale = computed(() => toCatalogLocale(i18n.global.locale.value))
   const { state, loadMore } = useTemplateQuery(filters, input.search, locale)
 
@@ -96,9 +107,16 @@ export function useServerTemplateBrowse(input: {
     }
   )
 
+  const navItems = computed(() => {
+    if (state.value.mode === 'browser') return undefined
+    const categories = page.value?.facets?.categories ?? []
+    const extensions = store.extensionNavGroup
+    return [...navFromFacets(categories), ...(extensions ? [extensions] : [])]
+  })
+
   const view = computed(() => {
     const current = state.value
-    if (current.mode === 'browser') return undefined
+    if (current.mode === 'browser' || extensionSelected.value) return undefined
     const shown = page.value
     const facets = shown?.facets
     return {
@@ -109,12 +127,11 @@ export function useServerTemplateBrowse(input: {
       templates: (shown?.items ?? []).map(toCatalogTemplateInfo),
       total: shown?.total ?? 0,
       scopeTotal: shown?.scopeTotal ?? shown?.total ?? 0,
-      navItems: facets ? navFromFacets(facets.categories) : [],
       models: facets?.models.map(({ value }) => value) ?? [],
       tags: facets?.tags.map(({ value }) => value) ?? [],
       runsOn: facets?.runs_on.map(({ value }) => value) ?? []
     }
   })
 
-  return { view, loadMore }
+  return { view, navItems, loadMore }
 }
