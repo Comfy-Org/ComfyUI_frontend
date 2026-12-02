@@ -345,6 +345,24 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     expect(readGeometry(widget, node)).toEqual(canvasGeometry)
   })
 
+  it('on Vue nodes a draw sees its own canvas row and last_y returns to the node row afterward', async () => {
+    LiteGraph.vueNodesMode = true
+    onTestFinished(() => {
+      LiteGraph.vueNodesMode = false
+    })
+    const lastYInDraw: (number | undefined)[] = []
+    const { widget } = await renderInPanel({
+      draw(this: IBaseWidget) {
+        lastYInDraw.push(this.last_y)
+      }
+    })
+
+    widget.triggerDraw?.()
+
+    expect(lastYInDraw.at(-1)).toBe(panelRowGeometry.last_y)
+    expect(widget.last_y).toBe(canvasGeometry.last_y)
+  })
+
   it('restores the canvas geometry from before Vue nodes when the renderer switches back to LiteGraph', async () => {
     LiteGraph.vueNodesMode = true
     onTestFinished(() => {
@@ -352,7 +370,10 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     })
     const { node, widget } = await renderInPanel()
     widget.triggerDraw?.()
-    expect(readGeometry(widget, node)).toEqual(panelRowGeometry)
+    expect(readGeometry(widget, node)).toEqual({
+      ...panelRowGeometry,
+      last_y: canvasGeometry.last_y
+    })
 
     LiteGraph.vueNodesMode = false
     restoreGeometryBeforeVueNodes(node)
@@ -384,7 +405,10 @@ describe('WidgetLegacy repaint', () => {
       const node = new LGraphNode('Legacy')
       const widget = node.addWidget('text', 'stack_data', '[]', () => {})
       graph.add(node)
-      const draw = vi.fn()
+      const rowTopInDraw: { last_y?: number; y: number }[] = []
+      const draw = vi.fn(function (this: IBaseWidget) {
+        rowTopInDraw.push({ last_y: this.last_y, y: this.y })
+      })
       widget.draw = draw
       stubCanvasGetContext()
       const canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
@@ -408,7 +432,8 @@ describe('WidgetLegacy repaint', () => {
       expect(draw).toHaveBeenCalledTimes(drawsOnMount)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
-      expect(widget.last_y).toBe(widget.y)
+      const lastDraw = rowTopInDraw.at(-1)
+      expect(lastDraw?.last_y).toBe(lastDraw?.y)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
     }

@@ -133,8 +133,8 @@ function withRowGeometry(run: () => void) {
   try {
     run()
   } finally {
-    if (!LiteGraph.vueNodesMode)
-      writeLegacyWidgetGeometry(widget, host, canvasGeometry)
+    if (LiteGraph.vueNodesMode) widget.last_y = canvasGeometry.last_y
+    else writeLegacyWidgetGeometry(widget, host, canvasGeometry)
   }
 }
 
