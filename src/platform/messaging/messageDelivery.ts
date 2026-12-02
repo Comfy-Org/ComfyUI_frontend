@@ -1,6 +1,7 @@
 import type { MessageEnvelope } from './messageArbiter'
 import type { AttemptTracker, LifecycleEvent } from './messageLifecycle'
 import { claimPushedSlot } from './pushedSlot'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   BudgetStore,
   SlotLocks,
@@ -61,6 +62,21 @@ function createDeliveryAttempt(
   slot?: HeldSlot
 ): DeliveryAttempt {
   let phase: 'ready' | 'shown' | 'ended' = 'ready'
+
+  if (slot) {
+    void slot.released.then((how) => {
+      if (how !== 'render_timeout' || phase !== 'ready') return
+      phase = 'ended'
+      try {
+        tracker.record(attemptId, 'deferred', Date.now(), 'render_timeout')
+      } catch (error) {
+        reportError(error, {
+          surface: 'platform',
+          errorType: 'message_delivery_timeout_outcome_failed'
+        })
+      }
+    })
+  }
 
   function confirmShown(at: number): boolean {
     if (phase !== 'ready') return false

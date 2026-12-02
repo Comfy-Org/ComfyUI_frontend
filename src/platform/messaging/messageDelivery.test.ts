@@ -290,4 +290,30 @@ describe('prepareMessageDelivery', () => {
     })
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
   })
+
+  it('closes an attempt when its render claim times out', async () => {
+    const { tracker, events } = harness()
+    const result = await prepareMessageDelivery(
+      tracker,
+      createTabLocalLocks(),
+      memoryStore(),
+      {
+        message: message('slow-producer'),
+        at: NOW,
+        day: DAY,
+        budget: 'daily',
+        renderTimeoutMs: 100
+      }
+    )
+    if (!result.ready) throw new Error(`expected ready, got ${result.reason}`)
+
+    await vi.advanceTimersByTimeAsync(101)
+
+    await expect(result.attempt.released).resolves.toBe('render_timeout')
+    expect(result.attempt.confirmShown(NOW + 102)).toBe(false)
+    expect(events.map(({ kind, reason }) => ({ kind, reason }))).toEqual([
+      { kind: 'eligible', reason: undefined },
+      { kind: 'deferred', reason: 'render_timeout' }
+    ])
+  })
 })
