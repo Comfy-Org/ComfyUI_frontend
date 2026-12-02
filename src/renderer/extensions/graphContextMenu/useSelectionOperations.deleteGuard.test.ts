@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { useSelectionOperations } from '@/composables/graph/useSelectionOperations'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
 

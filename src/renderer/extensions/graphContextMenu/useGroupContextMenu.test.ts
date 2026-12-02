@@ -2,7 +2,7 @@ import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
-import { useGroupContextMenu } from '@/composables/graph/useGroupContextMenu'
+import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
 import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
 import {
@@ -32,9 +32,12 @@ const { mockShowNodeOptions, mockGetCanvasContextMenuTarget } = vi.hoisted(
   })
 )
 
-vi.mock(import('@/composables/graph/useMoreOptionsMenu'), () => ({
-  showNodeOptions: mockShowNodeOptions
-}))
+vi.mock(
+  import('@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'),
+  () => ({
+    showNodeOptions: mockShowNodeOptions
+  })
+)
 
 vi.mock(
   import('@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'),

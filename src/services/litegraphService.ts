@@ -42,7 +42,7 @@ import type {
   INodeInputSlot,
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
-import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { markNodeMenuCallback } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'

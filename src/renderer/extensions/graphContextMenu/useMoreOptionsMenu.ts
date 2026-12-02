@@ -11,7 +11,7 @@ import {
   shouldHideLinkedCoreMediaInputPreview
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import { getExtraOptionsForWidget } from '@/services/litegraphService'
-import { getNodeMenuCallbackId } from '@/lib/litegraph/src/types/nodeMenu'
+import { getNodeMenuCallbackId } from '@/renderer/extensions/graphContextMenu/nodeMenu'
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
@@ -24,7 +24,7 @@ import { useImageMenuOptions } from './useImageMenuOptions'
 import { useNodeMenuOptions } from './useNodeMenuOptions'
 import { useSelectionMenuOptions } from './useSelectionMenuOptions'
 import type { MenuOption } from './menuOption'
-import { useSelectionState } from './useSelectionState'
+import { useSelectionState } from '@/composables/graph/useSelectionState'
 
 // Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null

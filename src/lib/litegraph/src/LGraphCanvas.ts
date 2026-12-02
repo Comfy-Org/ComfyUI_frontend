@@ -54,6 +54,7 @@ import {
   ownsSelectable,
   releaseCanvasSelection,
   replaceCanvasSelection,
+  menuActionNodes,
   selectedCanvasNodes,
   resolveSelectable
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
@@ -170,7 +171,6 @@ import type {
   ColorOption,
   DefaultConnectionColors,
   Dictionary,
-  IColorable,
   INodeSlot,
   ISlotType,
   LinkSegment,
@@ -565,6 +565,27 @@ interface SnappingLink {
 }
 
 const MAX_FAILED_FRAMES = 60
+
+function openAlignMenu(
+  event: MouseEvent,
+  parentMenu: ContextMenu<string>,
+  alignTo?: LGraphNode
+): void {
+  new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
+    event,
+    parentMenu,
+    callback(value: string) {
+      const canvas = LGraphCanvas.active_canvas
+      const newPositions = alignNodes(
+        selectedCanvasNodes(canvas),
+        value.toLowerCase() as Direction,
+        alignTo
+      )
+      canvas.applyNodePositions(newPositions)
+      canvas.setDirty(true, true)
+    }
+  })
+}
 
 /**
  * This class is in charge of rendering one graph inside a canvas. And provides all the interaction required.
@@ -1516,21 +1537,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     prev_menu: ContextMenu<string>,
     node: LGraphNode
   ): void {
-    new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
-      event,
-      callback: inner_clicked,
-      parentMenu: prev_menu
-    })
-
-    function inner_clicked(value: string) {
-      const newPositions = alignNodes(
-        selectedCanvasNodes(LGraphCanvas.active_canvas),
-        value.toLowerCase() as Direction,
-        node
-      )
-      LGraphCanvas.active_canvas.applyNodePositions(newPositions)
-      LGraphCanvas.active_canvas.setDirty(true, true)
-    }
+    openAlignMenu(event, prev_menu, node)
   }
 
   static onGroupAlign(
@@ -1539,20 +1546,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     event: MouseEvent,
     prev_menu: ContextMenu<string>
   ): void {
-    new LiteGraph.ContextMenu(['Top', 'Bottom', 'Left', 'Right'], {
-      event,
-      callback: inner_clicked,
-      parentMenu: prev_menu
-    })
-
-    function inner_clicked(value: string) {
-      const newPositions = alignNodes(
-        selectedCanvasNodes(LGraphCanvas.active_canvas),
-        value.toLowerCase() as Direction
-      )
-      LGraphCanvas.active_canvas.applyNodePositions(newPositions)
-      LGraphCanvas.active_canvas.setDirty(true, true)
-    }
+    openAlignMenu(event, prev_menu)
   }
 
   static createDistributeMenu(
@@ -1840,17 +1834,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     _menu: ContextMenu,
     node: LGraphNode
   ): void {
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.setSize(node.computeSize())
-    }
-
     const canvas = LGraphCanvas.active_canvas
-    const selectedNodes = selectedCanvasNodes(canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
+    for (const target of menuActionNodes(canvas, node))
+      target.setSize(target.computeSize())
 
     canvas.setDirty(true, true)
   }
@@ -1986,18 +1972,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!node.graph) throw new NullGraphError()
 
     node.graph.beforeChange()
-
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.collapse()
-    }
-
-    const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
-
+    for (const target of menuActionNodes(LGraphCanvas.active_canvas, node))
+      target.collapse()
     node.graph.afterChange()
   }
 
@@ -2011,16 +1987,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!node.graph) throw new NullGraphError()
 
     node.graph.beforeChange()
-    const fApplyMultiNode = function (node: LGraphNode) {
-      node.toggleAdvanced()
-    }
-
-    const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-    if (selectedNodes.length <= 1) {
-      fApplyMultiNode(node)
-    } else {
-      for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-    }
+    for (const target of menuActionNodes(LGraphCanvas.active_canvas, node))
+      target.toggleAdvanced()
     node.graph.afterChange()
   }
 
@@ -2040,21 +2008,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     function inner_clicked(v: string) {
       const kV = Object.values(LiteGraph.NODE_MODES).indexOf(v)
-      const fApplyMultiNode = function (node: LGraphNode) {
-        if (kV !== -1 && LiteGraph.NODE_MODES[kV]) {
-          node.changeMode(kV)
-        } else {
-          console.warn(`unexpected mode: ${v}`)
-          node.changeMode(LGraphEventMode.ALWAYS)
-        }
-      }
-
-      const selectedNodes = selectedCanvasNodes(LGraphCanvas.active_canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyMultiNode(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-      }
+      const knownMode = kV !== -1 && LiteGraph.NODE_MODES[kV]
+      if (!knownMode) console.warn(`unexpected mode: ${v}`)
+      const mode = knownMode ? kV : LGraphEventMode.ALWAYS
+      for (const target of menuActionNodes(LGraphCanvas.active_canvas, node))
+        target.changeMode(mode)
     }
 
     return false
@@ -2097,18 +2055,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     })
 
     function inner_clicked(v: IContextMenuValue<string>) {
-      const fApplyColor = function (item: IColorable) {
-        const colorOption = v.value ? LGraphCanvas.node_colors[v.value] : null
-        item.setColorOption(colorOption)
-      }
-
+      const colorOption = v.value ? LGraphCanvas.node_colors[v.value] : null
       const canvas = LGraphCanvas.active_canvas
-      const selectedNodes = selectedCanvasNodes(canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyColor(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyColor(selectedNode)
-      }
+      for (const target of menuActionNodes(canvas, node))
+        target.setColorOption(colorOption)
       canvas.setDirty(true, true)
     }
 
@@ -2139,19 +2089,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (!node.graph) throw new NullGraphError()
 
       node.graph.beforeChange()
-
-      const fApplyMultiNode = function (node: LGraphNode) {
-        node.shape = v
-      }
-
       const canvas = LGraphCanvas.active_canvas
-      const selectedNodes = selectedCanvasNodes(canvas)
-      if (selectedNodes.length <= 1) {
-        fApplyMultiNode(node)
-      } else {
-        for (const selectedNode of selectedNodes) fApplyMultiNode(selectedNode)
-      }
-
+      for (const target of menuActionNodes(canvas, node)) target.shape = v
       node.graph.afterChange()
       canvas.setDirty(true)
     }

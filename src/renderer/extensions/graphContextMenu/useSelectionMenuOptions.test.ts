@@ -3,8 +3,8 @@ import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { buildStructuredMenu } from '@/composables/graph/contextMenuConverter'
-import { useSelectionMenuOptions } from '@/composables/graph/useSelectionMenuOptions'
+import { buildStructuredMenu } from '@/renderer/extensions/graphContextMenu/contextMenuConverter'
+import { useSelectionMenuOptions } from '@/renderer/extensions/graphContextMenu/useSelectionMenuOptions'
 
 const mocks = vi.hoisted(() => ({
   convertToSubgraph: vi.fn(),
@@ -22,24 +22,30 @@ const i18n = createI18n({
   fallbackWarn: false
 })
 
-vi.mock<unknown>(import('@/composables/graph/useSelectionOperations'), () => ({
-  useSelectionOperations: () => ({
-    copySelection: vi.fn(),
-    duplicateSelection: vi.fn(),
-    deleteSelection: vi.fn(),
-    renameSelection: vi.fn()
+vi.mock<unknown>(
+  import('@/renderer/extensions/graphContextMenu/useSelectionOperations'),
+  () => ({
+    useSelectionOperations: () => ({
+      copySelection: vi.fn(),
+      duplicateSelection: vi.fn(),
+      deleteSelection: vi.fn(),
+      renameSelection: vi.fn()
+    })
   })
-}))
+)
 
-vi.mock<unknown>(import('@/composables/graph/useNodeArrangement'), () => ({
-  useNodeArrangement: () => ({
-    alignOptions: [{ localizedName: 'align-left', icon: 'align-left' }],
-    distributeOptions: [{ localizedName: 'distribute', icon: 'distribute' }],
-    applyAlign: vi.fn(),
-    applyDistribute: vi.fn(),
-    canDistribute: mocks.canDistribute
+vi.mock<unknown>(
+  import('@/renderer/extensions/graphContextMenu/useNodeArrangement'),
+  () => ({
+    useNodeArrangement: () => ({
+      alignOptions: [{ localizedName: 'align-left', icon: 'align-left' }],
+      distributeOptions: [{ localizedName: 'distribute', icon: 'distribute' }],
+      applyAlign: vi.fn(),
+      applyDistribute: vi.fn(),
+      canDistribute: mocks.canDistribute
+    })
   })
-}))
+)
 
 vi.mock<unknown>(import('@/composables/graph/useSubgraphOperations'), () => ({
   useSubgraphOperations: () => ({

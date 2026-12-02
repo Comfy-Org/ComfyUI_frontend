@@ -9,7 +9,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   showNodeOptions,
   toggleNodeOptions
-} from '@/composables/graph/useMoreOptionsMenu'
+} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import {
   LGraph,
   LGraphCanvas,

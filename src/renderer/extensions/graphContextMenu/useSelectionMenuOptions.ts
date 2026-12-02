@@ -3,12 +3,12 @@ import { useI18n } from 'vue-i18n'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { useFrameNodes } from './useFrameNodes'
+import { useFrameNodes } from '@/composables/graph/useFrameNodes'
 import { BadgeVariant } from './menuOption'
 import type { MenuOption } from './menuOption'
 import { useNodeArrangement } from './useNodeArrangement'
 import { useSelectionOperations } from './useSelectionOperations'
-import { useSubgraphOperations } from './useSubgraphOperations'
+import { useSubgraphOperations } from '@/composables/graph/useSubgraphOperations'
 
 export function useSelectionMenuOptions() {
   const { t } = useI18n()
