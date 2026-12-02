@@ -6514,6 +6514,76 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('retries when the last recovery poll protects a different shown approval', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      const snapshot: AgentMessages = [
+        historyRow(1, 'user', 'msg-1', 'go'),
+        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+      ]
+      let finishFirstSuccessfulRead: (rows: AgentMessages) => void = () => {}
+      const firstSuccessfulRead = new Promise<AgentMessages>((resolve) => {
+        finishFirstSuccessfulRead = resolve
+      })
+      const getMessages = vi.fn(async () => snapshot)
+      for (let index = 0; index < 4; index++)
+        getMessages.mockRejectedValueOnce(new Error('temporarily unavailable'))
+      getMessages.mockReturnValueOnce(firstSuccessfulRead)
+      const { source, status, emit } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(getMessages).toHaveBeenCalledTimes(5)
+      emit(runApproval('msg-1'))
+      finishFirstSuccessfulRead(snapshot)
+      await vi.advanceTimersByTimeAsync(18_000)
+
+      expect(getMessages.mock.calls.length).toBeGreaterThan(6)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps an accepted approval disabled on a stale multi-row hydrate', async () => {
+    const rest = parkedOnApprovalRest()
+    vi.mocked(rest.answerAsk).mockResolvedValue({ status: 'answered' })
+    const { source, status, emit } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const askId = 'turn-1:call-1'
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+
+    const store = useAgentConversationStore()
+    store.hydrate([
+      parkedRow(),
+      {
+        ...historyRow(3, 'assistant', 'msg-1', '', 'later-row'),
+        status: 'streaming'
+      }
+    ])
+    expect(store.answeringAskIds.has(askId)).toBe(true)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(rest.answerAsk).toHaveBeenCalledTimes(1)
+  })
+
   it('recovers a confirmed approval while the previous answer is still in flight', async () => {
     vi.useFakeTimers()
     try {

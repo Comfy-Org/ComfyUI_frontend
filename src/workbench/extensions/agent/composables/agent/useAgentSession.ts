@@ -2681,13 +2681,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
       const pendingAskConfirmed =
         previousObservation !== undefined &&
         previousObservation.pendingAskId === pendingAskId
-      hasUnconfirmedObservation = !pendingAskConfirmed
       const deliveredSincePreviousObservation = new Set(
         [...deliveredAsks].filter(
           (askId) => !previousObservation?.deliveredAskIds.has(askId)
         )
       )
-      reconcileStreamingApproval(
+      hasUnconfirmedObservation = !reconcileStreamingApproval(
         turn,
         outcome,
         cause,
@@ -2718,12 +2717,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function reconcileStreamingApproval(
     turn: LiveTurn,
-    outcome: TurnOutcome,
+    outcome: Extract<TurnOutcome, { kind: 'streaming' }>,
     cause: RecoveryCause,
     pendingAskConfirmed: boolean,
     deliveredDuringPoll: ReadonlySet<string>
-  ): void {
-    if (outcome.kind !== 'streaming') return
+  ): boolean {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
@@ -2734,8 +2732,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         deliveredDuringPoll
       )
     )
-      return
+      return false
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
+    return pendingAskConfirmed
   }
 
   function shouldDeferApprovalReplacement(
