@@ -745,8 +745,6 @@ export const useAgentConversationStore = defineStore(
         pruneRetiredAsks(owner)
     }
 
-    // The selected transcript changes on navigation. A stashed turn keeps the
-    // aliases it needs to associate late resolution frames with that turn.
     function logicalRetirementTurnId(owner: string, messageId: TurnId): TurnId {
       const hydratedTurnId =
         threadId.value === owner ? hydratedTurnIds.get(messageId) : undefined
