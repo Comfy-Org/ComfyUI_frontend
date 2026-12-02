@@ -56,7 +56,7 @@ export function useNodeCanvasImagePreview() {
       preview.onRemove?.()
       node.widgets?.splice(node.widgets.indexOf(preview), 1)
     }
-    if (node.videoContainer) {
+    if (node.videoContainer || !node.imgs?.length) {
       node.videoContainer = undefined
       node.images = undefined
     }
