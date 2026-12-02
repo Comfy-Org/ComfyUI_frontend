@@ -67,6 +67,11 @@ import type {
   JobListItem
 } from '@/platform/remote/comfyui/jobs/jobTypes'
 import type { ComfyNodeDef } from '@/schemas/nodeDefSchema'
+import type {
+  ChatInputClosed,
+  ChatMessage,
+  ChatWaiter
+} from '@/schemas/chatSchema'
 import type { useAuthStore } from '@/stores/authStore'
 import type { AuthHeader } from '@/types/authTypes'
 import type { NodeExecutionId } from '@/types/nodeIdentification'
@@ -173,6 +178,9 @@ export type PromptQueuedEventPayload = FrontendApiCalls['promptQueued']
 
 /** Dictionary of calls originating from ComfyUI core */
 interface BackendApiCalls {
+  'chat.waiting': ChatWaiter
+  'chat.output': ChatMessage
+  'chat.input_closed': ChatInputClosed
   progress: ProgressWsMessage
   executing: ExecutingWsMessage
   executed: ExecutedWsMessage

@@ -1,5 +1,6 @@
 import { isCloud, isNightly } from '@/platform/distribution/types'
 
+import './chat'
 import './clipspace'
 import './contextMenuFilter'
 import './createBoundingBoxes'

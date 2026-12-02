@@ -42,6 +42,9 @@ const WidgetMarkdown = defineAsyncComponent(
 const WidgetTextPreview = defineAsyncComponent(
   () => import('../components/WidgetTextPreview.vue')
 )
+const WidgetComponent = defineAsyncComponent(
+  () => import('../components/WidgetComponent.vue')
+)
 const WidgetLegacy = defineAsyncComponent(
   () => import('../components/WidgetLegacy.vue')
 )
@@ -181,6 +184,7 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
       essential: false
     }
   ],
+  ['component', { component: WidgetComponent, aliases: [], essential: false }],
   ['legacy', { component: WidgetLegacy, aliases: [], essential: true }],
   [
     'audiorecord',
@@ -324,6 +328,7 @@ const EXPANDING_TYPES = [
   'textarea',
   'markdown',
   'textPreview',
+  'component',
   'load3D',
   'load3DAdvanced',
   'cameraInfo',

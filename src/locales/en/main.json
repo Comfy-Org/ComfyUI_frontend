@@ -1,4 +1,25 @@
 {
+  "chat": {
+    "title": "Chat",
+    "stop": "Stop",
+    "conversation": "Conversation",
+    "you": "You",
+    "assistant": "Assistant",
+    "loading": "Loading history…",
+    "resetting": "Resetting…",
+    "running": "Running…",
+    "yourTurn": "Your turn",
+    "oneTurn": "One run = one turn",
+    "reset": "Reset",
+    "generatedImage": "Generated image",
+    "image": "[Image]",
+    "renderingImage": "⏳ Rendering image…",
+    "message": "Message",
+    "messagePlaceholder": "Message…",
+    "keyboardHint": "Enter to send · Shift+Enter for a new line",
+    "send": "Send",
+    "queueFailed": "The server did not accept the workflow."
+  },
   "g": {
     "shortcutSuffix": " ({shortcut})",
     "user": "User",
