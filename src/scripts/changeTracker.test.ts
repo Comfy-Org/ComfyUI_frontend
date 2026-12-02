@@ -26,7 +26,12 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphGroup,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -36,7 +41,7 @@ import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -1766,6 +1771,36 @@ describe('ChangeTracker', () => {
       }
     )
 
+    it('keeps the node and group ids it already issued after Undo removes their owners', async () => {
+      const graph = app.rootGraph
+      graph.clear()
+      const emptyGraph = graph.serialize()
+      const emptyState = await requireValidWorkflow(emptyGraph)
+      graph.add(new LGraphNode('Removed by undo'))
+      graph.add(new LGraphGroup('Removed by undo'))
+      const tracker = createTracker(
+        await requireValidWorkflow(graph.serialize())
+      )
+      tracker.undoQueue.push(emptyState)
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        graph.configure(emptyGraph)
+        tracker.reset(emptyState)
+        mockCanvasState(emptyState)
+        return true
+      })
+
+      await tracker.undo()
+      const nextNode = new LGraphNode('Added after undo')
+      graph.add(nextNode)
+      const nextGroup = new LGraphGroup('Added after undo')
+      graph.add(nextGroup)
+
+      expect({ node: nextNode.id, group: nextGroup.id }).toEqual({
+        node: '2',
+        group: 2
+      })
+    })
+
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
       tracker.undoQueue.push(createState(1))
@@ -2396,6 +2431,16 @@ describe('ChangeTracker', () => {
       expect(ChangeTracker.graphEqual(state, createState(2))).toBe(false)
 
       expect(mockAssert).not.toHaveBeenCalled()
+    })
+
+    it('ignores the id counters a subgraph definition carries, as it ignores the root ones', async () => {
+      const state = await createSubgraphState()
+      const raised = structuredClone(state)
+      const { state: counters } = getSubgraphDefinition(raised)
+      counters.lastNodeId += 10
+      counters.lastLinkId += 10
+
+      expect(ChangeTracker.graphEqual(state, raised)).toBe(true)
     })
   })
 
