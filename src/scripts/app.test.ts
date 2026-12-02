@@ -122,6 +122,7 @@ import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -169,6 +170,9 @@ const {
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
+  spy: true
+})
 
 const distribution = vi.hoisted(() => ({
   isCloud: undefined as boolean | undefined
@@ -4771,6 +4775,7 @@ describe('ComfyApp', () => {
         status = 402
       ) {
         distribution.isCloud = onCloud
+        vi.mocked(useBillingCapabilities).mockClear()
         onTestFinished(() => {
           distribution.isCloud = undefined
         })
@@ -4824,6 +4829,7 @@ describe('ComfyApp', () => {
           await app.queuePrompt(0)
 
           expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useBillingCapabilities).not.toHaveBeenCalled()
           expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
             runError
           )

@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { computed } from 'vue'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -27,12 +25,6 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   limitCredits: 5000
 }
 
-function serveCanSetBudgets(granted: boolean) {
-  vi.mocked(useBillingCapabilities()).canSetBudgets = computed(() =>
-    receiveServerFact('can_set_budgets', granted)
-  )
-}
-
 function shownDialogs() {
   return useDialogStore().dialogStack.filter((d) => d.key === 'budget-refusal')
 }
@@ -47,14 +39,9 @@ describe('showOwnerBudgetRefusalDialog', () => {
     expect(dialogs[0].contentProps.refusal).toEqual(workspaceRefusal)
   })
 
-  it.for([true, false])(
-    'passes the served can_set_budgets %s to the dialog',
-    (served) => {
-      serveCanSetBudgets(served)
+  it('opens without subscribing to billing capabilities outside the dialog', () => {
+    showOwnerBudgetRefusalDialog(workspaceRefusal)
 
-      showOwnerBudgetRefusalDialog(workspaceRefusal)
-
-      expect(shownDialogs()[0].contentProps.canSetBudgets).toBe(served)
-    }
-  )
+    expect(useBillingCapabilities).not.toHaveBeenCalled()
+  })
 })

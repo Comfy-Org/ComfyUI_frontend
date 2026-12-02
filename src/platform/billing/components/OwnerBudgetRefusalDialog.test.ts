@@ -1,12 +1,17 @@
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { createSharedComposable } from '@vueuse/core'
 import { describe, expect, it, vi } from 'vitest'
+import { computed, onScopeDispose, ref } from 'vue'
 
 import { i18n } from '@/i18n'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 
 import OwnerBudgetRefusalDialog from './OwnerBudgetRefusalDialog.vue'
+
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 const workspaceRefusal: OwnerBudgetRefusal = {
   cap: 'workspace',
@@ -17,19 +22,22 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   otherBudgets: []
 }
 
+function serveCanSetBudgets(granted: () => boolean) {
+  vi.mocked(useBillingCapabilities()).canSetBudgets = computed(() =>
+    receiveServerFact('can_set_budgets', granted())
+  )
+}
+
 function renderDialog(
   refusal: OwnerBudgetRefusal,
   onClose = vi.fn(),
   canSetBudgets = true
 ) {
+  serveCanSetBudgets(() => canSetBudgets)
   return {
     onClose,
     ...render(OwnerBudgetRefusalDialog, {
-      props: {
-        refusal,
-        canSetBudgets: receiveServerFact('can_set_budgets', canSetBudgets),
-        onClose
-      },
+      props: { refusal, onClose },
       global: { plugins: [i18n] }
     })
   }
@@ -185,4 +193,43 @@ describe('OwnerBudgetRefusalDialog', () => {
       expect(screen.queryByText(/Raise/)).toBeNull()
     }
   )
+
+  it('offers Raise budget once Cloud grants can_set_budgets while the dialog is open', async () => {
+    const granted = ref(false)
+    serveCanSetBudgets(() => granted.value)
+    render(OwnerBudgetRefusalDialog, {
+      props: { refusal: workspaceRefusal, onClose: vi.fn() },
+      global: { plugins: [i18n] }
+    })
+    expect(screen.queryByRole('link', { name: 'Raise budget' })).toBeNull()
+
+    granted.value = true
+
+    expect(
+      await screen.findByRole('link', { name: 'Raise budget' })
+    ).toBeVisible()
+    expect(
+      screen.getByText('Raise the budget to run now', { exact: false })
+    ).toBeVisible()
+  })
+
+  it('releases the shared billing capabilities when the dialog closes', () => {
+    const released = vi.fn()
+    const sharedCapabilities = vi.mocked(useBillingCapabilities())
+    vi.mocked(useBillingCapabilities).mockImplementationOnce(
+      createSharedComposable(() => {
+        onScopeDispose(released)
+        return sharedCapabilities
+      })
+    )
+    const { unmount } = render(OwnerBudgetRefusalDialog, {
+      props: { refusal: workspaceRefusal, onClose: vi.fn() },
+      global: { plugins: [i18n] }
+    })
+    expect(released).not.toHaveBeenCalled()
+
+    unmount()
+
+    expect(released).toHaveBeenCalledOnce()
+  })
 })
