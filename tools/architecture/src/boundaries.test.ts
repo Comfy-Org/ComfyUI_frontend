@@ -177,6 +177,18 @@ describe('buildBoundaries', () => {
     expect(names).not.toContain('webcam')
   })
 
+  it('keeps the internal zone when a domain mixes an exact public module with a private one', () => {
+    const mixed = domain(
+      'mixed',
+      [{ path: 'src/ext/mixed.ts' }, { path: 'src/ext/internal.ts' }],
+      { publicEntryPoints: ['src/ext/mixed.ts'] }
+    )
+    const names = buildBoundaries([mixed]).boundaries.zones.map(
+      ({ name }) => name
+    )
+    expect(names).toEqual(expect.arrayContaining(['mixed/public', 'mixed']))
+  })
+
   it('keeps the internal zone when a domain has modules beyond its public entry points', () => {
     const names = buildBoundaries([images()]).boundaries.zones.map(
       ({ name }) => name
