@@ -37,11 +37,14 @@ export function useAskAgentAboutJob() {
 
   async function showJobWorkflow(task: TaskItemImpl): Promise<boolean> {
     const workflowId = task.workflowId
-    if (workflowStore.activeWorkflow?.activeState.id === workflowId) return true
-    const open = workflowStore.openWorkflows.find(
-      (workflow) => workflow.activeState?.id === workflowId
-    )
-    if (open) return workflowService.openWorkflow(open)
+    if (workflowId !== undefined) {
+      if (workflowStore.activeWorkflow?.activeState.id === workflowId)
+        return true
+      const open = workflowStore.openWorkflows.find(
+        (workflow) => workflow.activeState?.id === workflowId
+      )
+      if (open) return workflowService.openWorkflow(open)
+    }
     if (await openJobWorkflowInNewTab(task.jobId)) return true
     return workflowId === undefined
   }

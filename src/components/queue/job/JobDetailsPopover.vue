@@ -51,36 +51,24 @@
           {{ t('queue.jobDetails.errorMessage') }}
         </div>
         <div class="flex items-center justify-end gap-1">
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                size="icon"
-                variant="muted-textonly"
-                :aria-label="t('queue.jobMenu.copyErrorMessage')"
-                @click.stop="copyErrorMessage"
-              >
-                <i class="icon-[lucide--copy] size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{
-              t('queue.jobMenu.copyErrorMessage')
-            }}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger as-child>
-              <Button
-                size="icon"
-                variant="muted-textonly"
-                :aria-label="t('queue.jobMenu.reportError')"
-                @click.stop="reportJobError"
-              >
-                <i class="icon-[lucide--message-circle-warning] size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{{
-              t('queue.jobMenu.reportError')
-            }}</TooltipContent>
-          </Tooltip>
+          <Button
+            size="icon"
+            variant="muted-textonly"
+            :aria-label="t('queue.jobMenu.copyErrorMessage')"
+            :tooltip="t('queue.jobMenu.copyErrorMessage')"
+            @click.stop="copyErrorMessage"
+          >
+            <i class="icon-[lucide--copy] size-3.5" />
+          </Button>
+          <Button
+            size="icon"
+            variant="muted-textonly"
+            :aria-label="t('queue.jobMenu.reportError')"
+            :tooltip="t('queue.jobMenu.reportError')"
+            @click.stop="reportJobError"
+          >
+            <i class="icon-[lucide--message-circle-warning] size-3.5" />
+          </Button>
           <Button
             v-if="askAgentAboutJob.canAskAgent.value"
             variant="outline"
@@ -105,9 +93,6 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { isCloud } from '@/platform/distribution/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

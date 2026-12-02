@@ -1,7 +1,10 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type {
+  ComfyWorkflow,
+  LoadedComfyWorkflow
+} from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
@@ -128,5 +131,33 @@ describe('useAskAgentAboutJob', () => {
 
     expect(useDialogService().showErrorDialog).toHaveBeenCalledOnce()
     expect(port.askAgentAboutIssues).not.toHaveBeenCalled()
+  })
+
+  it('opens the job workflow instead of matching an unloaded tab when the job has no workflow id', async () => {
+    const store = useWorkflowStore()
+    const unloaded = fromPartial<ComfyWorkflow>({
+      path: 'workflows/unloaded.json',
+      filename: 'unloaded',
+      activeState: null
+    })
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open'), unloaded],
+      activeWorkflow: tab('workflows/open.json', 'wf-open')
+    })
+    const temp = tab('workflows/Job job-2.json', 'wf-temp')
+    vi.mocked(store.createTemporary).mockReturnValue(temp)
+    getJobWorkflowMock.mockResolvedValue({ nodes: [] })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-2', errorMessage: 'boom' }),
+      'Failed job'
+    )
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalledWith(unloaded)
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(temp, {
+      initiator: 'user',
+      opening: 'brought_in'
+    })
   })
 })

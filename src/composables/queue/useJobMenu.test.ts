@@ -358,6 +358,9 @@ describe('useJobMenu', () => {
     expect(keys.indexOf('ask-agent')).toBe(keys.indexOf('report-error') + 1)
     await runCommand(findActionEntry(jobMenuEntries.value, 'ask-agent'))
 
+    await vi.waitFor(() =>
+      expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalled()
+    )
     expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalledWith(
       expect.objectContaining({
         entryPoint: 'job_failure',
