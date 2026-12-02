@@ -33,7 +33,7 @@
         />
         <span
           v-if="thumbnailEdge === 'outline'"
-          class="pointer-events-none absolute inset-0 rounded-md ring-1 ring-border ring-inset"
+          class="pointer-events-none absolute inset-0 rounded-md ring-1 ring-border/50 ring-inset"
           aria-hidden="true"
           data-testid="blank-canvas-template-edge"
         />
