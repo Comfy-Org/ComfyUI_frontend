@@ -5108,12 +5108,29 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      outcome.pendingAsk !== undefined &&
-      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
-      conversationStore.hasApprovalShown(turn)
+      shouldDeferApprovalReplacement(
+        turn,
+        outcome.pendingAsk,
+        pendingAskConfirmed,
+        deliveredDuringPoll
+      )
     )
       return
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
+  }
+
+  function shouldDeferApprovalReplacement(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    confirmed: boolean,
+    protectedAskIds: ReadonlySet<string>
+  ): boolean {
+    if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
+      return false
+    if (!confirmed) return conversationStore.hasApprovalShown(turn)
+    return [...protectedAskIds].some((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
   }
 
   function reconcileConfirmedApproval(
@@ -5216,10 +5233,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function shouldRestoreApproval(
     turn: LiveTurn,
-    pendingAsk: PendingAsk | undefined,
+    pendingAsk: PendingAsk,
     snapshotConfirmed: boolean
-  ): pendingAsk is PendingAsk {
-    if (!pendingAsk) return false
+  ): boolean {
     if (!snapshotConfirmed && deliveredAsks.has(pendingAsk.ask_id)) return false
     if (conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined)
       return false
@@ -5425,7 +5441,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: latest.pending_ask
+          pendingAsk: rows.findLast(
+            (row) =>
+              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
+          )?.pending_ask
         }
       return {
         kind: 'terminal',
