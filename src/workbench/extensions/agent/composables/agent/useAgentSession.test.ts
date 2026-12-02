@@ -6600,6 +6600,39 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('keeps a resolved approval retired after the delivery history fills', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = fakeRest({
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow()
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      expect(approvalParts(session)).toHaveLength(1)
+      emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+      for (let index = 0; index < 128; index++)
+        emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(3_001)
+      emit(runApproval('msg-1'))
+
+      expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
