@@ -239,9 +239,16 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function isForBuild(request: PlatformFrameRequest, current: FollowedBuild) {
+    if (request.step === 'follow') return true
+    const deploymentId = request.deploymentId
+    if (!deploymentId) return false
     return (
-      request.step === 'follow' ||
-      (!!request.deploymentId && request.deploymentId === current.deploymentId)
+      deploymentId === current.deploymentId ||
+      useDeploymentPickStore().deployments.some(
+        (deployment) =>
+          deployment.deployment_id === deploymentId &&
+          deployment.release_id === current.releaseId
+      )
     )
   }
 

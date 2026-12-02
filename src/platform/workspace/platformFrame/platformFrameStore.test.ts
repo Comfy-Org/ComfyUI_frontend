@@ -1271,6 +1271,41 @@ describe('following a build after the dialog closes', () => {
     expect(store.isUnanswered).toBe(false)
   })
 
+  it('shows a new build when its deployment is asked for before Platform names it', () => {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([
+      RUNNING,
+      {
+        ...RUNNING,
+        deployment_id: 'dep-9',
+        release_id: 'r-9',
+        status: 'queued'
+      }
+    ])
+    vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.attach(frame)
+    receive(
+      {
+        ...started,
+        kind: 'new',
+        buildId: 'b-9',
+        releaseId: 'r-9',
+        version: 1,
+        deploymentId: ''
+      },
+      frame
+    )
+    const buildFrame = store.session?.id
+
+    store.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+
+    expect(store.session?.id).toBe(buildFrame)
+    expect(store.isHidden).toBe(false)
+  })
+
   function reloadEditor(store: ReturnType<typeof usePlatformFrameStore>) {
     store.close()
     useToast().dismissAll()
