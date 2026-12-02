@@ -13,10 +13,7 @@ interface Listeners {
 type IsolatedCall<T> = { ok: true; value: T } | { ok: false }
 
 /** Calls a pack's callback; one that throws is reported, and stops nothing. */
-export function callIsolated<T>(
-  event: string,
-  callback: () => T
-): IsolatedCall<T> {
+function callIsolated<T>(event: string, callback: () => T): IsolatedCall<T> {
   try {
     const value = callback()
     reportIfRejected(event, value)
