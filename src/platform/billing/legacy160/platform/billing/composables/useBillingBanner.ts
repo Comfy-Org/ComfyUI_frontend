@@ -1,4 +1,3 @@
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { BillingStatus } from '@comfyorg/ingest-types'
 import { createSharedComposable, useTimestamp } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
@@ -159,20 +158,23 @@ export function deriveBillingBanner(
   return audience ? deriveNoticeBanner(inputs, audience) : null
 }
 
-function classifyTier(
+function isKnownPersonalTier(
   tier: SubscriptionTier | null | undefined
-): Pick<BillingBannerInputs, 'isEnterprise' | 'isKnownPersonalTier'> {
-  return {
-    isEnterprise: pendingServerFact('BE-25244', tier === 'ENTERPRISE'),
-    isKnownPersonalTier: tier != null && PERSONAL_TIERS.has(tier)
-  }
+): boolean {
+  return tier != null && PERSONAL_TIERS.has(tier)
+}
+
+// The server serves an ending-notice start only for a canceled Enterprise
+// plan. A non-canceled one has no audience here either, so both paths render
+// no banner for it.
+function isEndingEnterprise(endingNoticeStartsAt: string | null): boolean {
+  return endingNoticeStartsAt !== null
 }
 
 function readSubscriptionInputs(
   subscription: SubscriptionInfo | null
 ): Pick<
   BillingBannerInputs,
-  | 'isEnterprise'
   | 'isKnownPersonalTier'
   | 'isLoaded'
   | 'hasFunds'
@@ -181,7 +183,7 @@ function readSubscriptionInputs(
   | 'hasScheduledChange'
 > {
   return {
-    ...classifyTier(subscription?.tier),
+    isKnownPersonalTier: isKnownPersonalTier(subscription?.tier),
     isLoaded: subscription !== null,
     hasFunds: subscription?.hasFunds ?? null,
     isCancelled: subscription?.isCancelled ?? false,
@@ -199,7 +201,8 @@ function useBillingBannerInternal() {
   } = useBillingContext()
   const { permissions } = useBillingUI()
   const { flags } = useFeatureFlags()
-  const { topUpDenial, runDeniedPaymentPastDue } = useBillingCapabilities()
+  const { topUpDenial, runDeniedPaymentPastDue, endingNoticeStartsAt } =
+    useBillingCapabilities()
 
   const { isPlanEnded, isPlanTerminal } = usePlanEnded()
   const planEndedDismissed = ref(false)
@@ -211,6 +214,7 @@ function useBillingBannerInternal() {
   const bannerInputs = computed<BillingBannerInputs>(() => ({
     billingControlEnabled: flags.billingControlEnabled,
     isTeamPlan: isTeamPlan.value,
+    isEnterprise: isEndingEnterprise(endingNoticeStartsAt.value),
     billingStatus: billingStatus.value,
     canAccessSubscriptionFeatures: canAccessSubscriptionFeatures.value,
     canManage: permissions.value.canManageSubscription,

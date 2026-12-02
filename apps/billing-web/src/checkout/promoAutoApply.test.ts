@@ -3,7 +3,7 @@ import {
   awaitPromotion,
   createAutoApplyClaim
 } from '@/checkout/promoAutoApply'
-import { awaitPromoAutoApply } from '@/config/checkoutUi'
+import { awaitServedPromotion } from '@/config/checkoutUi'
 
 vi.mock(import('@/config/checkoutUi'), { spy: true })
 
@@ -23,19 +23,13 @@ function memoryStorage(): Storage {
 
 describe('awaitPromotion', () => {
   it.for([
-    {
-      flag: true,
-      expected: { promotionCode: 'BLACKFRIDAY26', autoApply: true }
-    },
-    { flag: false, expected: null }
-  ])(
-    'serves $expected while the stand-in flag reads $flag',
-    async ({ flag, expected }) => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(flag)
+    { served: { promotionCode: 'BLACKFRIDAY26', autoApply: true } },
+    { served: null }
+  ])('passes through what Cloud serves: $served', async ({ served }) => {
+    vi.mocked(awaitServedPromotion).mockResolvedValue(served)
 
-      expect(await awaitPromotion()).toEqual(expected)
-    }
-  )
+    expect(await awaitPromotion()).toEqual(served)
+  })
 })
 
 describe('autoAppliesCode', () => {

@@ -29,9 +29,10 @@ import {
 
 import type { OperationNotice } from '@/checkout/operationChannel'
 
+import type { ServedPromotion } from '@/config/checkoutUi'
 import {
   awaitPlanChangeCardChoice,
-  awaitPromoAutoApply
+  awaitServedPromotion
 } from '@/config/checkoutUi'
 import { recordBillingEntry } from '@/entry/billingEntry'
 import { handoffTab } from '@/handoff/handoffTab'
@@ -99,7 +100,7 @@ vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 beforeEach(() => {
   vi.mocked(awaitPlanChangeCardChoice).mockResolvedValue(false)
-  vi.mocked(awaitPromoAutoApply).mockResolvedValue(false)
+  vi.mocked(awaitServedPromotion).mockResolvedValue(null)
 })
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
@@ -3065,7 +3066,7 @@ describe('FullPageCheckoutView promo codes', () => {
     expect(await screen.findByText('−$5.60')).toBeInTheDocument()
   })
 
-  describe('with billing_web_promo_auto_apply on', () => {
+  describe('with an auto-applying promotion served', () => {
     const CAMPAIGN_QUOTE = previewOf({
       quote_id: 'q_campaign',
       amount_due_cents: 2240,
@@ -3090,7 +3091,10 @@ describe('FullPageCheckoutView promo codes', () => {
     const CAMPAIGN_PATH = `${CHECKOUT_PATH}&promo=BLACKFRIDAY26`
 
     beforeEach(() => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(true)
+      vi.mocked(awaitServedPromotion).mockResolvedValue({
+        promotionCode: 'BLACKFRIDAY26',
+        autoApply: true
+      })
     })
 
     it('prices the campaign code from the URL without an Apply click, and Pay binds it', async () => {
@@ -3218,13 +3222,13 @@ describe('FullPageCheckoutView promo codes', () => {
       ).not.toMatch(/blackfriday26/i)
     })
 
-    it('does not report a failed manual Apply as the automatic one when the flag answers late', async () => {
+    it('does not report a failed manual Apply as the automatic one when the promotion answers late', async () => {
       vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
         clientToken: 'pub',
         applicationId: 'app'
       })
-      let answerFlag: (on: boolean) => void = () => {}
-      vi.mocked(awaitPromoAutoApply).mockReturnValue(
+      let answerFlag: (promotion: ServedPromotion | null) => void = () => {}
+      vi.mocked(awaitServedPromotion).mockReturnValue(
         new Promise((resolve) => {
           answerFlag = resolve
         })
@@ -3243,7 +3247,7 @@ describe('FullPageCheckoutView promo codes', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
       await screen.findByRole('alert')
 
-      answerFlag(true)
+      answerFlag({ promotionCode: 'BLACKFRIDAY26', autoApply: true })
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
       await waitFor(() =>
         expect(fake.previewSubscribe).toHaveBeenCalledTimes(3)

@@ -1,24 +1,14 @@
-import { pendingServerFact } from '@comfyorg/account-core/billing'
-
-import { awaitPromoAutoApply } from '@/config/checkoutUi'
+import type { ServedPromotion } from '@/config/checkoutUi'
+import { awaitServedPromotion } from '@/config/checkoutUi'
 
 const STORAGE_KEY = 'comfy.billing-web.checkout-promo-auto-applied.v1'
 
 /** The offer Cloud serves on `GET /api/billing/promotion`. */
-export interface Promotion {
-  readonly promotionCode: string
-  readonly autoApply: boolean
-}
+export type Promotion = ServedPromotion
 
 /** Never rejects. The promotion on offer, or `null` for none. */
-export async function awaitPromotion(): Promise<Promotion | null> {
-  const promoAutoApplyOn = await awaitPromoAutoApply()
-  return pendingServerFact(
-    'BE-27548',
-    promoAutoApplyOn
-      ? { promotionCode: 'BLACKFRIDAY26', autoApply: true }
-      : null
-  )
+export function awaitPromotion(): Promise<Promotion | null> {
+  return awaitServedPromotion()
 }
 
 /** Whether checkout applies the link's `code` itself: it is the promotion's own code and the promotion auto-applies. */

@@ -232,9 +232,41 @@ export function awaitTopupHostedMethods(): Promise<boolean> {
   return awaitFlag('billing_web_topup_hosted_methods', parseBoolean, false)
 }
 
-/** Never rejects; `false` unless Cloud serves `billing_web_promo_auto_apply: true`. */
-export function awaitPromoAutoApply(): Promise<boolean> {
-  return awaitFlag('billing_web_promo_auto_apply', parseBoolean, false)
+const PROMOTION_URL = `${CLOUD_BASE_URL}/api/billing/promotion`
+
+/** The offer Cloud serves on `GET /api/billing/promotion`. */
+export interface ServedPromotion {
+  readonly promotionCode: string
+  readonly autoApply: boolean
+}
+
+function parseServedPromotion(body: unknown): ServedPromotion | null {
+  if (typeof body !== 'object' || body === null) return null
+  const promotion: unknown = Reflect.get(body, 'promotion')
+  if (typeof promotion !== 'object' || promotion === null) return null
+  const code: unknown = Reflect.get(promotion, 'promotion_code')
+  const autoApply: unknown = Reflect.get(promotion, 'auto_apply')
+  if (typeof code !== 'string' || code.trim() === '') return null
+  return { promotionCode: code, autoApply: autoApply === true }
+}
+
+/**
+ * Never rejects; `null` unless Cloud serves a running promotion. The route is
+ * anonymous, so it is read without a session. A handoff tab never auto-applies.
+ */
+export async function awaitServedPromotion(): Promise<ServedPromotion | null> {
+  if (handoffTab.value !== undefined) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), FLAG_FETCH_TIMEOUT_MS)
+  try {
+    const response = await fetch(PROMOTION_URL, { signal: controller.signal })
+    if (!response.ok) return null
+    return parseServedPromotion(await response.json())
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**

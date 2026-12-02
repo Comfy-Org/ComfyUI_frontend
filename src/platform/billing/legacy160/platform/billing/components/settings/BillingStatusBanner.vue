@@ -81,7 +81,6 @@
 </template>
 
 <script setup lang="ts">
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -132,7 +131,8 @@ const {
   canManageBilling,
   canOpenPlans,
   planKind,
-  runDeniedPaymentPastDue
+  runDeniedPaymentPastDue,
+  endingNoticeStartsAt
 } = useBillingCapabilities()
 const {
   kind: overallKind,
@@ -158,10 +158,10 @@ const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
 
 const canManage = computed(() => permissions.value.canManageSubscription)
 // Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
-// (isUnknownTier's contract) nor lose its Reactivate path.
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
-)
+// (isUnknownTier's contract) nor lose its Reactivate path. The server serves
+// an ending-notice start only for a canceled Enterprise plan, which is the
+// only plan that reaches the Enterprise ending view.
+const isEnterprisePlan = computed(() => endingNoticeStartsAt.value !== null)
 const refillDate = computed(() => longDate(nextCreditRefillAt.value))
 const planEndDate = computed(() => longDate(subscription.value?.endDate))
 const planEndedDate = computed(() => {
