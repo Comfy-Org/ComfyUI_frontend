@@ -145,7 +145,7 @@ export const APPROVAL_RUN_OPTION_ID = RUN_APPROVAL_OPTION_IDS[0]
  * the turn does not proceed until an answer posts back, so a client that drops
  * this frame strands the user with no way to answer and no error.
  */
-export const RUN_APPROVAL_EVENT: AgentWsEvent = {
+export const RUN_APPROVAL_EVENT = {
   type: 'agent_ask',
   data: {
     message_id: TURN_ID,
@@ -171,7 +171,7 @@ export const RUN_APPROVAL_EVENT: AgentWsEvent = {
     max_selections: 1,
     allow_other: false
   }
-}
+} satisfies AgentWsEvent
 
 export const RUN_APPROVAL_RESOLVED_EVENT: AgentWsEvent = {
   type: 'agent_ask_resolved',

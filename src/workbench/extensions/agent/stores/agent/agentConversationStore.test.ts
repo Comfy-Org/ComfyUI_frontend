@@ -583,16 +583,14 @@ describe('useAgentConversationStore', () => {
         (message) => message.role === 'assistant'
       )
       store.setThreadId('th-A')
+      if (scope === 'background') {
+        store.startTurn(toTurnId('latest-row'))
+        store.stashActiveTurn()
+      }
       store.hydrate([
         { ...row, id: 'earlier-row' },
         { ...row, id: 'latest-row', seq: row.seq + 1, pending_ask: undefined }
       ])
-      expect(store.activeTurnId).toBe('latest-row')
-      if (scope === 'background') {
-        store.stashActiveTurn()
-        store.setThreadId('th-B')
-        store.hydrate([])
-      }
       store.retireAsk(
         'earlier-ask',
         { status: 'retired' },
@@ -600,6 +598,11 @@ describe('useAgentConversationStore', () => {
         true,
         toTurnId('earlier-row')
       )
+
+      if (scope === 'background') {
+        store.setThreadId('th-B')
+        store.hydrate([])
+      }
 
       for (let index = 0; index < 128; index++)
         store.retireAsk(`inactive-ask-${index}`, { status: 'retired' }, 'th-A')

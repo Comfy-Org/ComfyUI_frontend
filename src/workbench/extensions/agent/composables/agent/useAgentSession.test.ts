@@ -7518,7 +7518,7 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('recovers a confirmed approval while the previous answer is still in flight', async () => {
+  it('defers a confirmed approval until the previous answer settles', async () => {
     vi.useFakeTimers()
     try {
       const newAskId = 'turn-1:call-2'
@@ -7552,11 +7552,16 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(3_001)
 
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
+      emit(askResolved('msg-1'))
+      await vi.advanceTimersByTimeAsync(6_000)
       expect(approvalParts(session).map((part) => part.askId)).toContain(
         newAskId
       )
-      finishAnswer({ status: 'answered', selected: ['run'] })
-      await answering
     } finally {
       vi.useRealTimers()
     }

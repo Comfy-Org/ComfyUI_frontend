@@ -5136,7 +5136,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
       return false
     if (!confirmed) return conversationStore.hasApprovalShown(turn)
-    return [...protectedAskIds].some((askId) =>
+    return [...protectedAskIds, ...answeringAskIds.value].some((askId) =>
       conversationStore.isAskShown(turn, askId)
     )
   }
