@@ -1,11 +1,12 @@
 <template>
+  <ShellScrim :shown="visible" />
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"
-      class="pointer-events-none absolute inset-0 flex flex-col"
+      class="pointer-events-none fixed flex flex-col"
+      :style="startScreenArea"
       data-testid="blank-canvas-agent"
     >
-      <ShellScrim />
       <div
         :class="cn('shrink-0', isLarge ? 'h-1/8' : 'h-1/6')"
         aria-hidden="true"
@@ -159,6 +160,7 @@ import { useBlankCanvasAgent } from './useBlankCanvasAgent'
 import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
+import { useStartScreenArea } from './prototype/startScreenArea'
 import { startScreenExitClasses } from './startScreenExit'
 import {
   onStartScreenSearchFocusRequest,
@@ -224,6 +226,7 @@ const shortcutHint = useStartScreenSearchHint()
 const { focused: searchFocused } = useFocusWithin(searchRef)
 
 const prototypeStates = usePrototypeStates()
+const startScreenArea = useStartScreenArea()
 const isLarge = computed(() => prototypeStates.cards.value === 'large')
 const recentsShown = ref(false)
 // The Open a file button sits in the Recents header, or in the templates
