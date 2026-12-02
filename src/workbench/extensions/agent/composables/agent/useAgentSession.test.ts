@@ -3584,7 +3584,9 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('build it and run it')
       events.emit(runApproval('msg-1'))
 
-      const answered = await session.answerAsk('turn-1:call-1', 'cancel')
+      const answered = await session.answerAsk('turn-1:call-1', {
+        selected: ['cancel']
+      })
 
       expect(answered).toBe(false)
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
@@ -4815,7 +4817,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(runApproval('msg-1'))
     status(false)
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -6072,7 +6074,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('go')
       emit(runApproval('msg-1'))
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       status(true)
@@ -6115,7 +6117,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
 
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(31_000)
@@ -6160,7 +6162,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledTimes(2))
 
-      const answered = session.answerAsk('turn-1:call-1', 'run')
+      const answered = session.answerAsk('turn-1:call-1', { selected: ['run'] })
       await vi.advanceTimersByTimeAsync(5_000)
       await answered
       expect(approvalParts(session)).toHaveLength(0)
@@ -6183,7 +6185,7 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
     status(false)
 
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -6275,7 +6277,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(approvalParts(first)).toHaveLength(1)
 
-      await first.answerAsk('turn-1:call-1', 'run')
+      await first.answerAsk('turn-1:call-1', { selected: ['run'] })
       first.stop()
 
       const secondEvents = fakeEvents()
@@ -6378,7 +6380,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(session)).toHaveLength(1)
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(session.notices.value).toEqual([
         {
           level: 'error',
@@ -6427,6 +6429,71 @@ describe('useAgentSession (v1 composition root)', () => {
           tags: expect.objectContaining({ recovery_cause: 'reconnect' })
         })
       )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g45) recovery does not fall back to an older ask-bearing row', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = fakeRest({
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow(),
+            {
+              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+              content: {},
+              status: 'streaming'
+            }
+          ]
+        )
+      })
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(approvalParts(session)).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a resolved approval retired after the delivery history fills', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = fakeRest({
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow()
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      expect(approvalParts(session)).toHaveLength(1)
+      emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+      for (let index = 0; index < 128; index++)
+        emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(3_001)
+      emit(runApproval('msg-1'))
+
+      expect(approvalParts(session)).toHaveLength(0)
     } finally {
       vi.useRealTimers()
     }
@@ -6599,7 +6666,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(0)
       emit(runApproval('msg-1'))
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(session.notices.value).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
@@ -6624,46 +6691,12 @@ describe('useAgentSession (v1 composition root)', () => {
       status(false)
       status(true)
       await vi.advanceTimersByTimeAsync(3_000)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
         errorType: 'agent_ask_answer_unconfirmed'
       })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('(g45) recovery reads the newest ask-bearing open row', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(
-          async (): Promise<AgentMessages> => [
-            historyRow(1, 'user', 'msg-1', 'go'),
-            parkedRow(),
-            {
-              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-              content: {},
-              status: 'streaming'
-            }
-          ]
-        )
-      })
-      const { source, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
-
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
-
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
-      ])
     } finally {
       vi.useRealTimers()
     }

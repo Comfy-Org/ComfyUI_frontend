@@ -5,6 +5,7 @@ import { useIntervalFn } from '@vueuse/core'
 import { delay, xor } from 'es-toolkit'
 import { computed, ref, watch } from 'vue'
 import { ZodError } from 'zod'
+import type { infer as ZodInfer } from 'zod'
 
 import { i18n } from '@/i18n'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -200,14 +201,8 @@ const MAX_HYDRATION_MAILBOXES = 32
 /** Upper bound on one recovery job, including any history fetch still in flight. */
 const TURN_RECOVERY_DEADLINE_MS = 60_000
 const THREAD_MISSING_CONFIRMATION_INTERVAL_MS = 1000
-/** How long a restored ask waits for its own broadcast before it counts as lost. */
 const LATE_ASK_FRAME_GRACE_MS = 2000
 
-/**
- * Why a recovery job is running, which is what separates an ask the socket
- * genuinely dropped from one that merely had not been published when a
- * hydrate's history fetch went out. Only the former is a defect.
- */
 type RecoveryCause = 'reconnect' | 'hydrate'
 
 type PendingAsk = NonNullable<AgentMessages[number]['pending_ask']>
@@ -386,6 +381,9 @@ function isRetryableAnswerFailure(error: unknown): boolean {
 }
 
 type CommittedAnswerSource = Parameters<typeof toAskResolution>[0]
+type AnswerReceiptSource =
+  | AgentAnswerReceipt
+  | ZodInfer<typeof zAgentAskConflict>
 
 function namesCommittedAnswer({
   selected,
@@ -662,14 +660,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     string,
     MissingThreadObservation
   >()
-  /**
-   * Asks recovery must not re-deliver: one it already restored, one a frame
-   * has delivered, and any the user has answered or the server has resolved.
-   * Without the latter, a poll whose snapshot predates the answer would
-   * resurrect a card the user is done with, splitting the reply that has
-   * since resumed streaming. Deliberately outlives `newChat`/`loadThread`:
-   * an `ask_id` carries its `message_id`, so it is never reused.
-   */
   const deliveredAsks = new Set<string>()
   const observedDeliveredAsks = new Set<string>()
   const supersededAnswerReports = new Set<string>()
@@ -1864,7 +1854,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   async function answerAsk(
     askId: string,
-    answer: AgentAnswerRequest | 'run' | 'cancel'
+    answer: AgentAnswerRequest
   ): Promise<boolean> {
     const currentThreadId = conversationStore.threadId
     if (currentThreadId === null) {
@@ -1872,14 +1862,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return false
     }
     if (answeringAskIds.value.has(askId)) return false
-    const legacyRunApprovalAnswer = typeof answer === 'string'
-    const runApprovalAnswer =
-      legacyRunApprovalAnswer ||
-      conversationStore.askKind(askId) === 'runApproval'
-    const normalizedAnswer = legacyRunApprovalAnswer
-      ? { selected: [answer] }
-      : answer
-    conversationStore.recordAskAnswer(askId, normalizedAnswer, currentThreadId)
+    const runApprovalAnswer = conversationStore.askKind(askId) === 'runApproval'
+    conversationStore.recordAskAnswer(askId, answer, currentThreadId)
     conversationStore.setAskAnswering(askId, true)
     const answerChannelEpoch = resolutionChannelEpoch
     const answerStartedBeforeFirstOpen = connection === 'initial'
@@ -1889,10 +1873,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const resolutionChannelWasLost = () =>
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
     try {
-      const receipt = await sendAnswer(currentThreadId, askId, normalizedAnswer)
+      const receipt = await sendAnswer(currentThreadId, askId, answer)
       return commitAskReceipt({
         askId,
-        answer: normalizedAnswer,
+        answer,
         currentThreadId,
         receipt,
         runApprovalAnswer,
@@ -1945,11 +1929,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function receiptNamesCommittedAnswer(
-    receipt: {
-      status?: string
-      selected?: string[] | null
-      other_text?: string
-    },
+    receipt: AnswerReceiptSource,
     runApprovalAnswer = false
   ): boolean {
     if (receipt.status !== undefined && receipt.status !== 'answered')
@@ -2396,8 +2376,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.clearAskAwaitingResolution(event.data.ask_id)
     const resolution = toAskResolution(event.data)
     reportSupersededAnswer(event.data.ask_id, event.data)
-    // The owning transport may already be gone, so retire the ask explicitly
-    // before ingest can otherwise leave its card enabled.
     conversationStore.retireAsk(
       event.data.ask_id,
       resolution,
@@ -2740,13 +2718,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      !pendingAskConfirmed &&
       outcome.pendingAsk !== undefined &&
       !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
       conversationStore.hasApprovalShown(turn)
     )
       return
-    restoreMissingApproval(turn, outcome.pendingAsk, cause)
+    restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
   }
 
   function reconcileConfirmedApproval(
@@ -2767,33 +2744,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const askId of hiddenAskIds) deliveredAsks.delete(askId)
   }
 
-  /**
-   * PM-1738: a turn parked on a tool-call approval stays `streaming` until the
-   * user answers, so a socket drop that swallowed the `agent_ask` frame leaves
-   * the server waiting on a card the panel never drew -- the turn reads as
-   * hung and every follow-up post comes back 409. The polled row still carries
-   * the unanswered ask, so re-deliver it through the store, which routes it to
-   * the same transport the lost frame would have reached, and mirror the one
-   * other thing the socket branch does with an ask.
-   *
-   * Reported at `error` only after a reconnect, where the frame really is
-   * gone. A hydrate's poll can instead be racing a broadcast the server had
-   * not published when its history fetch went out, so that reads as a warning.
-   */
   function restoreMissingApproval(
     turn: LiveTurn,
     pendingAsk: PendingAsk | undefined,
-    cause: RecoveryCause
+    cause: RecoveryCause,
+    snapshotConfirmed: boolean
   ): void {
-    if (!pendingAsk) return
-    if (deliveredAsks.has(pendingAsk.ask_id)) return
-    if (
-      conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined ||
-      answeringAskIds.value.has(pendingAsk.ask_id)
-    )
-      return
-    if (conversationStore.isAskRetired(pendingAsk.ask_id, turn.threadId)) return
-    if (conversationStore.isAskShown(turn, pendingAsk.ask_id)) return
+    if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
     const wasDeliveredBefore = observedDeliveredAsks.has(pendingAsk.ask_id)
     conversationStore.ingest({
       type: 'agent_ask',
@@ -2809,14 +2766,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
       reportRestoredApproval(turn, pendingAsk.ask_id, cause)
   }
 
-  /**
-   * The server writes the ask row before it publishes the frame, so a poll
-   * can restore an ask whose broadcast is merely in flight. Only a reconnect
-   * claims a frame was lost, and only once its own broadcast has had a grace
-   * window to turn up -- `withdrawLateAskReport` cancels this when it does.
-   * A hydrate races the same way but never had a dropped socket to blame, so
-   * it files as a warning immediately.
-   */
+  function shouldRestoreApproval(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    snapshotConfirmed: boolean
+  ): pendingAsk is PendingAsk {
+    if (!pendingAsk) return false
+    const askId = pendingAsk.ask_id
+    return (
+      (snapshotConfirmed || !deliveredAsks.has(askId)) &&
+      conversationStore.submittedAskAnswer(askId) === undefined &&
+      !answeringAskIds.value.has(askId) &&
+      !conversationStore.isAskRetired(askId, turn.threadId) &&
+      !conversationStore.isAskShown(turn, askId)
+    )
+  }
+
   function reportRestoredApproval(
     turn: LiveTurn,
     askId: string,
@@ -2839,18 +2804,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  /**
-   * Routes an inbound `agent_ask`. One already in the ledger is an ask
-   * recovery has supplied, or one the user has finished with; dropping it on
-   * the id rather than on the rendered parts is what stops a frame delayed
-   * past its own resolution from drawing a card over a resumed reply.
-   *
-   * A frame is only ledgered once its card is actually on screen. `ingest`
-   * has nowhere to route one that arrives before its turn is in memory -- the
-   * window between subscribing and the first history fetch landing -- and
-   * ledgering a frame the store dropped would convince recovery the ask had
-   * been delivered, leaving the panel with no card at all.
-   */
   function deliverAsk(
     event: Extract<AgentWsEvent, { type: 'agent_ask' }>
   ): void {
@@ -2994,10 +2947,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: rows.findLast(
-            (row) =>
-              !isTerminalTurnStatus(row.status) && row.pending_ask !== undefined
-          )?.pending_ask
+          pendingAsk: latest.pending_ask
         }
       return {
         kind: 'terminal',
