@@ -69,14 +69,14 @@ class PreviewImageBitmapLoader extends THREE.ImageBitmapLoader {
     const resolved = this.manager.resolveURL(this.path + url)
     const init: RequestInit = {
       credentials: this.crossOrigin === 'anonymous' ? 'same-origin' : 'include',
-      headers: this.requestHeader
+      headers: this.requestHeader,
+      signal: this.manager.abortController.signal
     }
     const options = { ...this.options }
     this.manager.itemStart(resolved)
-    void enqueueDecode(async () => {
-      const response = await fetch(resolved, init)
-      return decodePreviewBitmap(await response.blob(), options)
-    })
+    void fetch(resolved, init)
+      .then((response) => response.blob())
+      .then((blob) => enqueueDecode(() => decodePreviewBitmap(blob, options)))
       .then(
         (bitmap) => onLoad?.(bitmap),
         (error: unknown) => {
@@ -126,16 +126,34 @@ export async function withFullResolutionTextures<T>(
   model: THREE.Object3D,
   task: () => Promise<T>
 ): Promise<T> {
-  const restoredImages = new Map<FullResolutionSource, ImageBitmap>()
+  const restoredImages = new Map<
+    FullResolutionSource,
+    THREE.TextureSource<ImageBitmap>
+  >()
+  const restoredTextures = new Map<THREE.Texture, THREE.Texture>()
   const restoredMaterials = new Map<THREE.Material, THREE.Material>()
 
   const fullImage = async (
     source: FullResolutionSource
-  ): Promise<ImageBitmap> => {
+  ): Promise<THREE.TextureSource<ImageBitmap>> => {
     const cached = restoredImages.get(source)
     if (cached) return cached
-    const full = await createImageBitmap(source.blob, source.options)
+    const full = new THREE.TextureSource(
+      await createImageBitmap(source.blob, source.options)
+    )
     restoredImages.set(source, full)
+    return full
+  }
+
+  const restoreTexture = async (
+    texture: THREE.Texture,
+    source: FullResolutionSource
+  ): Promise<THREE.Texture> => {
+    const known = restoredTextures.get(texture)
+    if (known) return known
+    const full = texture.clone()
+    full.source = await fullImage(source)
+    restoredTextures.set(texture, full)
     return full
   }
 
@@ -153,9 +171,7 @@ export async function withFullResolutionTextures<T>(
     if (restorable.length === 0) return material
     const copy = material.clone()
     for (const { property, texture, source } of restorable) {
-      const full = texture.clone()
-      full.source = new THREE.Source(await fullImage(source))
-      setMaterialTexture(copy, property, full)
+      setMaterialTexture(copy, property, await restoreTexture(texture, source))
     }
     restoredMaterials.set(material, copy)
     return copy
@@ -180,6 +196,6 @@ export async function withFullResolutionTextures<T>(
     return await task()
   } finally {
     for (const [child, material] of originals) child.material = material
-    for (const bitmap of restoredImages.values()) bitmap.close()
+    for (const image of restoredImages.values()) image.data.close()
   }
 }

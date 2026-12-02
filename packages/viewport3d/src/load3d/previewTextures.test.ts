@@ -114,8 +114,20 @@ describe('previewTexturesPlugin', () => {
     )
     expect(fetchMock).toHaveBeenCalledWith('/models/albedo.jpg', {
       credentials: 'same-origin',
-      headers: {}
+      headers: {},
+      signal: expect.any(AbortSignal)
     })
+  })
+
+  it('cancels its texture requests when the loading manager aborts', async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}))
+    const parser = await textureParser(['slow.png'])
+
+    void parser.loadTexture(0)
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    parser.textureLoader.manager.abort()
+
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 
   it('keeps a texture within the limit as decoded', async () => {
@@ -130,24 +142,35 @@ describe('previewTexturesPlugin', () => {
   })
 
   it('decodes one texture at a time', async () => {
-    let releaseFirst: (response: Response) => void = () => {}
-    fetchMock
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          releaseFirst = resolve
-        })
-      )
-      .mockResolvedValueOnce(imageResponse(512, 512))
+    fetchMock.mockImplementation(async () => imageResponse(512, 512))
+    let releaseFirst: (bitmap: FakeImageBitmap) => void = () => {}
+    createImageBitmapMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        releaseFirst = resolve
+      })
+    )
     const parser = await textureParser(['a.png', 'b.png'])
 
     const both = Promise.all([parser.loadTexture(0), parser.loadTexture(1)])
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
-    await Promise.resolve()
-    expect(fetchMock).toHaveBeenCalledOnce()
-    releaseFirst(imageResponse(512, 512))
+    await vi.waitFor(() => expect(createImageBitmapMock).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(createImageBitmapMock).toHaveBeenCalledOnce()
+    releaseFirst(new FakeImageBitmap(512, 512))
 
     await expect(both).resolves.toHaveLength(2)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(createImageBitmapMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('decodes other textures while one request is still pending', async () => {
+    fetchMock
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValueOnce(imageResponse(256, 256))
+    const parser = await textureParser(['stalled.png', 'fine.png'])
+
+    void parser.loadTexture(0)
+    const fine = await parser.loadTexture(1)
+
+    expect(bitmapOf(fine)).toMatchObject({ width: 256 })
   })
 
   it('keeps decoding after a texture fails', async () => {
@@ -245,6 +268,36 @@ describe('withFullResolutionTextures', () => {
       for (const bitmap of decoded) expect(bitmap.close).toHaveBeenCalledOnce()
     }
   )
+
+  it('restores a texture shared by several slots and materials as one texture', async () => {
+    fetchMock.mockImplementation(async () => imageResponse(4096, 4096))
+    const parser = await textureParser(['orm.jpg'])
+    const shared = await parser.loadTexture(0)
+    const materials = [
+      new THREE.MeshStandardMaterial({
+        metalnessMap: shared,
+        roughnessMap: shared
+      }),
+      new THREE.MeshStandardMaterial({ map: shared })
+    ]
+    const model = new THREE.Group().add(
+      ...materials.map(
+        (material) => new THREE.Mesh(new THREE.BoxGeometry(), material)
+      )
+    )
+    createImageBitmapMock.mockClear()
+
+    const [first, second] = await withFullResolutionTextures(model, async () =>
+      model.children.flatMap((child) =>
+        child instanceof THREE.Mesh ? [child.material] : []
+      )
+    )
+
+    expect(first.metalnessMap).toBe(first.roughnessMap)
+    expect(second.map).toBe(first.metalnessMap)
+    expect(bitmapOf(second.map).width).toBe(4096)
+    expect(createImageBitmapMock).toHaveBeenCalledOnce()
+  })
 
   it('runs the task unchanged when no texture was downsized', async () => {
     const material = new THREE.MeshStandardMaterial({
