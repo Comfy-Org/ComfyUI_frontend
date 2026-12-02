@@ -876,6 +876,11 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'job_failure'
+    | 'node_search'
+    | 'template_search'
+    | 'model_search'
+    | 'download_failure'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'

@@ -6656,6 +6656,28 @@
     "greetingQuestion": "What do you want to make?",
     "placeholder": "Describe what you want to create",
     "placeholderWithoutSkills": "Describe what you want to create",
+    "entryPoints": {
+      "workflow_issues": {
+        "ask": "Fix this issue. | Fix these issues."
+      },
+      "job_failure": {
+        "ask": "Why did this fail?"
+      },
+      "node_search": {
+        "ask": "Find the node pack for this and install it.",
+        "askCloud": "Find an alternative I can use here."
+      },
+      "template_search": {
+        "ask": "Help me find or build a workflow for this."
+      },
+      "model_search": {
+        "ask": "Find this model and download it.",
+        "askCloud": "Find a similar model I can use."
+      },
+      "download_failure": {
+        "ask": "Why did this download fail?"
+      }
+    },
     "errorContext": {
       "remove": "Remove attached issue",
       "problemCount": "{count} problem | {count} problems",

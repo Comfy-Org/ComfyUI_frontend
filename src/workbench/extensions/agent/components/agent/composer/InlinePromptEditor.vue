@@ -308,7 +308,7 @@ function assetReferenceView(
   if (reference?.kind !== 'asset') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineAssetReference, {
     name: reference.attachment.name,
     previewUrl: reference.attachment.previewUrl,
@@ -348,7 +348,7 @@ function errorReferenceView(
   if (reference?.kind !== 'error') return { dom }
   dom.contentEditable = 'false'
   dom.className =
-    'inline-flex rounded-sm align-middle ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
+    'inline-flex rounded-sm align-top ring-offset-base-background [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-base-foreground [&.ProseMirror-selectednode]:ring-offset-1'
   const vnode = h(InlineErrorReference, {
     context: reference.context,
     removeLabel: t('agent.errorContext.remove'),
