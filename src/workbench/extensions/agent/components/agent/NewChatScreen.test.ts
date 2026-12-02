@@ -119,6 +119,15 @@ describe('NewChatScreen', () => {
       )
     })
 
+    it('keeps the usual prompts when there is no issue context to send', () => {
+      overlay.context = undefined
+      mount()
+
+      expect(
+        screen.queryByRole('button', { name: /Fix the 2 issues/ })
+      ).toBeNull()
+    })
+
     it('keeps the usual prompts when the agent cannot be asked', () => {
       askAgentPort.canAskAgent.value = false
       mount()

@@ -43,7 +43,9 @@ const { t } = useI18n()
 const askAgentPort = useAskAgentPort()
 const { totalErrorCount, askAgentContext } = useErrorOverlayState()
 const fixableIssueCount = computed(() =>
-  askAgentPort.canAskAgent.value ? totalErrorCount.value : 0
+  askAgentPort.canAskAgent.value && askAgentContext.value
+    ? totalErrorCount.value
+    : 0
 )
 const composerStore = useAgentComposerStore()
 function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
