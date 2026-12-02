@@ -1,9 +1,7 @@
 <template>
   <section class="flex w-full flex-col gap-2">
     <div class="flex items-center justify-between px-2">
-      <h2
-        class="m-0 text-xs font-normal tracking-wide text-muted-foreground uppercase"
-      >
+      <h2 class="m-0 text-sm font-normal text-muted-foreground">
         {{ t('blankCanvasAgent.templates') }}
       </h2>
       <div class="-mr-2 flex items-center">

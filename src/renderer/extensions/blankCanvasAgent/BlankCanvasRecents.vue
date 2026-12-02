@@ -66,8 +66,7 @@ const BOTTOM_PADDING_PX = 32
 // screen. The freed space centers the content; it does not add rows.
 const COMPACT_RAISE_FRACTION = 1 / 4 - 1 / 6
 
-const sectionLabelClass =
-  'm-0 text-xs font-normal tracking-wide text-muted-foreground uppercase'
+const sectionLabelClass = 'm-0 text-sm font-normal text-muted-foreground'
 
 const { t, locale } = useI18n()
 const { recents } = useSavedWorkflows()
