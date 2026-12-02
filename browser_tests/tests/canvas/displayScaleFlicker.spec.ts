@@ -9,15 +9,14 @@ async function crashGpuProcess({ page }: ComfyPage): Promise<void> {
   const browserCdp = await page.context().browser()!.newBrowserCDPSession()
   await browserCdp.send('Browser.crashGpuProcess')
   await browserCdp.detach()
-  function contextRestored(el: HTMLElement) {
-    return new Promise<void>((resolve) =>
-      el.addEventListener('contextrestored', () => resolve(), { once: true })
-    )
-  }
-  await page.evaluate(([contextRestored]) => {
+  await page.evaluate(() => {
+    const contextRestored = (el: HTMLElement) =>
+      new Promise<void>((resolve) =>
+        el.addEventListener('contextrestored', () => resolve(), { once: true })
+      )
     const { canvas, bgcanvas } = window.app!.canvas
     return Promise.all([canvas, bgcanvas].map(contextRestored))
-  }, [contextRestored])
+  })
 }
 
 test(
