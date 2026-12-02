@@ -11,9 +11,11 @@ import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
 import { createTabDismissals } from './tabDismissals'
+import { useDismissOnSend } from './useDismissOnSend'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
 let tabDismissals: ReturnType<typeof createTabDismissals> | undefined
@@ -79,6 +81,16 @@ export function useBlankCanvasAgent() {
   )
   const activePath = computed(() => workflowStore.activeWorkflow?.path ?? null)
   const dismissals = useTabDismissals(() => workflowStore.openWorkflows)
+  const conversationStore = useAgentConversationStore()
+  useDismissOnSend({
+    userMessageCount: computed(
+      () =>
+        conversationStore.entries.filter((entry) => entry.role === 'user')
+          .length
+    ),
+    activeTab: computed(() => workflowStore.activeWorkflow),
+    dismiss: (tab) => dismissals.dismiss(tab)
+  })
 
   const visible = computed(
     () =>
