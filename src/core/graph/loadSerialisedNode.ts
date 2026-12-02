@@ -24,7 +24,8 @@ export function loadSerialisedNode(
   info: ISerialisedNode | { configuredNode: LGraphNode },
   {
     resetInvalidValues = false,
-    snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0
+    snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0,
+    growToContent = true
   } = {}
 ): LGraphNode {
   const node =
@@ -41,11 +42,13 @@ export function loadSerialisedNode(
     if (LiteGraph.alwaysSnapToGrid) node.snapToGrid(snapTo)
   }
 
-  const size = node.computeSize()
-  size[0] = Math.max(node.size[0], size[0])
-  size[1] = Math.max(node.size[1], size[1])
-  snapPoint(size, snapTo, 'ceil')
-  node.setSize(size)
+  if (growToContent) {
+    const size = node.computeSize()
+    size[0] = Math.max(node.size[0], size[0])
+    size[1] = Math.max(node.size[1], size[1])
+    snapPoint(size, snapTo, 'ceil')
+    node.setSize(size)
+  }
 
   for (const widget of node.widgets ?? []) {
     migrateLegacyWidgetValue(node, widget)

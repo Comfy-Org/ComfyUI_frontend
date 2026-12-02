@@ -1,3 +1,4 @@
+import { legacyNodeMenuItemId } from '@/composables/graph/nodeMenuBoundary'
 import { resolveNodeDefText, st, te } from '@/i18n'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
@@ -7,6 +8,7 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { getExtensionMenuSection } from '@/lib/litegraph/src/types/nodeMenu'
 import { useApp } from '@/scripts/appInstance'
 
 export function translateContextMenuItems(
@@ -105,8 +107,12 @@ export const useContextMenuTranslation = () => {
     const node = args[0]
     const newApiItems = useApp().collectNodeMenuItems(node)
     for (const item of newApiItems) {
-      res.push(item)
+      if (getExtensionMenuSection(item) === undefined) res.push(item)
     }
+    insertExtensionSections(
+      res,
+      newApiItems.filter((item) => getExtensionMenuSection(item) !== undefined)
+    )
 
     return res
   }
@@ -128,4 +134,38 @@ export const useContextMenuTranslation = () => {
 
   LiteGraph.ContextMenu = ContextMenu as unknown as typeof LiteGraph.ContextMenu
   LiteGraph.ContextMenu.prototype = OriginalContextMenu.prototype
+}
+
+function insertExtensionSections(
+  options: (IContextMenuValue | null)[],
+  sectioned: readonly IContextMenuValue[]
+): void {
+  if (!sectioned.length) return
+  const clone = options.findIndex(
+    (option) => option?.callback === LGraphCanvas.onMenuNodeClone
+  )
+  const remove = options.findIndex(
+    (option) =>
+      !!option &&
+      (option.callback === LGraphCanvas.onMenuNodeRemove ||
+        legacyNodeMenuItemId(option) === 'delete')
+  )
+  const before =
+    clone !== -1
+      ? clone
+      : remove > 0 && options[remove - 1] === null
+        ? remove - 1
+        : remove !== -1
+          ? remove
+          : options.length
+  const block = sectioned.flatMap((entry, index) =>
+    index > 0 &&
+    getExtensionMenuSection(sectioned[index - 1]) !==
+      getExtensionMenuSection(entry)
+      ? [null, entry]
+      : [entry]
+  )
+  const opening = before > 0 && options[before - 1] !== null ? [null] : []
+  const closing = options[before] === null ? [] : [null]
+  options.splice(before, 0, ...opening, ...block, ...closing)
 }

@@ -3,9 +3,13 @@ import type {
   SubgraphInputNode,
   SubgraphOutput
 } from '@comfyorg/graph-model/entityRegistry'
-import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
+import { inputLink, slotStays } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import {
+  linkAllowed,
+  mayLinkToSubgraphSlot
+} from '@/lib/litegraph/src/linkQuestion'
 import {
   linkIdReservations,
   mintLinkId
@@ -66,10 +70,19 @@ export class SubgraphInput extends SubgraphSlot {
     // Allow nodes to block connection
     const inputIndex = node.inputs.indexOf(slot)
     if (
+      !linkAllowed(
+        { node: undefined, index: undefined, type: this.type },
+        { node, index: inputIndex, type: slot.type }
+      )
+    )
+      return
+    const inputStays = slotStays(subgraph, node, 'inputs', inputIndex)
+    if (
       node.onConnectInput?.(inputIndex, this.type, this, this.parent, -1) ===
       false
     )
       return
+    if (!inputStays()) return
 
     const inputWidget = node.getWidgetFromSlot(slot)
     if (inputWidget && !this.matchesWidget(inputWidget)) {
@@ -231,7 +244,10 @@ export class SubgraphInput extends SubgraphSlot {
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean {
     if (isNodeSlot(fromSlot) && 'link' in fromSlot) {
-      return LiteGraph.isValidConnection(this.type, fromSlot.type)
+      return (
+        LiteGraph.isValidConnection(this.type, fromSlot.type) &&
+        mayLinkToSubgraphSlot(this, fromSlot, 'output')
+      )
     }
 
     if (isSubgraphOutput(fromSlot)) {

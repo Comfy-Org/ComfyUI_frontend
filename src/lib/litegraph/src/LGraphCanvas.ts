@@ -108,6 +108,7 @@ import { LGraphNode } from './LGraphNode'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
+import { mayLinkFrom } from './linkQuestion'
 import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -3847,7 +3848,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               if (!linkConnector.overWidget && !linkConnector.overInput) {
                 if (inputId === -1 && outputId === -1) {
                   // Node background / title under the pointer
-                  const result = node.findInputByType(firstLink.fromSlot.type)
+                  const result = node.findInputByType(
+                    firstLink.fromSlot.type,
+                    mayLinkFrom(firstLink, node, 'input')
+                  )
                   if (result) {
                     highlightInput = result.slot
                     highlightPos = LiteGraph.vueNodesMode
@@ -3860,13 +3864,17 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                   LiteGraph.isValidConnection(
                     firstLink.fromSlot.type,
                     node.inputs[inputId].type
-                  )
+                  ) &&
+                  mayLinkFrom(firstLink, node, 'input')(inputId)
                 ) {
                   highlightPos = pos
                   // XXX CHECK THIS
                   highlightInput = node.inputs[inputId]
                 } else if (inputId != -1) {
-                  const result = node.findInputByType(firstLink.fromSlot.type)
+                  const result = node.findInputByType(
+                    firstLink.fromSlot.type,
+                    mayLinkFrom(firstLink, node, 'input')
+                  )
                   if (result && result.slot.link == null) {
                     highlightInput = result.slot
                     highlightPos = LiteGraph.vueNodesMode
@@ -3883,7 +3891,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             } else if (linkConnector.state.connectingTo === 'output') {
               // Connecting from an input to an output
               if (inputId === -1 && outputId === -1) {
-                const result = node.findOutputByType(firstLink.fromSlot.type)
+                const result = node.findOutputByType(
+                  firstLink.fromSlot.type,
+                  mayLinkFrom(firstLink, node, 'output')
+                )
                 if (result) {
                   highlightPos = LiteGraph.vueNodesMode
                     ? getSlotPosition(node, result.index, false)
@@ -3897,7 +3908,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
                   LiteGraph.isValidConnection(
                     firstLink.fromSlot.type,
                     node.outputs[outputId].type
-                  )
+                  ) &&
+                  mayLinkFrom(firstLink, node, 'output')(outputId)
                 ) {
                   highlightPos = pos
                 }
@@ -5677,6 +5689,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       node.arrange()
       node.drawSlots(ctx, {
         fromSlot: this.linkConnector.renderLinks[0]?.fromSlot,
+        fromNode: this.linkConnector.renderLinks[0]?.node,
         colorContext: this.colourGetter,
         editorAlpha: this.editor_alpha,
         lowQuality: this.low_quality

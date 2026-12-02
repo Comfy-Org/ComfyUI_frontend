@@ -135,8 +135,8 @@
         </div>
 
         <NodeProgressBar
-          v-if="isCollapsed && executing && progress !== undefined"
-          :progress
+          v-if="isCollapsed && shownProgress !== undefined"
+          :progress="shownProgress"
           collapsed
         />
 
@@ -145,8 +145,8 @@
         </template>
 
         <template v-else-if="!isCollapsed">
-          <div v-if="executing && progress !== undefined" class="relative">
-            <NodeProgressBar :progress />
+          <div v-if="shownProgress !== undefined" class="relative">
+            <NodeProgressBar :progress="shownProgress" />
           </div>
 
           <div
@@ -365,6 +365,7 @@ import NodeHeader from './NodeHeader.vue'
 import NodeFooter from './NodeFooter.vue'
 import NodeResizeHandle from './NodeResizeHandle.vue'
 import NodeProgressBar from './NodeProgressBar.vue'
+import { nodeStatusProgress } from '@/systems/nodeStatus'
 import NodeSlots from './NodeSlots.vue'
 import NodeWidgets from './NodeWidgets.vue'
 import {
@@ -800,6 +801,13 @@ function resolveLGraphNode() {
 }
 
 const lgraphNode = computed(resolveLGraphNode)
+const shownProgress = computed(() =>
+  executing.value && progress.value !== undefined
+    ? progress.value
+    : lgraphNode.value
+      ? nodeStatusProgress(lgraphNode.value)
+      : undefined
+)
 
 // TODO: Surface subgraph info more cleanly in NodeState instead of
 // reaching through lgraphNode for promoted preview resolution.

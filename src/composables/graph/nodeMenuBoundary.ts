@@ -13,6 +13,8 @@ import type {
   IContextMenuValue
 } from '@/lib/litegraph/src/types/contextMenu'
 
+import type { NodeMenuItemId } from '@/lib/litegraph/src/types/nodeMenu'
+
 import type { MenuOption } from './menuOption'
 
 type LegacyItems = readonly (IContextMenuValue | string | null)[]
@@ -24,6 +26,14 @@ interface Presentation {
 }
 
 const presentation = new WeakMap<IContextMenuValue, Presentation>()
+const coreIds = new WeakMap<IContextMenuValue, NodeMenuItemId>()
+
+/** The host action a legacy node menu item was made from, if `toLegacyNodeMenu` made it. */
+export function legacyNodeMenuItemId(
+  item: IContextMenuValue
+): NodeMenuItemId | undefined {
+  return coreIds.get(item)
+}
 
 export function toLegacyNodeMenu(
   options: MenuOption[],
@@ -35,6 +45,7 @@ export function toLegacyNodeMenu(
       content: option.label,
       disabled: option.disabled
     }
+    if (option.id) coreIds.set(item, option.id)
     const metadata: Presentation = {
       icon: option.icon,
       shortcut: option.shortcut

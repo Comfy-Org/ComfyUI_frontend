@@ -6,6 +6,11 @@ import type {
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
 import {
+  linkAllowed,
+  mayLinkToSubgraphSlot
+} from '@/lib/litegraph/src/linkQuestion'
+import { slotStays } from '@/lib/litegraph/src/node/slotLinks'
+import {
   linkIdReservations,
   mintLinkId
 } from '@/lib/litegraph/src/idAllocation'
@@ -55,10 +60,19 @@ export class SubgraphOutput extends SubgraphSlot {
       throw new Error('Slot is not an output of the given node')
 
     if (
+      !linkAllowed(
+        { node, index: outputIndex, type: slot.type },
+        { node: undefined, index: undefined, type: this.type }
+      )
+    )
+      return
+    const outputStays = slotStays(subgraph, node, 'outputs', outputIndex)
+    if (
       node.onConnectOutput?.(outputIndex, this.type, this, this.parent, -1) ===
       false
     )
       return
+    if (!outputStays()) return
 
     // Link should not be present, but just in case, disconnect it
     const existingLink = this.getLinks().at(0)
@@ -138,7 +152,10 @@ export class SubgraphOutput extends SubgraphSlot {
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean {
     if (isNodeSlot(fromSlot) && 'links' in fromSlot) {
-      return LiteGraph.isValidConnection(fromSlot.type, this.type)
+      return (
+        LiteGraph.isValidConnection(fromSlot.type, this.type) &&
+        mayLinkToSubgraphSlot(this, fromSlot, 'input')
+      )
     }
 
     if (isSubgraphInput(fromSlot)) {

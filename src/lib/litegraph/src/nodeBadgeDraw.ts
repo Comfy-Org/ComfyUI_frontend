@@ -53,7 +53,7 @@ function buildDrawObjects(rows: readonly BadgeData[]): LGraphBadge[] {
         text: row.text,
         fgColor: row.fgColor,
         bgColor: row.bgColor,
-        iconOptions: getCreditsIconOptions()
+        ...(row.kind === 'credits' && { iconOptions: getCreditsIconOptions() })
       })
     )
   }
@@ -92,6 +92,22 @@ export function registerBadgeRowsProvider(
     rowsProvider = undefined
     rowsProviderRegistration = undefined
   }
+}
+
+let progressProvider: ((node: LGraphNode) => number | undefined) | undefined
+
+/** Installs the app-layer progress packs show on a node, which its bar draws while the node is not running. */
+export function registerStatusProgressProvider(
+  provider: (node: LGraphNode) => number | undefined
+): () => void {
+  progressProvider = provider
+  return () => {
+    if (progressProvider === provider) progressProvider = undefined
+  }
+}
+
+export function statusProgress(node: LGraphNode): number | undefined {
+  return progressProvider?.(node)
 }
 
 const drawCache = new WeakMap<

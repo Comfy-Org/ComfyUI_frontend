@@ -26,6 +26,7 @@ import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import { restoringLinks } from '@/lib/litegraph/src/linkQuestion'
 import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraphGroup,
@@ -1272,7 +1273,7 @@ export class LiveGraphApplier {
       try {
         return withLiveAgentTurnWrites(
           { isLiveAgentTurn: context.liveAgentTurn === true },
-          () => withGraphIntentSource('agent-remote', fn)
+          () => withGraphIntentSource('agent-remote', () => restoringLinks(fn))
         )
       } finally {
         if (canvas) canvas.setDirty(true, true)
