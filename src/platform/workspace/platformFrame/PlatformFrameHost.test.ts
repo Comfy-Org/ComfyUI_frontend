@@ -232,7 +232,7 @@ describe('PlatformFrameHost', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
@@ -247,7 +247,7 @@ describe('PlatformFrameHost', () => {
     await nextTick()
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
 
