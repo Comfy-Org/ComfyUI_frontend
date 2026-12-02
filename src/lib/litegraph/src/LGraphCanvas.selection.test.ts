@@ -1452,6 +1452,16 @@ describe('LGraphCanvas selection', () => {
       canvas.select(node)
     }
 
+    const selectNodeWithOneShotKeyHandler = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      node.onKeyDown = () => {
+        node.onKeyDown = undefined
+      }
+      canvas.select(node)
+    }
+
     it.for<{
       name: string
       event: KeyboardEvent
@@ -1483,6 +1493,12 @@ describe('LGraphCanvas selection', () => {
         name: 'a held key repeat on a node with onKeyDown',
         event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
         arrange: selectNodeWithKeyHandler,
+        redraws: true
+      },
+      {
+        name: 'a held key repeat on a node whose onKeyDown removes itself',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithOneShotKeyHandler,
         redraws: true
       }
     ])('$name redraws: $redraws', ({ event, arrange, redraws }) => {

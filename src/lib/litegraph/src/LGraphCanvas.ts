@@ -4444,6 +4444,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     let block_default = false
+    let keyReachedNodeHandler = false
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
@@ -4475,8 +4476,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
+          if (!node.onKeyDown) continue
+          keyReachedNodeHandler = true
           try {
-            node.onKeyDown?.(e)
+            node.onKeyDown(e)
           } catch (cause) {
             reportKeyboardCallbackFailure(cause, node, e)
           }
@@ -4492,12 +4495,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    if (
-      !e.repeat ||
-      (!this.selectOnly &&
-        selectedCanvasNodes(this).some((node) => node.onKeyDown))
-    )
-      graph.change()
+    if (!e.repeat || keyReachedNodeHandler) graph.change()
 
     if (block_default) {
       e.preventDefault()
