@@ -1,3 +1,5 @@
+import { isPlainObject } from 'es-toolkit'
+
 import {
   INSUFFICIENT_CREDITS_CATALOG_ID,
   PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
@@ -130,11 +132,82 @@ export function promptRefusalMessageKey(error: unknown): string | undefined {
   return refusal && 'messageKey' in refusal ? refusal.messageKey : undefined
 }
 
-/** Carries the `reason` Cloud serves on a run refusal onto the prompt error. */
+type BudgetCapScope = 'workspace' | 'user' | 'apiKey' | 'deployment'
+
+const BUDGET_CAP_SCOPE_BY_REASON = new Map<string, BudgetCapScope>([
+  ['workspace_cap_exceeded', 'workspace'],
+  ['user_cap_exceeded', 'user'],
+  ['api_key_cap_exceeded', 'apiKey'],
+  ['deployment_cap_exceeded', 'deployment']
+])
+
+interface BudgetCapRefusal {
+  budget_cap: BudgetCapScope
+  budget_resets_at?: string
+}
+
+function budgetResetsAt(response: Record<string, unknown>): string | undefined {
+  const budget = response.budget
+  return isPlainObject(budget) && typeof budget.resets_at === 'string'
+    ? budget.resets_at
+    : undefined
+}
+
+/** The run refusal Cloud served; a hard cap names its cap in `denied_reason` once budget caps are read. */
+export function servedRunRefusal(
+  response: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): unknown {
+  if (!isPlainObject(response)) return undefined
+  const refusal = response.error
+  const scope =
+    readsBudgetCaps &&
+    response.error_type === 'budget_exceeded' &&
+    typeof response.denied_reason === 'string'
+      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
+      : undefined
+  if (!scope || !isPlainObject(refusal)) return refusal
+  const resetsAt = budgetResetsAt(response)
+  return {
+    ...refusal,
+    budget_cap: scope,
+    ...(resetsAt !== undefined && { budget_resets_at: resetsAt })
+  }
+}
+
+function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
+  if (!isPlainObject(error)) return undefined
+  const scope = [...BUDGET_CAP_SCOPE_BY_REASON.values()].find(
+    (candidate) => candidate === error.budget_cap
+  )
+  if (!scope) return undefined
+  return typeof error.budget_resets_at === 'string'
+    ? { budget_cap: scope, budget_resets_at: error.budget_resets_at }
+    : { budget_cap: scope }
+}
+
+/** The sentence for a hard-cap refusal read from `denied_reason`, and the reset date it names. */
+export function budgetCapRefusalMessage(
+  error: unknown
+): { key: string; resetsAt?: string } | undefined {
+  const refusal = budgetCapRefusal(error)
+  if (!refusal) return undefined
+  const base = `subscription.plansLink.budgetRefused.${refusal.budget_cap}`
+  if (refusal.budget_cap === 'deployment') return { key: base }
+  return refusal.budget_resets_at === undefined
+    ? { key: `${base}NoDate` }
+    : { key: base, resetsAt: refusal.budget_resets_at }
+}
+
+/** Carries the `reason` and hard-cap facts Cloud serves on a run refusal onto the prompt error. */
 export function withRefusalReason(
   promptError: PromptError,
   served: unknown
-): PromptError & { reason?: string } {
+): PromptError & { reason?: string } & Partial<BudgetCapRefusal> {
   const reason = servedRefusalReason(served)
-  return reason === undefined ? promptError : { ...promptError, reason }
+  return {
+    ...promptError,
+    ...(reason !== undefined && { reason }),
+    ...budgetCapRefusal(served)
+  }
 }
