@@ -3966,6 +3966,56 @@ describe('ComfyApp', () => {
         ).toEqual([true])
       })
 
+      it('refuses an edit a beforeConfigureGraph hook makes during an undo, which the restore would overwrite, and keeps undo and redo whole', async () => {
+        const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
+        await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)
+        const { tracker } = historyOfTheOpenWorkflow()
+        const titleNow = () => app.rootGraph.getNodeById(toNodeId(1))?.title
+        const titlesIn = (states: ComfyWorkflowJSON[]) =>
+          states.map((state) => state.nodes[0]?.title)
+        const before = comfy.graph.node('1')
+        assert(before)
+        expect(before.setTitle('Edited before the undo')).toBe(true)
+        expect(tracker.activeState.nodes[0]?.title).toBe(
+          'Edited before the undo'
+        )
+        expect(tracker.undoQueue).toHaveLength(1)
+        const edits: (boolean | undefined)[] = []
+        let hookRunsLeft = 1
+        mockExtensionService.invokeExtensionsAsync.mockImplementation(
+          async (hook) => {
+            if (hook !== 'beforeConfigureGraph' || !hookRunsLeft--) return []
+            edits.push(
+              before.setTitle('Set during the undo'),
+              comfy.graph.node('1')?.setTitle('Set during the undo too')
+            )
+            return []
+          }
+        )
+
+        await tracker.undo()
+
+        expect(edits).toEqual([false, false])
+        expect(titleNow()).toBe('HandleProbe')
+        expect(tracker.undoQueue).toHaveLength(0)
+        expect(titlesIn(tracker.redoQueue)).toEqual(['Edited before the undo'])
+        expect(before.isDeleted).toBe(false)
+        expect(comfy.graph.node('1')).toBe(before)
+        await tracker.redo()
+        expect(titleNow()).toBe('Edited before the undo')
+        await tracker.undo()
+        expect(titleNow()).toBe('HandleProbe')
+        tracker.userActed()
+        expect(before.setTitle('Edited after the undo')).toBe(true)
+        expect(tracker.activeState.nodes[0]?.title).toBe(
+          'Edited after the undo'
+        )
+        expect(tracker.undoQueue).toHaveLength(1)
+        expect(tracker.redoQueue).toHaveLength(0)
+        await tracker.undo()
+        expect(titleNow()).toBe('HandleProbe')
+      })
+
       it('retires the handle to a node of a replacement load when undo goes back across that load', async () => {
         const { comfy } = nodeApiWithNodeTypeThatTakesItsHandleWhenAdded()
         await app.loadGraphData(workflowWithFixedIdAndOneNode(), false)

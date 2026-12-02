@@ -30,6 +30,7 @@ function laterVersion(graph: LGraph): { comfy: Comfy; version: VersionHost } {
     endDocument: host.endDocument,
     loadEnded: host.loadEnded,
     beginDocument: host.beginDocument,
+    startHistoryRestore: host.startHistoryRestore,
     beforeHistoryRestore: host.beforeHistoryRestore,
     afterHistoryRestore: host.afterHistoryRestore
   }
@@ -119,6 +120,7 @@ describe('the node API host', () => {
     { call: 'endDocument', args: ['graph'] },
     { call: 'loadEnded', args: [] },
     { call: 'beginDocument', args: [] },
+    { call: 'startHistoryRestore', args: ['graph'] },
     { call: 'beforeHistoryRestore', args: ['graph', { nodes: [] }] },
     { call: 'afterHistoryRestore', args: [] }
   ] as const)(
