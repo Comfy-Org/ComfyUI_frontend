@@ -32,26 +32,26 @@ test.describe(
       await agentPanel.sendMessage('Add a sampler node')
       await expect.poll(() => postedMessages.length).toBe(1)
 
-      // Recreate the failed tool result from Comfy-Org/ComfyUI_frontend#17530.
+      // Pin the failure glyph and tool label for Comfy-Org/ComfyUI_frontend#17530.
       if (TOOL_CALL_EVENT.type !== 'agent_tool_call') {
         throw new Error('Expected the fixture tool-call event')
       }
       pushAgentEvent(socket, {
-        ...TOOL_CALL_EVENT,
+        type: 'agent_tool_call',
         data: {
-          ...TOOL_CALL_EVENT.data,
+          message_id: TOOL_CALL_EVENT.data.message_id,
+          thread_id: TOOL_CALL_EVENT.data.thread_id,
           tool_call_id: 'call-add-node',
           tool_name: 'add_node',
-          status: 'error',
-          error_code: 'node_not_found',
-          duration_ms: 346
+          status: 'error'
         }
       })
       pushAgentEvent(socket, MESSAGE_DONE_EVENT)
 
       await expect(agentPanel.sendButton).toBeVisible()
       await agentPanel.openWorkSummary()
-      const failedRow = agentPanel.activityRows.filter({ hasText: 'Add node' })
+      const failedRow = agentPanel.activityRows
+      await expect(failedRow).toHaveText(['Add node'])
       await expect(failedRow).toBeVisible()
       await expect(failedRow.locator('i')).toHaveClass(/lucide--circle-x/)
       await expectElementScreenshot(failedRow, 'agent-tool-error.png')
