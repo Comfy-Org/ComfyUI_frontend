@@ -83,6 +83,7 @@ const {
   answeringAskIds = new Set<string>(),
   freeUsePlacement = 'control',
   showAgentCostNotice = false,
+  showRemovedModelNotice = false,
   syncRetryAvailable = false,
   retryBlocked = false,
   greeting,
@@ -131,6 +132,7 @@ const {
   answeringAskIds?: ReadonlySet<string>
   freeUsePlacement?: FreeUseVariant
   showAgentCostNotice?: boolean
+  showRemovedModelNotice?: boolean
   syncRetryAvailable?: boolean
   retryBlocked?: boolean
   greeting?: AgentGreeting
@@ -422,6 +424,7 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
           :answering-ask-ids
           :retry-blocked
           :paywall-presentation
+          :show-removed-model-notice
           @edit-prompt="composerRef?.replaceDraft($event)"
           @feedback="(id, vote) => emit('feedback', id, vote)"
           @answer-ask="

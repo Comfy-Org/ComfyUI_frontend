@@ -336,21 +336,75 @@ describe('agentRestClient route + method', () => {
 
     const callsBeforeInvalid = vi.mocked(api.fetchApi).mock.calls.length
     await expect(
-      client.putModelPreference({ model_id: 'opus-5-5-v1', option_id: '' })
+      client.putModelPreference({ model_id: '' })
     ).resolves.toMatchObject({
       ok: false,
       cause: expect.objectContaining({ name: 'ZodError' })
     })
     await expect(
       client.putThreadModelSelection('t1', {
-        model_id: 'opus-5-5-v1',
-        option_id: ''
+        model_id: ''
       })
     ).resolves.toMatchObject({
       ok: false,
       cause: expect.objectContaining({ name: 'ZodError' })
     })
     expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBeforeInvalid)
+  })
+
+  it('accepts lenient OpenAPI model features with missing optional fields and unknown keys', async () => {
+    const client = createAgentRestClient()
+
+    respond(jsonResponse(200, { enabled: false, future_flag: 'v2' }))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: true,
+      value: { enabled: false }
+    })
+
+    respond(
+      jsonResponse(200, {
+        enabled: true,
+        groups: [{ id: 'recommended', label: 'Recommended', extra_group: 1 }],
+        selected: {
+          selection: 'default',
+          source: 'workspace_default',
+          extra_selected: true
+        },
+        selections: [
+          {
+            id: 'default',
+            label: 'Default',
+            cost_tier: 4,
+            extra_selection: 'ignored',
+            send: { model_id: 'opus-5-5-v1' }
+          }
+        ],
+        unknown_root: { nested: true }
+      })
+    )
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: true,
+      value: {
+        enabled: true,
+        selected: { selection: 'default', source: 'workspace_default' },
+        selections: [
+          {
+            id: 'default',
+            label: 'Default',
+            cost_tier: 4,
+            send: { model_id: 'opus-5-5-v1' }
+          }
+        ]
+      }
+    })
+
+    respond(jsonResponse(200, { selection: 'default' }))
+    await expect(
+      client.putModelPreference({ model_id: 'opus-5-5-v1' })
+    ).resolves.toEqual({
+      ok: true,
+      value: { selection: 'default' }
+    })
   })
 
   it('cancelMessage POSTs the cancel path with an empty JSON body', async () => {

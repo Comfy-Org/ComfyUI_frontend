@@ -34,6 +34,7 @@ import type {
   AgentStopMethod
 } from '@comfyorg/telemetry/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useDialogStore } from '@/stores/dialogStore'
 import { hasUnsyncedHumanOps } from '@/workbench/extensions/agent/crdt/unsyncedHumanOps'
 import {
@@ -1226,6 +1227,10 @@ function recordSendChatVersion(
   )
 }
 
+const showRemovedModelNotice = computed(() =>
+  pendingServerFact<'thread_model_replaced', boolean>('BE-27338', false)
+)
+
 const modelSelectionStore = useAgentModelSelectionStore()
 
 const {
@@ -1269,7 +1274,7 @@ const {
       normalizeModelThreadId(threadId.value)
     )
       return
-    void modelSelectionStore.handleTurnModelUnavailable(
+    return modelSelectionStore.handleTurnModelUnavailable(
       failedThreadId,
       failedModelSelection
     )
@@ -3744,6 +3749,7 @@ onMounted(() => agentPanelRenderStore.reach('drawn'))
       :retry-blocked="savingReferenceForCurrentDraft"
       :free-use-placement="freeUsePlacement"
       :show-agent-cost-notice="showAgentCostNotice"
+      :show-removed-model-notice="showRemovedModelNotice"
       @free-use-notice="onFreeUseNotice"
       @send="handleComposerSend"
       @stop="onStop"

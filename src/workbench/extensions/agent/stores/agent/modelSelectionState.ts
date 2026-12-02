@@ -5,7 +5,7 @@ import type {
   AgentModelSelection
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 
-type ModelSelectionSource = 'thread' | 'saved_default' | 'default'
+type ModelSelectionSource = string
 
 type RefusedSelectionScope =
   | { readonly kind: 'selections'; readonly ids: readonly string[] }
@@ -33,11 +33,7 @@ export type ModelSelectionState =
       readonly data: ModelSelectionData
     }
   | { readonly phase: 'unavailable'; readonly threadId: string | null }
-  | {
-      readonly phase: 'error'
-      readonly threadId: string | null
-      readonly previous: ModelSelectionData | null
-    }
+  | { readonly phase: 'error'; readonly threadId: string | null }
 
 export type ModelSelectionEvent =
   | { readonly type: 'load_started'; readonly threadId: string | null }
@@ -53,6 +49,7 @@ export type ModelSelectionEvent =
       readonly type: 'override_refused'
       readonly scope: RefusedSelectionScope
     }
+  | { readonly type: 'fallback_to_default' }
   | {
       readonly type: 'selection_saved'
       readonly selectionId: string
@@ -76,8 +73,7 @@ export function activeModelSelectionData(
   state: ModelSelectionState
 ): ModelSelectionData | null {
   if (state.phase === 'ready') return state.data
-  if (state.phase === 'loading' || state.phase === 'error')
-    return state.previous
+  if (state.phase === 'loading') return state.previous
   return null
 }
 
@@ -116,10 +112,7 @@ function withRefusedSelection(
       }
     }
   }
-  if (
-    (state.phase === 'loading' || state.phase === 'error') &&
-    state.previous !== null
-  ) {
+  if (state.phase === 'loading' && state.previous !== null) {
     return {
       ...state,
       previous: {
@@ -134,32 +127,48 @@ function withRefusedSelection(
   return state
 }
 
+function withDefaultSelectionFallback(
+  state: ModelSelectionState
+): ModelSelectionState {
+  const existing = activeModelSelectionData(state)
+  if (!existing) return state
+  const updated: ModelSelectionData = {
+    ...existing,
+    selectedId: existing.defaultSelectionId,
+    selectionSource: 'default'
+  }
+  if (state.phase === 'ready') return { ...state, data: updated }
+  if (state.phase === 'loading') return { ...state, previous: updated }
+  return state
+}
+
 function resolveFeaturesData(
   features: AgentModelFeatures
 ): ModelSelectionData | null {
-  if (!features.enabled || features.selections.length === 0) return null
+  const selections = features.selections ?? []
+  if (!features.enabled || selections.length === 0) return null
 
   const hasSelection = (id: string) =>
-    features.selections.some((option) => option.id === id)
+    selections.some((option) => option.id === id)
 
   const defaultSelectionId =
     features.default_selection && hasSelection(features.default_selection)
       ? features.default_selection
-      : features.selections[0].id
+      : selections[0].id
 
   const serverSelected = features.selected
   if (serverSelected && hasSelection(serverSelected.selection)) {
     return {
-      selections: features.selections,
+      selections,
       groups: features.groups ?? [],
       defaultSelectionId,
       selectedId: serverSelected.selection,
-      selectionSource: serverSelected.source
+      selectionSource: serverSelected.source ?? 'default'
     }
   }
 
   return {
-    selections: features.selections,
+    selections,
     groups: features.groups ?? [],
     defaultSelectionId,
     selectedId: defaultSelectionId,
@@ -190,8 +199,7 @@ export function reduceModelSelection(
     case 'load_retryable_error':
       return {
         phase: 'error',
-        threadId: event.threadId,
-        previous: previousDataForThread(state, event.threadId)
+        threadId: event.threadId
       }
     case 'load_restored': {
       if (state.phase !== 'loading' || state.previous === null) return state
@@ -203,6 +211,8 @@ export function reduceModelSelection(
     }
     case 'override_refused':
       return withRefusedSelection(state, event.scope)
+    case 'fallback_to_default':
+      return withDefaultSelectionFallback(state)
     case 'selection_saved': {
       const existing = activeModelSelectionData(state)
       if (
@@ -245,8 +255,7 @@ export function resolveTurnModelSelection(
     return undefined
   const match = selections.find((option) => option.id === selectedId)
   if (!match) return undefined
-  return {
-    model_id: match.send.model_id,
-    option_id: match.send.option_id
-  }
+  return match.send.option_id !== undefined
+    ? { model_id: match.send.model_id, option_id: match.send.option_id }
+    : { model_id: match.send.model_id }
 }

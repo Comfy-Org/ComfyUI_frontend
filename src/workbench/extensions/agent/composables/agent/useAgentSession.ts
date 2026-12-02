@@ -170,7 +170,7 @@ export interface AgentSessionDeps {
     threadId: string | null
     workspaceId: string | null
     modelSelection: AgentModelSelection | undefined
-  }) => void
+  }) => Promise<void> | void
   /**
    * Re-send the user's credential on an interval while a turn runs, so a long
    * local turn never outlives its token. Off in the cloud, where fetchApi
@@ -2473,12 +2473,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   }
 
   function classifyApiFailure(error: AgentApiError): PendingSendFailure {
-    if (isModelUnavailableRefusal(error)) {
-      return {
-        kind: 'request',
-        message: i18n.global.t('agent.modelUnavailableOnSend')
-      }
-    }
     if (isUncertainGatewaySendStatus(error)) {
       return {
         kind: 'request',
@@ -2688,9 +2682,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     sentContext,
     accepted,
     threadAtSend,
-    generation,
-    workspaceIdAtSend,
-    modelSelectionAtSend
+    generation
   }: {
     sendId: string
     origin: PendingSendOrigin
@@ -2699,17 +2691,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     accepted: boolean
     threadAtSend: string
     generation: number
-    workspaceIdAtSend: string | null
-    modelSelectionAtSend: AgentModelSelection | undefined
   }): Promise<false> {
     releaseDisownedWorkflow(sentContext, error)
-    if (isModelUnavailableRefusal(error)) {
-      onModelUnavailable?.({
-        threadId: threadAtSend === 'new' ? null : threadAtSend,
-        workspaceId: workspaceIdAtSend,
-        modelSelection: modelSelectionAtSend
-      })
-    }
     let conflict: { reattached: boolean } | null = null
     if (isDeletedThreadOrigin(origin)) {
       conversationStore.takePendingSend(sendId)
@@ -3089,7 +3072,34 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.capturePendingSendCanvasBaseline(sendId)
       const postedWorkflowId = wfContext?.id
       onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
-      const ack = await postTurn(threadAtSend, input, postedWorkflowId)
+      let postedInput = input
+      let ack: AgentTurnReceipt
+      try {
+        ack = await postTurn(threadAtSend, postedInput, postedWorkflowId)
+      } catch (postError) {
+        if (!isModelUnavailableRefusal(postError)) throw postError
+        await Promise.resolve(
+          onModelUnavailable?.({
+            threadId: threadAtSend === 'new' ? null : threadAtSend,
+            workspaceId: workspaceIdAtSend,
+            modelSelection: modelSelectionAtSend
+          })
+        ).catch(() => {})
+        if (isDeletedThreadOrigin(origin)) {
+          conversationStore.takePendingSend(sendId)
+          return false
+        }
+        if (
+          (stopped && ownedGeneration === sessionGeneration) ||
+          conversationStore.getPendingSend(sendId)?.stopRequested ||
+          (workspaceId?.() ?? null) !== workspaceIdAtSend
+        ) {
+          throw postError
+        }
+        const { modelSelection: _omitted, ...defaultInput } = postedInput
+        postedInput = defaultInput
+        ack = await postTurn(threadAtSend, postedInput, postedWorkflowId)
+      }
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3098,7 +3108,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return routeAcceptedAck({
         sendId,
         ack,
-        input,
+        input: postedInput,
         origin,
         turnOrigin: resolved.turnOrigin,
         text,
@@ -3118,9 +3128,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         sentContext,
         accepted,
         threadAtSend,
-        generation,
-        workspaceIdAtSend,
-        modelSelectionAtSend
+        generation
       })
     } finally {
       finishInFlightSend(sendId)

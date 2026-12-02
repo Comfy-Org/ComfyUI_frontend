@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRoot,
   DropdownMenuTrigger
@@ -11,8 +10,6 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import MenuContent from '@comfyorg/design-system/menu/MenuContent'
-import MenuItem from '@comfyorg/design-system/menu/MenuItem'
-import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -29,6 +26,7 @@ import {
   buildModelMenuSections,
   localizeModelLabel
 } from './modelSelectionDisplay'
+import RunModePopover from './RunModePopover.vue'
 
 const { t } = useI18n()
 const modelStore = useAgentModelSelectionStore()
@@ -42,7 +40,10 @@ let openCount = 0
 
 function onOpenChange(next: boolean): void {
   open.value = next
-  if (next) openCount += 1
+  if (next) {
+    openCount += 1
+    if (modelStore.phase === 'error') void modelStore.retry()
+  }
 }
 
 function handleSaveModelOutcome(
@@ -51,12 +52,10 @@ function handleSaveModelOutcome(
 ): void {
   switch (outcome.status) {
     case 'saved':
+    case 'unavailable':
       if (openedAs === openCount) open.value = false
       return
     case 'superseded':
-      return
-    case 'unavailable':
-      toast.error(t('agent.modelUnavailable'))
       return
     case 'disabled':
     case 'not_supported':
@@ -84,10 +83,6 @@ async function onSelectModel(value: unknown): Promise<void> {
   } finally {
     savingModelId.value = null
   }
-}
-
-async function onRetryLoadModels(): Promise<void> {
-  await modelStore.retry()
 }
 
 async function onSelectMode(value: unknown): Promise<void> {
@@ -118,13 +113,6 @@ async function onSelectMode(value: unknown): Promise<void> {
 }
 
 const showModelTrigger = computed(() => modelStore.hasModels)
-const showModelLoading = computed(
-  () => modelStore.phase === 'loading' && !modelStore.hasModels
-)
-const showModelError = computed(() => modelStore.phase === 'error')
-const showModelSection = computed(
-  () => showModelTrigger.value || showModelLoading.value || showModelError.value
-)
 
 const selectedModelLabel = computed(() =>
   modelStore.selectedModel
@@ -134,12 +122,9 @@ const selectedModelLabel = computed(() =>
 const selectedModelValue = computed(() => modelStore.selectedId ?? '')
 const isSavingMode = computed(() => savingMode.value !== null)
 const isSavingModel = computed(() => savingModelId.value !== null)
-const statusMessage = computed(() => {
-  if (savingMode.value !== null || savingModelId.value !== null)
-    return t('g.saving')
-  if (showModelLoading.value) return t('agent.modelLoading')
-  return ''
-})
+const statusMessage = computed(() =>
+  savingMode.value !== null || savingModelId.value !== null ? t('g.saving') : ''
+)
 
 const TRIGGER_LABEL_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAsk',
@@ -151,21 +136,6 @@ const runModeTriggerLabel = computed(() =>
   t(TRIGGER_LABEL_KEYS[runModeStore.mode])
 )
 
-const TRIGGER_TOOLTIP_KEYS: Record<AgentRunModeValue, string> = {
-  ask_approval: 'agent.runModeTriggerAskTooltip',
-  auto: 'agent.runModeTriggerAutoTooltip',
-  auto_limited: 'agent.runModeTriggerAutoLimitTooltip'
-}
-
-const triggerTooltip = computed(() => {
-  const runModeTooltip = t(TRIGGER_TOOLTIP_KEYS[runModeStore.mode])
-  if (!showModelTrigger.value) return runModeTooltip
-  return t('agent.modelRunControlTooltip', {
-    model: t('agent.changeModel'),
-    runMode: runModeTooltip
-  })
-})
-
 const runModeOptions: {
   mode: AgentRunModeValue
   icon: string
@@ -175,14 +145,14 @@ const runModeOptions: {
   {
     mode: 'ask_approval',
     icon: 'icon-[lucide--hand]',
-    title: 'agent.runModeAsk',
-    description: 'agent.runModeAskDescription'
+    title: 'agent.modelRunModeAsk',
+    description: 'agent.modelRunModeAskDescription'
   },
   {
     mode: 'auto',
     icon: 'icon-[lucide--zap]',
-    title: 'agent.runModeAuto',
-    description: 'agent.runModeAutoDescription'
+    title: 'agent.modelRunModeAuto',
+    description: 'agent.modelRunModeAutoDescription'
   }
 ]
 
@@ -242,26 +212,22 @@ const runModeMenuItems = computed(() =>
 </script>
 
 <template>
-  <DropdownMenuRoot :open :modal="false" @update:open="onOpenChange">
+  <RunModePopover v-if="!showModelTrigger" :open @update:open="onOpenChange" />
+  <DropdownMenuRoot v-else :open :modal="false" @update:open="onOpenChange">
     <DropdownMenuTrigger as-child>
       <Button
-        :tooltip="triggerTooltip"
+        :tooltip="t('agent.modelRunControlTooltip')"
+        tooltip-side="top"
         type="button"
         variant="muted-textonly"
         size="md"
-        :class="
-          cn(
-            'min-w-0',
-            showModelTrigger ? 'gap-1.5' : 'gap-1',
-            open && 'bg-accent'
-          )
-        "
+        :class="cn('min-w-0 gap-1.5', open && 'bg-accent')"
       >
-        <template v-if="showModelTrigger">
-          <span class="truncate">{{ selectedModelLabel }}</span
-          >&#32;<span class="shrink-0 text-muted-foreground/50">|</span
-          >&#32;</template
-        ><span class="shrink-0">{{ runModeTriggerLabel }}</span>
+        <span class="truncate">{{ selectedModelLabel }}</span
+        >&#32;<span class="shrink-0 text-muted-foreground/50">|</span>&#32;<span
+          class="shrink-0"
+          >{{ runModeTriggerLabel }}</span
+        >
         <i
           aria-hidden="true"
           data-testid="model-run-chevron"
@@ -276,7 +242,6 @@ const runModeMenuItems = computed(() =>
       class="agent-scope w-72 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
     >
       <DropdownMenuRadioGroup
-        v-if="showModelTrigger"
         :model-value="selectedModelValue"
         @update:model-value="onSelectModel"
       >
@@ -298,43 +263,7 @@ const runModeMenuItems = computed(() =>
         />
       </DropdownMenuRadioGroup>
 
-      <div v-else-if="showModelLoading">
-        <DropdownMenuLabel class="px-3 py-1.5 text-xs text-muted-foreground">
-          {{ t('agent.model') }}
-        </DropdownMenuLabel>
-        <div
-          class="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground"
-        >
-          <i
-            aria-hidden="true"
-            class="icon-[lucide--loader-circle] size-3.5 motion-safe:animate-spin"
-          />
-          <span>{{ t('agent.modelLoading') }}</span>
-        </div>
-      </div>
-
-      <div v-if="showModelError">
-        <DropdownMenuLabel
-          v-if="!showModelTrigger"
-          class="px-3 py-1.5 text-xs text-muted-foreground"
-        >
-          {{ t('agent.model') }}
-        </DropdownMenuLabel>
-        <div class="px-3 py-1.5 text-xs text-muted-foreground">
-          {{ t('agent.modelLoadError') }}
-        </div>
-        <MenuItem @select.prevent="onRetryLoadModels">
-          <MenuItemContent
-            :item="{
-              label: t('g.retry'),
-              icon: 'icon-[lucide--refresh-cw]'
-            }"
-            :has-submenu="false"
-          />
-        </MenuItem>
-      </div>
-
-      <MenuSeparator v-if="showModelSection" />
+      <MenuSeparator />
 
       <DropdownMenuRadioGroup
         :model-value="runModeStore.mode"

@@ -6,12 +6,40 @@ import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
 
 import type { AgentRunModePreference } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentRunMode } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type {
+  AgentModelFeatureSelection,
+  AgentModelFeatures,
+  AgentModelSelectionSaved
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentTest, webSocketFixture)
 const askTriggerLabel = enMessages.agent.runModeTriggerAsk
 const autoTriggerLabel = enMessages.agent.runModeTriggerAuto
+
+const DEFAULT_MODEL_SELECTION: AgentModelFeatureSelection = {
+  id: 'default',
+  kind: 'option',
+  label: 'Default',
+  description: 'Recommended, high intelligence',
+  send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+}
+
+const FAST_MODEL_SELECTION: AgentModelFeatureSelection = {
+  id: 'fast',
+  kind: 'option',
+  label: 'Fast',
+  description: '90% cheaper',
+  send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+}
+
+const MODEL_FEATURES: AgentModelFeatures = {
+  max_age_s: 300,
+  enabled: true,
+  default_selection: 'default',
+  selections: [DEFAULT_MODEL_SELECTION, FAST_MODEL_SELECTION]
+}
 
 test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
   test.use({ connectWebSocketToServer: false })
@@ -163,9 +191,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     ).toBeVisible()
 
     await test.step('moving focus leaves the saved mode alone', async () => {
-      await page.keyboard.press('ArrowUp')
-      await expect(autoOption).toBeFocused()
-      await page.keyboard.press('ArrowUp')
+      await page.keyboard.press('ArrowDown')
       await expect(askOption).toBeFocused()
       await page.keyboard.press('ArrowDown')
       await expect(autoOption).toBeFocused()
@@ -237,7 +263,8 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
         exact: true
       })
       .click()
-    await page.keyboard.press('ArrowUp')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
     await expect(autoOption).toBeFocused()
 
     await test.step('the in-flight write keeps focus on the picked option', async () => {
@@ -341,5 +368,206 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       await expect(autoTrigger).toBeVisible()
       await expect.poll(() => reachedServer).toEqual(['message', 'run-mode'])
     })
+  })
+
+  test('combined trigger shows the shared tooltip and persists a model pick', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    const savedSelections: string[] = []
+    await page.route('**/api/agent/features*', (route) =>
+      route.fulfill(jsonRoute(MODEL_FEATURES))
+    )
+    await page.route('**/api/agent/model-preference', (route) => {
+      const body = route.request().postDataJSON() as { option_id: string }
+      savedSelections.push(body.option_id)
+      return route.fulfill(
+        jsonRoute({
+          selection: body.option_id
+        } satisfies AgentModelSelectionSaved)
+      )
+    })
+
+    await agentPanel.open()
+    const panel = agentPanel.root
+    const trigger = panel.getByRole('button', {
+      name: `Default | ${askTriggerLabel}`,
+      exact: true
+    })
+
+    await expect(trigger).toBeVisible()
+    await trigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.modelRunControlTooltip
+    )
+
+    await trigger.click()
+    await page.getByRole('menuitemradio', { name: /Fast/ }).click()
+
+    await expect(
+      panel.getByRole('button', {
+        name: `Fast | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    expect(savedSelections).toEqual(['fast'])
+  })
+
+  test('hides models on 503 and quietly re-fetches when opening the menu', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    let featureAttempts = 0
+    await page.route('**/api/agent/features*', (route) => {
+      featureAttempts += 1
+      if (featureAttempts === 1) {
+        return route.fulfill({
+          ...jsonRoute({ error: 'temporarily unavailable' }),
+          status: 503
+        })
+      }
+      return route.fulfill(jsonRoute(MODEL_FEATURES))
+    })
+
+    const initialFailure = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/agent/features') &&
+        response.status() === 503
+    )
+    await agentPanel.open()
+    await initialFailure
+    const panel = agentPanel.root
+    const askTrigger = panel.getByRole('button', {
+      name: askTriggerLabel,
+      exact: true
+    })
+
+    await expect(askTrigger).toBeVisible()
+    await expect(askTrigger.getByTestId('run-mode-chevron')).toBeVisible()
+    await askTrigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.runModeTriggerAskTooltip
+    )
+    await askTrigger.click()
+
+    await expect(
+      page.getByRole('group', { name: enMessages.agent.model })
+    ).toBeVisible()
+    await expect(
+      panel.getByRole('button', {
+        name: `Default | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    expect(featureAttempts).toBe(2)
+  })
+
+  test('flag-off (enabled: false) renders the original RunModePopover control, tooltip, and menu', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    await page.route('**/api/agent/features*', (route) =>
+      route.fulfill(jsonRoute({ enabled: false }))
+    )
+
+    await agentPanel.open()
+    const panel = agentPanel.root
+    const askTrigger = panel.getByRole('button', {
+      name: askTriggerLabel,
+      exact: true
+    })
+
+    await expect(askTrigger).toBeVisible()
+    await expect(askTrigger.getByTestId('run-mode-chevron')).toBeVisible()
+    await askTrigger.hover()
+    await expect(page.getByRole('tooltip')).toHaveText(
+      enMessages.agent.runModeTriggerAskTooltip
+    )
+
+    await askTrigger.click()
+    await expect(
+      page.getByText(enMessages.agent.runPermissionsDescription, {
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(
+      page.getByRole('menuitemradio', {
+        name: new RegExp(enMessages.agent.runModeAsk)
+      })
+    ).toBeChecked()
+    await expect(
+      page.getByRole('group', { name: enMessages.agent.model })
+    ).toBeHidden()
+  })
+
+  test('silently refreshes and retries once with default on 422 model_unavailable send', async ({
+    agentPanel,
+    comfyPage
+  }) => {
+    const page = comfyPage.page
+    let featureAttempts = 0
+    const postedModelSelections: unknown[] = []
+    await page.route('**/api/agent/features*', (route) => {
+      featureAttempts += 1
+      if (featureAttempts === 1) {
+        return route.fulfill(
+          jsonRoute({
+            ...MODEL_FEATURES,
+            selected: { selection: 'fast', source: 'saved_default' }
+          } satisfies AgentModelFeatures)
+        )
+      }
+      return route.fulfill(
+        jsonRoute({
+          ...MODEL_FEATURES,
+          selections: [DEFAULT_MODEL_SELECTION]
+        } satisfies AgentModelFeatures)
+      )
+    })
+    await page.route('**/api/agent/threads/*/messages', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      const body = route.request().postDataJSON() as Record<string, unknown>
+      postedModelSelections.push(body.model_selection)
+      if (postedModelSelections.length === 1) {
+        return route.fulfill({
+          ...jsonRoute({
+            code: 'model_unavailable',
+            error: 'the requested model is not available'
+          }),
+          status: 422
+        })
+      }
+      return route.fallback()
+    })
+
+    await agentPanel.open()
+    const panel = agentPanel.root
+    await expect(
+      panel.getByRole('button', {
+        name: `Fast | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+
+    await agentPanel.sendMessage('run with fallback')
+
+    await expect
+      .poll(() => postedModelSelections)
+      .toEqual([
+        { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' },
+        undefined
+      ])
+    await expect(
+      panel.getByRole('button', {
+        name: `Default | ${askTriggerLabel}`,
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(
+      panel.getByText(new RegExp(enMessages.agent.sendFailed))
+    ).toBeHidden()
   })
 })

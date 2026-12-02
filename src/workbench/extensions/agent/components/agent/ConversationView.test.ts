@@ -689,4 +689,30 @@ describe('ConversationView', () => {
     expect(status).toHaveTextContent('')
     expect(status).not.toHaveAttribute('aria-label')
   })
+
+  it('renders the removed-model notice after the last reply only when showRemovedModelNotice is enabled', async () => {
+    const noticeText = i18n.global.t('agent.removedModelNotice')
+    const reply = assistantMessage({
+      parts: [{ type: 'text', text: 'Last reply', state: 'done' }]
+    })
+    const { rerender } = render(ConversationView, {
+      props: { entries: [reply] },
+      global: { plugins: [i18n] }
+    })
+
+    expect(screen.queryByText(noticeText)).not.toBeInTheDocument()
+
+    await rerender({
+      entries: [reply],
+      showRemovedModelNotice: true
+    })
+
+    const lastReply = screen.getByText('Last reply')
+    const notice = screen.getByText(noticeText)
+    expect(notice).toBeVisible()
+    expect(
+      lastReply.compareDocumentPosition(notice) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+  })
 })

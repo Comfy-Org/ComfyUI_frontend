@@ -20,6 +20,7 @@ import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
 import ComposerModelRunControl from './ComposerModelRunControl.vue'
+import RunModePopover from './RunModePopover.vue'
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
@@ -135,23 +136,119 @@ describe('ComposerModelRunControl', () => {
     telemetry.trackAgentRunModeChanged.mockClear()
   })
 
-  it('falls back to run-permissions-only when model features are unavailable (404)', async () => {
+  it.for([
+    {
+      label: '404',
+      mock: () =>
+        fetchApi.mockResolvedValueOnce(
+          jsonResponse(404, { error: 'not found' })
+        )
+    },
+    {
+      label: 'enabled: false without selections',
+      mock: () =>
+        fetchApi.mockResolvedValueOnce(jsonResponse(200, { enabled: false }))
+    },
+    {
+      label: 'empty selections',
+      mock: () =>
+        fetchApi.mockResolvedValueOnce(
+          jsonResponse(200, { enabled: true, selections: [] })
+        )
+    },
+    {
+      label: 'network failure',
+      mock: () =>
+        fetchApi.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    },
+    {
+      label: '503 load error',
+      mock: () =>
+        fetchApi.mockResolvedValueOnce(
+          jsonResponse(503, { error: 'temporarily unavailable' })
+        )
+    },
+    {
+      label: 'invalid features payload',
+      mock: () =>
+        fetchApi.mockResolvedValueOnce(
+          jsonResponse(200, { enabled: 'not-a-boolean' })
+        )
+    }
+  ])(
+    'renders the original RunModePopover control and menu when model features fail or are unavailable ($label)',
+    async ({ mock }) => {
+      const user = userEvent.setup()
+      mock()
+      await useAgentModelSelectionStore().load(null)
+      mountControl()
+
+      const trigger = screen.getByRole('button', { name: 'Ask' })
+      expect(trigger).toBeVisible()
+      expect(trigger).toHaveClass('gap-1')
+      expect(within(trigger).queryByText('|')).not.toBeInTheDocument()
+      expect(
+        within(trigger).getByTestId('run-mode-chevron')
+      ).toBeInTheDocument()
+      expect(
+        within(trigger).queryByTestId('model-run-chevron')
+      ).not.toBeInTheDocument()
+
+      await user.hover(trigger)
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Ask for permission'
+      )
+
+      await user.click(trigger)
+      const menu = await screen.findByRole('menu')
+      expect(menu).toHaveClass('bg-secondary', 'w-80')
+      expect(menu).toHaveAccessibleDescription(
+        'Choose when the agent needs your consent'
+      )
+      expect(
+        within(menu).queryByRole('group', { name: 'Model' })
+      ).not.toBeInTheDocument()
+      expect(within(menu).queryByRole('menuitem', { name: 'Retry' })).toBeNull()
+      expect(within(menu).queryByText(/Could not load/i)).toBeNull()
+      expect(
+        within(menu).getByRole('menuitemradio', {
+          name: /Ask before a workflow runs/
+        })
+      ).toBeChecked()
+      expect(
+        within(menu).getByRole('menuitemradio', {
+          name: /Auto-run without approval/
+        })
+      ).toBeVisible()
+    }
+  )
+
+  it('matches RunModePopover trigger classes, variant, chevron, and menu classes identically when flag is off', async () => {
     const user = userEvent.setup()
     await useAgentModelSelectionStore().load(null)
+
+    const baseline = render(RunModePopover, {
+      global: { plugins: [i18n] }
+    })
+    const baselineTrigger = screen.getByRole('button', { name: 'Ask' })
+    const baselineClass = baselineTrigger.className
+    const baselineVariant = baselineTrigger.getAttribute('data-variant')
+    const baselineChevronClass =
+      within(baselineTrigger).getByTestId('run-mode-chevron').className
+    await user.click(baselineTrigger)
+    const baselineMenuClass = (await screen.findByRole('menu')).className
+    baseline.unmount()
+    await nextTick()
+
     mountControl()
-
-    const trigger = screen.getByRole('button', { name: 'Ask' })
-    expect(trigger).toBeVisible()
-    expect(within(trigger).queryByText('|')).not.toBeInTheDocument()
-
-    await user.click(trigger)
-    const menu = await screen.findByRole('menu')
+    const flagOffTrigger = screen.getByRole('button', { name: 'Ask' })
+    expect(flagOffTrigger.className).toBe(baselineClass)
+    expect(flagOffTrigger.getAttribute('data-variant')).toBe(baselineVariant)
     expect(
-      within(menu).queryByRole('group', { name: 'Model' })
-    ).not.toBeInTheDocument()
-    expect(
-      within(menu).getByRole('group', { name: 'Run permissions' })
-    ).toBeVisible()
+      within(flagOffTrigger).getByTestId('run-mode-chevron').className
+    ).toBe(baselineChevronClass)
+    await user.click(flagOffTrigger)
+    expect((await screen.findByRole('menu')).className).toBe(baselineMenuClass)
   })
 
   it('renders a combined text trigger and both Model and Run permissions groups when features are enabled', async () => {
@@ -338,9 +435,13 @@ describe('ComposerModelRunControl', () => {
     expect(screen.getByRole('button', { name: 'Fast | Ask' })).toBeVisible()
   })
 
-  it('shows a toast and refreshes options when a model pick returns 422 model_unavailable', async () => {
+  it('silently falls back to Default, closes the menu, and refreshes options when a model pick returns 422 model_unavailable', async () => {
     const user = userEvent.setup()
-    await seedEnabledModels()
+    const modelStore = await seedEnabledModels(
+      dialFeatures({
+        selected: { selection: 'sonnet-5-5', source: 'saved_default' }
+      })
+    )
     fetchApi.mockImplementation(async (route, init) => {
       if (route === '/agent/model-preference' && init?.method === 'PUT') {
         return jsonResponse(422, {
@@ -352,6 +453,7 @@ describe('ComposerModelRunControl', () => {
         return jsonResponse(
           200,
           dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'saved_default' },
             selections: [
               {
                 id: 'default',
@@ -359,6 +461,12 @@ describe('ComposerModelRunControl', () => {
                 label: 'Default',
                 description: 'Recommended, high intelligence',
                 send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+              },
+              {
+                id: 'sonnet-5-5',
+                kind: 'model',
+                label: 'Claude Sonnet 5.5',
+                send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
               }
             ]
           })
@@ -368,21 +476,26 @@ describe('ComposerModelRunControl', () => {
     })
     mountControl()
 
-    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Claude Sonnet 5.5 | Ask' })
+    )
     await user.click(await screen.findByRole('menuitemradio', { name: /Fast/ }))
 
     await waitFor(() =>
-      expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({
-          kind: 'error',
-          title: i18n.global.t('agent.modelUnavailable')
-        })
-      )
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     )
-    expect(screen.getByRole('menu')).toBeVisible()
+    expect(useToast().toasts).toEqual([])
+    expect(screen.getByRole('button', { name: 'Default | Ask' })).toBeVisible()
+    expect(modelStore.turnModelSelection).toBeUndefined()
+
+    await user.click(screen.getByRole('button', { name: 'Default | Ask' }))
+    const menu = await screen.findByRole('menu')
     expect(
-      screen.queryByRole('menuitemradio', { name: /Fast/ })
+      within(menu).queryByRole('menuitemradio', { name: /Fast/ })
     ).not.toBeInTheDocument()
+    expect(
+      within(menu).getByRole('menuitemradio', { name: /Default/ })
+    ).toBeChecked()
   })
 
   it('shows a toast and collapses to run permissions when a model pick returns 422 model_selection_disabled', async () => {
@@ -471,7 +584,7 @@ describe('ComposerModelRunControl', () => {
     expect(screen.getByRole('button', { name: 'Default | Ask' })).toBeVisible()
   })
 
-  it('shows a loading state while features are loading and a retryable error state on 503', async () => {
+  it('hides the model section while loading and on 503, and quietly re-fetches when the menu opens after a failed load', async () => {
     const user = userEvent.setup()
     let resolveLoad!: (response: Response) => void
     fetchApi.mockReturnValueOnce(
@@ -483,25 +596,48 @@ describe('ComposerModelRunControl', () => {
     const loading = modelStore.load(null)
     mountControl()
 
-    await user.click(screen.getByRole('button', { name: 'Ask' }))
+    const trigger = screen.getByRole('button', { name: 'Ask' })
+    expect(within(trigger).queryByText('|')).not.toBeInTheDocument()
+
+    await user.click(trigger)
     const menu = await screen.findByRole('menu')
-    expect(within(menu).getByText('Loading models...')).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent('Loading models...')
+    expect(
+      within(menu).queryByRole('group', { name: 'Model' })
+    ).not.toBeInTheDocument()
+    expect(within(menu).queryByText(/Loading/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    expect(
+      within(menu).getByRole('group', { name: 'Run permissions' })
+    ).toBeVisible()
 
     resolveLoad(jsonResponse(503, { error: 'temporarily unavailable' }))
     await loading
 
-    expect(await within(menu).findByText('Could not load models')).toBeVisible()
-    const retryItem = within(menu).getByRole('menuitem', { name: 'Retry' })
-    expect(retryItem).toBeVisible()
+    expect(
+      within(menu).queryByRole('group', { name: 'Model' })
+    ).not.toBeInTheDocument()
+    expect(within(menu).queryByText(/Could not load/i)).not.toBeInTheDocument()
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'Retry' })
+    ).not.toBeInTheDocument()
+    expect(
+      within(menu).getByRole('group', { name: 'Run permissions' })
+    ).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    )
 
     fetchApi.mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
-    await user.click(retryItem)
+    await user.click(screen.getByRole('button', { name: 'Ask' }))
 
     expect(
       await screen.findByRole('button', { name: 'Default | Ask' })
     ).toBeVisible()
-    expect(screen.getByRole('menuitemradio', { name: /Default/ })).toBeChecked()
+    expect(
+      await screen.findByRole('menuitemradio', { name: /Default/ })
+    ).toBeChecked()
   })
 
   it('persists Auto-run and Ask first through the run-mode store while keeping the selected model', async () => {
@@ -553,26 +689,44 @@ describe('ComposerModelRunControl', () => {
   })
 
   it.for([
-    ['ask_approval', 'Default | Ask', 'Change model · Ask for permission'],
-    [
-      'auto',
-      'Default | Auto',
-      'Change model · Run workflow without permission'
-    ],
-    [
-      'auto_limited',
-      'Default | Auto (limited)',
-      'Change model · Ask when credit limit is reached'
-    ]
+    ['ask_approval', 'Default | Ask'],
+    ['auto', 'Default | Auto'],
+    ['auto_limited', 'Default | Auto (limited)']
   ] as const)(
-    'shows the combined trigger label and tooltip copy for %s when models are enabled',
-    async ([mode, triggerName, tooltipCopy]) => {
+    'always shows the Model and run permissions tooltip above the trigger for %s when models are enabled',
+    async ([mode, triggerName]) => {
       const user = userEvent.setup()
       await useAgentRunModeStore().save(
         mode,
         mode === 'auto_limited' ? 450 : null
       )
       await seedEnabledModels()
+      mountControl()
+
+      await user.hover(screen.getByRole('button', { name: triggerName }))
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Model and run permissions'
+      )
+      expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
+        'data-side',
+        'top'
+      )
+    }
+  )
+
+  it.for([
+    ['ask_approval', 'Ask', 'Ask for permission'],
+    ['auto', 'Auto', 'Run workflow without permission'],
+    ['auto_limited', 'Auto (limited)', 'Ask when credit limit is reached']
+  ] as const)(
+    'uses the existing run-mode tooltip for %s when no models are shown',
+    async ([mode, triggerName, tooltipCopy]) => {
+      const user = userEvent.setup()
+      await useAgentRunModeStore().save(
+        mode,
+        mode === 'auto_limited' ? 450 : null
+      )
+      await useAgentModelSelectionStore().load(null)
       mountControl()
 
       await user.hover(screen.getByRole('button', { name: triggerName }))

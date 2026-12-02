@@ -1195,23 +1195,24 @@ describe('Composer', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
 
-      const menu = await screen.findByRole('menu')
-      const runGroup = within(menu).getByRole('group', {
-        name: 'Run permissions'
-      })
       expect(
-        within(runGroup).getByRole('menuitemradio', {
-          name: /Ask first/
+        await screen.findByText('Choose when the agent needs your consent')
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('menuitemradio', {
+          name: /Ask before a workflow runs/
         })
       ).toBeChecked()
-      expect(within(runGroup).getAllByRole('menuitemradio')).toHaveLength(2)
+      expect(screen.getAllByRole('menuitemradio')).toHaveLength(2)
       expect(
-        within(runGroup).queryByRole('menuitemradio', {
-          name: /Auto-run with limits/
-        })
+        screen.queryByRole('menuitemradio', { name: /Auto-run with limits/ })
       ).not.toBeInTheDocument()
 
+      const menu = screen.getByRole('menu')
       expect(within(menu).queryAllByRole('button')).toHaveLength(0)
+      expect(menu).toHaveAccessibleDescription(
+        'Choose when the agent needs your consent'
+      )
       expect(menu).not.toContainElement(screen.getByRole('status'))
     })
 
@@ -1223,13 +1224,15 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
       await nextTick()
 
-      expect(screen.queryByRole('menu')).toBeNull()
+      expect(
+        screen.queryByText('Choose when the agent needs your consent')
+      ).toBeNull()
       expect(
         await screen.findByRole('button', { name: 'Auto' })
       ).toBeInTheDocument()
@@ -1248,11 +1251,13 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Ask first/
+          name: /Ask before a workflow runs/
         })
       )
 
-      expect(screen.queryByRole('menu')).toBeNull()
+      expect(
+        screen.queryByText('Choose when the agent needs your consent')
+      ).toBeNull()
       expect(
         vi
           .mocked(api.fetchApi)
@@ -1269,16 +1274,18 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
 
-      expect(await screen.findByRole('menu')).toBeInTheDocument()
+      expect(
+        await screen.findByText('Choose when the agent needs your consent')
+      ).toBeInTheDocument()
       expect(useAgentRunModeStore().mode).toBe('ask_approval')
       await vi.waitFor(() =>
         expect(
           screen.getByRole('menuitemradio', {
-            name: /Ask first/
+            name: /Ask before a workflow runs/
           })
         ).toBeChecked()
       )
@@ -1305,15 +1312,15 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
 
       const ask = screen.getByRole('menuitemradio', {
-        name: /Ask first/
+        name: /Ask before a workflow runs/
       })
       const auto = screen.getByRole('menuitemradio', {
-        name: /Auto-run/
+        name: /Auto-run without approval/
       })
       expect(screen.getByRole('status')).toHaveTextContent('Saving')
       expect(ask).toHaveAttribute('aria-disabled', 'true')
@@ -1327,7 +1334,9 @@ describe('Composer', () => {
       resolvePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
       expect(api.fetchApi).toHaveBeenCalledTimes(1)
-      expect(screen.queryByRole('menu')).toBeNull()
+      expect(
+        screen.queryByText('Choose when the agent needs your consent')
+      ).toBeNull()
     })
 
     it('takes a retry after a failed save', async () => {
@@ -1339,7 +1348,7 @@ describe('Composer', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       const auto = await screen.findByRole('menuitemradio', {
-        name: /Auto-run/
+        name: /Auto-run without approval/
       })
       await userEvent.click(auto)
       await vi.waitFor(() => expect(auto).not.toHaveAttribute('aria-disabled'))
@@ -1357,7 +1366,7 @@ describe('Composer', () => {
       await screen.findByRole('menu')
       screen
         .getByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
         .focus()
       await userEvent.keyboard('{Enter}')
@@ -1386,7 +1395,7 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Auto' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
       resolveGet(
@@ -1442,20 +1451,28 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
       await userEvent.keyboard('{Escape}')
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+      await waitFor(() =>
+        expect(
+          screen.queryByText('Choose when the agent needs your consent')
+        ).toBeNull()
+      )
 
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
-      expect(await screen.findByRole('menu')).toBeInTheDocument()
+      expect(
+        await screen.findByText('Choose when the agent needs your consent')
+      ).toBeInTheDocument()
 
       resolvePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
       await nextTick()
 
-      expect(screen.getByRole('menu')).toBeInTheDocument()
+      expect(
+        screen.getByText('Choose when the agent needs your consent')
+      ).toBeInTheDocument()
     })
 
     it('reopens on the mode saved by the previous choice', async () => {
@@ -1465,7 +1482,7 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       )
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
@@ -1473,7 +1490,7 @@ describe('Composer', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Auto' }))
       expect(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run/
+          name: /Auto-run without approval/
         })
       ).toBeChecked()
     })

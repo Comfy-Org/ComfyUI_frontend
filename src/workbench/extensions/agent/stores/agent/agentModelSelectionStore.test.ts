@@ -101,6 +101,21 @@ describe('resolveTurnModelSelection', () => {
       threadId: null
     })
     expect(resolveTurnModelSelection(coldErrorState)).toBeUndefined()
+
+    const warmErrorState = reduceModelSelection(readyFast, {
+      type: 'load_retryable_error',
+      threadId: null
+    })
+    expect(resolveTurnModelSelection(warmErrorState)).toBeUndefined()
+
+    const fallbackState = reduceModelSelection(readyFast, {
+      type: 'fallback_to_default'
+    })
+    expect(fallbackState).toMatchObject({
+      phase: 'ready',
+      data: { selectedId: 'default', selectionSource: 'default' }
+    })
+    expect(resolveTurnModelSelection(fallbackState)).toBeUndefined()
   })
 
   it('returns the opaque send payload verbatim for a non-default selection and omits again when switched back to Default', () => {
@@ -183,10 +198,16 @@ describe('agentModelSelectionStore', () => {
   it.for([
     ['404 not found', () => jsonResponse(404, { error: 'not found' })],
     [
-      'enabled: false',
+      'enabled: false without selections',
       () =>
         jsonResponse(200, {
-          schema: 1,
+          enabled: false
+        })
+    ],
+    [
+      'enabled: false with empty selections',
+      () =>
+        jsonResponse(200, {
           enabled: false,
           selections: []
         })
@@ -195,7 +216,6 @@ describe('agentModelSelectionStore', () => {
       'empty selections',
       () =>
         jsonResponse(200, {
-          schema: 1,
           enabled: true,
           selections: []
         })
@@ -215,7 +235,55 @@ describe('agentModelSelectionStore', () => {
     }
   )
 
-  it('keeps invalid or unreadable feature responses retryable and retains the last valid catalog on warm refresh', async () => {
+  it('loads minimal OpenAPI features with unknown fields, missing option_id, and unknown selected.source', async () => {
+    fetchApi.mockResolvedValueOnce(
+      jsonResponse(200, {
+        enabled: true,
+        selected: { selection: 'fast', source: 'workspace_override' },
+        selections: [
+          {
+            id: 'default',
+            label: 'Default',
+            send: { model_id: 'opus-5-5-v1' }
+          },
+          {
+            id: 'fast',
+            label: 'Fast',
+            send: { model_id: 'deepseek-v4.1-flash-v1' },
+            future_field: true
+          }
+        ],
+        future_root: 'ok'
+      })
+    )
+    const store = useAgentModelSelectionStore()
+
+    await store.load('thread-1')
+
+    expect(store.phase).toBe('ready')
+    expect(store.hasModels).toBe(true)
+    expect(store.selectedId).toBe('fast')
+    expect(store.selectionSource).toBe('workspace_override')
+    expect(store.turnModelSelection).toEqual({
+      model_id: 'deepseek-v4.1-flash-v1'
+    })
+  })
+
+  it('hides models on schema parse failure without throwing', async () => {
+    fetchApi.mockResolvedValueOnce(
+      jsonResponse(200, { enabled: 'not-a-boolean' })
+    )
+    const store = useAgentModelSelectionStore()
+
+    await store.load(null)
+
+    expect(store.phase).toBe('error')
+    expect(store.hasModels).toBe(false)
+    expect(store.selections).toEqual([])
+    expect(store.turnModelSelection).toBeUndefined()
+  })
+
+  it('hides models on invalid or unreadable feature responses while keeping them retryable', async () => {
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
@@ -244,8 +312,9 @@ describe('agentModelSelectionStore', () => {
     await store.load('thread-1')
     await store.load('thread-1', { force: true })
     expect(store.phase).toBe('error')
-    expect(store.hasModels).toBe(true)
-    expect(store.selectedId).toBe('fast')
+    expect(store.hasModels).toBe(false)
+    expect(store.selectedId).toBeNull()
+    expect(store.turnModelSelection).toBeUndefined()
 
     await store.load('thread-1')
     expect(store.phase).toBe('ready')
@@ -253,24 +322,24 @@ describe('agentModelSelectionStore', () => {
     expect(fetchApi).toHaveBeenCalledTimes(3)
   })
 
-  it('shows run-permissions-only on a cold network failure while keeping ordinary loads retryable', async () => {
+  it('hides models on a cold network failure while staying retryable on open', async () => {
     fetchApi
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
     const store = useAgentModelSelectionStore()
 
     await store.load(null)
-    expect(store.phase).toBe('unavailable')
+    expect(store.phase).toBe('error')
     expect(store.hasModels).toBe(false)
     expect(store.turnModelSelection).toBeUndefined()
 
-    await store.load(null)
+    await store.retry()
     expect(store.phase).toBe('ready')
     expect(store.hasModels).toBe(true)
     expect(fetchApi).toHaveBeenCalledTimes(2)
   })
 
-  it('retains the last valid catalog on a warm network refresh failure and allows ordinary loads to retry', async () => {
+  it('hides models on a warm network refresh failure and recovers on retry', async () => {
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
@@ -296,12 +365,9 @@ describe('agentModelSelectionStore', () => {
 
     await store.load('thread-1', { force: true })
     expect(store.phase).toBe('error')
-    expect(store.hasModels).toBe(true)
-    expect(store.selectedId).toBe('fast')
-    expect(store.turnModelSelection).toEqual({
-      model_id: 'deepseek-v4.1-flash-v1',
-      option_id: 'fast'
-    })
+    expect(store.hasModels).toBe(false)
+    expect(store.selectedId).toBeNull()
+    expect(store.turnModelSelection).toBeUndefined()
 
     await store.load('thread-1')
     expect(store.phase).toBe('ready')
@@ -580,7 +646,7 @@ describe('agentModelSelectionStore', () => {
     expect(store.hasModels).toBe(false)
   })
 
-  it('suppresses resending a refused model override when the post-refusal reload fails with 503', async () => {
+  it('hides models and omits the refused model override when the post-refusal reload fails with 503', async () => {
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
@@ -614,8 +680,8 @@ describe('agentModelSelectionStore', () => {
       option_id: 'fast'
     })
     expect(store.phase).toBe('error')
-    expect(store.hasModels).toBe(true)
-    expect(store.selectedId).toBe('fast')
+    expect(store.hasModels).toBe(false)
+    expect(store.selectedId).toBeNull()
     expect(store.turnModelSelection).toBeUndefined()
 
     await store.retry()
@@ -627,7 +693,7 @@ describe('agentModelSelectionStore', () => {
     })
   })
 
-  it('merges refused model scopes so a second refusal does not clear an earlier refused selection', async () => {
+  it('falls back to Default after turn refusal even if refreshed features still report the refused model as selected', async () => {
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
@@ -638,16 +704,12 @@ describe('agentModelSelectionStore', () => {
         )
       )
       .mockResolvedValueOnce(
-        jsonResponse(503, { error: 'temporarily unavailable' })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(422, {
-          code: 'model_unavailable',
-          error: 'sonnet unavailable'
-        })
-      )
-      .mockResolvedValueOnce(
-        jsonResponse(503, { error: 'temporarily unavailable' })
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'fast', source: 'thread' }
+          })
+        )
       )
 
     const store = useAgentModelSelectionStore()
@@ -656,10 +718,10 @@ describe('agentModelSelectionStore', () => {
       model_id: 'deepseek-v4.1-flash-v1',
       option_id: 'fast'
     })
-    expect(store.turnModelSelection).toBeUndefined()
 
-    expect(await store.save('sonnet-5-5')).toEqual({ status: 'unavailable' })
-    expect(store.selectedId).toBe('fast')
+    expect(store.phase).toBe('ready')
+    expect(store.selectedId).toBe('default')
+    expect(store.selectionSource).toBe('default')
     expect(store.turnModelSelection).toBeUndefined()
   })
 
@@ -735,7 +797,7 @@ describe('agentModelSelectionStore', () => {
     })
   })
 
-  it('suppresses all overrides after 422 model_selection_disabled if the reload fails with 503', async () => {
+  it('hides models and omits overrides after 422 model_selection_disabled if the reload fails with 503', async () => {
     fetchApi
       .mockResolvedValueOnce(
         jsonResponse(
@@ -759,7 +821,7 @@ describe('agentModelSelectionStore', () => {
     await store.load('thread-1')
     expect(await store.save('sonnet-5-5')).toEqual({ status: 'disabled' })
     expect(store.phase).toBe('error')
-    expect(store.hasModels).toBe(true)
+    expect(store.hasModels).toBe(false)
     expect(store.turnModelSelection).toBeUndefined()
   })
 
@@ -852,8 +914,9 @@ describe('agentModelSelectionStore', () => {
     expect(store.selectedId).toBe('sonnet-5-5')
   })
 
-  it('refreshes features on 422 model_unavailable and 422 model_selection_disabled during save', async () => {
+  it('falls back to default and refreshes features on 422 model_unavailable during save, and disables on 422 model_selection_disabled', async () => {
     const refreshed = dialFeatures({
+      selected: { selection: 'sonnet-5-5', source: 'saved_default' },
       selections: [
         {
           id: 'default',
@@ -861,11 +924,24 @@ describe('agentModelSelectionStore', () => {
           label: 'Default',
           description: 'Recommended, high intelligence',
           send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+        },
+        {
+          id: 'sonnet-5-5',
+          kind: 'model',
+          label: 'Claude Sonnet 5.5',
+          send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
         }
       ]
     })
     fetchApi
-      .mockResolvedValueOnce(jsonResponse(200, dialFeatures()))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          200,
+          dialFeatures({
+            selected: { selection: 'sonnet-5-5', source: 'saved_default' }
+          })
+        )
+      )
       .mockResolvedValueOnce(
         jsonResponse(422, {
           code: 'model_unavailable',
@@ -877,8 +953,13 @@ describe('agentModelSelectionStore', () => {
     await store.load(null)
 
     expect(await store.save('fast')).toEqual({ status: 'unavailable' })
-    expect(store.selections.map((option) => option.id)).toEqual(['default'])
+    expect(store.selections.map((option) => option.id)).toEqual([
+      'default',
+      'sonnet-5-5'
+    ])
     expect(store.selectedId).toBe('default')
+    expect(store.selectionSource).toBe('default')
+    expect(store.turnModelSelection).toBeUndefined()
 
     fetchApi
       .mockResolvedValueOnce(

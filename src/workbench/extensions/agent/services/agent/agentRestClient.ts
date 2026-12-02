@@ -56,15 +56,14 @@ import {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   zAgentModelFeatures,
+  zAgentModelSelection,
   zAgentModelSelectionDisabled,
   zAgentModelSelectionSaved,
-  zAgentModelSelectionSend,
   zAgentModelUnavailable
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import type {
   AgentModelFeatures,
-  AgentModelSelectionSaved,
-  AgentModelSelectionSend
+  AgentModelSelectionSaved
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import type {
   AgentAnswerReceipt,
@@ -1120,9 +1119,9 @@ export function createAgentRestClient() {
   }
 
   async function putModelPreference(
-    selection: AgentModelSelectionSend
+    selection: AgentModelSelection
   ): Promise<RequestResult<AgentModelSelectionSaved>> {
-    const parsed = zAgentModelSelectionSend.safeParse(selection)
+    const parsed = zAgentModelSelection.safeParse(selection)
     if (!parsed.success) return { ok: false, cause: parsed.error }
     return requestOutcome(
       'put_model_preference',
@@ -1134,9 +1133,9 @@ export function createAgentRestClient() {
 
   async function putThreadModelSelection(
     threadId: string,
-    selection: AgentModelSelectionSend
+    selection: AgentModelSelection
   ): Promise<RequestResult<AgentModelSelectionSaved>> {
-    const parsed = zAgentModelSelectionSend.safeParse(selection)
+    const parsed = zAgentModelSelection.safeParse(selection)
     if (!parsed.success) return { ok: false, cause: parsed.error }
     return requestOutcome(
       'put_thread_model_selection',

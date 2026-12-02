@@ -16496,14 +16496,90 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     session.stop()
   })
 
-  it('notifies onModelUnavailable and records a localized failure when postMessage returns 422 model_unavailable', async () => {
-    const onModelUnavailable = vi.fn()
-    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
-      throw new AgentApiError('the requested model is not available', 422, {
-        code: 'model_unavailable',
-        error: 'the requested model is not available'
+  it('refreshes options and silently retries once with the default selection when postMessage returns 422 model_unavailable', async () => {
+    let resolveRefresh!: () => void
+    const onModelUnavailable = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockResolvedValueOnce({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
       })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
     })
+
+    const sending = session.sendMessage('try removed model')
+    await vi.waitFor(() => expect(onModelUnavailable).toHaveBeenCalledOnce())
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'try removed model',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    resolveRefresh()
+    expect(await sending).toBe(true)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: 'try removed model'
+    })
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value[0]).toMatchObject({
+      role: 'user',
+      text: 'try removed model'
+    })
+    expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('surfaces the existing generic send error without a second retry when the default retry also fails', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
     const rest = fakeRest({ postMessage })
     const { source } = fakeEvents()
     const session = useAgentSession({
@@ -16518,14 +16594,9 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     })
 
     expect(await session.sendMessage('try removed model')).toBe(false)
-    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
-      threadId: null,
-      workspaceId: 'ws-1',
-      modelSelection: {
-        model_id: 'deepseek-v4.1-flash-v1',
-        option_id: 'fast'
-      }
-    })
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
     expect(session.entries.value).toMatchObject([
       {
         role: 'user',
@@ -16534,11 +16605,43 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
           status: 'failed',
           failure: {
             kind: 'request',
-            message: enMessages.agent.modelUnavailableOnSend
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
           }
         }
       }
     ])
+    session.stop()
+  })
+
+  it('does not retry across workspaces if the active workspace changes while refreshing model options', async () => {
+    let activeWorkspace = 'ws-1'
+    const onModelUnavailable = vi.fn(async () => {
+      activeWorkspace = 'ws-2'
+    })
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => activeWorkspace,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(1)
     session.stop()
   })
 

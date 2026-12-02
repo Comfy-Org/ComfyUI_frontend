@@ -120,23 +120,12 @@ export const useAgentModelSelectionStore = defineStore(
 
       if (
         isRetryableHttpFeaturesError(result.cause) ||
-        isInvalidFeaturesResponseError(result.cause)
+        isInvalidFeaturesResponseError(result.cause) ||
+        isNetworkFeaturesError(result.cause)
       ) {
         cacheExpiresAtMs = 0
         dispatch({
           type: 'load_retryable_error',
-          threadId: normalizedThreadId
-        })
-        return
-      }
-
-      if (isNetworkFeaturesError(result.cause)) {
-        cacheExpiresAtMs = 0
-        const hasWarmCatalog =
-          state.value.threadId === normalizedThreadId &&
-          activeModelSelectionData(state.value) !== null
-        dispatch({
-          type: hasWarmCatalog ? 'load_retryable_error' : 'load_unavailable',
           threadId: normalizedThreadId
         })
         return
@@ -234,6 +223,7 @@ export const useAgentModelSelectionStore = defineStore(
     ): Promise<void> {
       const normalized = normalizeModelThreadId(failedThreadId)
       if (normalized !== state.value.threadId) return
+      const startEpoch = contextEpoch
       const current = activeModelSelectionData(state.value)
       if (failedModelSelection !== undefined) {
         const currentOption = current?.selections.find(
@@ -248,13 +238,32 @@ export const useAgentModelSelectionStore = defineStore(
           type: 'override_refused',
           scope: { kind: 'selections', ids: [currentOption.id] }
         })
+        dispatch({ type: 'fallback_to_default' })
       } else if (current) {
         dispatch({
           type: 'override_refused',
           scope: { kind: 'selections', ids: [current.selectedId] }
         })
+        dispatch({ type: 'fallback_to_default' })
       }
       await load(normalized, { force: true })
+      if (startEpoch !== contextEpoch || state.value.threadId !== normalized)
+        return
+      const refreshed = activeModelSelectionData(state.value)
+      if (!refreshed) return
+      if (failedModelSelection !== undefined) {
+        const refreshedSelected = refreshed.selections.find(
+          (option) => option.id === refreshed.selectedId
+        )
+        if (
+          refreshedSelected &&
+          matchesSentModel(failedModelSelection, refreshedSelected.send)
+        ) {
+          dispatch({ type: 'fallback_to_default' })
+        }
+      } else {
+        dispatch({ type: 'fallback_to_default' })
+      }
     }
 
     function recoverAfterSaveFailure(): void {
@@ -283,31 +292,51 @@ export const useAgentModelSelectionStore = defineStore(
         { type: 'override_refused' }
       >['scope'],
       revision: number,
+      startContextEpoch: number,
       status: 'unavailable' | 'disabled'
     ): Promise<SaveModelSelectionOutcome> {
+      if (
+        startContextEpoch !== contextEpoch ||
+        revision <= appliedSaveRevision
+      ) {
+        return { status }
+      }
       deferredRefresh = null
       cacheExpiresAtMs = 0
-      if (revision > appliedSaveRevision) {
-        dispatch({ type: 'override_refused', scope })
-      }
+      dispatch({ type: 'override_refused', scope })
+      if (status === 'unavailable') dispatch({ type: 'fallback_to_default' })
       await load(state.value.threadId, { force: true })
+      if (
+        status === 'unavailable' &&
+        startContextEpoch === contextEpoch &&
+        revision > appliedSaveRevision
+      ) {
+        dispatch({ type: 'fallback_to_default' })
+      }
       return { status }
     }
 
     async function handleSaveFailure(
       cause: unknown,
       selectionId: string,
-      revision: number
+      revision: number,
+      startContextEpoch: number
     ): Promise<SaveModelSelectionOutcome> {
       if (isModelUnavailableRefusal(cause)) {
         return handleRefusedSave(
           { kind: 'selections', ids: [selectionId] },
           revision,
+          startContextEpoch,
           'unavailable'
         )
       }
       if (isModelSelectionDisabledRefusal(cause)) {
-        return handleRefusedSave({ kind: 'all' }, revision, 'disabled')
+        return handleRefusedSave(
+          { kind: 'all' },
+          revision,
+          startContextEpoch,
+          'disabled'
+        )
       }
       if (cause instanceof AgentApiError && cause.status === 404) {
         invalidateActiveLoad()
@@ -361,7 +390,12 @@ export const useAgentModelSelectionStore = defineStore(
       if (startContextEpoch !== contextEpoch) return { status: 'superseded' }
 
       if (!result.ok) {
-        return handleSaveFailure(result.cause, selectionId, revision)
+        return handleSaveFailure(
+          result.cause,
+          selectionId,
+          revision,
+          startContextEpoch
+        )
       }
       if (revision <= appliedSaveRevision) return { status: 'superseded' }
       appliedSaveRevision = revision
