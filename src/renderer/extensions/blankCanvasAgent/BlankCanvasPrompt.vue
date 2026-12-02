@@ -197,9 +197,10 @@ const fileButtonInTemplates = computed(
 const exitClasses = computed(() =>
   startScreenExitClasses(prototypeStates.exit.value)
 )
-const { startScreenShown } = useShellTreatment()
-watch(visible, (shown) => (startScreenShown.value = shown), { immediate: true })
-onUnmounted(() => (startScreenShown.value = false))
+const { markStartScreen } = useShellTreatment()
+const screenId = Symbol('start screen')
+watch(visible, (shown) => markStartScreen(screenId, shown), { immediate: true })
+onUnmounted(() => markStartScreen(screenId, false))
 
 function setQuery(next: string): void {
   query.value = next

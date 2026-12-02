@@ -6,13 +6,24 @@ type ShellTreatment = 'none' | 'scrim' | 'hideToolbars'
 type ChromeEdge = 'top' | 'bottom'
 
 const treatment = ref<ShellTreatment>('hideToolbars')
-const startScreenShown = ref(false)
+// Each mounted start screen marks itself shown. A set, not a boolean, so a
+// hot reload that mounts the new screen before the old one unmounts keeps
+// the toolbars hidden.
+const shownScreens = ref(new Set<symbol>())
+const startScreenShown = computed(() => shownScreens.value.size > 0)
+
+function markStartScreen(id: symbol, shown: boolean): void {
+  const next = new Set(shownScreens.value)
+  if (shown) next.add(id)
+  else next.delete(id)
+  shownScreens.value = next
+}
 
 const CHROME_TRANSITION =
   'transition duration-200 ease-out motion-reduce:transition-opacity'
 
 export function useShellTreatment() {
-  return { treatment, startScreenShown }
+  return { treatment, startScreenShown, markStartScreen }
 }
 
 export function useCanvasChromeTreatment(edge: ChromeEdge) {
