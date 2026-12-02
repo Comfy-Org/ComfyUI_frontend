@@ -1110,6 +1110,97 @@ describe('useWorkspaceAuthStore', () => {
       }
     )
 
+    // A revoked or invalid session is the most actionable auth failure there is
+    // and the one the user is actually shown a toast for, and it was the only
+    // class that reported nothing: the evidence lived in a console the user's
+    // browser never sends anywhere.
+    it.for([
+      { failure: 'a 403', status: 403, code: 'ACCESS_DENIED', reports: 1 },
+      {
+        failure: 'a 500',
+        status: 500,
+        code: 'TOKEN_EXCHANGE_FAILED',
+        reports: 0
+      }
+    ])(
+      'reports $failure during recovery as a permanent legacy failure $reports time(s)',
+      async ({ status, code, reports }) => {
+        Object.assign(useTeamWorkspaceStore(), {
+          activeWorkspaceId: 'workspace-999'
+        })
+        vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+          'firebase-token-xyz'
+        )
+        vi.mocked(fetch)
+          .mockResolvedValueOnce(Response.json(mockTokenResponse))
+          .mockImplementation(async () =>
+            Response.json({ message: 'nope' }, { status })
+          )
+
+        const store = useWorkspaceAuthStore()
+        await store.switchWorkspace('workspace-123')
+        await store.ensureWorkspaceToken('workspace-999')
+
+        const permanent = vi
+          .mocked(reportError)
+          .mock.calls.filter(
+            ([, options]) =>
+              options.errorType === 'workspace_auth_permanent_failure'
+          )
+        expect(permanent).toEqual(
+          Array.from({ length: reports }, () => [
+            expect.objectContaining({ code }),
+            {
+              surface: 'auth',
+              errorType: 'workspace_auth_permanent_failure',
+              level: 'error',
+              tags: {
+                failure_stage: 'legacy_recovery_refused',
+                failure_code: code
+              },
+              logToConsole: false
+            }
+          ])
+        )
+      }
+    )
+
+    // An SSO_REQUIRED the dialog handles is a sign-in prompt the user can
+    // complete, not a session they lost, so it must not land in the permanent
+    // failure stream and drown the ones that are.
+    it('does not report an sso_required refusal that opened its dialog', async () => {
+      Object.assign(useTeamWorkspaceStore(), {
+        activeWorkspaceId: 'workspace-999'
+      })
+      vi.mocked(useFeatureFlags().flags).ssoEnabled = true
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz'
+      )
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(Response.json(mockTokenResponse))
+        .mockImplementation(async () =>
+          Response.json(
+            { code: 'sso_required', message: 'use SSO' },
+            { status: 403 }
+          )
+        )
+
+      const store = useWorkspaceAuthStore()
+      await store.switchWorkspace('workspace-123')
+      await store.ensureWorkspaceToken('workspace-999')
+      await vi.dynamicImportSettled()
+
+      expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(true)
+      expect(
+        vi
+          .mocked(reportError)
+          .mock.calls.filter(
+            ([, options]) =>
+              options.errorType === 'workspace_auth_permanent_failure'
+          )
+      ).toEqual([])
+    })
+
     it('forgets the revoked active workspace on a permanent workspace-selection failure', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
         'firebase-token-xyz'
@@ -1328,6 +1419,50 @@ describe('useWorkspaceAuthStore', () => {
       expect(fetch).toHaveBeenCalledTimes(2)
       expect(workspaceToken.value).toBe('refreshed-token')
     })
+
+    // The legacy refresh path reports without going through
+    // `surfacePermanentAuthError`, so its early return on a handled
+    // `SSO_REQUIRED` does not cover it. Wherever SSO is enabled the refusal is
+    // routed to the SSO screen, which makes it a prompt rather than a lost
+    // session, and reporting it would drown the failures that are.
+    it.for([
+      { sso: 'enabled', ssoEnabled: true, reports: 0 },
+      { sso: 'off', ssoEnabled: false, reports: 1 }
+    ])(
+      'a refresh refused with sso_required reports $reports time(s) with SSO $sso',
+      async ({ ssoEnabled, reports }) => {
+        vi.mocked(useFeatureFlags().flags).ssoEnabled = ssoEnabled
+        vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+          'firebase-token-xyz'
+        )
+        respondToFetch(TOKEN_URL, () => Response.json(mockTokenResponse))
+
+        const store = useWorkspaceAuthStore()
+        await store.switchWorkspace('workspace-123')
+
+        respondToFetch(TOKEN_URL, () =>
+          Response.json(
+            { code: 'sso_required', message: 'use SSO' },
+            { status: 403 }
+          )
+        )
+        await store.refreshToken()
+
+        const permanent = vi
+          .mocked(reportError)
+          .mock.calls.filter(
+            ([, options]) =>
+              options.errorType === 'workspace_auth_permanent_failure'
+          )
+        expect(permanent).toHaveLength(reports)
+        if (reports > 0) {
+          expect(permanent[0][1].tags).toEqual({
+            failure_stage: 'legacy_refresh_permanent',
+            failure_code: 'SSO_REQUIRED'
+          })
+        }
+      }
+    )
   })
 
   describe('isAuthenticated computed', () => {
@@ -2820,6 +2955,17 @@ describe('useWorkspaceAuthStore', () => {
             logToConsole: false
           })
         )
+        // One lost session, one report. This path reports the failure itself
+        // and then surfaces it through the shared permanent handler, so that
+        // handler must not emit a second error event for the same failure.
+        expect(
+          vi
+            .mocked(reportError)
+            .mock.calls.filter(
+              ([, options]) =>
+                options.errorType === 'workspace_auth_permanent_failure'
+            )
+        ).toEqual([])
         expect(unifiedToken.value).toBeNull()
       }
     )

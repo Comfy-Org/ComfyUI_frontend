@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI startet den Agenten: {reason}",
     "errorContext": {
       "allLabel": "Alle Probleme",
-      "draftBlocked": "Senden oder löschen Sie zuerst Ihre aktuelle Nachricht und fragen Sie dann den Agenten nach diesen Fehlern.",
       "noOriginWorkflow": "Diese Fehler stammen nicht aus dem geöffneten Workflow, daher wurde nichts angehängt.",
       "problemCount": "{count} Problem | {count} Probleme",
       "remove": "Angehängtes Problem entfernen",
