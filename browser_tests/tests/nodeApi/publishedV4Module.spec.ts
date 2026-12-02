@@ -69,22 +69,11 @@ test.describe(
       ).toBeVisible()
     })
 
-    test('its node menu item runs from the context menu', async ({
-      comfyPage
-    }) => {
-      const node = await addVueSampler(comfyPage)
-      await expect(node.title).toHaveText('KSampler')
-
-      await comfyPage.contextMenu.openForVueNode(node.header)
-      await comfyPage.contextMenu.clickMenuItemExact(V4_MENU_LABEL)
-
-      await expect(node.title).toHaveText(V4_REVIEWED_TITLE)
-    })
-
     test('the title its menu item sets survives undo, redo and a tab switch', async ({
       comfyPage
     }) => {
       const node = await addVueSampler(comfyPage)
+      await expect(node.title).toHaveText('KSampler')
 
       await test.step('Run the menu item', async () => {
         await comfyPage.contextMenu.openForVueNode(node.header)
