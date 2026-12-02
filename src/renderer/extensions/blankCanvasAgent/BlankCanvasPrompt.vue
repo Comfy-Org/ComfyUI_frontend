@@ -1,94 +1,99 @@
 <template>
-  <div
-    v-if="visible"
-    class="pointer-events-none absolute inset-0 flex flex-col"
-    data-testid="blank-canvas-agent"
-  >
-    <ShellScrim />
-    <div class="h-1/4 shrink-0" aria-hidden="true" />
+  <Transition v-bind="exitClasses">
     <div
-      class="pointer-events-auto relative mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
-      data-testid="blank-canvas-agent-header"
+      v-if="visible"
+      class="pointer-events-none absolute inset-0 flex flex-col"
+      data-testid="blank-canvas-agent"
     >
-      <h1 class="m-0 text-center text-2xl font-semibold text-foreground">
-        {{ t('agent.greetingQuestion') }}
-      </h1>
-
+      <ShellScrim />
+      <div class="h-1/4 shrink-0" aria-hidden="true" />
       <div
-        ref="searchRef"
-        class="relative w-full max-w-xl"
-        @focusin="isListOpen = true"
-        @focusout="onSearchFocusOut"
+        class="pointer-events-auto relative mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
+        data-testid="blank-canvas-agent-header"
       >
-        <InputGroup class="h-12 rounded-full border border-border shadow-md">
-          <InputGroupAddon class="pl-3.75">
-            <i class="icon-[lucide--search]" aria-hidden="true" />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref="inputRef"
-            v-model="query"
-            class="text-sm"
-            :placeholder="t('blankCanvasAgent.placeholder')"
-            :aria-label="t('blankCanvasAgent.inputLabel')"
-            autocomplete="off"
-            data-testid="blank-canvas-agent-input"
-            @keydown.enter.prevent="act(enterTarget)"
-            @keydown.down.prevent="moveActive(1)"
-            @keydown.up.prevent="moveActive(-1)"
-            @keydown.escape.prevent="query = ''"
-          />
-          <InputGroupAddon
-            v-if="query"
-            align="inline-end"
-            class="has-[>button]:pr-1.75"
-          >
-            <InputGroupButton
-              size="icon-sm"
-              class="rounded-full"
-              :aria-label="t('blankCanvasAgent.clearSearch')"
-              data-testid="blank-canvas-agent-clear"
-              @click="clearQuery"
+        <h1 class="m-0 text-center text-2xl font-semibold text-foreground">
+          {{ t('agent.greetingQuestion') }}
+        </h1>
+
+        <div
+          ref="searchRef"
+          class="relative w-full max-w-xl"
+          @focusin="isListOpen = true"
+          @focusout="onSearchFocusOut"
+        >
+          <InputGroup class="h-12 rounded-full border border-border shadow-md">
+            <InputGroupAddon class="pl-3.75">
+              <i class="icon-[lucide--search]" aria-hidden="true" />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref="inputRef"
+              v-model="query"
+              class="text-sm"
+              :placeholder="t('blankCanvasAgent.placeholder')"
+              :aria-label="t('blankCanvasAgent.inputLabel')"
+              autocomplete="off"
+              data-testid="blank-canvas-agent-input"
+              @keydown.enter.prevent="act(enterTarget)"
+              @keydown.down.prevent="moveActive(1)"
+              @keydown.up.prevent="moveActive(-1)"
+              @keydown.escape.prevent="query = ''"
+            />
+            <InputGroupAddon
+              v-if="query"
+              align="inline-end"
+              class="has-[>button]:pr-1.75"
             >
-              <i class="icon-[lucide--x]" />
-            </InputGroupButton>
-          </InputGroupAddon>
-        </InputGroup>
+              <InputGroupButton
+                size="icon-sm"
+                class="rounded-full"
+                :aria-label="t('blankCanvasAgent.clearSearch')"
+                data-testid="blank-canvas-agent-clear"
+                @click="clearQuery"
+              >
+                <i class="icon-[lucide--x]" />
+              </InputGroupButton>
+            </InputGroupAddon>
+          </InputGroup>
 
-        <BlankCanvasResults
-          v-if="isListShown && isListOpen"
-          :query="trimmedQuery"
-          :matches
-          :list
-          :is-pending="isPending"
-          :can-ask-agent="canAskAgent"
-          :is-opening-agent="isOpeningAgent"
-          :active-target="enterTarget"
-          :loading-template-id="loadingTemplateId"
-          @mousedown.prevent
-          @ask="act({ kind: 'agent' })"
-          @open="openTemplate"
-          @open-saved="openSaved"
-          @browse-all="browseAllTemplates(query)"
-        />
+          <BlankCanvasResults
+            v-if="isListShown && isListOpen"
+            :query="trimmedQuery"
+            :matches
+            :list
+            :is-pending="isPending"
+            :can-ask-agent="canAskAgent"
+            :is-opening-agent="isOpeningAgent"
+            :active-target="enterTarget"
+            :loading-template-id="loadingTemplateId"
+            @mousedown.prevent
+            @ask="act({ kind: 'agent' })"
+            @open="openTemplate"
+            @open-saved="openSaved"
+            @browse-all="browseAllTemplates(query)"
+          />
+        </div>
       </div>
-    </div>
 
-    <div class="relative min-h-0 flex-1 overflow-y-auto">
-      <div
-        class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-4 pb-16"
-      >
-        <BlankCanvasTemplateRow
-          :loading-template-id="loadingTemplateId"
-          @open="openTemplate"
-          @start-blank="startBlank"
-          @browse-all="browseAllTemplates()"
-        />
-        <BlankCanvasRecents />
+      <div class="relative min-h-0 flex-1 overflow-y-auto">
+        <div
+          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-4 pb-16"
+        >
+          <BlankCanvasTemplateRow
+            :loading-template-id="loadingTemplateId"
+            @open="openTemplate"
+            @start-blank="startBlank"
+            @browse-all="browseAllTemplates()"
+          />
+          <BlankCanvasRecents />
+        </div>
       </div>
-    </div>
 
-    <PrototypeStatePanel v-if="prototypeStates.enabled" @set-query="setQuery" />
-  </div>
+      <PrototypeStatePanel
+        v-if="prototypeStates.enabled"
+        @set-query="setQuery"
+      />
+    </div>
+  </Transition>
 </template>
 
 <script setup lang="ts">
@@ -108,6 +113,7 @@ import { useBlankCanvasAgent } from './useBlankCanvasAgent'
 import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
+import { startScreenExitClasses } from './startScreenExit'
 import PrototypeStatePanel from './prototype/PrototypeStatePanel.vue'
 import ShellScrim from './prototype/ShellScrim.vue'
 import { usePrototypeStates } from './prototype/prototypeStates'
@@ -153,6 +159,9 @@ function clearQuery(): void {
 }
 
 const prototypeStates = usePrototypeStates()
+const exitClasses = computed(() =>
+  startScreenExitClasses(prototypeStates.exit.value)
+)
 const { startScreenShown } = useShellTreatment()
 watch(visible, (shown) => (startScreenShown.value = shown), { immediate: true })
 onUnmounted(() => (startScreenShown.value = false))

@@ -6525,7 +6525,10 @@
       "shell": "Shell",
       "shellNone": "None",
       "shellScrim": "Scrim",
-      "shellHideToolbars": "Hide toolbars"
+      "shellHideToolbars": "Hide toolbars",
+      "exit": "Exit",
+      "exitAnimated": "Animated",
+      "exitInstant": "Instant"
     },
     "workflows": "Workflows",
     "apps": "Apps",

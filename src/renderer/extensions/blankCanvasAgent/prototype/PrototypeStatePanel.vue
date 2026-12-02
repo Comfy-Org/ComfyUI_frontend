@@ -77,7 +77,7 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user } = usePrototypeStates()
+const { user, exit } = usePrototypeStates()
 const { treatment } = useShellTreatment()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -104,6 +104,10 @@ const shellOptions = [
   { value: 'scrim', label: label('shellScrim') },
   { value: 'hideToolbars', label: label('shellHideToolbars') }
 ] as const
+const exitOptions = [
+  { value: 'animated', label: label('exitAnimated') },
+  { value: 'instant', label: label('exitInstant') }
+] as const
 const searchOptions = [
   { value: 'empty', label: label('emptyQuery') },
   { value: 'strongMatch', label: label('strongMatch') },
@@ -125,6 +129,13 @@ const rows = computed(() => [
     value: treatment.value,
     options: shellOptions,
     pick: picker(shellOptions, (next) => (treatment.value = next))
+  },
+  {
+    key: 'exit',
+    label: label('exit'),
+    value: exit.value,
+    options: exitOptions,
+    pick: picker(exitOptions, (next) => (exit.value = next))
   },
   {
     key: 'search',
