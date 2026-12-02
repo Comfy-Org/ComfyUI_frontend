@@ -107,6 +107,33 @@ describe('report source safety', () => {
     expect(report).not.toContain('private-model')
   })
 
+  it('redacts complete authorization credentials and escaped quoted values', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage:
+        'Authorization: Basic ZGVtbzpwYXNz; Authorization: Bearer private-bearer',
+      traceback: String.raw`token="private\" value"`
+    })
+
+    expect(report).toContain(
+      `Authorization: ${REDACTED}; Authorization: ${REDACTED}`
+    )
+    expect(report).toContain(`token="${REDACTED}"`)
+    expect(report).not.toMatch(/ZGVtbzpwYXNz|private/)
+  })
+
+  it('redacts an unterminated quoted value with many escapes promptly', () => {
+    const start = performance.now()
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage: 'token="' + '\\'.repeat(10_000)
+    })
+
+    expect(performance.now() - start).toBeLessThan(1000)
+    expect(report).toContain(`token=${REDACTED}`)
+    expect(report).not.toContain('\\')
+  })
+
   it('keeps log fences intact and truncates at a character boundary', () => {
     const report = generateErrorReport(
       buildError('🙂' + 'a'.repeat(39999) + '\n`````')
