@@ -545,13 +545,11 @@ export class AgentPanel {
   async openWorkSummary(): Promise<void> {
     await this.workSummary.click()
     await expect(this.workSummary).toHaveAttribute('aria-expanded', 'true')
-    await this.waitForAnimationsToFinish()
   }
 
   async closeWorkSummary(): Promise<void> {
     await this.workSummary.click()
     await expect(this.workSummary).toHaveAttribute('aria-expanded', 'false')
-    await this.waitForAnimationsToFinish()
   }
 
   async reload(): Promise<void> {

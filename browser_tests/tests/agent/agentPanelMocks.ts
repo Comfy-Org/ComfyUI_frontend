@@ -76,23 +76,17 @@ export function pushTurnEvent(
 export function pushThinking(
   ws: WebSocketRoute,
   delta: string,
-  messageId = TURN_ID
+  messageId: string
 ): void {
-  pushAgentEvent(ws, {
-    type: 'agent_thinking',
-    data: { delta, message_id: messageId, thread_id: THREAD_ID }
-  })
+  pushTurnEvent(ws, thinkingEvent(delta), messageId)
 }
 
 export function pushDelta(
   ws: WebSocketRoute,
   delta: string,
-  messageId = TURN_ID
+  messageId: string
 ): void {
-  pushAgentEvent(ws, {
-    type: 'agent_message_delta',
-    data: { delta, message_id: messageId, thread_id: THREAD_ID }
-  })
+  pushTurnEvent(ws, agentMessageDeltaEvent(delta), messageId)
 }
 
 export function toolCallEvent(
