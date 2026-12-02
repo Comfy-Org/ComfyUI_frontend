@@ -80,7 +80,7 @@ const cases = [
 
 const valueCases: [TWidgetValue, string][] = [
   [Object.create(null), 'NaN'],
-  [null, '0.000']
+  [null, '0']
 ]
 
 describe('numeric widget rendering', () => {

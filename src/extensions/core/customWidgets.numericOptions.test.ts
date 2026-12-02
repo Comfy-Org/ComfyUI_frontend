@@ -47,7 +47,8 @@ const FLOAT_TYPES = {
   quarterStep: { ...PRIMITIVE_FLOAT_INPUT_SPEC, step: 0.25 },
   zeroStep: { ...PRIMITIVE_FLOAT_INPUT_SPEC, step: 0 },
   unrounded: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: false },
-  declaredRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: 0.05 }
+  declaredRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: 0.05 },
+  fineRound: { ...PRIMITIVE_FLOAT_INPUT_SPEC, round: 0.00001 }
 } satisfies Record<string, InputSpec>
 
 type FloatType = keyof typeof FLOAT_TYPES
@@ -202,6 +203,22 @@ describe('Primitive numeric widget options', () => {
 
       expect(widget.options.round).toBe(0.001)
     })
+
+    it.for([
+      [0.25, 0.25],
+      [0.00125, 0.00125],
+      [0.123456, 0.12346]
+    ])(
+      'rounds %s to the decimals of a declared round finer than the step',
+      ([value, expected]) => {
+        const { widget } = createFloatNode('fineRound')
+
+        onFloatValueChange.call(widget, value)
+
+        expect(widget.value).toBe(expected)
+        expect(widget.options.step2).toBe(0.1)
+      }
+    )
 
     it.for([324, Number.POSITIVE_INFINITY, Number.NaN])(
       'keeps precision within what toFixed accepts (%s)',

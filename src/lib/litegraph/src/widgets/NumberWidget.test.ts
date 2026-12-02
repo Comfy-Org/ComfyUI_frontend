@@ -38,8 +38,8 @@ describe('NumberWidget', () => {
   describe('_displayValue', () => {
     it.for<[TWidgetValue, string]>([
       ['both', 'NaN'],
-      [true, '1.000'],
-      ['', '0.000']
+      [true, '1'],
+      ['', '0']
     ])(
       'coerces persisted non-number value %j before formatting without mutating it',
       ([value, expected]) => {
@@ -54,7 +54,7 @@ describe('NumberWidget', () => {
     it('preserves numeric formatting', () => {
       const { widget } = createWidget()
 
-      expect(widget._displayValue).toBe('1.000')
+      expect(widget._displayValue).toBe('1')
       expect(widget.value).toBe(1)
     })
   })

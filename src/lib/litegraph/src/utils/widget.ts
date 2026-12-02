@@ -36,11 +36,30 @@ export function coerceNumericWidgetValue(value: unknown): number {
   }
 }
 
+function shownFractionDigits(value: number, precision: number): number {
+  const shown = Number(value.toFixed(precision))
+  let digits = 0
+  while (digits < precision && Number(value.toFixed(digits)) !== shown) digits++
+  return digits
+}
+
+/** Formats to at most `precision` decimals without trailing zeros. */
 export function formatNumericWidgetValue(
   value: unknown,
-  precision = 3
+  precision = 3,
+  intl?: { locale: string; useGrouping: boolean }
 ): string {
-  return coerceNumericWidgetValue(value).toFixed(precision)
+  const number = coerceNumericWidgetValue(value)
+  if (!Number.isFinite(number)) return String(number)
+  const digits = shownFractionDigits(number, precision)
+  const shown = Number(number.toFixed(digits)) + 0
+  return intl
+    ? new Intl.NumberFormat(intl.locale, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        useGrouping: intl.useGrouping
+      }).format(shown)
+    : shown.toFixed(digits)
 }
 
 function localeNumberSymbols(locale: string) {

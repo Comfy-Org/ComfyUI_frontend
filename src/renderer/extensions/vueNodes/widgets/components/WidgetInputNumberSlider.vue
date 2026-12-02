@@ -24,16 +24,13 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="{
-          minimumFractionDigits: precision,
-          maximumFractionDigits: precision
-        }"
+        :format-options="{ maximumFractionDigits: precision }"
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
           :id="inputId"
           :aria-label="widgetName(widgetId)"
-          class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs"
+          class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs tabular-nums"
         />
       </NumberField>
     </div>

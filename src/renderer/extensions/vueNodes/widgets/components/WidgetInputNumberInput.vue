@@ -3,7 +3,10 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
-import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
+import {
+  evaluateInput,
+  formatNumericWidgetValue
+} from '@/lib/litegraph/src/utils/widget'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
@@ -32,24 +35,20 @@ const { widgetId, displayLabel, rootClass } = defineProps<{
 const options = computed(() => widgetOptions(widgetId))
 const borderStyle = useWidgetBorderStyle(() => widgetId)
 
-function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
-  return new Intl.NumberFormat(locale.value, options).format(value)
-}
-
 const modelValue = defineModel<number>({ default: 0 })
 
 const displayValue = computed(() => {
   const value = modelValue.value
   if ((value as unknown) === '' || !isFinite(value)) return `${value}`
 
-  const options: Intl.NumberFormatOptions = {
+  if (precision.value === undefined)
+    return new Intl.NumberFormat(locale.value, {
+      useGrouping: useGrouping.value
+    }).format(value)
+  return formatNumericWidgetValue(value, precision.value, {
+    locale: locale.value,
     useGrouping: useGrouping.value
-  }
-  if (precision.value !== undefined) {
-    options.minimumFractionDigits = precision.value
-    options.maximumFractionDigits = precision.value
-  }
-  return formatNumber(value, options)
+  })
 })
 
 const displayGroupSeparator = computed(
