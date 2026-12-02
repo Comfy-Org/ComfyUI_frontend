@@ -489,6 +489,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       session.value = { ...current, id: ++sessions, shownStep: undefined }
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = false
       waitForAnswer()
     }, PLATFORM_FRAME_SIGN_IN_RETRY_MS)
   }
