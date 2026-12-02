@@ -1,9 +1,9 @@
 <template>
   <section class="flex w-full flex-col gap-2">
     <Button
-      variant="link"
-      size="link"
-      class="self-start px-2 text-xs tracking-wide uppercase"
+      variant="muted-textonly"
+      size="sm"
+      class="gap-1 self-start tracking-wide uppercase"
       data-testid="blank-canvas-agent-browse-all"
       @click="emit('browseAll')"
     >

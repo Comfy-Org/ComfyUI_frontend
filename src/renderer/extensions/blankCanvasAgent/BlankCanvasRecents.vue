@@ -7,9 +7,9 @@
     <div class="flex items-center justify-between px-2 pb-1">
       <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recents') }}</h2>
       <Button
-        variant="link"
-        size="link"
-        class="text-xs"
+        variant="muted-textonly"
+        size="sm"
+        class="-mr-2 gap-1"
         data-testid="blank-canvas-agent-recents-see-all"
         @click="seeAll"
       >
