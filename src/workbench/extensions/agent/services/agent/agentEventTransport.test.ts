@@ -1224,6 +1224,30 @@ describe('agentEventTransport tool call drafts', () => {
       })
     ])
   })
+
+  it('publishes nothing for a draft frame that changes nothing', () => {
+    const emit = vi.fn<(m: AssistantMessage) => void>()
+    const transport = createAgentEventTransport(createAssistantMessage(T), emit)
+    const ingestAndCount = (event: AgentChatEvent) => {
+      emit.mockClear()
+      transport.ingest(event)
+      return emit.mock.calls.length
+    }
+
+    expect({
+      firstDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      repeatedDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      running: ingestAndCount(toolCall('run_script', 'running', 'call-1')),
+      lateDraft: ingestAndCount(toolCallDraft('run_script', 'call-1')),
+      withdrawalWithNoDraft: ingestAndCount(toolCallDraft('', ''))
+    }).toEqual({
+      firstDraft: 1,
+      repeatedDraft: 0,
+      running: 1,
+      lateDraft: 0,
+      withdrawalWithNoDraft: 0
+    })
+  })
 })
 
 describe('agentEventTransport thinking drafts', () => {

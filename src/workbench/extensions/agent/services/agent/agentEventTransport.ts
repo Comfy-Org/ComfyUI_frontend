@@ -539,13 +539,10 @@ export function createAgentEventTransport(
 
   function handleToolCallDraftEvent(
     data: AgentToolCallDraftEvent['data']
-  ): void {
-    if (!data.tool_call_id || !data.tool_name) {
-      dropToolDrafts()
-      return
-    }
+  ): boolean {
+    if (!data.tool_call_id || !data.tool_name) return dropToolDrafts()
     if (toolDrafts.has(data.tool_call_id) || tools.has(data.tool_call_id))
-      return
+      return false
     const part: ToolPart = {
       type: 'tool',
       callId: data.tool_call_id,
@@ -554,6 +551,7 @@ export function createAgentEventTransport(
     }
     toolDrafts.set(data.tool_call_id, part)
     message.parts.push(part)
+    return true
   }
 
   function dropToolDrafts(): boolean {
@@ -605,17 +603,16 @@ export function createAgentEventTransport(
     return part
   }
 
-  function applyDraftEvent(event: AgentDraftEvent): void {
+  function applyDraftEvent(event: AgentDraftEvent): boolean {
     switch (event.type) {
       case 'agent_message_draft':
         handleMessageDraftEvent(event.data)
-        return
+        return true
       case 'agent_thinking_draft':
         handleThinkingDraftEvent(event.data)
-        return
+        return true
       case 'agent_tool_call_draft':
-        handleToolCallDraftEvent(event.data)
-        return
+        return handleToolCallDraftEvent(event.data)
     }
   }
 
@@ -666,8 +663,7 @@ export function createAgentEventTransport(
       return
     }
     if (isDraftEvent(event)) {
-      applyDraftEvent(event)
-      emit(snapshotMessage(message))
+      if (applyDraftEvent(event)) emit(snapshotMessage(message))
       return
     }
     if (applyChatEvent(event)) emit(snapshotMessage(message))
