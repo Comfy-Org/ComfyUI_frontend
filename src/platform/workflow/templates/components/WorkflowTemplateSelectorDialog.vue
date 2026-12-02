@@ -537,9 +537,14 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 
-const { onClose: originalOnClose, initialCategory = 'all' } = defineProps<{
+const {
+  onClose: originalOnClose,
+  initialCategory = 'all',
+  initialSearch = ''
+} = defineProps<{
   onClose: () => void
   initialCategory?: string
+  initialSearch?: string
 }>()
 
 // Track session time for telemetry
@@ -692,6 +697,7 @@ const {
   totalCount,
   resetFilters
 } = useTemplateFiltering(typeFilteredTemplates)
+searchQuery.value = initialSearch
 
 /**
  * Raw search input bound to the search box. The actual `searchQuery` consumed

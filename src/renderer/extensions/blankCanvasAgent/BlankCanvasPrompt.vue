@@ -50,7 +50,7 @@
           @mousedown.prevent
           @ask="act({ kind: 'agent' })"
           @open="openTemplate"
-          @browse-all="browseAllTemplates"
+          @browse-all="browseAllTemplates(query)"
         />
       </div>
     </div>
@@ -63,7 +63,7 @@
           :loading-template-id="loadingTemplateId"
           @open="openTemplate"
           @start-blank="startBlank"
-          @browse-all="browseAllTemplates"
+          @browse-all="browseAllTemplates()"
         />
         <BlankCanvasRecents />
       </div>
@@ -136,7 +136,7 @@ function setQuery(next: string): void {
 async function act(target: BlankCanvasTarget | null): Promise<void> {
   if (!target || !isListShown.value) return
   if (target.kind === 'agent') await askAgent(query.value)
-  else if (target.kind === 'seeAll') await browseAllTemplates()
+  else if (target.kind === 'seeAll') browseAllTemplates(query.value)
   else await openTemplate(target.template)
 }
 </script>

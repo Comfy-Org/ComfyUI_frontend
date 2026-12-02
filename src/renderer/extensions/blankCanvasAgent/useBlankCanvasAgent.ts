@@ -6,9 +6,9 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
@@ -62,6 +62,7 @@ export function useBlankCanvasAgent() {
   const agentPanel = useOpenAgentPanel('blank_canvas')
   const isRootGraphEmpty = useRootGraphEmpty()
   const { loadWorkflowTemplate, loadingTemplateId } = useTemplateWorkflows()
+  const templateDialog = useWorkflowTemplateSelectorDialog()
 
   const enabled = computed(() =>
     settingStore.get('Comfy.Experimental.BlankCanvasAgent')
@@ -109,8 +110,8 @@ export function useBlankCanvasAgent() {
     await workflowStore.renameWorkflow(into, path)
   }
 
-  async function browseAllTemplates(): Promise<void> {
-    await useCommandStore().execute('Comfy.BrowseTemplates')
+  function browseAllTemplates(query = ''): void {
+    templateDialog.show('blank_canvas', { initialSearch: query.trim() })
   }
 
   return {

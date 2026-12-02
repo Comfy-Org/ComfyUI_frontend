@@ -586,7 +586,13 @@ export type WorkflowOpenSource = NonNullable<
  * Template library metadata
  */
 export interface TemplateLibraryMetadata {
-  source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
+  source:
+    | 'sidebar'
+    | 'menu'
+    | 'command'
+    | 'appbuilder'
+    | 'first_run_nudge'
+    | 'blank_canvas'
 }
 
 /**

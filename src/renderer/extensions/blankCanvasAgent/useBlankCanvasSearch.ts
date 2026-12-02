@@ -88,7 +88,7 @@ export function useBlankCanvasSearch(
 
   const searchIndex = computed(() => {
     const distributions = templateDistributions(
-      systemStatsStore.systemStats?.system.os
+      () => systemStatsStore.systemStats?.system.os
     )
     return createTemplateSearchIndex(
       templatesStore.enhancedTemplates.filter((template) =>

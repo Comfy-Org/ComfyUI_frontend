@@ -65,7 +65,7 @@ export function isTemplateVisibleForDistributions(
 
 /** The distributions whose templates this build can open. */
 export function templateDistributions(
-  os: string | undefined
+  readOs: () => string | undefined
 ): TemplateIncludeOnDistributionEnum[] {
   switch (__DISTRIBUTION__) {
     case 'cloud':
@@ -74,7 +74,7 @@ export function templateDistributions(
       return [TemplateIncludeOnDistributionEnum.Local]
     case 'desktop':
     default:
-      if (os === 'darwin') {
+      if (readOs() === 'darwin') {
         return [
           TemplateIncludeOnDistributionEnum.Desktop,
           TemplateIncludeOnDistributionEnum.Mac
@@ -114,7 +114,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   })
 
   const distributions = computed(() =>
-    templateDistributions(systemStatsStore.systemStats?.system.os)
+    templateDistributions(() => systemStatsStore.systemStats?.system.os)
   )
 
   const visibleTemplates = computed(() => {

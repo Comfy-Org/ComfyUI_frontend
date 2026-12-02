@@ -54,7 +54,11 @@ export const useWorkflowTemplateSelectorDialog = () => {
 
   function show(
     source: TemplateLibraryMetadata['source'] = 'command',
-    options?: { initialCategory?: string; afterClose?: () => void }
+    options?: {
+      initialCategory?: string
+      initialSearch?: string
+      afterClose?: () => void
+    }
   ) {
     useTelemetry()?.trackTemplateLibraryOpened({ source })
 
@@ -79,7 +83,8 @@ export const useWorkflowTemplateSelectorDialog = () => {
           hide()
           options?.afterClose?.()
         },
-        initialCategory
+        initialCategory,
+        initialSearch: options?.initialSearch
       }
     })
   }

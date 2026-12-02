@@ -26,12 +26,15 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker() {
+function renderPicker(initialSearch?: string) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
   const afterClose = vi.fn()
-  useWorkflowTemplateSelectorDialog().show('appbuilder', { afterClose })
+  useWorkflowTemplateSelectorDialog().show('appbuilder', {
+    afterClose,
+    initialSearch
+  })
   render(
     defineComponent({
       setup() {
@@ -205,6 +208,15 @@ describe('template picker close lifecycle', () => {
     expect(afterClose).not.toHaveBeenCalled()
     expect(useTelemetry()?.trackTemplateLibraryClosed).not.toHaveBeenCalled()
     expect(store.loadingTemplateId).toBe('previous')
+  })
+})
+
+describe('opening with a search', () => {
+  it('fills the search box and filters by the given query', async () => {
+    renderPicker('tree')
+
+    expect(await screen.findByDisplayValue('tree')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Example')).toBeNull())
   })
 })
 
