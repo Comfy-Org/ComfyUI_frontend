@@ -18,7 +18,7 @@
   >
     <template #top>
       <CardTop
-        ratio="landscape"
+        :ratio="cards === 'large' ? 'square' : 'landscape'"
         :class="
           cn(
             'flex items-center justify-center rounded-md border border-dashed border-border',
@@ -50,6 +50,8 @@ import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
 import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
 import CardTop from '@comfyorg/design-system/content-card/CardTop'
 
+import { usePrototypeStates } from './prototype/prototypeStates'
+
 const {
   icon,
   title,
@@ -63,4 +65,6 @@ const {
 }>()
 
 const emit = defineEmits<{ select: [] }>()
+
+const { cards } = usePrototypeStates()
 </script>

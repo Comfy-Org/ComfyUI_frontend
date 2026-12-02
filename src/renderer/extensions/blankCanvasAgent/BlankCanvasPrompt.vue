@@ -6,7 +6,10 @@
       data-testid="blank-canvas-agent"
     >
       <ShellScrim />
-      <div class="h-1/4 shrink-0" aria-hidden="true" />
+      <div
+        :class="cn('shrink-0', isLarge ? 'h-1/8' : 'h-1/4')"
+        aria-hidden="true"
+      />
       <div
         class="pointer-events-auto relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
         data-testid="blank-canvas-agent-header"
@@ -79,7 +82,12 @@
         data-blank-canvas-scroll
       >
         <div
-          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-4 pb-8"
+          :class="
+            cn(
+              'pointer-events-auto mx-auto flex w-full flex-col items-center gap-12 px-6 pt-4 pb-8',
+              isLarge ? 'max-w-5xl' : 'max-w-3xl'
+            )
+          "
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"
@@ -110,6 +118,8 @@
 import { onClickOutside } from '@vueuse/core'
 import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+import { cn } from '@comfyorg/tailwind-utils'
 
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
@@ -172,6 +182,7 @@ function clearQuery(): void {
 }
 
 const prototypeStates = usePrototypeStates()
+const isLarge = computed(() => prototypeStates.cards.value === 'large')
 const exitClasses = computed(() =>
   startScreenExitClasses(prototypeStates.exit.value)
 )

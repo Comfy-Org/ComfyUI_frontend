@@ -6528,7 +6528,10 @@
       "shellHideToolbars": "Hide toolbars",
       "exit": "Exit",
       "exitAnimated": "Animated",
-      "exitInstant": "Instant"
+      "exitInstant": "Instant",
+      "cards": "Cards",
+      "cardsCompact": "Compact",
+      "cardsLarge": "Large"
     },
     "workflows": "Workflows",
     "apps": "Apps",

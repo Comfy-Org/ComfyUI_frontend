@@ -20,7 +20,10 @@
     @keydown.space.prevent="emit('select')"
   >
     <template #top>
-      <CardTop ratio="landscape" class="rounded-md">
+      <CardTop
+        :ratio="cards === 'large' ? 'square' : 'landscape'"
+        class="rounded-md"
+      >
         <DefaultThumbnail
           :src="thumbnailSrc"
           :alt="title"
@@ -58,12 +61,16 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import DefaultThumbnail from '@/platform/workflow/templates/components/thumbnails/DefaultThumbnail.vue'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
+import { usePrototypeStates } from './prototype/prototypeStates'
+
 const { template, loading = false } = defineProps<{
   template: TemplateInfo
   loading?: boolean
 }>()
 
 const emit = defineEmits<{ select: [] }>()
+
+const { cards } = usePrototypeStates()
 
 const { getTemplateThumbnailUrl, getTemplateTitle } = useTemplateWorkflows()
 
