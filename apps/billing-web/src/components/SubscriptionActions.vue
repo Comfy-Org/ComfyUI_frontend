@@ -105,7 +105,6 @@ async function settle(
   }
 }
 
-/** The trigger is replaced by these controls, so the keyboard has to follow. */
 async function askToCancel() {
   confirmingCancel.value = true
   cancelFlow.intent()
