@@ -2,7 +2,10 @@ import { until } from '@vueuse/core'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
 
-import type { AgentModelSelection } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
+import type {
+  AgentModelFeatureSelection,
+  AgentModelSelection
+} from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import {
   AgentApiError,
   createAgentRestClient,
@@ -15,6 +18,7 @@ import {
 
 import { useAgentSendGateStore } from './agentSendGateStore'
 import type {
+  ModelSelectionData,
   ModelSelectionEvent,
   ModelSelectionState
 } from './modelSelectionState'
@@ -217,6 +221,27 @@ export const useAgentModelSelectionStore = defineStore(
       return sent.option_id === currentSend.option_id
     }
 
+    function findSelectedOption(
+      data: ModelSelectionData | null
+    ): AgentModelFeatureSelection | undefined {
+      return data?.selections.find((option) => option.id === data.selectedId)
+    }
+
+    function matchesRefusedOption(
+      data: ModelSelectionData | null,
+      failedModelSelection: AgentModelSelection | undefined
+    ): string | null {
+      if (!data) return null
+      if (failedModelSelection === undefined) return data.selectedId
+      const currentOption = findSelectedOption(data)
+      if (
+        !currentOption ||
+        !matchesSentModel(failedModelSelection, currentOption.send)
+      )
+        return null
+      return currentOption.id
+    }
+
     async function handleTurnModelUnavailable(
       failedThreadId: string | null,
       failedModelSelection?: AgentModelSelection
@@ -225,43 +250,24 @@ export const useAgentModelSelectionStore = defineStore(
       if (normalized !== state.value.threadId) return
       const startEpoch = contextEpoch
       const current = activeModelSelectionData(state.value)
-      if (failedModelSelection !== undefined) {
-        const currentOption = current?.selections.find(
-          (option) => option.id === current.selectedId
-        )
-        if (
-          !currentOption ||
-          !matchesSentModel(failedModelSelection, currentOption.send)
-        )
-          return
+      const refusedId = matchesRefusedOption(current, failedModelSelection)
+      if (failedModelSelection !== undefined && refusedId === null) return
+      if (refusedId !== null) {
         dispatch({
           type: 'override_refused',
-          scope: { kind: 'selections', ids: [currentOption.id] }
-        })
-        dispatch({ type: 'fallback_to_default' })
-      } else if (current) {
-        dispatch({
-          type: 'override_refused',
-          scope: { kind: 'selections', ids: [current.selectedId] }
+          scope: { kind: 'selections', ids: [refusedId] }
         })
         dispatch({ type: 'fallback_to_default' })
       }
       await load(normalized, { force: true })
       if (startEpoch !== contextEpoch || state.value.threadId !== normalized)
         return
-      const refreshed = activeModelSelectionData(state.value)
-      if (!refreshed) return
-      if (failedModelSelection !== undefined) {
-        const refreshedSelected = refreshed.selections.find(
-          (option) => option.id === refreshed.selectedId
-        )
-        if (
-          refreshedSelected &&
-          matchesSentModel(failedModelSelection, refreshedSelected.send)
-        ) {
-          dispatch({ type: 'fallback_to_default' })
-        }
-      } else {
+      if (
+        matchesRefusedOption(
+          activeModelSelectionData(state.value),
+          failedModelSelection
+        ) !== null
+      ) {
         dispatch({ type: 'fallback_to_default' })
       }
     }

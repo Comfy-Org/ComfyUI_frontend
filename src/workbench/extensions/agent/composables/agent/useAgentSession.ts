@@ -2982,6 +2982,85 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   }
 
+  function currentWorkspaceId(): string | null {
+    return workspaceId?.() ?? null
+  }
+
+  function resolveModelSelectionAtSend(
+    origin: PendingSendOrigin
+  ): AgentModelSelection | undefined {
+    if (!conversationStore.isOriginOnScreen(origin)) return undefined
+    const targetThreadId = origin.kind === 'thread' ? origin.threadId : null
+    return modelSelection?.(targetThreadId)
+  }
+
+  async function notifyModelUnavailable(
+    threadAtSend: string,
+    workspaceIdAtSend: string | null,
+    modelSelectionAtSend: AgentModelSelection | undefined
+  ): Promise<void> {
+    if (!onModelUnavailable) return
+    const failedThreadId = threadAtSend === 'new' ? null : threadAtSend
+    await Promise.resolve(
+      onModelUnavailable({
+        threadId: failedThreadId,
+        workspaceId: workspaceIdAtSend,
+        modelSelection: modelSelectionAtSend
+      })
+    ).catch(() => {})
+  }
+
+  function shouldAbortModelFallbackRetry(
+    sendId: string,
+    workspaceIdAtSend: string | null
+  ): boolean {
+    if (stopped && ownedGeneration === sessionGeneration) return true
+    if (conversationStore.getPendingSend(sendId)?.stopRequested) return true
+    return currentWorkspaceId() !== workspaceIdAtSend
+  }
+
+  async function postTurnWithModelFallback(params: {
+    sendId: string
+    origin: PendingSendOrigin
+    threadAtSend: string
+    input: PostMessageInput
+    postedWorkflowId: string | undefined
+    workspaceIdAtSend: string | null
+    modelSelectionAtSend: AgentModelSelection | undefined
+  }): Promise<{ ack: AgentTurnReceipt; postedInput: PostMessageInput } | null> {
+    try {
+      const ack = await postTurn(
+        params.threadAtSend,
+        params.input,
+        params.postedWorkflowId
+      )
+      return { ack, postedInput: params.input }
+    } catch (postError) {
+      if (!isModelUnavailableRefusal(postError)) throw postError
+      await notifyModelUnavailable(
+        params.threadAtSend,
+        params.workspaceIdAtSend,
+        params.modelSelectionAtSend
+      )
+      if (isDeletedThreadOrigin(params.origin)) {
+        conversationStore.takePendingSend(params.sendId)
+        return null
+      }
+      if (
+        shouldAbortModelFallbackRetry(params.sendId, params.workspaceIdAtSend)
+      ) {
+        throw postError
+      }
+      const { modelSelection: _omitted, ...defaultInput } = params.input
+      const ack = await postTurn(
+        params.threadAtSend,
+        defaultInput,
+        params.postedWorkflowId
+      )
+      return { ack, postedInput: defaultInput }
+    }
+  }
+
   async function performSend({
     sendId,
     origin,
@@ -3018,11 +3097,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const generation = loadGeneration
     const skillScopeAtSend = skillPacks.scope
     const threadAtSend = origin.kind === 'thread' ? origin.threadId : 'new'
-    const sendModelThreadId = origin.kind === 'thread' ? origin.threadId : null
-    const workspaceIdAtSend = workspaceId?.() ?? null
-    const modelSelectionAtSend = conversationStore.isOriginOnScreen(origin)
-      ? modelSelection?.(sendModelThreadId)
-      : undefined
+    const workspaceIdAtSend = currentWorkspaceId()
+    const modelSelectionAtSend = resolveModelSelectionAtSend(origin)
     const canvasNodeIds = workflow?.canvasSelection?.(resolved.turnOrigin)
     const boundAtSend = boundWorkflowId.value
     const threadSourceAtSend = readThreadSource(origin)
@@ -3072,34 +3148,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.capturePendingSendCanvasBaseline(sendId)
       const postedWorkflowId = wfContext?.id
       onTurnDispatched?.(clientMessageId, postedWorkflowId ?? null)
-      let postedInput = input
-      let ack: AgentTurnReceipt
-      try {
-        ack = await postTurn(threadAtSend, postedInput, postedWorkflowId)
-      } catch (postError) {
-        if (!isModelUnavailableRefusal(postError)) throw postError
-        await Promise.resolve(
-          onModelUnavailable?.({
-            threadId: threadAtSend === 'new' ? null : threadAtSend,
-            workspaceId: workspaceIdAtSend,
-            modelSelection: modelSelectionAtSend
-          })
-        ).catch(() => {})
-        if (isDeletedThreadOrigin(origin)) {
-          conversationStore.takePendingSend(sendId)
-          return false
-        }
-        if (
-          (stopped && ownedGeneration === sessionGeneration) ||
-          conversationStore.getPendingSend(sendId)?.stopRequested ||
-          (workspaceId?.() ?? null) !== workspaceIdAtSend
-        ) {
-          throw postError
-        }
-        const { modelSelection: _omitted, ...defaultInput } = postedInput
-        postedInput = defaultInput
-        ack = await postTurn(threadAtSend, postedInput, postedWorkflowId)
-      }
+      const posted = await postTurnWithModelFallback({
+        sendId,
+        origin,
+        threadAtSend,
+        input,
+        postedWorkflowId,
+        workspaceIdAtSend,
+        modelSelectionAtSend
+      })
+      if (!posted) return false
       accepted = true
       runAcceptedTurnSideEffect(
         () => onAccepted?.(),
@@ -3107,8 +3165,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
       return routeAcceptedAck({
         sendId,
-        ack,
-        input: postedInput,
+        ack: posted.ack,
+        input: posted.postedInput,
         origin,
         turnOrigin: resolved.turnOrigin,
         text,

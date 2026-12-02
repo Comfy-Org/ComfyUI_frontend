@@ -42,7 +42,12 @@ const MODEL_FEATURES: AgentModelFeatures = {
 }
 
 test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
-  test.use({ connectWebSocketToServer: false })
+  test.use({
+    connectWebSocketToServer: false,
+    initialLocalStorage: {
+      'Comfy.AgentPanel.activationVisits': '2'
+    }
+  })
 
   test('Tab reaches each composer action in its visual order', async ({
     agentPanel,
@@ -420,11 +425,13 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
   }) => {
     const page = comfyPage.page
     let featureAttempts = 0
+    let failFeatures = true
     await page.route('**/api/agent/features*', (route) => {
       featureAttempts += 1
-      if (featureAttempts === 1) {
+      if (failFeatures) {
         return route.fulfill({
           ...jsonRoute({ error: 'temporarily unavailable' }),
+          headers: { 'retry-after': '60' },
           status: 503
         })
       }
@@ -450,6 +457,7 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
     await expect(page.getByRole('tooltip')).toHaveText(
       enMessages.agent.runModeTriggerAskTooltip
     )
+    failFeatures = false
     await askTrigger.click()
 
     await expect(
@@ -473,7 +481,13 @@ test.describe('Agent run permissions popover', { tag: '@cloud' }, () => {
       route.fulfill(jsonRoute({ enabled: false }))
     )
 
+    const featuresLoaded = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/agent/features') &&
+        response.status() === 200
+    )
     await agentPanel.open()
+    await featuresLoaded
     const panel = agentPanel.root
     const askTrigger = panel.getByRole('button', {
       name: askTriggerLabel,

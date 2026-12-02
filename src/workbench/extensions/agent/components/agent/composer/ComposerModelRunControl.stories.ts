@@ -162,6 +162,19 @@ function handleStoryPut(
   return undefined
 }
 
+function resolveStoryResponse(
+  route: string,
+  options: Parameters<typeof api.fetchApi>[1],
+  mode: StoryMode,
+  nextErrorAttempt: () => number
+): Promise<Response> | Response | undefined {
+  if (route.startsWith('/agent/features')) {
+    return featuresResponseForMode(mode, nextErrorAttempt)
+  }
+  if (!options) return undefined
+  return handleStoryPut(route, options.method, options.body)
+}
+
 function installStoryFetch(mode: StoryMode): () => void {
   const originalFetchApi = api.fetchApi.bind(api)
   let errorAttempts = 0
@@ -171,11 +184,8 @@ function installStoryFetch(mode: StoryMode): () => void {
   }
 
   api.fetchApi = async (route, options) => {
-    if (route.startsWith('/agent/features')) {
-      return featuresResponseForMode(mode, nextErrorAttempt)
-    }
-    const putResponse = handleStoryPut(route, options?.method, options?.body)
-    return putResponse ?? (await originalFetchApi(route, options))
+    const mocked = resolveStoryResponse(route, options, mode, nextErrorAttempt)
+    return mocked ?? (await originalFetchApi(route, options))
   }
 
   return () => {

@@ -11,7 +11,7 @@ type RefusedSelectionScope =
   | { readonly kind: 'selections'; readonly ids: readonly string[] }
   | { readonly kind: 'all' }
 
-interface ModelSelectionData {
+export interface ModelSelectionData {
   readonly selections: readonly AgentModelFeatureSelection[]
   readonly groups: readonly AgentModelFeatureGroup[]
   readonly defaultSelectionId: string
@@ -142,37 +142,59 @@ function withDefaultSelectionFallback(
   return state
 }
 
-function resolveFeaturesData(
-  features: AgentModelFeatures
-): ModelSelectionData | null {
-  const selections = features.selections ?? []
-  if (!features.enabled || selections.length === 0) return null
+function resolveDefaultSelectionId(
+  selections: readonly AgentModelFeatureSelection[],
+  requestedDefault: string | undefined
+): string {
+  const hasDefault =
+    requestedDefault !== undefined &&
+    selections.some((option) => option.id === requestedDefault)
+  return hasDefault ? requestedDefault : selections[0].id
+}
 
-  const hasSelection = (id: string) =>
-    selections.some((option) => option.id === id)
-
-  const defaultSelectionId =
-    features.default_selection && hasSelection(features.default_selection)
-      ? features.default_selection
-      : selections[0].id
-
-  const serverSelected = features.selected
-  if (serverSelected && hasSelection(serverSelected.selection)) {
+function resolveInitialSelection(
+  selections: readonly AgentModelFeatureSelection[],
+  defaultSelectionId: string,
+  serverSelected: AgentModelFeatures['selected']
+): { selectedId: string; selectionSource: ModelSelectionSource } {
+  if (
+    serverSelected &&
+    selections.some((option) => option.id === serverSelected.selection)
+  ) {
     return {
-      selections,
-      groups: features.groups ?? [],
-      defaultSelectionId,
       selectedId: serverSelected.selection,
       selectionSource: serverSelected.source ?? 'default'
     }
   }
 
   return {
+    selectedId: defaultSelectionId,
+    selectionSource: 'default'
+  }
+}
+
+function resolveFeaturesData(
+  features: AgentModelFeatures
+): ModelSelectionData | null {
+  const selections = features.selections ?? []
+  if (!features.enabled || selections.length === 0) return null
+
+  const defaultSelectionId = resolveDefaultSelectionId(
+    selections,
+    features.default_selection
+  )
+  const { selectedId, selectionSource } = resolveInitialSelection(
+    selections,
+    defaultSelectionId,
+    features.selected
+  )
+
+  return {
     selections,
     groups: features.groups ?? [],
     defaultSelectionId,
-    selectedId: defaultSelectionId,
-    selectionSource: 'default'
+    selectedId,
+    selectionSource
   }
 }
 
