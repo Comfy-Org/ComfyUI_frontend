@@ -3,7 +3,7 @@
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"
-      class="pointer-events-none fixed flex flex-col"
+      class="pointer-events-none fixed z-2 flex flex-col"
       :style="startScreenArea"
       data-testid="blank-canvas-agent"
     >
