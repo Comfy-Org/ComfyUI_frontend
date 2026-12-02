@@ -1184,6 +1184,9 @@
         "bookmarks": "Bookmarks",
         "open": "Open"
       }
+    },
+    "modelLibraryTab": {
+      "noMatch": "No models match “{query}”"
     }
   },
   "helpCenter": {
@@ -5166,7 +5169,12 @@
       "failed": "Download failed",
       "inProgress": "Downloading {assetName}..."
     },
-    "downloadFailed": "Failed to download {name}"
+    "downloadFailed": "Failed to download {name}",
+    "askAgent": {
+      "orAsk": "Or {askAgent}.",
+      "findSimilar": "ask agent to find a similar one",
+      "findAndDownload": "ask agent to find and download it"
+    }
   },
   "nodeOutputsExport": {
     "title": "Download Assets",
@@ -7164,6 +7172,12 @@
       "findAndInstallDescription": "Finds the node pack and installs it",
       "findAlternative": "Ask agent to find an alternative",
       "findAlternativeDescription": "Finds nodes that do the same job"
+    }
+  },
+  "modelSearch": {
+    "askAgent": {
+      "findAndDownload": "Ask agent to find and download it",
+      "findSimilar": "Ask agent to find a similar model"
     }
   }
 }
