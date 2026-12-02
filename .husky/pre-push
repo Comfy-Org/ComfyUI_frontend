@@ -28,7 +28,7 @@ changed_sources() {
   git diff --name-only --diff-filter=d "$@" "$base"...HEAD -- \
     '*.ts' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' '*.vue'
 }
-if git diff --quiet "$base"...HEAD -- '*.dependency-cruiser.json'; then
+if git diff --quiet "$base"...HEAD -- '*.dependency-cruiser.*' docs/architecture/domains/records/job-queue.domain.json; then
   root_sources="$(changed_sources | grep -v '^apps/billing-web/' || true)"
   if [ -n "$root_sources" ]; then
     echo "$root_sources" | xargs pnpm exec depcruise -- 1>&2

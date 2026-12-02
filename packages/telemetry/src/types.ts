@@ -778,7 +778,16 @@ export type RunOnCloudTelemetryEvent =
       readonly name: typeof TelemetryEvents.RUN_ON_CLOUD_CHECK_FAILED
       readonly properties:
         | {
-            readonly reason: 'no_verdict' | 'empty_workflow'
+            readonly reason:
+              | 'no_verdict'
+              | 'empty_workflow'
+              | 'unreachable'
+              | 'busy'
+              | 'workspace'
+              | 'too_big'
+              | 'outdated'
+              | 'unreadable'
+              | 'switched_off'
           }
         | {
             readonly reason: 'unreadable_model_loader'
@@ -867,6 +876,13 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'help_center'
+    | 'selection_toolbox'
+    | 'job_failure'
+    | 'node_search'
+    | 'template_search'
+    | 'model_search'
+    | 'download_failure'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
@@ -1172,6 +1188,8 @@ export type AgentInputMethod =
   | 'suggestion'
   | 'edited'
   | 'error_context'
+  | 'selection_toolbox'
+  | 'selection_toolbox_suggestion'
 /**
  * A starter prompt by the slot it occupies in the empty state, not by the text
  * it shows: the copy is owned elsewhere and changes without the funnel
@@ -1185,6 +1203,7 @@ export type AgentStarterPromptId =
   | 'slot_3'
   | 'slot_4'
   | 'slot_5'
+  | 'fix_issues'
   | 'unregistered'
 /**
  * Where the free-use notice was placed, for the DES-1221 placement experiment.
@@ -1552,6 +1571,28 @@ export interface WidgetFavoriteToggledMetadata {
   source: 'right_side_panel'
 }
 
+/** PostHog variant keys of `$feature/prompt-editor-surface`. */
+export type PromptEditorSurfaceVariant = 'control' | 'panel'
+interface PromptEditorExperimentMetadata {
+  '$feature/prompt-editor-surface': PromptEditorSurfaceVariant
+}
+export interface PromptEditorExposureMetadata
+  extends Record<string, unknown>, PromptEditorExperimentMetadata {
+  variant: PromptEditorSurfaceVariant
+}
+/** An expanded text widget editor; `focus_view` is the full-screen dialog opened from the prompt panel. */
+export interface PromptEditorOpenedMetadata
+  extends Record<string, unknown>, Partial<PromptEditorExperimentMetadata> {
+  surface: 'dialog' | 'panel'
+  trigger: 'expand_button' | 'focus_view'
+}
+export interface PromptEditorClosedMetadata extends PromptEditorOpenedMetadata {
+  end_reason: 'close' | 'pagehide'
+  duration_ms: number
+  input_count: number
+  node_switch_count: number
+}
+
 /**
  * Fired once per duplicate link dropped during workflow load, when the loser
  * has a *different origin* from the survivor — i.e. a connection the file
@@ -1615,6 +1656,7 @@ export interface HelpResourceClickedMetadata {
     | 'manager'
     | 'release_notes'
     | 'status'
+    | 'agent'
   is_external: boolean
   source:
     | 'menu'
@@ -2020,6 +2062,10 @@ export interface TelemetryProvider {
   // Right side panel widget favorite events
   trackWidgetFavoriteToggled?(metadata: WidgetFavoriteToggledMetadata): void
 
+  trackPromptEditorExposure?(metadata: PromptEditorExposureMetadata): void
+  trackPromptEditorOpened?(metadata: PromptEditorOpenedMetadata): void
+  trackPromptEditorClosed?(metadata: PromptEditorClosedMetadata): void
+
   // Named values shadow-diff diagnostics
   trackNamedValuesShadowDiffMismatch?(
     metadata: NamedValuesShadowDiffMismatchMetadata
@@ -2219,6 +2265,10 @@ export const TelemetryEvents = {
   // Right Side Panel Widget Favorites
   WIDGET_FAVORITE_TOGGLED: 'app:widget_favorite_toggled',
 
+  PROMPT_EDITOR_EXPOSURE: 'app:prompt_editor_exposure',
+  PROMPT_EDITOR_OPENED: 'app:prompt_editor_opened',
+  PROMPT_EDITOR_CLOSED: 'app:prompt_editor_closed',
+
   // Named Values Shadow Diff (Comfy.Workflow.NamedValuesRestore diagnostics)
   NAMED_VALUES_SHADOW_DIFF_MISMATCH: 'app:named_values_shadow_diff_mismatch',
   NAMED_VALUES_SHADOW_DIFF_SUMMARY: 'app:named_values_shadow_diff_summary',
@@ -2334,6 +2384,9 @@ export type TelemetryEventProperties =
   | LocalMcpTelemetryEvent['properties']
   | CustomDeploymentTelemetryEvent['properties']
   | WidgetFavoriteToggledMetadata
+  | PromptEditorExposureMetadata
+  | PromptEditorOpenedMetadata
+  | PromptEditorClosedMetadata
   | NamedValuesShadowDiffMismatchMetadata
   | NamedValuesShadowDiffSummaryMetadata
   | LinkDedupDropMetadata

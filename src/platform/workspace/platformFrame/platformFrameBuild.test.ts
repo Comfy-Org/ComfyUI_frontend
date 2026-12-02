@@ -141,6 +141,28 @@ describe('keeping a build across a reload', () => {
     expect(readKeptBuild()).toEqual({ ...build, progress: null })
   })
 
+  it('reads back the model names it kept, so a reload lists them again', () => {
+    const build = startFollowing(
+      { ...started, models: ['a.safetensors'] },
+      undefined,
+      { accountId: 'uid-ana', workspaceId: 'ws-1' }
+    )
+    keepBuild(build)
+
+    expect(readKeptBuild()?.models).toEqual(['a.safetensors'])
+  })
+
+  it('reads back the Build name it kept', () => {
+    const build = startFollowing(
+      { ...started, buildName: 'Flux Studio' },
+      undefined,
+      { accountId: 'uid-ana', workspaceId: 'ws-1' }
+    )
+    keepBuild(build)
+
+    expect(readKeptBuild()?.buildName).toBe('Flux Studio')
+  })
+
   it('reads nothing once the build is forgotten', () => {
     keepBuild(following())
     forgetBuild()
