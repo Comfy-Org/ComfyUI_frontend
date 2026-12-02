@@ -72,7 +72,7 @@ export type BuildModelStep =
   | { kind: 'building'; step?: number; of?: number }
   | { kind: 'deploying' }
 
-type BuildModelUpdate =
+export type BuildModelUpdate =
   | { status: 'running'; buildStep: BuildModelStep }
   | { status: 'completed' }
   | { status: 'failed'; error?: string }
@@ -617,17 +617,8 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     }
   }
 
-  function canTakeBuildUpdate(
-    current: AssetDownload['status'],
-    next: BuildModelUpdate['status']
-  ) {
-    if (current === 'completed') return false
-    return next === 'completed' || !isDownloadFinished(current)
-  }
-
   function updateBuildModels(releaseId: string, update: BuildModelUpdate) {
     for (const download of buildModelsOf(releaseId)) {
-      if (!canTakeBuildUpdate(download.status, update.status)) continue
       download.status = update.status
       download.buildStep = 'buildStep' in update ? update.buildStep : undefined
       download.error = 'error' in update ? update.error : undefined
@@ -640,6 +631,12 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     for (const download of buildModelsOf(releaseId)) {
       if (isDownloadActive(download.status))
         downloads.value.delete(download.taskId)
+    }
+  }
+
+  function forgetBuildModels() {
+    for (const download of downloadList.value) {
+      if (download.source === 'build') downloads.value.delete(download.taskId)
     }
   }
 
@@ -691,6 +688,7 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     trackBuildModels,
     updateBuildModels,
     dropBuildModels,
+    forgetBuildModels,
     activeDownloads,
     finishedDownloads,
     hasActiveDownloads,

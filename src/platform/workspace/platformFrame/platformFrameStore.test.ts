@@ -724,6 +724,60 @@ describe('following a build after the dialog closes', () => {
       ])
     })
 
+    it('keeps the rows failed when progress arrives after a failure', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 5,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+    })
+
+    it('keeps the rows deploying when late build progress arrives', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+        frame
+      )
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 6,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+
+      expect(rows()[0].step).toEqual({ kind: 'deploying' })
+    })
+
+    it('clears the rows, finished or not, when the account changes', () => {
+      const { frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      replaceAccount()
+
+      expect(rows()).toEqual([])
+    })
+
     it('takes the rows away when the build starts again without models', () => {
       const { frame } = startModelBuild()
 

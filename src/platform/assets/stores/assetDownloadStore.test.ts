@@ -600,37 +600,34 @@ describe('useAssetDownloadStore', () => {
       expect(cancelled).toEqual({ ok: true, value: false })
     })
 
-    it('updates only the rows of its own release and keeps a finished row', () => {
+    it('updates only the rows of its own release', () => {
       const store = useAssetDownloadStore()
       store.trackBuildModels('r-2', ['a.safetensors'])
       store.trackBuildModels('r-3', ['c.safetensors'])
 
-      store.updateBuildModels('r-2', { status: 'completed' })
       store.updateBuildModels('r-2', { status: 'failed', error: 'late' })
 
       expect(
         store.downloadList.map((row) => [row.assetName, row.status, row.error])
       ).toEqual([
-        ['a.safetensors', 'completed', undefined],
+        ['a.safetensors', 'failed', 'late'],
         ['c.safetensors', 'running', undefined]
       ])
     })
 
-    it('lets a later ready replace a failed row but not progress', () => {
+    it('forgets every build row, finished or not, and keeps imports', () => {
       const store = useAssetDownloadStore()
-      store.trackBuildModels('r-2', ['a.safetensors'])
-
-      store.updateBuildModels('r-2', { status: 'failed', error: 'timeout' })
-      store.updateBuildModels('r-2', {
-        status: 'running',
-        buildStep: { kind: 'deploying' }
-      })
-      expect(store.downloadList[0].status).toBe('failed')
-
+      store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
       store.updateBuildModels('r-2', { status: 'completed' })
-      expect(
-        store.downloadList.map((row) => [row.status, row.error, row.progress])
-      ).toEqual([['completed', undefined, 1]])
+      store.trackBuildModels('r-3', ['c.safetensors'])
+      dispatch(createDownloadMessage({ status: 'running' }))
+
+      store.forgetBuildModels()
+
+      expect(store.downloadList.every((row) => row.source !== 'build')).toBe(
+        true
+      )
+      expect(store.downloadList).toHaveLength(1)
     })
 
     it('drops the unfinished rows of a release it stops following', () => {

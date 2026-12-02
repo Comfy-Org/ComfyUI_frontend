@@ -1,4 +1,8 @@
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
+import type {
+  BuildModelStep,
+  BuildModelUpdate
+} from '@/platform/assets/stores/assetDownloadStore'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
@@ -8,17 +12,30 @@ function addsModels(build: FollowedBuild): build is FollowedBuild & {
   return (build.models?.length ?? 0) > 0
 }
 
+function stepOf(build: FollowedBuild): BuildModelStep {
+  return build.stage === 'deploying'
+    ? { kind: 'deploying' }
+    : { kind: 'building', ...build.progress }
+}
+
+function rowUpdateFor(
+  build: FollowedBuild,
+  message: FrameMessage
+): BuildModelUpdate | null {
+  if (message.type === 'build-failed' || message.type === 'deploy-failed')
+    return { status: 'failed', error: message.reason }
+  if (message.type === 'deployment-ready' || build.stage === 'finishing')
+    return { status: 'completed' }
+  if (build.stage === 'failed') return null
+  return { status: 'running', buildStep: stepOf(build) }
+}
+
 export function showBuildModels(build: FollowedBuild): boolean {
   if (!addsModels(build)) return false
   useAssetDownloadStore().trackBuildModels(
     build.releaseId,
     build.models,
-    build.stage === 'deploying'
-      ? { kind: 'deploying' }
-      : {
-          kind: 'building',
-          ...build.progress
-        }
+    stepOf(build)
   )
   return true
 }
@@ -28,33 +45,8 @@ export function reflectInBuildModels(
   message: FrameMessage
 ) {
   if (!addsModels(build)) return
-  const rows = useAssetDownloadStore()
-  switch (message.type) {
-    case 'build-progress':
-      rows.updateBuildModels(build.releaseId, {
-        status: 'running',
-        buildStep: { kind: 'building', step: message.step, of: message.of }
-      })
-      return
-    case 'deploy-sent':
-      rows.updateBuildModels(build.releaseId, {
-        status: 'running',
-        buildStep: { kind: 'deploying' }
-      })
-      return
-    case 'deployment-ready':
-      rows.updateBuildModels(build.releaseId, { status: 'completed' })
-      return
-    case 'build-failed':
-    case 'deploy-failed':
-      rows.updateBuildModels(build.releaseId, {
-        status: 'failed',
-        error: message.reason
-      })
-      return
-    default:
-      return
-  }
+  const update = rowUpdateFor(build, message)
+  if (update) useAssetDownloadStore().updateBuildModels(build.releaseId, update)
 }
 
 export function finishBuildModels(build: FollowedBuild) {
@@ -67,4 +59,8 @@ export function finishBuildModels(build: FollowedBuild) {
 export function dropBuildModels(build: FollowedBuild | null) {
   if (!build || !addsModels(build)) return
   useAssetDownloadStore().dropBuildModels(build.releaseId)
+}
+
+export function forgetBuildModels() {
+  useAssetDownloadStore().forgetBuildModels()
 }

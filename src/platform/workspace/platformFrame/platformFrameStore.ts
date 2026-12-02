@@ -38,6 +38,7 @@ import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platfor
 import {
   dropBuildModels,
   finishBuildModels,
+  forgetBuildModels,
   reflectInBuildModels,
   showBuildModels
 } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
@@ -233,6 +234,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     for (const id of ownedNotices) toast.dismiss(id)
     ownedNotices.clear()
     buildNotice = undefined
+    forgetBuildModels()
     if (!session.value) return
     forgetBuild()
     close()

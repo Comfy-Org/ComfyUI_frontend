@@ -6201,6 +6201,7 @@
     "downloadsFailed": "{count} download failed | {count} downloads failed",
     "allDownloadsCompleted": "All downloads completed",
     "uploadsInLibrary": "{name} is in your library | {count} models are in your library",
+    "modelsInBuild": "{name} is in your build | {count} models are in your build",
     "noImportsInQueue": "No {filter} in queue",
     "failed": "Failed",
     "finished": "Finished",
