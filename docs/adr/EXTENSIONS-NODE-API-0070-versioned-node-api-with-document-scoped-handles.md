@@ -497,9 +497,9 @@ Host changes outside the folder:
   tab modified, as on main.
 - A background restore (`app.ts`, a workflow whose graph is not on screen)
   makes no document call.
-- `GraphCanvas.vue`, `src/scripts/app.ts`, `workflowService.ts`,
-  `themeService.ts` and `extensionLoader.ts` make every call into the API
-  through `useNodeApiHost()` (decision 7).
+- `GraphCanvas.vue`, `src/scripts/app.ts`, `workflowService.ts` and
+  `extensionLoader.ts` make every call into the API through
+  `useNodeApiHost()` (decision 7).
 - `src/scripts/changeTracker.ts` sets `restoreHistory` only for a state from
   its own undo or redo queue, and remembers each state an undo or redo
   pushed across a load and each state next to a load of another state into
