@@ -26,9 +26,19 @@ describe('entryPointAskKey', () => {
     expect(entryPointAskKey('model_search', 'cloud')).toBe(
       'agent.entryPoints.model_search.askCloud'
     )
+    expect(entryPointAskKey('workflow_issues', 'cloud')).toBe(
+      'agent.entryPoints.workflow_issues.ask'
+    )
     expect(entryPointAskKey('job_failure', 'cloud')).toBe(
       'agent.entryPoints.job_failure.ask'
     )
+  })
+
+  it('asks about one failed download or several', () => {
+    const key = entryPointAskKey('download_failure', 'local')
+
+    expect(i18n.global.t(key, 1)).toBe('Why did this download fail?')
+    expect(i18n.global.t(key, 2)).toBe('Why did these downloads fail?')
   })
 
   it('asks to fix one issue or several', () => {

@@ -95,9 +95,8 @@
               :sort-order="sortOrder"
               @node-click="handleNodeClick"
             />
-            <SidebarAskAgentRow
+            <NodeLibraryAskAgentRow
               v-if="agentQuery"
-              :label="$t(nodeSearchRowKeys({ canInstallPacks }).label)"
               :divided="!hasNoMatches"
               @click="askAgentAboutSearch"
             />
@@ -157,10 +156,9 @@ import { getProviderIcon } from '@/utils/categoryUtil'
 import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
-import SidebarAskAgentRow from './SidebarAskAgentRow.vue'
+import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
 import {
   nodeSearchAgentContext,
-  nodeSearchRowKeys,
   useCanInstallNodePacks
 } from '@/components/searchbox/nodeSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'

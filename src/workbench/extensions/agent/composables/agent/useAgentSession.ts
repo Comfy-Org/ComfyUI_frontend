@@ -292,6 +292,15 @@ function isTerminalTurnStatus(
   }
 }
 
+function pendingApprovalFromStreamingRows(
+  rows: AgentMessages
+): PendingAsk | undefined {
+  const row = rows.findLast(
+    (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
+  )
+  return row?.status === 'streaming' ? row.pending_ask : undefined
+}
+
 function mergeAdjacentTextParts(
   parts: AssistantMessage['parts']
 ): AssistantMessage['parts'] {
@@ -482,7 +491,12 @@ const pendingAskNotices = new Map<
   Map<string, { text: string; queuedAt: number }>
 >()
 let askNoticeSequence = 0
-const inFlightAskAnswers = new Map<string, { owner: string }>()
+interface InFlightAskAnswer {
+  owner: string
+  resumeRecovery?: () => void
+}
+
+const inFlightAskAnswers = new Map<string, InFlightAskAnswer>()
 
 function inFlightAskAnswerKey(owner: string, askId: string): string {
   return `${owner}\u0000${askId}`
@@ -754,6 +768,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let unsubscribe: (() => void) | null = null
   let unsubscribeStatus: (() => void) | null = null
   let unsubscribeSnapshotSettled: (() => void) | null = null
+  let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
   let receivedStatusSnapshot = false
@@ -771,6 +786,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     observedAt: number
   }
   const recoveringTurns = new Map<string, RunningRecovery>()
+  const recoveryWaitingForAnswerGrace = new Map<
+    string,
+    { turn: LiveTurn; askId: string }
+  >()
   interface PendingAskObservation {
     pendingAskId: string | undefined
     deliveredAskIds: Set<string>
@@ -974,6 +993,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     activeAskNoticeSink = askNoticeSink
     readyThreadId.value = null
     ownedGeneration = ++sessionGeneration
+    stopDeferredApprovalWatch?.()
+    recoveryWaitingForAnswerGrace.clear()
+    stopDeferredApprovalWatch = watch(
+      answeringAskIds,
+      resumeRecoveryAfterAnswerGrace
+    )
     connection = 'initial'
     receivedStatusSnapshot = false
     settleAnswersAfterChannelLoss(true)
@@ -1843,6 +1868,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unsubscribeSnapshotSettled = null
     for (const running of recoveringTurns.values()) running.controller.abort()
     recoveringTurns.clear()
+    stopDeferredApprovalWatch?.()
+    stopDeferredApprovalWatch = null
+    recoveryWaitingForAnswerGrace.clear()
     recoveryPendingAskObservations.clear()
     clearLateAskReports()
     const stoppedGeneration = ownedGeneration
@@ -3387,7 +3415,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
     let answerRetried = false
     const inFlightKey = inFlightAskAnswerKey(currentThreadId, askId)
-    const request = { owner: currentThreadId }
+    const request: InFlightAskAnswer = { owner: currentThreadId }
     inFlightAskAnswers.set(inFlightKey, request)
     const stillOwnsAnswer = () =>
       inFlightAskAnswers.get(inFlightKey) === request
@@ -3430,7 +3458,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       return false
     } finally {
-      if (stillOwnsAnswer()) inFlightAskAnswers.delete(inFlightKey)
+      if (stillOwnsAnswer()) {
+        inFlightAskAnswers.delete(inFlightKey)
+        request.resumeRecovery?.()
+      }
     }
   }
 
@@ -4438,7 +4469,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         : toAskResolution(event.data),
       event.data.thread_id,
       true,
-      undefined,
+      toTurnId(event.data.message_id),
       preserveSubmitted
     )
     if (preserveAnswering)
@@ -5019,6 +5050,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
     if (settleFinishedTurn(turn, outcome)) {
       recoveryPendingAskObservations.delete(key)
+      recoveryWaitingForAnswerGrace.delete(key)
       return true
     }
     if (outcome.kind !== 'streaming') {
@@ -5031,8 +5063,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       state.previousObservation !== undefined &&
       state.previousObservation.pendingAskId === pendingAskId
     trackDeliveredAsksAwaitingSnapshot(state, pendingAskId)
-    state.hasUnconfirmedObservation = !pendingAskConfirmed
-    reconcileStreamingApproval(
+    state.hasUnconfirmedObservation = !reconcileStreamingApproval(
       turn,
       outcome,
       cause,
@@ -5097,23 +5128,71 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return undefined
   }
 
+  function resumeRecoveryAfterAnswerGrace(): void {
+    for (const [key, { turn, askId }] of recoveryWaitingForAnswerGrace) {
+      const live = isTurnLive(turn, ownedGeneration)
+      if (live && answeringAskIds.value.has(askId)) continue
+      recoveryWaitingForAnswerGrace.delete(key)
+      if (live) void reconcileTurn(turn, 'hydrate')
+    }
+  }
+
   function reconcileStreamingApproval(
     turn: LiveTurn,
-    outcome: TurnOutcome,
+    outcome: Extract<TurnOutcome, { kind: 'streaming' }>,
     cause: RecoveryCause,
     pendingAskConfirmed: boolean,
     deliveredDuringPoll: ReadonlySet<string>
-  ): void {
-    if (outcome.kind !== 'streaming') return
+  ): boolean {
     if (pendingAskConfirmed)
       reconcileConfirmedApproval(turn, outcome, deliveredDuringPoll)
     if (
-      outcome.pendingAsk !== undefined &&
-      !conversationStore.isAskShown(turn, outcome.pendingAsk.ask_id) &&
-      conversationStore.hasApprovalShown(turn)
+      shouldDeferApprovalReplacement(
+        turn,
+        outcome.pendingAsk,
+        pendingAskConfirmed,
+        deliveredDuringPoll
+      )
     )
-      return
+      return false
+    recoveryWaitingForAnswerGrace.delete(recoveryKey(turn))
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
+    return pendingAskConfirmed
+  }
+
+  function shouldDeferApprovalReplacement(
+    turn: LiveTurn,
+    pendingAsk: PendingAsk | undefined,
+    confirmed: boolean,
+    protectedAskIds: ReadonlySet<string>
+  ): boolean {
+    if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
+      return false
+    const answeringAskId = [...answeringAskIds.value].find((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
+    if (answeringAskId !== undefined) {
+      const request = inFlightAskAnswers.get(
+        inFlightAskAnswerKey(turn.threadId, answeringAskId)
+      )
+      if (request) {
+        const generation = ownedGeneration
+        request.resumeRecovery = () => {
+          if (!stopped && isTurnLive(turn, generation))
+            void reconcileTurn(turn, 'hydrate')
+        }
+      } else {
+        recoveryWaitingForAnswerGrace.set(recoveryKey(turn), {
+          turn,
+          askId: answeringAskId
+        })
+      }
+      return true
+    }
+    if (!confirmed) return conversationStore.hasApprovalShown(turn)
+    return [...protectedAskIds].some((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
   }
 
   function reconcileConfirmedApproval(
@@ -5216,10 +5295,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function shouldRestoreApproval(
     turn: LiveTurn,
-    pendingAsk: PendingAsk | undefined,
+    pendingAsk: PendingAsk,
     snapshotConfirmed: boolean
-  ): pendingAsk is PendingAsk {
-    if (!pendingAsk) return false
+  ): boolean {
     if (!snapshotConfirmed && deliveredAsks.has(pendingAsk.ask_id)) return false
     if (conversationStore.submittedAskAnswer(pendingAsk.ask_id) !== undefined)
       return false
@@ -5425,7 +5503,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (latest && !isTerminalTurnStatus(latest.status))
         return {
           kind: 'streaming',
-          pendingAsk: latest.pending_ask
+          pendingAsk: pendingApprovalFromStreamingRows(rows)
         }
       return {
         kind: 'terminal',
@@ -5463,6 +5541,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const key of recoveryThreadMissingCounts.keys()) {
       if (recoveryKeyThreadId(key) === targetThreadId)
         recoveryThreadMissingCounts.delete(key)
+    }
+    for (const key of recoveryWaitingForAnswerGrace.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryWaitingForAnswerGrace.delete(key)
     }
     clearLateAskReports(targetThreadId)
     discardThreadAskWork(targetThreadId)
