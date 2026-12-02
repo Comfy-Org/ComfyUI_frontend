@@ -826,6 +826,53 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
 
+  it('sends a pending blank canvas prompt as the first message', async () => {
+    const posted: string[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          posted.push(String(init.body))
+          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/blank.json')
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = 'A knitted octopus playing jazz'
+
+    await screen.findByRole('button', { name: 'Stop' })
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
+      'A knitted octopus playing jazz'
+    )
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+  })
+
+  it('sends a blank canvas prompt set before the panel mounts', async () => {
+    const posted: string[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          posted.push(String(init.body))
+          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/blank.json')
+    useAgentPanelStore().pendingSendPrompt = 'A knitted octopus playing jazz'
+    renderWithSelectedTarget()
+
+    await screen.findByRole('button', { name: 'Stop' })
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
+      'A knitted octopus playing jazz'
+    )
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+  })
+
   it('opens directly to the composer without another dialog', async () => {
     const history = useAgentChatHistoryStore()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })

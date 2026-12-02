@@ -876,6 +876,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'activation'
     | 'error_context'
     | 'cloud_button'
+    | 'blank_canvas'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'
