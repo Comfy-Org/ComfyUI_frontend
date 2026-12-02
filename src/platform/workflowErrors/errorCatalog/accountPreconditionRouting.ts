@@ -69,6 +69,16 @@ export function promptErrorHasLockedCredits(error: unknown): boolean {
   )
 }
 
+/** Cloud's run refusal says free runs were withheld because the session did not sign in with Google. */
+export function promptErrorNeedsGoogleSignIn(error: unknown): boolean {
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    'reason' in error &&
+    error.reason === 'google_sign_in_required'
+  )
+}
+
 type PromptRefusal =
   | { precondition: AccountPrecondition }
   | { messageKey: string }

@@ -19,6 +19,7 @@ interface AccountPreconditionContext {
   creditsLocked?: boolean
   refusalType?: string
   runRefused?: boolean
+  googleSignInRequired?: boolean
 }
 
 function subscriptionDialogOptions(context: AccountPreconditionContext) {
@@ -28,7 +29,8 @@ function subscriptionDialogOptions(context: AccountPreconditionContext) {
       creditsLocked: context.creditsLocked
     }),
     ...(context.refusalType && { refusalType: context.refusalType }),
-    ...(context.runRefused && { runRefused: true })
+    ...(context.runRefused && { runRefused: true }),
+    ...(context.googleSignInRequired && { googleSignInRequired: true })
   }
 }
 

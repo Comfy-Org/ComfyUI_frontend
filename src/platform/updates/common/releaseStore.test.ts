@@ -53,7 +53,7 @@ beforeEach(() => {
     return null
   })
   vi.mocked(useSettingStore().get).mockImplementation(get)
-  vi.mocked(useSettingStore().set).mockResolvedValue(undefined)
+  vi.mocked(useSettingStore().set).mockResolvedValue({ status: 'saved' })
   vi.mocked(useSettingStore().setMany).mockResolvedValue(undefined)
   const getFormFactor = vi.fn(() => 'git-windows')
   useSystemStatsStore().systemStats = fromPartial({
