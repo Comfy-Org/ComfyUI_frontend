@@ -6534,7 +6534,8 @@
     "bestMatch": "Best match",
     "recent": "Recent",
     "clearSearch": "Clear search",
-    "finding": "Finding…"
+    "finding": "Finding…",
+    "noMatches": "No matches"
   },
   "agent": {
     "previewAsset": "Preview {name}",

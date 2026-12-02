@@ -22,7 +22,7 @@
       >
         <InputGroup class="h-12 rounded-full border border-border shadow-md">
           <InputGroupAddon class="pl-3.75">
-            <i class="icon-[lucide--astroid]" aria-hidden="true" />
+            <i class="icon-[lucide--search]" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
             ref="inputRef"

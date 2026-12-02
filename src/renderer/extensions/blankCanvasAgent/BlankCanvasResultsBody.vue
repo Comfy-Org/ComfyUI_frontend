@@ -1,5 +1,8 @@
 <template>
   <div class="flex min-h-0 flex-col overflow-y-auto">
+    <h2 v-if="!hasRows" role="status" :class="sectionLabelClass">
+      {{ t('blankCanvasAgent.noMatches') }}
+    </h2>
     <BlankCanvasTemplateResult
       v-if="list.topHit"
       :key="list.topHit.name"
@@ -87,6 +90,12 @@ const templateSections = computed(() =>
     },
     { key: 'apps', label: t('blankCanvasAgent.apps'), templates: list.apps }
   ].filter((section) => section.templates.length > 0)
+)
+
+const hasRows = computed(() =>
+  list.targets.some(
+    (target) => target.kind === 'template' || target.kind === 'saved'
+  )
 )
 
 const coverageByName = computed(
