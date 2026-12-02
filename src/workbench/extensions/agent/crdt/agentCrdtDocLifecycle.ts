@@ -143,15 +143,15 @@ export class AgentCrdtDocLifecycle {
   // The workflow id last notified (reportError + onGaveUp) for a permanent
   // refusal. A reconnect to the SAME workflow answered with the SAME
   // permanent code is one unchanged fact, not a new one - re-arm only when
-  // the target actually changes (retarget/doc_reset) or a subscribe for it
+  // the target or lineage changes, the tab activity changes, or a subscribe
   // actually succeeds (`onSubscribeConfirmed`), never on a bare reconnect
   // that never recovers. See `resetNotifiedGiveUp`.
   private lastNotifiedGiveUpWorkflowId: string | null = null
   // Stale-ack race: an ack-timeout resubscribe can leave the OLDER attempt
   // still outstanding at the doc-host while a NEWER one (sent on the same
-  // lineage) confirms first. A confirm and a permanent refusal can never
+  // lineage) confirms first. A confirm and a refusal can never
   // both be the answer to the SAME subscribe, so once this is true, any
-  // permanent refusal that arrives before another subscribe is sent cannot
+  // refusal that arrives before another subscribe is sent cannot
   // be answering the one that just confirmed - it must be the older
   // attempt's late answer - and `onSubscribeRefused` discards it instead of
   // tearing down the confirm's own probe/latch. Cleared by the next actual
@@ -209,10 +209,14 @@ export class AgentCrdtDocLifecycle {
     if (workflowId !== null) this.persistConfirmedDocId(workflowId)
   }
 
+  isLateSubscribeRefusal(): boolean {
+    return this.confirmedSinceLastSend
+  }
+
   /** Returns whether this refusal newly triggered a give-up notification. */
   onSubscribeRefused(code?: string): boolean {
+    if (this.isLateSubscribeRefusal()) return false
     if (code !== undefined && isPermanentSubscribeRefusalCode(code)) {
-      if (this.confirmedSinceLastSend) return false
       const supersedesRecoverableGiveUp = this.recoverableGiveUpReason !== null
       this.recoverableGiveUpReason = null
       if (supersedesRecoverableGiveUp) this.gaveUp = false
@@ -331,6 +335,7 @@ export class AgentCrdtDocLifecycle {
   resetForActivityChange(): void {
     this.resetForNewAttempt()
     this.silenceReconnectSpent = false
+    this.resetNotifiedGiveUp()
   }
 
   /** Starts a fresh reporting episode when the target or document lineage changes. */
@@ -359,8 +364,8 @@ export class AgentCrdtDocLifecycle {
   /**
    * Lets a permanent refusal for a different episode of the same workflow
    * id notify again. Called when the subscribed target actually changes
-   * (retarget), its lineage restarts (`doc_reset`), or it actually confirms
-   * (`onSubscribeConfirmed`) - never on a bare reconnect that never
+   * (retarget), its lineage restarts (`doc_reset`), the tab changes activity,
+   * or it confirms (`onSubscribeConfirmed`) - never on a bare reconnect that never
    * recovers, which keeps the same episode and the same unrecoverable fact.
    */
   private resetNotifiedGiveUp(): void {
@@ -489,24 +494,22 @@ export class AgentCrdtDocLifecycle {
             feature_area: 'agent',
             operation: 'sync',
             outcome: 'gave_up',
-            ...this.giveUpDiagnosticTags()
-          }
+            ...(this.lastRetryableRefusalCode !== null && {
+              refusal_code: this.lastRetryableRefusalCode
+            })
+          },
+          ...(this.lastConfirmedAt !== null && {
+            context: {
+              since_confirm_s: Math.max(
+                0,
+                Math.round((Date.now() - this.lastConfirmedAt) / 1000)
+              )
+            }
+          })
         }
       )
     }
     this.onGaveUp(reason)
-  }
-
-  private giveUpDiagnosticTags(): Record<string, string | number> {
-    const tags: Record<string, string | number> = {}
-    if (this.lastRetryableRefusalCode !== null)
-      tags.refusal_code = this.lastRetryableRefusalCode
-    if (this.lastConfirmedAt !== null)
-      tags.since_confirm_s = Math.max(
-        0,
-        Math.round((Date.now() - this.lastConfirmedAt) / 1000)
-      )
-    return tags
   }
 
   private clearSubscribeRetry(): void {

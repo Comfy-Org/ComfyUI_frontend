@@ -1181,6 +1181,7 @@ function startAgentCrdtFollower(
       lineageSeq?: number
     } | null
     const ok = detail?.ok === true
+    if (!ok && lifecycle.isLateSubscribeRefusal()) return
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
@@ -1285,7 +1286,10 @@ function startAgentCrdtFollower(
         ? (event.detail as { workflowId?: string })
         : undefined
     incrementOutcome('reset')
-    if (!isCurrentWorkflow(detail?.workflowId)) return
+    if (typeof detail?.workflowId !== 'string') return
+    if (detail.workflowId !== subscribedWorkflowId.value) return
+    lifecycle.clearForNewDocument()
+    if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)
     reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
     sender.abortAll()
@@ -1297,7 +1301,6 @@ function startAgentCrdtFollower(
     updatesApplied.value = 0
     lastFrameType.value = event.type
     lifecycle.clearStaleProbe()
-    lifecycle.clearForNewDocument()
     pendingLiveNodeIds.clear()
     recordDevEvent(
       'doc_reset',

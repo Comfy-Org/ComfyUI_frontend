@@ -478,6 +478,8 @@ export class LayoutFollowerBridge extends EventTarget {
     if (!(event instanceof CustomEvent)) return
     const subscribed = event.detail as DocSubscribed
     if (subscribed.workflowId !== this.sentWorkflowId) return
+    // Once this attempt confirmed, a refusal belongs to an earlier send.
+    if (!subscribed.ok && this.ackSeq !== null) return
     this.reseedToken =
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&

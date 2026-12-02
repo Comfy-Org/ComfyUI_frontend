@@ -30,17 +30,23 @@ test.describe(
       page
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
-      agent.refuseDocSubscribes('overloaded', 2)
+      const [nodeId] = AGENT_NODE_IDS
+      agent.hostSocket.refuseSubscribes('overloaded', 2, () => {
+        agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      })
+      agent.hostSocket.answerSubscribesWith((stateVector, host) => {
+        const lateRefusal = host.subscribeRefused('overloaded')
+        return [
+          host.subscribed(),
+          { ...lateRefusal, data: { ...lateRefusal.data, code: 'overloaded' } },
+          host.catchUp(stateVector)
+        ]
+      })
       await agent.setUp()
       await agent.openAndTarget()
       await agent.sendPrompt('add a load image node')
-      await expect
-        .poll(() => agent.hostSocket.subscribeCount(), { timeout: 30_000 })
-        .toBe(1)
+      await agent.hostSocket.waitForSubscribe()
 
-      const [nodeId] = AGENT_NODE_IDS
-      agent.applyAndBroadcast([addLoadImageNode(nodeId, 0)])
-      expect(agent.hostNodeIds()).toContain(String(nodeId))
       agent.reportToolCall('add_node', 'call-add-one')
       agent.finishTurn('Added a Load Image node.')
 
@@ -55,14 +61,15 @@ test.describe(
       page
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
-      agent.refuseDocSubscribes('unauthorized', 1)
+      const [nodeId] = AGENT_NODE_IDS
+      agent.hostSocket.refuseSubscribes('unauthorized', 1, () => {
+        agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      })
       await agent.setUp()
       await agent.openAndTarget()
       await agent.sendPrompt('add a load image node')
       await agent.hostSocket.waitForSubscribe()
 
-      const [nodeId] = AGENT_NODE_IDS
-      agent.applyOnHost([addLoadImageNode(nodeId, 0)])
       agent.reportToolCall('add_node', 'call-add-one')
       agent.finishTurn('Added a Load Image node.')
 

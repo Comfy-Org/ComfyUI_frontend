@@ -522,6 +522,7 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
     lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused()
 
     vi.advanceTimersByTime(499)
@@ -678,12 +679,13 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(resubscribe).not.toHaveBeenCalled()
   })
 
-  it('tags the give-up with the last refusal code and time since confirm', () => {
+  it('reports the refusal code and keeps elapsed seconds in context', () => {
     const { lifecycle, onGaveUp } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeConfirmed()
     vi.setSystemTime(Date.now() + 3_600_000)
 
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
       lifecycle.onSubscribeRefused('unauthorized')
       vi.runOnlyPendingTimers()
@@ -694,12 +696,12 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       ...GAVE_UP_REPORT,
       tags: {
         ...GAVE_UP_REPORT.tags,
-        refusal_code: 'unauthorized',
-        since_confirm_s: expect.any(Number)
-      }
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
     })
-    const tags = vi.mocked(reportError).mock.calls[0][1].tags
-    expect(tags?.since_confirm_s).toBeGreaterThanOrEqual(3600)
+    const context = vi.mocked(reportError).mock.calls[0][1].context
+    expect(context?.since_confirm_s).toBeGreaterThanOrEqual(3600)
   })
 
   it.for(['clearForRetarget', 'clearForNewDocument'] as const)(
@@ -708,6 +710,7 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       const { lifecycle, onGaveUp } = wire()
       lifecycle.onSubscribeSent(WORKFLOW_ID)
       lifecycle.onSubscribeConfirmed()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
       lifecycle.onSubscribeRefused('unauthorized')
       vi.setSystemTime(Date.now() + 3_600_000)
 
@@ -729,6 +732,7 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     const { lifecycle, onGaveUp } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused('unauthorized')
     vi.setSystemTime(Date.now() + 3_600_000)
 
@@ -741,9 +745,9 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       ...GAVE_UP_REPORT,
       tags: {
         ...GAVE_UP_REPORT.tags,
-        refusal_code: 'unauthorized',
-        since_confirm_s: expect.any(Number)
-      }
+        refusal_code: 'unauthorized'
+      },
+      context: { since_confirm_s: expect.any(Number) }
     })
   })
 
