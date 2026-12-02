@@ -2,11 +2,13 @@ import { copyFile, readFile } from 'node:fs/promises'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
+import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { framedImageAspect } from '@e2e/fixtures/utils/framedImageAspect'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -22,6 +24,32 @@ const FRAMED_IMAGES = [
   { name: 'picker-transparent-512x512.png', width: 512, height: 512 },
   { name: 'picker-tiny-24x24.png', width: 24, height: 24 }
 ]
+
+async function uploadInputImage(
+  comfyPage: ComfyPage,
+  comfyFiles: {
+    deleteAfterTest(file: { filename: string; type?: string }): void
+  },
+  name: string,
+  asset: string
+) {
+  const response = await comfyPage.page.request.post(
+    `${comfyPage.url}/api/upload/image`,
+    {
+      multipart: {
+        image: {
+          name,
+          mimeType: name.endsWith('.png') ? 'image/png' : 'image/webp',
+          buffer: await readFile(assetPath(asset))
+        },
+        overwrite: 'true',
+        type: 'input'
+      }
+    }
+  )
+  expect(response.ok()).toBe(true)
+  comfyFiles.deleteAfterTest({ filename: name, type: 'input' })
+}
 
 async function framedAspects(dropdown: WidgetSelectDropdownFixture) {
   const search = dropdown.menu.getByRole('textbox')
@@ -155,24 +183,9 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
     }) => {
       const { page } = comfyPage
       await Promise.all(
-        FRAMED_IMAGES.map(async ({ name }) => {
-          const response = await page.request.post(
-            `${comfyPage.url}/api/upload/image`,
-            {
-              multipart: {
-                image: {
-                  name,
-                  mimeType: name.endsWith('.png') ? 'image/png' : 'image/webp',
-                  buffer: await readFile(assetPath(`images/${name}`))
-                },
-                overwrite: 'true',
-                type: 'input'
-              }
-            }
-          )
-          expect(response.ok()).toBe(true)
-          comfyFiles.deleteAfterTest({ filename: name, type: 'input' })
-        })
+        FRAMED_IMAGES.map(({ name }) =>
+          uploadInputImage(comfyPage, comfyFiles, name, `images/${name}`)
+        )
       )
       await comfyPage.workflow.reloadAndWaitForApp()
 
@@ -193,6 +206,64 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
           aspectLog2: expect.closeTo(Math.log2(width / height), 1)
         }))
       )
+    })
+
+    test('clamps a long name to two lines and shows it whole on hover or long press', async ({
+      comfyPage,
+      comfyFiles
+    }) => {
+      const { page } = comfyPage
+      const longName =
+        'a-generated-image-name-long-enough-to-need-more-than-two-lines-in-a-tile.webp'
+      await uploadInputImage(
+        comfyPage,
+        comfyFiles,
+        longName,
+        'images/picker-portrait-768x1024.webp'
+      )
+      await comfyPage.workflow.reloadAndWaitForApp()
+      const trigger = comfyPage.vueNodes
+        .getNodeByTitle('Load Image')
+        .getByRole('button', { name: 'image', exact: true })
+      const dropdown = WidgetSelectDropdownFixture.fromTrigger(trigger)
+      await dropdown.open()
+      await dropdown.menu.getByRole('textbox').fill(longName)
+      const label = dropdown.menu.getByText(longName, { exact: true })
+      const tooltip = new Tooltip(page).named(longName)
+
+      await test.step('the name takes at most two lines', async () => {
+        const lineHeight = await label.evaluate((el) =>
+          parseFloat(getComputedStyle(el).lineHeight)
+        )
+        await expect
+          .poll(async () => (await label.boundingBox())?.height ?? 0)
+          .toBeLessThanOrEqual(lineHeight * 2 + 1)
+      })
+
+      await test.step('hovering the name shows it whole', async () => {
+        await label.hover()
+        await expect(tooltip).toBeVisible()
+        await page.mouse.move(0, 0)
+        await expect(tooltip).toBeHidden()
+      })
+
+      await test.step('a long press shows it whole without selecting the image', async () => {
+        const box = (await label.boundingBox())!
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+        const client = await page.context().newCDPSession(page)
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [point]
+        })
+        await expect(tooltip).toBeVisible()
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: []
+        })
+        await expect(tooltip).toBeHidden()
+        await expect(trigger).toContainText('example.png')
+        await expect(dropdown.menu).toBeVisible()
+      })
     })
 
     test.describe('in a viewport shorter than the image picker', () => {

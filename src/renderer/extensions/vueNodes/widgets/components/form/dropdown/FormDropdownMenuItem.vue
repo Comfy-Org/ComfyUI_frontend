@@ -183,14 +183,13 @@ function handleVideoLoad(event: Event) {
         })
       "
     >
-      <Tooltip :disabled="layout !== 'grid'">
+      <Tooltip>
         <TooltipTrigger as-child>
           <span
             :class="
               cn(
-                'line-clamp-2 block overflow-hidden text-xs wrap-break-word',
+                'line-clamp-2 text-xs wrap-break-word',
                 'transition-colors duration-150',
-                // selection
                 !!selected && 'text-foreground'
               )
             "
