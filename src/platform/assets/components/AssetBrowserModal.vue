@@ -289,11 +289,12 @@ const agentQuery = computed(() =>
 
 function askAgentAboutSearch() {
   const query = agentQuery.value
-  if (props.nodeType === undefined) handleClose()
+  const { nodeType, pickingFor } = props
+  handleClose()
   void askAgentPort.askAgentAboutIssues(
     modelSearchAgentContext(query, {
       folder: activeCategoryTag.value,
-      nodeType: props.nodeType
+      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined
     })
   )
 }

@@ -3,31 +3,50 @@ import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoin
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { entryPointRowKeys } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
-interface ModelSearchTarget {
-  folder?: string
-  nodeType?: string
+interface ModelPickTarget {
+  nodeId: string
+  nodeType: string
+  nodeTitle?: string
+  widgetName: string
 }
 
-function targetDetails({ folder, nodeType }: ModelSearchTarget) {
+interface ModelSearchTarget {
+  folder?: string
+  pick?: ModelPickTarget
+}
+
+function targetDetails({ folder, pick }: ModelSearchTarget) {
   const lines = [
     folder && `Folder: ${folder}`,
-    nodeType && `For node: ${nodeType}`
+    pick && `Widget: ${pick.widgetName}`
   ].filter(Boolean)
   return lines.length > 0 ? lines.join('\n') : undefined
 }
 
-/** The Ask agent context for a model search the person wants help with. */
+function searchMessage(label: string, pick: ModelPickTarget | undefined) {
+  return pick
+    ? `Searched for a model for the "${pick.widgetName}" input of this node and found no match for "${label}". Find one, download it if needed, and set it on that input.`
+    : `Searched the model library for "${label}" and found no matching model.`
+}
+
+/** The Ask agent context for a model search; a node pick lets the agent finish it. */
 export function modelSearchAgentContext(
   query: string,
   target: ModelSearchTarget = {}
 ): AgentErrorContext {
   const label = query.trim()
+  const { pick } = target
   const details = targetDetails(target)
   return buildEntryPointContext('model_search', {
     label,
     problems: [
       {
-        message: `Searched the model library for "${label}" and found no matching model.`,
+        message: searchMessage(label, pick),
+        ...(pick && {
+          nodeId: pick.nodeId,
+          nodeType: pick.nodeType,
+          ...(pick.nodeTitle && { nodeTitle: pick.nodeTitle })
+        }),
         ...(details && { details })
       }
     ]

@@ -240,12 +240,17 @@ describe('AssetBrowserModal', () => {
       expect(onClose).toHaveBeenCalled()
     })
 
-    it('keeps the browser open when it was opened from a node to pick a model', async () => {
+    it('closes the browser and hands the node pick to the agent when opened from a widget', async () => {
       askAgentPort.canAskAgent.value = true
       const user = userEvent.setup()
       const onClose = vi.fn()
       renderModal({
         nodeType: 'CheckpointLoaderSimple',
+        pickingFor: {
+          nodeId: '12',
+          nodeTitle: 'Load Checkpoint',
+          widgetName: 'ckpt_name'
+        },
         overrideAssets: [createTestAsset('a', 'Flux dev', 'checkpoints')],
         onClose
       })
@@ -255,9 +260,19 @@ describe('AssetBrowserModal', () => {
       await user.click(askLink()!)
 
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith(
-        expect.objectContaining({ entryPoint: 'model_search' })
+        expect.objectContaining({
+          entryPoint: 'model_search',
+          problems: [
+            expect.objectContaining({
+              nodeId: '12',
+              nodeType: 'CheckpointLoaderSimple',
+              nodeTitle: 'Load Checkpoint',
+              details: expect.stringContaining('Widget: ckpt_name')
+            })
+          ]
+        })
       )
-      expect(onClose).not.toHaveBeenCalled()
+      expect(onClose).toHaveBeenCalled()
     })
 
     it('leaves the agent out when it is off', async () => {

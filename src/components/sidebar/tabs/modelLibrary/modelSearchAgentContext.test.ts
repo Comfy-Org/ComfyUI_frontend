@@ -18,14 +18,33 @@ describe('modelSearchAgentContext', () => {
     })
   })
 
-  it('names the folder and the node the model is for, when known', () => {
+  it('names the folder it searched', () => {
     const [problem] = modelSearchAgentContext('juggernaut', {
-      folder: 'checkpoints',
-      nodeType: 'CheckpointLoaderSimple'
+      folder: 'checkpoints'
     }).problems
 
-    expect(problem.details).toBe(
-      'Folder: checkpoints\nFor node: CheckpointLoaderSimple'
-    )
+    expect(problem.details).toBe('Folder: checkpoints')
+  })
+
+  it('carries the node widget the person was picking for, so the agent can set it', () => {
+    const [problem] = modelSearchAgentContext('juggernaut', {
+      folder: 'checkpoints',
+      pick: {
+        nodeId: '12',
+        nodeType: 'CheckpointLoaderSimple',
+        nodeTitle: 'Load Checkpoint',
+        widgetName: 'ckpt_name'
+      }
+    }).problems
+
+    expect(problem).toEqual({
+      category: 'search_no_results',
+      message:
+        'Searched for a model for the "ckpt_name" input of this node and found no match for "juggernaut". Find one, download it if needed, and set it on that input.',
+      nodeId: '12',
+      nodeType: 'CheckpointLoaderSimple',
+      nodeTitle: 'Load Checkpoint',
+      details: 'Folder: checkpoints\nWidget: ckpt_name'
+    })
   })
 })
