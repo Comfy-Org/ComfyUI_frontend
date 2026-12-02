@@ -7,12 +7,12 @@
     data-testid="blank-canvas-agent-open-file"
     @click="pickFile"
   >
-    <i class="icon-[lucide--upload] size-3.5" />
+    <i class="icon-[lucide--folder-open] size-3.5" />
     {{ t('blankCanvasAgent.openFile') }}
   </Button>
   <BlankCanvasActionCard
     v-else
-    icon="icon-[lucide--upload]"
+    icon="icon-[lucide--folder-open]"
     :title="t('blankCanvasAgent.openFile')"
     :subtitle="t('blankCanvasAgent.openFileHint')"
     :highlighted
