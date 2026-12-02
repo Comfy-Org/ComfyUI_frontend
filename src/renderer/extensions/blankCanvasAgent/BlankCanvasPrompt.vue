@@ -42,17 +42,12 @@
               @keydown.escape.prevent="query = ''"
             />
             <InputGroupAddon
-              v-if="!query && !searchFocused && shortcutHint"
+              v-if="!query && !searchFocused && shortcutCombo"
               align="inline-end"
               class="pr-4"
+              data-testid="blank-canvas-agent-shortcut-hint"
             >
-              <Badge
-                variant="outline"
-                class="text-muted-foreground"
-                data-testid="blank-canvas-agent-shortcut-hint"
-              >
-                {{ shortcutHint }}
-              </Badge>
+              <KeyComboDisplay :key-combo="shortcutCombo" />
             </InputGroupAddon>
             <InputGroupAddon
               v-if="query"
@@ -138,7 +133,7 @@ import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
+import KeyComboDisplay from '@/platform/keybindings/components/KeyComboDisplay.vue'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
@@ -155,7 +150,7 @@ import { useSavedWorkflows } from './useSavedWorkflows'
 import { startScreenExitClasses } from './startScreenExit'
 import {
   onStartScreenSearchFocusRequest,
-  useStartScreenSearchHint
+  useStartScreenSearchCombo
 } from './startScreenSearchShortcut'
 import PrototypeStatePanel from './prototype/PrototypeStatePanel.vue'
 import ShellScrim from './prototype/ShellScrim.vue'
@@ -206,7 +201,7 @@ function clearQuery(): void {
   focusSearch()
 }
 onStartScreenSearchFocusRequest(focusSearch)
-const shortcutHint = useStartScreenSearchHint()
+const shortcutCombo = useStartScreenSearchCombo()
 const { focused: searchFocused } = useFocusWithin(searchRef)
 
 const prototypeStates = usePrototypeStates()

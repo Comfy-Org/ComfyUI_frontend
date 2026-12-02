@@ -6,7 +6,7 @@
     :class="
       cn(
         resultRowClass,
-        'group/row hover:bg-secondary',
+        'group/row hover:bg-secondary/50',
         active && 'bg-secondary',
         busy && 'pointer-events-none opacity-60'
       )

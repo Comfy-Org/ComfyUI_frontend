@@ -35,15 +35,13 @@ export type BlankCanvasTarget =
   | { kind: 'saved'; row: SavedWorkflowRow }
 
 export interface BlankCanvasResultList {
-  topHit: TemplateInfo | null
   workflows: TemplateInfo[]
-  apps: TemplateInfo[]
   recent: SavedWorkflowRow[]
   targets: BlankCanvasTarget[]
   enterDefault: BlankCanvasTarget | null
 }
 
-/** Mar's results menu: best match, Workflows, Apps, Recent, then See all and the agent, always last. */
+/** Mar's results menu: Recent, Workflows, then See all and the agent, always last. */
 export function buildResultList({
   templates,
   strong,
@@ -55,11 +53,9 @@ export function buildResultList({
   saved: SavedWorkflowRow[]
   canAskAgent: boolean
 }): BlankCanvasResultList {
-  // Sections run Recent, Workflows, Apps, each in match order, so a strong
-  // match leads its own section and keeps its Best match label.
-  const topHit = strong ? (templates.at(0) ?? null) : null
-  const workflows = templates.filter((template) => !template.isApp)
-  const apps = templates.filter((template) => template.isApp)
+  // Sections run Recent, then Workflows in match order. A strong match is
+  // preselected in its own section; otherwise the first row is.
+  const workflows = templates
 
   const asTemplate = (template: TemplateInfo): BlankCanvasTarget => ({
     kind: 'template',
@@ -67,8 +63,7 @@ export function buildResultList({
   })
   const resultRows: BlankCanvasTarget[] = [
     ...saved.map((row): BlankCanvasTarget => ({ kind: 'saved', row })),
-    ...workflows.map(asTemplate),
-    ...apps.map(asTemplate)
+    ...workflows.map(asTemplate)
   ]
   const agent: BlankCanvasTarget[] = canAskAgent ? [{ kind: 'agent' }] : []
   const targets: BlankCanvasTarget[] = [
@@ -76,13 +71,14 @@ export function buildResultList({
     { kind: 'seeAll' },
     ...agent
   ]
+  const topTemplate = strong ? workflows.at(0) : undefined
   return {
-    topHit,
     workflows,
-    apps,
     recent: saved,
     targets,
-    enterDefault: resultRows.at(0) ?? agent.at(0) ?? { kind: 'seeAll' }
+    enterDefault: topTemplate
+      ? asTemplate(topTemplate)
+      : (resultRows.at(0) ?? agent.at(0) ?? { kind: 'seeAll' })
   }
 }
 
@@ -98,9 +94,7 @@ export function sameTarget(
 }
 
 const PENDING_LIST: BlankCanvasResultList = {
-  topHit: null,
   workflows: [],
-  apps: [],
   recent: [],
   targets: [],
   enterDefault: null
@@ -135,8 +129,11 @@ export function useBlankCanvasSearch(
       () => systemStatsStore.systemStats?.system.os
     )
     return createTemplateSearchIndex(
-      templatesStore.enhancedTemplates.filter((template) =>
-        isTemplateVisibleForDistributions(template, distributions)
+      // Apps are left out: they cannot open as a tab on Cloud or Desktop.
+      templatesStore.enhancedTemplates.filter(
+        (template) =>
+          !template.isApp &&
+          isTemplateVisibleForDistributions(template, distributions)
       )
     )
   })

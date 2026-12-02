@@ -110,8 +110,8 @@ const shellOptions = [
   { value: 'hideToolbars', label: label('shellHideToolbars') }
 ] as const
 const cardOptions = [
-  { value: 'compact', label: label('cardsCompact') },
-  { value: 'large', label: label('cardsLarge') }
+  { value: 'large', label: label('cardsLarge') },
+  { value: 'compact', label: label('cardsCompact') }
 ] as const
 const openFileOptions = [
   { value: 'card', label: label('openFileCard') },

@@ -5,7 +5,6 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { formatDownloadSize, templateResultDetails } from './resultDetails'
 
 const LABELS: Record<string, string> = {
-  'blankCanvasAgent.app': 'App',
   'blankCanvasAgent.videoGeneration': 'Video generation',
   'blankCanvasAgent.imageGeneration': 'Image generation',
   'blankCanvasAgent.partner': 'Partner'
@@ -57,14 +56,6 @@ describe('templateResultDetails', () => {
   it('leaves out what the catalog does not say, even with a thumbnail type', () => {
     expect(templateResultDetails(template({ mediaType: 'video' }), { t })).toBe(
       ''
-    )
-  })
-
-  it('just says App for apps', () => {
-    const app = template({ isApp: true, openSource: false })
-
-    expect(templateResultDetails(app, { downloadBytes: 1024 ** 3, t })).toBe(
-      'App'
     )
   })
 })

@@ -6495,7 +6495,7 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "blankCanvasAgent": {
-    "placeholder": "Search workflows and apps, or ask the agent",
+    "placeholder": "Search workflows, or ask the agent",
     "inputLabel": "Describe what you want to make",
     "askTheAgent": "Ask the agent",
     "templates": "Workflow templates",
@@ -6546,10 +6546,7 @@
       "sidePanelHide": "Hide"
     },
     "workflows": "Workflows",
-    "apps": "Apps",
-    "app": "App",
     "seeAllResults": "See all results",
-    "bestMatch": "Best match",
     "recent": "Recent",
     "clearSearch": "Clear search",
     "finding": "Finding…",

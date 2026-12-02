@@ -33,21 +33,11 @@ export function onStartScreenSearchFocusRequest(focus: () => void): void {
   watch(focusRequests, focus)
 }
 
-function isMac(): boolean {
-  return /Mac|iPhone|iPad/.test(navigator.userAgent)
-}
-
-/** The bound keys as a hint, such as "⌘ /" on Mac or "Ctrl /" elsewhere. */
-export function useStartScreenSearchHint() {
+/** The keys bound to the command now, so the hint follows a rebind. */
+export function useStartScreenSearchCombo() {
   const keybindingStore = useKeybindingStore()
-  return computed(() => {
-    const combo = keybindingStore.getKeybindingByCommandId(
-      FOCUS_START_SCREEN_SEARCH
-    )?.combo
-    if (!combo) return undefined
-    return combo
-      .getKeySequences()
-      .map((key) => (key === 'Ctrl' && isMac() ? '⌘' : key))
-      .join(' ')
-  })
+  return computed(
+    () =>
+      keybindingStore.getKeybindingByCommandId(FOCUS_START_SCREEN_SEARCH)?.combo
+  )
 }

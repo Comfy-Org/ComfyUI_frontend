@@ -46,6 +46,10 @@ function remainingBytes(name: string): Promise<number | null> {
   if (!pending) {
     pending = resolveRemainingBytes(name).catch(() => null)
     remainingByTemplate.set(name, pending)
+    // Only a known total is kept; an unknown one is asked again next time.
+    void pending.then((bytes) => {
+      if (bytes === null) remainingByTemplate.delete(name)
+    })
   }
   return pending
 }

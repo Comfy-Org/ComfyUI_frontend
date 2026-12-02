@@ -2,7 +2,6 @@
   <BlankCanvasResultRow
     :active
     :busy="loading"
-    :label="best ? t('blankCanvasAgent.bestMatch') : undefined"
     :data-testid="`blank-canvas-result-${template.name}`"
     @select="emit('select')"
   >
@@ -32,12 +31,10 @@ import { templateResultDetails } from './resultDetails'
 
 const {
   template,
-  best = false,
   active = false,
   loading = false
 } = defineProps<{
   template: TemplateInfo
-  best?: boolean
   active?: boolean
   loading?: boolean
 }>()

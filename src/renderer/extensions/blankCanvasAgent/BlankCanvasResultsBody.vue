@@ -14,17 +14,12 @@
       />
     </section>
 
-    <section
-      v-for="section in templateSections"
-      :key="section.key"
-      class="flex flex-col"
-    >
-      <h2 :class="sectionLabelClass">{{ section.label }}</h2>
+    <section v-if="list.workflows.length" class="flex flex-col">
+      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.workflows') }}</h2>
       <BlankCanvasTemplateResult
-        v-for="template in section.templates"
+        v-for="template in list.workflows"
         :key="template.name"
         :template
-        :best="template.name === list.topHit?.name"
         :active="isActiveTemplate(template)"
         :loading="loadingTemplateId === template.name"
         @select="emit('open', template)"
@@ -70,17 +65,6 @@ const { t } = useI18n()
 
 const labelClass = useSectionLabelClass()
 const sectionLabelClass = computed(() => cn(labelClass.value, 'px-2 pt-5 pb-1'))
-
-const templateSections = computed(() =>
-  [
-    {
-      key: 'workflows',
-      label: t('blankCanvasAgent.workflows'),
-      templates: list.workflows
-    },
-    { key: 'apps', label: t('blankCanvasAgent.apps'), templates: list.apps }
-  ].filter((section) => section.templates.length > 0)
-)
 
 const hasRows = computed(() =>
   list.targets.some(

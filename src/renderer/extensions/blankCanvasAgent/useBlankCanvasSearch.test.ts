@@ -8,14 +8,8 @@ import type {
 } from './useBlankCanvasSearch'
 import { buildResultList, sameTarget } from './useBlankCanvasSearch'
 
-function template(name: string, isApp = false): TemplateInfo {
-  return {
-    name,
-    description: '',
-    mediaType: 'image',
-    mediaSubtype: 'webp',
-    isApp
-  }
+function template(name: string): TemplateInfo {
+  return { name, description: '', mediaType: 'image', mediaSubtype: 'webp' }
 }
 
 function saved(name: string): SavedWorkflowRow {
@@ -24,7 +18,6 @@ function saved(name: string): SavedWorkflowRow {
 
 const best = template('best')
 const flow = template('flow')
-const app = template('app', true)
 const street = saved('krea-street')
 
 function names(targets: BlankCanvasTarget[]): string[] {
@@ -36,36 +29,43 @@ function names(targets: BlankCanvasTarget[]): string[] {
 }
 
 describe('buildResultList', () => {
-  it('lists Recent, then Workflows and Apps in match order, then See all and the agent', () => {
+  it('lists Recent, then Workflows in match order, then See all and the agent', () => {
     const list = buildResultList({
-      templates: [best, app, flow],
+      templates: [best, flow],
       strong: true,
       saved: [street],
       canAskAgent: true
     })
 
-    expect(list.topHit?.name).toBe('best')
     expect(names(list.targets)).toEqual([
       'krea-street',
       'best',
       'flow',
-      'app',
       'seeAll',
       'agent'
     ])
-    expect(names([list.enterDefault!])).toEqual(['krea-street'])
+  })
+
+  it('preselects a strong match in its own section, below Recent', () => {
+    const list = buildResultList({
+      templates: [best, flow],
+      strong: true,
+      saved: [street],
+      canAskAgent: true
+    })
+
+    expect(names([list.enterDefault!])).toEqual(['best'])
   })
 
   it('keeps the agent last and Enter on the first row when no match is strong', () => {
     const list = buildResultList({
-      templates: [flow, app],
+      templates: [flow, best],
       strong: false,
       saved: [],
       canAskAgent: true
     })
 
-    expect(list.topHit).toBeNull()
-    expect(names(list.targets)).toEqual(['flow', 'app', 'seeAll', 'agent'])
+    expect(names(list.targets)).toEqual(['flow', 'best', 'seeAll', 'agent'])
     expect(names([list.enterDefault!])).toEqual(['flow'])
   })
 

@@ -17,11 +17,15 @@
         <i class="icon-[lucide--search]" />
       </template>
       <template #title>
-        {{ t('blankCanvasAgent.seeAllResults') }}
-        <i
-          class="icon-[lucide--chevron-right] size-3.5 align-middle text-muted-foreground"
-          aria-hidden="true"
-        />
+        <span
+          class="text-muted-foreground group-data-active/row:text-foreground"
+        >
+          {{ t('blankCanvasAgent.seeAllResults') }}
+          <i
+            class="icon-[lucide--chevron-right] size-3.5 align-middle"
+            aria-hidden="true"
+          />
+        </span>
       </template>
     </BlankCanvasResultRow>
     <BlankCanvasAgentRow

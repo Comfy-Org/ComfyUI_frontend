@@ -40,8 +40,7 @@ export function formatDownloadSize(bytes: number): string {
 
 /**
  * The second line of a template search result: what it makes, what is
- * still to download, and Partner. Apps just say App. Anything not known is
- * left out.
+ * still to download, and Partner. Anything not known is left out.
  */
 export function templateResultDetails(
   template: TemplateInfo,
@@ -53,7 +52,6 @@ export function templateResultDetails(
     t: (key: string, values?: Record<string, string>) => string
   }
 ): string {
-  if (template.isApp) return t('blankCanvasAgent.app')
   const generation = generationKey(template)
   return [
     generation ? t(`blankCanvasAgent.${generation}`) : undefined,

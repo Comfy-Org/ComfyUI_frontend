@@ -82,7 +82,10 @@ describe('useBlankCanvasSearch while typing', () => {
     }
 
     expect(pendingSteps).toEqual([])
-    expect(search.list.value.topHit?.name).toBe('image_krea2_t2i')
+    expect(search.enterTarget.value).toMatchObject({
+      kind: 'template',
+      template: { name: 'image_krea2_t2i' }
+    })
     expect(search.list.value.targets.at(-1)).toEqual({ kind: 'agent' })
   })
 

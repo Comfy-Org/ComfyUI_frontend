@@ -10,8 +10,10 @@
       <i class="icon-[lucide--astroid]" />
     </template>
     <template #title>
-      {{ t('blankCanvasAgent.askTheAgent') }}
-      <span class="text-muted-foreground">“{{ query }}”</span>
+      <span class="text-muted-foreground group-data-active/row:text-foreground">
+        {{ t('blankCanvasAgent.askTheAgent') }}
+      </span>
+      “{{ query }}”
     </template>
   </BlankCanvasResultRow>
 </template>

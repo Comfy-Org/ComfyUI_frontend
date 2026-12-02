@@ -14,7 +14,7 @@ type PrototypeSidePanel = 'hide' | 'show'
 
 const prototypeUser = ref<PrototypeUser>('real')
 const prototypeExit = ref<PrototypeExit>('animated')
-const prototypeCards = ref<PrototypeCards>('compact')
+const prototypeCards = ref<PrototypeCards>('large')
 const prototypeOpenFile = ref<PrototypeOpenFile>('button')
 const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
