@@ -166,7 +166,7 @@ function editOnKey(event: KeyboardEvent) {
 const showsAction = computed(() => actionLabel !== null && !switching)
 const detailClass = computed(() =>
   cn(
-    'w-14 shrink-0 truncate tabular-nums',
+    'w-18 shrink-0 truncate tabular-nums',
     tone === 'failed' && !switching ? 'text-warning' : 'text-muted-foreground'
   )
 )
