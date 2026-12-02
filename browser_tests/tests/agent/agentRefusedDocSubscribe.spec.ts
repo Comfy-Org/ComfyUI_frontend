@@ -49,6 +49,29 @@ test.describe(
       ).toBe(2)
     })
 
+    test('recovers the canvas after a socket credential refusal', async ({
+      page
+    }) => {
+      const agent = new AgentRemoteApplyHarness(page)
+      agent.refuseDocSubscribes('unauthorized', 1)
+      await agent.setUp()
+      await agent.openAndTarget()
+      await agent.sendPrompt('add a load image node')
+      await agent.hostSocket.waitForSubscribe()
+
+      const [nodeId] = AGENT_NODE_IDS
+      agent.applyOnHost([addLoadImageNode(nodeId, 0)])
+      agent.reportToolCall('add_node', 'call-add-one')
+      agent.finishTurn('Added a Load Image node.')
+
+      await expect(agent.node(nodeId)).toBeVisible({ timeout: 30_000 })
+      await expect
+        .poll(() => agent.hostSocket.connectionCount())
+        .toBeGreaterThan(1)
+      expect(agent.hostSocket.refusedSubscribeCount()).toBe(1)
+      await expect(agent.panel.getByRole('alert')).toHaveCount(0)
+    })
+
     test('reports a canvas edit as unconfirmed when the document never arrived', async ({
       page
     }) => {

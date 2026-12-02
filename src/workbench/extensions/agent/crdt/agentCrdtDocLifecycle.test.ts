@@ -55,10 +55,11 @@ function devEvents(): { kind: string; detail: unknown }[] {
 
 function refuseWithDelays(
   lifecycle: AgentCrdtDocLifecycle,
-  delays: readonly number[]
+  delays: readonly number[],
+  code?: string
 ): void {
   for (const delay of delays) {
-    lifecycle.onSubscribeRefused()
+    lifecycle.onSubscribeRefused(code)
     vi.advanceTimersByTime(delay)
   }
 }
@@ -723,6 +724,45 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       })
     }
   )
+
+  it('keeps the previous document diagnostics across an activity reset', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeRefused('unauthorized')
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.resetForActivityChange()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout')
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized',
+        since_confirm_s: expect.any(Number)
+      }
+    })
+  })
+
+  it('maps an unrecognized refusal code to a bounded telemetry value', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    refuseWithDelays(
+      lifecycle,
+      [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+      'workspace-secret-123'
+    )
+    lifecycle.onSubscribeRefused('workspace-secret-123')
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'other' }
+    })
+  })
 
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()

@@ -11,7 +11,10 @@ import {
   SUBSCRIBE_CATCHUP_GRACE_MS
 } from './lifecycleTiming'
 import type { PermanentDocSubscribeRefusalCode } from './docFrameCodes'
-import { isPermanentSubscribeRefusalCode } from './docFrameCodes'
+import {
+  isPermanentSubscribeRefusalCode,
+  retryableDocSubscribeRefusalTelemetryCode
+} from './docFrameCodes'
 
 // FE-1902: the doc id is otherwise held only in memory (set on turn ack), so a
 // panel remount loses the binding until the NEXT turn ack. Persist it per-tab
@@ -219,9 +222,14 @@ export class AgentCrdtDocLifecycle {
     }
     this.clearAckTimer()
     this.clearStaleProbe()
-    this.lastRetryableRefusalCode = code ?? 'none'
+    this.recordRetryableRefusal(code)
     this.scheduleSubscribeRetry()
     return false
+  }
+
+  recordRetryableRefusal(code?: string): void {
+    this.lastRetryableRefusalCode =
+      retryableDocSubscribeRefusalTelemetryCode(code)
   }
 
   refusalIsFinal(): boolean {
@@ -316,8 +324,12 @@ export class AgentCrdtDocLifecycle {
   }
 
   clearForRetarget(): void {
-    this.resetForNewAttempt()
+    this.resetForActivityChange()
     this.clearForNewDocument()
+  }
+
+  resetForActivityChange(): void {
+    this.resetForNewAttempt()
     this.silenceReconnectSpent = false
   }
 
@@ -490,8 +502,9 @@ export class AgentCrdtDocLifecycle {
     if (this.lastRetryableRefusalCode !== null)
       tags.refusal_code = this.lastRetryableRefusalCode
     if (this.lastConfirmedAt !== null)
-      tags.since_confirm_s = Math.round(
-        (Date.now() - this.lastConfirmedAt) / 1000
+      tags.since_confirm_s = Math.max(
+        0,
+        Math.round((Date.now() - this.lastConfirmedAt) / 1000)
       )
     return tags
   }

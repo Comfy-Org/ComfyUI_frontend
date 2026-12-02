@@ -1104,6 +1104,7 @@ function startAgentCrdtFollower(
     if (credentialReconnectSpent || code !== SOCKET_CREDENTIAL_REFUSED)
       return false
     credentialReconnectSpent = true
+    lifecycle.recordRetryableRefusal(code)
     lifecycle.awaitReconnect()
     recordDevEvent('subscribe_credential_reconnect', {
       workflowId: subscribedWorkflowId.value
@@ -1566,7 +1567,9 @@ function startAgentCrdtFollower(
     ([next, active], previous: TargetSnapshot | undefined) => {
       const justActivated = isActivationEdge(active, previous)
       if (acknowledgesFollowedDoc(next, active, justActivated)) return
-      lifecycle.clearForRetarget()
+      if (next !== null && next === subscribedWorkflowId.value)
+        lifecycle.resetForActivityChange()
+      else lifecycle.clearForRetarget()
       terminal.value = null
       pendingLiveNodeIds.clear()
       if (!active) {

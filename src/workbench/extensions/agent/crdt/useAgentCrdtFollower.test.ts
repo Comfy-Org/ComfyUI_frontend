@@ -1340,6 +1340,50 @@ describe('useAgentCrdtFollower', () => {
         unmount()
       })
 
+      it('keeps the credential refusal when the replacement socket stays silent', () => {
+        const { unmount, status } = mountFollower('wf-1')
+        agentSocket.open()
+        confirmSubscribe()
+        vi.advanceTimersByTime(1_000)
+
+        refuseCredential()
+        agentSocket.drop()
+        agentSocket.open()
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+
+        agentSocket.drop()
+        agentSocket.open()
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+
+        expect(status().terminal).toBe('timeout')
+        expect(telemetryState.reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(Error),
+          {
+            surface: 'agent',
+            errorType: 'failure_confirming_agent_doc_subscribe',
+            level: 'warning',
+            tags: {
+              feature_area: 'agent',
+              operation: 'sync',
+              outcome: 'gave_up',
+              refusal_code: 'unauthorized',
+              since_confirm_s: expect.any(Number)
+            }
+          }
+        )
+        unmount()
+      })
+
       it('falls back to the bounded retry when the fresh credential is refused too', () => {
         const { unmount, status } = mountFollower('wf-1')
         agentSocket.open()
@@ -4368,11 +4412,15 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('reports the follower disconnected once the silent-subscribe budget is spent', () => {
+  it('keeps confirmed timing when an inactive target resumes before silence exhausts', async () => {
     vi.useFakeTimers()
-    const { unmount, status } = mountFollower('wf-1')
+    const { unmount, status, isTargetActive } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true })
     vi.advanceTimersByTime(1000)
+    isTargetActive.value = false
+    await nextTick()
+    isTargetActive.value = true
+    await nextTick()
     const spendSilentBudget = (): void => {
       dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
       vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)

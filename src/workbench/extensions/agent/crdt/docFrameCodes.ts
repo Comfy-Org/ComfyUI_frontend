@@ -30,6 +30,41 @@ export function isPermanentSubscribeRefusalCode(
 /** A document frame refused for the events socket's connect-time credential. */
 export const SOCKET_CREDENTIAL_REFUSED = 'unauthorized'
 
+const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES = [
+  SOCKET_CREDENTIAL_REFUSED,
+  'not_found',
+  'doc_not_found',
+  'retry',
+  'unavailable',
+  'overloaded',
+  'error'
+] as const
+
+type RetryableDocSubscribeRefusalCode =
+  (typeof RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES)[number]
+
+const RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES: ReadonlySet<string> = new Set(
+  RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODE_VALUES
+)
+
+export type RetryableDocSubscribeRefusalTelemetryCode =
+  | RetryableDocSubscribeRefusalCode
+  | 'none'
+  | 'other'
+
+function isRetryableDocSubscribeRefusalCode(
+  code: string
+): code is RetryableDocSubscribeRefusalCode {
+  return RETRYABLE_DOC_SUBSCRIBE_REFUSAL_CODES.has(code)
+}
+
+export function retryableDocSubscribeRefusalTelemetryCode(
+  code: string | undefined
+): RetryableDocSubscribeRefusalTelemetryCode {
+  if (code === undefined) return 'none'
+  return isRetryableDocSubscribeRefusalCode(code) ? code : 'other'
+}
+
 export const STALE_SCHEMA_RESEED_REQUIRED = 'stale_schema_reseed_required'
 export const RESEED_CONFLICT = 'conflict'
 
