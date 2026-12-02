@@ -517,15 +517,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     else workflowCheck.invalidate()
   }
 
-  async function start(
-    models: MissingModel[],
-    { refreshWorkflow = true }: { refreshWorkflow?: boolean } = {}
-  ): Promise<void> {
-    const targetWorkspaceId = workspaceId.value
-    if (!targetWorkspaceId || batch || isUploading.value || !canUpload(models))
-      return
-    const workflows = useWorkflowStore()
-    const workflow = workflows.activeWorkflow
+  function uploadQueue(models: MissingModel[]) {
     const sendNewFiles = canSendAll(models)
     const queue = models.flatMap((model) => {
       const pick = pickOf(model)
@@ -536,6 +528,41 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     })
     const pending = queue.filter(({ pick }) => pick.status !== 'chosen')
     const newTransfers = queue.filter(({ pick }) => pick.status === 'chosen')
+    return { pending, newTransfers }
+  }
+
+  async function batchConfirmation(
+    models: MissingModel[],
+    current: NonNullable<typeof batch>,
+    transferStop: UploadStop | undefined
+  ) {
+    const allStored = models.every((model) => pickOf(model).status === 'stored')
+    const waitingForFiles =
+      !transferStop && !allStored && flags.openOnCloudModelUploadEnabled
+    const stop: UploadStop | undefined =
+      transferStop ??
+      (allStored
+        ? await confirmBatch(
+            models,
+            current.workspaceId,
+            current.controller.signal
+          )
+        : waitingForFiles
+          ? undefined
+          : { phase: 'failed', reason: 'featureDisabled', models })
+    return { stop, waitingForFiles }
+  }
+
+  async function start(
+    models: MissingModel[],
+    { refreshWorkflow = true }: { refreshWorkflow?: boolean } = {}
+  ): Promise<void> {
+    const targetWorkspaceId = workspaceId.value
+    if (!targetWorkspaceId || batch || isUploading.value || !canUpload(models))
+      return
+    const workflows = useWorkflowStore()
+    const workflow = workflows.activeWorkflow
+    const { pending, newTransfers } = uploadQueue(models)
     const current = {
       controller: new AbortController(),
       owner: owner.value,
@@ -553,22 +580,11 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
         [...pending, ...newTransfers],
         current
       )
-      const allStored = models.every(
-        (model) => pickOf(model).status === 'stored'
+      const { stop, waitingForFiles } = await batchConfirmation(
+        models,
+        current,
+        transferStop
       )
-      const waitingForFiles =
-        !transferStop && !allStored && flags.openOnCloudModelUploadEnabled
-      const stop: UploadStop | undefined =
-        transferStop ??
-        (allStored
-          ? await confirmBatch(
-              models,
-              current.workspaceId,
-              current.controller.signal
-            )
-          : waitingForFiles
-            ? undefined
-            : { phase: 'failed', reason: 'featureDisabled', models })
       if (finishBatch(models, stop, current.ownerChanged, waitingForFiles))
         refreshCompatibility(
           models,

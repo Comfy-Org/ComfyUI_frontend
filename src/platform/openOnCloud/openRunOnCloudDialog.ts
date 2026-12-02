@@ -44,6 +44,10 @@ async function signInToUpload(): Promise<void> {
     canHandOffToCloud()
 
   if (!(await grant.revalidate()) || !canResume()) return
+  await resumeCheckedDialog(canResume)
+}
+
+async function resumeCheckedDialog(canResume: () => boolean): Promise<void> {
   const check = useCloudWorkflowCheckStore()
   if (check.state.phase !== 'checking') void check.check()
 

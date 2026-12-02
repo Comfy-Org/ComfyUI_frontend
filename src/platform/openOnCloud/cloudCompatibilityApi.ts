@@ -250,19 +250,22 @@ async function compatibilityAuth(expectedWorkspaceId?: string) {
       workspaceId: undefined
     } as const
 
+  return workspaceCompatibilityAuth(expectedWorkspaceId)
+}
+
+async function workspaceCompatibilityAuth(expectedWorkspaceId?: string) {
   const { isApiKeyLogin, isLoggedIn } = useCurrentUser()
   const requireWorkspace =
     !!expectedWorkspaceId || (isLoggedIn.value && !isApiKeyLogin.value)
-  const { headers, workspaceId } = await authStore.getWorkspaceAuthContext({
-    requireWorkspace
-  })
+  const { headers, workspaceId } = await useAuthStore().getWorkspaceAuthContext(
+    {
+      requireWorkspace
+    }
+  )
   if (expectedWorkspaceId && workspaceId !== expectedWorkspaceId)
     return { ok: false } as const
-  if (
-    (requireWorkspace && !workspaceId) ||
-    (!headers && (requireWorkspace || isLoggedIn.value))
-  )
-    return { ok: false } as const
+  if (requireWorkspace && !workspaceId) return { ok: false } as const
+  if (!headers && isLoggedIn.value) return { ok: false } as const
   return {
     ok: true,
     headers,
