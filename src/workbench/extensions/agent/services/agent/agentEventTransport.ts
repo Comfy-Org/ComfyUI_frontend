@@ -286,6 +286,12 @@ export function createAgentEventTransport(
   ): void {
     if (part.state === 'done' && part.ok === (status === 'success')) return
     part.ok = status === 'success'
+    part.runApprovalBlocked =
+      status === 'error' &&
+      part.name === 'run' &&
+      data.error_code === 'approval_required'
+        ? true
+        : undefined
     part.durationMs = durationMs
     clearPendingCanvasSyncTimer(part)
     const baseline = canvasSyncBaseline.get(part)
