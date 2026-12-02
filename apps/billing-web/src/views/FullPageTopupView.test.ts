@@ -1068,6 +1068,27 @@ describe('FullPageTopupView paying once', () => {
     }
   )
 
+  it('a Pay refused before sending because purchases are paused says so, not that the account cannot manage billing', async () => {
+    const fake = renderTopup({
+      topupQuote: PAYS_ONCE,
+      paymentMethods: { status: 'ok', value: [VISA] }
+    })
+    fake.createInteractiveTopup.mockResolvedValueOnce({
+      status: 'error',
+      code: 'ACCESS_DENIED',
+      denial: 'topup_purchases_paused'
+    })
+    await screen.findByText('Add credits · Acme Team')
+
+    await userEvent.click(payButton())
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Buying credits isn't available right now")
+    expect(alert).not.toHaveTextContent(
+      "This account can't manage billing for that workspace."
+    )
+  })
+
   it('a Pay blocked by a pending operation follows that operation, never a retry card', async () => {
     const fake = renderTopup({
       topupQuote: PAYS_ONCE,
