@@ -120,13 +120,21 @@ describe('previewTexturesPlugin', () => {
   })
 
   it('cancels its texture requests when the loading manager aborts', async () => {
-    fetchMock.mockReturnValue(new Promise(() => {}))
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError'))
+          )
+        })
+    )
     const parser = await textureParser(['slow.png'])
 
-    void parser.loadTexture(0)
+    const texture = parser.loadTexture(0)
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     parser.textureLoader.manager.abort()
 
+    await expect(texture).resolves.toBeNull()
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 
