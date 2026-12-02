@@ -768,6 +768,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   let unsubscribe: (() => void) | null = null
   let unsubscribeStatus: (() => void) | null = null
   let unsubscribeSnapshotSettled: (() => void) | null = null
+  let stopDeferredApprovalWatch: (() => void) | null = null
   let ownedGeneration = 0
   let connection: SocketConnection = 'initial'
   let receivedStatusSnapshot = false
@@ -785,6 +786,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     observedAt: number
   }
   const recoveringTurns = new Map<string, RunningRecovery>()
+  const recoveryWaitingForAnswerGrace = new Map<
+    string,
+    { turn: LiveTurn; askId: string }
+  >()
   interface PendingAskObservation {
     pendingAskId: string | undefined
     deliveredAskIds: Set<string>
@@ -988,6 +993,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     activeAskNoticeSink = askNoticeSink
     readyThreadId.value = null
     ownedGeneration = ++sessionGeneration
+    stopDeferredApprovalWatch?.()
+    recoveryWaitingForAnswerGrace.clear()
+    stopDeferredApprovalWatch = watch(
+      answeringAskIds,
+      resumeRecoveryAfterAnswerGrace
+    )
     connection = 'initial'
     receivedStatusSnapshot = false
     settleAnswersAfterChannelLoss(true)
@@ -1857,6 +1868,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
     unsubscribeSnapshotSettled = null
     for (const running of recoveringTurns.values()) running.controller.abort()
     recoveringTurns.clear()
+    stopDeferredApprovalWatch?.()
+    stopDeferredApprovalWatch = null
+    recoveryWaitingForAnswerGrace.clear()
     recoveryPendingAskObservations.clear()
     clearLateAskReports()
     const stoppedGeneration = ownedGeneration
@@ -5036,6 +5050,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
     if (settleFinishedTurn(turn, outcome)) {
       recoveryPendingAskObservations.delete(key)
+      recoveryWaitingForAnswerGrace.delete(key)
       return true
     }
     if (outcome.kind !== 'streaming') {
@@ -5113,6 +5128,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
     return undefined
   }
 
+  function resumeRecoveryAfterAnswerGrace(): void {
+    for (const [key, { turn, askId }] of recoveryWaitingForAnswerGrace) {
+      const live = isTurnLive(turn, ownedGeneration)
+      if (live && answeringAskIds.value.has(askId)) continue
+      recoveryWaitingForAnswerGrace.delete(key)
+      if (live) void reconcileTurn(turn, 'hydrate')
+    }
+  }
+
   function reconcileStreamingApproval(
     turn: LiveTurn,
     outcome: Extract<TurnOutcome, { kind: 'streaming' }>,
@@ -5131,6 +5155,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
     )
       return false
+    recoveryWaitingForAnswerGrace.delete(recoveryKey(turn))
     restoreMissingApproval(turn, outcome.pendingAsk, cause, pendingAskConfirmed)
     return pendingAskConfirmed
   }
@@ -5143,7 +5168,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
   ): boolean {
     if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
       return false
-    if (!confirmed) return conversationStore.hasApprovalShown(turn)
     const answeringAskId = [...answeringAskIds.value].find((askId) =>
       conversationStore.isAskShown(turn, askId)
     )
@@ -5157,9 +5181,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
           if (!stopped && isTurnLive(turn, generation))
             void reconcileTurn(turn, 'hydrate')
         }
+      } else {
+        recoveryWaitingForAnswerGrace.set(recoveryKey(turn), {
+          turn,
+          askId: answeringAskId
+        })
       }
       return true
     }
+    if (!confirmed) return conversationStore.hasApprovalShown(turn)
     return [...protectedAskIds].some((askId) =>
       conversationStore.isAskShown(turn, askId)
     )
@@ -5511,6 +5541,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const key of recoveryThreadMissingCounts.keys()) {
       if (recoveryKeyThreadId(key) === targetThreadId)
         recoveryThreadMissingCounts.delete(key)
+    }
+    for (const key of recoveryWaitingForAnswerGrace.keys()) {
+      if (recoveryKeyThreadId(key) === targetThreadId)
+        recoveryWaitingForAnswerGrace.delete(key)
     }
     clearLateAskReports(targetThreadId)
     discardThreadAskWork(targetThreadId)

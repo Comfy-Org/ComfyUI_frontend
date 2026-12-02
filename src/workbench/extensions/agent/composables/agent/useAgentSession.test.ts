@@ -7553,7 +7553,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(125_000)
       const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
       await vi.advanceTimersByTimeAsync(10_000)
-      expect(vi.mocked(rest.getMessages)).toHaveBeenCalledTimes(
+      expect(rest.getMessages).toHaveBeenCalledTimes(
         readsBeforeAnswer
       )
 
@@ -7570,6 +7570,55 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session).map((part) => part.askId)).toContain(
         newAskId
       )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers a replacement first seen on the final retry after the earlier answer grace period', async () => {
+    vi.useFakeTimers()
+    try {
+      const askId = 'turn-1:call-1'
+      const newAskId = 'turn-1:call-2'
+      let reads = 0
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => {
+          reads++
+          if (reads === 6) throw new Error('temporarily unavailable')
+          return [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: {
+                ...PARKED_ASK,
+                ask_id: reads >= 12 ? newAskId : askId
+              }
+            }
+          ]
+        })
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(
+        session.answerAsk(askId, { selected: ['run'] })
+      ).resolves.toBe(true)
+      await vi.advanceTimersByTimeAsync(2_001)
+
+      expect(reads).toBe(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([askId])
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reads).toBeGreaterThan(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
     } finally {
       vi.useRealTimers()
     }
