@@ -6778,7 +6778,6 @@
     "modelGroupModels": "Models",
     "modelSaveFailed": "Could not save model selection. Please try again.",
     "modelSelectionDisabled": "Model selection is not currently available.",
-    "removedModelNotice": "This chat's model is no longer available, so it now uses the default model.",
     "modelAuto": "Auto",
     "runModeTriggerAsk": "Ask",
     "runModeTriggerAuto": "Auto",

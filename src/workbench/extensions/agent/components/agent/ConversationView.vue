@@ -25,7 +25,6 @@ import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agen
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { PromptSnapshot } from '@/workbench/extensions/agent/types/workflowReference'
 
-import AgentRemovedModelNotice from './AgentRemovedModelNotice.vue'
 import AgentMessage from './message/AgentMessage.vue'
 import UserMessage from './message/UserMessage.vue'
 
@@ -35,8 +34,7 @@ const {
   retryBlocked = false,
   paywallPresentation = DEFAULT_AGENT_PAYWALL_PRESENTATION,
   editableTurnId = null,
-  answeringAskIds = new Set<string>(),
-  showRemovedModelNotice = false
+  answeringAskIds = new Set<string>()
 } = defineProps<{
   entries: ConversationEntry[]
   conversationId?: string | null
@@ -44,7 +42,6 @@ const {
   paywallPresentation?: AgentPaywallPresentation
   editableTurnId?: TurnId | null
   answeringAskIds?: ReadonlySet<string>
-  showRemovedModelNotice?: boolean
 }>()
 const emit = defineEmits<{
   feedback: [turnId: string, vote: 'up' | 'down' | null]
@@ -188,15 +185,15 @@ useResizeObserver(scrollContainer, followLatestAfterResize)
 
 const latestContentSignal = computed(() => {
   const last = entries.at(-1)
-  if (!last) return `0:${showRemovedModelNotice}`
+  if (!last) return '0'
   if (!('parts' in last))
-    return `${entries.length}:${last.pending?.status ?? ''}:${last.pending?.failure?.message ?? ''}:${showRemovedModelNotice}`
+    return `${entries.length}:${last.pending?.status ?? ''}:${last.pending?.failure?.message ?? ''}`
   const tail = last.parts.at(-1)
   const tailText = tail && 'text' in tail ? tail.text.length : 0
   const settled = last.parts.filter(
     (part) => 'state' in part && part.state === 'done'
   ).length
-  return `${entries.length}:${last.streaming}:${last.parts.length}:${settled}:${tailText}:${showRemovedModelNotice}`
+  return `${entries.length}:${last.streaming}:${last.parts.length}:${settled}:${tailText}`
 })
 
 watch(
@@ -300,7 +297,6 @@ watch(
               "
             />
           </template>
-          <AgentRemovedModelNotice v-if="showRemovedModelNotice" />
         </div>
       </div>
     </div>
