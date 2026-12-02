@@ -7,6 +7,7 @@ import {
   StorageKeys
 } from '@/platform/workflow/persistence/base/storageKeys'
 
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAgentComposerStore } from './agentComposerStore'
 
 describe('composer reference ownership', () => {
@@ -835,6 +836,23 @@ describe('composer draft persistence (PM-2002)', () => {
     store.activateDraft('thread:b')
     store.trackDraftThread('b')
     store.setText('only for b')
+
+    const reloaded = await reloadPage()
+    reloaded.trackDraftThread('a')
+
+    expect(reloaded.hasDraft).toBe(false)
+  })
+
+  it('does not save an untouched entry point ask without its chip', async () => {
+    const store = useAgentComposerStore()
+    store.trackDraftThread('a')
+    store.setErrorContext(
+      buildEntryPointContext('job_failure', {
+        label: 'Failed job',
+        problems: [{ message: 'boom' }]
+      }),
+      'Why did this fail?'
+    )
 
     const reloaded = await reloadPage()
     reloaded.trackDraftThread('a')

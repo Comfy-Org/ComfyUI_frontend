@@ -5,6 +5,7 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 
 export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
+  /** Attaches any Ask agent context (issues, failed jobs, empty searches, failed downloads) to the chat. */
   askAgentAboutIssues(context: AgentErrorContext): Promise<void>
 }
 
