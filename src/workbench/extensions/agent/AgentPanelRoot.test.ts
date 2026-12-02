@@ -16490,6 +16490,37 @@ describe('AgentPanelRoot workflow binding', () => {
     expect(useAgentPanelStore().canRestoreWorkflow).toBe(true)
   })
 
+  it('agent_active_tab leaves a target set elsewhere during the move', async () => {
+    makeTab('wf-42')
+    const other = addTab('workflows/other.json')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    vi.useFakeTimers()
+    const applied = {
+      workflow_id: 'wf-new',
+      target: 'active_tab_open'
+    }
+
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      name: 'Fresh',
+      thread_id: 'th-1'
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    expect(useTelemetry()!.trackAgentWorkflowApplied).not.toHaveBeenCalledWith(
+      applied
+    )
+    useAgentPanelStore().setWorkflowTarget(other)
+    await vi.advanceTimersByTimeAsync(400)
+
+    await vi.waitFor(() =>
+      expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith(
+        applied
+      )
+    )
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(other.path)
+  })
+
   it('agent_active_tab without a thread leaves the target', async () => {
     const first = makeTab('wf-42')
     const other = addTab('workflows/other.json')
