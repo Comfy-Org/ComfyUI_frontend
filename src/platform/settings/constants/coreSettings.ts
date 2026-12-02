@@ -439,7 +439,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     category: ['LiteGraph', 'Combo Widget', 'CaseInsensitiveModelSort'],
     name: 'Case insensitive sorting',
     type: 'boolean',
-    defaultValue: false,
+    defaultValue: true,
     tooltip:
       'Nodes 2.0 only. Sort model widget options alphabetically regardless of letter case. When off, options keep the order the server sends.'
   },
