@@ -20,12 +20,13 @@ The relevant guidance, in descending authority:
 1. `AGENTS.md` nearest the changed files, then the root one.
 2. `docs/guidance/` for the domain being touched.
 3. The path's entry in `.agents/checks/`, which is the reviewer-facing form of the above.
-4. An ADR, **only** where it still describes the code that exists.
+4. Applicable accepted ADRs, as required by the root `AGENTS.md`. Proposed ADRs describe design
+   direction.
 
-On ADRs specifically: there are over 130 of them and they accumulate. **An ADR is not authority
-merely because it exists.** If an ADR describes a pattern that the current code no longer uses,
-the current code wins and the ADR is stale — say so in the review rather than enforcing it. Never
-cite an ADR that the change itself edited as justification for the change.
+If an accepted ADR and the current implementation disagree, flag the divergence in review.
+The code alone does not supersede the decision. Bring the change into compliance, or record the
+replacement decision and update the stale ADR before approval. An edit to an ADR is not by itself
+evidence that the implementation follows the agreed decision.
 
 ### 2. Verification: the change does what it claims, checked black-box and sceptically
 
@@ -100,4 +101,5 @@ Two notes, learned from running this:
   rule is written, or it should not block.
 - **Do not restate what lint and CI already enforce.** If `oxlint`, Fallow, `knip` or
   `follower-invariants` already catches it, a reviewer repeating it adds noise and nothing else.
-  The lenses in `.agents/checks/` follow this rule deliberately; keep it.
+  Several lenses in `.agents/checks/` already exclude machine-enforced findings. Apply the rule
+  consistently when maintaining them.
