@@ -60,6 +60,9 @@ import { usePrototypeStates } from './prototype/prototypeStates'
 
 const ROW_HEIGHT_PX = 48
 const BOTTOM_PADDING_PX = 32
+// Compact cards moved the content up from a quarter to a sixth of the
+// screen. The freed space centers the content; it does not add rows.
+const COMPACT_RAISE_FRACTION = 1 / 4 - 1 / 6
 
 const sectionLabelClass =
   'm-0 text-xs font-normal tracking-wide text-muted-foreground uppercase'
@@ -73,10 +76,22 @@ const listRef = useTemplateRef<HTMLElement>('listRef')
 const scrollArea = useElementBounding(() =>
   sectionRef.value?.closest<HTMLElement>('[data-blank-canvas-scroll]')
 )
+const startScreen = useElementBounding(() =>
+  sectionRef.value?.closest<HTMLElement>('[data-testid=blank-canvas-agent]')
+)
 const list = useElementBounding(listRef)
+const raise = computed(() =>
+  cards.value === 'large'
+    ? 0
+    : startScreen.height.value * COMPACT_RAISE_FRACTION
+)
 const rowsThatFit = computed(() =>
   recentRowsThatFit({
-    available: scrollArea.bottom.value - BOTTOM_PADDING_PX - list.top.value,
+    available:
+      scrollArea.bottom.value -
+      BOTTOM_PADDING_PX -
+      list.top.value -
+      raise.value,
     rowHeight: ROW_HEIGHT_PX,
     max: recents.value.length
   })

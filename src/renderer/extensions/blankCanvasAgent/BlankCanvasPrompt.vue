@@ -7,7 +7,7 @@
     >
       <ShellScrim />
       <div
-        :class="cn('shrink-0', isLarge ? 'h-1/8' : 'h-1/4')"
+        :class="cn('shrink-0', isLarge ? 'h-1/8' : 'h-1/6')"
         aria-hidden="true"
       />
       <div
