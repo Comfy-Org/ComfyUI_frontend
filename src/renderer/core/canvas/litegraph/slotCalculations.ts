@@ -90,24 +90,32 @@ export function calculateInputSlotPosFromSlot(
   // Default vertical slots
   const offsetX = litegraph().NODE_SLOT_HEIGHT * 0.5
   const nodeOffsetY = context.slotStartY || 0
-  let slotIndex = -1
   const inputIndex = context.inputs.indexOf(input)
   if (inputIndex === -1) return [nodeX, nodeY]
-  if (!input.pos && !(context.widgets?.length && isWidgetInputSlot(input))) {
-    slotIndex = 0
-    // Serialized or extension-built inputs can contain empty entries
-    const inputs: readonly (INodeInputSlot | undefined)[] = context.inputs
-    for (const [index, slot] of inputs.entries()) {
-      if (index >= inputIndex) break
-      if (!slot) continue
-      if (!slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))) {
-        slotIndex++
-      }
-    }
-  }
+  const slotIndex = isDefaultVerticalInput(context, input)
+    ? countDefaultVerticalInputsBefore(context, inputIndex)
+    : -1
   const slotY = (slotIndex + 0.7) * litegraph().NODE_SLOT_HEIGHT
 
   return [nodeX + offsetX, nodeY + slotY + nodeOffsetY]
+}
+
+function isDefaultVerticalInput(
+  context: SlotPositionContext,
+  slot: INodeInputSlot
+): boolean {
+  return !slot.pos && !(context.widgets?.length && isWidgetInputSlot(slot))
+}
+
+function countDefaultVerticalInputsBefore(
+  context: SlotPositionContext,
+  inputIndex: number
+): number {
+  // Serialized or extension-built inputs can contain empty entries
+  const inputs: readonly (INodeInputSlot | undefined)[] = context.inputs
+  return inputs
+    .slice(0, inputIndex)
+    .filter((slot) => slot && isDefaultVerticalInput(context, slot)).length
 }
 
 /**
