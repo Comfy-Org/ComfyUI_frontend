@@ -23,7 +23,7 @@ import { useAuthStore } from '@/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 
-import { KEPT_BUILD_KEY } from './platformFrameBuild'
+import { KEPT_BUILD_KEY, KEPT_BUILD_MAX_AGE_MS } from './platformFrameBuild'
 import {
   PLATFORM_FRAME_FINISH_GRACE_MS,
   PLATFORM_FRAME_RESUME_CHECK_MS,
@@ -1385,6 +1385,57 @@ describe('following a build after the dialog closes', () => {
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
     expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+  })
+
+  it('tells a resumed build failed when the listing shows it, though its frame says nothing', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startBuild()
+    reloadEditor(store)
+    store.resume()
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, release_id: 'r-2', status: 'failed' }
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+    expect(toastTitles()).toHaveLength(1)
+  })
+
+  it('tells a resumed build failed once it has run past the age limit, and stops following it', async () => {
+    vi.useFakeTimers()
+    const { store } = startBuild()
+    reloadEditor(store)
+    store.resume()
+
+    await vi.advanceTimersByTimeAsync(
+      KEPT_BUILD_MAX_AGE_MS + PLATFORM_FRAME_RESUME_CHECK_MS
+    )
+
+    expect(store.build).toBeNull()
+    expect(store.session).toBeNull()
+    expect(toastTitles()).toHaveLength(1)
+  })
+
+  it('clears the ready notice of a parked build resumed after a reload once another account takes over', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    reloadEditor(store)
+    store.resume()
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'uid-ben' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(toastTitles()).not.toContain('portrait-upscale now runs v2.')
   })
 
   it('keeps following a build when another deployment on its release fails', async () => {

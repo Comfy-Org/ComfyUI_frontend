@@ -358,11 +358,17 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     return true
   }
 
+  function ownNotice(): ToastId {
+    const id = createToastId()
+    ownedNotices.add(id)
+    return id
+  }
+
   function nextBuildNotice(): ToastId {
-    const shown = new Set(useToast().toasts.map((toast) => toast.id))
-    for (const id of ownedNotices) if (!shown.has(id)) ownedNotices.delete(id)
-    buildNotice = createToastId()
-    ownedNotices.add(buildNotice)
+    const kept = new Set(useToast().toasts.map((toast) => toast.id))
+    for (const entry of parked) kept.add(entry.notice)
+    for (const id of ownedNotices) if (!kept.has(id)) ownedNotices.delete(id)
+    buildNotice = ownNotice()
     return buildNotice
   }
 
@@ -419,6 +425,15 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
   }
 
+  function tellStale(stale: FollowedBuild, id: ToastId) {
+    noticeBuildFailed(
+      stale,
+      id,
+      { failed: 'build-failed', reason: '' },
+      viewDetails(stale)
+    )
+  }
+
   function isSettledByListing(waiting: ParkedBuild): boolean {
     const landed = landedDeployment(waiting.build)
     if (landed) {
@@ -432,7 +447,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       tellListedFailure(waiting.build, waiting.notice)
       return true
     }
-    return isStale(waiting.build)
+    if (!isStale(waiting.build)) return false
+    tellStale(waiting.build, waiting.notice)
+    return true
   }
 
   function checkParked() {
@@ -440,13 +457,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (waiting.length !== parked.length) setParked(waiting)
   }
 
-  function checkDetached(current: FollowedBuild, id: ToastId) {
+  function checkUnsettled(current: FollowedBuild, id: ToastId) {
     if (failedDeployment(current)) {
       settle({ ...current, stage: 'failed' })
       tellListedFailure(current, id)
+      if (followsBuild.value && isHidden.value && parked.length > 0)
+        closeThenFollowParked()
     } else if (isStale(current)) {
+      tellStale(current, id)
       forgetBuild()
-      build.value = null
+      if (!followsBuild.value) build.value = null
+      else if (parked.length > 0) closeThenFollowParked()
+      else close()
     }
   }
 
@@ -467,7 +489,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         { ...current, deploymentId: landed.deployment_id },
         buildNotice
       )
-    else if (!followsBuild.value) checkDetached(current, buildNotice)
+    else checkUnsettled(current, buildNotice)
   }
 
   function checkWhileQuiet() {
@@ -499,10 +521,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       return false
     }
     setParked(
-      keptParked.map((waiting) => ({
-        build: waiting,
-        notice: nextBuildNotice()
-      }))
+      keptParked.map((waiting) => ({ build: waiting, notice: ownNotice() }))
     )
     build.value = kept
     const notice = nextBuildNotice()
