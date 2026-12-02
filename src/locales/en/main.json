@@ -1646,7 +1646,8 @@
       "removeJob": "Remove job",
       "copyErrorMessage": "Copy error message",
       "reportError": "Report error",
-      "askAgentAboutFailure": "Ask agent about this failure"
+      "askAgentAboutFailure": "Ask agent about this failure",
+      "noWorkflowData": "Couldn't open this job as a workflow. Try again in a moment."
     },
     "toggleJobHistory": "Toggle Job History",
     "jobHistory": "Job History",

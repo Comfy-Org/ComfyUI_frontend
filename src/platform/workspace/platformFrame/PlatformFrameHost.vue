@@ -121,8 +121,15 @@ import {
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
-const { session, contentHeight, isLimitShown, isUnanswered, isHidden, build } =
-  storeToRefs(store)
+const {
+  session,
+  contentHeight,
+  isLimitShown,
+  isSignedOut,
+  isUnanswered,
+  isHidden,
+  build
+} = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
@@ -134,11 +141,15 @@ const fitsContentHeight = computed(
     isPreinstall.value ||
     (session.value?.request.step === 'update' && !build.value)
 )
-const fittedHeight = computed(() =>
-  fitsContentHeight.value && contentHeight.value !== null
-    ? { height: `${contentHeight.value}px` }
-    : undefined
-)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  const opensSmall =
+    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+  return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
