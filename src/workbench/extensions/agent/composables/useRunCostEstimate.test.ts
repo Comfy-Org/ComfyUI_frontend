@@ -24,7 +24,7 @@ vi.mock(import('@/composables/node/useNodePricing'), () => ({
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'), () => ({
-  app: fromPartial<ComfyApp>({ graph: {} })
+  app: fromPartial<ComfyApp>({ rootGraphOrUndefined: {} })
 }))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 
