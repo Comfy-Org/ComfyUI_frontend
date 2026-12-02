@@ -407,10 +407,6 @@ export interface DefRegistry {
   has(type: string): boolean
   /** Every node definition, in the order its type first registered. */
   all(): readonly NodeDef[]
-  /** Reloads the node definitions. Resolves `false` if the server refused them and nothing changed; rejects if fetching failed. */
-  refresh(): Promise<boolean>
-  /** Calls `listener` after each reload of the node definitions, whoever asked. */
-  onRefreshed(listener: () => void): Unsubscribe
   /** The color links of a data type are drawn in, or `undefined` if nothing colors the type. */
   typeColor(type: string): string | undefined
   /**

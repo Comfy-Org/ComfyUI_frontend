@@ -10,7 +10,6 @@ import {
 } from 'vitest'
 
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { app } from '@/scripts/app'
 
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
@@ -632,61 +631,10 @@ describe('node definitions', () => {
     })
   })
 
-  describe('refresh', () => {
-    it.for([true, false])(
-      'answers %s as the host does when it reloads the definitions',
-      async (applied) => {
-        const reload = vi
-          .spyOn(app, 'reloadNodeDefs')
-          .mockResolvedValue(applied)
-
-        await expect(defs.refresh()).resolves.toBe(applied)
-        expect(reload).toHaveBeenCalledExactlyOnceWith()
-      }
-    )
-
-    it('tells listeners each time the host reloads the definitions', () => {
-      const listener = vi.fn()
-      const control = vi.fn()
-      const stop = defs.onRefreshed(listener)
-      defs.onRefreshed(control)
-
-      host.nodeTypeHooks.refreshComboInNodes()
-      host.nodeTypeHooks.refreshComboInNodes()
-      stop()
-      stop()
-      host.nodeTypeHooks.refreshComboInNodes()
-
-      expect(listener).toHaveBeenCalledTimes(2)
-      expect(control).toHaveBeenCalledTimes(3)
-    })
-
-    it('reports a listener that throws and still tells the others', () => {
-      const broken = new Error('listener failed')
-      const after = vi.fn()
-      defs.onRefreshed(() => {
-        throw broken
-      })
-      defs.onRefreshed(after)
-
-      host.nodeTypeHooks.refreshComboInNodes()
-
-      expect(after).toHaveBeenCalledOnce()
-      expect(reportError).toHaveBeenCalledWith(
-        broken,
-        expect.objectContaining({ tags: { event: 'onRefreshed' } })
-      )
-    })
-
-    it.for([undefined, 'listener', {}])(
-      'refuses %j as a listener',
-      (listener) => {
-        expectRefusal(
-          () => Reflect.apply(defs.onRefreshed, defs, [listener]),
-          'onRefreshed'
-        )
-      }
-    )
+  it('has no way to reload the node definitions or hear a reload', () => {
+    expect(defs).not.toHaveProperty('refresh')
+    expect(defs).not.toHaveProperty('onRefreshed')
+    expect(host.nodeTypeHooks).not.toHaveProperty('refreshComboInNodes')
   })
 
   it('cannot be changed by a pack', () => {

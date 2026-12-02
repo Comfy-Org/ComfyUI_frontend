@@ -71,8 +71,7 @@ flowchart LR
    host's extension service, `Comfy.NodeApi.v4.NodeTypes`, once however often
    the API is published and before any pack module loads. Its
    `beforeRegisterNodeDef` hook records each type the host registers and
-   applies the matching extensions; its `refreshComboInNodes` hook tells
-   `onRefreshed` listeners. No host function changes what it does. The
+   applies the matching extensions. No host function changes what it does. The
    extension is in the extension store's always-enabled list, so switching it
    off cannot silently turn off every pack's hooks, and the extension list
    shows it as read-only. Its name lives in its own module so the store can
@@ -148,7 +147,7 @@ and so are the core frontend types `Reroute`, `Note` and `PrimitiveNode`. So
 is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
 `beforeRegisterNodeDef`. Hooks still reach indexed types inside a subgraph.
 
-### Pack-owned types and refresh
+### Pack-owned types
 
 10. `define(packId, definition, apply?)` registers a node type the pack
     owns through `LiteGraph.registerNodeType`, as packs register frontend
@@ -212,24 +211,20 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
 12. The disposer unregisters the type and removes it from the index only if
     the type is still the one this call registered. A type the host has
     registered under the same name since is left alone.
-13. `refresh()` asks the host to reload the node definitions and resolves to
-    the host's answer: `false` when the host did not apply them, which it
-    answers when the server refuses the fetch with an error status; the
-    definitions the editor has are kept and `onRefreshed` is not told. The
-    host checks the status on every reload and reports a refusal
-    (`node_defs_reload_failed`, or `late_extension_failed` while late
-    custom-node hooks are owed). A failure of the reload itself, such as a
-    network error, rejects, as the host's reload does. The outcome
-    stays a `boolean`, as the error-handling guidance asks for a command, so
-    a caller can tell an unapplied reload from a failed one.
-14. `onRefreshed(listener)` is told after every reload, whoever asked for it,
-    through the listener primitive of ADR-EXTENSIONS-NODE-API-0070, which
-    gains `notify()` for a delivery that keeps its listeners. Every pack
-    callback the API calls (selectors, `apply`, hooks, menu entries,
-    `onRefreshed` and `onReady` listeners) goes through one isolation,
-    `callIsolated`: a callback that throws is reported, and a returned
-    promise's rejection is reported the same way, so an `async` hook's
-    failure does not become an unhandled rejection.
+13. `refresh()` and `onRefreshed(listener)` are withdrawn: a pack should not
+    need to reload the node definitions or hear a reload, and the 4.0
+    proposal's pair is not built. One converted pack called `refresh()`
+    (custom-scripts, after it saves model info) and one listened
+    (rgthree, twice, to rebuild its own lists); the converter lists the three
+    sites for a person. A reload still applies every extension again to the
+    types it registers again (decision 3). The editor's own reload keeps
+    checking the HTTP status, which this change brought to the host
+    (see Consequences).
+14. Every pack callback the API calls (`apply`, hooks, menu entries and
+    `onReady` listeners) goes through one isolation of
+    ADR-EXTENSIONS-NODE-API-0070, `callIsolated`: a callback that throws is
+    reported, and a returned promise's rejection is reported the same way,
+    so an `async` hook's failure does not become an unhandled rejection.
 
 ### Hook eligibility and lifecycle
 
@@ -730,9 +725,6 @@ above. Each is open work for this API, not part of the contract.
 - Keep `onSerialize` fields at the top level of the saved node and refuse a
   name the node already has. The node's fields change as the host does, and
   two packs would still share one namespace.
-- Make `refresh()` reject when the host did not apply the reload. The
-  error-handling guidance asks for a command's outcome as a `boolean`, and
-  `false` makes the outcome observable.
 
 ## Consequences
 
@@ -766,8 +758,8 @@ above. Each is open work for this API, not part of the contract.
   before the link landed on whatever slot then held that index.
   `LGraph.configure` and `LGraphNode.configure` mark and end a loaded node's
   wait for its saved state (`awaitingSavedState.ts`, decision 18), and the
-  editor's definition reload checks the HTTP status on every reload
-  (decision 13). A refused reload with no late custom-node hooks owed is
+  editor's definition reload checks the HTTP status on every reload, which
+  the withdrawn `refresh()` needed and the host keeps (decision 13). A refused reload with no late custom-node hooks owed is
   now reported, as `node_defs_reload_failed`; before, the editor did not
   check the status then. A refusal while hooks are owed is still reported as
   `late_extension_failed`, so a dashboard watching that key sees no change.

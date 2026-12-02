@@ -218,16 +218,6 @@ describe("the app's node API", () => {
     expect(extended).toHaveBeenCalledOnce()
   })
 
-  it('tells packs when the host reloads the node definitions', async () => {
-    const comfy = publishedApi()
-    const listener = vi.fn()
-    comfy.defs.onRefreshed(listener)
-
-    await useExtensionService().invokeExtensionsAsync('refreshComboInNodes', {})
-
-    expect(listener).toHaveBeenCalledOnce()
-  })
-
   it('adds the menu entries packs give a type to the host node menu', async () => {
     const comfy = publishedApi()
     const packId = registerPublishedTestPack(comfy)
@@ -290,21 +280,6 @@ describe("the app's node API", () => {
     graph.remove(node)
 
     expect(onRemoved).toHaveBeenCalledOnce()
-  })
-
-  it('tells packs when the app reloads the node definitions', async () => {
-    const comfy = publishedApi()
-    const listener = vi.fn()
-    comfy.defs.onRefreshed(listener)
-    const previousGraph = app.rootGraphOrUndefined
-    onTestFinished(() => {
-      Reflect.set(app, 'rootGraphInternal', previousGraph)
-    })
-    Reflect.set(app, 'rootGraphInternal', new LGraph())
-
-    await expect(app.reloadNodeDefs({})).resolves.toBe(true)
-
-    expect(listener).toHaveBeenCalledOnce()
   })
 
   it('gives apply and get the same definition when a core extension adds an input as the type registers', async () => {

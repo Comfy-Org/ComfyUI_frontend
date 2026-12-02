@@ -9,9 +9,7 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
 import { optionalCallback } from '@/platform/nodeApi/v4/checkedFields'
-import { createListeners } from '@/platform/nodeApi/shared/listeners'
 import { savedCopier, savedRecord } from '@/platform/nodeApi/shared/savedCopy'
-import { useApp } from '@/scripts/appInstance'
 import type { ComfyExtension } from '@/types/comfy'
 import type {
   DefRegistry,
@@ -40,7 +38,6 @@ export interface NodeTypeHooks extends ComfyExtension {
     nodeClass: typeof LGraphNode,
     hostDef: ComfyNodeDefV1
   ): void
-  refreshComboInNodes(): void
   getNodeMenuItems(node: LGraphNode): IContextMenuValue[]
 }
 
@@ -67,7 +64,6 @@ export function createDefRegistry(
     copyOfSaved
   )
   const extensions = createExtensions(dispatch)
-  const refreshed = createListeners('onRefreshed')
   const colors = createTypeColors()
   const hostRegistering = new Set<string>()
 
@@ -160,8 +156,6 @@ export function createDefRegistry(
     has: (type: string) =>
       extensions.nodeType(checkedTypeName('has', type)) !== undefined,
     all: () => Object.freeze(extensions.nodeTypes().map(({ def }) => def())),
-    refresh: () => useApp().reloadNodeDefs(),
-    onRefreshed: refreshed.subscribe,
     typeColor: colors.typeColor,
     setTypeColor: colors.setTypeColor,
     nodeColor: colors.nodeColor,
@@ -173,7 +167,6 @@ export function createDefRegistry(
     nodeTypeHooks: {
       name: NODE_TYPE_HOOKS_NAME,
       beforeRegisterNodeDef: registerHostType,
-      refreshComboInNodes: refreshed.notify,
       getNodeMenuItems: dispatch.menuItemsFor
     },
     reapplyTypeColors: colors.reapply
