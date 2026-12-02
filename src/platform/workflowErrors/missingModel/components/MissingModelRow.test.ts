@@ -179,7 +179,6 @@ function agentPort() {
   return { canAskAgent: ref(true), askAgentAboutIssues: vi.fn() }
 }
 
-/** A model a local download can resolve: allowlisted host, known suffix. */
 function makeDownloadableModel() {
   const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
   model.representative.url =
@@ -187,7 +186,6 @@ function makeDownloadableModel() {
   return model
 }
 
-/** A model no download or import can resolve: the URL is off-allowlist. */
 function makeUnresolvableModel() {
   const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
   model.representative.url = 'http://localhost:6379/model.safetensors'
@@ -304,8 +302,6 @@ describe('MissingModelRow', () => {
 
       renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
 
-      // i18n runs with escapeParameter: true, which turns "/" into "&#x2F;" in a
-      // plain-text attribute unless the call opts out.
       expect(
         screen.getByTestId('missing-model-ask-agent')
       ).toHaveAccessibleName('Ask agent about SD1.5/model.safetensors')

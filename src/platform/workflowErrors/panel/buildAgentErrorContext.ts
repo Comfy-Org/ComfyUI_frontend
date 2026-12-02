@@ -247,11 +247,6 @@ export function buildMissingPackErrorContext(
   }
 }
 
-/**
- * Context for one missing model. The row offers this only where neither an
- * import nor a download can resolve the model, so the agent is the remaining
- * way forward rather than a second option beside a working one.
- */
 export function buildMissingModelErrorContext(
   model: MissingModelGroup['models'][number],
   directory: string | null,
