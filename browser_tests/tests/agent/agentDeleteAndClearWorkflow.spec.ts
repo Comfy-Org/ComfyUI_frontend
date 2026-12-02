@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
 
 function isClear(ops: readonly RecordedGraphOperation[]): boolean {
@@ -49,6 +50,37 @@ test.describe(
 
         await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
         expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)
+      })
+
+      // https://linear.app/comfyorg/issue/PM-2165
+      test('Undo restores the nodes after the Agent clears the workflow', async ({
+        agentConversation,
+        page
+      }) => {
+        test.setTimeout(90_000)
+        const { nodes } = agentConversation.vueNodes
+        const canvasNodeIds = () =>
+          nodes.evaluateAll((elements) =>
+            elements
+              .map((element) => element.getAttribute('data-node-id'))
+              .sort((a, b) => (a ?? '').localeCompare(b ?? ''))
+          )
+
+        let beforeClear: Awaited<ReturnType<typeof canvasNodeIds>> = []
+        await agentConversation.runTurns({
+          beforeGraphOps: async (ops) => {
+            if (!isClear(ops)) return
+            await expect(
+              agentConversation.vueNodes.getNodeLocator('3802035302970761')
+            ).toBeVisible()
+            beforeClear = await canvasNodeIds()
+          }
+        })
+
+        expect(beforeClear.length).toBeGreaterThan(0)
+        await expect(nodes).toHaveCount(0)
+        await new Topbar(page).triggerTopbarCommand(['Edit', 'Undo'])
+        await expect.poll(canvasNodeIds).toEqual(beforeClear)
       })
 
       test.describe('with groups on the canvas', () => {
