@@ -4,6 +4,7 @@
  * rather than risk showing the customer the other checkout.
  */
 import { CLOUD_BASE_URL } from '@/config/env'
+import type { HandoffSession } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
 import { billingWebSessionClient } from '@/session/billingWebSession'
 
@@ -45,6 +46,18 @@ export function provideHandoffCheckoutUiRead(
   handoffCheckoutUiRead = read
 }
 
+let handoffTopupHostedMethodsRead: () => Promise<boolean | undefined> = () =>
+  Promise.resolve(undefined)
+
+export function provideHandoffTopupHostedMethodsRead(
+  read: () => Promise<boolean | undefined>
+): void {
+  handoffTopupHostedMethodsRead = read
+}
+
+let handoffTopupHostedMethods:
+  | { readonly session: HandoffSession; readonly decision: Promise<boolean> }
+  | undefined
 let handoffVariant: Promise<CheckoutUiVariant> | undefined
 
 function awaitHandoffCheckoutUi(): Promise<CheckoutUiVariant> {
@@ -198,6 +211,24 @@ export function awaitPlanChangeCardChoice(): Promise<boolean> {
 
 /** Never rejects; `false` unless Cloud serves `billing_web_topup_hosted_methods: true`. */
 export function awaitTopupHostedMethods(): Promise<boolean> {
+  if (handoffTab.value !== undefined) {
+    const state = handoffTab.value
+    if (state.kind !== 'session') return Promise.resolve(false)
+    const { session } = state
+    if (handoffTopupHostedMethods?.session !== session) {
+      handoffTopupHostedMethods = {
+        session,
+        decision: handoffTopupHostedMethodsRead().then(
+          (allowed) =>
+            handoffTab.value?.kind === 'session' &&
+            handoffTab.value.session === session &&
+            allowed === true,
+          () => false
+        )
+      }
+    }
+    return handoffTopupHostedMethods.decision
+  }
   return awaitFlag('billing_web_topup_hosted_methods', parseBoolean, false)
 }
 
