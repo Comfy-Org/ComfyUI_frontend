@@ -162,7 +162,6 @@ export const useContextMenuTranslation = () => {
   LiteGraph.ContextMenu.prototype = OriginalContextMenu.prototype
 }
 
-/** Puts the pack sections after the node's own and legacy extension items, before Clone (or the closing Remove), a divider around each. */
 function insertExtensionSections(
   options: (IContextMenuValue | null)[],
   sectioned: readonly IContextMenuValue[]

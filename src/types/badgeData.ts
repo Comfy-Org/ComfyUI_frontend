@@ -20,12 +20,10 @@ interface CreditsBadgeData {
   fgColor?: string
 }
 
-/** A pack's status of a node, in the host's colors for its level. */
 interface StatusBadgeData {
   kind: 'status'
   level: NodeStatusLevel
   text: string
-  /** The whole text, when the badge's is cut. */
   tooltip: string | undefined
   bgColor: string
   fgColor: string

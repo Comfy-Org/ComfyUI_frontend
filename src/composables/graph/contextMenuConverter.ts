@@ -70,7 +70,6 @@ export function buildStructuredMenu(
   )
 }
 
-/** Legacy extension entries first, as they came, then each pack section, a divider before each section. */
 function withSectionDividers(extensions: MenuOption[]): MenuOption[] {
   const legacy = extensions.filter((option) => option.section === undefined)
   const sectioned = extensions.filter((option) => option.section !== undefined)
