@@ -745,8 +745,8 @@
     "Paste Image": "Paste Image",
     "Save Image": "Save Image",
     "Download Images": "Download Images",
-    "Show Full Resolution": "Show Full Resolution",
-    "Show Downscaled Preview": "Show Downscaled Preview",
+    "Show Full Resolution": "Always Show Full Resolution",
+    "Use Automatic Preview": "Use Automatic Preview",
     "Rename": "Rename",
     "RenameWidget": "Rename Widget",
     "FavoriteWidget": "Favorite Widget",
@@ -1084,7 +1084,8 @@
         "partnerNodes": "Partner Nodes",
         "extensions": "Extensions"
       },
-      "noBookmarkedNodes": "No bookmarks yet"
+      "noBookmarkedNodes": "No bookmarks yet",
+      "bookmarksStillSaving": "Your bookmarks are still saving. Try again in a moment."
     },
     "modelLibrary": "Model Library",
     "modelLibraryLoadFailed": "Failed to load models. Check the server connection and use Refresh to retry.",
@@ -3518,6 +3519,8 @@
       "runRefusedWorkspaceCap": "This workspace has reached its spending limit.",
       "runRefusedProjectCap": "This project has reached its spending limit.",
       "runRefusedUserCap": "You've reached your spending limit in this workspace.",
+      "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
+      "runRefusedGoogleSignIn": "Free Cloud runs are only available to accounts signed in with Google. Sign in with Google, or choose a plan to run workflows on Cloud.",
       "choosePlan": "Choose a plan"
     },
     "paymentRecovery": {
@@ -3867,6 +3870,7 @@
         "availableUntil": "Available until {date}",
         "inUse": "In use now",
         "overdrawn": "You used {count} more credit than you had. Add credits to keep running. | You used {count} more credits than you had. Add credits to keep running.",
+        "pendingUsage": "Pending usage deducted: {count} credit | Pending usage deducted: {count} credits",
         "plan": "Plan",
         "planOfPool": "{remaining} of {total}",
         "planUsed": "{percent}% used",
@@ -4356,6 +4360,7 @@
     "labelWithDetail": "{label} · {detail}",
     "status": {
       "building": "Building",
+      "deploying": "Deploying",
       "stopped": "Stopped",
       "stopping": "Stopping",
       "failed": "Failed",
@@ -4611,8 +4616,8 @@
     "linkDestinations": {
       "goTo": "Go to {node}",
       "goToLinkedNode": "Go to a linked node",
-      "subgraphInputs": "Subgraph Inputs",
-      "subgraphOutputs": "Subgraph Outputs"
+      "subgraphInputs": "Subgraph inputs",
+      "subgraphOutputs": "Subgraph outputs"
     },
     "executeButton": {
       "tooltip": "Execute to selected output nodes (Highlighted with orange border)",
@@ -6676,10 +6681,14 @@
       "noOriginWorkflow": "These errors did not come from the open workflow, so nothing was attached."
     },
     "skills": "Skills",
+    "yourSkills": "Your skills",
+    "comfySkills": "Comfy skills",
     "typeToSearch": "type to search",
     "skillNotAvailable": "Not available",
     "skillsLoading": "Loading skills…",
     "skillsLoadError": "Could not load skills. Try again.",
+    "comfySkillsLoading": "Loading Comfy skills…",
+    "comfySkillsLoadError": "Could not load Comfy skills. Try again.",
     "noSkillsFound": "No skills found",
     "noSkillsYet": "No skills yet",
     "noSkillsHint": "Add one to teach the agent a preference you keep repeating.",
@@ -6828,6 +6837,7 @@
     "noNodesToMention": "No nodes in this workflow",
     "friend": "there",
     "sendFailed": "Message failed to send",
+    "deleteFailed": "Couldn't delete the chat",
     "sendFailedOffscreen": "Your message couldn't be sent",
     "sendFailedOffscreenShow": "Show",
     "sendFailedNetwork": "Message didn't reach the server. Check your connection and try again.",
