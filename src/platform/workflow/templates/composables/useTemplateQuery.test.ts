@@ -443,7 +443,7 @@ describe('useTemplateQuery', () => {
       pages: 6
     }
   ])(
-    'stops and moves to the static list when $name',
+    'stops loading quietly, still on the catalog, when $name',
     async ({ cursorFor, pages }) => {
       let call = 0
       vi.mocked(fetch).mockImplementation(async () => {
@@ -457,14 +457,8 @@ describe('useTemplateQuery', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(fetch).toHaveBeenCalledTimes(pages)
-      expect(state.value).toMatchObject({
-        mode: 'browser',
-        reason: 'cursor_loop'
-      })
-      expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-        'cursor_loop',
-        undefined
-      )
+      expect(state.value).toMatchObject({ mode: 'server', status: 'ready' })
+      expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
     }
   )
 })
