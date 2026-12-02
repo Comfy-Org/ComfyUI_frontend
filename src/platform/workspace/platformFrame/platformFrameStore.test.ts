@@ -14,6 +14,7 @@ import {
   loadedEvent,
   reduceDeploymentPick
 } from '@/platform/workspace/deploymentPickState'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -481,6 +482,20 @@ describe('usePlatformFrameStore', () => {
       expect(store.contentHeight).toBeNull()
     })
 
+    it('forgets that the first page was signed out', () => {
+      vi.useFakeTimers()
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      store.attach(frame)
+
+      receive({ type: 'ready', signedIn: false }, frame)
+      expect(store.isSignedOut).toBe(true)
+      vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
+
+      expect(store.isSignedOut).toBe(false)
+    })
+
     it('waits for the reloaded page to answer', () => {
       vi.useFakeTimers()
       const store = usePlatformFrameStore()
@@ -608,6 +623,243 @@ describe('following a build after the dialog closes', () => {
     receive(started, frame)
     return { store, frame, load }
   }
+
+  describe('when the build adds models', () => {
+    function startModelBuild() {
+      const pickStore = useDeploymentPickStore()
+      pickStore.state = listing([RUNNING])
+      vi.spyOn(pickStore, 'load').mockResolvedValue()
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      store.attach(frame)
+      receive(
+        {
+          ...started,
+          models: ['juggernaut.safetensors', 'detail.safetensors']
+        },
+        frame
+      )
+      return { store, frame }
+    }
+
+    function rows() {
+      return useAssetDownloadStore().downloadList.map((row) => ({
+        name: row.assetName,
+        status: row.status,
+        step: row.buildStep
+      }))
+    }
+
+    it('lists them in the import toast instead of the build notice', () => {
+      startModelBuild()
+
+      expect(toastTitles()).toEqual([])
+      expect(rows()).toEqual([
+        {
+          name: 'juggernaut.safetensors',
+          status: 'running',
+          step: { kind: 'building' }
+        },
+        {
+          name: 'detail.safetensors',
+          status: 'running',
+          step: { kind: 'building' }
+        }
+      ])
+    })
+
+    it('moves the rows through building, deploying and ready', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 4,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+      expect(rows()[0].step).toEqual({ kind: 'building', step: 4, of: 6 })
+
+      receive(
+        { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+        frame
+      )
+      expect(rows()[0].step).toEqual({ kind: 'deploying' })
+
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+      expect(rows().map((row) => row.status)).toEqual([
+        'completed',
+        'completed'
+      ])
+      expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
+    })
+
+    it('marks the rows failed with the reason when the build fails', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      expect(
+        useAssetDownloadStore().downloadList.map((row) => [
+          row.status,
+          row.error
+        ])
+      ).toEqual([
+        ['failed', 'Link refused'],
+        ['failed', 'Link refused']
+      ])
+    })
+
+    it('shows the rows ready when the release is ready after a failure', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        {
+          type: 'deploy-failed',
+          releaseId: 'r-2',
+          deploymentId: 'dep-1',
+          reason: 'Timed out'
+        },
+        frame
+      )
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual([
+        'completed',
+        'completed'
+      ])
+    })
+
+    it('keeps the rows failed when progress arrives after a failure', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 5,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+    })
+
+    it('keeps the rows deploying when late build progress arrives', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+        frame
+      )
+      receive(
+        {
+          type: 'build-progress',
+          releaseId: 'r-2',
+          step: 6,
+          of: 6,
+          label: 'Hash'
+        },
+        frame
+      )
+
+      expect(rows()[0].step).toEqual({ kind: 'deploying' })
+    })
+
+    it('takes failed rows away when the same release starts again without models', () => {
+      const { frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      receive(started, frame)
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+
+      expect(rows()).toEqual([])
+    })
+
+    it('takes failed rows away when the same release starts again after the frame was closed', () => {
+      const { store, frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+      store.close()
+      expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
+
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      const { frame: reopened } = framedWindow()
+      store.attach(reopened)
+      receive(started, reopened)
+
+      expect(rows()).toEqual([])
+    })
+
+    it('clears the rows, finished or not, when the account changes', () => {
+      const { frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      replaceAccount()
+
+      expect(rows()).toEqual([])
+    })
+
+    it('takes the rows away when the build starts again without models', () => {
+      const { frame } = startModelBuild()
+
+      receive(started, frame)
+
+      expect(rows()).toEqual([])
+      expect(toastTitles()).toEqual(['Building portrait-upscale'])
+    })
+
+    it('ignores news of another release', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'build-failed', releaseId: 'r-other', reason: 'x' },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual(['running', 'running'])
+    })
+
+    it('takes the unfinished rows away when the followed build is dropped', () => {
+      const { store } = startModelBuild()
+
+      store.close()
+
+      expect(rows()).toEqual([])
+    })
+  })
 
   it('forgets the asked height once the build page shows', () => {
     const pickStore = useDeploymentPickStore()
@@ -1355,6 +1607,32 @@ describe('following a build after the dialog closes', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(store.session).toBeNull()
     expect(store.build).toBeNull()
+  })
+
+  it('keeps a build started while the quiet page finishes once that page would have gone', async () => {
+    const { store, frame } = resumeOntoLanded()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    receive(
+      {
+        type: 'build-started',
+        kind: 'update',
+        buildId: 'b-2',
+        releaseId: 'r-3',
+        version: 3,
+        deploymentId: 'dep-1',
+        deploymentName: 'portrait-upscale',
+        models: ['flux.safetensors']
+      },
+      frame
+    )
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+
+    expect(store.session).not.toBeNull()
+    expect(store.build?.buildId).toBe('b-2')
+    expect(
+      useAssetDownloadStore().downloadList.map((row) => row.status)
+    ).toEqual(['running'])
   })
 
   it('keeps the quiet page while it finishes, showing it on any way in and hiding it on close', async () => {

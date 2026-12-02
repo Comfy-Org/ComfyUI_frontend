@@ -468,7 +468,10 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
@@ -656,6 +659,7 @@ const { bootDeployment, changeSinceBoot } = storeToRefs(
   useDeploymentPickStore()
 )
 const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = useBootBuildName()
 const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
   if (!runsOnDeployment.value || !bootDeployment.value) return undefined
@@ -807,6 +811,12 @@ watch(selectionEmphasisSignature, () => {
 })
 
 function setupDescription(): string {
+  if (buildFixesAllSetup.value && bootBuildName.value)
+    return t(
+      'rightSidePanel.addToBuild',
+      { build: bootBuildName.value },
+      { escapeParameter: false }
+    )
   if (buildFixesAllSetup.value)
     return t(
       'rightSidePanel.addToDeploymentBuild',

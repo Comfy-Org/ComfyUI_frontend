@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI에서 에이전트를 시작하는 중입니다: {reason}",
     "errorContext": {
       "allLabel": "모든 문제",
-      "draftBlocked": "먼저 현재 메시지를 보내거나 지운 다음, 이 오류에 대해 에이전트에게 문의하세요.",
       "noOriginWorkflow": "이 오류는 열려 있는 워크플로에서 발생한 것이 아니므로 아무것도 첨부되지 않았습니다.",
       "problemCount": "문제 {count}개 | 문제 {count}개",
       "remove": "첨부된 문제 제거",

@@ -2047,10 +2047,6 @@
         ]
       },
       {
-        "name": "webcam-capture",
-        "patterns": ["src/extensions/core/webcamCapture.ts"]
-      },
-      {
         "name": "_inventory/outer-1",
         "patterns": [
           "src/constants/**",
@@ -2478,7 +2474,6 @@
           "server-facts/public",
           "webcam-capture/public",
           "_inventory",
-          "webcam-capture",
           "_inventory/outer-1",
           "_inventory/outer-2",
           "unclassified"
@@ -2753,31 +2748,6 @@
           "webcam-capture/public",
           "_inventory",
           "server-facts",
-          "_inventory/outer-1",
-          "_inventory/outer-2",
-          "unclassified"
-        ]
-      },
-      {
-        "from": "webcam-capture",
-        "allow": [
-          "account/public",
-          "assets/public",
-          "comfyui-api/public",
-          "graph-clipboard/public",
-          "image-compare/public",
-          "image-compositor/public",
-          "image-crop/public",
-          "ingest-api/public",
-          "keybindings/public",
-          "mask-editor/public",
-          "painter/public",
-          "properties-panel/public",
-          "remote-config/public",
-          "server-facts/public",
-          "webcam-capture/public",
-          "_inventory",
-          "webcam-capture",
           "_inventory/outer-1",
           "_inventory/outer-2",
           "unclassified"

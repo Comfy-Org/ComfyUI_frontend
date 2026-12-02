@@ -35,6 +35,13 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { connectPlatformFrame } from '@/platform/workspace/platformFrame/platformFrameBridge'
+import {
+  dropBuildModels,
+  finishBuildModels,
+  forgetBuildModels,
+  reflectInBuildModels,
+  showBuildModels
+} from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type {
   FrameMessage,
   HandedWorkflow
@@ -86,6 +93,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const build = shallowRef<FollowedBuild | null>(null)
   const contentHeight = ref<number | null>(null)
   const isLimitShown = ref(false)
+  const isSignedOut = ref(false)
   const isHidden = ref(false)
   let buildNotice: ToastId | undefined
   const ownedNotices = new Set<ToastId>()
@@ -162,6 +170,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session.value = null
     contentHeight.value = null
     isLimitShown.value = false
+    isSignedOut.value = false
+    dropBuildModels(build.value)
     build.value = null
     isHidden.value = false
   }
@@ -191,6 +201,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     contentHeight.value = null
     isLimitShown.value = false
+    isSignedOut.value = false
     retriedSignIn = false
     waitForAnswer()
   }
@@ -226,6 +237,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     for (const id of ownedNotices) toast.dismiss(id)
     ownedNotices.clear()
     buildNotice = undefined
+    forgetBuildModels()
     if (!session.value) return
     forgetBuild()
     close()
@@ -290,7 +302,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       { accountId: kept.accountId, workspaceId: kept.workspaceId }
     )
     isHidden.value = true
-    noticeBuildStarted(kept, notice)
+    if (!showBuildModels(kept)) noticeBuildStarted(kept, notice)
     checkWhileQuiet()
     return true
   }
@@ -306,14 +318,18 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
+    clearTimeout(finishGrace)
+    finishGrace = undefined
     contentHeight.value = null
     isLimitShown.value = false
+    forgetBuildModels(message.releaseId)
+    dropBuildModels(build.value)
     build.value = startFollowing(message, running, currentOwner())
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)
     const notice = nextBuildNotice()
     isHidden.value = true
-    noticeBuildStarted(build.value, notice)
+    if (!showBuildModels(build.value)) noticeBuildStarted(build.value, notice)
     void pickStore.load()
   }
 
@@ -381,6 +397,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function finishFromListing(done: FollowedBuild, id: ToastId) {
     stopResumeCheck()
     forgetBuild()
+    finishBuildModels(done)
     tellReady(done, id)
     build.value = { ...done, stage: 'finishing' }
     finishGrace = setTimeout(close, PLATFORM_FRAME_FINISH_GRACE_MS)
@@ -451,6 +468,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type !== 'deployment-ready') stopResumeCheck()
     const next = advanceBuild(current, message)
     settle(next)
+    reflectInBuildModels(next, message)
     tellOutcome(current, next, id, message)
   }
 
@@ -471,6 +489,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       session.value = { ...current, id: ++sessions, shownStep: undefined }
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = false
       waitForAnswer()
     }, PLATFORM_FRAME_SIGN_IN_RETRY_MS)
   }
@@ -484,6 +503,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (message.type === 'ready') {
       contentHeight.value = null
       isLimitShown.value = false
+      isSignedOut.value = !message.signedIn
       if (session.value?.shownStep)
         session.value = { ...session.value, shownStep: undefined }
       stopWaiting()
@@ -542,6 +562,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     session,
     contentHeight,
     isLimitShown,
+    isSignedOut,
     isUnanswered,
     build,
     isHidden,
