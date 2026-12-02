@@ -76,7 +76,7 @@
 
       <div class="relative z-2 min-h-0 flex-1 overflow-y-auto">
         <div
-          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-6 pt-4 pb-16"
+          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-4 pb-16"
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"

@@ -8,7 +8,7 @@
       </h2>
       <Button
         variant="muted-textonly"
-        size="sm"
+        size="md"
         class="-mr-2 gap-1"
         data-testid="blank-canvas-agent-browse-all"
         @click="emit('browseAll')"
