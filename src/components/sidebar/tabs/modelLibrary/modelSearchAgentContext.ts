@@ -3,6 +3,8 @@ import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoin
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { entryPointRowKeys } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
+const GENERIC_MODELS_FOLDER = 'models'
+
 interface ModelPickTarget {
   nodeId: string
   nodeType: string
@@ -17,7 +19,7 @@ interface ModelSearchTarget {
 
 function targetDetails({ folder, pick }: ModelSearchTarget) {
   const lines = [
-    folder && `Folder: ${folder}`,
+    folder && folder !== GENERIC_MODELS_FOLDER && `Folder: ${folder}`,
     pick && `Widget: ${pick.widgetName}`
   ].filter(Boolean)
   return lines.length > 0 ? lines.join('\n') : undefined

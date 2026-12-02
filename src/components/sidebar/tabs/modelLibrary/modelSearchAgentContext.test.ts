@@ -26,6 +26,14 @@ describe('modelSearchAgentContext', () => {
     expect(problem.details).toBe('Folder: checkpoints')
   })
 
+  it('leaves out the generic models fallback, which names no folder', () => {
+    const [problem] = modelSearchAgentContext('juggernaut', {
+      folder: 'models'
+    }).problems
+
+    expect(problem.details).toBeUndefined()
+  })
+
   it('carries the node widget the person was picking for, so the agent can set it', () => {
     const [problem] = modelSearchAgentContext('juggernaut', {
       folder: 'checkpoints',
