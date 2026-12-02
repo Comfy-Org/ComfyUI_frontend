@@ -30,15 +30,18 @@ const failedRows = computed(() =>
       : []
   )
 )
+const erroredRows = computed(() =>
+  failedRows.value.filter(({ reason }) => reason === 'error')
+)
 const failureAnnouncement = computed(() => {
   const [first, ...rest] = failedRows.value
   if (!first) return ''
-  if (rest.length > 0)
-    return t(
-      'templateWorkflows.detail.downloadsFailed',
-      { count: failedRows.value.length },
-      failedRows.value.length
-    )
+  if (rest.length > 0) {
+    const count = erroredRows.value.length
+    return count
+      ? t('templateWorkflows.detail.downloadsFailed', { count }, count)
+      : ''
+  }
   return t(
     first.reason === 'cancelled'
       ? 'templateWorkflows.detail.downloadCancelledNamed'
@@ -49,13 +52,11 @@ const failureAnnouncement = computed(() => {
 })
 
 const failures = computed(() =>
-  failedRows.value.length > 1
-    ? failedRows.value.map(({ name, reason }) => ({ name, reason }))
-    : []
+  erroredRows.value.map(({ name, reason }) => ({ name, reason }))
 )
 
 function retryAll() {
-  for (const { id } of failedRows.value) emit('download-model', id)
+  for (const { id } of erroredRows.value) emit('download-model', id)
 }
 </script>
 
@@ -71,16 +72,15 @@ function retryAll() {
       <Badge severity="secondary" variant="badge">
         {{ group.rows.length }}
       </Badge>
-      <WorkflowTemplateFailedDownloadsMenu
-        v-if="failures.length"
-        :failures
-        @retry-all="retryAll"
-      />
-      <span
-        v-else-if="group.total"
-        class="ml-auto text-sm text-muted-foreground"
-      >
-        {{ group.total }}
+      <span class="ml-auto flex items-center gap-2">
+        <WorkflowTemplateFailedDownloadsMenu
+          v-if="failures.length"
+          :failures
+          @retry-all="retryAll"
+        />
+        <span v-if="group.total" class="text-sm text-muted-foreground">
+          {{ group.total }}
+        </span>
       </span>
     </div>
     <span

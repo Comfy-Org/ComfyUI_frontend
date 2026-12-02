@@ -4,6 +4,9 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { TemplateDownloadAgentKey } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { TemplateModelDownloadState } from '@/platform/workflow/templates/utils/templateModelDownloadState'
@@ -36,18 +39,30 @@ function named(key: string): string {
 
 <template>
   <span class="col-start-3 row-start-1 flex shrink-0 items-center gap-2">
-    <span class="text-xs text-destructive">
-      {{
-        t(
-          state.reason === 'cancelled'
-            ? 'templateWorkflows.detail.cancelledShort'
-            : 'templateWorkflows.detail.failedShort'
-        )
-      }}
+    <span
+      v-if="state.reason === 'cancelled'"
+      class="text-xs text-muted-foreground"
+    >
+      {{ t('templateWorkflows.detail.cancelledShort') }}
     </span>
+    <Tooltip v-else>
+      <TooltipTrigger as-child>
+        <span
+          role="img"
+          tabindex="0"
+          :aria-label="t('templateWorkflows.detail.downloadFailedStatus')"
+          class="flex items-center rounded-sm text-destructive focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <i aria-hidden="true" class="icon-[lucide--circle-alert]" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {{ t('templateWorkflows.detail.downloadFailedReason') }}
+      </TooltipContent>
+    </Tooltip>
     <Button
       variant="secondary"
-      size="sm"
+      size="md"
       :aria-label="named('templateWorkflows.detail.retryDownloadNamed')"
       @click="emit('retry')"
     >
@@ -57,7 +72,7 @@ function named(key: string): string {
       <template #trigger>
         <Button
           variant="muted-textonly"
-          size="icon-sm"
+          size="icon"
           :aria-label="named('templateWorkflows.detail.moreFailureOptions')"
         >
           <i aria-hidden="true" class="icon-[lucide--ellipsis]" />

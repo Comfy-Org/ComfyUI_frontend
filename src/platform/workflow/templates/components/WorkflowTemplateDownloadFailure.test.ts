@@ -24,7 +24,8 @@ const i18n = createI18n({
             'The download was cancelled. Click for options.',
           retryDownload: 'Retry',
           retryDownloadNamed: 'Retry download for {model}',
-          failedShort: 'Failed',
+          downloadFailedStatus: 'Download failed',
+          downloadFailedReason: "The download couldn't be completed.",
           cancelledShort: 'Cancelled',
           moreFailureOptions: 'More options for {model}',
           askAgentAboutFailure: 'Ask agent about this failure'
@@ -66,11 +67,12 @@ const moreButton = () =>
   screen.queryByRole('button', { name: 'More options for model.safetensors' })
 
 describe('WorkflowTemplateDownloadFailure', () => {
-  it('says the download failed and retries in one click', async () => {
+  it('marks the failure with a status icon and retries in one click', async () => {
     const user = userEvent.setup()
     const { onRetry } = renderFailure('error')
 
-    expect(screen.getByText('Failed')).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Download failed' })).toBeVisible()
+    expect(screen.queryByText('Failed')).toBeNull()
     await user.click(retryButton())
 
     expect(onRetry).toHaveBeenCalledOnce()
@@ -96,6 +98,7 @@ describe('WorkflowTemplateDownloadFailure', () => {
     renderFailure('cancelled')
 
     expect(screen.getByText('Cancelled')).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Download failed' })).toBeNull()
     expect(retryButton()).toBeVisible()
     expect(moreButton()).toBeNull()
   })

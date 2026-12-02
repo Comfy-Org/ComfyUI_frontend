@@ -15,23 +15,29 @@ const emit = defineEmits<{ retryAll: [] }>()
 const { t } = useI18n()
 const agent = inject(TemplateDownloadAgentKey, null)
 
-const askable = computed(() =>
-  failures.filter(({ reason }) => reason === 'error')
-)
+const single = computed(() => failures.length === 1)
 
 const menuItems = computed<MenuItem[]>(() => [
   {
     key: 'retry-all',
-    label: t('templateWorkflows.detail.retryAllDownloads'),
+    label: t(
+      single.value
+        ? 'templateWorkflows.detail.retryDownload'
+        : 'templateWorkflows.detail.retryAllDownloads'
+    ),
     icon: 'icon-[lucide--rotate-ccw]',
     command: () => emit('retryAll')
   },
   {
     key: 'ask-agent',
-    label: t('templateWorkflows.detail.askAgentAboutFailures'),
+    label: t(
+      single.value
+        ? 'templateWorkflows.detail.askAgentAboutFailure'
+        : 'templateWorkflows.detail.askAgentAboutFailures'
+    ),
     icon: 'icon-[lucide--astroid]',
-    visible: () => (agent?.canAsk.value ?? false) && askable.value.length > 0,
-    command: () => agent?.ask(askable.value)
+    visible: () => agent?.canAsk.value ?? false,
+    command: () => agent?.ask(failures)
   }
 ])
 </script>
@@ -39,11 +45,7 @@ const menuItems = computed<MenuItem[]>(() => [
 <template>
   <Menu :items="menuItems" align="end">
     <template #trigger>
-      <Button
-        variant="destructive-textonly"
-        size="sm"
-        class="ml-auto font-normal"
-      >
+      <Button variant="destructive-textonly" size="sm" class="font-normal">
         {{
           t(
             'templateWorkflows.detail.downloadsFailed',

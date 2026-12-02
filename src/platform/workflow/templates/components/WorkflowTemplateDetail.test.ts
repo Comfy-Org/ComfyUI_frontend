@@ -537,11 +537,11 @@ describe('WorkflowTemplateDetail', () => {
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
   })
   it.for([
-    ['error', 'Failed'],
-    ['cancelled', 'Cancelled']
+    ['error', 'img', 'Download failed'],
+    ['cancelled', 'text', 'Cancelled']
   ] as const)(
-    'labels a %s download and offers Retry on its row',
-    ([reason, label]) => {
+    'marks a %s download and offers Retry on its row',
+    ([reason, kind, label]) => {
       renderDetail({
         renderedGroups: [
           {
@@ -563,7 +563,11 @@ describe('WorkflowTemplateDetail', () => {
         ]
       })
 
-      expect(screen.getByText(label)).toBeInTheDocument()
+      expect(
+        kind === 'img'
+          ? screen.getByRole('img', { name: label })
+          : screen.getByText(label)
+      ).toBeInTheDocument()
       expect(
         screen.getByRole('button', {
           name: 'Retry download for failed.safetensors'

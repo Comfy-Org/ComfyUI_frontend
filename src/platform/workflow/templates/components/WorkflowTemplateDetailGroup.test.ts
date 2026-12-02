@@ -31,7 +31,7 @@ function row(
   }
 }
 
-function renderGroup(rows: TemplateDetailGroup['rows']) {
+function renderGroup(rows: TemplateDetailGroup['rows'], total?: string) {
   const agent = { canAsk: ref(true), ask: vi.fn() }
   const onDownloadModel = vi.fn()
   const currentRows = ref(rows)
@@ -40,7 +40,12 @@ function renderGroup(rows: TemplateDetailGroup['rows']) {
       setup: () => () =>
         h(TooltipProvider, null, () =>
           h(WorkflowTemplateDetailGroup, {
-            group: { id: 'models', label: 'Models', rows: currentRows.value },
+            group: {
+              id: 'models',
+              label: 'Models',
+              rows: currentRows.value,
+              total
+            },
             titleId: 'models-title',
             onDownloadModel
           })
@@ -88,50 +93,72 @@ describe('WorkflowTemplateDetailGroup with failed downloads', () => {
     ])
   })
 
-  it('asks the agent only about downloads that failed, not ones the person cancelled', async () => {
+  it('leaves cancelled downloads out of the failure count and Retry all', async () => {
     const user = userEvent.setup()
-    const { agent } = renderGroup([
+    const { agent, onDownloadModel } = renderGroup([
       row('a', 'failed'),
       row('b', 'failed', 'cancelled'),
       row('c', 'failed')
     ])
 
-    await user.click(screen.getByRole('button', { name: '3 downloads failed' }))
+    await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Retry all' }))
+    expect(onDownloadModel.mock.calls).toEqual([['a'], ['c']])
+
+    await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
     await user.click(
       await screen.findByRole('menuitem', {
         name: 'Ask agent about these failures'
       })
     )
-
     expect(agent.ask).toHaveBeenCalledWith([
       { name: 'a.safetensors', reason: 'error' },
       { name: 'c.safetensors', reason: 'error' }
     ])
   })
 
-  it('offers only Retry all when every download was cancelled', async () => {
-    const user = userEvent.setup()
-    renderGroup([
-      row('a', 'failed', 'cancelled'),
-      row('b', 'failed', 'cancelled')
-    ])
-
-    await user.click(screen.getByRole('button', { name: '2 downloads failed' }))
-
-    expect(
-      await screen.findByRole('menuitem', { name: 'Retry all' })
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('menuitem', { name: 'Ask agent about these failures' })
-    ).toBeNull()
-  })
-
-  it('leaves the header alone with a single failure', () => {
-    renderGroup([row('a', 'failed'), row('b', 'idle')])
+  it('keeps the header plain when every download was cancelled', () => {
+    renderGroup(
+      [row('a', 'failed', 'cancelled'), row('b', 'failed', 'cancelled')],
+      '2 GB'
+    )
 
     expect(
       screen.queryByRole('button', { name: /downloads? failed$/ })
     ).toBeNull()
+    expect(screen.getByText('2 GB')).toBeVisible()
+  })
+
+  it('sums up a single failure with Retry and an ask about it', async () => {
+    const user = userEvent.setup()
+    const { agent, onDownloadModel } = renderGroup([
+      row('a', 'failed'),
+      row('b', 'idle')
+    ])
+
+    await user.click(screen.getByRole('button', { name: '1 download failed' }))
+    expect(screen.queryByRole('menuitem', { name: 'Retry all' })).toBeNull()
+    await user.click(await screen.findByRole('menuitem', { name: 'Retry' }))
+    expect(onDownloadModel.mock.calls).toEqual([['a']])
+
+    await user.click(screen.getByRole('button', { name: '1 download failed' }))
+    await user.click(
+      await screen.findByRole('menuitem', {
+        name: 'Ask agent about this failure'
+      })
+    )
+    expect(agent.ask).toHaveBeenCalledWith([
+      { name: 'a.safetensors', reason: 'error' }
+    ])
+  })
+
+  it('keeps the total size next to the failure summary', () => {
+    renderGroup([row('a', 'failed'), row('c', 'failed')], '39.14 GB')
+
+    expect(
+      screen.getByRole('button', { name: '2 downloads failed' })
+    ).toBeVisible()
+    expect(screen.getByText('39.14 GB')).toBeVisible()
   })
 
   it('announces a failure through a live region that was already mounted', async () => {
