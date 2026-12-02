@@ -38,7 +38,7 @@ const METHODS_FOR: Readonly<Record<HookName, readonly string[]>> = {
   onPropertyChanged: ['configure', 'onPropertyChanged'],
   onHover: ['onMouseEnter', 'onMouseLeave'],
   onDoubleClick: ['onDblClick'],
-  onDragOver: ['onDragOver'],
+  canDrop: ['onDragOver', 'onDragDrop'],
   onDrop: ['onDragDrop'],
   addMenuItem: [],
   setSerializeWidgets: []

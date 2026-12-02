@@ -469,17 +469,25 @@ flowchart TD
     handler in `app.test.ts`, and Vue nodes by mounting `LGraphNode.vue` on
     a real graph and canvas (`LGraphNode.nodeApi.test.ts`: hover, drag-over,
     and the node dropped on becoming the drop target).
-    - `onDragOver` and `onDrop` get the node's handle and the browser's
-      `DragEvent`. Both renderers call `onDragOver` while a drag is over the
-      node; the node is the drop target if the type's own method accepts or
-      any hook returns `true`. The editor's `drop` listener awaits the
-      target's `onDragDrop`: the dispatcher awaits the type's own method
-      first and, if it does not claim the drop, asks every reached hook in
-      order; the node claims the drop if any hook answers or resolves `true`.
-      With no method of its own, the hooks run before the dispatcher's first
-      `await`, while the browser still delivers the event. A hook that throws
-      or rejects is reported and does not claim. rgthree uses both for
-      drop-to-import.
+    - A drop is decided synchronously and handled asynchronously. `canDrop`
+      gets the node's handle and a frozen `DraggedFile` for each file the
+      drag holds: its MIME type, and no name while it is dragged, since the
+      browser gives names only at the drop. Both renderers call the node's
+      `onDragOver` while a drag is over it; the node is the drop target if
+      the type's own method accepts or a `canDrop` takes a file. At the drop
+      the dispatcher reads the files while the browser still delivers the
+      event, asks the type's own `onDragDrop` first (awaiting it if it is
+      async) and, if that does not claim the drop, asks every `canDrop` again
+      with each file's name and type. The node claims the drop, and the
+      editor leaves it alone, if a `canDrop` takes a file; each `onDrop` then
+      gets each `File` a `canDrop` of its own builder took. The editor does
+      not wait for `onDrop`; a rejection is reported, as is a `canDrop` that
+      throws, which takes nothing.
+    - The 4.0 proposal's `onDragOver` (the `DragEvent`, `true` to accept)
+      and its promise-based `onDrop` claim are withdrawn: the claim waited on
+      pack code while the browser's event had already been delivered. One
+      converted pack uses the pair, for drop-to-import on every node type
+      (rgthree-comfy), which the converter lists for a person.
     - The canvas renderer gives the drop only to the node that accepted the
       drag (`app.dragOverNode`); Vue nodes make any node the pointer drops
       on the target unless something under it handled the drop. App mode

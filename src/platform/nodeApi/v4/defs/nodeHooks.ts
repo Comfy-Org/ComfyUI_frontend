@@ -5,6 +5,7 @@ import {
 import type {
   BeforeConnectEvent,
   ConnectionChangeEvent,
+  DraggedFile,
   ExecutionResult,
   NodeCreatedEvent,
   NodeDef,
@@ -15,6 +16,7 @@ import type {
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedMenuItem } from './nodeMenu'
 import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
+import { callListener } from '@/platform/nodeApi/shared/listeners'
 import type { CheckedMenuItem } from './nodeMenu'
 
 /** A frozen copy of the saved node's own fields with the saved entry of the pack with id `packId`, and no other pack's. */
@@ -47,13 +49,16 @@ export interface HookCallbacks {
   onPropertyChanged: (node: NodeHandle, event: PropertyChangeEvent) => void
   onHover: (node: NodeHandle, hovering: boolean) => void
   onDoubleClick: (node: NodeHandle) => void
-  onDragOver: (node: NodeHandle, event: DragEvent) => boolean | void
-  onDrop: (
-    node: NodeHandle,
-    event: DragEvent
-  ) => boolean | void | Promise<boolean | void>
+  canDrop: (node: NodeHandle, file: DraggedFile) => boolean
+  onDrop: DropHandler
   addMenuItem: CheckedMenuItem
   setSerializeWidgets: boolean
+}
+
+/** An `onDrop` with the `canDrop` answers of the builder that added it, which pick the files it gets. */
+export interface DropHandler {
+  takes(node: NodeHandle, file: DraggedFile): boolean
+  handle(node: NodeHandle, file: File): unknown
 }
 
 export type HookName = keyof HookCallbacks
@@ -71,7 +76,7 @@ export const HOOK_NAMES = [
   'onPropertyChanged',
   'onHover',
   'onDoubleClick',
-  'onDragOver',
+  'canDrop',
   'onDrop',
   'addMenuItem',
   'setSerializeWidgets'
@@ -116,12 +121,13 @@ export function createNodeDefBuilder(
     onPropertyChanged: [],
     onHover: [],
     onDoubleClick: [],
-    onDragOver: [],
+    canDrop: [],
     onDrop: [],
     addMenuItem: [],
     setSerializeWidgets: []
   }
   let open = true
+  const takers: HookCallbacks['canDrop'][] = []
 
   function adder<K extends HookName, Given>(
     name: K,
@@ -136,7 +142,10 @@ export function createNodeDefBuilder(
   }
 
   function hook<
-    K extends Exclude<HookName, 'addMenuItem' | 'setSerializeWidgets'>
+    K extends Exclude<
+      HookName,
+      'addMenuItem' | 'setSerializeWidgets' | 'canDrop' | 'onDrop'
+    >
   >(name: K) {
     return adder(name, (callback: HookCallbacks[K]) =>
       checkedHook(name, callback)
@@ -169,8 +178,22 @@ export function createNodeDefBuilder(
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),
     onDoubleClick: hook('onDoubleClick'),
-    onDragOver: hook('onDragOver'),
-    onDrop: hook('onDrop'),
+    canDrop: adder('canDrop', (callback: HookCallbacks['canDrop']) => {
+      const checked = checkedHook('canDrop', callback)
+      takers.push(checked)
+      return checked
+    }),
+    onDrop: adder(
+      'onDrop',
+      (callback: Parameters<NodeDefBuilder['onDrop']>[0]): DropHandler => ({
+        takes: (node, file) =>
+          takers.some(
+            (canDrop) =>
+              callListener('canDrop', () => canDrop(node, file)) === true
+          ),
+        handle: checkedHook('onDrop', callback)
+      })
+    ),
     addMenuItem: adder('addMenuItem', (item: unknown) =>
       checkedReadable(
         'addMenuItem',

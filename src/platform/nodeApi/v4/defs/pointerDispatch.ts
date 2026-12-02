@@ -1,6 +1,10 @@
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+
+import { reportIfRejected } from '@/platform/nodeApi/shared/listeners'
+import type { DraggedFile } from '@/platform/nodeApi/v4/types'
 import type { Deliver, MethodInstaller } from './dispatchContext'
 
-/** Delivers what the renderers report of the pointer over a node, and asks whether it takes a drag and its drop. */
+/** Delivers what the renderers report of the pointer over a node, and asks which dragged files it takes and hands them over. */
 export function pointerInstallers(
   deliver: Deliver
 ): Record<string, MethodInstaller> {
@@ -36,24 +40,60 @@ export function pointerInstallers(
       const previous = target.onDragOver
       target.onDragOver = function (event) {
         if (previous?.call(this, event)) return true
-        return deliver(type, 'onDragOver', this, (callback, handle) =>
-          callback(handle, event)
-        ).includes(true)
+        const dragged = draggedFiles(event)
+        return takesAny(deliver, type, this, dragged)
       }
     },
     onDragDrop(target, type) {
       const previous = target.onDragDrop
-      target.onDragDrop = async function (event) {
-        if (previous && (await previous.call(this, event))) return true
-        const answers = await Promise.allSettled(
-          deliver(type, 'onDrop', this, (callback, handle) =>
-            callback(handle, event)
-          )
-        )
-        return answers.some(
-          (answer) => answer.status === 'fulfilled' && answer.value === true
-        )
+      target.onDragDrop = function (event) {
+        const files = droppedFiles(event)
+        const own: unknown = previous?.call(this, event)
+        const hooks = () => {
+          const taken = takesAny(deliver, type, this, files.map(described))
+          deliver(type, 'onDrop', this, (drop, handle) => {
+            for (const file of files) {
+              if (drop.takes(handle, described(file)))
+                reportIfRejected('onDrop', drop.handle(handle, file))
+            }
+          })
+          return taken
+        }
+        if (own instanceof Promise) {
+          return own.then((claimed: unknown) => claimed === true || hooks())
+        }
+        return own === true || hooks()
       }
     }
   }
+}
+
+function takesAny(
+  deliver: Deliver,
+  type: string,
+  node: LGraphNode,
+  files: readonly DraggedFile[]
+): boolean {
+  return deliver(type, 'canDrop', node, (canDrop, handle) =>
+    files.some((file) => {
+      const answer: unknown = canDrop(handle, file)
+      return answer === true
+    })
+  ).includes(true)
+}
+
+function draggedFiles(event: DragEvent): readonly DraggedFile[] {
+  return Array.from(event.dataTransfer?.items ?? []).flatMap((item) =>
+    item.kind === 'file'
+      ? [Object.freeze({ name: undefined, type: item.type })]
+      : []
+  )
+}
+
+function droppedFiles(event: DragEvent): readonly File[] {
+  return Array.from(event.dataTransfer?.files ?? [])
+}
+
+function described(file: File): DraggedFile {
+  return Object.freeze({ name: file.name, type: file.type })
 }

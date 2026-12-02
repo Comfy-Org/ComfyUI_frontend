@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { getActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { createI18n } from 'vue-i18n'
 import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import { dragEvent } from '@/platform/nodeApi/v4/__tests__/dragEvents'
 import {
   hostNodeDef,
   registerHostType
@@ -93,27 +94,27 @@ describe('the node API under Vue nodes, through LGraphNode.vue', () => {
       expect(hovering).toEqual([true, false])
     })
 
-    it('asks onDragOver while a drag is over the node', async () => {
+    it('asks canDrop about each file while a drag is over the node', async () => {
       const asked = vi.fn(() => true)
       const { root } = await vueNode({
-        hooks: (builder) => builder.onDragOver(asked)
+        hooks: (builder) => builder.canDrop(asked)
       })
 
-      await fireEvent.dragOver(root)
+      root.dispatchEvent(dragEvent('dragover'))
 
-      expect(asked).toHaveBeenCalledOnce()
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        name: undefined,
+        type: 'image/png'
+      })
     })
 
-    it('makes the node dropped on the drop target even when no hook accepted the drag', async () => {
+    it('makes the node dropped on the drop target even when no canDrop took the drag', async () => {
       const { node, root } = await vueNode({
-        hooks: (builder) => {
-          builder.onDragOver(() => false)
-          builder.onDrop(() => true)
-        }
+        hooks: (builder) => builder.canDrop(() => false)
       })
 
-      await fireEvent.dragOver(root)
-      await fireEvent.drop(root)
+      root.dispatchEvent(dragEvent('dragover'))
+      root.dispatchEvent(dragEvent('drop'))
 
       expect(app.dragOverNode).toBe(node)
     })

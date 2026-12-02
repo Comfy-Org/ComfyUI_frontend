@@ -22,6 +22,7 @@ import type {
   Comfy,
   ConnectionChangeEvent,
   DefRegistry,
+  DraggedFile,
   NodeDefBuilder,
   PackId,
   PropertyChangeEvent
@@ -29,6 +30,7 @@ import type {
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import { dragEvent, fileOf } from '@/platform/nodeApi/v4/__tests__/dragEvents'
 
 const TYPE = 'Pack/Probe'
 
@@ -759,65 +761,125 @@ describe('connection, property and pointer hooks', () => {
     })
   })
 
-  describe('onDragOver', () => {
-    const drag = () => new DragEvent('dragover')
+  describe('canDrop and onDrop', () => {
+    const png = () => fileOf('picture.png', 'image/png')
+    const text = () => fileOf('notes.txt', 'text/plain')
+    const isImage = (_: unknown, file: DraggedFile) =>
+      file.type.startsWith('image/')
 
-    it('marks a node as the drop target when a hook accepts, given its handle and the browser event', () => {
-      const asked: [string, DragEvent][] = []
+    it('asks canDrop for each file being dragged, with the type and no name yet', () => {
+      const asked: [string, DraggedFile][] = []
       extend((builder) =>
-        builder.onDragOver((handle, event) => {
-          asked.push([handle.id, event])
+        builder.canDrop((handle, file) => {
+          asked.push([handle.id, file])
           return true
         })
       )
       const node = probe()
-      const event = drag()
 
-      expect(node.onDragOver?.(event)).toBe(true)
-      expect(asked).toEqual([[String(node.id), event]])
-      expect(asked[0][1]).toBe(event)
+      expect(node.onDragOver?.(dragEvent('dragover', [text(), png()]))).toBe(
+        true
+      )
+      expect(asked).toEqual([
+        [String(node.id), { name: undefined, type: 'text/plain' }]
+      ])
     })
 
-    it('does not mark it when no hook returns true, even one that throws', () => {
+    it('marks the node as the drop target only when a file is taken', () => {
+      extend((builder) => builder.canDrop(isImage))
+      const node = probe()
+
+      expect(node.onDragOver?.(dragEvent('dragover', [text()]))).toBe(false)
+      expect(node.onDragOver?.(dragEvent('dragover', [png()]))).toBe(true)
+    })
+
+    it('does not take a file for an answer that is truthy but not true, or a canDrop that throws', () => {
       extend((builder) => {
-        builder.onDragOver(() => false)
-        builder.onDragOver(() => {})
-        builder.onDragOver(() => {
+        Reflect.apply(builder.canDrop, builder, [() => 'yes'])
+        builder.canDrop(() => {
           throw new Error('hook failed')
         })
       })
       const node = probe()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
       expect(reportError).toHaveBeenCalledOnce()
     })
 
-    it('does not mark it for an answer that is truthy but not true', () => {
-      extend((builder) =>
-        Reflect.apply(builder.onDragOver, builder, [() => 'yes'])
-      )
+    it('claims the drop synchronously and hands onDrop each file its builder took', async () => {
+      const handed: [string, File][] = []
+      extend((builder) => {
+        builder.canDrop(isImage)
+        builder.onDrop(async (handle, file) => {
+          handed.push([handle.id, file])
+        })
+      })
       const node = probe()
+      const image = png()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
+      expect(node.onDragDrop?.(dragEvent('drop', [text(), image]))).toBe(true)
+      expect(handed).toEqual([[String(node.id), image]])
     })
 
-    it('marks it when any hook accepts, whatever the others answer', () => {
-      extend((builder) => builder.onDragOver(() => false))
-      extend((builder) => builder.onDragOver(() => true))
+    it('gives a file only to the onDrop of the builder whose canDrop took it', () => {
+      const images: string[] = []
+      const texts: string[] = []
+      extend((builder) => {
+        builder.canDrop(isImage)
+        builder.onDrop((_, file) => {
+          images.push(file.name)
+        })
+      })
+      extend((builder) => {
+        builder.canDrop((_, file) => file.type === 'text/plain')
+        builder.onDrop((_, file) => {
+          texts.push(file.name)
+        })
+      })
       const node = probe()
 
-      expect(node.onDragOver?.(drag())).toBe(true)
+      void node.onDragDrop?.(dragEvent('drop', [text(), png()]))
+
+      expect(images).toEqual(['picture.png'])
+      expect(texts).toEqual(['notes.txt'])
+    })
+
+    it('leaves the drop to the editor when no canDrop takes a file, and calls no onDrop', () => {
+      const handled = vi.fn()
+      extend((builder) => {
+        builder.canDrop(() => false)
+        builder.onDrop(handled)
+      })
+      const node = probe()
+
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(false)
+      expect(handled).not.toHaveBeenCalled()
+    })
+
+    it('reports an onDrop that rejects, and the drop stays claimed', async () => {
+      extend((builder) => {
+        builder.canDrop(() => true)
+        builder.onDrop(() => Promise.reject(new Error('hook rejected')))
+      })
+      const node = probe()
+
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(true)
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
+    })
+
+    it('has no onDragOver: canDrop decides the drag', () => {
+      extend((builder) => expect(builder).not.toHaveProperty('onDragOver'))
     })
 
     it('asks no hook once the extension is disposed', () => {
-      const accept = vi.fn(() => true)
-      const stop = extend((builder) => builder.onDragOver(accept))
+      const take = vi.fn(() => true)
+      const stop = extend((builder) => builder.canDrop(take))
       const node = probe()
 
       stop()
 
-      expect(node.onDragOver?.(drag())).toBe(false)
-      expect(accept).not.toHaveBeenCalled()
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(take).not.toHaveBeenCalled()
     })
 
     it('keeps an acceptance the type itself makes, without asking the hooks', () => {
@@ -833,150 +895,22 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('Accepting', Accepting)
       const refuse = vi.fn(() => false)
       onTestFinished(
-        defs.extend(packId, 'Accepting', (builder) =>
-          builder.onDragOver(refuse)
-        )
+        defs.extend(packId, 'Accepting', (builder) => builder.canDrop(refuse))
       )
       const node = LiteGraph.createNode('Accepting')
       assert(node)
       graph.add(node)
 
-      expect(node.onDragOver?.(drag())).toBe(true)
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(true)
       expect(refuse).not.toHaveBeenCalled()
     })
 
-    it('asks the hooks when the type itself does not accept', () => {
-      const own: string[] = []
-      class Declining extends LGraphNode {
-        override onDragOver() {
-          own.push('onDragOver')
-          return false
-        }
-      }
-      host.nodeTypeHooks.beforeRegisterNodeDef(
-        Declining,
-        hostNodeDef('Declining')
-      )
-      LiteGraph.registerNodeType('Declining', Declining)
-      onTestFinished(
-        defs.extend(packId, 'Declining', (builder) =>
-          builder.onDragOver(() => true)
-        )
-      )
-      const node = LiteGraph.createNode('Declining')
-      assert(node)
-      graph.add(node)
-
-      expect(node.onDragOver?.(drag())).toBe(true)
-      expect(own).toEqual(['onDragOver'])
-    })
-  })
-
-  describe('onDrop', () => {
-    const drop = () => new DragEvent('drop')
-
-    it('claims the drop when a hook answers true, given the node handle and the browser event', async () => {
-      const asked: [string, DragEvent][] = []
-      extend((builder) =>
-        builder.onDrop((handle, event) => {
-          asked.push([handle.id, event])
-          return true
-        })
-      )
-      const node = probe()
-      const event = drop()
-
-      await expect(node.onDragDrop?.(event)).resolves.toBe(true)
-      expect(asked).toEqual([[String(node.id), event]])
-      expect(asked[0][1]).toBe(event)
-    })
-
-    it('waits for a hook that answers with a promise', async () => {
-      let answer: (claimed: boolean) => void = () => {}
-      extend((builder) =>
-        builder.onDrop(
-          () =>
-            new Promise<boolean>((resolve) => {
-              answer = resolve
-            })
-        )
-      )
-      const node = probe()
-      let settled = false
-      const claimed = node.onDragDrop?.(drop())
-      void Promise.resolve(claimed).then(() => {
-        settled = true
-      })
-
-      await Promise.resolve()
-      expect(settled).toBe(false)
-      answer(true)
-
-      await expect(claimed).resolves.toBe(true)
-    })
-
-    it('asks the hooks during the call, while the drop event is still being delivered', () => {
-      const asked = vi.fn()
-      extend((builder) => builder.onDrop(asked))
-      const node = probe()
-
-      void node.onDragDrop?.(drop())
-
-      expect(asked).toHaveBeenCalledOnce()
-    })
-
-    it('leaves the drop to the editor when no hook claims it, reporting one that throws or rejects', async () => {
-      extend((builder) => {
-        builder.onDrop(() => false)
-        builder.onDrop(() => {})
-        builder.onDrop(async () => undefined)
-        builder.onDrop(() => {
-          throw new Error('hook failed')
-        })
-        builder.onDrop(() => Promise.reject(new Error('hook rejected')))
-      })
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-      expect(reportError).toHaveBeenCalledTimes(2)
-    })
-
-    it('leaves the drop to the editor for an answer that is truthy but not true', async () => {
-      extend((builder) =>
-        Reflect.apply(builder.onDrop, builder, [async () => 'yes'])
-      )
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-    })
-
-    it('claims it when any hook claims it, and asks every hook', async () => {
-      const later = vi.fn(() => false)
-      extend((builder) => builder.onDrop(async () => true))
-      extend((builder) => builder.onDrop(later))
-      const node = probe()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(true)
-      expect(later).toHaveBeenCalledOnce()
-    })
-
-    it('asks no hook once the extension is disposed', async () => {
-      const claim = vi.fn(() => true)
-      const stop = extend((builder) => builder.onDrop(claim))
-      const node = probe()
-
-      stop()
-
-      await expect(node.onDragDrop?.(drop())).resolves.toBe(false)
-      expect(claim).not.toHaveBeenCalled()
-    })
-
     it.for([
-      { own: 'claims it', claimed: true, hooksAsked: 0 },
-      { own: 'leaves it', claimed: false, hooksAsked: 1 }
+      { own: 'claims it', claimed: true, handed: 0 },
+      { own: 'leaves it', claimed: false, handed: 1 }
     ])(
-      'asks the hooks only when the type itself $own',
-      async ({ claimed, hooksAsked }) => {
+      'hands the files over only when the type’s own drop handling $own',
+      async ({ claimed, handed }) => {
         const own: DragEvent[] = []
         class Dropping extends LGraphNode {
           override async onDragDrop(event: DragEvent) {
@@ -989,28 +923,31 @@ describe('connection, property and pointer hooks', () => {
           hostNodeDef('Dropping')
         )
         LiteGraph.registerNodeType('Dropping', Dropping)
-        const hook = vi.fn(() => false)
+        const hook = vi.fn()
         onTestFinished(
-          defs.extend(packId, 'Dropping', (builder) => builder.onDrop(hook))
+          defs.extend(packId, 'Dropping', (builder) => {
+            builder.canDrop(() => true)
+            builder.onDrop(hook)
+          })
         )
         const node = LiteGraph.createNode('Dropping')
         assert(node)
         graph.add(node)
-        const event = drop()
+        const event = dragEvent('drop')
 
-        await expect(node.onDragDrop?.(event)).resolves.toBe(claimed)
+        await expect(node.onDragDrop?.(event)).resolves.toBe(true)
         expect(own).toEqual([event])
-        expect(hook).toHaveBeenCalledTimes(hooksAsked)
+        expect(hook).toHaveBeenCalledTimes(handed)
       }
     )
   })
 
   describe('in app mode', () => {
-    it('asks no hook when the methods run on app mode’s copy of the node, though the node itself asks them', async () => {
-      const over = vi.fn(() => true)
-      const dropped = vi.fn(() => true)
+    it('asks no hook when the methods run on app mode’s copy of the node, though the node itself asks them', () => {
+      const take = vi.fn(() => true)
+      const dropped = vi.fn()
       extend((builder) => {
-        builder.onDragOver(over)
+        builder.canDrop(take)
         builder.onDrop(dropped)
       })
       const node = probe()
@@ -1019,16 +956,13 @@ describe('connection, property and pointer hooks', () => {
         onDragOver: node.onDragOver,
         onDragDrop: node.onDragDrop
       }
-      const event = new DragEvent('drop')
 
-      expect(copy.onDragOver?.(event)).toBe(false)
-      await expect(copy.onDragDrop?.(event)).resolves.toBe(false)
-      expect(over).not.toHaveBeenCalled()
-      expect(dropped).not.toHaveBeenCalled()
+      expect(copy.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(copy.onDragDrop?.(dragEvent('drop'))).toBe(false)
+      expect(take).not.toHaveBeenCalled()
 
-      expect(node.onDragOver?.(event)).toBe(true)
-      await expect(node.onDragDrop?.(event)).resolves.toBe(true)
-      expect(over).toHaveBeenCalledOnce()
+      expect(node.onDragOver?.(dragEvent('dragover'))).toBe(true)
+      expect(node.onDragDrop?.(dragEvent('drop'))).toBe(true)
       expect(dropped).toHaveBeenCalledOnce()
     })
   })

@@ -464,20 +464,14 @@ export interface NodeDefBuilder {
    * widget or slot.
    */
   onDoubleClick(callback: (node: NodeHandle) => void): void
-  /** A browser drag is over a node, in either renderer, not in app mode. Returning `true` marks the node as the drop target. */
-  onDragOver(
-    callback: (node: NodeHandle, event: DragEvent) => boolean | void
-  ): void
   /**
-   * A browser drop on a node, which the editor awaits; `true` claims it from the editor. Not asked if the type's own
-   * handling claims it. Canvas asks the drop target; Vue nodes, any node dropped on; app mode, none.
+   * Asked, synchronously, for each file a browser drag holds over a node, and again for each file dropped, in either
+   * renderer, not in app mode; not if the type's own handling takes the drag. `true` takes the file: the node is the
+   * drop target and the editor leaves the drop alone. Canvas asks the drop target; Vue nodes, any node dropped on.
    */
-  onDrop(
-    callback: (
-      node: NodeHandle,
-      event: DragEvent
-    ) => boolean | void | Promise<boolean | void>
-  ): void
+  canDrop(callback: (node: NodeHandle, file: DraggedFile) => boolean): void
+  /** Gets each dropped file a `canDrop` of the same builder took. The editor does not wait for it; a rejection is reported. */
+  onDrop(callback: (node: NodeHandle, file: File) => void | Promise<void>): void
   addMenuItem(item: NodeMenuItem): void
   /**
    * Whether each node of the type saves its widget values, set as it joins a graph; the last extension to set it wins.
@@ -521,6 +515,14 @@ export interface NodeCreatedEvent {
   readonly restored: boolean
   /** True while a workflow is loaded or imported, or rebuilt by undo, redo or a subgraph conversion. */
   readonly loading: boolean
+}
+
+/** A file a browser drag holds. */
+export interface DraggedFile {
+  /** `undefined` while the file is dragged: the browser gives the name only at the drop. */
+  readonly name: string | undefined
+  /** The MIME type, or `''`. */
+  readonly type: string
 }
 
 export interface ConnectionChangeEvent {
