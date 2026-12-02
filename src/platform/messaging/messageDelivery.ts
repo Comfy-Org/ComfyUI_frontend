@@ -64,13 +64,22 @@ function createDeliveryAttempt(
 
   function confirmShown(at: number): boolean {
     if (phase !== 'ready') return false
-    if (slot && !slot.confirmRender()) return false
-    const event = tracker.record(attemptId, 'shown', at)
-    if (!event) {
-      slot?.release()
+    if (!tracker.canRecord(attemptId, 'shown')) {
       phase = 'ended'
+      slot?.release()
       return false
     }
+    if (slot && !slot.confirmRender()) return false
+    let event: LifecycleEvent | null = null
+    try {
+      event = tracker.record(attemptId, 'shown', at)
+    } finally {
+      if (!event) {
+        phase = 'ended'
+        slot?.release()
+      }
+    }
+    if (!event) return false
     phase = 'shown'
     return true
   }

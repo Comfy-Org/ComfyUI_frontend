@@ -62,6 +62,10 @@ export interface AttemptTracker {
     at: number,
     reason?: string
   ) => LifecycleEvent | null
+  canRecord: (
+    attemptId: string,
+    kind: Exclude<LifecycleKind, 'eligible'>
+  ) => boolean
   setIdentity: (identity: MessageIdentity) => void
 }
 
@@ -111,6 +115,10 @@ export function createAttemptTracker(
       if (kind === 'shown') attempt.shown = true
       else attempts.delete(attemptId)
       return event(attemptId, attempt, kind, at, reason)
+    },
+    canRecord(attemptId, kind) {
+      const attempt = attempts.get(attemptId)
+      return attempt !== undefined && stepAllowed(attempt.shown, kind)
     },
     setIdentity(next) {
       who = next

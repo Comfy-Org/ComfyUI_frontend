@@ -193,6 +193,48 @@ describe('prepareMessageDelivery', () => {
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'shown'])
   })
 
+  it('does not spend when another tracker path already ended the attempt', async () => {
+    const { tracker } = harness()
+    const locks = createTabLocalLocks()
+    const store = memoryStore()
+    const attempt = await ready(tracker, locks, store)
+
+    tracker.record(attempt.attemptId, 'deferred', NOW + 1, 'producer_stopped')
+
+    expect(attempt.confirmShown(NOW + 2)).toBe(false)
+    await expect(attempt.released).resolves.toBe('released')
+    expect(store.read()).toBeNull()
+  })
+
+  it('releases the slot when shown-event emission fails', async () => {
+    const events: LifecycleEvent[] = []
+    const tracker = createAttemptTracker(
+      { installId: 'install-1' },
+      (event) => {
+        events.push(event)
+        if (event.kind === 'shown') throw new Error('telemetry unavailable')
+      },
+      (() => {
+        let nextId = 0
+        return () => `throwing-event-${++nextId}`
+      })()
+    )
+    const locks = createTabLocalLocks()
+    const store = memoryStore()
+    const attempt = await ready(tracker, locks, store)
+
+    expect(() => attempt.confirmShown(NOW + 1)).toThrow('telemetry unavailable')
+    await expect(attempt.released).resolves.toBe('released')
+
+    const next = await prepareMessageDelivery(harness().tracker, locks, store, {
+      message: message('critical', { class: 'critical' }),
+      at: NOW + 2,
+      day: DAY,
+      budget: 'none'
+    })
+    expect(next.ready).toBe(true)
+  })
+
   it('releases an unrendered claim when the producer cancels it', async () => {
     const { tracker } = harness()
     const locks = createTabLocalLocks()
