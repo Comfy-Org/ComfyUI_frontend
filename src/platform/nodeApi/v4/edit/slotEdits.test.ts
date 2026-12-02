@@ -74,7 +74,6 @@ describe('slot edits', () => {
         label: 'Shown',
         localizedName: 'Übersetzt',
         type: ['INT', 'FLOAT'],
-        shape: 'list',
         direction: 'down'
       })
 
@@ -84,7 +83,6 @@ describe('slot edits', () => {
         label: 'Shown',
         localized_name: 'Übersetzt',
         type: 'INT,FLOAT',
-        shape: RenderShape.GRID,
         dir: LinkDirection.DOWN
       })
       expect(steps).toEqual(['before', 'after'])
@@ -96,7 +94,6 @@ describe('slot edits', () => {
       Object.assign(slot, {
         label: 'L',
         localized_name: 'N',
-        shape: RenderShape.ARROW,
         pos: [1, 1],
         dir: LinkDirection.UP
       })
@@ -104,14 +101,12 @@ describe('slot edits', () => {
       input('x').modify({
         label: null,
         localizedName: undefined,
-        shape: 'default',
         direction: undefined
       })
 
       expect(slot).toMatchObject({
         label: undefined,
         localized_name: undefined,
-        shape: undefined,
         pos: [1, 1],
         dir: undefined
       })
@@ -232,11 +227,15 @@ describe('slot edits', () => {
         on: anOutput,
         patch: { type: ['INT', 1] }
       },
-      { name: 'an unknown shape', on: anInput, patch: { shape: 'star' } },
       {
-        name: 'the directional shape, deferred from 4.0',
+        name: 'a shape, set only when the slot is added',
+        on: anInput,
+        patch: { shape: 'list' }
+      },
+      {
+        name: 'a shape for an output',
         on: anOutput,
-        patch: { shape: 'directional' }
+        patch: { shape: 'default' }
       },
       {
         name: 'an unknown direction',

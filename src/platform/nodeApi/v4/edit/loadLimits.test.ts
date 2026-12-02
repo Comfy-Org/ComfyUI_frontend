@@ -75,7 +75,6 @@ describe('edits and what a load keeps of them', () => {
     it.for([
       ['rename', { name: 'renamed' }],
       ['retype', { type: 'IMAGE' }],
-      ['reshape', { shape: 'list' }],
       ['retranslate', { localizedName: 'Modell' }]
     ] as const)(
       'lets a pack %s a slot the type declares, as the host does',
@@ -108,22 +107,15 @@ describe('edits and what a load keeps of them', () => {
       )
     })
 
-    it("gives a declared slot its type's type, shape and translated name back on a load", () => {
-      handle.outputs.at(0)?.modify({
-        type: 'IMAGE',
-        shape: 'list',
-        localizedName: 'Bild'
-      })
-      handle.inputs.at(0)?.modify({ type: 'IMAGE', shape: 'list' })
+    it("gives a declared slot its type's type and translated name back on a load", () => {
+      handle.outputs.at(0)?.modify({ type: 'IMAGE', localizedName: 'Bild' })
+      handle.inputs.at(0)?.modify({ type: 'IMAGE' })
 
       const node = reloaded()
 
-      expect(node.outputs[0]).toMatchObject({
-        type: 'LATENT',
-        shape: undefined
-      })
+      expect(node.outputs[0]).toMatchObject({ type: 'LATENT' })
       expect(node.outputs[0].localized_name).not.toBe('Bild')
-      expect(node.inputs[0]).toMatchObject({ type: 'MODEL', shape: undefined })
+      expect(node.inputs[0]).toMatchObject({ type: 'MODEL' })
     })
 
     it('gives a declared input its widget back on a load, after a pack made it a plain socket', () => {

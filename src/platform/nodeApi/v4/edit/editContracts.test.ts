@@ -1,4 +1,3 @@
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -230,17 +229,6 @@ describe('edit contracts', () => {
 
       expect(node.inputs[0].widget).toEqual({ name: 'steps' })
     })
-  })
-
-  it.for([
-    ['null', null],
-    ['undefined', undefined]
-  ] as const)('clears a slot shape with %s', ([, cleared]) => {
-    node.inputs[0].shape = RenderShape.GRID
-
-    handle.inputs.at(0)?.modify({ shape: cleared })
-
-    expect(node.inputs[0].shape).toBeUndefined()
   })
 
   describe('floating links on a reorder', () => {

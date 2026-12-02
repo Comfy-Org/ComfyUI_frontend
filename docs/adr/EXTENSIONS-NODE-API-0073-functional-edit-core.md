@@ -280,7 +280,7 @@ flowchart TD
     `byName`, and is refused where a pack asked for one slot (`remove`,
     `connectTo`).
 16. `updateSlot(slot, patch)` changes a slot's name, label, localized name,
-    type, shape and direction, and an input's `widget`. A slot's
+    type and direction, and an input's `widget`. A slot's
     position is deferred from 4.0, in the patch and in `snapshot()`: two
     converted packs set it through a typed patch (comfyui-mxtoolkit,
     comfyui-radar-weight-node) and rgthree through a patch it builds; the
@@ -294,6 +294,20 @@ flowchart TD
       Three converted packs set them (cg-use-everywhere, comfyui-kjnodes
       and rgthree-comfy, mxToolkit excluded); the converter drops the fields and lists each
       site for a person.
+    - A slot's shape is declared when the slot is made: `SlotOptions.shape`
+      when a pack adds it, `NodeDefinitionOutput.shape` in a definition.
+      Nothing changes it afterwards, so `shape` in a patch is cut from 4.0
+      and refused as an unknown field. Of the 41 shape writes in the
+      converted corpus and its V1 sources (mxToolkit excluded), 39 fix a
+      slot's shape when it is created, almost all `'optional'` on host types
+      such as `IMAGE` or `*` that are required elsewhere, so a shape per
+      type would be wrong for them; 2 change it later (comfyui-kjnodes
+      `image_transform.js` switches outputs between `'list'` and
+      `'default'`), which the converter lists for a person. The one use
+      that is per type, rgthree's relay output of its own type, is a
+      definition output, and its shape (`'directional'`) is deferred. So no
+      startup declaration of a slot type's shape (`defineSlotType`) is
+      added.
     - The canvas renderer draws the shape; under Vue nodes the dot is round
       ([#24161](https://github.com/Comfy-Org/ComfyUI_frontend/issues/24161)),
       while `direction` shapes the links in both renderers. The
@@ -318,7 +332,7 @@ flowchart TD
       goes through `setOutputDataType`, which retypes its links; an input's
       link is kept.
     - `null` or `undefined` clears a field that has a default (label,
-      localized name, shape, direction). Decisions 24 and
+      localized name, direction). Decisions 24 and
       26 say what a load gives back and refuse a subgraph node's slots.
 17. `addInput` and `addOutput` append through `node.addInput` and
     `node.addOutput` with the same name rule. `removeSlot` removes one through
@@ -422,7 +436,7 @@ leaves the graph feeding execution the wrong data.
       constructor's order, then any other saved input; each declared output,
       matched by position, takes back the same fields. So after a load a
       renamed declared input is the declared input plus a second input under
-      the new name, a retyped, reshaped or retranslated declared slot has the
+      the new name, a retyped or retranslated declared slot has the
       type's value again, a removed or reordered declared slot is back in
       place, and a declared input that stopped being a widget's socket is
       one again.

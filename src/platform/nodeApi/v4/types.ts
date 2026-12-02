@@ -274,8 +274,8 @@ export type SlotDirection = 'none' | 'up' | 'down' | 'left' | 'right' | 'center'
 export type SlotType = string | readonly string[]
 
 /**
- * What `modify` changes; a subgraph node's slots take no patch. A load gives a slot its type
- * makes its name, type, shape, localizedName, widget and place back, and brings a removed one back.
+ * What `modify` changes; a subgraph node's slots take no patch, and a shape is set only when a slot is added or
+ * defined. A load gives a slot its type makes its name, type, shape, localizedName, widget and place back, and brings a removed one back.
  */
 export interface SlotPatch {
   /** A name no other slot on the node's side has, or `''`, which several may have. */
@@ -284,8 +284,6 @@ export interface SlotPatch {
   readonly localizedName?: string | null
   /** An output's links take the new type; an input's link is kept. */
   readonly type?: SlotType
-  /** The canvas renderer draws each shape; Vue nodes draw a round dot until #24161 lands. */
-  readonly shape?: SlotShape | null
   /** The direction links leave the slot in, in either renderer; only the canvas renderer moves the label for it. */
   readonly direction?: SlotDirection | null
 }

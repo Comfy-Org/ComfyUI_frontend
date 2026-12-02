@@ -21,7 +21,6 @@ const PATCH_FIELDS = {
   label: true,
   localizedName: true,
   type: true,
-  shape: true,
   direction: true,
   widget: true
 } satisfies Record<keyof InputSlotPatch, true>
@@ -180,15 +179,6 @@ function fieldChecks(
         if (live.side === 'output')
           live.node.setOutputDataType(live.index, type)
         else live.slot.type = type
-      }
-    },
-    shape(value) {
-      const shape = clearable(
-        (given) =>
-          SLOT_SHAPES[checkedChoice(member, 'shape', given, SLOT_SHAPES)]
-      )(value)
-      return ({ slot }) => {
-        slot.shape = shape
       }
     },
     direction(value) {
