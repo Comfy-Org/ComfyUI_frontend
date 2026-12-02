@@ -3,9 +3,10 @@ import type {
   SubgraphInputNode,
   SubgraphOutput
 } from '@comfyorg/graph-model/entityRegistry'
-import { inputLink, slotStays } from '@/lib/litegraph/src/node/slotLinks'
+import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { linkAllowed } from '@/lib/litegraph/src/linkQuestion'
 import {
   linkIdReservations,
   mintLinkId
@@ -65,13 +66,18 @@ export class SubgraphInput extends SubgraphSlot {
 
     // Allow nodes to block connection
     const inputIndex = node.inputs.indexOf(slot)
-    const inputStays = slotStays(subgraph, node, 'inputs', inputIndex)
+    if (
+      !linkAllowed(
+        { node: undefined, index: undefined, type: this.type },
+        { node, index: inputIndex, type: slot.type }
+      )
+    )
+      return
     if (
       node.onConnectInput?.(inputIndex, this.type, this, this.parent, -1) ===
       false
     )
       return
-    if (!inputStays()) return
 
     const inputWidget = node.getWidgetFromSlot(slot)
     if (inputWidget && !this.matchesWidget(inputWidget)) {

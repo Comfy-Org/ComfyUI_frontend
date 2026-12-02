@@ -166,6 +166,8 @@ import {
   outputAsSerialisable
 } from './node/slotUtils'
 import type { NodeLike } from './types/NodeLike'
+import { linkQuestion, slotsMayLink } from './linkQuestion'
+import type { LinkQuestion } from './linkQuestion'
 import type {
   CanvasMouseEvent,
   CanvasPointerEvent
@@ -334,6 +336,8 @@ interface FindFreeSlotOptions {
 
 interface DrawSlotsOptions {
   fromSlot?: INodeInputSlot | INodeOutputSlot
+  /** The node the link is dragged from, asked with this node whether each slot may take it. */
+  fromNode?: NodeLike
   colorContext: DefaultConnectionColors
   editorAlpha: number
   lowQuality: boolean
@@ -1096,6 +1100,8 @@ export class LGraphNode
     target_slot: number,
     requested_slot?: number | string
   ): number | false | null
+  /** Asked, with no side effects, whether one of the node's slots may link to a peer; set by the node API, not by extensions. */
+  [linkQuestion]?(...args: Parameters<LinkQuestion>): boolean
   onShowCustomPanelInfo?(this: LGraphNode, panel: Panel): void
   onAddPropertyToPanel?(this: LGraphNode, pName: string, panel: Panel): boolean
   onWidgetChanged?(
@@ -2979,7 +2985,8 @@ export class LGraphNode
     type: ISlotType,
     returnObj?: boolean,
     preferFreeSlot?: boolean,
-    doNotUseOccupied?: boolean
+    doNotUseOccupied?: boolean,
+    allowed?: (index: number) => boolean
   ): TSlot | number {
     const length = slots.length
     if (!length) return -1
@@ -2992,6 +2999,8 @@ export class LGraphNode
     let occupiedSlot: number | TSlot | null = null
     for (let i = 0; i < length; ++i) {
       const slot: TSlot | undefined = slots[i]
+      let usable: boolean | undefined
+      const mayUse = () => (usable ??= !allowed || allowed(i))
       const destTypes =
         slot.type == '0' || slot.type == '*'
           ? ['0']
@@ -3005,6 +3014,7 @@ export class LGraphNode
           const dest = destType == '_event_' ? LiteGraph.EVENT : destType
 
           if (source == dest || source === '*' || dest === '*') {
+            if (!mayUse()) continue
             if (
               preferFreeSlot &&
               (isInput ? this.isInputConnected(i) : this.isOutputConnected(i))
@@ -3028,6 +3038,7 @@ export class LGraphNode
    * @param node The node at the other end of the connection.
    * @param slotType The type of slot at the other end of the connection.
    * @param options Search restrictions to adhere to.
+   * @param fromSlot This node's slot the link would join; when given, slots the nodes refuse to link it to are skipped.
    * @see {connectByType}
    * @see {connectByTypeOutput}
    */
@@ -3035,7 +3046,8 @@ export class LGraphNode
     findInputs: boolean,
     node: LGraphNode | number,
     slotType: ISlotType,
-    options?: ConnectByTypeOptions
+    options?: ConnectByTypeOptions,
+    fromSlot?: number | string
   ): number | undefined {
     // LEGACY: Old options names
     if (options && typeof options === 'object') {
@@ -3061,7 +3073,29 @@ export class LGraphNode
 
       node = nodeById
     }
-    const slot = node.findSlotByType(findInputs, slotType, false, true)
+    const allowed = this._mayLinkOn(node, findInputs, fromSlot)
+    const peer = node
+    const find = (type: ISlotType, doNotUseOccupied?: boolean): number =>
+      (findInputs
+        ? peer._findSlotByType(
+            peer.inputs,
+            true,
+            type,
+            false,
+            true,
+            doNotUseOccupied,
+            allowed
+          )
+        : peer._findSlotByType(
+            peer.outputs,
+            false,
+            type,
+            false,
+            true,
+            doNotUseOccupied,
+            allowed
+          )) as number
+    const slot = find(slotType)
     if (slot >= 0) return slot
 
     // TODO: Remove or reimpl. events.  WILL CREATE THE onTrigger IN SLOT
@@ -3072,7 +3106,7 @@ export class LGraphNode
 
     // connect to the first general output slot if not found a specific type and
     if (opts.typedToWildcard) {
-      const generalSlot = node.findSlotByType(findInputs, 0, false, true, true)
+      const generalSlot = find(0, true)
       if (generalSlot >= 0) return generalSlot
     }
     // connect to the first free input slot if not found a specific type and this output is general
@@ -3088,6 +3122,33 @@ export class LGraphNode
     }
   }
 
+  private _mayLinkOn(
+    peer: LGraphNode,
+    peerInputs: boolean,
+    fromSlot: number | string | undefined
+  ): ((index: number) => boolean) | undefined {
+    if (fromSlot === undefined) return
+    const from =
+      typeof fromSlot === 'number'
+        ? fromSlot
+        : peerInputs
+          ? this.findOutputSlot(fromSlot)
+          : this.findInputSlot(fromSlot)
+    const own: INodeSlot | undefined = peerInputs
+      ? legacyArrayItem(this.outputs, from)
+      : legacyArrayItem(this.inputs, from)
+    if (!own) return
+    return (index) => {
+      const slot: INodeSlot | undefined = peerInputs
+        ? legacyArrayItem(peer.inputs, index)
+        : legacyArrayItem(peer.outputs, index)
+      if (!slot) return false
+      return peerInputs
+        ? slotsMayLink([this, peer], slot, own)
+        : slotsMayLink([this, peer], own, slot)
+    }
+  }
+
   /**
    * Finds the first free output slot with any of the comma-delimited types in {@link type}.
    *
@@ -3096,16 +3157,19 @@ export class LGraphNode
    * - The first occupied slot
    * - The first occupied wildcard slot
    * @param type The {@link ISlotType type} of slot to find
+   * @param allowed Skips the slots at the indexes it answers `false` for.
    * @returns The index and slot if found, otherwise `undefined`.
    */
   findOutputByType(
-    type: ISlotType
+    type: ISlotType,
+    allowed?: (index: number) => boolean
   ): { index: number; slot: INodeOutputSlot } | undefined {
     return findFreeSlotOfType(
       this.outputs,
       type,
       (_output, index) =>
-        !this.graph || !outputHasLinks(this.graph, this.id, index)
+        !this.graph || !outputHasLinks(this.graph, this.id, index),
+      allowed
     )
   }
 
@@ -3117,16 +3181,23 @@ export class LGraphNode
    * - The first occupied slot
    * - The first occupied wildcard slot
    * @param type The {@link ISlotType type} of slot to find
+   * @param allowed Skips the slots at the indexes it answers `false` for.
    * @returns The index and slot if found, otherwise `undefined`.
    */
   findInputByType(
-    type: ISlotType
+    type: ISlotType,
+    allowed?: (index: number) => boolean
   ): { index: number; slot: INodeInputSlot } | undefined {
-    return findFreeSlotOfType(this.inputs, type, (_input, index) => {
-      if (!this.graph) return true
-      const link = inputLink(this.graph, this.id, index)
-      return link == null || !!link._dragging
-    })
+    return findFreeSlotOfType(
+      this.inputs,
+      type,
+      (_input, index) => {
+        if (!this.graph) return true
+        const link = inputLink(this.graph, this.id, index)
+        return link == null || !!link._dragging
+      },
+      allowed
+    )
   }
 
   /**
@@ -3146,7 +3217,8 @@ export class LGraphNode
       true,
       target_node,
       target_slotType,
-      optsIn
+      optsIn,
+      slot
     )
     if (slotIndex !== undefined)
       return this.connect(slot, target_node, slotIndex, optsIn?.afterRerouteId)
@@ -3179,7 +3251,8 @@ export class LGraphNode
       false,
       source_node,
       source_slotType,
-      optsIn
+      optsIn,
+      slot
     )
     if (slotIndex !== undefined)
       return source_node.connect(slotIndex, this, slot, optsIn?.afterRerouteId)
@@ -3200,7 +3273,8 @@ export class LGraphNode
   ) {
     return (
       this.id !== node.id &&
-      LiteGraph.isValidConnection(fromSlot.type, toSlot.type)
+      LiteGraph.isValidConnection(fromSlot.type, toSlot.type) &&
+      slotsMayLink([this, node], toSlot, fromSlot)
     )
   }
 
@@ -4094,10 +4168,23 @@ export class LGraphNode
    */
   drawSlots(
     ctx: CanvasRenderingContext2D,
-    { fromSlot, colorContext, editorAlpha, lowQuality }: DrawSlotsOptions
+    {
+      fromSlot,
+      fromNode,
+      colorContext,
+      editorAlpha,
+      lowQuality
+    }: DrawSlotsOptions
   ) {
+    const mayLink = (slot: NodeInputSlot | NodeOutputSlot) =>
+      !fromSlot ||
+      !fromNode ||
+      (slot instanceof NodeInputSlot
+        ? slotsMayLink([this, fromNode], slot, fromSlot)
+        : slotsMayLink([this, fromNode], fromSlot, slot))
     for (const slot of [...this._concreteInputs, ...this._concreteOutputs]) {
-      const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
+      const isValidTarget =
+        fromSlot && slot.isValidTarget(fromSlot) && mayLink(slot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
 
       // change opacity of incompatible slots when dragging a connection

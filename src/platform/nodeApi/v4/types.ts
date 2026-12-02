@@ -444,9 +444,12 @@ export interface NodeDefBuilder {
   onConnectionsChanged(
     callback: (node: NodeHandle, event: ConnectionChangeEvent) => void
   ): void
-  /** A link is about to be made to or from a node. Returning `false` refuses it, as does a hook that removes or moves either end. */
-  onBeforeConnect(
-    callback: (node: NodeHandle, event: BeforeConnectEvent) => boolean | void
+  /**
+   * Asked, while a link is dragged and before one is made (not when links are restored), whether a node's slot may link
+   * to the other end; `false` refuses. It only answers: an edit it makes throws a `TypeError`.
+   */
+  canConnect(
+    callback: (node: NodeHandle, candidate: ConnectCandidate) => boolean
   ): void
   /**
    * One of a node's properties is about to be set, not restored by a load. Returns the value to store: `undefined` stores
@@ -546,7 +549,7 @@ export interface ConnectionChangeEvent {
   readonly peerIndex: number | undefined
 }
 
-export interface BeforeConnectEvent {
+export interface ConnectCandidate {
   /** Which of the node's own slots the link would use. */
   readonly side: SlotSide
   readonly index: number

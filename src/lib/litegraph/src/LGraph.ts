@@ -135,6 +135,7 @@ import {
   unregisterAllLinkTopologies,
   unregisterLinkTopology
 } from './LLink'
+import { restoringLinks } from './linkQuestion'
 import { LinkMap } from './LinkMap'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { MapProxyHandler } from './MapProxyHandler'
@@ -2121,7 +2122,7 @@ export class LGraph
     this.canvasAction((c) => c.emitBeforeChange())
 
     try {
-      return this._convertToSubgraphImpl(items)
+      return restoringLinks(() => this._convertToSubgraphImpl(items))
     } finally {
       // Mark state change complete for proper undo support
       this.afterChange()
@@ -2481,7 +2482,7 @@ export class LGraph
     this.beforeChange()
 
     try {
-      this._unpackSubgraphImpl(subgraphNode)
+      restoringLinks(() => this._unpackSubgraphImpl(subgraphNode))
     } finally {
       // Mark state change complete for proper undo support
       this.afterChange()

@@ -18,8 +18,8 @@ import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
-  BeforeConnectEvent,
   Comfy,
+  ConnectCandidate,
   ConnectionChangeEvent,
   DefRegistry,
   DraggedFile,
@@ -170,11 +170,11 @@ describe('connection, property and pointer hooks', () => {
     )
   })
 
-  describe('onBeforeConnect', () => {
+  describe('canConnect', () => {
     it('refuses a link when a hook returns false, and says which slot and what is at the other end', () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
           return false
         })
@@ -198,10 +198,11 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it('asks about the output side too', () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
+          return true
         })
       )
       const from = probe({ outputs: ['out'] })
@@ -224,10 +225,11 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it("names no peer node for a subgraph's own input, which is no node", () => {
-      const events: BeforeConnectEvent[] = []
+      const events: ConnectCandidate[] = []
       extend((builder) =>
-        builder.onBeforeConnect((_, event) => {
+        builder.canConnect((_, event) => {
           events.push(event)
+          return true
         })
       )
       const subgraph = createTestSubgraph({
@@ -277,19 +279,15 @@ describe('connection, property and pointer hooks', () => {
         registerHostType(host.nodeTypeHooks, hostNodeDef('Combo Clone'))
         onTestFinished(
           defs.extend(packId, 'Combo Clone', (builder) =>
-            builder.onBeforeConnect((node, event) => {
-              if (event.side !== 'output') return
+            builder.canConnect((node, event) => {
+              if (event.side !== 'output') return true
               const peer =
                 event.peerNodeId === undefined
                   ? undefined
                   : scopeOf(node.graphId)?.node(event.peerNodeId)
-              if (
-                !(
-                  event.peerType === 'COMBO' ||
-                  isEverywhereNode(peer?.comfyClass)
-                )
+              return (
+                event.peerType === 'COMBO' || isEverywhereNode(peer?.comfyClass)
               )
-                return false
             })
           )
         )
@@ -312,12 +310,11 @@ describe('connection, property and pointer hooks', () => {
       })
 
       it("pixaroma's Text Pixaroma takes a link only from its subgraph's own input", () => {
-        const warned = vi.fn()
+        const asked = vi.fn()
         extend((builder) =>
-          builder.onBeforeConnect((_, event) => {
-            if (event.side !== 'input' || event.peerNodeId === undefined) return
-            warned()
-            return false
+          builder.canConnect((_, event) => {
+            asked(event.peerNodeId)
+            return event.side !== 'input' || event.peerNodeId === undefined
           })
         )
         const subgraph = createTestSubgraph({
@@ -339,96 +336,50 @@ describe('connection, property and pointer hooks', () => {
 
         expect(fromSubgraph).toBeDefined()
         expect(fromNode).toBeNull()
-        expect(warned).toHaveBeenCalledOnce()
+        expect(asked.mock.calls).toEqual([[undefined], [String(typed.id)]])
       })
     })
 
-    describe('when a hook moves an end of the link it was asked about', () => {
-      function linkedInputs(node: LGraphNode) {
-        return node.inputs.map(({ name, link }) => [name, link !== null])
-      }
+    it('refuses an edit the hook makes: it only answers, and the failed hook refuses nothing', () => {
+      extend((builder) =>
+        builder.canConnect((node) => {
+          node.inputs.remove('a')
+          return false
+        })
+      )
+      const target = probe({ inputs: ['a', 'b'] })
 
-      it('refuses a link to an input a hook removed, rather than landing it on the slot that moved up', () => {
-        extend((builder) =>
-          builder.onBeforeConnect((node) => {
-            node.inputs.remove('a')
-          })
-        )
-        const target = probe({ inputs: ['a', 'b'] })
+      const link = source().connect(0, target, 0)
 
-        const link = source().connect(0, target, 0)
+      expect(link).not.toBeNull()
+      expect(target.inputs.map(({ name }) => name)).toEqual(['a', 'b'])
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'canConnect only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'canConnect' } })
+      )
+    })
 
-        expect(link).toBeNull()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('refuses a link from a node a hook removed', () => {
-        const from = source()
-        extend((builder) =>
-          builder.onBeforeConnect(() => {
-            comfy.graph.node(String(from.id))?.remove()
-          })
-        )
-        const target = probe({ inputs: ['a'] })
-
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(linkedInputs(target)).toEqual([['a', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('refuses a link to an input a hook on the output side removed', () => {
-        const target = new LGraphNode('Target')
-        target.addInput('a', '*')
-        target.addInput('b', '*')
-        graph.add(target)
-        extend((builder) =>
-          builder.onBeforeConnect(() => {
-            comfy.graph.node(String(target.id))?.inputs.remove('a')
-          })
-        )
-        const from = probe({ outputs: ['out'] })
-
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-      })
-
-      it('refuses a link to an input the other node’s own method removed after the hooks accepted it', () => {
-        const accept = vi.fn(() => true)
-        extend((builder) => builder.onBeforeConnect(accept))
-        const target = probe({ inputs: ['a', 'b'] })
-        const from = source()
-        from.onConnectOutput = () => {
-          target.removeInput(0)
+    it('asks the hooks at both ends', () => {
+      const asked: string[] = []
+      extend((builder) =>
+        builder.canConnect((_, event) => {
+          asked.push(event.side)
           return true
-        }
+        })
+      )
+      const from = probe({ outputs: ['out'] })
+      const target = probe({ inputs: ['in'] })
 
-        expect(from.connect(0, target, 0)).toBeNull()
-        expect(accept).toHaveBeenCalledOnce()
-        expect(linkedInputs(target)).toEqual([['b', false]])
-        expect(graph.links.size).toBe(0)
-      })
-
-      it('lets the link through when the hook leaves both ends in place', () => {
-        extend((builder) =>
-          builder.onBeforeConnect((node) => {
-            node.setTitle('Asked')
-          })
-        )
-        const target = probe({ inputs: ['a', 'b'] })
-
-        expect(source().connect(0, target, 0)).not.toBeNull()
-        expect(linkedInputs(target)).toEqual([
-          ['a', true],
-          ['b', false]
-        ])
-      })
+      expect(from.connect(0, target, 0)).not.toBeNull()
+      expect(asked).toEqual(['output', 'input'])
     })
 
     it('lets a link through when no hook refuses it, even one that throws', () => {
       extend((builder) => {
-        builder.onBeforeConnect(() => true)
-        builder.onBeforeConnect(() => {
+        builder.canConnect(() => true)
+        builder.canConnect(() => {
           throw new Error('hook failed')
         })
       })
@@ -438,7 +389,7 @@ describe('connection, property and pointer hooks', () => {
       expect(reportError).toHaveBeenCalledOnce()
     })
 
-    it('keeps a refusal of an output link the type itself makes', () => {
+    it('keeps a refusal of an output link the type itself makes, after the hooks allowed it', () => {
       class Refusing extends LGraphNode {
         override onConnectOutput() {
           return false
@@ -448,9 +399,7 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('NoOut', Refusing)
       const allow = vi.fn(() => true)
       onTestFinished(
-        defs.extend(packId, 'NoOut', (builder) =>
-          builder.onBeforeConnect(allow)
-        )
+        defs.extend(packId, 'NoOut', (builder) => builder.canConnect(allow))
       )
       const from = LiteGraph.createNode('NoOut')
       assert(from)
@@ -459,10 +408,10 @@ describe('connection, property and pointer hooks', () => {
       const target = probe({ inputs: ['a'] })
 
       expect(from.connect(0, target, 0)).toBeNull()
-      expect(allow).not.toHaveBeenCalled()
+      expect(allow).toHaveBeenCalledOnce()
     })
 
-    it('keeps a refusal the type itself makes', () => {
+    it('keeps a refusal the type itself makes, after the hooks allowed it', () => {
       class Refusing extends LGraphNode {
         override onConnectInput() {
           return false
@@ -475,9 +424,7 @@ describe('connection, property and pointer hooks', () => {
       LiteGraph.registerNodeType('Refusing', Refusing)
       const allow = vi.fn(() => true)
       onTestFinished(
-        defs.extend(packId, 'Refusing', (builder) =>
-          builder.onBeforeConnect(allow)
-        )
+        defs.extend(packId, 'Refusing', (builder) => builder.canConnect(allow))
       )
       const target = LiteGraph.createNode('Refusing')
       assert(target)
@@ -485,7 +432,31 @@ describe('connection, property and pointer hooks', () => {
       graph.add(target)
 
       expect(source().connect(0, target, 0)).toBeNull()
-      expect(allow).not.toHaveBeenCalled()
+      expect(allow).toHaveBeenCalledOnce()
+    })
+
+    it('does not call the type’s own onConnectInput for a link a hook refuses', () => {
+      const onConnectInput = vi.fn(() => true)
+      class Watching extends LGraphNode {
+        override onConnectInput = onConnectInput
+      }
+      host.nodeTypeHooks.beforeRegisterNodeDef(
+        Watching,
+        hostNodeDef('Watching')
+      )
+      LiteGraph.registerNodeType('Watching', Watching)
+      const refuse = vi.fn(() => false)
+      onTestFinished(
+        defs.extend(packId, 'Watching', (builder) => builder.canConnect(refuse))
+      )
+      const target = LiteGraph.createNode('Watching')
+      assert(target)
+      target.addInput('a', '*')
+      graph.add(target)
+
+      expect(source().connect(0, target, 0)).toBeNull()
+      expect(refuse).toHaveBeenCalledOnce()
+      expect(onConnectInput).not.toHaveBeenCalled()
     })
   })
 

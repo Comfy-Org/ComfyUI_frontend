@@ -266,7 +266,7 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       during it waits for the next. A callback is known by the application
       that added it, not by the function, so a function two extensions share
       is still called for the one that stays. A hook sees a frozen copy and changes the
-      outcome only where its contract says (`onBeforeConnect` refuses with
+      outcome only where its contract says (`canConnect` refuses with
       `false`, `onSerialize` returns fields, `onBeforePropertyChange`
       returns the value to store, `canDrop` answers `true`); with several
       extensions any `false` refuses, returned fields merge in order, and
@@ -397,31 +397,48 @@ flowchart TD
     node's slot at that index, which after a removal can be the slot that
     moved into its place; the JSDoc says only that the name may be stale
     there.
-26. `onBeforeConnect` is asked before a link is made to an input
-    (`onConnectInput`) or from an output (`onConnectOutput`) of the node,
-    with the side and index of the node's own slot and the other end:
-    `peerNodeId` and `peerIndex`, `undefined` for a subgraph's own input or
-    output as in decision 25, and `peerType`, the type of the slot at the
-    other end as the host passes it, read as a slot handle reads a type.
-    Of the 38 V1 packs whose connection hooks answer a literal `false`, 22
-    read the peer (cg-use-everywhere among them), so a veto without it could
-    not be ported; the tests port two stored V1 vetoes that read it:
-    cg-use-everywhere's Combo Clone, which links only to a `COMBO` input or
-    an Everywhere node, and pixaroma's Text Pixaroma, which takes a link
-    only from its subgraph's own input (`connectionHooks.test.ts`). If
-    the type's own method refuses, the hooks are not asked; otherwise any
-    hook returning `false` refuses. A hook that throws is reported and does
-    not refuse. LiteGraph makes the link at the slot indices it read before
-    it asked, so a hook that removes a slot through the API, or a legacy
-    method asked after the hooks (the other node's `onConnectOutput`, or a
-    wrapper a pack put over the dispatcher), could have the link land on the
-    slot that moved into its place. No wrapper sees every callback, so the
-    check is the host's, where it commits the link: `connectSlots`,
-    `SubgraphInput.connect` and `SubgraphOutput.connect` read each node's
-    membership of the graph and its slot at the index before they ask, and
-    refuse the link (`null`, or no link from a subgraph's input or output)
-    unless both are unchanged once every callback has answered. A subgraph's
-    own input or output at the other end is not a node and is not checked.
+26. `canConnect((node, { side, index, peerNodeId, peerIndex, peerType }) =>
+    boolean)` is the host's question whether a link may join one of the
+    node's slots and the slot at the other end, with the side and index of
+    the node's own slot and the other end: `peerNodeId` and `peerIndex`,
+    `undefined` for a subgraph's own input or output as in decision 25, and
+    `peerType`, the type of the slot at the other end, read as a slot handle
+    reads a type. Questions the host asks have no `on` prefix (`canConnect`,
+    `canDrop`, `validateProperty`); notifications keep it.
+    - The host asks it wherever it decides whether two slots can link: while
+      a link is dragged, on the canvas (each slot's highlight,
+      `LGraphNode.canConnectTo` and the hover over a slot or a node body)
+      and on Vue nodes (the compatible-slot map the drag builds); when it
+      picks a slot by type (a drop on a node body, the link-release search's
+      `connectToNode`, `connectByType` and `connectByTypeOutput`, which skip
+      a refused slot for the next one); and in LiteGraph's three link
+      commits (`connectSlots`, `SubgraphInput.connect`,
+      `SubgraphOutput.connect`), so every link a pack's `connectTo` makes is
+      asked too. The hooks at both ends are asked; any `false` refuses. A
+      hook that throws is reported and does not refuse.
+    - It is pure and synchronous: an edit it makes through the API throws a
+      `TypeError` (decision 28), and the hook fails. The host asks it at most
+      once per slot pair in a drag and keeps the answer until the drag ends
+      (`linkQuestion.ts`), so the drop reuses what the highlight showed.
+    - It is never asked for links a load, undo or redo restores (they come
+      back through `configure`, which makes no link), nor for those a paste
+      or a subgraph conversion or unpack re-creates (`restoringLinks`).
+    - The type's own `onConnectInput` and `onConnectOutput` stay connect-time
+      only and are never called during a drag; at the commit the hooks are
+      asked first, so a link a hook refuses never reaches them.
+    - Of the 38 V1 packs whose connection hooks answer a literal `false`, 22
+      read the peer (cg-use-everywhere among them), so a veto without it
+      could not be ported; the tests port two stored V1 vetoes that read it:
+      cg-use-everywhere's Combo Clone, which links only to a `COMBO` input or
+      an Everywhere node, and pixaroma's Text Pixaroma, which takes a link
+      only from its subgraph's own input (`connectionHooks.test.ts`). A
+      declared rule (accepted peer types or classes) covers 15 of their 43
+      sites, so the hook stays.
+    - Replaced: the 4.0 proposal's `onBeforeConnect`, asked only inside
+      `onConnectInput` and `onConnectOutput` at the commit, so a drag showed
+      a refused slot as a target; and its rule that a hook which removes or
+      moves either end refuses the link, with LiteGraph's `slotStays` check
+      behind it. A hook can no longer edit, so both are gone.
 27. Property changes have a check and a notification, both delivered from
     the node's `onPropertyChanged`, which `setProperty` and each property
     `configure` restores call.
@@ -813,12 +830,18 @@ above. Each is open work for this API, not part of the contract.
   `publish()` registers the extension; the extension store lists the extension as always enabled,
   reading its name from `defs/nodeTypeHooksName.ts`, the host's only runtime
   import from the API's folder. Every other host call reaches the API
-  through the node API host. LiteGraph's three link commits refuse a link
-  whose ends a connection callback moved (decision 26, `slotStays` in
-  `node/slotLinks.ts`). That is visible to V1 code too: a legacy
-  `onConnectInput` or `onConnectOutput` that removes or replaces the slot it
-  is asked about, or its node, now has the link refused (`null`), where
-  before the link landed on whatever slot then held that index.
+  through the node API host. LiteGraph asks `canConnect` through one
+  seam, `linkQuestion.ts` (decision 26): a method the API puts on a node
+  class under a symbol, asked by `LGraphNode.canConnectTo`, the slot
+  highlight in `drawSlots`, the canvas hover, the type searches
+  (`findInputByType`, `findOutputByType`, `findConnectByTypeSlot`, through
+  `utils/collections.ts`), `LinkConnector` (which starts and ends a drag's
+  remembered answers), the Vue drop resolver (`linkDropOrchestrator.ts`)
+  and the three link commits; paste (`graphTransfer.ts`) and subgraph
+  conversion and unpack (`LGraph.ts`) restore links without asking. V1
+  callbacks are not asked during a drag. The earlier `slotStays` check is
+  removed, so a legacy `onConnectInput` or `onConnectOutput` that moves the
+  slot it is asked about behaves as it does on `main`.
   `LGraph.configure` and `LGraphNode.configure` mark and end a loaded node's
   wait for its saved state (`awaitingSavedState.ts`, decision 18), and the
   editor's definition reload checks the HTTP status on every reload, which

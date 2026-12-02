@@ -3,7 +3,7 @@ import {
   invalidArgument
 } from '@/platform/nodeApi/shared/invalidArgument'
 import type {
-  BeforeConnectEvent,
+  ConnectCandidate,
   ConnectionChangeEvent,
   DraggedFile,
   ExecutionResult,
@@ -38,10 +38,7 @@ export interface HookCallbacks {
     size: Readonly<{ width: number; height: number }>
   ) => void
   onConnectionsChanged: (node: NodeHandle, event: ConnectionChangeEvent) => void
-  onBeforeConnect: (
-    node: NodeHandle,
-    event: BeforeConnectEvent
-  ) => boolean | void
+  canConnect: (node: NodeHandle, candidate: ConnectCandidate) => boolean
   onBeforePropertyChange: (
     node: NodeHandle,
     event: PropertyChangeEvent
@@ -71,7 +68,7 @@ export const HOOK_NAMES = [
   'onSerialize',
   'onResized',
   'onConnectionsChanged',
-  'onBeforeConnect',
+  'canConnect',
   'onBeforePropertyChange',
   'onPropertyChanged',
   'onHover',
@@ -116,7 +113,7 @@ export function createNodeDefBuilder(
     onSerialize: [],
     onResized: [],
     onConnectionsChanged: [],
-    onBeforeConnect: [],
+    canConnect: [],
     onBeforePropertyChange: [],
     onPropertyChanged: [],
     onHover: [],
@@ -173,7 +170,7 @@ export function createNodeDefBuilder(
     ),
     onResized: hook('onResized'),
     onConnectionsChanged: hook('onConnectionsChanged'),
-    onBeforeConnect: hook('onBeforeConnect'),
+    canConnect: hook('canConnect'),
     onBeforePropertyChange: hook('onBeforePropertyChange'),
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),

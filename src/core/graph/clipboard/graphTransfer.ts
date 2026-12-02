@@ -25,6 +25,7 @@ import type { LLink } from '@/lib/litegraph/src/LLink'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { restoringLinks } from '@/lib/litegraph/src/linkQuestion'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
@@ -199,7 +200,9 @@ export function insertItems(
       configurePastedSubgraphNode(node, info)
     }
     createClipboardReroutes(context)
-    for (const info of items.links) createClipboardLink(context, info)
+    restoringLinks(() => {
+      for (const info of items.links) createClipboardLink(context, info)
+    })
     removeUnusedClipboardReroutes(context)
     positionClipboardItems(context)
     updateClipboardNodeLayout(context)
