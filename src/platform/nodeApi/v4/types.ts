@@ -409,11 +409,6 @@ export interface DefRegistry {
   all(): readonly NodeDef[]
   /** The color links of a data type are drawn in, or `undefined` if nothing colors the type. */
   typeColor(type: string): string | undefined
-  /**
-   * Colors the links of a data type the palette leaves uncolored, such as one the pack introduces, until unsubscribed.
-   * A type the palette colors, or one another call colors, throws a `TypeError`.
-   */
-  setTypeColor(type: string, color: string): Unsubscribe
   /** The colors of an entry of the node color menu, such as `red`. */
   nodeColor(name: string): NodeColor | undefined
   isTypeCompatible(outputType: string, inputType: string): boolean

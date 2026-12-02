@@ -89,7 +89,7 @@ scope.
      `VersionHost` contract in `shared/versionHost.ts`, one member per call:
      publishing, readiness, the packs the backend verified
      (ADR-EXTENSIONS-NODE-API-0071), the document and restore calls of
-     decision 10, the palette's `reapplyTypeColors`, and the calls later
+     decision 10, and the calls later
      features add, each named in its ADR. Adding a version adds one entry to
      the dispatcher's list and edits no file of an earlier version and none of
      the host files that call the API.

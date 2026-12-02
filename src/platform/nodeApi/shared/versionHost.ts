@@ -25,6 +25,4 @@ export interface VersionHost {
   beforeHistoryRestore(graph: LGraph, state: RestoredState): void
   /** When the configure of an undo or redo ends, even if it failed or was cancelled. */
   afterHistoryRestore(): void
-  /** Puts back the colors packs gave their types, after a palette cleared them. */
-  reapplyTypeColors(): void
 }

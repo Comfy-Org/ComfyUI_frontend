@@ -91,7 +91,6 @@ export function createComfyApi(services: ComfyApiServices): ComfyApi {
     edit,
     host: {
       nodeTypeHooks: definitions.nodeTypeHooks,
-      reapplyTypeColors: definitions.reapplyTypeColors,
       markStarting: lifecycle.markStarting,
       markReady: lifecycle.markReady,
       providePacks: packs.provide,

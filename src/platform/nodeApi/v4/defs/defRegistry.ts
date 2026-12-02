@@ -44,7 +44,6 @@ export interface NodeTypeHooks extends ComfyExtension {
 interface DefRegistryParts {
   readonly defs: DefRegistry
   readonly nodeTypeHooks: NodeTypeHooks
-  reapplyTypeColors(): void
 }
 
 export function createDefRegistry(
@@ -157,7 +156,6 @@ export function createDefRegistry(
       extensions.nodeType(checkedTypeName('has', type)) !== undefined,
     all: () => Object.freeze(extensions.nodeTypes().map(({ def }) => def())),
     typeColor: colors.typeColor,
-    setTypeColor: colors.setTypeColor,
     nodeColor: colors.nodeColor,
     isTypeCompatible: colors.isTypeCompatible
   })
@@ -168,8 +166,7 @@ export function createDefRegistry(
       name: NODE_TYPE_HOOKS_NAME,
       beforeRegisterNodeDef: registerHostType,
       getNodeMenuItems: dispatch.menuItemsFor
-    },
-    reapplyTypeColors: colors.reapply
+    }
   }
 }
 

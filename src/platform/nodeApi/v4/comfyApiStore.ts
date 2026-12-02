@@ -39,7 +39,6 @@ export const useComfyApiStore = defineStore('comfyApiV4', () => {
 
   return {
     publish,
-    reapplyTypeColors: host.reapplyTypeColors,
     markReady: host.markReady,
     providePacks: host.providePacks,
     endDocument: host.endDocument,

@@ -24,7 +24,6 @@ export function createNodeApiHost(versions: readonly VersionHost[]) {
     loadEnded: toEach('loadEnded'),
     beginDocument: toEach('beginDocument'),
     beforeHistoryRestore: toEach('beforeHistoryRestore'),
-    afterHistoryRestore: toEach('afterHistoryRestore'),
-    reapplyTypeColors: toEach('reapplyTypeColors')
+    afterHistoryRestore: toEach('afterHistoryRestore')
   } satisfies VersionHost
 }

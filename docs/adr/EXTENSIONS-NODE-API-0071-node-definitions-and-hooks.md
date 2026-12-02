@@ -506,27 +506,27 @@ flowchart TD
 32. `typeColor(type)` reads the host's link-color table
     (`LGraphCanvas.link_type_colors`); a missing or empty entry gives
     `undefined`, not the default link color.
-33. `setTypeColor(type, color)` colors a type the palette leaves uncolored,
-    such as one the pack introduced, across documents. A type has one owner:
-    a second call for a type a live call colors is refused with a
-    `TypeError`, as are a type the palette colors (a host type) and an
-    `Object.prototype` name. The disposer gives back the entry the table
-    held before, unless a palette has colored the type since. The 4.0
-    proposal let a later call stack its color over an earlier one, the
-    newest winning; that stack is withdrawn, since one converted pack calls
-    `setTypeColor` (comfyui-easy-use, 1 site) and two packs coloring one type
-    is a conflict to surface, not to order.
-34. Applying a palette writes an empty color for every type it has no color
-    for. The theme service then calls `reapplyTypeColors()`, which puts back
-    each pack color the palette cleared and leaves a color the palette set.
+33. `setTypeColor(type, color)` is withdrawn. One converted pack called it
+    (comfyui-easy-use, 1 site); the converter lists it for a person. A pack
+    colors its own slot types in its stylesheet with the CSS variable
+    `--color-datatype-<TYPE>`, the type upper-cased, as the palettes do.
+    Only Nodes 2.0 reads that variable, for the slot dots it draws (each
+    slot carries `data-slot-type`). The classic canvas draws its slot dots,
+    and both renderers draw links, from the canvas's color tables, which a
+    palette fills and no CSS reaches; so in the classic canvas a type colored
+    only in CSS keeps the default color, and its links do in both renderers.
+    No color API replaces it in 4.0.
+34. Without `setTypeColor` nothing re-colors a type after a palette is
+    applied, so the theme service no longer calls into the API when it
+    applies one: the `reapplyTypeColors` seam is gone from the version host.
 35. `nodeColor(name)` gives a frozen copy of an entry of
     `LGraphCanvas.node_colors`, or `undefined` for a name the menu lacks, an
     `Object.prototype` name included.
 36. `isTypeCompatible(outputType, inputType)` is
     `LiteGraph.isValidConnection`, the rule the host links by.
-37. Type names given to `define`, `setTypeColor` or `typeColor`, and every
-    color and color name, must be non-empty text. `extend`, `get` and `has`
-    take `''` as a name no type has.
+37. Type names given to `define` or `typeColor`, and every color name, must
+    be non-empty text. `extend` refuses `''` (decision 5); `get` and `has`
+    take it as a name no type has.
 
 ### Deferred and omitted APIs
 
@@ -738,16 +738,13 @@ above. Each is open work for this API, not part of the contract.
   pack's today.
 - `ExecutionResult` is declared with these hooks because `onExecuted`
   delivers it; frontend execution uses the same type.
-- Type colors are global, as the host's table is: a pack's color for a type
-  shows in every document.
+- A pack's own slot types are colored only in CSS, so the classic canvas
+  and every renderer's links show them in the default color (decision 33).
 - Host changes: the extension loader fetches `GET /extension_packs`
   (`extensionPacks.ts`) beside the extension list and gives the records to
   `useNodeApiHost().providePacks()` before custom scripts load; the v4 store
   tells the API where extensions are served (`api.fileURL`) and its
-  `publish()` registers the extension; `themeService.setActiveTheme` calls
-  `useNodeApiHost().reapplyTypeColors()`, which reaches every published
-  version (ADR-EXTENSIONS-NODE-API-0070 decision 7), after it applies a
-  palette; the extension store lists the extension as always enabled,
+  `publish()` registers the extension; the extension store lists the extension as always enabled,
   reading its name from `defs/nodeTypeHooksName.ts`, the host's only runtime
   import from the API's folder. Every other host call reaches the API
   through the node API host. LiteGraph's three link commits refuse a link
