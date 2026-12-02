@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
+
 const PROTOTYPE_STATES_PARAM = 'blankCanvasStates'
 
 type PrototypeUser = 'real' | 'returning' | 'new'
@@ -13,8 +15,16 @@ const prototypeExit = ref<PrototypeExit>('animated')
 const prototypeCards = ref<PrototypeCards>('compact')
 const prototypeOpenFile = ref<PrototypeOpenFile>('button')
 
+// The app swaps the address for a workflow hash after loading, so the flag
+// is remembered in safeLocalStorage. ?blankCanvasStates=off turns it off again.
 function isEnabled(): boolean {
-  return new URLSearchParams(window.location.search).has(PROTOTYPE_STATES_PARAM)
+  const param = new URLSearchParams(window.location.search).get(
+    PROTOTYPE_STATES_PARAM
+  )
+  if (param === 'off') safeLocalStorage.removeItem(PROTOTYPE_STATES_PARAM)
+  else if (param !== null)
+    safeLocalStorage.setItem(PROTOTYPE_STATES_PARAM, 'on')
+  return safeLocalStorage.getItem(PROTOTYPE_STATES_PARAM) === 'on'
 }
 
 export function usePrototypeStates() {
