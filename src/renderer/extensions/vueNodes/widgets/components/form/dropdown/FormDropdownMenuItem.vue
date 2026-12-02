@@ -146,7 +146,7 @@ function handleVideoLoad(event: Event) {
         v-if="previewUrl && isVideo"
         :src="previewUrl"
         :aria-label="label ?? name"
-        class="size-full object-cover"
+        class="size-full object-contain"
         preload="metadata"
         muted
         @loadeddata="handleVideoLoad"
@@ -156,7 +156,7 @@ function handleVideoLoad(event: Event) {
         :src="displayedPreviewUrl"
         :alt="name"
         draggable="false"
-        class="size-full object-cover"
+        class="size-full object-contain"
         @load="handleImageLoad"
       />
       <div
