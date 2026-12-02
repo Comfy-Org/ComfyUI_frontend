@@ -5352,8 +5352,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     drawNodeForegrounds(octx, this, {
       nodeOpacity: LiteGraph.nodeOpacity,
-      outlineColor: LiteGraph.NODE_BOX_OUTLINE_COLOR,
-      selectedTitleColor: LiteGraph.NODE_SELECTED_TITLE_COLOR
+      outlineColor: LiteGraph.NODE_BOX_OUTLINE_COLOR
     })
     if (this.linkConnector.isConnecting) this._drawConnectingLinks(octx)
 
