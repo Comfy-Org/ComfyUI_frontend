@@ -53,6 +53,8 @@ test.describe(
         )
         await expect(note).toBeHidden()
         await agentConversation.activateRecordedWorkflowBeforeSubscribeAck()
+        await expect(note).toBeVisible()
+        expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
         agentConversation.resumeWorkflowSubscribe(originalId)
 
         await agentConversation.waitForPendingFrames(

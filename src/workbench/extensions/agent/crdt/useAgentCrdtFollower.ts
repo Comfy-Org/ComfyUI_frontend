@@ -66,7 +66,7 @@ import {
 import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
 import { createOpSender } from './opSender'
-import type { OpSender,BatchOutcome,OpsResultView } from './opSender'
+import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
 import { createRejectedOpNotifier } from './rejectedOpNotice'
 import type { LostEdits } from './rejectedOpNotice'
 import {
@@ -765,7 +765,12 @@ function startAgentCrdtFollower(
     rejected: readonly Op[],
     seq: number = bridge.lastSequence
   ): boolean => {
-    if (getGraph() === null) return false
+    if (
+      bridge.isCatchingUp ||
+      !(bridge.isSubscribeBaselineIntegrated || bridge.isPreMintBaseline) ||
+      getGraph() === null
+    )
+      return false
     const projectionOutcome = projection.revertRejected(workflowId, rejected)
     if (!projectionOutcome.applied) return true
     reportMaterialized(workflowId, projectionOutcome.createdNodeIds)
@@ -948,12 +953,27 @@ function startAgentCrdtFollower(
   }
   const activeSender = () => senders.get(subscribedWorkflowId.value)
   const holdSender = (workflowId: string): void => {
-    heldSenders.set(workflowId, bridge.currentLineageSeq)
+    if (!heldSenders.has(workflowId))
+      heldSenders.set(workflowId, bridge.currentLineageSeq)
     senders.get(workflowId)?.suspend()
   }
   const releaseHeldSender = (workflowId: string | null): void => {
     if (workflowId === null || !heldSenders.delete(workflowId)) return
     senders.get(workflowId)?.resume()
+  }
+  const confirmSenderSubscription = (
+    workflowId: string | null,
+    acknowledgedWorkflowId: string | undefined
+  ): void => {
+    if (workflowId === null || acknowledgedWorkflowId !== workflowId) return
+    // A first acknowledgment cannot prove what an edit made before it
+    // belongs to. A persisted lineage learned on return cannot prove it either.
+    if (heldSenders.get(workflowId) === null) {
+      pendingRejected.delete(workflowId)
+      senders.get(workflowId)?.abortAll()
+    }
+    drainRejectedOps(workflowId)
+    releaseHeldSender(workflowId)
   }
   const abortRefusedSender = (): void => {
     activeSender()?.abortIfUnbound('subscribe_refused')
@@ -1237,7 +1257,7 @@ function startAgentCrdtFollower(
       credentialReconnectSpent = false
       lifecycle.onSubscribeConfirmed()
       forgetUnsyncedAtLoad(subscribedWorkflowId.value)
-      if (detail.workflowId === workflowId) releaseHeldSender(workflowId)
+      confirmSenderSubscription(workflowId, detail.workflowId)
       activeSender()?.retryTransport()
     } else {
       answerRefusedSubscription(detail)
@@ -1273,6 +1293,7 @@ function startAgentCrdtFollower(
     lastFrameType.value = event.type
     retryFailedProjection(update.workflowId)
     const outcome = applyFrame(update)
+    drainRejectedOps(update.workflowId)
     settleCatchUpProjection(update, outcome)
     notifyAppliedUpdate(update, outcome, events)
     const nodes = outcome.nodes
@@ -1325,6 +1346,7 @@ function startAgentCrdtFollower(
     if (!isCurrentWorkflow(detail?.workflowId)) return
     projection.replaceOnNextFrame(detail.workflowId)
     reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
+    pendingRejected.delete(detail.workflowId)
     senders.get(detail.workflowId)?.abortAll()
     workflowsWithUnsyncedOps.delete(detail.workflowId)
     recordUnsynced()

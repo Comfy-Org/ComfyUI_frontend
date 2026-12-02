@@ -463,13 +463,13 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (inFlight !== batch) return
     batch.timer = setTimeout(() => {
       if (inFlight !== batch) return
-      if (shouldPark(batch)) {
-        batch.parked = true
-        return
-      }
       if (batch.resent) {
         retire(batch, 0)
         settle({ state: 'unacknowledged', ops: batch.ops }, 'result_timeout')
+        return
+      }
+      if (shouldPark(batch)) {
+        batch.parked = true
         return
       }
       batch.resent = true
@@ -517,7 +517,10 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
     if (queueHead >= queue.length) return
     const queued = queue[queueHead]
     queueHead++
-    if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
+    if (queueHead === queue.length) {
+      queue.length = 0
+      queueHead = 0
+    } else if (queueHead >= 1_024 && queueHead * 2 >= queue.length) {
       queue.splice(0, queueHead)
       queueHead = 0
     }

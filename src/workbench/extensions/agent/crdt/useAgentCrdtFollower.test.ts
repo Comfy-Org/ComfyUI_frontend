@@ -3063,6 +3063,7 @@ describe('useAgentCrdtFollower', () => {
   it('keeps ops the host skipped when it refuses another op in the batch', async () => {
     const readyGraph = fromPartial<LGraph>({})
     const { unmount, enqueue } = mountFollower('wf-1', true, () => readyGraph)
+    bridge().isSubscribeBaselineIntegrated = true
     enqueue([
       { op: 'set_widget', node_id: '2', widget: 'steps', value: 3 },
       { op: 'set_widget', node_id: '2', widget: 'cfg', value: 7 },
@@ -3096,6 +3097,7 @@ describe('useAgentCrdtFollower', () => {
   it('reverts only the ops the host rejected from a human batch', async () => {
     const readyGraph = fromPartial<LGraph>({})
     const { unmount, enqueue } = mountFollower('wf-1', true, () => readyGraph)
+    bridge().isSubscribeBaselineIntegrated = true
     enqueue([
       { op: 'set_widget', node_id: '2', widget: 'steps', value: 3 },
       { op: 'delete_node', node_id: '1', removed_links: [] }
@@ -3160,7 +3162,7 @@ describe('useAgentCrdtFollower', () => {
       })
     }
   ])(
-    'defers $name-op reverts until the bound workflow is active again',
+    'defers $name-op reverts until the active workflow has caught up',
     async ({ result }) => {
       const readyGraph = fromPartial<LGraph>({})
       const { unmount, enqueue, isTargetActive } = mountFollower(
@@ -3168,6 +3170,7 @@ describe('useAgentCrdtFollower', () => {
         true,
         () => readyGraph
       )
+      bridge().isSubscribeBaselineIntegrated = true
       enqueue([{ op: 'delete_node', node_id: '1', removed_links: [] }])
       await Promise.resolve()
       const [, , ops] = clientState.sendOps.mock.calls[0]
@@ -3183,8 +3186,19 @@ describe('useAgentCrdtFollower', () => {
       expect(projectionState.revertRejected).not.toHaveBeenCalled()
       expect(bridge().resubscribe).not.toHaveBeenCalled()
 
+      bridge().isSubscribeBaselineIntegrated = false
+      bridge().isCatchingUp = true
       isTargetActive.value = true
       await nextTick()
+      expect(projectionState.revertRejected).not.toHaveBeenCalled()
+
+      bridge().isCatchingUp = false
+      bridge().isSubscribeBaselineIntegrated = true
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 44,
+        catchUp: true
+      })
 
       expect(projectionState.revertRejected).toHaveBeenCalledExactlyOnceWith(
         'wf-1',
@@ -3197,6 +3211,7 @@ describe('useAgentCrdtFollower', () => {
   it('reverts a batch that was both overwritten and rejected once', async () => {
     const readyGraph = fromPartial<LGraph>({})
     const { unmount, enqueue } = mountFollower('wf-1', true, () => readyGraph)
+    bridge().isSubscribeBaselineIntegrated = true
     enqueue([
       { op: 'delete_node', node_id: '1', removed_links: [] },
       { op: 'delete_node', node_id: '2', removed_links: [] }
@@ -3228,6 +3243,7 @@ describe('useAgentCrdtFollower', () => {
       false,
       () => graph.value
     )
+    bridge().isSubscribeBaselineIntegrated = true
     enqueue([{ op: 'delete_node', node_id: '1', removed_links: [] }])
     await Promise.resolve()
     const [, , ops] = clientState.sendOps.mock.calls[0]

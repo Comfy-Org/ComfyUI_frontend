@@ -27,6 +27,8 @@ const bridgeState = vi.hoisted(() => {
     destroy = vi.fn()
     subscribedWorkflowId: string | null = null
     lastSequence = 0
+    currentLineageSeq: number | null = 1
+    isCatchingUp = false
     follower = {
       updatesApplied: 0,
       doc: {
@@ -258,6 +260,30 @@ describe('R-73 cross-workflow pending operations', () => {
     })
   })
 
+  it('does not replay an edit parked before the first acknowledgment into a replacement lineage', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    bridge().currentLineageSeq = null
+    bridge().isCatchingUp = true
+    await enqueue([deleteNode('a-before-ack')])
+    expect(clientState.sent).toHaveLength(0)
+
+    await switchWorkflow(workflowId, 'wf-b')
+    vi.advanceTimersByTime(500)
+    await switchWorkflow(workflowId, 'wf-a')
+    expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a')
+
+    // The bridge adopts the replacement lineage without a reset event
+    // because there was no previous lineage to compare with.
+    bridge().currentLineageSeq = 7
+    bridge().isCatchingUp = false
+    ackResubscribe('wf-a', 7)
+    expect(clientState.sent).toHaveLength(0)
+
+    await enqueue([deleteNode('a-after-ack')])
+    expect(clientState.sent).toHaveLength(1)
+    expect(clientState.sent[0].ops[0]).toMatchObject({ node_id: 'a-after-ack' })
+  })
+
   it('guards status from a late workflow A result while workflow B is active', async () => {
     const { workflowId, enqueue, status } = mountFollower('wf-a')
 
@@ -369,11 +395,11 @@ describe('R-73 cross-workflow pending operations', () => {
  * workflow subscribed again and forward the `doc_subscribed` ok frame the
  * bridge would have re-emitted.
  */
-function ackResubscribe(workflowId: string): void {
+function ackResubscribe(workflowId: string, lineageSeq?: number): void {
   bridge().subscribedWorkflowId = workflowId
   bridge().dispatchEvent(
     new CustomEvent('doc_subscribed', {
-      detail: { workflowId, ok: true, seq: 0 }
+      detail: { workflowId, ok: true, seq: 0, lineageSeq }
     })
   )
 }

@@ -2387,6 +2387,21 @@ describe('createOpSender', () => {
       expect(sent[1].ops[0].op_id).toBe(sent[0].ops[0].op_id)
     })
 
+    it('settles a batch that exhausts its resend budget while suspended', () => {
+      sender.enqueue([addNode(1)])
+      vi.advanceTimersByTime(10_000)
+      expect(sent).toHaveLength(2)
+
+      sender.suspend()
+      vi.advanceTimersByTime(10_000)
+      sender.resume()
+
+      expect(sent).toHaveLength(2)
+      expect(settled.map((outcome) => outcome.state)).toEqual([
+        'unacknowledged'
+      ])
+    })
+
     it('detach settles a parked batch undeliverable instead of dropping it', () => {
       parkSecondBatch()
 
