@@ -4825,6 +4825,65 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastPromptError).toBeNull()
       })
 
+      const queueNodeIds = [createNodeExecutionId([7])]
+
+      function clickTryAgain() {
+        const onTryAgain = useDialogStore().dialogStack.find(
+          (dialog) => dialog.key === 'budget-refusal'
+        )?.contentProps.onTryAgain
+        if (typeof onTryAgain !== 'function')
+          throw new Error('The outage dialog offers no Try again')
+        onTryAgain()
+      }
+
+      it('retries the remaining batch of the refused workflow on Try again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0, 3, { queueNodeIds })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 3, {
+          queueNodeIds,
+          intent: undefined
+        })
+      })
+
+      it('does not run another workflow on Try again after switching away while the refused request was pending', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        let refuseWorkflowA!: (reason: unknown) => void
+        vi.mocked(api.queuePrompt).mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              refuseWorkflowA = reject
+            })
+        )
+        const runWorkflowA = app.queuePrompt(0, 3, { queueNodeIds })
+        await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+        useWorkflowStore().activeWorkflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/b.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
+        await runWorkflowA
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+      })
+
       it.for([
         [
           'with the hard-caps flag off',

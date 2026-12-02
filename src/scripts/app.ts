@@ -410,6 +410,27 @@ function hasQueueingGraphReloadedInPlace(
   )
 }
 
+interface QueueingScope {
+  queueingWorkflowKey: string | undefined
+  queueingGraph: LGraph
+  queueingGraphGeneration: number
+}
+
+function hasQueueingScopeChanged(
+  rootGraph: LGraph,
+  { queueingWorkflowKey, queueingGraph, queueingGraphGeneration }: QueueingScope
+): boolean {
+  const currentWorkflow = useWorkspaceStore().workflow.activeWorkflow as
+    | ComfyWorkflow
+    | undefined
+  return (
+    (currentWorkflow?.instanceId ?? currentWorkflow?.path) !==
+      queueingWorkflowKey ||
+    rootGraph !== queueingGraph ||
+    hasQueueingGraphReloadedInPlace(queueingGraph, queueingGraphGeneration)
+  )
+}
+
 function createNodeOutputsMutationView(
   outputs: Partial<Record<string, NodeExecutionOutput>>,
   commit: (id: string, output: NodeExecutionOutput | undefined) => void
@@ -488,16 +509,13 @@ export class ComfyApp implements IComfyApp {
   /**
    * List of entries to queue
    */
-  private queueItems: {
+  private queueItems: (QueueingScope & {
     number: number
     batchCount: number
     requestId: number
     queueNodeIds?: NodeExecutionId[]
     workflowQueueIntent?: WorkflowQueueIntent
-    queueingWorkflowKey: string | undefined
-    queueingGraph: LGraph
-    queueingGraphGeneration: number
-  }[] = []
+  })[] = []
   private nextQueueRequestId = 1
   /**
    * If the queue is currently being processed
@@ -2088,10 +2106,9 @@ export class ComfyApp implements IComfyApp {
           queueNodeIds,
           requestId,
           workflowQueueIntent,
-          queueingWorkflowKey,
-          queueingGraph,
-          queueingGraphGeneration
+          ...queueingScope
         } = this.queueItems.pop()!
+        const { queueingGraph, queueingGraphGeneration } = queueingScope
         let queuedCount = 0
         let acceptedCount = 0
         const workflowExecutionIntent: WorkflowExecutionIntent = {
@@ -2106,18 +2123,7 @@ export class ComfyApp implements IComfyApp {
         const isPartialExecution = !!queueNodeIds?.length
         let stoppedOnWorkflowChange = false
         for (let i = 0; i < batchCount; i++) {
-          const currentWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow | undefined
-          const currentWorkflowKey =
-            currentWorkflow?.instanceId ?? currentWorkflow?.path
-          if (
-            currentWorkflowKey !== queueingWorkflowKey ||
-            this.rootGraph !== queueingGraph ||
-            hasQueueingGraphReloadedInPlace(
-              queueingGraph,
-              queueingGraphGeneration
-            )
-          ) {
+          if (hasQueueingScopeChanged(this.rootGraph, queueingScope)) {
             stoppedOnWorkflowChange = true
             break
           }
@@ -2279,11 +2285,14 @@ export class ComfyApp implements IComfyApp {
               const remainingBatchCount = batchCount - i
               showBudgetCheckUnavailableDialog({
                 retryAfterSeconds: outageRetryAfterSeconds,
-                onTryAgain: () =>
+                onTryAgain: () => {
+                  if (hasQueueingScopeChanged(this.rootGraph, queueingScope))
+                    return
                   void this.queuePrompt(number, remainingBatchCount, {
                     queueNodeIds,
                     intent: workflowQueueIntent
                   })
+                }
               })
               console.error(error)
               break
