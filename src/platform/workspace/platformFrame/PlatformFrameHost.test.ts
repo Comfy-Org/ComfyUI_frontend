@@ -308,6 +308,22 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
   })
 
+  it('fits the frame to the build limit screen while Platform shows it', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.isLimitShown = true
+    store.contentHeight = 546
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('546px')
+
+    store.isLimitShown = false
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
   it('keeps the full frame once pre-install moves to the models step', async () => {
     renderHost()
     const store = usePlatformFrameStore()

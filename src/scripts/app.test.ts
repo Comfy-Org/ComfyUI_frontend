@@ -4258,6 +4258,35 @@ describe('ComfyApp', () => {
       })
     })
 
+    it('tells the subscription dialog when free runs need Google sign-in', async () => {
+      prepareEmptyPromptQueue()
+      const refusal = {
+        type: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        message: 'A cloud subscription is required to queue workflows.',
+        details: '',
+        credits_locked: false,
+        reason: 'google_sign_in_required'
+      }
+      vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+        new PromptExecutionError({ error: refusal, node_errors: {} })
+      )
+      vi.mocked(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).mockResolvedValueOnce(true)
+
+      await app.queuePrompt(0)
+
+      expect(
+        useBillingDialogs().showSubscriptionRequiredDialog
+      ).toHaveBeenCalledExactlyOnceWith({
+        reason: 'subscription_required',
+        runRefused: true,
+        creditsLocked: false,
+        refusalType: 'CLOUD_SUBSCRIPTION_REQUIRED',
+        googleSignInRequired: true
+      })
+    })
+
     it('still reports a rejected submission once the dialog takes over', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -7725,6 +7754,10 @@ describe('ComfyApp', () => {
   })
 
   describe('drop handler', () => {
+    function createDropEvent({ altKey }: { altKey: boolean }): DragEvent {
+      return Object.assign(new DragEvent('drop'), { altKey })
+    }
+
     function addScopedDropHandler() {
       const scope = effectScope()
       scope.run(() => app['addDropHandler']())
@@ -7841,6 +7874,97 @@ describe('ComfyApp', () => {
           undefined,
           { opening: 'brought_in' }
         )
+      })
+    })
+
+    it.for([
+      { altKey: false, loads: 'the embedded workflow' },
+      { altKey: true, loads: 'the media into a Load node' }
+    ])(
+      'opens $loads when a ComfyUI output is dropped with altKey=$altKey',
+      async ({ altKey }) => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        const file = createTestFile('ComfyUI_00001_.png', 'image/png')
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+        const handleFileList = vi
+          .spyOn(app, 'handleFileList')
+          .mockResolvedValue()
+        addScopedDropHandler()
+
+        document.dispatchEvent(createDropEvent({ altKey }))
+
+        if (altKey) {
+          await vi.waitFor(() => {
+            expect(handleFileList).toHaveBeenCalledWith([file])
+          })
+          expect(handleFile).not.toHaveBeenCalled()
+        } else {
+          await vi.waitFor(() => {
+            expect(handleFile).toHaveBeenCalledWith(
+              file,
+              'file_drop',
+              expect.anything()
+            )
+          })
+          expect(handleFileList).not.toHaveBeenCalled()
+        }
+      }
+    )
+
+    it('still opens a dropped workflow JSON while Alt is held', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const file = createTestFile('workflow.json', 'application/json')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([file])
+      const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+      const handleFileList = vi.spyOn(app, 'handleFileList').mockResolvedValue()
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(handleFile).toHaveBeenCalledWith(
+          file,
+          'file_drop',
+          expect.anything()
+        )
+      })
+      expect(handleFileList).not.toHaveBeenCalled()
+    })
+
+    it('loads a dropped workflow before adding Alt-dropped media to it', async () => {
+      app.canvas = fromPartial<LGraphCanvas>({
+        ...createMockCanvas(),
+        graph_mouse: [0, 0],
+        adjustMouseEvent: vi.fn()
+      })
+      const workflowFile = createTestFile('workflow.json', 'application/json')
+      const imageFile = createTestFile('plain.png', 'image/png')
+      vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+        imageFile,
+        workflowFile
+      ])
+      const calls: string[] = []
+      vi.spyOn(app, 'handleFile').mockImplementation(async (file) => {
+        calls.push(`file:${file.name}`)
+      })
+      vi.spyOn(app, 'handleFileList').mockImplementation(async (list) => {
+        calls.push(`media:${list.map((f) => f.name).join(',')}`)
+      })
+      addScopedDropHandler()
+
+      document.dispatchEvent(createDropEvent({ altKey: true }))
+
+      await vi.waitFor(() => {
+        expect(calls).toEqual(['file:workflow.json', 'media:plain.png'])
       })
     })
 
