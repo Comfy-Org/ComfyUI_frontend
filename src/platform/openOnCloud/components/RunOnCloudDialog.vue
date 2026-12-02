@@ -2,7 +2,10 @@
   <MissingModelsCard
     v-if="state.kind === 'missingModels'"
     :models="state.models"
+    :signed-in="isLoggedIn"
+    :recovering="!!uploadModels"
     @dismiss="emit('dismiss')"
+    @sign-in="emit('signInToUpload')"
   />
   <DeploySetupCard
     v-else-if="state.kind === 'deploySetup'"
@@ -18,6 +21,7 @@
     :unchecked-inputs="
       state.kind === 'ready' ? state.uncheckedInputs : undefined
     "
+    :workspace-id="state.kind === 'ready' ? state.workspaceId : undefined"
     :needs-consent="state.kind !== 'ready'"
     :checking="state.kind === 'checking' && (!requestCheck || checkRequested)"
     @check="startCheck"
@@ -28,9 +32,10 @@
 
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 
 import {
   saveAskBeforeCloudCheck,
@@ -41,18 +46,22 @@ import RunOnCloudCard from '@/platform/openOnCloud/components/RunOnCloudCard.vue
 import MissingModelsCard from '@/platform/openOnCloud/components/MissingModelsCard.vue'
 import { runOnCloudModalState } from '@/platform/openOnCloud/runOnCloudModalState'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
+import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
+import type { MissingModel } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
   DEPLOY_VIDEO_SOURCES
 } from '@/platform/workflow/deploy/constants'
 
-const { requestCheck } = defineProps<{
+const { requestCheck, uploadBatch } = defineProps<{
   requestCheck?: (signal: AbortSignal) => boolean
+  uploadBatch?: { models: MissingModel[]; owner: string }
 }>()
 
 const emit = defineEmits<{
   done: []
   dismiss: []
+  signInToUpload: []
 }>()
 
 const checkRequested = ref(false)
@@ -70,13 +79,32 @@ onMounted(() => {
 })
 
 const { state: check } = storeToRefs(useCloudWorkflowCheckStore())
+const uploads = useLocalModelUploadStore()
+const { activeModels, isUploading, owner, retryBatches } = storeToRefs(uploads)
 const { isLoggedIn } = useCurrentUser()
-const state = computed(() =>
-  runOnCloudModalState(
-    requestCheck && !checkRequested.value ? { phase: 'idle' } : check.value,
-    {
-      signedIn: isLoggedIn.value
-    }
+const { flags } = useFeatureFlags()
+const uploadModels = computed(() => {
+  if (uploadBatch && uploadBatch.owner !== owner.value) return
+  if (isUploading.value) return activeModels.value
+  const models = uploadBatch && toRaw(uploadBatch.models)
+  if (
+    models &&
+    (flags.openOnCloudModelUploadEnabled || uploads.canFinish(models)) &&
+    (activeModels.value === models || retryBatches.value.includes(models))
   )
-)
+    return models
+})
+const state = computed(() => {
+  if (uploadModels.value)
+    return { kind: 'missingModels' as const, models: uploadModels.value }
+  if (uploadBatch) return { kind: 'checking' as const }
+  return runOnCloudModalState(
+    requestCheck && !checkRequested.value ? { phase: 'idle' } : check.value,
+    { signedIn: isLoggedIn.value }
+  )
+})
+watch([owner, uploadModels], ([currentOwner, models]) => {
+  if (uploadBatch && (uploadBatch.owner !== currentOwner || !models))
+    emit('dismiss')
+})
 </script>

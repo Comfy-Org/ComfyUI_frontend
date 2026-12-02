@@ -3083,26 +3083,38 @@ export type NextCharge = {
  */
 export type ModelUploadStarted = {
   /**
-   * When `upload_url` stops working (15 minutes after the answer).
+   * Suggested piece size, 67108864 (64 MiB), only for resumable sessions. The last piece may be shorter.
+   */
+  chunk_size_bytes?: number
+  /**
+   * When `upload_url` stops working (15 minutes for a signed URL, seven days for a resumable session).
    */
   expires_at: string
   /**
-   * Every header the PUT must send, with exactly these values (`Content-Type`, `x-goog-content-length-range` and `x-goog-if-generation-match` set to `0`, which makes storage refuse a second write to the object).
+   * Empty for a resumable session, whose pieces send `Content-Range`. Otherwise every header the PUT must send, with exactly these values (`Content-Type`, `x-goog-content-length-range` and `x-goog-if-generation-match` set to `0`, which makes storage refuse a second write to the object).
    */
   headers: {
     [key: string]: string
   }
   /**
-   * The largest file an upload accepts, 2147483648 (2 GiB).
+   * The largest file the answered mode accepts, 2147483648 (2 GiB) or 26843545600 (25 GiB).
    */
   max_size_bytes: number
   method: 'PUT'
+  /**
+   * Version 1 accepts optional metadata and terminal client reports. Absence means unsupported.
+   */
+  upload_analytics_version?: number
   /**
    * Names this upload in `POST /api/assets/uploads/{upload_id}/complete`.
    */
   upload_id: string
   /**
-   * Signed URL for exactly one staged object; works until `expires_at`.
+   * Present only for a resumable session. Clients must tolerate unknown values and refuse unsupported modes without sending bytes. When absent, send one PUT with the returned headers.
+   */
+  upload_mode?: 'resumable'
+  /**
+   * Signed URL or GCS resumable session for exactly one staged object; works until `expires_at`. Treat it as a credential.
    */
   upload_url: string
 }
@@ -11407,13 +11419,24 @@ export type StartModelUploadData = {
      */
     filename: string
     /**
-     * The file's size, 1 to 2147483648 (2 GiB).
+     * Request a resumable session for uploads up to 25 GiB. Omit or set false for the existing single PUT.
+     */
+    resumable?: boolean
+    /**
+     * The file's size, 1 to 2147483648 (2 GiB), or 26843545600 (25 GiB) with `resumable: true`.
      */
     size_bytes: number
     /**
      * Exactly `models` plus one model folder from `model_upload_folders` in GET /api/features (`loras`, `checkpoints`, `vae`, `embeddings`, ...); another folder is `400 UNSUPPORTED_MODEL_TYPE`.
      */
     tags: Array<string>
+    upload_analytics?: ModelUploadAnalytics
+  }
+  headers?: {
+    /**
+     * The browser page's HTTPS origin, or local ComfyUI's loopback http://localhost:<port> or http://127.0.0.1:<port>, forwarded when opening a resumable session so its later responses carry CORS headers for that page.
+     */
+    Origin?: string
   }
   path?: never
   query?: never
@@ -11466,6 +11489,7 @@ export type CompleteModelUploadData = {
      * The `tags` sent to start the upload.
      */
     tags: Array<string>
+    upload_analytics?: ModelUploadAnalytics
   }
   path: {
     /**
@@ -13979,6 +14003,7 @@ export type GetFeaturesResponses = {
      * Whether the frontend should enable Open on Cloud. True enables the feature and false disables it, overriding the client build default. Optional so older servers or an unconfigured rollout leave the client build default in effect (enabled in development, disabled in production). This is a UI rollout switch, not authorization to access workflows or execute jobs on Cloud.
      */
     open_on_cloud_enabled?: boolean
+    open_on_cloud_model_upload_enabled?: boolean
     /**
      * Whether this environment advertises the authenticated private saved-workflow UUID link contract (?workflow=UUID&workspace=ID, with deployment=ID for a custom environment or environment=standard). Absent or false means unsupported. Published only from an explicit boolean FrontendFeatureFlags dynamic-config entry, enabled by an operator after the matching frontend release. This describes URL support, not workflow access or deployment eligibility; those remain authenticated checks. No default configuration enables it.
      */
@@ -21968,3 +21993,89 @@ export type GetWebsocketErrors = {
 }
 
 export type GetWebsocketError = GetWebsocketErrors[keyof GetWebsocketErrors]
+
+export type ModelUploadAnalytics = {
+  /**
+   * editor, comfy_cli or platform; other values normalize to unknown.
+   */
+  client?: string
+  /**
+   * True only after recovery continued from a nonzero stored offset; false for an observed fresh transfer. Omit when unknown.
+   */
+  resumed?: boolean
+}
+
+export type ModelUploadTransferReport = {
+  /**
+   * editor, comfy_cli or platform; other values normalize to unknown.
+   */
+  client: string
+  /**
+   * One folder from model_upload_folders in GET /api/features.
+   */
+  model_folder: string
+  /**
+   * Terminal transfer failure; canceled reports a user cancellation.
+   */
+  reason:
+    | 'network'
+    | 'http'
+    | 'session_expired'
+    | 'file_changed'
+    | 'file_unreadable'
+    | 'canceled'
+    | 'unknown'
+  /**
+   * Actual recovery from a nonzero stored offset; omit when unknown.
+   */
+  resumed?: boolean
+  /**
+   * Client-reported file size.
+   */
+  size_bytes: number
+}
+
+export type ReportModelUploadEventData = {
+  body: ModelUploadTransferReport
+  path: {
+    upload_id: string
+  }
+  query?: never
+  url: '/api/assets/uploads/{upload_id}/events'
+}
+
+export type ReportModelUploadEventErrors = {
+  /**
+   * Malformed report
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Workspace or private-library access refused
+   */
+  403: ErrorResponse
+  /**
+   * Edge rate limit exceeded
+   */
+  429: unknown
+  /**
+   * Private-model eligibility temporarily unavailable
+   */
+  503: ErrorResponse
+}
+
+export type ReportModelUploadEventError =
+  ReportModelUploadEventErrors[keyof ReportModelUploadEventErrors]
+
+export type ReportModelUploadEventResponses = {
+  /**
+   * Report accepted; delivery is best effort
+   */
+  204: void
+}
+
+export type ReportModelUploadEventResponse =
+  ReportModelUploadEventResponses[keyof ReportModelUploadEventResponses]

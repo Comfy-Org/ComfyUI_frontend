@@ -59,6 +59,11 @@ type CreateCustomerResponse =
 type CreateCustomerPayload = NonNullable<
   operations['createCustomer']['requestBody']
 >['content']['application/json']
+interface WorkspaceAuthContext {
+  headers: AuthHeader | null
+  workspaceId?: string
+}
+
 export interface SocialSignInOptions {
   readonly isNewUser?: boolean
   /** How a closed popup's late result is finished or discarded. */
@@ -446,14 +451,15 @@ export const useAuthStore = defineStore('auth', () => {
    * tab's active workspace, else the one Desktop's session reports. Desktop
    * releases nothing on a mismatch, and with neither there is no credential.
    */
+  const desktopHostTabWorkspaceId = (): string | undefined =>
+    useTeamWorkspaceStore().activeWorkspaceId ??
+    desktopHostUser.value?.workspaceId
+
   const desktopHostTabToken = async (): Promise<string | undefined> => {
-    const tabWorkspaceId = (): string | undefined =>
-      useTeamWorkspaceStore().activeWorkspaceId ??
-      desktopHostUser.value?.workspaceId
-    const workspaceId = tabWorkspaceId()
+    const workspaceId = desktopHostTabWorkspaceId()
     if (!workspaceId) return undefined
     const token = await desktopHostWorkspaceToken(workspaceId)
-    return tabWorkspaceId() === workspaceId ? token : undefined
+    return desktopHostTabWorkspaceId() === workspaceId ? token : undefined
   }
 
   const getAccountWorkspaceAuthHeader =
@@ -480,6 +486,42 @@ export const useAuthStore = defineStore('auth', () => {
         activeWorkspaceId
       )
     }
+
+  const getAccountWorkspaceAuthContext = async (
+    requireWorkspace: boolean
+  ): Promise<WorkspaceAuthContext> => {
+    const sessionOnly = sessionOnlyRequests()
+    if (sessionOnly)
+      return {
+        headers: headerFromToken(await webSessionRunToken(sessionOnly))
+      }
+
+    if (isCloud) return { headers: await getAccountWorkspaceAuthHeader() }
+
+    if (currentUser.value === null) {
+      const apiKeyHeader = useApiKeyAuthStore().getAuthHeader()
+      if (apiKeyHeader) return { headers: apiKeyHeader }
+    }
+
+    const owner = currentUserIdentity()
+    if (requireWorkspace && !(await resolveLocalWorkspace()))
+      return { headers: null }
+    if (currentUserIdentity() !== owner) return { headers: null }
+    const workspaces = useTeamWorkspaceStore()
+    const workspaceId = workspaces.activeWorkspaceId
+    if (!workspaceId)
+      return {
+        headers: requireWorkspace ? null : await getFirebaseAuthHeader()
+      }
+    const headers =
+      await useWorkspaceAuthStore().ensureWorkspaceAuthHeader(workspaceId)
+    if (
+      currentUserIdentity() !== owner ||
+      workspaces.activeWorkspaceId !== workspaceId
+    )
+      return { headers: null }
+    return { headers, workspaceId }
+  }
 
   /**
    * Unified Cloud JWT token. See getAuthToken for the full priority order.
@@ -579,6 +621,22 @@ export const useAuthStore = defineStore('auth', () => {
     desktopHostTabHeader,
     getAccountAuthHeader
   )
+  const getWorkspaceAuthContext = async ({
+    requireWorkspace = false
+  }: { requireWorkspace?: boolean } = {}): Promise<WorkspaceAuthContext> => {
+    if (isDesktopHostSignedIn()) {
+      const owner = currentUserIdentity()
+      const workspaceId = desktopHostTabWorkspaceId()
+      const headers = await desktopHostTabHeader()
+      if (
+        currentUserIdentity() !== owner ||
+        workspaceId !== desktopHostTabWorkspaceId()
+      )
+        return { headers: null }
+      return { headers, workspaceId }
+    }
+    return getAccountWorkspaceAuthContext(requireWorkspace)
+  }
   const getWorkspaceAuthHeader = preferDesktopHost(
     desktopHostTabHeader,
     getAccountWorkspaceAuthHeader
@@ -911,6 +969,7 @@ export const useAuthStore = defineStore('auth', () => {
     getFirebaseAuthHeaderOrThrow,
     getUserAuthHeader,
     currentUserIdentity,
+    getWorkspaceAuthContext,
     getWorkspaceAuthHeader,
     getWorkspaceAuthHeaderOrThrow,
     getAuthToken,
