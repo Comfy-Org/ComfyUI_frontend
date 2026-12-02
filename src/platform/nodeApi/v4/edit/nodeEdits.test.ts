@@ -61,10 +61,8 @@ describe('node edits', () => {
       bgcolor: node.bgcolor,
       shape: node.shape,
       properties: { ...node.properties },
-      serializeWidgets: node.serialize_widgets,
       pos: Array.from(node.pos),
-      size: Array.from(node.size),
-      resizable: node.resizable
+      size: Array.from(node.size)
     }
   }
 
@@ -80,7 +78,6 @@ describe('node edits', () => {
         bgColor: '#456',
         shape: 'box',
         properties: { amount: 3, nested: { list: [1, 2] } },
-        serializeWidgets: true,
         position: { x: 40, y: 60 },
         size: { width: 300, height: 200 }
       })
@@ -94,7 +91,6 @@ describe('node edits', () => {
         bgcolor: '#456',
         shape: RenderShape.BOX,
         properties: { amount: 3, nested: { list: [1, 2] } },
-        serializeWidgets: true,
         pos: [40, 60],
         size: [300, 200]
       })
@@ -322,13 +318,10 @@ describe('node edits', () => {
       expect(handle.getSize()).toEqual({ width: 250, height: 90 })
     })
 
-    it('accepts a size and limits of zero', () => {
+    it('accepts a size of zero', () => {
       const { node, handle } = add()
 
-      edit.updateNode(handle, {
-        size: { width: 0, height: 0 },
-        sizeConstraints: { minWidth: 0, maxHeight: 0 }
-      })
+      edit.updateNode(handle, { size: { width: 0, height: 0 } })
 
       expect(Array.from(node.size)).toEqual([0, 0])
     })
@@ -375,7 +368,7 @@ describe('node edits', () => {
       ['an empty property name', { properties: { '': 1 } }],
       ['a property the workflow cannot save', { properties: { f: () => 1 } }],
       ['a circular property', { properties: { loop: circular() } }],
-      ['serializeWidgets that is not a boolean', { serializeWidgets: 'yes' }],
+      ['widget saving, declared per type', { serializeWidgets: true }],
       ['a position that is not an object', { position: 5 }],
       ['a NaN x', { position: { x: Number.NaN, y: 0 } }],
       ['an infinite y', { position: { x: 0, y: Infinity } }],
@@ -385,23 +378,9 @@ describe('node edits', () => {
       ['a negative width', { size: { width: -1, height: 10 } }],
       ['a NaN height', { size: { width: 1, height: Number.NaN } }],
       ['a size given as an array', { size: [10, 10] }],
-      ['constraints that are not an object', { sizeConstraints: 3 }],
-      ['an unknown constraint', { sizeConstraints: { minDepth: 3 } }],
-      ['a negative constraint', { sizeConstraints: { minWidth: -5 } }],
-      ['a NaN constraint', { sizeConstraints: { maxHeight: Number.NaN } }],
-      [
-        'autoHeight that is not a boolean',
-        { sizeConstraints: { autoHeight: 1 } }
-      ],
-      [
-        'a minimum width above the maximum',
-        { sizeConstraints: { minWidth: 9, maxWidth: 3 } }
-      ],
-      [
-        'a minimum height above the maximum',
-        { sizeConstraints: { minHeight: 9, maxHeight: 3 } }
-      ],
-      ['resizable that is not a boolean', { resizable: 'no' }]
+      ['size limits, cut from 4.0', { sizeConstraints: { minWidth: 3 } }],
+      ['fitHeight that is not true', { fitHeight: false }],
+      ['a resizable flag, cut from 4.0', { resizable: false }]
     ]
 
     function circular() {
@@ -585,11 +564,6 @@ describe('node handle edit methods', () => {
       { properties: { p: undefined } }
     ],
     [
-      'setSerializeWidgets',
-      (h) => h.setSerializeWidgets(true),
-      { serializeWidgets: true }
-    ],
-    [
       'setPosition',
       (h) => h.setPosition({ x: 1, y: 2 }),
       { position: { x: 1, y: 2 } }
@@ -599,12 +573,7 @@ describe('node handle edit methods', () => {
       (h) => h.setSize({ width: 3, height: 4 }),
       { size: { width: 3, height: 4 } }
     ],
-    [
-      'setSizeConstraints',
-      (h) => h.setSizeConstraints({ minWidth: 500 }),
-      { sizeConstraints: { minWidth: 500 } }
-    ],
-    ['setResizable', (h) => h.setResizable(false), { resizable: false }]
+    ['fitHeight', (h) => h.fitHeight(), { fitHeight: true }]
   ]
 
   it.for(wrappers)('%s is updateNode with one field', ([, wrapper, patch]) => {
@@ -619,10 +588,6 @@ describe('node handle edit methods', () => {
       id: viaHandle.handle.id
     })
     expect(viaHandle.node.properties).toEqual(viaEdit.node.properties)
-    expect(viaHandle.node.resizable).toBe(viaEdit.node.resizable)
-    expect(viaHandle.node.serialize_widgets).toBe(
-      viaEdit.node.serialize_widgets
-    )
   })
 
   it.for(wrappers)('%s answers false on a removed node', ([, wrapper]) => {
@@ -655,12 +620,10 @@ describe('node handle edit methods', () => {
     expect(Reflect.get(node.properties, 'polluted')).toBeUndefined()
   })
 
-  it('sets whether the node saves its widget values, and has no getter for it', () => {
-    const { node, handle } = add()
+  it('has no setter or getter for whether the node saves its widget values', () => {
+    const { handle } = add()
 
-    expect(handle.setSerializeWidgets(true)).toBe(true)
-
-    expect(node.serialize_widgets).toBe(true)
+    expect(handle).not.toHaveProperty('setSerializeWidgets')
     expect(handle).not.toHaveProperty('isSerializingWidgets')
   })
 
@@ -711,20 +674,8 @@ describe('node handle edit methods', () => {
     })
   })
 
-  describe('size constraints', () => {
-    it('grows and shrinks the node into the limits, once', () => {
-      const { node, handle } = add()
-      node.size = [100, 400]
-
-      handle.setSizeConstraints({ minWidth: 200, maxHeight: 300 })
-
-      expect(Array.from(node.size)).toEqual([200, 300])
-
-      node.size = [50, 50]
-      expect(Array.from(node.size)).toEqual([50, 50])
-    })
-
-    it('fits the height to what the node needs', () => {
+  describe('fitting the height', () => {
+    it('sets the height to what the node needs, and keeps the width', () => {
       const { node, handle } = add()
       node.addInput('a', 'INT')
       node.addInput('b', 'INT')
@@ -732,94 +683,51 @@ describe('node handle edit methods', () => {
       node.size = [200, 10]
       const needed = node.computeSize()[1]
 
-      handle.setSizeConstraints({ autoHeight: true })
+      expect(handle.fitHeight()).toBe(true)
 
-      expect(node.size[1]).toBe(needed)
-      expect(node.size[0]).toBe(200)
+      expect(Array.from(node.size)).toEqual([200, needed])
     })
 
-    it('holds the fitted height within the height limits', () => {
+    it('leaves the size a resize callback sets while the fitted height is applied', () => {
       const { node, handle } = add()
-      node.size = [200, 10]
-
-      handle.setSizeConstraints({ autoHeight: true, minHeight: 999 })
-
-      expect(node.size[1]).toBe(999)
-    })
-
-    it('leaves the size a resize callback sets while the fitted size is applied', () => {
-      const { node, handle } = add()
-      node.size = [180, 100]
+      node.size = [180, 10]
       node.onResize = () => {
         node.size[0] = 160
       }
 
-      expect(handle.setSizeConstraints({ maxWidth: 100 })).toBe(true)
+      expect(handle.fitHeight()).toBe(true)
 
-      expect(Array.from(node.size)).toEqual([160, 100])
+      expect(node.size[0]).toBe(160)
     })
 
-    it('does not resize a node already inside the limits', () => {
+    it('does not resize a node whose height already fits', () => {
       const { node, handle } = add()
-      node.size = [200, 100]
+      node.size = [200, node.computeSize()[1]]
       const setSize = vi.spyOn(node, 'setSize')
 
-      handle.setSizeConstraints({ minWidth: 100, maxWidth: 300 })
+      handle.fitHeight()
 
       expect(setSize).not.toHaveBeenCalled()
     })
+
+    it('has no size limits: setSizeConstraints is gone and updateNode refuses them', () => {
+      const { handle } = add()
+
+      expect(handle).not.toHaveProperty('setSizeConstraints')
+      expectRefusal(
+        () => edit.updateNode(handle, { sizeConstraints: { minWidth: 200 } }),
+        'updateNode'
+      )
+    })
   })
 
-  describe('resizable', () => {
-    it('sets the node to what the pack chose', () => {
-      const { node, handle } = add()
+  it('has no way to make a node resizable or not: a definition’s presentation says so', () => {
+    const { handle } = add()
 
-      expect(handle.setResizable(false)).toBe(true)
-      expect(node.resizable).toBe(false)
-      expect(handle.setResizable(true)).toBe(true)
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a pack’s refusal while the node is pinned, and the host’s unpin makes the node resizable again', () => {
-      const { node, handle } = add()
-      handle.setResizable(false)
-
-      node.pin(true)
-      expect(node.resizable).toBe(false)
-      node.pin(false)
-
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a pinned node from being resized when the pack allows it, until the unpin', () => {
-      const { node, handle } = add()
-      node.pin(true)
-
-      handle.setResizable(true)
-
-      expect(node.resizable).toBe(false)
-
-      node.pin(false)
-
-      expect(node.resizable).toBe(true)
-    })
-
-    it('keeps a refusal made after the unpin', () => {
-      const { node, handle } = add()
-      node.pin(true)
-      node.pin(false)
-
-      handle.setResizable(false)
-
-      expect(node.resizable).toBe(false)
-    })
-
-    it('changes nothing once the node is gone', () => {
-      const { node, handle } = add()
-      graph.remove(node)
-
-      expect(handle.setResizable(false)).toBe(false)
-      expect(node.resizable).not.toBe(false)
-    })
+    expect(handle).not.toHaveProperty('setResizable')
+    expectRefusal(
+      () => edit.updateNode(handle, { resizable: false }),
+      'updateNode'
+    )
   })
 })

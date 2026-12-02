@@ -24,7 +24,9 @@ import type {
   NodeMenuItem,
   PackId
 } from '@/platform/nodeApi/v4/types'
+import { getExtensionMenuSection } from '@/lib/litegraph/src/types/nodeMenu'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
+import { PACK_MENU_ITEM_LIMIT } from './nodeMenu'
 import { expectRefusal } from '@/platform/nodeApi/v4/__tests__/refusal'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
 
@@ -34,12 +36,13 @@ describe('node menus and colors', () => {
   let graph: LGraph
   let defs: DefRegistry
   let host: ComfyApiHost
+  let api: ReturnType<typeof createComfyApi>
 
   let packId: PackId
 
   beforeEach(() => {
     graph = new LGraph()
-    const api = createComfyApi({ getGraph: () => graph })
+    api = createComfyApi({ getGraph: () => graph })
     packId = registerTestPack(api)
     defs = api.comfy.defs
     host = api.host
@@ -159,20 +162,119 @@ describe('node menus and colors', () => {
       ])
     })
 
-    it('orders entries by order, then by when they were added', () => {
+    it('orders a pack’s entries segment by segment, numbers by value, ties as added', () => {
       withItems(
-        { label: 'late', order: 2, run: () => {} },
+        { label: 'ten', order: '10', run: () => {} },
         { label: 'none', run: () => {} },
-        { label: 'early', order: -1, run: () => {} },
-        { label: 'also none', order: 0, run: () => {} }
+        { label: 'early', order: '-1', run: () => {} },
+        { label: 'also none', order: '0', run: () => {} },
+        { label: 'two', order: ['2'], run: () => {} }
       )
 
       expect(menuOf(added()).map((entry) => entry.content)).toEqual([
         'early',
         'none',
         'also none',
-        'late'
+        'two',
+        'ten'
       ])
+    })
+
+    it('groups entries by the first of two or more segments, a section for each group', () => {
+      withItems(
+        { label: 'seed 2', order: 'seed/2', run: () => {} },
+        { label: 'plain', run: () => {} },
+        { label: 'tools', order: ['tools', '1'], run: () => {} },
+        { label: 'seed 10', order: 'seed/10', run: () => {} }
+      )
+
+      const entries = menuOf(added())
+
+      expect(entries.map((entry) => entry.content)).toEqual([
+        'plain',
+        'seed 2',
+        'seed 10',
+        'tools'
+      ])
+      expect(new Set(entries.map(getExtensionMenuSection)).size).toBe(3)
+      expect(getExtensionMenuSection(entries[1])).toBe(
+        getExtensionMenuSection(entries[2])
+      )
+    })
+
+    it('gives each pack its own section, packs by display name, and orders only within a pack', () => {
+      const zeta = registerTestPack(api, {
+        segment: 'ComfyUI-Zeta',
+        id: 'zeta-pack',
+        version: '1.0.0'
+      })
+      const alpha = registerTestPack(api, {
+        segment: 'alpha-nodes',
+        id: 'alpha-pack',
+        version: '1.0.0'
+      })
+      onTestFinished(
+        defs.extend(zeta, TYPE, (builder) =>
+          builder.addMenuItem({ label: 'Z first', order: '-5', run() {} })
+        )
+      )
+      onTestFinished(
+        defs.extend(alpha, TYPE, (builder) =>
+          builder.addMenuItem({ label: 'A late', order: '9', run() {} })
+        )
+      )
+
+      const entries = menuOf(added())
+
+      expect(entries.map((entry) => entry.content)).toEqual([
+        'A late',
+        'Z first'
+      ])
+      expect(getExtensionMenuSection(entries[0])).not.toBe(
+        getExtensionMenuSection(entries[1])
+      )
+    })
+
+    it(`collapses a pack with more than ${PACK_MENU_ITEM_LIMIT} entries into one submenu named after the pack`, () => {
+      const run = vi.fn()
+      withItems(
+        ...Array.from({ length: PACK_MENU_ITEM_LIMIT }, (_, index) => ({
+          label: `item ${index}`,
+          order: `main/${index}`,
+          run
+        })),
+        { label: 'Pick', order: 'more/1', items: () => [{ label: 'One', run }] }
+      )
+
+      const [entry, ...rest] = menuOf(added())
+      const options = (entry.submenu?.options ?? []).map((option) =>
+        option && typeof option === 'object' ? option : undefined
+      )
+
+      expect(rest).toEqual([])
+      expect(entry).toMatchObject({ content: 'test-pack', has_submenu: true })
+      expect(options.map((option) => option?.content)).toEqual([
+        'item 0',
+        'item 1',
+        'item 2',
+        'item 3',
+        'item 4',
+        undefined,
+        'Pick › One'
+      ])
+      click(options[6])
+      expect(run).toHaveBeenCalledOnce()
+    })
+
+    it(`keeps a pack with ${PACK_MENU_ITEM_LIMIT} entries inline`, () => {
+      withItems(
+        ...Array.from({ length: PACK_MENU_ITEM_LIMIT }, (_, index) => ({
+          label: `item ${index}`,
+          run: () => {}
+        }))
+      )
+
+      expect(menuOf(added())).toHaveLength(PACK_MENU_ITEM_LIMIT)
     })
 
     it('gives no entries for a node outside a graph', () => {
@@ -328,12 +430,20 @@ describe('node menus and colors', () => {
         item: { label: 'x', items: [{ label: 'y', run() {} }] }
       },
       {
-        name: 'an order that is not finite',
-        item: { label: 'x', order: Number.NaN, run() {} }
+        name: 'an order that is a number, as it was before 4.0',
+        item: { label: 'x', order: 1, run() {} }
       },
       {
-        name: 'an order that is text',
-        item: { label: 'x', order: '1', run() {} }
+        name: 'an order with an empty segment',
+        item: { label: 'x', order: 'seed//2', run() {} }
+      },
+      {
+        name: 'an empty list as an order',
+        item: { label: 'x', order: [], run() {} }
+      },
+      {
+        name: 'a list order holding a number',
+        item: { label: 'x', order: ['seed', 2], run() {} }
       },
       { name: 'items that are an object', item: { label: 'x', items: {} } }
     ])('refuses $name and adds nothing', ({ item }) => {
@@ -381,102 +491,8 @@ describe('node menus and colors', () => {
       expect(defs.typeColor('__proto__')).toBeUndefined()
     })
 
-    it('colors a type the palette leaves uncolored, and gives it back when unsubscribed', () => {
-      LGraphCanvas.link_type_colors.CLEARED = ''
-
-      const stopNew = defs.setTypeColor('PACK_TYPE', '#a00')
-      const stopCleared = defs.setTypeColor('CLEARED', '#0a0')
-
-      expect(defs.typeColor('PACK_TYPE')).toBe('#a00')
-      expect(defs.typeColor('CLEARED')).toBe('#0a0')
-
-      stopNew()
-      stopNew()
-      stopCleared()
-
-      expect(Object.hasOwn(LGraphCanvas.link_type_colors, 'PACK_TYPE')).toBe(
-        false
-      )
-      expect(LGraphCanvas.link_type_colors.CLEARED).toBe('')
-    })
-
-    it.for(['__proto__', 'constructor', 'toString'])(
-      'refuses %s as a type to color, and leaves the table as it was',
-      (type) => {
-        const prototype = Object.getPrototypeOf(LGraphCanvas.link_type_colors)
-
-        expectRefusal(() => defs.setTypeColor(type, '#123456'), 'setTypeColor')
-        expect(Object.hasOwn(LGraphCanvas.link_type_colors, type)).toBe(false)
-        expect(Object.getPrototypeOf(LGraphCanvas.link_type_colors)).toBe(
-          prototype
-        )
-      }
-    )
-
-    it('refuses a type the palette colors, and leaves its color', () => {
-      LGraphCanvas.link_type_colors.IMAGE = '#64B5F6'
-
-      expectRefusal(() => defs.setTypeColor('IMAGE', '#000'), 'setTypeColor')
-      expect(defs.typeColor('IMAGE')).toBe('#64B5F6')
-    })
-
-    it('gives a type one owner: a second color is refused until the first is unsubscribed', () => {
-      const stopFirst = defs.setTypeColor('PACK_TYPE', '#a00')
-
-      expectRefusal(
-        () => defs.setTypeColor('PACK_TYPE', '#0a0'),
-        'setTypeColor'
-      )
-      expect(defs.typeColor('PACK_TYPE')).toBe('#a00')
-
-      stopFirst()
-      const stopSecond = defs.setTypeColor('PACK_TYPE', '#0a0')
-
-      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
-      stopFirst()
-      expect(defs.typeColor('PACK_TYPE')).toBe('#0a0')
-      stopSecond()
-      expect(defs.typeColor('PACK_TYPE')).toBeUndefined()
-    })
-
-    it('puts a pack color back after a palette clears it, and leaves a palette color', () => {
-      defs.setTypeColor('CLEARED_BY_PALETTE', '#a00')
-      defs.setTypeColor('COLORED_BY_PALETTE', '#0a0')
-      LGraphCanvas.link_type_colors.CLEARED_BY_PALETTE = ''
-      LGraphCanvas.link_type_colors.COLORED_BY_PALETTE = '#00f'
-
-      host.reapplyTypeColors()
-
-      expect(defs.typeColor('CLEARED_BY_PALETTE')).toBe('#a00')
-      expect(defs.typeColor('COLORED_BY_PALETTE')).toBe('#00f')
-    })
-
-    it('leaves a palette color alone when the pack color it replaced is unsubscribed', () => {
-      const stop = defs.setTypeColor('PACK_TYPE', '#a00')
-      LGraphCanvas.link_type_colors.PACK_TYPE = '#00f'
-
-      stop()
-
-      expect(defs.typeColor('PACK_TYPE')).toBe('#00f')
-      expectRefusal(
-        () => defs.setTypeColor('PACK_TYPE', '#a00'),
-        'setTypeColor'
-      )
-    })
-
-    it.for([
-      ['', '#a00'],
-      [5, '#a00'],
-      ['PACK_TYPE', ''],
-      ['PACK_TYPE', null]
-    ])('refuses a type or color of %j and %j', ([type, color]) => {
-      expectRefusal(
-        () => Reflect.apply(defs.setTypeColor, defs, [type, color]),
-        'setTypeColor'
-      )
-      expect(Object.hasOwn(LGraphCanvas.link_type_colors, 'PACK_TYPE')).toBe(
-        false
-      )
+    it('has no way to color a type: a pack colors its own types in CSS', () => {
+      expect(defs).not.toHaveProperty('setTypeColor')
     })
   })
 

@@ -1,6 +1,7 @@
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 
 import { invalidArgument } from '@/platform/nodeApi/shared/invalidArgument'
+import { refuseEditWhileAsked } from './questionHooks'
 
 export interface EditHistory {
   beforeChange(): void
@@ -21,6 +22,7 @@ export function createEditRunner(
   history: () => EditHistory | undefined
 ): EditRunner {
   function asOneStep<T>(change: () => T): T {
+    refuseEditWhileAsked()
     const tracker = history()
     tracker?.beforeChange()
     try {

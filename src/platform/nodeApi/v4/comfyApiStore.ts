@@ -52,7 +52,6 @@ export const useComfyApiStore = defineStore('comfyApiV4', () => {
     workflowLoaded: host.workflowLoaded,
     importWorkflowFile: host.importWorkflowFile,
     queue: host.queue,
-    reapplyTypeColors: host.reapplyTypeColors,
     frontendExecution: host.frontendExecution,
     deliverPreview: host.deliverPreview,
     markReady: host.markReady,

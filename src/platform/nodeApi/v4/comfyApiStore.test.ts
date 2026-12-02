@@ -16,7 +16,6 @@ import { useExtensionService } from '@/platform/extensions/services/extensionSer
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { NODE_TYPE_HOOKS_NAME } from '@/platform/nodeApi/v4/defs/nodeTypeHooksName'
 import { hostNodeDef } from '@/platform/nodeApi/v4/defs/__fixtures__/hostNodeTypes'
-import type { NodeDef } from '@/platform/nodeApi/v4/types'
 import { uploadImageExtension } from '@/extensions/core/uploadImage'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
@@ -219,16 +218,6 @@ describe("the app's node API", () => {
     expect(extended).toHaveBeenCalledOnce()
   })
 
-  it('tells packs when the host reloads the node definitions', async () => {
-    const comfy = publishedApi()
-    const listener = vi.fn()
-    comfy.defs.onRefreshed(listener)
-
-    await useExtensionService().invokeExtensionsAsync('refreshComboInNodes', {})
-
-    expect(listener).toHaveBeenCalledExactlyOnceWith()
-  })
-
   it('adds the menu entries packs give a type to the host node menu', async () => {
     const comfy = publishedApi()
     const packId = registerPublishedTestPack(comfy)
@@ -293,21 +282,6 @@ describe("the app's node API", () => {
     expect(onRemoved).toHaveBeenCalledOnce()
   })
 
-  it('tells packs when the app reloads the node definitions', async () => {
-    const comfy = publishedApi()
-    const listener = vi.fn()
-    comfy.defs.onRefreshed(listener)
-    const previousGraph = app.rootGraphOrUndefined
-    onTestFinished(() => {
-      Reflect.set(app, 'rootGraphInternal', previousGraph)
-    })
-    Reflect.set(app, 'rootGraphInternal', new LGraph())
-
-    await expect(app.reloadNodeDefs({})).resolves.toBe(true)
-
-    expect(listener).toHaveBeenCalledOnce()
-  })
-
   it('gives apply and get the same definition when a core extension adds an input as the type registers', async () => {
     const comfy = publishedApi()
     const packId = registerPublishedTestPack(comfy)
@@ -315,20 +289,14 @@ describe("the app's node API", () => {
     const declared = hostNodeDef('ImageLoader', {
       input: { required: { image: [['a.png'], { image_upload: true }] } }
     })
-    const hasUpload = (def: NodeDef) =>
-      def.inputs.some((input) => input.type === 'IMAGEUPLOAD')
     const seen: string[][] = []
-    const before = vi.fn()
     onTestFinished(
       comfy.defs.extend(packId, 'ImageLoader', (builder) =>
         seen.push(builder.def.inputs.map((input) => input.name))
       )
     )
-    onTestFinished(comfy.defs.extend(packId, hasUpload, before))
 
     await useLitegraphService().registerNodeDef('ImageLoader', declared)
-    const after = vi.fn()
-    onTestFinished(comfy.defs.extend(packId, hasUpload, after))
 
     expect(Object.keys(declared.input?.required ?? {})).toEqual([
       'image',
@@ -338,8 +306,6 @@ describe("the app's node API", () => {
     expect(
       comfy.defs.get('ImageLoader')?.inputs.map((input) => input.name)
     ).toEqual(['image'])
-    expect(before).not.toHaveBeenCalled()
-    expect(after).not.toHaveBeenCalled()
   })
 
   describe('recording a widget change', () => {

@@ -75,7 +75,6 @@ describe('edits and what a load keeps of them', () => {
     it.for([
       ['rename', { name: 'renamed' }],
       ['retype', { type: 'IMAGE' }],
-      ['reshape', { shape: 'list' }],
       ['retranslate', { localizedName: 'Modell' }]
     ] as const)(
       'lets a pack %s a slot the type declares, as the host does',
@@ -108,22 +107,15 @@ describe('edits and what a load keeps of them', () => {
       )
     })
 
-    it("gives a declared slot its type's type, shape and translated name back on a load", () => {
-      handle.outputs.at(0)?.modify({
-        type: 'IMAGE',
-        shape: 'list',
-        localizedName: 'Bild'
-      })
-      handle.inputs.at(0)?.modify({ type: 'IMAGE', shape: 'list' })
+    it("gives a declared slot its type's type and translated name back on a load", () => {
+      handle.outputs.at(0)?.modify({ type: 'IMAGE', localizedName: 'Bild' })
+      handle.inputs.at(0)?.modify({ type: 'IMAGE' })
 
       const node = reloaded()
 
-      expect(node.outputs[0]).toMatchObject({
-        type: 'LATENT',
-        shape: undefined
-      })
+      expect(node.outputs[0]).toMatchObject({ type: 'LATENT' })
       expect(node.outputs[0].localized_name).not.toBe('Bild')
-      expect(node.inputs[0]).toMatchObject({ type: 'MODEL', shape: undefined })
+      expect(node.inputs[0]).toMatchObject({ type: 'MODEL' })
     })
 
     it('gives a declared input its widget back on a load, after a pack made it a plain socket', () => {
@@ -150,19 +142,12 @@ describe('edits and what a load keeps of them', () => {
       expect(names(reloaded().inputs)).toEqual(['model', 'latent', 'steps'])
     })
 
-    it('keeps a label and a color on a declared slot across a load', () => {
-      handle.inputs.at(0)?.modify({
-        label: 'Checkpoint',
-        color: '#123'
-      })
+    it('keeps a label on a declared slot across a load', () => {
+      handle.inputs.at(0)?.modify({ label: 'Checkpoint' })
 
       const [model] = reloaded().inputs
 
-      expect(model).toMatchObject({
-        name: 'model',
-        label: 'Checkpoint',
-        color_on: '#123'
-      })
+      expect(model).toMatchObject({ name: 'model', label: 'Checkpoint' })
     })
 
     it('keeps every edit of a slot a pack added across a load', () => {
@@ -196,20 +181,6 @@ describe('edits and what a load keeps of them', () => {
       expect(handle.inputs.remove('extra')).toBe(true)
 
       expect(names(reloaded().inputs)).toEqual(['model', 'latent', 'steps'])
-    })
-
-    it('stops saving the widget values, and a load turns saving back on with every widget at its default', () => {
-      const steps = sampler.widgets?.find(({ name }) => name === 'steps')
-      assert(steps)
-      steps.value = 37
-
-      expect(handle.setSerializeWidgets(false)).toBe(true)
-      expect(sampler.serialize_widgets).toBe(false)
-
-      const node = reloaded()
-
-      expect(node.serialize_widgets).toBe(true)
-      expect(node.widgets?.find(({ name }) => name === 'steps')?.value).toBe(20)
     })
   })
 
@@ -269,28 +240,6 @@ describe('edits and what a load keeps of them', () => {
 
       expect(shapes()).toEqual(['optional', 'list', 'default', 'default'])
     })
-  })
-
-  it('reads serializeWidgets once, so a getter cannot pass the refusal on a node whose widgets hold the user’s content', () => {
-    class Kept extends LGraphNode {
-      static widgetsHoldUserContent = true
-    }
-    const note = new Kept('Kept')
-    note.serialize_widgets = true
-    graph.add(note)
-    const noteHandle = comfy.graph.node(String(note.id))
-    assert(noteHandle)
-    let reads = 0
-    const patch = {
-      get serializeWidgets() {
-        reads++
-        return reads === 1 ? false : true
-      }
-    }
-
-    expectRefusal(() => edit.updateNode(noteHandle, patch), 'updateNode')
-    expect(reads).toBe(1)
-    expect(note.serialize_widgets).toBe(true)
   })
 
   describe('on a subgraph node', () => {

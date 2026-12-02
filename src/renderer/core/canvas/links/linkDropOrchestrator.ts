@@ -1,4 +1,5 @@
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import { mayLinkFrom } from '@/lib/litegraph/src/linkQuestion'
 import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConnectorAdapter'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
@@ -108,8 +109,8 @@ export const resolveNodeSurfaceSlotCandidate = (
   const slotType = firstLink.fromSlot.type
 
   const result = isInput
-    ? node.findInputByType(slotType)
-    : node.findOutputByType(slotType)
+    ? node.findInputByType(slotType, mayLinkFrom(firstLink, node, 'input'))
+    : node.findOutputByType(slotType, mayLinkFrom(firstLink, node, 'output'))
 
   const index = result?.index
   if (index == null) {

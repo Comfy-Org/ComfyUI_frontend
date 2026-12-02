@@ -29,7 +29,7 @@ defineProps<{
           cn(
             'relative h-4 rounded-none py-0 not-last:after:absolute not-last:after:inset-y-0 not-last:after:-right-0.5 not-last:after:w-px not-last:after:bg-muted-foreground first:pl-2 last:pr-2',
             !badge.text && 'px-1 first:pl-1 last:pr-1',
-            badge.onClick && 'pointer-events-auto'
+            (badge.onClick || badge.title) && 'pointer-events-auto'
           )
         "
       />

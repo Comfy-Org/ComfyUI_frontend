@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { getActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import { dragEvent } from '@/platform/nodeApi/v4/__tests__/dragEvents'
+import { NODE_STATUS_TEXT_LIMIT } from '@/systems/nodeStatus'
 import {
   hostNodeDef,
   registerHostType
@@ -101,71 +103,71 @@ describe('the node API under Vue nodes, through LGraphNode.vue', () => {
       expect(hovering).toEqual([true, false])
     })
 
-    it('asks onDragOver while a drag is over the node', async () => {
+    it('asks canDrop about each file while a drag is over the node', async () => {
       const asked = vi.fn(() => true)
       const { root } = await vueNode({
-        hooks: (builder) => builder.onDragOver(asked)
+        hooks: (builder) => builder.canDrop(asked)
       })
 
-      await fireEvent.dragOver(root)
+      root.dispatchEvent(dragEvent('dragover'))
 
-      expect(asked).toHaveBeenCalledOnce()
+      expect(asked).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+        name: undefined,
+        type: 'image/png'
+      })
     })
 
-    it('makes the node dropped on the drop target even when no hook accepted the drag', async () => {
+    it('makes the node dropped on the drop target even when no canDrop took the drag', async () => {
       const { node, root } = await vueNode({
-        hooks: (builder) => {
-          builder.onDragOver(() => false)
-          builder.onDrop(() => true)
-        }
+        hooks: (builder) => builder.canDrop(() => false)
       })
 
-      await fireEvent.dragOver(root)
-      await fireEvent.drop(root)
+      root.dispatchEvent(dragEvent('dragover'))
+      root.dispatchEvent(dragEvent('drop'))
 
       expect(app.dragOverNode).toBe(node)
     })
   })
 
-  describe('addBadge', () => {
-    function recomputeBadges(graph: LGraph) {
-      const canvasStore = useCanvasStore()
-      canvasStore.currentGraph = new LGraph()
-      canvasStore.currentGraph = graph
-      return nextTick()
-    }
+  describe('setStatus and setProgress', () => {
+    it('shows a status set after the node is first drawn, in its level’s color, and the whole text in a tooltip', async () => {
+      const { api, handle, root } = await vueNode()
+      const packId = registerTestPack(api)
+      const long = 'A status much longer than the badge shows'
 
-    it('shows a badge added before the node is first drawn', async () => {
-      const { root } = await vueNode({
-        build: (node) => node.addBadge({ text: 'Early' })
-      })
+      handle.setStatus(packId, 'error', long)
+      await nextTick()
 
-      expect(within(root).getByText('Early')).toBeInTheDocument()
+      const badge = within(root).getByTitle(long)
+      expect(badge.textContent.trim()).toBe(
+        `${Array.from(long)
+          .slice(0, NODE_STATUS_TEXT_LIMIT - 1)
+          .join('')}…`
+      )
     })
 
-    it('shows a badge added after the node is first drawn once its badges are recomputed (#24163)', async () => {
-      const { graph, handle, root } = await vueNode()
-
-      handle.addBadge({ text: 'Late' })
-      await recomputeBadges(graph)
-
-      expect(within(root).getByText('Late')).toBeInTheDocument()
-    })
-
-    it('drops a badge removed after the node is first drawn once its badges are recomputed (#24163)', async () => {
-      let remove = () => {}
-      const { graph, root } = await vueNode({
-        build: (node) => {
-          remove = node.addBadge({ text: 'Gone' })
-        }
-      })
-
+    it('drops a status cleared after the node is first drawn', async () => {
+      const { api, handle, root } = await vueNode()
+      const packId = registerTestPack(api)
+      handle.setStatus(packId, 'info', 'Gone')
+      await nextTick()
       expect(within(root).getByText('Gone')).toBeInTheDocument()
 
-      remove()
-      await recomputeBadges(graph)
+      handle.setStatus(packId, 'info', null)
+      await nextTick()
 
       expect(within(root).queryByText('Gone')).toBeNull()
+    })
+
+    it('shows the pack’s progress on the node’s progress bar while it is not running', async () => {
+      const { api, handle, root } = await vueNode()
+      const packId = registerTestPack(api)
+      expect(within(root).queryByTestId('node-progress-fill')).toBeNull()
+
+      handle.setProgress(packId, 0.4)
+      await nextTick()
+
+      expect(within(root).getByTestId('node-progress-fill')).toBeInTheDocument()
     })
   })
 

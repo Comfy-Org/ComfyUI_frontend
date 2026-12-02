@@ -30,6 +30,7 @@ import type {
 } from '@/platform/nodeApi/v4/types'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
 import { registerTestPack } from '@/platform/nodeApi/v4/__tests__/testPack'
+import { dragEvent } from '@/platform/nodeApi/v4/__tests__/dragEvents'
 
 vi.mock(import('@/services/litegraphService'))
 
@@ -96,27 +97,26 @@ describe('which nodes an extension reaches', () => {
   }
 
   describe('a drag over a node', () => {
-    it('asks the hook of a node that joined after the extension, not of one already there', () => {
+    it('asks the canDrop of a node that joined after the extension, not of one already there', () => {
       const existing = added()
       const asked: string[] = []
       extend((builder) =>
-        builder.onDragOver((handle) => {
+        builder.canDrop((handle) => {
           asked.push(handle.id)
           return true
         })
       )
       const later = added()
-      const event = new DragEvent('dragover')
 
-      expect(existing.onDragOver?.(event)).toBe(false)
-      expect(later.onDragOver?.(event)).toBe(true)
+      expect(existing.onDragOver?.(dragEvent('dragover'))).toBe(false)
+      expect(later.onDragOver?.(dragEvent('dragover'))).toBe(true)
       expect(asked).toEqual([String(later.id)])
     })
 
-    it('does not ask the hook of a node whose drag handling the host set on the node itself', () => {
+    it('does not ask the canDrop of a node whose drag handling the host set on the node itself', () => {
       const asked: string[] = []
       extend((builder) =>
-        builder.onDragOver((handle) => {
+        builder.canDrop((handle) => {
           asked.push(handle.id)
           return false
         })
@@ -124,50 +124,47 @@ describe('which nodes an extension reaches', () => {
       const control = added()
       const uploading = added()
       useNodeDragAndDrop(uploading, { onDrop: async () => [] })
-      const event = new DragEvent('dragover')
 
-      control.onDragOver?.(event)
-      uploading.onDragOver?.(event)
+      control.onDragOver?.(dragEvent('dragover'))
+      uploading.onDragOver?.(dragEvent('dragover'))
 
       expect(asked).toEqual([String(control.id)])
     })
   })
 
   describe('a drop on a node', () => {
-    it('asks the hook of a node that joined after the extension, not of one already there', async () => {
+    it('hands the file to a node that joined after the extension, not to one already there', () => {
       const existing = added()
-      const asked: string[] = []
-      extend((builder) =>
+      const handed: string[] = []
+      extend((builder) => {
+        builder.canDrop(() => true)
         builder.onDrop((handle) => {
-          asked.push(handle.id)
-          return true
+          handed.push(handle.id)
         })
-      )
+      })
       const later = added()
-      const event = new DragEvent('drop')
 
-      await expect(existing.onDragDrop?.(event)).resolves.toBe(false)
-      await expect(later.onDragDrop?.(event)).resolves.toBe(true)
-      expect(asked).toEqual([String(later.id)])
+      expect(existing.onDragDrop?.(dragEvent('drop'))).toBe(false)
+      expect(later.onDragDrop?.(dragEvent('drop'))).toBe(true)
+      expect(handed).toEqual([String(later.id)])
     })
 
-    it('does not ask the hook of a node whose drop handling the host set on the node itself', async () => {
-      const asked: string[] = []
-      extend((builder) =>
+    it('does not ask a node whose drop handling the host set on the node itself', async () => {
+      const handed: string[] = []
+      extend((builder) => {
+        builder.canDrop(() => true)
         builder.onDrop((handle) => {
-          asked.push(handle.id)
-          return false
+          handed.push(handle.id)
         })
-      )
+      })
       const control = added()
       const uploading = added()
       useNodeDragAndDrop(uploading, { onDrop: async () => [] })
-      const event = new DragEvent('drop')
 
-      await control.onDragDrop?.(event)
-      await uploading.onDragDrop?.(event)
+      await control.onDragDrop?.(dragEvent('drop'))
+      await uploading.onDragDrop?.(dragEvent('drop'))
 
-      expect(asked).toEqual([String(control.id)])
+      expect(handed).toEqual([String(control.id)])
     })
   })
 
