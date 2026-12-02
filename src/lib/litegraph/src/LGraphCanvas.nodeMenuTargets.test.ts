@@ -26,6 +26,10 @@ describe('LGraphCanvas native node menu targets', () => {
   ])('collapse applies to $name', ({ selected, expected }) => {
     const graph = new LGraph()
     const canvas = createCanvas(graph)
+    onTestFinished(() => {
+      canvas.unbindEvents()
+      canvas.canvas.remove()
+    })
     LGraphCanvas.active_canvas = canvas
     const nodes = [
       addNode(graph, 'A', 0, 0),
