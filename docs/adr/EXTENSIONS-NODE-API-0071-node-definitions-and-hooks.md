@@ -435,7 +435,12 @@ flowchart TD
       asked either; linking that chain to a real slot later is.
     - The type's own `onConnectInput` and `onConnectOutput` stay connect-time
       only and are never called during a drag; at the commit the hooks are
-      asked first, so a link a hook refuses never reaches them.
+      asked first, so a link a hook refuses never reaches them. Those V1
+      callbacks can still edit, so after them each commit checks that both
+      ends are still the slots it was asked about, on nodes still in the
+      graph (LiteGraph's `slotStays`), and refuses the link if not. The same
+      check runs when a paste, a subgraph conversion or unpack, or a remote
+      edit makes a link, since those call the V1 callbacks too.
     - Of the 38 V1 packs whose connection hooks answer a literal `false`, 22
       read the peer (cg-use-everywhere among them), so a veto without it
       could not be ported; the tests port two stored V1 vetoes that read it:
@@ -447,8 +452,8 @@ flowchart TD
     - Replaced: the 4.0 proposal's `onBeforeConnect`, asked only inside
       `onConnectInput` and `onConnectOutput` at the commit, so a drag showed
       a refused slot as a target; and its rule that a hook which removes or
-      moves either end refuses the link, with LiteGraph's `slotStays` check
-      behind it. A hook can no longer edit, so both are gone.
+      moves either end refuses the link. A hook can no longer edit, so that
+      rule is gone; the `slotStays` check behind it stays for V1 callbacks.
 27. Property changes have a check and a notification, both delivered from
     the node's `onPropertyChanged`, which `setProperty` and each property
     `configure` restores call.
@@ -864,9 +869,10 @@ above. Each is open work for this API, not part of the contract.
   conversion and unpack (`LGraph.ts`) and the collaboration applier
   (`liveGraphApplier.ts`) restore links without asking; a subgraph's own
   slots ask in `SubgraphInput.ts` and `SubgraphOutput.ts`. V1
-  callbacks are not asked during a drag. The earlier `slotStays` check is
-  removed, so a legacy `onConnectInput` or `onConnectOutput` that moves the
-  slot it is asked about behaves as it does on `main`.
+  callbacks are not asked during a drag. After them, each of the three
+  commits checks with `slotStays` (`node/slotLinks.ts`) that a legacy
+  `onConnectInput` or `onConnectOutput` left both ends in place, and refuses
+  the link if one moved or left the graph.
   `LGraph.configure` and `LGraphNode.configure` mark and end a loaded node's
   wait for its saved state (`awaitingSavedState.ts`, decision 18), and the
   editor's definition reload checks the HTTP status on every reload, which
