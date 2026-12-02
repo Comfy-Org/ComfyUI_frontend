@@ -41,7 +41,7 @@ const PRIVATE_VALUE_PATTERN =
   /(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/])|:\/\//
 const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
 const SECRET_VALUE_PATTERN =
-  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|[^\s,;]+)/gi
+  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:bearer\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[\s\S])*\2|['"]?[^\s,;'"]+)/gi
 function sanitizePrivateValue(value: string): string {
   if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
   return sanitizeSecretAssignments(value)
@@ -57,17 +57,26 @@ function sanitizeSecretAssignments(value: string): string {
     )
 }
 const PRIVATE_DIAGNOSTIC_URL = /\b[a-z][a-z\d+.-]*:\/\/[^\s"'<>]+/gi
+const DIAGNOSTIC_SECRET_OR_URL = new RegExp(
+  `${SECRET_VALUE_PATTERN.source}|${PRIVATE_DIAGNOSTIC_URL.source}`,
+  'gi'
+)
 const PRIVATE_DIAGNOSTIC_PATH =
-  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\s"'<>),]+/gim
+  /(["'])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])[^\r\n]*?\1|(^|[\s(=])(?:\/|~[\\/]|[a-z]:[\\/]|\\\\|\.{1,2}[\\/])(?:[^:\r\n"'<>),]+(?=:[ \t])|[^\s"'<>),]+)/gim
 
 export function sanitizeDiagnosticText(value: string): string {
-  return sanitizeSecretAssignments(
-    value.replace(PRIVATE_DIAGNOSTIC_URL, REDACTED)
-  ).replace(
-    PRIVATE_DIAGNOSTIC_PATH,
-    (_match, quote: string | undefined, prefix: string | undefined) =>
-      quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
-  )
+  return value
+    .replace(BEARER_VALUE_PATTERN, `$1${REDACTED}`)
+    .replace(
+      DIAGNOSTIC_SECRET_OR_URL,
+      (_match, prefix: string | undefined, quote: string | undefined) =>
+        prefix ? `${prefix}${quote ?? ''}${REDACTED}${quote ?? ''}` : REDACTED
+    )
+    .replace(
+      PRIVATE_DIAGNOSTIC_PATH,
+      (_match, quote: string | undefined, prefix: string | undefined) =>
+        quote ? `${quote}${REDACTED}${quote}` : `${prefix ?? ''}${REDACTED}`
+    )
 }
 
 export function sanitizeArgv(argv: readonly string[]): string {

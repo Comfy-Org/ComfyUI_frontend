@@ -94,6 +94,19 @@ describe('report source safety', () => {
     expect(report).not.toMatch(/private-(query|user|password)/)
   })
 
+  it('redacts unquoted paths with spaces and URL assignments once', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      exceptionMessage: 'Download failed: token=https://example.org/private',
+      traceback:
+        '/home/private-user/Comfy UI/private-model.safetensors: load failed'
+    })
+
+    expect(report).toContain(`Download failed: token=${REDACTED}\n`)
+    expect(report).toContain(`${REDACTED}: load failed`)
+    expect(report).not.toContain('private-model')
+  })
+
   it('keeps log fences intact and truncates at a character boundary', () => {
     const report = generateErrorReport(
       buildError('🙂' + 'a'.repeat(39999) + '\n`````')
