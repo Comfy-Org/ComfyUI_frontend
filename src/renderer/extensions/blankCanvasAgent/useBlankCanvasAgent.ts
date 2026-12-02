@@ -1,5 +1,5 @@
 import { storeToRefs } from 'pinia'
-import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
+import { computed, effectScope, onScopeDispose, ref, watch } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -13,9 +13,17 @@ import { useApp } from '@/scripts/appInstance'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
+import { createTabDismissals } from './tabDismissals'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
-const dismissedPaths = reactive(new Set<string>())
+let tabDismissals: ReturnType<typeof createTabDismissals> | undefined
+
+function useTabDismissals(openTabs: () => readonly object[]) {
+  tabDismissals ??= effectScope(true).run(() =>
+    createTabDismissals(computed(openTabs))
+  )!
+  return tabDismissals
+}
 
 function useRootGraphEmpty() {
   const isEmpty = ref(false)
@@ -70,20 +78,22 @@ export function useBlankCanvasAgent() {
     settingStore.get('Comfy.Experimental.BlankCanvasAgent')
   )
   const activePath = computed(() => workflowStore.activeWorkflow?.path ?? null)
+  const dismissals = useTabDismissals(() => workflowStore.openWorkflows)
 
   const visible = computed(
     () =>
       enabled.value &&
       isRootGraphEmpty.value &&
       activePath.value !== null &&
-      !dismissedPaths.has(activePath.value) &&
+      !dismissals.isDismissed(workflowStore.activeWorkflow) &&
       !isInSubgraph.value &&
       !linearMode.value &&
       !isBuilderMode.value
   )
 
   function dismiss(): void {
-    if (activePath.value) dismissedPaths.add(activePath.value)
+    if (workflowStore.activeWorkflow)
+      dismissals.dismiss(workflowStore.activeWorkflow)
   }
 
   async function askAgent(query: string): Promise<boolean> {
