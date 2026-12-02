@@ -11,7 +11,7 @@
       @keydown="handleSearchKeydown"
     />
   </div>
-  <DropdownMenuSeparator class="my-1 h-px bg-border/50" />
+  <MenuSeparator />
 
   <template v-if="isSearching">
     <template v-if="matchingMediaTypes.length">
@@ -35,6 +35,7 @@
     </template>
 
     <template v-if="matchingDates.length">
+      <MenuSeparator v-if="matchingMediaTypes.length" />
       <MenuLabel>
         {{ $t('sideToolbar.mediaAssets.filterDate') }}
       </MenuLabel>
@@ -139,10 +140,10 @@ import {
   DropdownMenuItemIndicator,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuSubTrigger
 } from 'reka-ui'
 import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
+import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import MenuSub from '@comfyorg/design-system/menu/MenuSub'
 import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import { computed, nextTick, onMounted, ref } from 'vue'
