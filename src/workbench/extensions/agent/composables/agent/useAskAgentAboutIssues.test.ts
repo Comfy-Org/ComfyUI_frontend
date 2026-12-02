@@ -291,6 +291,40 @@ describe('useAskAgentAboutIssues', () => {
     )
   })
 
+  it("skips the caller's preparation when the agent turns off during consent", async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    consent.withConsent.mockImplementation(async (_trigger, onAccept) => {
+      panel.enabled = false
+      onAccept()
+    })
+    const beforeAttach = vi.fn(async () => true)
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, { beforeAttach })
+
+    expect(beforeAttach).not.toHaveBeenCalled()
+  })
+
+  it('reports a failure to attach into an open panel instead of rejecting', async () => {
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    panel.open('topbar_button')
+    const failure = new Error('could not switch tabs')
+    const { askAgentAboutIssues } = useAskAgentAboutIssues()
+
+    await askAgentAboutIssues(CONTEXT, {
+      beforeAttach: async () => {
+        throw failure
+      }
+    })
+
+    expect(reportError).toHaveBeenCalledWith(failure, {
+      surface: 'agent',
+      errorType: 'agent_ask_attach_failure'
+    })
+  })
+
   it("attaches nothing when the caller's preparation fails", async () => {
     const panel = useAgentPanelStore()
     panel.enabled = true

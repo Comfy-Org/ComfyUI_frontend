@@ -87,7 +87,7 @@ const CONTEXT_FIELDS: FieldChecks<AgentErrorContext> = {
   severity: (value) =>
     value === undefined || value === 'error' || value === 'warning',
   workflowName: isOptionalString,
-  workflowPath: isOptionalString,
+  workflowPath: (value) => value === null || isOptionalString(value),
   packId: (value) => value === null || isOptionalString(value),
   reason: (value) =>
     value === undefined || MISSING_PACK_REASONS.includes(value),
