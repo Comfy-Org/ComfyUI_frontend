@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { CONTROL_OPTIONS } from '@/core/graph/widgets/controlWidget'
 import type { ControlOptions } from '@/core/graph/widgets/controlWidget'
 
 import ValueControlPopover from './ValueControlPopover.vue'
@@ -47,8 +48,8 @@ function renderPopover(modelValue: ControlOptions = 'randomize') {
   const value = ref<ControlOptions | undefined>(modelValue)
   const Harness = defineComponent({
     components: { ValueControlPopover },
-    setup: () => ({ value }),
-    template: '<ValueControlPopover v-model="value" />'
+    setup: () => ({ value, modes: CONTROL_OPTIONS }),
+    template: '<ValueControlPopover v-model="value" :modes />'
   })
   const utils = render(Harness, {
     global: {
@@ -103,9 +104,10 @@ describe('ValueControlPopover', () => {
       const user = userEvent.setup()
       const Harness = defineComponent({
         components: { ValueControlPopover },
+        setup: () => ({ modes: CONTROL_OPTIONS }),
         template: `
-          <ValueControlPopover />
-          <ValueControlPopover />
+          <ValueControlPopover :modes />
+          <ValueControlPopover :modes />
         `
       })
       render(Harness, { global: { plugins: [i18n] } })

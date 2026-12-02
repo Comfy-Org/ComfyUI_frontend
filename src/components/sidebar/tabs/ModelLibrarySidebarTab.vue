@@ -73,6 +73,16 @@
         :search-query="activeSearchQuery"
       />
 
+      <p
+        v-if="hasNoMatches"
+        class="px-4 pt-3 pb-1 text-xs text-muted-foreground"
+      >
+        {{
+          $t('sideToolbar.modelLibraryTab.noMatch', {
+            query: activeSearchQuery.trim()
+          })
+        }}
+      </p>
       <TreeExplorer
         v-model:expanded-keys="expandedKeys"
         class="model-lib-tree-explorer"
@@ -86,6 +96,12 @@
           />
         </template>
       </TreeExplorer>
+      <SidebarAskAgentRow
+        v-if="agentQuery"
+        :label="$t(MODEL_SEARCH_ROW_KEYS.label)"
+        :divided="!hasNoMatches"
+        @click="askAgentAboutSearch"
+      />
     </template>
   </SidebarTabTemplate>
 </template>
@@ -97,7 +113,13 @@ import { useI18n } from 'vue-i18n'
 import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
 import TreeExplorer from '@/components/common/TreeExplorer.vue'
+import SidebarAskAgentRow from '@/components/sidebar/tabs/SidebarAskAgentRow.vue'
 import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import ElectronDownloadItems from '@/components/sidebar/tabs/modelLibrary/ElectronDownloadItems.vue'
 import ModelPreview from '@/components/sidebar/tabs/modelLibrary/ModelPreview.vue'
 import WorkspaceLibrarySection from '@/components/sidebar/tabs/modelLibrary/WorkspaceLibrarySection.vue'
@@ -165,6 +187,22 @@ const searchResults = computed<{ models: ComfyModelDef[]; capped: boolean }>(
     return { models: matches, capped: false }
   }
 )
+
+const hasNoMatches = computed(
+  () =>
+    activeSearchQuery.value.trim() !== '' &&
+    searchResults.value.models.length === 0
+)
+
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? activeSearchQuery.value.trim() : ''
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    modelSearchAgentContext(agentQuery.value)
+  )
+}
 
 const handleSearch = async (query: string) => {
   autoExpandedSearchKeys.clear()

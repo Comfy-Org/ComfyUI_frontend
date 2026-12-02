@@ -1,3 +1,4 @@
+import { legacyNodeMenuItemId } from '@/composables/graph/nodeMenuBoundary'
 import { resolveNodeDefText, st, te } from '@/i18n'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
@@ -54,7 +55,6 @@ export function translateContextMenuItems(
  * Add translation for litegraph context menu.
  */
 export const useContextMenuTranslation = () => {
-  // Install compatibility layer BEFORE any extensions load
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
   const { getCanvasMenuOptions } = LGraphCanvas.prototype
@@ -67,13 +67,11 @@ export const useContextMenuTranslation = () => {
       args
     )
 
-    // Add items from new extension API
     const newApiItems = useApp().collectCanvasMenuItems(this)
     for (const item of newApiItems) {
       res.push(item)
     }
 
-    // Add legacy monkey-patched items
     const legacyItems = legacyMenuCompat.extractLegacyItems(
       'getCanvasMenuOptions',
       this,
@@ -83,7 +81,6 @@ export const useContextMenuTranslation = () => {
       res.push(item)
     }
 
-    // Translate all items
     for (const item of res) {
       if (item?.content) {
         item.content = st(`contextMenu.${item.content}`, item.content)
@@ -101,18 +98,12 @@ export const useContextMenuTranslation = () => {
     LGraphCanvas.prototype
   )
 
-  // Install compatibility layer for getNodeMenuOptions
-  legacyMenuCompat.install(LGraphCanvas.prototype, 'getNodeMenuOptions')
-
-  // Wrap getNodeMenuOptions to add new API items
   const nodeMenuFn = LGraphCanvas.prototype.getNodeMenuOptions
   const getNodeMenuOptionsWithExtensions = function (
     this: LGraphCanvas,
     ...args: Parameters<typeof nodeMenuFn>
   ) {
-    const res = nodeMenuFn.apply(this, args) as (IContextMenuValue | null)[]
-
-    // Add items from new extension API
+    const res = nodeMenuFn.apply(this, args)
     const node = args[0]
     const newApiItems = useApp().collectNodeMenuItems(node)
     for (const item of newApiItems) {
@@ -123,27 +114,10 @@ export const useContextMenuTranslation = () => {
       newApiItems.filter((item) => getExtensionMenuSection(item) !== undefined)
     )
 
-    // Add legacy monkey-patched items
-    const legacyItems = legacyMenuCompat.extractLegacyItems(
-      'getNodeMenuOptions',
-      this,
-      ...args
-    )
-    for (const item of legacyItems) {
-      res.push(item)
-    }
-
     return res
   }
 
   LGraphCanvas.prototype.getNodeMenuOptions = getNodeMenuOptionsWithExtensions
-
-  legacyMenuCompat.registerWrapper(
-    'getNodeMenuOptions',
-    getNodeMenuOptionsWithExtensions,
-    nodeMenuFn,
-    LGraphCanvas.prototype
-  )
 
   const OriginalContextMenu = LiteGraph.ContextMenu
   function ContextMenu(
@@ -171,7 +145,10 @@ function insertExtensionSections(
     (option) => option?.callback === LGraphCanvas.onMenuNodeClone
   )
   const remove = options.findIndex(
-    (option) => option?.callback === LGraphCanvas.onMenuNodeRemove
+    (option) =>
+      !!option &&
+      (option.callback === LGraphCanvas.onMenuNodeRemove ||
+        legacyNodeMenuItemId(option) === 'delete')
   )
   const before =
     clone !== -1
@@ -189,5 +166,6 @@ function insertExtensionSections(
       : [entry]
   )
   const opening = before > 0 && options[before - 1] !== null ? [null] : []
-  options.splice(before, 0, ...opening, ...block, null)
+  const closing = options[before] === null ? [] : [null]
+  options.splice(before, 0, ...opening, ...block, ...closing)
 }

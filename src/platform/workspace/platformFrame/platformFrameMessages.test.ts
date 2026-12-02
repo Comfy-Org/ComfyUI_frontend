@@ -11,6 +11,8 @@ describe('readFrameMessage', () => {
     { type: 'step-shown', step: 'models' },
     { type: 'content-height', height: 304 },
     { type: 'content-height', height: null },
+    { type: 'limit-shown', shown: true },
+    { type: 'limit-shown', shown: false },
     {
       type: 'build-started',
       kind: 'update',
@@ -40,6 +42,39 @@ describe('readFrameMessage', () => {
     expect(readFrameMessage(message)).toEqual(message)
   })
 
+  it('keeps the Build name Platform sends with build-started', () => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName: ' Flux Studio '
+      })
+    ).toMatchObject({ deploymentName: 'test1', buildName: 'Flux Studio' })
+  })
+
+  it.for([
+    { label: 'blank', buildName: '  ' },
+    { label: 'not a string', buildName: 7 }
+  ])('drops a Build name that is $label', ({ buildName }) => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-1',
+        releaseId: 'r-1',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'test1',
+        buildName
+      })
+    ).not.toHaveProperty('buildName')
+  })
+
   it.for([
     { label: 'a string', data: 'ready' },
     { label: 'null', data: null },
@@ -62,6 +97,14 @@ describe('readFrameMessage', () => {
     {
       label: 'content-height of no pixels',
       data: { type: 'content-height', height: 0 }
+    },
+    {
+      label: 'limit-shown with no shown flag',
+      data: { type: 'limit-shown' }
+    },
+    {
+      label: 'limit-shown as a string',
+      data: { type: 'limit-shown', shown: 'true' }
     },
     {
       label: 'build-started with an unknown kind',
