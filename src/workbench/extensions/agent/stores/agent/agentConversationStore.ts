@@ -1656,14 +1656,7 @@ export const useAgentConversationStore = defineStore(
       unreconciledSnapshotTurns.clear()
       disposeActiveAndSettledTransports()
       clearActive()
-      const transcript = normalizeAgentTranscript(
-        history,
-        (askId) =>
-          isAskRetired(askId) ||
-          submittedAskAnswer(askId) !== undefined ||
-          answeringAskIds.value.has(askId),
-        (askId) => isAskRetired(askId)
-      )
+      const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
       messages.value = transcript.messages
       resolvedPaywallIds.value = new Set()

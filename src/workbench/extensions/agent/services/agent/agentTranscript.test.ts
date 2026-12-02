@@ -844,7 +844,7 @@ describe('normalizeAgentTranscript', () => {
     ])
   })
 
-  it('keeps an older available approval when the newest streaming row has none', () => {
+  it('keeps the pending ask attached to an earlier row of the live turn', () => {
     const first = row(1, 'assistant', 'turn-a', '', 'row-1')
     first.status = 'streaming'
     first.pending_ask = {
@@ -862,20 +862,16 @@ describe('normalizeAgentTranscript', () => {
     second.pending_ask = {
       ...first.pending_ask,
       message_id: 'row-2',
-      ask_id: 'ask-retired'
+      ask_id: 'ask-latest'
     }
     const latest = row(3, 'assistant', 'turn-a', '', 'row-3')
     latest.status = 'streaming'
 
-    const transcript = normalizeAgentTranscript(
-      [first, second, latest],
-      (askId) => askId === 'ask-retired',
-      (askId) => askId === 'ask-retired'
-    )
+    const transcript = normalizeAgentTranscript([first, second, latest])
 
     expect(transcript.pending?.message.streaming).toBe(true)
     expect(transcript.messages[0].parts).toContainEqual(
-      expect.objectContaining({ askId: 'ask-available' })
+      expect.objectContaining({ askId: 'ask-latest' })
     )
   })
 
