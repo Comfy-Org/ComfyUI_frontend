@@ -49,6 +49,7 @@ export interface HookCallbacks {
     event: DragEvent
   ) => boolean | void | Promise<boolean | void>
   addMenuItem: CheckedMenuItem
+  setSerializeWidgets: boolean
 }
 
 export type HookName = keyof HookCallbacks
@@ -67,7 +68,8 @@ export const HOOK_NAMES = [
   'onDoubleClick',
   'onDragOver',
   'onDrop',
-  'addMenuItem'
+  'addMenuItem',
+  'setSerializeWidgets'
 ] as const satisfies readonly HookName[]
 
 /** The callbacks one extension added to one type, by hook, in the order it added them. */
@@ -85,8 +87,15 @@ interface OpenBuilder {
   close(): void
 }
 
+/** What a builder knows of the type it extends beyond its definition. */
+export interface BuiltType {
+  readonly def: NodeDef
+  /** True if the type says its widget values are the user's content. */
+  readonly widgetsHoldUserContent: boolean
+}
+
 export function createNodeDefBuilder(
-  def: NodeDef,
+  { def, widgetsHoldUserContent }: BuiltType,
   pack: IssuedPack
 ): OpenBuilder {
   const callbacks: HookCallbackLists = {
@@ -103,7 +112,8 @@ export function createNodeDefBuilder(
     onDoubleClick: [],
     onDragOver: [],
     onDrop: [],
-    addMenuItem: []
+    addMenuItem: [],
+    setSerializeWidgets: []
   }
   let open = true
 
@@ -119,7 +129,9 @@ export function createNodeDefBuilder(
     }
   }
 
-  function hook<K extends Exclude<HookName, 'addMenuItem'>>(name: K) {
+  function hook<
+    K extends Exclude<HookName, 'addMenuItem' | 'setSerializeWidgets'>
+  >(name: K) {
     return adder(name, (callback: HookCallbacks[K]) =>
       checkedHook(name, callback)
     )
@@ -159,7 +171,20 @@ export function createNodeDefBuilder(
         item,
         checkedMenuItem
       )
-    )
+    ),
+    setSerializeWidgets: adder('setSerializeWidgets', (serialize: unknown) => {
+      if (typeof serialize !== 'boolean') {
+        throw invalidArgument('setSerializeWidgets', 'a boolean', serialize)
+      }
+      if (!serialize && widgetsHoldUserContent) {
+        throw invalidArgument(
+          'setSerializeWidgets',
+          'a type whose widget values are not the user’s content, to stop saving them',
+          def.type
+        )
+      }
+      return serialize
+    })
   })
 
   return {

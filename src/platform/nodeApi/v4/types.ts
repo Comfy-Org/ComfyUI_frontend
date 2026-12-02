@@ -141,8 +141,6 @@ export interface NodeHandle {
    * unchanged, or the name `cnr_id`, `aux_id` or `ver`, throws a `TypeError`. `false` if a pack's hook kept the old value.
    */
   setProperty(name: string, value: unknown): boolean
-  /** Not saved: a load gives the type's own. `serialize` must be a boolean; `false` throws a `TypeError` on a node whose type says its widget values are the user's content. */
-  setSerializeWidgets(serialize: boolean): boolean
   /** The top-left corner of the node's body, in graph space. Pass `{ x, y }`: a `Bounds` is refused for its extra fields. */
   setPosition(position: Point): boolean
   /** The size of the node's body, title bar excluded. */
@@ -474,6 +472,11 @@ export interface NodeDefBuilder {
     ) => boolean | void | Promise<boolean | void>
   ): void
   addMenuItem(item: NodeMenuItem): void
+  /**
+   * Whether each node of the type saves its widget values, set as it joins a graph; the last extension to set it wins.
+   * `false` throws a `TypeError` for a type whose widget values are the user's content.
+   */
+  setSerializeWidgets(serialize: boolean): void
 }
 
 /** An entry of a node's context menu: `run` makes it a command and `items` a submenu; it takes one of the two. */

@@ -61,7 +61,6 @@ describe('node edits', () => {
       bgcolor: node.bgcolor,
       shape: node.shape,
       properties: { ...node.properties },
-      serializeWidgets: node.serialize_widgets,
       pos: Array.from(node.pos),
       size: Array.from(node.size)
     }
@@ -79,7 +78,6 @@ describe('node edits', () => {
         bgColor: '#456',
         shape: 'box',
         properties: { amount: 3, nested: { list: [1, 2] } },
-        serializeWidgets: true,
         position: { x: 40, y: 60 },
         size: { width: 300, height: 200 }
       })
@@ -93,7 +91,6 @@ describe('node edits', () => {
         bgcolor: '#456',
         shape: RenderShape.BOX,
         properties: { amount: 3, nested: { list: [1, 2] } },
-        serializeWidgets: true,
         pos: [40, 60],
         size: [300, 200]
       })
@@ -371,7 +368,7 @@ describe('node edits', () => {
       ['an empty property name', { properties: { '': 1 } }],
       ['a property the workflow cannot save', { properties: { f: () => 1 } }],
       ['a circular property', { properties: { loop: circular() } }],
-      ['serializeWidgets that is not a boolean', { serializeWidgets: 'yes' }],
+      ['widget saving, declared per type', { serializeWidgets: true }],
       ['a position that is not an object', { position: 5 }],
       ['a NaN x', { position: { x: Number.NaN, y: 0 } }],
       ['an infinite y', { position: { x: 0, y: Infinity } }],
@@ -567,11 +564,6 @@ describe('node handle edit methods', () => {
       { properties: { p: undefined } }
     ],
     [
-      'setSerializeWidgets',
-      (h) => h.setSerializeWidgets(true),
-      { serializeWidgets: true }
-    ],
-    [
       'setPosition',
       (h) => h.setPosition({ x: 1, y: 2 }),
       { position: { x: 1, y: 2 } }
@@ -596,9 +588,6 @@ describe('node handle edit methods', () => {
       id: viaHandle.handle.id
     })
     expect(viaHandle.node.properties).toEqual(viaEdit.node.properties)
-    expect(viaHandle.node.serialize_widgets).toBe(
-      viaEdit.node.serialize_widgets
-    )
   })
 
   it.for(wrappers)('%s answers false on a removed node', ([, wrapper]) => {
@@ -631,12 +620,10 @@ describe('node handle edit methods', () => {
     expect(Reflect.get(node.properties, 'polluted')).toBeUndefined()
   })
 
-  it('sets whether the node saves its widget values, and has no getter for it', () => {
-    const { node, handle } = add()
+  it('has no setter or getter for whether the node saves its widget values', () => {
+    const { handle } = add()
 
-    expect(handle.setSerializeWidgets(true)).toBe(true)
-
-    expect(node.serialize_widgets).toBe(true)
+    expect(handle).not.toHaveProperty('setSerializeWidgets')
     expect(handle).not.toHaveProperty('isSerializingWidgets')
   })
 

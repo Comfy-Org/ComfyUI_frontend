@@ -116,7 +116,14 @@ export function createExtensions(installer: HookInstaller): Extensions {
       extensions.has(extension) && nodeTypes.get(nodeType.type) === nodeType
     if (!isLive() || !extension.selects(nodeType.type)) return
     const applied = callListener('extend', () => {
-      const opened = createNodeDefBuilder(def(), extension.pack)
+      const opened = createNodeDefBuilder(
+        {
+          def: def(),
+          widgetsHoldUserContent:
+            Reflect.get(nodeType.nodeClass, 'widgetsHoldUserContent') === true
+        },
+        extension.pack
+      )
       try {
         reportIfRejected('extend', extension.apply(opened.builder))
       } finally {

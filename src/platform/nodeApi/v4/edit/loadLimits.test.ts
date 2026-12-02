@@ -182,20 +182,6 @@ describe('edits and what a load keeps of them', () => {
 
       expect(names(reloaded().inputs)).toEqual(['model', 'latent', 'steps'])
     })
-
-    it('stops saving the widget values, and a load turns saving back on with every widget at its default', () => {
-      const steps = sampler.widgets?.find(({ name }) => name === 'steps')
-      assert(steps)
-      steps.value = 37
-
-      expect(handle.setSerializeWidgets(false)).toBe(true)
-      expect(sampler.serialize_widgets).toBe(false)
-
-      const node = reloaded()
-
-      expect(node.serialize_widgets).toBe(true)
-      expect(node.widgets?.find(({ name }) => name === 'steps')?.value).toBe(20)
-    })
   })
 
   describe('on a node of a type a pack defines', () => {
@@ -254,28 +240,6 @@ describe('edits and what a load keeps of them', () => {
 
       expect(shapes()).toEqual(['optional', 'list', 'default', 'default'])
     })
-  })
-
-  it('reads serializeWidgets once, so a getter cannot pass the refusal on a node whose widgets hold the user’s content', () => {
-    class Kept extends LGraphNode {
-      static widgetsHoldUserContent = true
-    }
-    const note = new Kept('Kept')
-    note.serialize_widgets = true
-    graph.add(note)
-    const noteHandle = comfy.graph.node(String(note.id))
-    assert(noteHandle)
-    let reads = 0
-    const patch = {
-      get serializeWidgets() {
-        reads++
-        return reads === 1 ? false : true
-      }
-    }
-
-    expectRefusal(() => edit.updateNode(noteHandle, patch), 'updateNode')
-    expect(reads).toBe(1)
-    expect(note.serialize_widgets).toBe(true)
   })
 
   describe('on a subgraph node', () => {

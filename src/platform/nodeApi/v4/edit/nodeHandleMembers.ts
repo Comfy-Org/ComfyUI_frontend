@@ -31,8 +31,6 @@ export function nodeHandleMembers(
       update('setProperty', {
         properties: { [checkedString('setProperty', 'name', name)]: value }
       }),
-    setSerializeWidgets: (serializeWidgets) =>
-      update('setSerializeWidgets', { serializeWidgets }),
     setPosition: (position) => update('setPosition', { position }),
     setSize: (size) => update('setSize', { size }),
     fitHeight: () => update('fitHeight', { fitHeight: true }),

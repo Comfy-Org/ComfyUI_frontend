@@ -86,6 +86,13 @@ export function createLifecycleDispatch({
     configuredBeforeAdded.delete(node)
     if (loading && !saved) awaitSavedState(node)
     if (!isMadeFromKnownClass(node)) return
+    const serialize = deliver(
+      node.type,
+      'setSerializeWidgets',
+      node,
+      (chosen) => chosen
+    ).findLast((chosen) => chosen !== undefined)
+    if (serialize !== undefined) node.serialize_widgets = serialize
     const event: NodeCreatedEvent = Object.freeze({
       restored: loading || saved !== undefined,
       loading

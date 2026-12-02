@@ -229,8 +229,9 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
 ### Hook eligibility and lifecycle
 
 15. The builder offers `onCreated`, `onConfigured`, `onRemoved`,
-    `onExecuted`, `onSerialize` and `onResized`. Each takes a function. The
-    builder's methods throw a `TypeError` once `apply` returns: no stored
+    `onExecuted`, `onSerialize` and `onResized`. Each takes a function. It
+    also declares a setting of the type's nodes, `setSerializeWidgets`
+    (ADR-EXTENSIONS-NODE-API-0073 decision 25). The builder's methods throw a `TypeError` once `apply` returns: no stored
     pack registers a hook later, and a hook added then would have no owner
     to remove it with.
 16. A hook gets the node's handle, resolved in the node's own graph. A hook

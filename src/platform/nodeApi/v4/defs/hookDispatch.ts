@@ -39,7 +39,8 @@ const METHODS_FOR: Readonly<Record<HookName, readonly string[]>> = {
   onDoubleClick: ['onDblClick'],
   onDragOver: ['onDragOver'],
   onDrop: ['onDragDrop'],
-  addMenuItem: []
+  addMenuItem: [],
+  setSerializeWidgets: []
 }
 
 interface HookDispatch extends HookInstaller {

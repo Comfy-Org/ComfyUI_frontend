@@ -326,13 +326,6 @@ describe('edit contracts', () => {
       )
     })
 
-    it('turns widget saving off as well as on', () => {
-      handle.setSerializeWidgets(true)
-      handle.setSerializeWidgets(false)
-
-      expect(node.serialize_widgets).toBe(false)
-    })
-
     it.for([
       ['zero', 0],
       ['false', false]
