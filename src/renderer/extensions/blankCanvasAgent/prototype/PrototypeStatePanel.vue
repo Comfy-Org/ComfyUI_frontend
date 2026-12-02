@@ -81,7 +81,7 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user, exit, cards, openFile, labels, sidePanel, searchBar } =
+const { user, exit, cards, openFile, labels, sidePanel, searchBar, scrim } =
   usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -122,6 +122,11 @@ const sidePanelOptions = [
 const searchBarOptions = [
   { value: 'outline', label: label('searchBarOutline') },
   { value: 'none', label: label('searchBarNone') }
+] as const
+const scrimOptions = [
+  { value: '70', label: '70%' },
+  { value: '50', label: '50%' },
+  { value: '30', label: '30%' }
 ] as const
 const exitOptions = [
   { value: 'animated', label: label('exitAnimated') },
@@ -176,6 +181,13 @@ const rows = computed(() => [
     value: searchBar.value,
     options: searchBarOptions,
     pick: picker(searchBarOptions, (next) => (searchBar.value = next))
+  },
+  {
+    key: 'scrim',
+    label: label('scrim'),
+    value: scrim.value,
+    options: scrimOptions,
+    pick: picker(scrimOptions, (next) => (scrim.value = next))
   },
   {
     key: 'exit',
