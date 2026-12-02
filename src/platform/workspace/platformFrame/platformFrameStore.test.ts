@@ -1578,6 +1578,32 @@ describe('following a build after the dialog closes', () => {
     expect(store.build).toBeNull()
   })
 
+  it('keeps a build started while the quiet page finishes once that page would have gone', async () => {
+    const { store, frame } = resumeOntoLanded()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    receive(
+      {
+        type: 'build-started',
+        kind: 'update',
+        buildId: 'b-2',
+        releaseId: 'r-3',
+        version: 3,
+        deploymentId: 'dep-1',
+        deploymentName: 'portrait-upscale',
+        models: ['flux.safetensors']
+      },
+      frame
+    )
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+
+    expect(store.session).not.toBeNull()
+    expect(store.build?.buildId).toBe('b-2')
+    expect(
+      useAssetDownloadStore().downloadList.map((row) => row.status)
+    ).toEqual(['running'])
+  })
+
   it('keeps the quiet page while it finishes, showing it on any way in and hiding it on close', async () => {
     const { store } = resumeOntoLanded()
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)

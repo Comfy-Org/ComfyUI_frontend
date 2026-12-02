@@ -315,6 +315,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
           )
         : undefined
     const isNew = build.value?.buildId !== message.buildId
+    clearTimeout(finishGrace)
+    finishGrace = undefined
     contentHeight.value = null
     isLimitShown.value = false
     if (build.value?.releaseId === message.releaseId)
