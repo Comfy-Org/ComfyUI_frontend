@@ -16,6 +16,7 @@ import {
   mockWorkflowPersistence
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -171,27 +172,30 @@ test(
       .poll(async () => (await readNodes())[COLLIDING]?.linkedFrom)
       .toBe(String(SOURCE))
 
-    const after = await readNodes()
-    for (const [id, node] of Object.entries(before))
-      expect(after[id].pos).toEqual(node.pos)
-    expect(after[CONTROL].pos).toEqual(clearPosition)
-    const [x, y, width, height] = after[COLLIDING].box
-    expect(width).toBeGreaterThan(0)
-    expect(height).toBeGreaterThan(0)
-    for (const [id, other] of Object.entries(after)) {
-      if (id === String(COLLIDING)) continue
-      const [ox, oy, ow, oh] = other.box
-      expect(ow).toBeGreaterThan(0)
-      expect(oh).toBeGreaterThan(0)
+    await waitForCanvasViewToSettle(page)
+    await expect(async () => {
+      const after = await readNodes()
+      for (const [id, node] of Object.entries(before))
+        expect(after[id].pos).toEqual(node.pos)
+      expect(after[CONTROL].pos).toEqual(clearPosition)
+      const [x, y, width, height] = after[COLLIDING].box
+      expect(width).toBeGreaterThan(0)
+      expect(height).toBeGreaterThan(0)
+      for (const [id, other] of Object.entries(after)) {
+        if (id === String(COLLIDING)) continue
+        const [ox, oy, ow, oh] = other.box
+        expect(ow).toBeGreaterThan(0)
+        expect(oh).toBeGreaterThan(0)
+        expect(
+          x < ox + ow && ox < x + width && y < oy + oh && oy < y + height,
+          `overlap with node ${id}`
+        ).toBe(false)
+      }
+      const [sx, sy] = after[SOURCE].pos
       expect(
-        x < ox + ow && ox < x + width && y < oy + oh && oy < y + height,
-        `overlap with node ${id}`
-      ).toBe(false)
-    }
-    const [sx, sy] = after[SOURCE].pos
-    expect(
-      Math.hypot(x - sx, y - sy),
-      'distance from connected source'
-    ).toBeLessThan(800)
+        Math.hypot(x - sx, y - sy),
+        'distance from connected source'
+      ).toBeLessThan(800)
+    }).toPass({ timeout: 10_000 })
   }
 )
