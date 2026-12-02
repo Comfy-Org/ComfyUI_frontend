@@ -84,7 +84,8 @@ function restorationOutcomeFor(
   return {
     outcome: 'open',
     target,
-    skipExactPath: typeof row !== 'string' && row.latest_version < 1
+    skipExactPath:
+      target !== null && typeof row !== 'string' && row.latest_version < 1
   }
 }
 
