@@ -6799,6 +6799,8 @@
     "thinking": "Thinking...",
     "thinkingShortened": "Reasoning shortened: the rest was too long to save.",
     "working": "Working...",
+    "turnWaitStarting": "Waiting to start…",
+    "turnWaitBusy": "Agent is busy. Starting soon…",
     "helpful": "Helpful",
     "notHelpful": "Not helpful",
     "worked": "Worked",
