@@ -22,7 +22,7 @@
         <Button
           variant="textonly"
           size="unset"
-          class="h-auto w-full justify-start gap-3 rounded-lg p-2 text-left font-normal hover:bg-secondary/50"
+          class="h-auto w-full justify-start gap-3 rounded-lg p-2 text-left font-normal hover:bg-secondary"
           data-testid="blank-canvas-agent-recent"
           @click="open(recent)"
         >

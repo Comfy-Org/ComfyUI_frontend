@@ -33,7 +33,7 @@
         rounded="lg"
         role="button"
         tabindex="0"
-        class="min-w-0 gap-2 border-dashed p-2 hover:bg-secondary/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+        class="min-w-0 gap-2 border-dashed p-2 hover:bg-secondary focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         data-testid="blank-canvas-agent-blank-card"
         @click="emit('startBlank')"
         @keydown.enter.prevent="emit('startBlank')"

@@ -5,8 +5,8 @@
     size="unset"
     :class="
       cn(
-        'h-auto w-full justify-start gap-3 rounded-md px-2 py-1.5 text-left font-normal whitespace-normal hover:bg-secondary/50',
-        active && 'bg-secondary/50',
+        'h-auto w-full justify-start gap-3 rounded-md px-2 py-1.5 text-left font-normal whitespace-normal hover:bg-secondary',
+        active && 'bg-secondary',
         busy && 'pointer-events-none opacity-60'
       )
     "
