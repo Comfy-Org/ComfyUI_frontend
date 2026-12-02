@@ -365,11 +365,48 @@ describe('useAgentConversationStore', () => {
       (entry) => entry.role === 'assistant'
     )
     expect(restoredAssistant?.waitHint).toEqual({
+      messageId: T1,
       reason: 'turn_user_full',
       position: 0,
       limit: 4,
       episode: 1
     })
+  })
+
+  it('keeps waitHint.messageId stable when a resumed turn is re-keyed to the server turn_id', () => {
+    const store = useAgentConversationStore()
+    store.setThreadId('th')
+    store.startTurn(T1)
+    store.recordUser(T1, 'work in the background')
+    store.ingest({
+      type: 'agent_turn_status',
+      data: {
+        phase: 'wait',
+        reason: 'turn_user_full',
+        position: 0,
+        wait_seconds: 0,
+        limit: 4,
+        thread_id: 'th',
+        message_id: T1
+      }
+    })
+    store.stashActiveTurn()
+
+    store.hydrate([
+      historyRow(1, 'user', 'server-turn-1', 'work in the background', 'u1'),
+      {
+        ...historyRow(2, 'assistant', 'server-turn-1', '', T1),
+        content: {},
+        status: 'streaming'
+      }
+    ])
+    store.resumeBackgroundTurn()
+
+    const restoredAssistant = store.entries.find(
+      (entry) => entry.role === 'assistant'
+    )
+    expect(restoredAssistant?.id).toBe('server-turn-1')
+    expect(restoredAssistant?.waitHint?.messageId).toBe(T1)
   })
 
   it('places no tab link when two live stashes on the thread could have sent it', () => {

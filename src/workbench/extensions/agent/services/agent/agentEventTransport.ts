@@ -6,7 +6,8 @@ import type {
   AssistantMessage,
   TextPart,
   ThinkingPart,
-  ToolPart
+  ToolPart,
+  TurnWaitHint
 } from './agentMessageParts'
 import {
   askIdOf,
@@ -613,17 +614,26 @@ export function createAgentEventTransport(
 
   let waitEpisode = 0
 
+  function sameWaitHint(
+    current: TurnWaitHint | undefined,
+    data: AgentTurnStatusEvent['data']
+  ): boolean {
+    return (
+      current !== undefined &&
+      current.messageId === data.message_id &&
+      current.reason === data.reason &&
+      current.position === data.position &&
+      current.limit === data.limit
+    )
+  }
+
   function applyTurnStatusEvent(data: AgentTurnStatusEvent['data']): boolean {
     if (data.phase === 'wait') {
       const current = message.waitHint
-      if (
-        current?.reason === data.reason &&
-        current.position === data.position &&
-        current.limit === data.limit
-      )
-        return false
+      if (sameWaitHint(current, data)) return false
       const episode = current ? current.episode : ++waitEpisode
       message.waitHint = {
+        messageId: data.message_id,
         reason: data.reason,
         position: data.position,
         ...(data.limit !== undefined && { limit: data.limit }),

@@ -2643,6 +2643,7 @@ describe('agent_turn_status', () => {
 
     expect(emit).toHaveBeenCalledTimes(1)
     expect(emit.mock.calls[0][0].waitHint).toEqual({
+      messageId: 'm',
       reason: 'turn_user_full',
       position: 0,
       limit: 4,
@@ -2658,6 +2659,7 @@ describe('agent_turn_status', () => {
     transport.ingest(turnStatus({ reason: 'turn_queue_position', position: 2 }))
     transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
     expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      messageId: 'm',
       reason: 'turn_user_full',
       position: 0,
       episode: 1
@@ -2668,6 +2670,7 @@ describe('agent_turn_status', () => {
 
     transport.ingest(turnStatus({ reason: 'turn_user_full', position: 0 }))
     expect(emit.mock.calls.at(-1)?.[0].waitHint).toEqual({
+      messageId: 'm',
       reason: 'turn_user_full',
       position: 0,
       episode: 2

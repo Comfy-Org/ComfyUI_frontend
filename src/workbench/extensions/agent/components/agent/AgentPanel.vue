@@ -199,21 +199,27 @@ const targetNotice = computed(() => {
 const panelStore = useAgentPanelStore()
 const { view } = storeToRefs(panelStore)
 
+function activeOwnLimitWait(
+  entry: ConversationEntry
+): { key: string; limit: number | undefined } | null {
+  if (
+    entry.role !== 'assistant' ||
+    !entry.streaming ||
+    entry.waitHint === undefined ||
+    !isOwnLimitWait(entry.waitHint) ||
+    entry.parts.some(isOpenAskPart)
+  )
+    return null
+  const key = `${entry.waitHint.messageId ?? entry.id}:${entry.waitHint.episode}`
+  return { key, limit: entry.waitHint.limit }
+}
+
 const visibleOwnLimitWait = computed(() => {
   if (openingChat.value) return null
   for (let i = entries.length - 1; i >= 0; i--) {
-    const entry = entries[i]
-    if (
-      entry.role !== 'assistant' ||
-      !entry.streaming ||
-      entry.waitHint === undefined ||
-      !isOwnLimitWait(entry.waitHint) ||
-      entry.parts.some(isOpenAskPart)
-    )
-      continue
-    const key = `${entry.id}:${entry.waitHint.episode}`
-    if (panelStore.isTurnWaitDismissed(key)) return null
-    return { key, limit: entry.waitHint.limit }
+    const candidate = activeOwnLimitWait(entries[i])
+    if (candidate === null) continue
+    return panelStore.isTurnWaitDismissed(candidate.key) ? null : candidate
   }
   return null
 })

@@ -473,6 +473,7 @@ export type MessagePart =
   | PaywallPart
 
 export interface TurnWaitHint {
+  messageId?: string
   reason: string
   position: number
   limit?: number

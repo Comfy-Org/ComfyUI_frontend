@@ -1435,6 +1435,7 @@ it('restores the intro once the greeting is no longer visible even if its prop r
 describe('AgentPanel turn wait notice', () => {
   function waitingEntries({
     id = 'msg-1',
+    messageId,
     reason = 'turn_user_full',
     limit,
     episode = 1,
@@ -1442,6 +1443,7 @@ describe('AgentPanel turn wait notice', () => {
     withOpenAsk = false
   }: {
     id?: string
+    messageId?: string
     reason?: string
     limit?: number
     episode?: number
@@ -1466,6 +1468,7 @@ describe('AgentPanel turn wait notice', () => {
             ]
           : [],
         waitHint: {
+          ...(messageId !== undefined ? { messageId } : {}),
           reason,
           position: 1,
           ...(limit !== undefined ? { limit } : {}),
@@ -1642,5 +1645,33 @@ describe('AgentPanel turn wait notice', () => {
     expect(
       within(screen.getByTestId('agent-composer-stack')).queryByRole('status')
     ).toBeNull()
+  })
+
+  it('keeps dismissal when entry.id is re-keyed to the server turn_id after rehydration', async () => {
+    const user = userEvent.setup()
+    const firstView = renderPanel(
+      waitingEntries({ id: 'msg-1', messageId: 'msg-1', episode: 1, limit: 3 })
+    )
+
+    const firstStack = screen.getByTestId('agent-composer-stack')
+    await user.click(
+      within(firstStack).getByRole('button', { name: 'Dismiss' })
+    )
+    expect(within(firstStack).queryByRole('status')).toBeNull()
+
+    firstView.unmount()
+
+    renderPanel(
+      waitingEntries({
+        id: 'server-turn-1',
+        messageId: 'msg-1',
+        episode: 1,
+        limit: 3
+      })
+    )
+    expect(
+      within(screen.getByTestId('agent-composer-stack')).queryByRole('status')
+    ).toBeNull()
+    expect(screen.getByText('Waiting to start…')).toBeInTheDocument()
   })
 })
