@@ -59,6 +59,25 @@ describe('translateContextMenuItems', () => {
 
     expect(values[0].content).toBe(expected)
   })
+
+  it('translates an item once when a submenu prepares it again', () => {
+    const values = [
+      fromPartial<IContextMenuValue>({ content: 'Convert a to input' })
+    ]
+    const options = fromPartial<IContextMenuOptions>({
+      extra: {
+        widgets: [
+          fromPartial<IWidget>({ name: 'a', label: 'b' }),
+          fromPartial<IWidget>({ name: 'b', label: 'c' })
+        ]
+      }
+    })
+
+    translateContextMenuItems(values, options)
+    translateContextMenuItems(values, options)
+
+    expect(values[0].content).toBe('Convert b to input')
+  })
 })
 
 describe('useContextMenuTranslation', () => {
