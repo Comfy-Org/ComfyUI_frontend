@@ -48,7 +48,7 @@ const SUBSCRIBE_NOTE =
 
 const CARD_NOTES = [
   'You used 211 more credits than you had. Add credits to keep running.',
-  'Pending usage deducted: 286 credits',
+  'Already subtracts 286 credits from recent runs',
   SUBSCRIBE_NOTE,
   "Couldn't load your balance."
 ]
@@ -125,7 +125,7 @@ describe('BillingCreditsCard with the app copy', () => {
       topUp: '633',
       inUse: false,
       addCredits: true,
-      notes: ['Pending usage deducted: 286 credits']
+      notes: ['Already subtracts 286 credits from recent runs']
     },
     {
       case: 'plan credits used up while top-up remains',
