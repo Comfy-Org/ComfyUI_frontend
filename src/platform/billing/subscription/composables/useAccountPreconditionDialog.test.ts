@@ -1,6 +1,6 @@
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getPreservedQueryParam } from '@/platform/navigation/preservedQueryManager'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
@@ -73,10 +73,6 @@ describe('useAccountPreconditionDialog', () => {
       clock += 24 * 60 * MINUTE
       vi.useFakeTimers({ now: clock })
       Object.assign(useAuthStore(), { isAuthenticated: true })
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
     })
 
     const refusedSignIn = () =>
