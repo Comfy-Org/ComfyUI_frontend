@@ -13,16 +13,23 @@
   >
     <div class="flex items-center justify-between px-2 pb-1">
       <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.recents') }}</h2>
-      <Button
-        variant="muted-textonly"
-        size="md"
-        class="-mr-2 gap-1"
-        data-testid="blank-canvas-agent-recents-see-all"
-        @click="seeAll"
-      >
-        {{ t('blankCanvasAgent.seeAll') }}
-        <i class="icon-[lucide--chevron-right] size-3.5" />
-      </Button>
+      <div class="-mr-2 flex items-center">
+        <BlankCanvasOpenFile
+          v-if="openFile === 'button'"
+          as="button"
+          @open="emit('openFile', $event)"
+        />
+        <Button
+          variant="muted-textonly"
+          size="md"
+          class="gap-1"
+          data-testid="blank-canvas-agent-recents-see-all"
+          @click="seeAll"
+        >
+          {{ t('blankCanvasAgent.seeAll') }}
+          <i class="icon-[lucide--chevron-right] size-3.5" />
+        </Button>
+      </div>
     </div>
     <ul ref="listRef" class="m-0 flex list-none flex-col p-0">
       <li v-for="recent in shownRecents" :key="recent.key">
@@ -43,7 +50,7 @@
 
 <script setup lang="ts">
 import { useElementBounding } from '@vueuse/core'
-import { computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -52,6 +59,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
+import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import { formatEditedAgo, recentRowsThatFit } from './recentWorkflows'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
@@ -69,7 +77,9 @@ const sectionLabelClass =
 
 const { t, locale } = useI18n()
 const { recents } = useSavedWorkflows()
-const { cards } = usePrototypeStates()
+const { cards, openFile } = usePrototypeStates()
+const emit = defineEmits<{ openFile: [file: File] }>()
+const shown = defineModel<boolean>('shown', { default: false })
 
 const sectionRef = useTemplateRef<HTMLElement>('sectionRef')
 const listRef = useTemplateRef<HTMLElement>('listRef')
@@ -97,6 +107,9 @@ const rowsThatFit = computed(() =>
   })
 )
 const shownRecents = computed(() => recents.value.slice(0, rowsThatFit.value))
+watchEffect(() => {
+  shown.value = shownRecents.value.length > 0
+})
 const workflowService = useWorkflowService()
 const commandStore = useCommandStore()
 

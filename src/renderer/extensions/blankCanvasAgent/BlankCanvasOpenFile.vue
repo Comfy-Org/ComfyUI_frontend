@@ -1,5 +1,17 @@
 <template>
+  <Button
+    v-if="as === 'button'"
+    variant="muted-textonly"
+    size="md"
+    class="gap-1.5"
+    data-testid="blank-canvas-agent-open-file"
+    @click="pickFile"
+  >
+    <i class="icon-[lucide--upload] size-3.5" />
+    {{ t('blankCanvasAgent.openFile') }}
+  </Button>
   <BlankCanvasActionCard
+    v-else
     icon="icon-[lucide--upload]"
     :title="t('blankCanvasAgent.openFile')"
     :subtitle="t('blankCanvasAgent.openFileHint')"
@@ -21,11 +33,15 @@
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import Button from '@comfyorg/design-system/button/Button'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
 import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
 
-const { highlighted = false } = defineProps<{ highlighted?: boolean }>()
+const { as = 'card', highlighted = false } = defineProps<{
+  as?: 'card' | 'button'
+  highlighted?: boolean
+}>()
 
 const emit = defineEmits<{ open: [file: File] }>()
 

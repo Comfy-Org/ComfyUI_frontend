@@ -6,16 +6,23 @@
       >
         {{ t('blankCanvasAgent.templates') }}
       </h2>
-      <Button
-        variant="muted-textonly"
-        size="md"
-        class="-mr-2 gap-1"
-        data-testid="blank-canvas-agent-browse-all"
-        @click="emit('browseAll')"
-      >
-        {{ t('blankCanvasAgent.seeAll') }}
-        <i class="icon-[lucide--chevron-right] size-3.5" />
-      </Button>
+      <div class="-mr-2 flex items-center">
+        <BlankCanvasOpenFile
+          v-if="fileButtonInHeader"
+          as="button"
+          @open="emit('openFile', $event)"
+        />
+        <Button
+          variant="muted-textonly"
+          size="md"
+          class="gap-1"
+          data-testid="blank-canvas-agent-browse-all"
+          @click="emit('browseAll')"
+        >
+          {{ t('blankCanvasAgent.seeAll') }}
+          <i class="icon-[lucide--chevron-right] size-3.5" />
+        </Button>
+      </div>
     </div>
     <div
       ref="scrollerRef"
@@ -37,8 +44,8 @@
           @select="emit('startBlank')"
         />
       </div>
-      <div :class="cardSlotClass">
-        <BlankCanvasOpenFileCard
+      <div v-if="openFile === 'card'" :class="cardSlotClass">
+        <BlankCanvasOpenFile
           :highlighted="fileDragging"
           @open="emit('openFile', $event)"
         />
@@ -78,16 +85,22 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 
 import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
-import BlankCanvasOpenFileCard from './BlankCanvasOpenFileCard.vue'
+import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
+import { usePrototypeStates } from './prototype/prototypeStates'
 
 const ROW_COUNT = 10
 const SKELETON_COUNT = 3
 const cardSlotClass = 'w-1/5 shrink-0 snap-start'
 
-const { loadingTemplateId = null, fileDragging = false } = defineProps<{
+const {
+  loadingTemplateId = null,
+  fileDragging = false,
+  fileButtonInHeader = false
+} = defineProps<{
   loadingTemplateId?: string | null
   fileDragging?: boolean
+  fileButtonInHeader?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -98,6 +111,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { openFile } = usePrototypeStates()
 const templatesStore = useWorkflowTemplatesStore()
 const { arrivedState } = useScroll(useTemplateRef('scrollerRef'))
 const templates = computed(() =>

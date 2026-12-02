@@ -6531,7 +6531,10 @@
       "exitInstant": "Instant",
       "cards": "Cards",
       "cardsCompact": "Compact",
-      "cardsLarge": "Large"
+      "cardsLarge": "Large",
+      "openFile": "Open file",
+      "openFileCard": "Card",
+      "openFileButton": "Button"
     },
     "workflows": "Workflows",
     "apps": "Apps",

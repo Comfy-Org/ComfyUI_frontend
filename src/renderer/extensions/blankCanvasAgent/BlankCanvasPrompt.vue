@@ -92,12 +92,16 @@
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"
             :file-dragging="isDraggingFile"
+            :file-button-in-header="fileButtonInTemplates"
             @open-file="openFile($event, 'file_button')"
             @open="openTemplate"
             @start-blank="startBlank"
             @browse-all="browseAllTemplates()"
           />
-          <BlankCanvasRecents />
+          <BlankCanvasRecents
+            v-model:shown="recentsShown"
+            @open-file="openFile($event, 'file_button')"
+          />
         </div>
       </div>
 
@@ -183,6 +187,12 @@ function clearQuery(): void {
 
 const prototypeStates = usePrototypeStates()
 const isLarge = computed(() => prototypeStates.cards.value === 'large')
+const recentsShown = ref(false)
+// The Open a file button sits in the Recents header, or in the templates
+// header when there are no recents to show.
+const fileButtonInTemplates = computed(
+  () => prototypeStates.openFile.value === 'button' && !recentsShown.value
+)
 const exitClasses = computed(() =>
   startScreenExitClasses(prototypeStates.exit.value)
 )
