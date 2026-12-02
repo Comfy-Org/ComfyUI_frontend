@@ -64,6 +64,7 @@ vi.mock<unknown>(import('@/renderer/core/canvas/useAutoPan'), () => ({
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     canvas: {
+      allow_interaction: true,
       ds: mockDs,
       graph: {
         rootGraph: { id: 'autopan-graph' },

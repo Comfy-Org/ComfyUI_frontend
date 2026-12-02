@@ -18,7 +18,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
-import { useDialogService } from '@/services/dialogService'
+import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useAuthStore } from '@/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
@@ -52,7 +52,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('firebase/auth'))
-vi.mock(import('@/services/dialogService'))
+vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), () => ({
   captureOpenWorkflow: vi.fn(() => ({
     filename: 'portrait.json',
@@ -250,6 +250,119 @@ describe('usePlatformFrameStore', () => {
     receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
 
     expect(store.contentHeight).toBeNull()
+  })
+
+  it('forgets the step Platform moved to when the frame loads a new page', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'step-shown', step: 'models' }, frame)
+    expect(store.session?.shownStep).toBe('models')
+
+    receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
+
+    expect(store.session?.shownStep).toBeUndefined()
+  })
+
+  it('forgets the pre-install height once Platform moves to the models step', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'content-height', height: 304 }, frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.contentHeight).toBeNull()
+  })
+
+  it('keeps the height the review step asks for until Platform clears it', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'content-height', height: 786 }, frame)
+    expect(store.contentHeight).toBe(786)
+
+    receive({ type: 'content-height', height: null }, frame)
+    expect(store.contentHeight).toBeNull()
+  })
+
+  it('keeps the limit screen shown until Platform says it went', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.isLimitShown).toBe(true)
+
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame loads a new page', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('keeps the height Platform sent whichever of the two messages comes first', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+
+    receive({ type: 'content-height', height: 546 }, frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.contentHeight).toBe(546)
+
+    receive({ type: 'content-height', height: 786 }, frame)
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.contentHeight).toBe(786)
+  })
+
+  it('forgets the limit screen once pre-install moves to the models step', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame closes', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    store.dismiss()
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('takes a shown step only on the pre-install screen', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'models', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.session?.shownStep).toBeUndefined()
   })
 
   it('keeps the frame without the fallback once the page says it is ready', async () => {
@@ -702,7 +815,7 @@ describe('following a build after the dialog closes', () => {
     useToast().toasts[0].actions[0].onClick()
 
     await vi.waitFor(() =>
-      expect(useDialogService().confirm).toHaveBeenCalledWith(
+      expect(showUnsavedWorkDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           title: 'Save your workflows before reloading?',
           denyLabel: 'Reload without saving',

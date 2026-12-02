@@ -30,6 +30,7 @@ import type { HeldGate } from '@/workbench/extensions/agent/composables/agent/us
 const PANEL_MIN_WIDTH = 420
 const PANEL_MAX_WIDTH = 960
 const FUNDS_RECHECK_TIMEOUT_MS = 10_000
+const ACCEPTANCE_BILLING_REFRESH_WINDOW_MS = 5_000
 const OPEN_STORAGE_KEY = 'Comfy.AgentPanel.open'
 const DISCOVERED_STORAGE_KEY = 'Comfy.AgentPanel.discovered'
 
@@ -110,6 +111,14 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     ready: boolean
   } | null>(null)
   const billingRefreshes = new Map<string, BillingRefreshEntry>()
+  const acceptanceBillingRefresh = shallowRef<{
+    billingType: string
+    identity: string
+    openEpoch: number
+    recordedAt: number
+    read: Promise<boolean>
+    settle: () => void
+  } | null>(null)
   const panelOpenEpoch = ref(0)
   let latestBillingRefresh: Promise<void> | undefined
   let creditTransitionRefreshEpoch = 0
@@ -428,6 +437,43 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     return true
   }
 
+  function recordAcceptanceBillingRefresh(
+    billingType: string,
+    identity: string,
+    read: Promise<boolean>,
+    settle: () => void
+  ): void {
+    if (isOpen.value) return
+    acceptanceBillingRefresh.value = {
+      billingType,
+      identity,
+      openEpoch: panelOpenEpoch.value + 1,
+      recordedAt: Date.now(),
+      read,
+      settle
+    }
+  }
+
+  function acceptanceBillingRefreshForOpen(
+    billingType: string,
+    identity: string
+  ): { read: Promise<boolean>; settle: () => void } | null {
+    const current = acceptanceBillingRefresh.value
+    if (current === null) return null
+    if (current.openEpoch < panelOpenEpoch.value) {
+      acceptanceBillingRefresh.value = null
+      return null
+    }
+    if (
+      current.billingType !== billingType ||
+      current.identity !== identity ||
+      current.openEpoch !== panelOpenEpoch.value ||
+      Date.now() - current.recordedAt > ACCEPTANCE_BILLING_REFRESH_WINDOW_MS
+    )
+      return null
+    return { read: current.read, settle: current.settle }
+  }
+
   function refreshBillingStatus(
     key: string,
     fetchStatus: () => Promise<boolean>,
@@ -502,14 +548,15 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   function beginFundsRecheck(
     identity: string,
-    onFinished?: () => void
+    onFinished?: () => void,
+    timeoutMs = FUNDS_RECHECK_TIMEOUT_MS
   ): number {
     const id = ++nextFundsRecheckId
     fundsRechecks.value.set(id, identity)
     if (onFinished) fundsRecheckFinished.set(id, onFinished)
     fundsRecheckTimeouts.set(
       id,
-      setTimeout(() => finishFundsRecheck(id), FUNDS_RECHECK_TIMEOUT_MS)
+      setTimeout(() => finishFundsRecheck(id), timeoutMs)
     )
     return id
   }
@@ -565,6 +612,8 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     completeCreditTransitionRefresh,
     claimCompletedCreditTransitionRefresh,
     refreshBillingStatus,
+    recordAcceptanceBillingRefresh,
+    acceptanceBillingRefreshForOpen,
     beginFundsRecheck,
     finishFundsRecheck,
     cancelFundsRechecks,
@@ -584,6 +633,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     startFollowingVisibleWorkflow,
     selectedWorkflow,
     targetUnavailable,
+    isRetainedTarget,
     markWorkflowTargetUnavailable,
     canRestoreWorkflow,
     beginWorkflowRestoration,
