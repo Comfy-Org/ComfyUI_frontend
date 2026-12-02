@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import { entryPointAskKey } from '@/workbench/extensions/agent/utils/agentEntryPoints'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey
+} from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -2410,7 +2413,10 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
     context,
     context.entryPoint
       ? t(
-          entryPointAskKey(context.entryPoint, isCloud ? 'cloud' : 'local'),
+          entryPointAskKey(
+            context.entryPoint,
+            entryPointAskDistribution(context, { isCloud })
+          ),
           context.count
         )
       : undefined

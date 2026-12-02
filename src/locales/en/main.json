@@ -7146,5 +7146,15 @@
       "claudeDesktop": "Add to claude_desktop_config.json (Settings > Developer > Edit Config), then restart Claude Desktop.",
       "cursor": "Add to ~/.cursor/mcp.json, or .cursor/mcp.json in a project."
     }
+  },
+  "nodeSearch": {
+    "noMatch": "No nodes match “{query}”",
+    "askAgent": {
+      "badge": "Agent",
+      "findAndInstall": "Ask agent to find and install it",
+      "findAndInstallDescription": "Finds the node pack and installs it",
+      "findAlternative": "Ask agent to find an alternative",
+      "findAlternativeDescription": "Finds nodes that do the same job"
+    }
   }
 }

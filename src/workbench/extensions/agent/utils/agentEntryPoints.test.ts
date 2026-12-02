@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
 import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
 
-import { entryPointAskKey } from './agentEntryPoints'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey,
+  entryPointRowKeys
+} from './agentEntryPoints'
 
 describe('entryPointAskKey', () => {
   it.for(AGENT_ENTRY_POINTS)('has an English ask for %s', (entryPoint) => {
@@ -32,5 +36,37 @@ describe('entryPointAskKey', () => {
 
     expect(i18n.global.t(key, 1)).toBe('Fix this issue.')
     expect(i18n.global.t(key, 3)).toBe('Fix these issues.')
+  })
+
+  it('uses the Cloud ask when the context asks for an alternative', () => {
+    expect(
+      entryPointAskDistribution(
+        { prefersAlternative: true },
+        { isCloud: false }
+      )
+    ).toBe('cloud')
+    expect(entryPointAskDistribution({}, { isCloud: false })).toBe('local')
+    expect(entryPointAskDistribution({}, { isCloud: true })).toBe('cloud')
+  })
+})
+
+describe('entryPointRowKeys', () => {
+  it('words the node search row for installing or for an alternative', () => {
+    expect(entryPointRowKeys('node_search', 'local')).toEqual({
+      label: 'nodeSearch.askAgent.findAndInstall',
+      description: 'nodeSearch.askAgent.findAndInstallDescription'
+    })
+    expect(entryPointRowKeys('node_search', 'cloud')).toEqual({
+      label: 'nodeSearch.askAgent.findAlternative',
+      description: 'nodeSearch.askAgent.findAlternativeDescription'
+    })
+  })
+
+  it('has English row copy for node search', () => {
+    for (const distribution of ['local', 'cloud'] as const)
+      for (const key of Object.values(
+        entryPointRowKeys('node_search', distribution)
+      ))
+        expect(i18n.global.te(key, 'en')).toBe(true)
   })
 })
