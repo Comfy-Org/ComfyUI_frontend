@@ -12,7 +12,6 @@ import {
 } from './pushedSlot'
 import type { BudgetStore, SlotLocks, SlotResult } from './pushedSlot'
 
-/** A tour can wait up to 8 s for its first target, so allow more than that. */
 const TOUR_RENDER_TIMEOUT_MS = 10_000
 
 interface TourEndingLike {
@@ -30,7 +29,6 @@ export interface TourSlotSource {
 export interface TourSlotDeps {
   locks: SlotLocks
   store: BudgetStore
-  /** The caller's local day, for example `2026-12-01`. */
   today: () => string
   now: () => number
   tracker?: AttemptTracker
@@ -41,7 +39,6 @@ interface TourRun {
   attemptId?: string
   shown: boolean
   ended: boolean
-  /** This run's own ending, kept even if a next run clears `lastEnding`. */
   ending?: TourEndingLike
   claim?: Extract<SlotResult, { claimed: true }>['claim']
 }
@@ -51,11 +48,7 @@ export function tourMessageId(tour: string): string {
   return `onboarding:${tour}`
 }
 
-/**
- * Makes a running tour hold the pushed slot so no other tab shows a pushed
- * message over it. A tour never waits for the slot and spends no budget.
- * Returns a stop function.
- */
+/** Holds the pushed slot while a tour runs; never blocks it. Returns stop. */
 export function holdPushedSlotDuringTours(
   source: TourSlotSource,
   deps: TourSlotDeps
@@ -165,7 +158,6 @@ export function holdPushedSlotDuringTours(
   }
 }
 
-/** Web Locks where the browser has them, else a lock for this tab only. */
 function defaultSlotLocks(): SlotLocks {
   if (!('locks' in navigator)) return createTabLocalLocks()
   return navigator.locks

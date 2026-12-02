@@ -29,7 +29,6 @@ function memoryStore(initial: DailyBudget | null = null): BudgetStore {
   }
 }
 
-/** Lets the claim promise and the pre-flush watchers settle. */
 async function settle() {
   await vi.advanceTimersByTimeAsync(0)
   await nextTick()
@@ -53,7 +52,6 @@ function setup(initialTour: string | null = null) {
     { locks, store, today: () => DAY, now: () => 1, tracker }
   )
 
-  /** What another tab sees when it tries to push a message now. */
   const otherTabClaim = () =>
     claimPushedSlot(locks, store, {
       messageId: 'whatsnew',
