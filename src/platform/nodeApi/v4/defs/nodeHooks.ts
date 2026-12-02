@@ -19,7 +19,6 @@ import { checkedReadable } from '@/platform/nodeApi/shared/readableInput'
 import { callListener } from '@/platform/nodeApi/shared/listeners'
 import type { CheckedMenuItem } from './nodeMenu'
 
-/** A frozen copy of the saved node's own fields with the saved entry of the pack with id `packId`, and no other pack's. */
 export type SavedViewOf = (packId: string) => Readonly<Record<string, unknown>>
 
 interface PackFields {
