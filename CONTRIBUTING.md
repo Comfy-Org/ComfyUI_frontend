@@ -155,10 +155,8 @@ If you run into issues during development (e.g. `pnpm dev` hanging, TypeScript e
 
 ### The agentic approval bar
 
-Most pull requests here are now approved by an agent rather than a person. What a change has to
-show before an agent may approve it, and what an agent must escalate to a human instead, is written
-down in [docs/guidance/agentic-approval.md](docs/guidance/agentic-approval.md). Read it if you are
-sending agent-written code, or writing the prompts that review it.
+If an agent will approve your change, read the [agentic approval guidance](docs/guidance/agentic-approval.md)
+for the required evidence and cases that need human review. Read it when writing review prompts too.
 
 ### Architecture Decision Records
 

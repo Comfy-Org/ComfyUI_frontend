@@ -22,7 +22,7 @@ Only needed when you expect agentic approval rather than a human reviewer.
 To include this section, remove the surrounding HTML comment markers and replace the prompts below.
 See docs/guidance/agentic-approval.md.
 - Claim: what observable behaviour differs after this change?
-- Evidence: the test, recording or output that shows that specific claim. Not a description of it.
+- Evidence: link the test result, recording or output that demonstrates the claim.
 - Detectability: if this breaks later, how would we find out? A failing test, an error report, a
   log, a lint rule, a CI check. If there is none, add one here.
 -->

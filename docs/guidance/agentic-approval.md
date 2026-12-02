@@ -1,10 +1,6 @@
 # The agentic approval bar
 
-What a change must show before an agent may approve it, and what an agent must never approve
-alone. This exists so the bar lives in the repository rather than in one reviewer's head, and so an
-implementing agent can aim at it directly instead of discovering it during review.
-
-It applies when **an agent is the approving reviewer**. A human approver may waive any of it; that
+This guidance applies when **an agent is the approving reviewer**. A human approver may waive any of it; that
 is what human judgement is for. Nothing here replaces a human review, and nothing here is a
 substitute for knowing whether the change should exist at all.
 
@@ -34,15 +30,10 @@ evidence that the implementation follows the agreed decision.
 
 ### 2. Verification: the change does what it claims, checked black-box and sceptically
 
-The PR says what it does. The reviewer's job is to disbelieve that and look.
-
-- Identify the **claim**: what user-visible or caller-visible behaviour is supposed to be different
-  after this change?
-- Find the **evidence** for that specific claim: a test that fails without the change, a recording,
-  a reproduction, output. Not a description of evidence — the evidence.
-- Judge the claim's **materiality**. A proof that something immaterial happens is not verification.
-  If the change's stated purpose is satisfied by code that does nothing observable, that is a
-  finding, not an approval.
+- Identify the user- or caller-visible change and check evidence that demonstrates it, such as a
+  test that fails without the change, a recording, or reproduction output.
+- Require evidence from a completed check.
+- If the change has no useful observable effect, ask why it is needed before approving it.
 - Prefer checking from outside: what does a user or a caller see? Internal consistency between the
   diff and its own tests is the weakest form of evidence, because both come from the same author.
 
@@ -52,10 +43,9 @@ A new or changed behavioural contract needs a test appropriate to its risk. A re
 test that would have caught it. Follow `docs/guidance/testing-principles.md` and choose the smallest
 test level that proves the caller- or user-visible behaviour.
 
-End-to-end coverage is the most expensive and the most fragile layer. Read
-`browser_tests/README.md` before adding to it, including its flake-prevention section. **A flaky
-test that turns `main` red is a worse outcome than the regression it was written to prevent** — we
-have had both, and the red `main` cost more.
+Read `browser_tests/README.md` before adding end-to-end tests, including its flake-prevention
+section. Fix flaky tests before merging and verify that the test reliably detects the intended
+regression.
 
 ### 4. Detectability: if this breaks later, would we find out?
 
@@ -64,9 +54,8 @@ think of, or is contradicted by a later change — how would we know?_
 
 Acceptable answers are a failing test, an error report, a log line someone reads, a lint rule, a CI
 check, or a metric with an owner. "Someone would notice" and "the user would report it" are not
-answers. **If there is no answer, the change should add one.** This matters most where an agent
-wrote the code and an agent approved it, because then no human has looked at it and nobody is
-watching for its failure modes.
+answers. **If there is no answer, the change should add one.** Identify the test,
+alert or other mechanism that will reveal failures and check that it covers the change.
 
 ### 5. Minimal, and built on what already exists
 
@@ -96,8 +85,6 @@ Escalate to a human rather than approving, regardless of the five:
 - A one-way door: a migration, a public API change, or anything whose rollback is not obvious.
 
 ## For whoever writes the review prompts
-
-Two notes, learned from running this:
 
 - **Conformance findings are cheap to produce and expensive to read.** An approval withheld over
   taste trains authors to skim reviews. A conformance finding should name the rule it comes from
