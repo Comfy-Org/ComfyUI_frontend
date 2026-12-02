@@ -1,3 +1,4 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { isCloud } from '@/platform/distribution/types'
 import {
@@ -34,16 +35,19 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
 /** The template source for this page session: the first read fixes it, and an unknown flag means static. */
 export function useCatalogTemplateSource() {
   function source(): TemplateSource {
-    sessionSource ??= isCloud && flagEnabled ? 'catalog' : 'static'
+    if (sessionSource) return sessionSource
+    sessionSource = isCloud && flagEnabled ? 'catalog' : 'static'
+    if (sessionSource === 'catalog')
+      useTelemetry()?.trackCatalogTemplatesSessionStarted()
     return sessionSource
   }
 
-  function fallBackToStatic(reason: string): void {
+  function fallBackToStatic(reason: string, httpStatus?: number): void {
     if (sessionSource === 'catalog') {
       reportError(new Error('Catalog templates fell back to the static list'), {
         errorType: 'catalog_templates_fallback',
         surface: 'platform',
-        tags: { reason }
+        tags: { reason, http_status: httpStatus }
       })
     }
     sessionSource = 'static'

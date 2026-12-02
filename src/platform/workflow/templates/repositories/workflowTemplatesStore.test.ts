@@ -142,7 +142,10 @@ describe('workflowTemplatesStore templates by name', () => {
 
     await store.resolveTemplatesByName(['catalog-only'])
 
-    expect(sourceMocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http')
+    expect(sourceMocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
+      'http',
+      503
+    )
   })
 })
 
