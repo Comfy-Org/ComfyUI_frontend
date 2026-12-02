@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
 import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
 
-import { entryPointAskKey } from './agentEntryPoints'
+import { entryPointAskDistribution, entryPointAskKey } from './agentEntryPoints'
 
 describe('entryPointAskKey', () => {
   it.for(AGENT_ENTRY_POINTS)('has an English ask for %s', (entryPoint) => {
@@ -32,5 +32,16 @@ describe('entryPointAskKey', () => {
 
     expect(i18n.global.t(key, 1)).toBe('Fix this issue.')
     expect(i18n.global.t(key, 3)).toBe('Fix these issues.')
+  })
+
+  it('uses the Cloud ask when the context asks for an alternative', () => {
+    expect(
+      entryPointAskDistribution(
+        { prefersAlternative: true },
+        { isCloud: false }
+      )
+    ).toBe('cloud')
+    expect(entryPointAskDistribution({}, { isCloud: false })).toBe('local')
+    expect(entryPointAskDistribution({}, { isCloud: true })).toBe('cloud')
   })
 })

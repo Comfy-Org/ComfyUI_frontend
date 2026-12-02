@@ -157,7 +157,10 @@ import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
 import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
-import { nodeSearchAgentContext } from '@/components/searchbox/nodeSearchAgentContext'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from '@/components/searchbox/nodeSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
 import SidebarTabTemplate from './SidebarTabTemplate.vue'
@@ -254,12 +257,15 @@ const hasNoMatches = computed(
 )
 
 const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
 )
 function askAgentAboutSearch() {
   void askAgentPort.askAgentAboutIssues(
-    nodeSearchAgentContext(agentQuery.value, 'node library')
+    nodeSearchAgentContext(agentQuery.value, 'node library', {
+      canInstallPacks: canInstallPacks.value
+    })
   )
 }
 

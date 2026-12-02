@@ -1,9 +1,9 @@
 <template>
   <div class="flex w-full min-w-0 items-center gap-2">
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <span class="truncate text-sm">{{ $t(NODE_SEARCH_ASK_KEYS.label) }}</span>
+      <span class="truncate text-sm">{{ $t(askKeys.label) }}</span>
       <span class="truncate text-xs text-muted-foreground">
-        {{ $t(NODE_SEARCH_ASK_KEYS.description) }}
+        {{ $t(askKeys.description) }}
       </span>
     </div>
     <Badge variant="pill" severity="secondary" class="bg-accent/80">
@@ -16,5 +16,15 @@
 <script setup lang="ts">
 import Badge from '@comfyorg/design-system/badge/Badge'
 
-import { NODE_SEARCH_ASK_KEYS } from '@/components/searchbox/nodeSearchAgentContext'
+import { computed } from 'vue'
+
+import {
+  nodeSearchAskKeys,
+  useCanInstallNodePacks
+} from '@/components/searchbox/nodeSearchAgentContext'
+
+const canInstallPacks = useCanInstallNodePacks()
+const askKeys = computed(() =>
+  nodeSearchAskKeys({ canInstallPacks: canInstallPacks.value })
+)
 </script>
