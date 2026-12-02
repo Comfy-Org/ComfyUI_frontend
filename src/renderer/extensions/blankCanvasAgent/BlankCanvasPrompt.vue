@@ -82,12 +82,7 @@
         data-blank-canvas-scroll
       >
         <div
-          :class="
-            cn(
-              'pointer-events-auto mx-auto flex w-full flex-col items-center gap-12 px-6 pt-8 pb-8',
-              isLarge ? 'max-w-4xl' : 'max-w-3xl'
-            )
-          "
+          class="pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 px-6 pt-8 pb-8"
         >
           <BlankCanvasTemplateRow
             :loading-template-id="loadingTemplateId"

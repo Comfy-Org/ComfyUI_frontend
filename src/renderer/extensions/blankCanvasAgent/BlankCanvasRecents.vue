@@ -2,13 +2,7 @@
   <section
     v-if="recents.length > 0"
     ref="sectionRef"
-    :class="
-      cn(
-        'flex w-full flex-col gap-1',
-        cards === 'large' && 'max-w-xl',
-        rowsThatFit === 0 && 'invisible'
-      )
-    "
+    :class="cn('flex w-full flex-col gap-1', rowsThatFit === 0 && 'invisible')"
     data-testid="blank-canvas-agent-recents"
   >
     <div class="flex items-center justify-between px-2 pb-1">

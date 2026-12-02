@@ -28,9 +28,12 @@
       ref="scrollerRef"
       :class="
         cn(
-          'flex scrollbar-hide snap-x snap-mandatory gap-2 overflow-x-auto',
-          !arrivedState.left && 'mask-l-from-85%',
-          !arrivedState.right && 'mask-r-from-85%'
+          'flex scrollbar-hide snap-x snap-mandatory overflow-x-auto',
+          isLarge ? '-mx-1' : 'gap-2',
+          !arrivedState.left &&
+            (isLarge ? 'mask-l-from-95%' : 'mask-l-from-85%'),
+          !arrivedState.right &&
+            (isLarge ? 'mask-r-from-95%' : 'mask-r-from-85%')
         )
       "
       data-testid="blank-canvas-agent-template-scroller"
@@ -91,7 +94,6 @@ import { usePrototypeStates } from './prototype/prototypeStates'
 
 const ROW_COUNT = 10
 const SKELETON_COUNT = 3
-const cardSlotClass = 'w-1/5 shrink-0 snap-start'
 
 const {
   loadingTemplateId = null,
@@ -111,7 +113,12 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { openFile } = usePrototypeStates()
+const { openFile, cards } = usePrototypeStates()
+const isLarge = computed(() => cards.value === 'large')
+// Large cards fit four whole cards across the row; Compact peeks the next one.
+const cardSlotClass = computed(() =>
+  isLarge.value ? 'w-1/4 shrink-0 snap-start px-1' : 'w-1/5 shrink-0 snap-start'
+)
 const templatesStore = useWorkflowTemplatesStore()
 const { arrivedState } = useScroll(useTemplateRef('scrollerRef'))
 const templates = computed(() =>
