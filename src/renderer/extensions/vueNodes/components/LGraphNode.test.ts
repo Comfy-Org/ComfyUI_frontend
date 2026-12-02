@@ -745,7 +745,10 @@ describe('LGraphNode', () => {
         urls: ['blob:ten', 'blob:eleven']
       }
     ])('shows $shows', ({ promotedPreviews, urls }) => {
-      const rootGraph: Record<string, unknown> = { id: 'graph-test' }
+      const rootGraph: Record<string, unknown> = {
+        id: 'graph-test',
+        getNodeById: () => undefined
+      }
       rootGraph.rootGraph = rootGraph
       mockData.mockLgraphNode = {
         ...baseLgraphNodeMock,
