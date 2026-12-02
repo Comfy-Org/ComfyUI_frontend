@@ -105,6 +105,10 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
   }
 
+  trackCatalogTemplatesSessionStarted(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED)
+  }
+
   trackBootstrapComplete({ outcome }: BootstrapCompleteMetadata): void {
     if (outcome !== 'completed') return
 
