@@ -545,20 +545,26 @@ describe('WidgetGrid', () => {
     )
   })
 
-  it('renders hidden converted widgets as input sockets without controls', () => {
+  it('gives unlinked converted widgets no row and a linked one only its socket', () => {
     render(WidgetGrid, {
       props: {
         nodeId: toNodeId(1),
         nodeType: 'TestNode',
         processedWidgets: [
-          { ...widget('seed', 'converted-widget', 0), visible: false },
+          widget('retyped', 'converted-widget', 0),
           {
-            ...widget('control_after_generate', 'converted-widget:seed', 1),
-            slotMetadata: undefined
+            ...widget('retyped_and_hidden', 'converted-widget', 1),
+            visible: false
           },
-          widget('replacement', 'number', 2),
-          widget('converted-widget-picker', 'converted-widget-picker', 3),
-          { ...widget('hidden', 'number', 4), visible: false }
+          widget('control_after_generate', 'converted-widget:seed', 2),
+          {
+            ...widget('seed', 'converted-widget', 3),
+            visible: false,
+            suppressedByConnection: true
+          },
+          widget('replacement', 'number', 4),
+          widget('converted-widget-picker', 'converted-widget-picker', 5),
+          { ...widget('hidden', 'number', 6), visible: false }
         ]
       },
       global: {
@@ -576,7 +582,7 @@ describe('WidgetGrid', () => {
       screen
         .getAllByTestId('input-slot')
         .map((element) => element.dataset.standalone)
-    ).toEqual(['false', 'false', 'false'])
+    ).toEqual(['true', 'false', 'false'])
     expect(screen.getAllByTestId('node-widget')).toHaveLength(2)
     expect(
       screen

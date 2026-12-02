@@ -12,7 +12,7 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test('keeps its input socket and serialized value while hiding its control', async ({
+    test('keeps its serialized value and takes no row until its input is linked', async ({
       comfyPage
     }) => {
       const nodeId = toNodeId(
@@ -39,13 +39,13 @@ test.describe(
       await comfyPage.nextFrame()
 
       await expect(
-        comfyPage.vueNodes.getInputSlotConnectionDot(nodeId, 0)
-      ).toBeVisible()
-      await expect(
         comfyPage.vueNodes.getWidgetByName(
           'SAM3 storage emulator',
           'points_store'
         )
+      ).toHaveCount(0)
+      await expect(
+        comfyPage.vueNodes.getInputSlotConnectionDot(nodeId, 0)
       ).toHaveCount(0)
       await expect
         .poll(() =>
@@ -55,6 +55,18 @@ test.describe(
           }, nodeId)
         )
         .toBe('{"positive":[[120,80]],"negative":[]}')
+
+      await comfyPage.page.evaluate((id) => {
+        const source = window.LiteGraph!.createNode('PrimitiveString')!
+        source.pos = [50, 200]
+        window.app!.graph.add(source)
+        source.connect(0, window.app!.graph.getNodeById(id), 0)
+      }, nodeId)
+      await comfyPage.nextFrame()
+
+      await expect(
+        comfyPage.vueNodes.getInputSlotConnectionDot(nodeId, 0)
+      ).toBeVisible()
     })
   }
 )

@@ -249,12 +249,6 @@ function isInHoveredGroup(name: string) {
   return !!group && (name === group || name.startsWith(`${group}.`))
 }
 
-const socketRow = {
-  showsControl: false,
-  part: 'socket-row',
-  testId: undefined,
-  slotClass: 'col-span-full'
-}
 const rowKinds = {
   control: {
     showsControl: true,
@@ -264,17 +258,18 @@ const rowKinds = {
     slotClass:
       'h-(--node-widget-height) min-h-full w-3 **:data-[part=slot-dot]:after:inset-[0_-6px_0_-9px] **:data-[part=slot-dot]:after:w-auto opacity-0 transition-opacity duration-150 group-hover:opacity-100 has-[.lg-slot--compatible,.lg-slot--connected]:opacity-100'
   },
-  socket: { ...socketRow, standalone: true },
-  convertedSocket: { ...socketRow, standalone: false }
+  socket: {
+    showsControl: false,
+    part: 'socket-row',
+    standalone: true,
+    testId: undefined,
+    slotClass: 'col-span-full'
+  }
 }
 
 function rowKind(widget: WidgetGridItem, autogrowGroup?: string) {
   const { slotMetadata, suppressedByConnection } = widget
-  if (isConvertedWidgetType(widget.type)) {
-    if (!slotMetadata) return undefined
-    return suppressedByConnection ? 'socket' : 'convertedSocket'
-  }
-  if (widget.visible)
+  if (widget.visible && !isConvertedWidgetType(widget.type))
     return widget.inputRole === 'socket' ? 'socket' : 'control'
   const revealed = suppressedByConnection || autogrowGroup
   return revealed && slotMetadata ? 'socket' : undefined
