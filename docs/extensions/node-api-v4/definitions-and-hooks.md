@@ -38,11 +38,12 @@ version such as `7.8`, which is no semver, is left out. `setProperty` refuses
 
 ## Extending a type
 
-`extend(packId, selector, apply)` calls `apply` once for each type the selector picks,
-now and as types register later, and again for each type when the
-definitions reload (`defs.refresh`, or the editor reloading them). The selector is a type name, a list of
-names, a pattern, `{ category }`, or a test of the definition. The builder's
-methods can be called only while `apply` runs.
+`extend(packId, selector, apply)` calls `apply` once for each type the
+selector lists, now and as types register later, and again for each type when
+the editor reloads the definitions. The selector is a type name or a non-empty
+list of names: an extension lists the types it extends. A pattern, a test,
+`{ category }` and `'*'` throw a `TypeError`, so no extension applies to every
+type. The builder's methods can be called only while `apply` runs.
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
@@ -60,6 +61,7 @@ const stop = comfy.defs.extend(packId, 'KSampler', (builder) => {
   })
   builder.addMenuItem({
     label: 'Reset seed',
+    order: 'seed/1',
     run: (node) => node.widgets.get('seed')?.setValue(0)
   })
 })
@@ -71,35 +73,63 @@ stop()
 - Hooks are listeners, not overrides. They run after the method the node's
   class already had, in the order the extensions were made, and can change
   the outcome only where their contract says: `onBeforeConnect` returns
-  `false` to refuse, `onSerialize` returns fields to save, a property event's
-  `setValue` replaces the value, and `onDragOver` and `onDrop` return `true`
-  to take a drop. `onPropertyChanged` cannot refuse a change: check a value
-  before setting it. A load never rewrites saved data: `onPropertyChanged`
-  hears each property a workflow restores, but its `setValue` leaves the
-  restored value as it was saved.
+  `false` to refuse, `onSerialize` returns fields to save,
+  `onBeforePropertyChange` returns the value to store, and `canDrop` returns
+  `true` to take a file.
 - `onBeforeConnect` is told the node's own slot (`side`, `index`) and the
   other end: `peerNodeId` and `peerIndex`, which are `undefined` for a
   subgraph's own input or output, and `peerType`, the type of the slot there.
+- `onBeforePropertyChange` is asked before a property is stored, with its
+  `name` and new `value`, and returns the value to store: `undefined` stores
+  the value as given, and the node's current value refuses the change
+  (`setProperty` then answers `false`). Each check sees the value the one
+  before it chose. `onPropertyChanged` then reports the value stored; it
+  changes nothing. A load never rewrites saved data: no check is asked about
+  a value a workflow restores, and `onPropertyChanged` hears it as it was
+  saved.
+- `canDrop` is asked, synchronously, for each file a drag holds over a node,
+  and again for each file at the drop. While the file is dragged it has only
+  its MIME `type`; its `name` is `undefined` until the drop. `true` takes the
+  file: the node is the drop target and the editor leaves the drop alone.
+  `onDrop` then gets each dropped `File` a `canDrop` of the same builder
+  took. The editor does not wait for `onDrop`, and a rejection is reported.
+  Neither is asked when the type's own drop handling takes the drag.
+- `onDoubleClick` fires in the canvas renderer, and under Vue nodes once
+  #24162 lands. Like every hook, it is registered for the types an `extend`
+  lists or through `define`'s `apply`, never on every node.
 - A menu item has either `run` or `items`, a function of the node that gives
-  the submenu each time the menu opens.
+  the submenu each time the menu opens. Each pack's items get their own
+  section of the menu, after the legacy extension items: in the classic menu
+  before Clone, in the Nodes 2.0 menu in its Extensions section. The sections
+  are sorted by the pack's display name, its folder's name as the node source
+  badge shows it.
+- `order` places an item among its own pack's items only. It is a path,
+  `'seed/2'` or `['seed', '2']`, compared segment by segment, numbers by
+  value; an item with none counts as `'0'`, and ties keep the order the items
+  were added. Items whose orders have two or more segments are grouped by the
+  first segment, with a divider between groups. A pack with more than five
+  items shows them in one submenu named after the pack. A number as `order`
+  throws a `TypeError`: write `order: '2'`, not `order: 2`.
 - A hook reaches a node that joined a graph after the `extend` call, from the
   moment it joins. **A late `extend` reaches only nodes that join afterwards**:
   it never reaches a node already in a graph, and `onCreated` is not replayed
   for existing nodes. Read those through `comfy.graph`.
 - A hook runs only for a node in a graph, with that node's handle. App mode
-  does not ask `onDragOver` or `onDrop`: it calls the drag methods on a copy
+  does not ask `canDrop` or `onDrop`: it calls the drag methods on a copy
   of the node's state, which no hook can reach (core issue #23732).
 - A load, an undo and a redo rebuild the graph: their nodes are `loading` in
   `onCreated`, and `onRemoved` is called for every node they replace, not only
-  for a node the user deleted. Opening another document, `workflow.open` and a
+  for a node the user deleted. `onRemoved` says the host reported the node
+  leaving; its handle may already be retired, as it is in a tab not on screen
+  and when a load replaces the document in place, so it may read nothing but
+  `id` and `graphId`. Keep what the pack needs from the node before then.
+  Opening another document, `workflow.open` and a
   new blank workflow included, replaces no node: each open tab keeps its own
   graph (#21571), so the nodes of the document shown before stay in its tab.
   `onRemoved` is tied to a node leaving that graph, not to the tab: it is
   called for them when the tab closes, and also when a workflow sync drops the
   graph of a clean tab not on screen whose file changed on disk (the tab stays
-  open and loads the file again when shown). The handle it gets then is
-  already retired, as every handle in a tab not on screen is, but
-  still gives `id` and `graphId`. Two open tabs can each hold a live node with
+  open and loads the file again when shown). Two open tabs can each hold a live node with
   the same id, so keep per-node state by handle, or by `graphId` and `id`, never
   by `id` alone.
 - In a load's `onCreated` the node has not taken its saved state yet, and
@@ -139,16 +169,33 @@ The fields of both stay in the workflow.
 import { comfy } from '/comfy/api/v4.js'
 
 const packId = comfy.registerPack(import.meta)
-comfy.defs.extend(packId, /^MyPack\./, (builder) => {
+comfy.defs.extend(packId, ['MyPack.Loader', 'MyPack.Saver'], (builder) => {
   builder.onSerialize((node) => ({
     myPackLastRun: node.getProperty('lastRun')
   }))
   builder.onConfigured((node, data) => {
     console.info(node.id, data.myPackLastRun)
   })
-  builder.onPropertyChanged((node, event) => {
-    if (event.name === 'scale' && typeof event.value !== 'number')
-      event.setValue(1)
+  builder.onBeforePropertyChange((node, { name, value }) =>
+    name === 'scale' && typeof value !== 'number' ? 1 : undefined
+  )
+  builder.onPropertyChanged((node, { name, value }) => {
+    console.info(node.id, name, value)
+  })
+})
+```
+
+A drop is decided at once and handled later: `canDrop` sees the file's type,
+and `onDrop` reads the file.
+
+```ts
+import { comfy } from '/comfy/api/v4.js'
+
+const packId = comfy.registerPack(import.meta)
+comfy.defs.extend(packId, 'MyPack.Loader', (builder) => {
+  builder.canDrop((node, file) => file.type === 'application/json')
+  builder.onDrop(async (node, file) => {
+    node.setProperty('preset', JSON.parse(await file.text()))
   })
 })
 ```
@@ -162,12 +209,17 @@ saved with none gains the stamp. A defined type runs in the frontend: its
 nodes are left out of the prompt, and a type the backend runs is the
 backend's to declare. `apply`, which is optional, gets the type's builder, as
 `extend`'s does, and adds the type's own hooks: they run before every other
-extension's hooks on the type, an all-type `extend` made earlier included,
-and `undefine()` removes them with the type. Its `widgets` are saved with a
-node only once `node.setSerializeWidgets(true)` is called, and that choice is
-not saved, so a type whose widget values should be kept calls it as each node
-is made. `presentation.resizable: false` lasts until the user unpins a node,
-as in the editor, and a load or undo sets it again.
+extension's hooks on the type, an `extend` made earlier included, and
+`undefine()` removes them with the type.
+
+Whether a node saves its widget values is declared per type. A builder's
+`setSerializeWidgets(serialize)`, in `define`'s `apply` or an `extend`, sets it
+on each node of the type as it joins a graph, a load's nodes included, before
+`onCreated`; the last extension to set it wins. A defined type's `widgets` are
+saved only after `setSerializeWidgets(true)`. `false` throws a `TypeError` for
+a type whose widget values are the user's content, such as the editor's notes.
+`presentation.resizable: false` lasts until the user unpins a node, as in the
+editor, and a load or undo sets it again. There is no setter for it on a node.
 
 ```ts
 import { comfy } from '/comfy/api/v4.js'
@@ -182,8 +234,8 @@ const undefine = comfy.defs.define(
     widgets: [{ type: 'text', name: 'text', value: '' }]
   },
   (builder) => {
+    builder.setSerializeWidgets(true)
     builder.onCreated((node, event) => {
-      node.setSerializeWidgets(true)
       if (!event.loading) node.setSize({ width: 300, height: 120 })
     })
   }
@@ -205,10 +257,27 @@ console.info(
   comfy.defs.typeColor('MODEL'),
   comfy.defs.isTypeCompatible('MODEL', '*')
 )
-const stopColor = comfy.defs.setTypeColor('MYPACK_MASKS', '#c80')
-comfy.defs.onRefreshed(() => console.info(comfy.defs.all().length, 'types'))
-stopColor()
+console.info(comfy.defs.all().length, 'types')
 ```
 
-`setTypeColor` gives a type one color: a type the palette colors, or one that
-another call colors until it is unsubscribed, throws a `TypeError`.
+A pack does not reload the definitions or listen for a reload; when the editor
+reloads them, every extension applies again to the types it lists.
+
+## Slot type colors
+
+There is no color API in 4.0. `typeColor` reads the color the canvas draws a
+type's links in. A pack colors its own slot types in its stylesheet, with the
+CSS variable `--color-datatype-<TYPE>`, the type upper-cased:
+
+```css
+:root {
+  --color-datatype-MY_PIPE: #c08040;
+}
+```
+
+Only Nodes 2.0 reads the variable, for the slot dots it draws (each slot
+carries `data-slot-type`). The classic canvas does not: it draws slot dots and
+links from the canvas's color tables, which the palette fills. Links are drawn
+on the canvas in both renderers, so a type colored only in CSS has
+default-colored links in both renderers, and default-colored dots in the
+classic canvas.

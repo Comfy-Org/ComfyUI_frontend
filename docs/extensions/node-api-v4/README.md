@@ -159,12 +159,12 @@ in these guides against the published types.
   object inherits: not `__proto__`, `constructor`, `toString` or another
   `Object.prototype` member.
 - A failure the pack cannot prevent, such as a server that does not answer, is
-  a value (`false`, `undefined`, `{ ok: false }`), not a throw. Four calls
+  a value (`false`, `undefined`, `{ ok: false }`), not a throw. Three calls
   reject instead: `backend.fetch`, as `fetch` does; `settings.set`, when the
-  server cannot be reached; `defs.refresh`, when fetching the definitions
-  fails; and `queue.run`, as Run does, when the prompt cannot be built.
+  server cannot be reached; and `queue.run`, as Run does, when the prompt
+  cannot be built.
 - A listener or hook registration (`on…`, `extend`, `define`,
-  `registerImporter`, `addBadge`, `addSidebarTab`, `mountViewportPanel`)
+  `registerImporter`, `addSidebarTab`, `mountViewportPanel`)
   returns a function that removes only that registration and is safe to call
   twice. A badge, button or overlay in `comfy.ui` returns a handle whose
   `remove()` is safe to call twice. `settings.declare`, `commands.register` and
