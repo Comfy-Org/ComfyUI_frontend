@@ -19,6 +19,7 @@ import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
 import { getNodeMenuSource } from './canvas/nodeMenuSource'
+import { graphMenuHooks, withNodeMenuHookItems } from './canvas/graphMenuHooks'
 import { nodeColorChoices } from '@comfyorg/graph-model/nodeColorChoices'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
@@ -8375,7 +8376,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     }
 
     const extra = this.getExtraMenuOptions?.(this, options)
-    return Array.isArray(extra) ? options.concat(extra) : options
+    return [
+      ...options,
+      ...(Array.isArray(extra) ? extra : []),
+      ...(graphMenuHooks.canvasMenuItems?.(this) ?? [])
+    ]
   }
 
   getNodeMenuOptions(node: LGraphNode) {
@@ -8472,7 +8477,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options = extra.concat(options)
     }
 
-    if (source) return options
+    if (source) return withNodeMenuHookItems(node, options)
 
     if (node.clonable !== false) {
       options.push({
@@ -8504,7 +8509,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       callback: LGraphCanvas.onMenuNodeRemove
     })
 
-    return options
+    return withNodeMenuHookItems(node, options)
   }
 
   /** @deprecated */
@@ -8519,7 +8524,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     node: LGraphNode | undefined,
     event: CanvasPointerEvent
   ): void {
-    // TODO: Remove type kludge
+    if (graphMenuHooks.openContextMenu?.(this, node, event)) return
+
     let menu_info: (IContextMenuValue | string | null)[]
     const options: IContextMenuOptions = {
       event,

@@ -6,7 +6,8 @@ import type {
   INodeInputSlot,
   IWidget
 } from '@/lib/litegraph/src/litegraph'
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 
 export function translateContextMenuItems(
@@ -49,83 +50,16 @@ export function translateContextMenuItems(
   }
 }
 
-/**
- * Add translation for litegraph context menu.
- */
+/** Translates litegraph menus and adds extension menu items through the graph menu hooks. */
 export const useContextMenuTranslation = () => {
   legacyMenuCompat.install(LGraphCanvas.prototype, 'getCanvasMenuOptions')
 
-  const { getCanvasMenuOptions } = LGraphCanvas.prototype
-  const getCanvasCenterMenuOptions = function (
-    this: LGraphCanvas,
-    ...args: Parameters<typeof getCanvasMenuOptions>
-  ) {
-    const res: (IContextMenuValue | null)[] = getCanvasMenuOptions.apply(
-      this,
-      args
-    )
-
-    const newApiItems = useApp().collectCanvasMenuItems(this)
-    for (const item of newApiItems) {
-      res.push(item)
-    }
-
-    const legacyItems = legacyMenuCompat.extractLegacyItems(
-      'getCanvasMenuOptions',
-      this,
-      ...args
-    )
-    for (const item of legacyItems) {
-      res.push(item)
-    }
-
-    for (const item of res) {
-      if (item?.content) {
-        item.content = st(`contextMenu.${item.content}`, item.content)
-      }
-    }
-    return res
-  }
-
-  LGraphCanvas.prototype.getCanvasMenuOptions = getCanvasCenterMenuOptions
-
-  legacyMenuCompat.registerWrapper(
-    'getCanvasMenuOptions',
-    getCanvasCenterMenuOptions,
-    getCanvasMenuOptions,
-    LGraphCanvas.prototype
-  )
-
-  const nodeMenuFn = LGraphCanvas.prototype.getNodeMenuOptions
-  const getNodeMenuOptionsWithExtensions = function (
-    this: LGraphCanvas,
-    ...args: Parameters<typeof nodeMenuFn>
-  ) {
-    const res = nodeMenuFn.apply(this, args)
-    const node = args[0]
-    const newApiItems = useApp().collectNodeMenuItems(node)
-    for (const item of newApiItems) {
-      res.push(item)
-    }
-
-    return res
-  }
-
-  LGraphCanvas.prototype.getNodeMenuOptions = getNodeMenuOptionsWithExtensions
-
-  const OriginalContextMenu = LiteGraph.ContextMenu
-  function ContextMenu(
-    values: (IContextMenuValue | string)[],
-    options: IContextMenuOptions = {}
-  ) {
-    if (options.title) {
+  graphMenuHooks.canvasMenuItems = (canvas) =>
+    useApp().collectCanvasMenuItems(canvas)
+  graphMenuHooks.nodeMenuItems = (node) => useApp().collectNodeMenuItems(node)
+  graphMenuHooks.prepareMenu = (values, options) => {
+    if (options.title)
       options.title = resolveNodeDefText('display_name', options.title)
-    }
     translateContextMenuItems(values, options)
-    const ctx = new OriginalContextMenu(values, options)
-    return ctx
   }
-
-  LiteGraph.ContextMenu = ContextMenu as unknown as typeof LiteGraph.ContextMenu
-  LiteGraph.ContextMenu.prototype = OriginalContextMenu.prototype
 }

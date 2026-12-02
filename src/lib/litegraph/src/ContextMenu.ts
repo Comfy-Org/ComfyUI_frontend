@@ -5,6 +5,7 @@ import type {
   IContextMenuOptions,
   IContextMenuValue
 } from './types/contextMenu'
+import { graphMenuHooks } from './canvas/graphMenuHooks'
 import { litegraph } from './litegraphInstance'
 
 const HOVER_OPEN_DELAY_MS = 150
@@ -46,6 +47,7 @@ export class ContextMenu<TValue = unknown> {
     values: readonly (string | IContextMenuValue<TValue> | null)[],
     options: IContextMenuOptions<TValue> = {}
   ) {
+    graphMenuHooks.prepareMenu?.(values, options)
     this.options = options
 
     const parent = options.parentMenu

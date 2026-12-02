@@ -1,72 +1,17 @@
 import type { LGraphCanvas } from './LGraphCanvas'
-import type { IContextMenuValue } from './types/contextMenu'
-
-/**
- * Simple compatibility layer for legacy getCanvasMenuOptions and getNodeMenuOptions monkey patches.
- */
-type ContextMenuValueProvider = (
-  ...args: unknown[]
-) => (IContextMenuValue | null)[]
 
 class LegacyMenuCompat {
-  private originalMethods = new Map<string, ContextMenuValueProvider>()
   private hasWarned = new Set<string>()
   private currentExtension: string | null = null
-  private isExtracting = false
-  private readonly wrapperMethods = new Map<string, ContextMenuValueProvider>()
-  private readonly preWrapperMethods = new Map<
-    string,
-    ContextMenuValueProvider
-  >()
-  private readonly wrapperInstalled = new Map<string, boolean>()
 
-  /**
-   * Set the name of the extension that is currently being set up.
-   * This allows us to track which extension is monkey-patching.
-   * @param extensionName The name of the extension
-   */
+  /** Names the extension being set up, so a deprecation warning can name it. */
   setCurrentExtension(extensionName: string | null) {
     this.currentExtension = extensionName
   }
 
-  /**
-   * Register a wrapper method that should NOT be treated as a legacy monkey-patch.
-   * @param methodName The method name
-   * @param wrapperFn The wrapper function
-   * @param preWrapperFn The method that existed before the wrapper
-   * @param prototype The prototype to verify wrapper installation
-   */
-  registerWrapper<K extends keyof LGraphCanvas>(
-    methodName: K,
-    wrapperFn: LGraphCanvas[K],
-    preWrapperFn: LGraphCanvas[K],
-    prototype?: LGraphCanvas
-  ) {
-    this.wrapperMethods.set(
-      methodName,
-      wrapperFn as unknown as ContextMenuValueProvider
-    )
-    this.preWrapperMethods.set(
-      methodName,
-      preWrapperFn as unknown as ContextMenuValueProvider
-    )
-    const isInstalled = prototype && prototype[methodName] === wrapperFn
-    this.wrapperInstalled.set(methodName, !!isInstalled)
-  }
-
-  /**
-   * Install compatibility layer to detect monkey-patching
-   * @param prototype The prototype to install on
-   * @param methodName The method name to track
-   */
+  /** Warns once per patch when an extension replaces a canvas menu method. */
   install(prototype: LGraphCanvas, methodName: keyof LGraphCanvas) {
-    const originalMethod = prototype[methodName]
-    this.originalMethods.set(
-      methodName,
-      originalMethod as unknown as ContextMenuValueProvider
-    )
-
-    let currentImpl = originalMethod
+    let currentImpl = prototype[methodName]
 
     Object.defineProperty(prototype, methodName, {
       get() {
@@ -89,116 +34,6 @@ class LegacyMenuCompat {
         currentImpl = newImpl
       }
     })
-  }
-
-  /**
-   * Extract items that were added by legacy monkey patches.
-   *
-   * Uses set-based diffing by reference to reliably detect additions regardless
-   * of item reordering or replacement. Items present in patchedItems but not in
-   * originalItems (by reference equality) are considered additions.
-   *
-   * Note: If a monkey patch removes items (patchedItems has fewer unique items
-   * than originalItems), a warning is logged but we still return any new items.
-   *
-   * @param methodName The method name that was monkey-patched
-   * @param context The context to call methods with
-   * @param args Arguments to pass to the methods
-   * @returns Array of menu items added by monkey patches
-   */
-  extractLegacyItems(
-    methodName: keyof LGraphCanvas,
-    context: LGraphCanvas,
-    ...args: unknown[]
-  ): (IContextMenuValue | null)[] {
-    if (this.isExtracting) return []
-
-    const originalMethod = this.originalMethods.get(methodName)
-    if (!originalMethod) return []
-
-    try {
-      this.isExtracting = true
-
-      const originalItems = originalMethod.apply(context, args) as
-        | (IContextMenuValue | null)[]
-        | undefined
-      if (!originalItems) return []
-
-      const currentMethod = context.constructor.prototype[methodName]
-      if (!currentMethod || currentMethod === originalMethod) return []
-
-      const registeredWrapper = this.wrapperMethods.get(methodName)
-      if (registeredWrapper && currentMethod === registeredWrapper) return []
-
-      const preWrapperMethod = this.preWrapperMethods.get(methodName)
-      const wrapperWasInstalled = this.wrapperInstalled.get(methodName)
-
-      const shouldSkipWrapper =
-        preWrapperMethod &&
-        wrapperWasInstalled &&
-        currentMethod !== preWrapperMethod
-
-      const methodToCall = shouldSkipWrapper ? preWrapperMethod : currentMethod
-
-      const patchedItems = methodToCall.apply(context, args) as
-        | (IContextMenuValue | null)[]
-        | undefined
-      if (!patchedItems) {
-        return []
-      }
-      // Use content-based diff to detect additions (not reference-based)
-      // Create composite keys from multiple properties to handle undefined content
-      const createItemKey = (item: IContextMenuValue): string => {
-        const parts = [
-          item.content ?? '',
-          item.title ?? '',
-          item.className ?? '',
-          item.property ?? '',
-          item.type ?? ''
-        ]
-        return parts.join('|')
-      }
-
-      const originalKeys = new Set(
-        originalItems
-          .filter(
-            (item): item is IContextMenuValue =>
-              item !== null && typeof item === 'object' && 'content' in item
-          )
-          .map(createItemKey)
-      )
-      const addedItems = patchedItems.filter((item) => {
-        if (item === null) return false
-        if (typeof item !== 'object' || !('content' in item)) return false
-        return !originalKeys.has(createItemKey(item))
-      })
-
-      // Warn if items were removed (patched has fewer original items than expected)
-      const patchedKeys = new Set(
-        patchedItems
-          .filter(
-            (item): item is IContextMenuValue =>
-              item !== null && typeof item === 'object' && 'content' in item
-          )
-          .map(createItemKey)
-      )
-      const removedCount = [...originalKeys].filter(
-        (key) => !patchedKeys.has(key)
-      ).length
-      if (removedCount > 0) {
-        console.warn(
-          `[Context Menu Compat] Monkey patch for ${methodName} removed ${removedCount} original menu item(s). ` +
-            `This may cause unexpected behavior.`
-        )
-      }
-
-      return addedItems
-    } catch (e) {
-      console.error('[Context Menu Compat] Failed to extract legacy items:', e)
-      return []
-    } finally {
-      this.isExtracting = false
-    }
   }
 }
 

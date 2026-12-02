@@ -1,13 +1,21 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { useGroupContextMenu } from '@/renderer/extensions/graphContextMenu/useGroupContextMenu'
 import type { getCanvasContextMenuTarget } from '@/lib/litegraph/src/canvas/getCanvasContextMenuTarget'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import type { CanvasPointerEvent, Reroute } from '@/lib/litegraph/src/litegraph'
 import {
   LGraph,
-  LGraphCanvas,
   LGraphEventMode,
   LGraphGroup,
   LGraphNode,
@@ -57,7 +65,6 @@ interface StubCanvas {
 describe('useGroupContextMenu', () => {
   const event = fromPartial<CanvasPointerEvent>({ canvasX: 10, canvasY: 20 })
   let group: LGraphGroup
-  let legacyMenuMock: ReturnType<typeof vi.fn>
   let stubCanvas: StubCanvas
 
   beforeEach(() => {
@@ -66,9 +73,6 @@ describe('useGroupContextMenu', () => {
     group = new LGraphGroup()
     graph.add(group)
     mockGetCanvasContextMenuTarget.mockReturnValue({ group })
-
-    legacyMenuMock = vi.fn()
-    LGraphCanvas.prototype.processContextMenu = fromAny(legacyMenuMock)
 
     useGroupContextMenu()
 
@@ -85,14 +89,14 @@ describe('useGroupContextMenu', () => {
     stubCanvas.select.mockImplementation((item: unknown) => {
       stubCanvas.selectedItems.add(item)
     })
+    return () => {
+      delete graphMenuHooks.openContextMenu
+    }
   })
 
-  function invoke(node: LGraphNode | undefined) {
-    LGraphCanvas.prototype.processContextMenu.call(
-      fromAny(stubCanvas),
-      node,
-      event
-    )
+  function openMenu(canvas: unknown, node: LGraphNode | undefined) {
+    assert.exists(graphMenuHooks.openContextMenu)
+    return graphMenuHooks.openContextMenu(fromAny(canvas), node, event)
   }
 
   function createRealCanvasHarness() {
@@ -111,7 +115,7 @@ describe('useGroupContextMenu', () => {
   }
 
   it('opens the Vue menu and selects only the group in Nodes 2.0 mode', () => {
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(true)
 
     expect(stubCanvas.deselectAll).toHaveBeenCalledOnce()
     expect(stubCanvas.select).toHaveBeenCalledExactlyOnceWith(
@@ -125,7 +129,6 @@ describe('useGroupContextMenu', () => {
     expect(stubCanvas.select.mock.invocationCallOrder[0]).toBeLessThan(
       mockShowNodeOptions.mock.invocationCallOrder[0]
     )
-    expect(legacyMenuMock).not.toHaveBeenCalled()
   })
 
   it.for([false, true])(
@@ -219,29 +222,26 @@ describe('useGroupContextMenu', () => {
   })
 
   it('falls through to the legacy menu when a node is under the cursor', () => {
-    invoke(fromPartial<LGraphNode>({}))
+    expect(openMenu(stubCanvas, fromPartial<LGraphNode>({}))).toBe(false)
 
     expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
   })
 
   it('falls through to the legacy menu in legacy (non-Nodes 2.0) mode', () => {
     LiteGraph.vueNodesMode = false
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(false)
 
     expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
   })
 
   it('falls through to the legacy menu when no group is under the cursor', () => {
     mockGetCanvasContextMenuTarget.mockReturnValue({})
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(false)
 
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
     expect(stubCanvas.selectedItems.size).toBe(0)
   })
@@ -252,9 +252,8 @@ describe('useGroupContextMenu', () => {
       group
     })
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(false)
 
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
     expect(stubCanvas.selectedItems.size).toBe(0)
   })
@@ -271,9 +270,8 @@ describe('useGroupContextMenu', () => {
       group
     })
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(false)
 
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
     expect(stubCanvas.selectedItems.size).toBe(0)
   })
@@ -284,9 +282,8 @@ describe('useGroupContextMenu', () => {
       group
     })
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(false)
 
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
     expect(stubCanvas.selectedItems.size).toBe(0)
   })
@@ -294,19 +291,18 @@ describe('useGroupContextMenu', () => {
   it('keeps the menu open without re-selecting when only the group is selected', () => {
     stubCanvas.selectedItems.add(group)
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(true)
 
     expect(stubCanvas.deselectAll).not.toHaveBeenCalled()
     expect(stubCanvas.select).not.toHaveBeenCalled()
     expect(mockShowNodeOptions).toHaveBeenCalledWith(event)
-    expect(legacyMenuMock).not.toHaveBeenCalled()
   })
 
   it('reselects the group when selected child nodes would hide group actions', () => {
     stubCanvas.selectedItems.add(group)
     stubCanvas.selectedItems.add({ selected: true })
 
-    invoke(undefined)
+    expect(openMenu(stubCanvas, undefined)).toBe(true)
 
     expect(stubCanvas.deselectAll).toHaveBeenCalledOnce()
     expect(stubCanvas.select).toHaveBeenCalledExactlyOnceWith(
@@ -315,18 +311,12 @@ describe('useGroupContextMenu', () => {
     )
     expect([...stubCanvas.selectedItems]).toEqual([group])
     expect(mockShowNodeOptions).toHaveBeenCalledWith(event)
-    expect(legacyMenuMock).not.toHaveBeenCalled()
   })
 
   it('falls through to the legacy menu when the canvas has no graph', () => {
-    LGraphCanvas.prototype.processContextMenu.call(
-      fromAny({ deselectAll: vi.fn() }),
-      undefined,
-      event
-    )
+    expect(openMenu({ deselectAll: vi.fn() }, undefined)).toBe(false)
 
     expect(mockGetCanvasContextMenuTarget).not.toHaveBeenCalled()
-    expect(legacyMenuMock).toHaveBeenCalledOnce()
     expect(mockShowNodeOptions).not.toHaveBeenCalled()
   })
 })
