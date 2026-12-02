@@ -1,4 +1,7 @@
-import type { AgentEntryPoint } from '@/platform/workflowErrors/agentErrorContext'
+import type {
+  AgentEntryPoint,
+  AgentErrorContext
+} from '@/platform/workflowErrors/agentErrorContext'
 
 type AskDistribution = 'local' | 'cloud'
 
@@ -58,4 +61,11 @@ export function entryPointAskKey(
   return distribution === 'cloud'
     ? (presentation.cloudAskKey ?? presentation.askKey)
     : presentation.askKey
+}
+
+export function entryPointAskDistribution(
+  context: Pick<AgentErrorContext, 'prefersAlternative'>,
+  { isCloud }: { isCloud: boolean }
+): AskDistribution {
+  return isCloud || context.prefersAlternative ? 'cloud' : 'local'
 }

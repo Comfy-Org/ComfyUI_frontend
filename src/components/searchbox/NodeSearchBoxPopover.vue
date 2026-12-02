@@ -77,7 +77,10 @@ import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { nodeSearchAgentContext } from './nodeSearchAgentContext'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from './nodeSearchAgentContext'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -146,10 +149,13 @@ function closeDialog() {
 }
 
 const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
 function askAgentAboutSearch(query: string) {
   closeDialog()
   void askAgentPort.askAgentAboutIssues(
-    nodeSearchAgentContext(query, 'node search')
+    nodeSearchAgentContext(query, 'node search', {
+      canInstallPacks: canInstallPacks.value
+    })
   )
 }
 const canvasStore = useCanvasStore()

@@ -97,7 +97,7 @@
             />
             <SidebarAskAgentRow
               v-if="agentQuery"
-              :label="$t(NODE_SEARCH_ASK_KEYS.label)"
+              :label="$t(nodeSearchAskKeys({ canInstallPacks }).label)"
               :divided="!hasNoMatches"
               @click="askAgentAboutSearch"
             />
@@ -159,8 +159,9 @@ import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
 import SidebarAskAgentRow from './SidebarAskAgentRow.vue'
 import {
-  NODE_SEARCH_ASK_KEYS,
-  nodeSearchAgentContext
+  nodeSearchAgentContext,
+  nodeSearchAskKeys,
+  useCanInstallNodePacks
 } from '@/components/searchbox/nodeSearchAgentContext'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
@@ -258,12 +259,15 @@ const hasNoMatches = computed(
 )
 
 const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
 const agentQuery = computed(() =>
   askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
 )
 function askAgentAboutSearch() {
   void askAgentPort.askAgentAboutIssues(
-    nodeSearchAgentContext(agentQuery.value, 'node library')
+    nodeSearchAgentContext(agentQuery.value, 'node library', {
+      canInstallPacks: canInstallPacks.value
+    })
   )
 }
 
