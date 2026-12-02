@@ -491,7 +491,12 @@ const pendingAskNotices = new Map<
   Map<string, { text: string; queuedAt: number }>
 >()
 let askNoticeSequence = 0
-const inFlightAskAnswers = new Map<string, { owner: string }>()
+interface InFlightAskAnswer {
+  owner: string
+  resumeRecovery?: () => void
+}
+
+const inFlightAskAnswers = new Map<string, InFlightAskAnswer>()
 
 function inFlightAskAnswerKey(owner: string, askId: string): string {
   return `${owner}\u0000${askId}`
@@ -3396,7 +3401,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
     let answerRetried = false
     const inFlightKey = inFlightAskAnswerKey(currentThreadId, askId)
-    const request = { owner: currentThreadId }
+    const request: InFlightAskAnswer = { owner: currentThreadId }
     inFlightAskAnswers.set(inFlightKey, request)
     const stillOwnsAnswer = () =>
       inFlightAskAnswers.get(inFlightKey) === request
@@ -3439,7 +3444,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       return false
     } finally {
-      if (stillOwnsAnswer()) inFlightAskAnswers.delete(inFlightKey)
+      if (stillOwnsAnswer()) {
+        inFlightAskAnswers.delete(inFlightKey)
+        request.resumeRecovery?.()
+      }
     }
   }
 
@@ -5136,7 +5144,23 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (!pendingAsk || conversationStore.isAskShown(turn, pendingAsk.ask_id))
       return false
     if (!confirmed) return conversationStore.hasApprovalShown(turn)
-    return [...protectedAskIds, ...answeringAskIds.value].some((askId) =>
+    const answeringAskId = [...answeringAskIds.value].find((askId) =>
+      conversationStore.isAskShown(turn, askId)
+    )
+    if (answeringAskId !== undefined) {
+      const request = inFlightAskAnswers.get(
+        inFlightAskAnswerKey(turn.threadId, answeringAskId)
+      )
+      if (request) {
+        const generation = ownedGeneration
+        request.resumeRecovery = () => {
+          if (!stopped && isTurnLive(turn, generation))
+            void reconcileTurn(turn, 'hydrate')
+        }
+      }
+      return true
+    }
+    return [...protectedAskIds].some((askId) =>
       conversationStore.isAskShown(turn, askId)
     )
   }

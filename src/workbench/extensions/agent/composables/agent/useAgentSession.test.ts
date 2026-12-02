@@ -7518,7 +7518,7 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('defers a confirmed approval until the previous answer settles', async () => {
+  it('defers a confirmed approval and recovers it after the previous answer outlasts recovery', async () => {
     vi.useFakeTimers()
     try {
       const newAskId = 'turn-1:call-2'
@@ -7550,15 +7550,23 @@ describe('useAgentSession (v1 composition root)', () => {
       })
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(3_001)
+      await vi.advanceTimersByTimeAsync(125_000)
+      const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(vi.mocked(rest.getMessages)).toHaveBeenCalledTimes(
+        readsBeforeAnswer
+      )
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
         'turn-1:call-1'
       ])
       finishAnswer({ status: 'answered', selected: ['run'] })
       await answering
-      emit(askResolved('msg-1'))
-      await vi.advanceTimersByTimeAsync(6_000)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+        readsBeforeAnswer
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
       expect(approvalParts(session).map((part) => part.askId)).toContain(
         newAskId
       )
