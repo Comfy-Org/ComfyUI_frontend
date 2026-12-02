@@ -81,6 +81,35 @@ export function isInFlight(build: FollowedBuild | null): boolean {
   return build?.stage === 'building' || build?.stage === 'deploying'
 }
 
+export interface BuildRowProgress {
+  percent: number
+  minutesLeft: number | null
+}
+
+const MS_PER_MINUTE = 60_000
+
+function minutesLeft(build: FollowedBuild, now: number): number | null {
+  const progress = build.progress
+  if (build.stage !== 'building' || !progress || progress.step < 1) return null
+  const done = Math.min(progress.step, progress.of)
+  const elapsed = Math.max(0, now - build.startedAt) / MS_PER_MINUTE
+  return Math.max(1, Math.round((elapsed * (progress.of - done)) / done))
+}
+
+export function buildRowProgress(
+  build: FollowedBuild,
+  now: number
+): BuildRowProgress {
+  const progress = build.progress
+  const percent =
+    build.stage !== 'building'
+      ? 100
+      : progress && progress.of > 0
+        ? Math.round((Math.min(progress.step, progress.of) / progress.of) * 100)
+        : 0
+  return { percent, minutesLeft: minutesLeft(build, now) }
+}
+
 export function holdsFrame(build: FollowedBuild | null): boolean {
   return isInFlight(build) || build?.stage === 'finishing'
 }

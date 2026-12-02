@@ -4,6 +4,7 @@ import {
   KEPT_BUILD_KEY,
   KEPT_BUILD_MAX_AGE_MS,
   advanceBuild,
+  buildRowProgress,
   forgetBuild,
   isInFlight,
   keepBuild,
@@ -211,4 +212,48 @@ describe('keeping a build across a reload', () => {
 
     expect(readKeptBuild()).toBeNull()
   })
+})
+
+describe('buildRowProgress', () => {
+  const MINUTE = 60_000
+
+  function at(
+    stage: FollowedBuild['stage'],
+    progress: FollowedBuild['progress']
+  ): FollowedBuild {
+    return { ...following(), stage, progress, startedAt: NOW - 4 * MINUTE }
+  }
+
+  it.for([
+    {
+      when: 'two of five steps took four minutes',
+      build: at('building', { step: 2, of: 5 }),
+      expected: { percent: 40, minutesLeft: 6 }
+    },
+    {
+      when: 'the last step is running',
+      build: at('building', { step: 5, of: 5 }),
+      expected: { percent: 100, minutesLeft: 1 }
+    },
+    {
+      when: 'no step has reported yet',
+      build: at('building', null),
+      expected: { percent: 0, minutesLeft: null }
+    },
+    {
+      when: 'step zero reports',
+      build: at('building', { step: 0, of: 5 }),
+      expected: { percent: 0, minutesLeft: null }
+    },
+    {
+      when: 'it deploys, with no time from Platform',
+      build: at('deploying', null),
+      expected: { percent: 100, minutesLeft: null }
+    }
+  ])(
+    'reads $expected.percent% and $expected.minutesLeft min when $when',
+    ({ build, expected }) => {
+      expect(buildRowProgress(build, Date.now())).toEqual(expected)
+    }
+  )
 })

@@ -17,7 +17,14 @@
       @select="emit('select', $event)"
       @keydown="editOnKey"
     >
-      <div :aria-disabled="disabled || unpickable || undefined">
+      <div
+        :aria-disabled="disabled || unpickable || undefined"
+        :class="bodyClass"
+      >
+        <DeploymentSwitcherRowFill
+          v-if="progress"
+          :percent="progress.percent"
+        />
         <DeploymentStatusIcon
           :tone
           icon-class="size-3.5 text-muted-foreground"
@@ -38,7 +45,7 @@
           ref="deploymentText"
           class="w-16 shrink-0 truncate text-muted-foreground"
         >
-          {{ deployment }}
+          {{ deploymentCell }}
         </span>
         <span v-if="showsAction" class="flex min-w-14 shrink-0">
           <span
@@ -54,14 +61,15 @@
           </span>
         </span>
         <span v-else ref="detailCell" :class="detailClass">
-          {{ switching ? $t('deploymentSwitcher.switching') : detail }}
+          {{ detailText }}
         </span>
         <span :class="switcherTrailingSlotClass">
           <DeploymentSwitcherRowTrailing
             :switching
-            :building
             :edit-label="editLabel"
+            :open-label="openLabel"
             @edit="emit('edit')"
+            @open="emit('open')"
           />
         </span>
         <span v-if="note" :id="noteId" hidden>{{ note }}</span>
@@ -93,13 +101,17 @@ import { computed, onMounted, onUpdated, ref, useId, useTemplateRef } from 'vue'
 
 import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { useI18n } from 'vue-i18n'
+
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
+import DeploymentSwitcherRowFill from '@/platform/workspace/components/DeploymentSwitcherRowFill.vue'
 import DeploymentSwitcherRowTrailing from '@/platform/workspace/components/DeploymentSwitcherRowTrailing.vue'
 import {
   switcherItemClass,
   switcherTrailingSlotClass
 } from '@/platform/workspace/components/deploymentSwitcherStyles'
 import type { DeploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
+import type { BuildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 defineOptions({ inheritAttrs: false })
 
@@ -116,10 +128,11 @@ const {
   problem = null,
   muted = false,
   switching = false,
-  building = false,
+  progress = null,
   disabled = false,
   unpickable = false,
-  editLabel = null
+  editLabel = null,
+  openLabel = null
 } = defineProps<{
   value: string
   title: string
@@ -134,16 +147,32 @@ const {
   problem?: { summary: string; message: string | null; fix: string } | null
   muted?: boolean
   switching?: boolean
-  building?: boolean
+  progress?: BuildRowProgress | null
   disabled?: boolean
   unpickable?: boolean
   editLabel?: string | null
+  openLabel?: string | null
 }>()
 
 const emit = defineEmits<{
   select: [event: Event]
   edit: []
+  open: []
 }>()
+
+const { t } = useI18n()
+const bodyClass = computed(() =>
+  progress ? 'relative isolate overflow-hidden' : undefined
+)
+const detailText = computed(() =>
+  switching ? t('deploymentSwitcher.switching') : detail
+)
+const deploymentCell = computed(() => {
+  if (!progress) return deployment
+  return progress.minutesLeft
+    ? t('deploymentSwitcher.minutesLeft', { count: progress.minutesLeft })
+    : ''
+})
 
 const noteId = useId()
 const problemId = useId()
