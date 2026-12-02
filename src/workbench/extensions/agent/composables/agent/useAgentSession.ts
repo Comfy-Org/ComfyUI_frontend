@@ -2484,7 +2484,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       resolution,
       event.data.thread_id,
       true,
-      undefined,
+      toTurnId(event.data.message_id),
       !namesAnswer
     )
     recordDeliveredAsk(event.data.ask_id)

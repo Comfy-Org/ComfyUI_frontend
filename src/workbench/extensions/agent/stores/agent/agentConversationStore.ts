@@ -667,9 +667,9 @@ export const useAgentConversationStore = defineStore(
     ): void {
       const key = threadKey(owner)
       const askTurnId =
-        provisionalTurnId ??
         askOwnerMessageId(askId, owner) ??
-        submittedAskAnswers.get(askId)?.messageId
+        submittedAskAnswers.get(askId)?.messageId ??
+        provisionalTurnId
       if (key === threadKey()) {
         messages.value = messages.value.map((message) => {
           const parts = retireAskParts(message.parts, askId, resolution)
@@ -711,15 +711,33 @@ export const useAgentConversationStore = defineStore(
           provisional.delete(provisional.keys().next().value!)
         return
       }
+      rememberPermanentlyRetiredAsk(owner, askId, resolution, askTurnId)
+    }
+
+    function rememberPermanentlyRetiredAsk(
+      owner: string,
+      askId: string,
+      resolution: AskUserResolution,
+      askTurnId?: TurnId
+    ): void {
       const retired = retiredAsksFor(owner)
+      const provisional = provisionalRetiredAsksFor(owner)
+      const provisionalTurnId = provisional.get(askId)
       const prior = retired.get(askId)
+      const turnId =
+        askTurnId ??
+        (provisionalTurnId ? toTurnId(provisionalTurnId) : prior?.turnId)
       retired.delete(askId)
       retired.set(askId, {
-        turnId: askTurnId ?? prior?.turnId,
+        turnId,
         resolution: settleResolution(prior?.resolution, resolution)
       })
-      pruneRetiredAsks(owner)
-      provisionalRetiredAsksFor(owner).delete(askId)
+      provisional.delete(askId)
+      if (
+        turnId === undefined ||
+        liveTurnMessage({ threadId: owner, messageId: turnId }) === null
+      )
+        pruneRetiredAsks(owner)
     }
 
     function pruneRetiredAsks(owner: string, settledTurnId?: TurnId): void {
@@ -734,11 +752,13 @@ export const useAgentConversationStore = defineStore(
           )
           .map((turn) => turn.messageId)
       )
-      for (const [askId, { turnId }] of retired) {
-        if (retired.size <= MAX_RETIRED_ASKS_PER_THREAD) break
+      const inactiveAskIds: string[] = []
+      for (const [askId, { turnId }] of retired)
         if (turnId === undefined || !liveTurnIds.has(turnId))
-          retired.delete(askId)
-      }
+          inactiveAskIds.push(askId)
+      const overflow = inactiveAskIds.length - MAX_RETIRED_ASKS_PER_THREAD
+      for (const askId of inactiveAskIds.slice(0, Math.max(overflow, 0)))
+        retired.delete(askId)
     }
 
     const threadKey = (owner?: string) => owner ?? threadId.value ?? ''
@@ -1868,6 +1888,7 @@ export const useAgentConversationStore = defineStore(
               : resolveTurnTab()
         }
       }
+      if (threadId.value !== null) pruneRetiredAsks(threadId.value)
     }
 
     /**
