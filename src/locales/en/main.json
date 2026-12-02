@@ -4509,7 +4509,7 @@
   },
   "platformFrame": {
     "title": "Custom Build",
-    "preinstallTitle": "Pre-install models to run this workflow",
+    "preinstallTitle": "Install models to run this workflow",
     "getStarted": "Get started",
     "unanswered": "Platform didn't open here.",
     "openOnPlatform": "Open on Platform",
