@@ -188,9 +188,10 @@ export interface OpSender {
   /**
    * Settle, as `abortAll` would, every unsettled batch carrying one of
    * `opIds`. Later batches stay queued in mint order and the Lamport cursors
-   * are kept, because those batches were minted above them.
+   * are kept, because those batches were minted above them. Returns whether
+   * any batch was settled.
    */
-  abortOps(opIds: ReadonlySet<string>): void
+  abortOps(opIds: ReadonlySet<string>, code?: string): boolean
   /** Settle outstanding work, unsubscribe, and permanently stop this sender. */
   detach(): void
 }
@@ -868,14 +869,15 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         for (const op of batch.ops) ids.add(op.op_id)
       return ids
     },
-    abortOps(opIds) {
-      if (opIds.size === 0) return
+    abortOps(opIds, code = 'doc_reset') {
+      if (opIds.size === 0) return false
       const carries = (ops: readonly Op[]) =>
         ops.some((op) => opIds.has(op.op_id))
       const notify = guardedSettlementNotifier(
         'failure_settling_agent_op_sender_abort',
-        'doc_reset'
+        code
       )
+      let settled = false
       const queued = queue.slice(queueHead)
       queue.length = 0
       queueHead = 0
@@ -885,6 +887,7 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
         if (active.timer) clearTimeout(active.timer)
         inFlight = null
         retire(active, 0)
+        settled = true
         notify(
           {
             state: active.sends > 0 ? 'unconfirmed' : 'undeliverable',
@@ -893,10 +896,13 @@ export function createOpSender(deps: OpSenderDeps): OpSender {
           active.workflowId
         )
       }
-      for (const batch of queued)
-        if (carries(batch.ops))
-          notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      for (const batch of queued) {
+        if (!carries(batch.ops)) continue
+        settled = true
+        notify({ state: 'undeliverable', ops: batch.ops }, batch.workflowId)
+      }
       pump()
+      return settled
     },
     detach() {
       if (detached) return

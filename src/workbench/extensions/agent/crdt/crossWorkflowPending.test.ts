@@ -309,6 +309,70 @@ describe('R-73 cross-workflow pending operations', () => {
     ])
   })
 
+  it('rebuilds the canvas when the acknowledgment drops an edit parked before the first lineage', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    bridge().currentLineageSeq = null
+    bridge().isCatchingUp = true
+    await enqueue([deleteNode('a-before-ack')])
+    await switchWorkflow(workflowId, 'wf-b')
+    await switchWorkflow(workflowId, 'wf-a')
+    projectionState.replaceOnNextFrame.mockClear()
+
+    bridge().currentLineageSeq = 7
+    bridge().isCatchingUp = false
+    ackResubscribe('wf-a', 7)
+
+    expect(projectionState.replaceOnNextFrame).toHaveBeenCalledWith('wf-a')
+  })
+
+  it('resubscribes with the reset lineage after a reset lands while the workflow is held', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    await enqueue([deleteNode('a-inflight')])
+    await switchWorkflow(workflowId, 'wf-b')
+    await switchWorkflow(workflowId, 'wf-a')
+    expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a', 1)
+
+    bridge().dispatchEvent(
+      new CustomEvent('doc_reset', {
+        detail: { workflowId: 'wf-a', seq: 0, lineageSeq: 9 }
+      })
+    )
+    await switchWorkflow(workflowId, 'wf-b')
+    await switchWorkflow(workflowId, 'wf-a')
+
+    expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a', 9)
+  })
+
+  it('settles a held workflow that is not revisited within the hold limit', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    await enqueue([deleteNode('a-inflight')])
+    expect(clientState.sent).toHaveLength(1)
+    await switchWorkflow(workflowId, 'wf-b')
+    vi.advanceTimersByTime(5 * 60_000)
+
+    await switchWorkflow(workflowId, 'wf-a')
+    expect(bridge().subscribe).toHaveBeenLastCalledWith('wf-a')
+    ackResubscribe('wf-a')
+    vi.advanceTimersByTime(60_000)
+    expect(clientState.sent).toHaveLength(1)
+  })
+
+  it('keeps a held workflow parked when it is revisited within the hold limit', async () => {
+    const { workflowId, enqueue } = mountFollower('wf-a')
+    await enqueue([deleteNode('a-inflight')])
+    const operationId = clientState.sent[0].ops[0].op_id
+    await switchWorkflow(workflowId, 'wf-b')
+    vi.advanceTimersByTime(4 * 60_000)
+
+    await switchWorkflow(workflowId, 'wf-a')
+    vi.advanceTimersByTime(2 * 60_000)
+    ackResubscribe('wf-a')
+
+    expect(clientState.sent).toHaveLength(2)
+    expect(clientState.sent[1]).toMatchObject({ workflowId: 'wf-a' })
+    expect(clientState.sent[1].ops[0]).toMatchObject({ op_id: operationId })
+  })
+
   it('guards status from a late workflow A result while workflow B is active', async () => {
     const { workflowId, enqueue, status } = mountFollower('wf-a')
 

@@ -100,5 +100,47 @@ test.describe(
         ).toEqual([originalId])
       }
     )
+
+    test(
+      'does not leave an unsent edit on the canvas when its workflow is acknowledged after a return',
+      {
+        annotation: {
+          type: 'issue',
+          description: 'https://linear.app/comfyorg/issue/PM-2451'
+        }
+      },
+      async ({ agentConversation }) => {
+        test.setTimeout(90_000)
+        await agentConversation.runTurns()
+
+        const secondId = '7e3a9c21-4b5d-4f60-9a8e-2c1d3b4a5f67'
+        await agentConversation.activateEmptyWorkflowBeforeSubscribeAck(
+          secondId,
+          'Second workflow'
+        )
+        const noteId = await agentConversation.addNoteThroughSearchBox({
+          x: 400,
+          y: 400
+        })
+        const note = agentConversation.vueNodes.getNodeLocator(noteId)
+        await expect(note).toBeVisible()
+
+        await agentConversation.activateRecordedWorkflowBeforeSubscribeAck()
+        agentConversation.resumeWorkflowSubscribe(
+          agentConversation.conversation.workflow.id
+        )
+        await expect(note).toBeHidden()
+
+        await agentConversation.activateWorkflowBeforeSubscribeAck(
+          secondId,
+          'Second workflow'
+        )
+        expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
+        agentConversation.resumeWorkflowSubscribe(secondId)
+
+        await expect(note).toBeHidden()
+        expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
+      }
+    )
   }
 )

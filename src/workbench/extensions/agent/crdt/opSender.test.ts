@@ -2001,7 +2001,8 @@ describe('createOpSender', () => {
     sender.enqueue([addNode(3)])
     expect(sent).toHaveLength(0)
 
-    sender.abortOps(unproven)
+    expect(sender.abortOps(unproven)).toBe(true)
+    expect(sender.abortOps(unproven)).toBe(false)
 
     expect(settled.map((outcome) => outcome.state)).toEqual(['undeliverable'])
     expect(

@@ -346,6 +346,7 @@ interface AgentFollowerSessionOwner {
 }
 
 const NOT_A_DOCUMENT_HOLDER = null
+const HELD_WORKFLOW_LIMIT_MS = 5 * 60_000
 
 const owners = new WeakMap<AgentDocFrameTransport, AgentFollowerSessionOwner>()
 const liveOwners = new Set<AgentFollowerSessionOwner>()
@@ -964,8 +965,14 @@ function startAgentCrdtFollower(
     }
     sender?.suspend()
   }
+  const heldExpiries = new Map<string, ReturnType<typeof setTimeout>>()
+  const cancelHeldExpiry = (workflowId: string): void => {
+    clearTimeout(heldExpiries.get(workflowId))
+    heldExpiries.delete(workflowId)
+  }
   const releaseHeldSender = (workflowId: string | null): void => {
     if (workflowId === null) return
+    cancelHeldExpiry(workflowId)
     unprovenHeldOps.delete(workflowId)
     if (!heldSenders.delete(workflowId)) return
     senders.get(workflowId)?.resume()
@@ -978,10 +985,28 @@ function startAgentCrdtFollower(
     const unproven = unprovenHeldOps.get(workflowId)
     if (heldSenders.get(workflowId) === null && unproven) {
       pendingRejected.delete(workflowId)
-      senders.get(workflowId)?.abortOps(unproven)
+      if (senders.get(workflowId)?.abortOps(unproven))
+        projection.replaceOnNextFrame(workflowId)
     }
     drainRejectedOps(workflowId)
     releaseHeldSender(workflowId)
+  }
+  const expireHeldSender = (workflowId: string): void => {
+    heldExpiries.delete(workflowId)
+    if (!heldSenders.has(workflowId)) return
+    const sender = senders.get(workflowId)
+    sender?.abortOps(sender.sealPendingOpIds(), 'hold_expired')
+    releaseHeldSender(workflowId)
+  }
+  const boundHeldSendersOtherThan = (next: string): void => {
+    cancelHeldExpiry(next)
+    for (const workflowId of heldSenders.keys()) {
+      if (workflowId === next || heldExpiries.has(workflowId)) continue
+      heldExpiries.set(
+        workflowId,
+        setTimeout(() => expireHeldSender(workflowId), HELD_WORKFLOW_LIMIT_MS)
+      )
+    }
   }
   const abortRefusedSender = (): void => {
     activeSender()?.abortIfUnbound('subscribe_refused')
@@ -1348,7 +1373,7 @@ function startAgentCrdtFollower(
   const onDocReset: EventListener = (event) => {
     const detail =
       event instanceof CustomEvent
-        ? (event.detail as { workflowId?: string })
+        ? (event.detail as { workflowId?: string; lineageSeq?: number })
         : undefined
     incrementOutcome('reset')
     if (!isCurrentWorkflow(detail?.workflowId)) return
@@ -1356,6 +1381,9 @@ function startAgentCrdtFollower(
     reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
     pendingRejected.delete(detail.workflowId)
     senders.get(detail.workflowId)?.abortAll()
+    unprovenHeldOps.delete(detail.workflowId)
+    if (heldSenders.has(detail.workflowId))
+      heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
     workflowsWithUnsyncedOps.delete(detail.workflowId)
     recordUnsynced()
     events.onReset?.(detail.workflowId)
@@ -1562,6 +1590,7 @@ function startAgentCrdtFollower(
       return
     }
     recordDevEvent('rebind', { workflowId: persisted })
+    boundHeldSendersOtherThan(persisted)
     rebindProjection(persisted)
     retarget(persisted)
     if (justActivated) applyCollected(persisted)
@@ -1585,6 +1614,7 @@ function startAgentCrdtFollower(
   const activateTarget = (next: string, justActivated: boolean): void => {
     initialBind = false
     pausePreviousSender(next)
+    boundHeldSendersOtherThan(next)
     rebindProjection(next)
     retarget(next)
     drainRejectedOps(next)
@@ -1630,6 +1660,10 @@ function startAgentCrdtFollower(
       () => bridge.removeEventListener('doc_stale', onStale),
       () => bridge.removeEventListener('doc_subscribe_sent', onSubscribeSent),
       () => bridge.removeEventListener('doc_reseed_result', onReseedResult),
+      () => {
+        for (const timer of heldExpiries.values()) clearTimeout(timer)
+        heldExpiries.clear()
+      },
       ...[...senders.values()].map((sender) => () => sender.detach()),
       () => pendingRejected.clear(),
       () => coalescer.detach(),
