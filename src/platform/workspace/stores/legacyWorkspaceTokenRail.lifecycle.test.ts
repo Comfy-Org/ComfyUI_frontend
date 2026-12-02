@@ -75,7 +75,8 @@ function createRail() {
     persistWorkspaceIdentity: vi.fn(),
     clearSessionStorage: vi.fn(),
     surfacePermanentAuthError: vi.fn(),
-    reportTransientRecoveryFailure: vi.fn()
+    reportTransientRecoveryFailure: vi.fn(),
+    reportPermanentAuthFailure: vi.fn()
   }
   const rail = createLegacyWorkspaceTokenRail(deps)
   return { rail, deps, identity }
@@ -725,5 +726,78 @@ describe('refreshToken', () => {
 
     expect(fetch).toHaveBeenCalledTimes(17)
     expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
+  })
+
+  // Permanent refresh failures ended the session with nothing but a
+  // console.error, so the most actionable auth failure there is produced no
+  // telemetry at all. The transient path reports; these did not.
+  it('reports a permanent refresh failure with the code that caused it', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockResolvedValue(failedResponse(403))
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'ACCESS_DENIED' }),
+      'legacy_refresh_permanent'
+    )
+  })
+
+  // The error here is not a transient one, so it skips the retry chain and
+  // settles terminally on the first attempt. That is a different route into the
+  // same reporting branch than exhausting the retries, and both need covering.
+  it('reports a non-transient refresh error that settles without retrying', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    const failure = new Error('network down')
+    vi.mocked(deps.switchWorkspace).mockRejectedValue(failure)
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(deps.switchWorkspace).toHaveBeenCalledOnce()
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      failure,
+      'legacy_refresh_exhausted'
+    )
+    expect(deps.endWorkspaceSession).toHaveBeenCalled()
+  })
+
+  // The case the stage is named for: transient failures all the way through the
+  // retry chain, with nothing left to keep at the end. A held token that is
+  // still valid takes the preserve branch instead and must not report.
+  it('reports retries exhausted with no token left to keep', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+    vi.setSystemTime(Date.now() + expiresInMs + 1)
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(fetch).toHaveBeenCalledTimes(5)
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' }),
+      'legacy_refresh_exhausted'
+    )
+    expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
+  })
+
+  it('does not call a transient exhaustion that kept its token permanent', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(60_000)
+    await refreshing
+
+    expect(rail.getWorkspaceToken()).toBe('token-workspace-123')
+    expect(deps.reportPermanentAuthFailure).not.toHaveBeenCalled()
   })
 })

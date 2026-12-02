@@ -2,6 +2,7 @@ import type {
   Bounds as PlacementRect,
   RectEdges
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { boundsToEdges } from '@comfyorg/shared-frontend-utils/geometry'
 
 interface PlacementOffset {
   dx: number
@@ -18,17 +19,8 @@ interface PlacementInput {
 export const DISCONNECTED_GAP_PX = 600
 export const PLACEMENT_GUTTER_PX = 80
 
-function toBounds(rect: PlacementRect): RectEdges {
-  return {
-    left: rect.x,
-    top: rect.y,
-    right: rect.x + rect.width,
-    bottom: rect.y + rect.height
-  }
-}
-
 function hull(rects: readonly PlacementRect[]): RectEdges {
-  return rects.map(toBounds).reduce((a, b) => ({
+  return rects.map(boundsToEdges).reduce((a, b) => ({
     left: Math.min(a.left, b.left),
     top: Math.min(a.top, b.top),
     right: Math.max(a.right, b.right),
@@ -46,9 +38,9 @@ function collides(
   existing: readonly PlacementRect[],
   incoming: readonly PlacementRect[]
 ): boolean {
-  const existingBounds = existing.map(toBounds)
+  const existingBounds = existing.map(boundsToEdges)
   return incoming.some((rect) => {
-    const bounds = toBounds(rect)
+    const bounds = boundsToEdges(rect)
     return existingBounds.some((other) => intersects(bounds, other))
   })
 }
@@ -71,6 +63,7 @@ export function placementOffset(input: PlacementInput): PlacementOffset | null {
     bottom: anchor.bottom + DISCONNECTED_GAP_PX
   }
   if (intersects(inflated, batch)) return null
-  if (input.viewport && intersects(toBounds(input.viewport), batch)) return null
+  if (input.viewport && intersects(boundsToEdges(input.viewport), batch))
+    return null
   return offset
 }
