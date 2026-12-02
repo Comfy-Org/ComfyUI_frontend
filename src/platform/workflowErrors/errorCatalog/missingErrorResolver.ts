@@ -47,11 +47,12 @@ function isMissingNodeType(nodeType: NodeTypeErrorItem): boolean {
 
 /**
  * On a developer-platform deployment (FE-2434) the editor's nodes and models
- * are its Release's, so a message names the deployment instead of Cloud.
- * Null on Comfy Cloud and outside Cloud.
+ * are its Release's, so a message names the deployment, or the Build it runs
+ * when that Build has a name, instead of Cloud. Null on Comfy Cloud and
+ * outside Cloud.
  */
 function deploymentMessage(
-  source: { deploymentLabel?: string },
+  source: { deploymentLabel?: string; buildLabel?: string },
   key: string,
   fallback: string,
   params: CatalogParams = {}
@@ -59,11 +60,26 @@ function deploymentMessage(
   if (!source.deploymentLabel) return null
   return translateCatalogMessage(key, fallback, {
     ...params,
-    deployment: source.deploymentLabel
+    deployment: source.buildLabel ?? source.deploymentLabel
   })
 }
 
+function buildMessage(
+  source: { deploymentLabel?: string; buildLabel?: string },
+  key: string,
+  fallback: string
+): string | null {
+  if (!source.deploymentLabel || !source.buildLabel) return null
+  return translateCatalogMessage(key, fallback, { build: source.buildLabel })
+}
+
 function resolveMissingNodeDisplayMessage(source: MissingNodeSource): string {
+  const onBuild = buildMessage(
+    source,
+    'errorCatalog.missingErrors.missing_node.displayMessageBuild',
+    "These nodes aren't on {build}. Add their packs to it, or replace them."
+  )
+  if (onBuild) return onBuild
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_node.displayMessageDeployment',
@@ -222,6 +238,12 @@ function getMissingModelCount(source: MissingModelSource): number {
 }
 
 function resolveMissingModelDisplayMessage(source: MissingModelSource): string {
+  const onBuild = buildMessage(
+    source,
+    'errorCatalog.missingErrors.missing_model.displayMessageBuild',
+    "These models aren't on {build}. Add them to it, or open the node to choose one it has."
+  )
+  if (onBuild) return onBuild
   const onDeployment = deploymentMessage(
     source,
     'errorCatalog.missingErrors.missing_model.displayMessageDeployment',
