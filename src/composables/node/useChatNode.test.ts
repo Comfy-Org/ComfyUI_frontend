@@ -1,0 +1,235 @@
+import { render } from '@testing-library/vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, shallowReactive } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useChatNode } from '@/composables/node/useChatNode'
+import type { ChatNodeLifecycle } from '@/composables/node/useChatNode'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { api } from '@/scripts/api'
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+const mocks = vi.hoisted(() => {
+  const state: { graph: LGraph | null } = { graph: null }
+  return {
+    state,
+    fetchApi: vi.fn(),
+    queuePrompt: vi.fn(),
+    graphToPrompt: vi.fn(),
+    cancelJob: vi.fn()
+  }
+})
+vi.mock('@/scripts/app', () => ({
+  app: {
+    get rootGraph() {
+      return mocks.state.graph
+    },
+    graphToPrompt: mocks.graphToPrompt
+  }
+}))
+vi.mock('@/scripts/api', () => {
+  const bus = new EventTarget()
+  return {
+    api: {
+      clientId: 'rattus',
+      addEventListener: bus.addEventListener.bind(bus),
+      dispatchCustomEvent: (name: string, detail: unknown) =>
+        bus.dispatchEvent(new CustomEvent(name, { detail })),
+      fetchApi: mocks.fetchApi,
+      queuePrompt: mocks.queuePrompt,
+      cancelJob: mocks.cancelJob
+    }
+  }
+})
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  mocks.fetchApi.mockImplementation(async () => Response.json([]))
+})
+
+function setup() {
+  const graph = new LGraph()
+  mocks.state.graph = graph
+  const source = new LGraphNode('Chat Input')
+  source.type = 'ChatInput'
+  source.addOutput('text', 'STRING')
+  source.addOutput('state', 'MODEL_STATE')
+  const generator = new LGraphNode('Generate Text')
+  generator.type = 'TextGenerateV2'
+  generator.addInput('prompt', 'STRING')
+  generator.addInput('model_state', 'MODEL_STATE')
+  generator.addOutput('text', 'STRING')
+  generator.addOutput('thinking', 'STRING')
+  generator.addOutput('state', 'MODEL_STATE')
+  const chat = new LGraphNode('Chat')
+  chat.addInput('text', 'STRING')
+  chat.addInput('model_state', 'MODEL_STATE')
+  chat.addInput('user_message', 'STRING')
+  const filename = chat.addWidget('text', 'filename', 'chat', () => {})
+  graph.add(source)
+  graph.add(generator)
+  graph.add(chat)
+  source.connect(0, generator, 0)
+  source.connect(1, generator, 1)
+  generator.connect(0, chat, 0)
+  generator.connect(2, chat, 1)
+  source.connect(0, chat, 2)
+  const lifecycle = shallowReactive<ChatNodeLifecycle>({
+    revision: 0,
+    draft: '',
+    output: null
+  })
+  let session: ReturnType<typeof useChatNode> | undefined
+  const wrapper = render(
+    defineComponent({
+      setup() {
+        session = useChatNode(chat, lifecycle)
+        return {}
+      },
+      template: '<div />'
+    }),
+    {
+      global: {
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
+        ]
+      }
+    }
+  )
+  if (!session) throw new Error('Chat did not mount')
+  return { session, wrapper, filename, lifecycle, chat, generator, source }
+}
+
+describe('embedded Chat lifecycle', () => {
+  it('ignores a late history response after changing files and clears history and draft on Reset', async () => {
+    let resolveOld: ((value: Response) => void) | undefined
+    mocks.fetchApi.mockImplementation((url: string) => {
+      if (url.includes('filename=chat'))
+        return new Promise<Response>((resolve) => {
+          resolveOld = resolve
+        })
+      if (url.includes('filename=other'))
+        return Promise.resolve(
+          Response.json([
+            { message_id: 'other', kind: 'assistant', text: 'other chat' }
+          ])
+        )
+      return Promise.resolve(Response.json({ filename: 'other' }))
+    })
+    const { session, wrapper, filename, lifecycle } = setup()
+    filename.value = 'other'
+    lifecycle.revision++
+    await flushPromises()
+    resolveOld?.(
+      Response.json([
+        { message_id: 'stale', kind: 'assistant', text: 'old chat' }
+      ])
+    )
+    await flushPromises()
+    expect(session.messages.value.map(({ text }) => text)).toEqual([
+      'other chat'
+    ])
+    session.draft.value = 'discard'
+    await session.reset()
+    expect(session.messages.value).toEqual([])
+    expect(session.draft.value).toBe('')
+    expect(mocks.fetchApi).toHaveBeenLastCalledWith(
+      '/chat/reset',
+      expect.objectContaining({
+        body: JSON.stringify({ filename: 'other' })
+      })
+    )
+    wrapper.unmount()
+  })
+
+  it('submits a queued message once, filters previews by generator and prompt, and preserves final inline media', async () => {
+    const { session, wrapper, chat, source, generator } = setup()
+    await flushPromises()
+    const chatId = String(chat.id),
+      generatorId = String(generator.id),
+      inputId = String(source.id)
+    mocks.graphToPrompt.mockResolvedValue({
+      workflow: {},
+      output: {
+        [inputId]: { class_type: 'ChatInput', inputs: {} },
+        [generatorId]: {
+          class_type: 'TextGenerateV2',
+          inputs: { prompt: [inputId, 0] }
+        },
+        [chatId]: { class_type: 'Chat', inputs: { text: [generatorId, 0] } },
+        '99': { class_type: 'SaveImage', inputs: {} }
+      }
+    })
+    mocks.queuePrompt.mockImplementation(async () => {
+      api.dispatchCustomEvent('chat.waiting', {
+        prompt_id: 'turn',
+        request_id: 'request',
+        node_id: chatId,
+        input_node_id: inputId,
+        generator_node_id: generatorId,
+        filename: 'chat',
+        history: []
+      })
+      return { prompt_id: 'turn' }
+    })
+    session.draft.value = 'hello'
+    await Promise.all([session.send(), session.send()])
+    await flushPromises()
+    expect(mocks.queuePrompt).toHaveBeenCalledOnce()
+    expect(
+      Object.keys(mocks.queuePrompt.mock.calls[0][1].output)
+    ).not.toContain('99')
+    expect(session.draft.value).toBe('')
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: generatorId,
+      prompt_id: 'other',
+      text: 'wrong'
+    })
+    expect(session.messages.value).toEqual([])
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: generatorId,
+      prompt_id: 'turn',
+      text: 'private</think>reply'
+    })
+    expect(session.messages.value[0].text).toBe('reply')
+    const replacements = [
+      {
+        start: 0,
+        end: 18,
+        items: [
+          {
+            kind: 'image' as const,
+            filename: 'cat.png',
+            subfolder: '',
+            type: 'temp' as const
+          }
+        ]
+      }
+    ]
+    api.dispatchCustomEvent('chat.output', {
+      node_id: chatId,
+      prompt_id: 'turn',
+      message_id: `turn:${chatId}:assistant:0`,
+      kind: 'assistant',
+      text: '<image>cat</image>',
+      replacements
+    })
+    api.dispatchCustomEvent('execution_success', {
+      prompt_id: 'turn',
+      timestamp: 0
+    })
+    await flushPromises()
+    expect(session.messages.value).toHaveLength(1)
+    expect(session.messages.value[0].replacements).toEqual(replacements)
+    expect(session.run.value.phase).toBe('idle')
+    wrapper.unmount()
+    api.dispatchCustomEvent('progress_text', {
+      nodeId: generatorId,
+      prompt_id: 'turn',
+      text: 'late'
+    })
+    expect(session.messages.value[0].text).toBe('<image>cat</image>')
+  })
+})
