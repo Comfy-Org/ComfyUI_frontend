@@ -1,6 +1,6 @@
 <template>
   <div
-    class="absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-96 flex-col rounded-xl border border-border bg-popover p-1 text-left shadow-lg"
+    class="absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-112 flex-col rounded-xl border border-border bg-popover p-1 text-left shadow-lg"
     role="region"
     :aria-label="t('blankCanvasAgent.results')"
     :aria-busy="isPending"
