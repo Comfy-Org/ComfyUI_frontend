@@ -195,11 +195,8 @@ export function createNodeDefBuilder(
       })
     ),
     addMenuItem: adder('addMenuItem', (item: unknown) =>
-      checkedReadable(
-        'addMenuItem',
-        'a menu item object',
-        item,
-        checkedMenuItem
+      checkedReadable('addMenuItem', 'a menu item object', item, (given) =>
+        checkedMenuItem(given, pack)
       )
     ),
     setSerializeWidgets: adder('setSerializeWidgets', (serialize: unknown) => {

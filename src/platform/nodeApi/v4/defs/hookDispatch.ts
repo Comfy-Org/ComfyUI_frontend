@@ -18,7 +18,7 @@ import type {
 import type { HookInstaller, NodeType } from './extensions'
 import { connectionInstallers } from './connectionDispatch'
 import { createLifecycleDispatch } from './lifecycleDispatch'
-import { menuEntry } from './nodeMenu'
+import { menuEntry, packMenuSections } from './nodeMenu'
 import type { CheckedMenuItem } from './nodeMenu'
 import { pointerInstallers } from './pointerDispatch'
 import { propertyInstallers } from './propertyDispatch'
@@ -173,16 +173,15 @@ export function createHookDispatch(
         'addMenuItem',
         node,
         (item, handle) => ({
-          order: item.order,
+          item,
           entry: menuEntryReportedOnce(item, node, handle)
         })
       )
-      return entries
-        .flatMap((shown) =>
-          shown?.entry ? [{ ...shown, entry: shown.entry }] : []
+      return packMenuSections(
+        entries.flatMap((shown) =>
+          shown?.entry ? [{ item: shown.item, entry: shown.entry }] : []
         )
-        .sort((first, second) => first.order - second.order)
-        .map(({ entry }) => entry)
+      )
     }
   }
 }

@@ -91,7 +91,7 @@ export function createLifecycleDispatch({
       'setSerializeWidgets',
       node,
       (chosen) => chosen
-    ).findLast((chosen) => chosen !== undefined)
+    ).reduce<boolean | undefined>((last, chosen) => chosen ?? last, undefined)
     if (serialize !== undefined) node.serialize_widgets = serialize
     const event: NodeCreatedEvent = Object.freeze({
       restored: loading || saved !== undefined,

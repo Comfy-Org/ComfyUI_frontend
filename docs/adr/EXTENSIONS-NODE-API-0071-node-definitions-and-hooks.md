@@ -519,12 +519,49 @@ flowchart TD
     returns `true`; a label and a submenu function are asked then, with the
     node's handle, inside the listener isolation. An item whose function
     throws or gives something unusable is left out for that open and
-    reported the first time only. An empty submenu is not shown. Entries
-    sort by `order` (default 0), ties in insertion order. A
+    reported the first time only. An empty submenu is not shown. A
     `run`, in a submenu too, does nothing for a node removed since the menu
     opened, or once the extension that added the item is disposed: the entry
     the menu holds checks at the click that the item is still one of the
     node's, since disposal cannot reach a closure the menu kept.
+    - Where a pack's items go. The host's own sections stay as they are. The
+      menu's extension area gets one section per pack, packs sorted by display
+      name (the pack folder's name as the node source badge shows it, since
+      the registry's display name does not reach the editor). `order` is a
+      path, `'seed/2'` or `['seed', '2']`, compared segment by segment, two
+      numbers by value and anything else by code unit, a prefix first; none
+      counts as `'0'` and ties keep insertion order. It sorts only within its
+      own pack, so no pack can move ahead of another. Orders of two or more
+      segments are grouped by their first segment, with a divider between
+      groups; a one-segment order is a position among the pack's ungrouped
+      items, so the converter rewrites the old numbers (`order: 1` becomes
+      `order: '1'`) with no dividers between them. A pack with more than five
+      items shown (`PACK_MENU_ITEM_LIMIT`) is collapsed into one submenu named
+      after it, a divider between its groups; a submenu item inside it is
+      flattened to `Label › Item`, since the Nodes 2.0 menu nests one level
+      only. The 4.0 proposal's numeric `order`, compared across every pack,
+      is withdrawn and refused.
+      - Both menus are built from the canvas's `getNodeMenuOptions`. The
+        classic canvas shows that flat list itself; the Nodes 2.0 menu
+        (`useMoreOptionsMenu`) converts it and sorts it into the host's
+        sections with `buildStructuredMenu`, every entry with no host id
+        going to its "Extensions" section. The API marks each pack entry with
+        its section (`markExtensionMenuSection` in
+        `lib/litegraph/src/types/nodeMenu.ts`); the classic list puts the
+        sections after the node's own and legacy extension items, before
+        Clone, a divider around each, and the Nodes 2.0 menu puts them after
+        the legacy items in its Extensions section, a divider before each.
+        Legacy items keep their place: in the classic list where they put them
+        (a returned array at the top, a `push` after the host's items), in the
+        Nodes 2.0 menu first in the Extensions section, as before.
+      - V1 packs mostly add at the ends of the host menu (registry snapshot,
+        mxToolkit excluded): 307 packs only append or return items from the
+        extension hooks, 175 put them first (`unshift` or a returned array,
+        including kjnodes, rgthree, easy-use, VideoHelperSuite and Impact),
+        30 place them relative to a named host item (mostly after "Save
+        Image", "Shapes", "Outputs" or "Open Image", or before the first
+        divider), 5 at a fixed index and 7 remove or edit a host item (mostly
+        "Open in MaskEditor"). Placement in the host's sections is not built.
 32. `typeColor(type)` reads the host's link-color table
     (`LGraphCanvas.link_type_colors`); a missing or empty entry gives
     `undefined`, not the default link color.

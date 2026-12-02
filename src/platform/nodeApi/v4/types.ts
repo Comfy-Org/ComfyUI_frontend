@@ -487,8 +487,11 @@ interface NodeMenuEntry {
   readonly label: string | ((node: NodeHandle) => string)
   /** Shown only when this returns `true`. */
   when?(node: NodeHandle): boolean
-  /** Lower comes first; none counts as 0. Ties keep the order they were added in. */
-  readonly order?: number
+  /**
+   * Where the item sits among its pack's items: `'seed/2'` or `['seed', '2']`, compared segment by segment, numbers by
+   * value; none counts as `'0'`, and ties keep the order added. Items whose orders share a first segment of two or more form a group.
+   */
+  readonly order?: string | readonly string[]
 }
 
 interface NodeMenuCommand extends NodeMenuEntry {
