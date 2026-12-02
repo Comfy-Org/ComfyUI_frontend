@@ -1,11 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { spawnSync } from 'node:child_process'
 
-import { REDACTED } from '@/platform/telemetry/redact'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  REDACTED,
+  sanitizeDiagnosticText,
+  sanitizeSecrets
+} from '@/platform/telemetry/redact'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
 import type { ErrorReportData } from './errorReportUtil'
 import { generateErrorReport } from './errorReportUtil'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 const baseSystemStats: SystemStats = {
   system: {
@@ -122,16 +131,39 @@ describe('report source safety', () => {
     expect(report).not.toMatch(/ZGVtbzpwYXNz|private/)
   })
 
-  it('redacts an unterminated quoted value with many escapes promptly', () => {
-    const start = performance.now()
-    const report = generateErrorReport({
-      ...buildError(''),
-      exceptionMessage: 'token="' + '\\'.repeat(10_000)
-    })
+  it.for([
+    [`password=example'credential failure`, `password=${REDACTED} failure`],
+    [`password=example"credential failure`, `password=${REDACTED} failure`],
+    [`password="example credential`, `password="${REDACTED}"`],
+    [`password='example credential`, `password='${REDACTED}'`],
+    [`token=${REDACTED} failure`, `token=${REDACTED} failure`],
+    [`token="${REDACTED}" failure`, `token="${REDACTED}" failure`],
+    [`token='${REDACTED}' failure`, `token='${REDACTED}' failure`]
+  ])('redacts or preserves a credential marker in %s', ([text, expected]) => {
+    expect(sanitizeSecrets(text)).toBe(expected)
+    expect(sanitizeDiagnosticText(text)).toBe(expected)
+  })
 
-    expect(performance.now() - start).toBeLessThan(1000)
-    expect(report).toContain(`token=${REDACTED}`)
-    expect(report).not.toContain('\\')
+  it('redacts a long unterminated quoted value within a subprocess deadline', () => {
+    // A synchronous regex stall must be interrupted outside the executing thread.
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        `import { sanitizeDiagnosticText } from "./src/platform/telemetry/redact.ts"
+         process.stdout.write(sanitizeDiagnosticText(process.argv[1]))`,
+        'token="' + '\\'.repeat(10_000)
+      ],
+      { encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL' }
+    )
+
+    expect(result.error).toBeUndefined()
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(result.stdout).toBe(`token="${REDACTED}"`)
   })
 
   it('keeps log fences intact and truncates at a character boundary', () => {
@@ -149,10 +181,12 @@ describe('report source safety', () => {
   })
 
   it('keeps logs and the error when workflow serialization fails', () => {
+    vi.mocked(reportError).mockClear()
+    const privateCause = 'synthetic private workflow details'
     const error = buildError('runtime limit')
     Object.defineProperty(error, 'workflow', {
       get() {
-        throw new Error('unavailable workflow')
+        throw new Error(privateCause)
       }
     })
 
@@ -161,5 +195,19 @@ describe('report source safety', () => {
     expect(report).toContain('runtime limit')
     expect(report).toContain('RuntimeError')
     expect(report).toContain('_Source unavailable._')
+    expect(report).not.toContain(privateCause)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: 'Could not render diagnostic report section: workflow'
+      }),
+      {
+        surface: 'platform',
+        errorType: 'error_rendering_diagnostic_report_source'
+      }
+    )
+    const [[reportedError, options]] = vi.mocked(reportError).mock.calls
+    expect(reportedError).not.toHaveProperty('cause')
+    expect(String(reportedError)).not.toContain(privateCause)
+    expect(JSON.stringify(options)).not.toContain(privateCause)
   })
 })

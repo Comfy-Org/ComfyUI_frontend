@@ -40,8 +40,11 @@ export function sanitizeEventPayloads(value: unknown): unknown {
 const PRIVATE_VALUE_PATTERN =
   /(^|=)(\/|~|[A-Za-z]:[\\/]|\\\\|\.{1,2}[\\/])|:\/\//
 const BEARER_VALUE_PATTERN = /^(\s*bearer\s+)\S+\s*$/i
+// A quote opens a quoted value only at the start of that value. If it never
+// closes, mask through the end of the input. Only the escape branch consumes
+// backslashes, so an unterminated value cannot backtrack over escape splits.
 const SECRET_VALUE_PATTERN =
-  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:(?:bearer|basic)\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[^\\])*\2|['"]?[^\s,;'"]+)/gi
+  /((?:["']?)(?:token|secret|password|passwd|credential|api[-_]?key|authorization|auth|bearer|session|cookie|private)(?:["']?)\s*[:=]\s*)(?:(?:bearer|basic)\s+)?(?:(['"])(?:\\[\s\S]|(?!\2)[^\\])*(?:\2|\\?(?![\s\S]))|\[redacted by the debug report\]|[^\s,;'"][^\s,;]*)/gi
 function sanitizePrivateValue(value: string): string {
   if (PRIVATE_VALUE_PATTERN.test(value)) return REDACTED
   return sanitizeSecretAssignments(value)

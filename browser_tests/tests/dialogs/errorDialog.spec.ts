@@ -115,7 +115,11 @@ test.describe('Error dialog', () => {
   test('Should copy report to clipboard when "Copy to Clipboard" is clicked', async ({
     comfyPage
   }) => {
-    const errorDialog = await triggerConfigureError(comfyPage)
+    // Regression for https://github.com/Comfy-Org/ComfyUI_frontend/pull/24652
+    const errorDialog = await triggerConfigureError(
+      comfyPage,
+      `Load failed: token=example'credential; password="sample private value`
+    )
     await expect(errorDialog).toBeVisible()
 
     await errorDialog.getByTestId(TestIds.dialogs.errorDialogShowReport).click()
@@ -124,6 +128,13 @@ test.describe('Error dialog', () => {
     await interceptClipboardWrite(comfyPage.page)
 
     await errorDialog.getByTestId(TestIds.dialogs.errorDialogCopyReport).click()
+
+    const report = errorDialog.locator('pre')
+    await expect(report).toContainText(
+      'Load failed: token=[redacted by the debug report]; password="[redacted by the debug report]"'
+    )
+    await expect(report).not.toContainText("example'credential")
+    await expect(report).not.toContainText('sample private value')
 
     const reportText = await errorDialog.locator('pre').textContent()
     await expect

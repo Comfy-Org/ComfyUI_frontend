@@ -38,7 +38,7 @@ function renderSource(source: ReportSource, render: () => string): string {
       new Error(`Could not render diagnostic report section: ${source}`),
       {
         surface: 'platform',
-        errorType: 'diagnostic_report_source_failed'
+        errorType: 'error_rendering_diagnostic_report_source'
       }
     )
     return '_Source unavailable._'
