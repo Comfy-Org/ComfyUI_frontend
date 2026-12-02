@@ -6505,7 +6505,7 @@
     "videoGeneration": "Video generation",
     "audioGeneration": "Audio generation",
     "threeDGeneration": "3D generation",
-    "needsDownload": "Needs {size}",
+    "downloadSize": "{size} download",
     "partner": "Partner",
     "results": "Template and agent results",
     "recents": "Recents",

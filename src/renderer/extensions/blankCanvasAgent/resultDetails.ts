@@ -39,28 +39,27 @@ export function formatDownloadSize(bytes: number): string {
 }
 
 /**
- * The second line of a template search result: what it makes, the model
- * download it needs on local installs, and Partner. Apps just say App.
- * Anything the catalog does not say is left out.
+ * The second line of a template search result: what it makes, what is
+ * still to download, and Partner. Apps just say App. Anything not known is
+ * left out.
  */
 export function templateResultDetails(
   template: TemplateInfo,
   {
-    isCloud,
+    downloadBytes,
     t
   }: {
-    isCloud: boolean
+    downloadBytes?: number
     t: (key: string, values?: Record<string, string>) => string
   }
 ): string {
   if (template.isApp) return t('blankCanvasAgent.app')
   const generation = generationKey(template)
-  const size = template.size ?? 0
   return [
     generation ? t(`blankCanvasAgent.${generation}`) : undefined,
-    !isCloud && size > 0
-      ? t('blankCanvasAgent.needsDownload', {
-          size: formatDownloadSize(size)
+    downloadBytes
+      ? t('blankCanvasAgent.downloadSize', {
+          size: formatDownloadSize(downloadBytes)
         })
       : undefined,
     template.openSource === false ? t('blankCanvasAgent.partner') : undefined
