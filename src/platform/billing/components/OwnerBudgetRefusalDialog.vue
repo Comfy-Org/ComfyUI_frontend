@@ -65,6 +65,7 @@
         {{ t('g.close') }}
       </Button>
       <Button
+        v-if="canSetBudgets"
         as="a"
         variant="inverted"
         size="lg"
@@ -81,21 +82,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import type { ServerFact } from '@/platform/serverFacts/serverFact'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
 import {
   platformLink,
   platformLinkRel
 } from '@/platform/workspace/utils/platformLink'
 
-const { refusal, onClose } = defineProps<{
+const { refusal, canSetBudgets, onClose } = defineProps<{
   refusal: OwnerBudgetRefusal
+  canSetBudgets: ServerFact<'can_set_budgets'>
   onClose: () => void
 }>()
 
@@ -117,17 +120,21 @@ function scopeLabel(scopeKind: string): string {
   return te(key) ? t(key) : scopeKind
 }
 
-const ownerKey = `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
-const sentence = t(ownerKey, {
-  spent: credits(refusal.spentCredits),
-  limit: credits(refusal.limitCredits),
-  resetDate: formatResetDate(refusal.resetsAt)
+const body = computed(() => {
+  const ownerKey = canSetBudgets
+    ? `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
+    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${refusal.cap}`
+  const sentence = t(ownerKey, {
+    spent: credits(refusal.spentCredits),
+    limit: credits(refusal.limitCredits),
+    resetDate: formatResetDate(refusal.resetsAt)
+  })
+  return [
+    sentence,
+    t('subscription.plansLink.budgetRefused.runningJobsMayStop'),
+    ...(refusal.otherBudgets.length === 0
+      ? [t('subscription.plansLink.budgetRefused.owner.creditsDontRaiseBudget')]
+      : [])
+  ].join(' ')
 })
-const body = [
-  sentence,
-  t('subscription.plansLink.budgetRefused.runningJobsMayStop'),
-  ...(refusal.otherBudgets.length === 0
-    ? [t('subscription.plansLink.budgetRefused.owner.creditsDontRaiseBudget')]
-    : [])
-].join(' ')
 </script>
