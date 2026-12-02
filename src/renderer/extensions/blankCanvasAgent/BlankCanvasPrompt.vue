@@ -61,7 +61,6 @@
           <BlankCanvasResults
             v-if="isListShown && isListOpen"
             :query="trimmedQuery"
-            :matches
             :list
             :is-pending="isPending"
             :can-ask-agent="canAskAgent"
@@ -177,7 +176,7 @@ function onSearchFocusOut(event: FocusEvent): void {
 }
 
 const { saved } = useSavedWorkflows()
-const { matches, list, isPending, isListShown, enterTarget, moveActive } =
+const { list, isPending, isListShown, enterTarget, moveActive } =
   useBlankCanvasSearch(query, canAskAgent, saved)
 
 const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')

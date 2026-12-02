@@ -31,13 +31,11 @@ import { imageInputCount } from './templateMatch'
 
 const {
   template,
-  coverage,
   best = false,
   active = false,
   loading = false
 } = defineProps<{
   template: TemplateInfo
-  coverage?: number
   best?: boolean
   active?: boolean
   loading?: boolean
@@ -60,12 +58,7 @@ const details = computed(() => {
   return [
     kind,
     images > 0 ? t('blankCanvasAgent.needsImages', images) : undefined,
-    template.openSource === false ? t('blankCanvasAgent.partner') : undefined,
-    !best && coverage
-      ? t('blankCanvasAgent.percentMatch', {
-          percent: Math.round(coverage * 100)
-        })
-      : undefined
+    template.openSource === false ? t('blankCanvasAgent.partner') : undefined
   ]
     .filter(Boolean)
     .join(' · ')

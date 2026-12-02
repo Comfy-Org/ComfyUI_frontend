@@ -19,7 +19,7 @@ function renderBody(saved: { name: string }[]) {
     canAskAgent: true
   })
   render(BlankCanvasResultsBody, {
-    props: { list, matches: [], activeTarget: null },
+    props: { list, activeTarget: null },
     global: { plugins: [i18n] }
   })
 }

@@ -25,7 +25,6 @@
     <BlankCanvasResultsBody
       v-else
       :list
-      :matches
       :active-target
       :loading-template-id
       @open="emit('open', $event)"
@@ -55,7 +54,6 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import BlankCanvasResultsBody from './BlankCanvasResultsBody.vue'
 import { resultRowClass, resultRowLeadingClass } from './resultRowStyles'
 import BlankCanvasResultsFooter from './BlankCanvasResultsFooter.vue'
-import type { TemplateMatchResult } from './templateMatch'
 import type {
   BlankCanvasResultList,
   BlankCanvasTarget,
@@ -65,7 +63,6 @@ import { sameTarget } from './useBlankCanvasSearch'
 
 const {
   query,
-  matches,
   list,
   isPending,
   canAskAgent,
@@ -73,7 +70,6 @@ const {
   loadingTemplateId = null
 } = defineProps<{
   query: string
-  matches: TemplateMatchResult['matches']
   list: BlankCanvasResultList
   isPending: boolean
   canAskAgent: boolean

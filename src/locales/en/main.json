@@ -6501,7 +6501,6 @@
     "templates": "Workflow templates",
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
-    "percentMatch": "{percent}% match",
     "needsImages": "Needs an image | Needs {n} images",
     "partner": "Partner",
     "results": "Template and agent results",

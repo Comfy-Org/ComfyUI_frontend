@@ -23,7 +23,6 @@
         v-for="template in section.templates"
         :key="template.name"
         :template
-        :coverage="coverageOf(template)"
         :active="isActiveTemplate(template)"
         :loading="loadingTemplateId === template.name"
         @select="emit('open', template)"
@@ -53,7 +52,6 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasSavedResult from './BlankCanvasSavedResult.vue'
 import BlankCanvasTemplateResult from './BlankCanvasTemplateResult.vue'
-import type { TemplateMatchResult } from './templateMatch'
 import type {
   BlankCanvasResultList,
   BlankCanvasTarget,
@@ -64,12 +62,10 @@ import { sameTarget } from './useBlankCanvasSearch'
 
 const {
   list,
-  matches,
   activeTarget,
   loadingTemplateId = null
 } = defineProps<{
   list: BlankCanvasResultList
-  matches: TemplateMatchResult['matches']
   activeTarget: BlankCanvasTarget | null
   loadingTemplateId?: string | null
 }>()
@@ -100,14 +96,6 @@ const hasRows = computed(() =>
     (target) => target.kind === 'template' || target.kind === 'saved'
   )
 )
-
-const coverageByName = computed(
-  () => new Map(matches.map((match) => [match.template.name, match.coverage]))
-)
-
-function coverageOf(template: TemplateInfo): number | undefined {
-  return coverageByName.value.get(template.name)
-}
 
 function isActive(target: BlankCanvasTarget): boolean {
   return sameTarget(activeTarget, target)
