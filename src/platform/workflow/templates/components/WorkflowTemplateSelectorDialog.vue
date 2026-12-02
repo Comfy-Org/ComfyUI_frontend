@@ -645,7 +645,7 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
     ]
   }
   return (
-    serverView.value?.navItems ?? workflowTemplatesStore.navGroupedTemplates
+    serverBrowse.navItems.value ?? workflowTemplatesStore.navGroupedTemplates
   )
 })
 

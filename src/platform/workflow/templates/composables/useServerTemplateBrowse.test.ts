@@ -85,10 +85,14 @@ describe('useServerTemplateBrowse', () => {
   let scope: EffectScope
 
   function start(
-    changes: { type?: TemplateTypeFilter; sort?: TemplateSortMode } = {}
+    changes: {
+      type?: TemplateTypeFilter
+      sort?: TemplateSortMode
+      navItem?: string
+    } = {}
   ) {
     const input = {
-      navItem: ref<string | null>('foundation-image'),
+      navItem: ref<string | null>(changes.navItem ?? 'foundation-image'),
       type: ref<TemplateTypeFilter>(changes.type ?? 'all'),
       search: ref(''),
       models: ref<string[]>([]),
@@ -99,7 +103,7 @@ describe('useServerTemplateBrowse', () => {
     scope = effectScope()
     const browse = scope.run(() => useServerTemplateBrowse(input))
     if (!browse) throw new Error('useServerTemplateBrowse returned nothing')
-    return browse
+    return { ...browse, input }
   }
 
   function requested(): URLSearchParams[] {
@@ -162,10 +166,10 @@ describe('useServerTemplateBrowse', () => {
   )
 
   it('builds the sidebar from facets, with each category under its group', async () => {
-    const { view } = start()
+    const { view, navItems } = start()
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(view.value?.navItems).toEqual([
+    expect(navItems.value).toEqual([
       expect.objectContaining({ id: 'all' }),
       expect.objectContaining({ id: 'popular' }),
       expect.objectContaining({
@@ -191,6 +195,26 @@ describe('useServerTemplateBrowse', () => {
       hasMore: true
     })
     expect(view.value?.templates.map(({ name }) => name)).toEqual(['a', 'b'])
+  })
+
+  it('keeps the Extensions group and shows its local templates without a new catalog call', async () => {
+    const store = useWorkflowTemplatesStore()
+    Object.assign(store, {
+      extensionNavGroup: {
+        title: 'Extensions',
+        items: [{ id: 'extension-my-pack', label: 'my-pack' }]
+      }
+    })
+    const { view, navItems, input } = start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(navItems.value?.at(-1)).toMatchObject({ title: 'Extensions' })
+
+    input.navItem.value = 'extension-my-pack'
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(view.value).toBeUndefined()
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
   it('keeps every answer by name and uses its logos', async () => {

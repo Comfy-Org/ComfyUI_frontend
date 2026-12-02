@@ -250,6 +250,20 @@ describe('template tags', () => {
   })
 })
 
+const catalogItem = {
+  name: 'from-catalog',
+  title: 'From catalog',
+  description: 'From the catalog',
+  mediaType: 'image',
+  mediaSubtype: 'webp',
+  workflowUrl: '/api/v1/catalog/media/uid/1',
+  workflowSha256: 'sha',
+  thumbnailUrls: [],
+  inputUrls: {},
+  inputSha256: {},
+  category: { key: 'foundation-image', title: 'Image' }
+}
+
 function catalogCalls(): string[] {
   return vi
     .mocked(fetch)
@@ -277,6 +291,40 @@ describe('template source', () => {
     expect(catalogCalls()).toEqual([])
   })
 
+  it('keeps the Extensions group in catalog mode and shows its local templates', async () => {
+    sourceMocks.source = 'catalog'
+    const store = useWorkflowTemplatesStore()
+    const custom: typeof store.enhancedTemplates = [
+      {
+        name: 'custom-example',
+        sourceModule: 'my-pack',
+        title: 'Custom example',
+        description: 'From a custom node pack',
+        mediaType: 'image',
+        mediaSubtype: 'png'
+      }
+    ]
+    Object.assign(store, {
+      enhancedTemplates: [...store.enhancedTemplates, ...custom]
+    })
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? Response.json({ snapshot_id: 's', total: 1, items: [catalogItem] })
+        : Response.json({})
+    )
+    const user = userEvent.setup()
+    renderPicker()
+
+    await screen.findByTestId('template-workflow-from-catalog')
+    await user.click(await screen.findByText('my-pack'))
+
+    expect(screen.getByText('Extensions')).toBeTruthy()
+    expect(
+      await screen.findByTestId('template-workflow-custom-example')
+    ).toBeTruthy()
+    expect(catalogCalls()).toHaveLength(1)
+  })
+
   it('shows skeletons, not the empty state, until the first catalog answer, then its cards', async () => {
     sourceMocks.source = 'catalog'
     const answer = deferred<Response>()
@@ -300,21 +348,7 @@ describe('template source', () => {
       Response.json({
         snapshot_id: 's',
         total: 1,
-        items: [
-          {
-            name: 'from-catalog',
-            title: 'From catalog',
-            description: 'From the catalog',
-            mediaType: 'image',
-            mediaSubtype: 'webp',
-            workflowUrl: '/api/v1/catalog/media/uid/1',
-            workflowSha256: 'sha',
-            thumbnailUrls: [],
-            inputUrls: {},
-            inputSha256: {},
-            category: { key: 'foundation-image', title: 'Image' }
-          }
-        ]
+        items: [catalogItem]
       })
     )
 
