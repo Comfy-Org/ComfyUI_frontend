@@ -26,6 +26,8 @@ import type {
   AgentPaywallAction,
   AgentPaywallPresentation
 } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
+import { isOpenAskPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+import { isOwnLimitWait } from '@/workbench/extensions/agent/services/agent/turnWaitHint'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
@@ -44,6 +46,7 @@ import AgentCostNotice from './AgentCostNotice.vue'
 import NewChatScreen from './NewChatScreen.vue'
 import PanelHeader from './PanelHeader.vue'
 import RunNoticeBanner from './RunNoticeBanner.vue'
+import TurnWaitNotice from './TurnWaitNotice.vue'
 import AgentPaywallCard from './message/AgentPaywallCard.vue'
 
 const {
@@ -195,6 +198,25 @@ const targetNotice = computed(() => {
 
 const panelStore = useAgentPanelStore()
 const { view } = storeToRefs(panelStore)
+
+const visibleOwnLimitWait = computed(() => {
+  if (openingChat.value) return null
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]
+    if (
+      entry.role !== 'assistant' ||
+      !entry.streaming ||
+      entry.waitHint === undefined ||
+      !isOwnLimitWait(entry.waitHint) ||
+      entry.parts.some(isOpenAskPart)
+    )
+      continue
+    const key = `${entry.id}:${entry.waitHint.episode}`
+    if (panelStore.isTurnWaitDismissed(key)) return null
+    return { key, limit: entry.waitHint.limit }
+  }
+  return null
+})
 const showHistory = computed(() => view.value.screen === 'history')
 const showSkills = computed(() => view.value.screen === 'skills')
 const showChat = computed(() => view.value.screen === 'chat')
@@ -497,6 +519,11 @@ defineExpose({ addAttachment, updateAttachment, removeAttachment })
             @notice="emit('freeUseNotice', $event)"
           />
           <AgentCostNotice v-else-if="showAgentCostNotice" />
+          <TurnWaitNotice
+            v-if="visibleOwnLimitWait"
+            :limit="visibleOwnLimitWait.limit"
+            @dismiss="panelStore.dismissTurnWait(visibleOwnLimitWait.key)"
+          />
           <Composer
             ref="composerRef"
             :streaming
