@@ -452,11 +452,14 @@ export interface NodeDefBuilder {
     callback: (node: NodeHandle, candidate: ConnectCandidate) => boolean
   ): void
   /**
-   * One of a node's properties is about to be set, not restored by a load. Returns the value to store: `undefined` stores
-   * `event.value`, and the node's current value refuses the change. Each hook sees the value the one before it chose.
+   * Asked whether a value may be stored for a property, not for one a load restores; each hook sees the value the one before
+   * normalised it to, and the first refusal keeps the old value and shows its message. It only answers: an edit throws.
    */
-  onBeforePropertyChange(
-    callback: (node: NodeHandle, event: PropertyChangeEvent) => unknown
+  validateProperty(
+    callback: (
+      node: NodeHandle,
+      change: PropertyChangeEvent
+    ) => PropertyValidation
   ): void
   /** One of a node's properties was set, or restored from a saved workflow; `event.value` is what was stored. */
   onPropertyChanged(
@@ -559,6 +562,15 @@ export interface ConnectCandidate {
   /** The type of the slot at the other end, as a slot handle's `type` reads it. */
   readonly peerType: string
 }
+
+/**
+ * A `validateProperty` answer: `true` takes the value, `{ valid: true, value }` stores `value` instead, and
+ * `{ valid: false, message? }` refuses the change. Any other answer refuses it and is reported.
+ */
+export type PropertyValidation =
+  | true
+  | { readonly valid: true; readonly value: unknown }
+  | { readonly valid: false; readonly message?: string }
 
 export interface PropertyChangeEvent {
   readonly name: string

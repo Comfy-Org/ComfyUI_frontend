@@ -11,7 +11,8 @@ import type {
   NodeDef,
   NodeDefBuilder,
   NodeHandle,
-  PropertyChangeEvent
+  PropertyChangeEvent,
+  PropertyValidation
 } from '@/platform/nodeApi/v4/types'
 import type { IssuedPack } from '@/platform/nodeApi/v4/packs'
 import { checkedMenuItem } from './nodeMenu'
@@ -39,10 +40,10 @@ export interface HookCallbacks {
   ) => void
   onConnectionsChanged: (node: NodeHandle, event: ConnectionChangeEvent) => void
   canConnect: (node: NodeHandle, candidate: ConnectCandidate) => boolean
-  onBeforePropertyChange: (
+  validateProperty: (
     node: NodeHandle,
-    event: PropertyChangeEvent
-  ) => unknown
+    change: PropertyChangeEvent
+  ) => PropertyValidation
   onPropertyChanged: (node: NodeHandle, event: PropertyChangeEvent) => void
   onHover: (node: NodeHandle, hovering: boolean) => void
   onDoubleClick: (node: NodeHandle) => void
@@ -69,7 +70,7 @@ export const HOOK_NAMES = [
   'onResized',
   'onConnectionsChanged',
   'canConnect',
-  'onBeforePropertyChange',
+  'validateProperty',
   'onPropertyChanged',
   'onHover',
   'onDoubleClick',
@@ -114,7 +115,7 @@ export function createNodeDefBuilder(
     onResized: [],
     onConnectionsChanged: [],
     canConnect: [],
-    onBeforePropertyChange: [],
+    validateProperty: [],
     onPropertyChanged: [],
     onHover: [],
     onDoubleClick: [],
@@ -171,7 +172,7 @@ export function createNodeDefBuilder(
     onResized: hook('onResized'),
     onConnectionsChanged: hook('onConnectionsChanged'),
     canConnect: hook('canConnect'),
-    onBeforePropertyChange: hook('onBeforePropertyChange'),
+    validateProperty: hook('validateProperty'),
     onPropertyChanged: hook('onPropertyChanged'),
     onHover: hook('onHover'),
     onDoubleClick: hook('onDoubleClick'),

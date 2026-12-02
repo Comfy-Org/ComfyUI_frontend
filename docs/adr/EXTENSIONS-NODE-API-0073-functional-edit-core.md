@@ -152,7 +152,7 @@ flowchart TD
      (5 stored calls): the edit goes through `setProperty`, then removes the
      name, and deleting an absent property changes nothing and answers
      `true`. If the node or a pack's hook keeps a value (a refusal, or
-     `onBeforePropertyChange` storing another), `updateNode` answers `false` and the rest of the patch
+     `validateProperty` refusing it or storing another), `updateNode` answers `false` and the rest of the patch
      stays applied.
    - `position` and `size` need finite numbers, and a size cannot be
      negative. `size` goes through `node.setSize`, so `onResize` runs.

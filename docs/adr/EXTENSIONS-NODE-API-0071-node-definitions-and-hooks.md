@@ -267,10 +267,11 @@ is a subgraph placed as a node: `registerSubgraphNodeDef` does not call
       that added it, not by the function, so a function two extensions share
       is still called for the one that stays. A hook sees a frozen copy and changes the
       outcome only where its contract says (`canConnect` refuses with
-      `false`, `onSerialize` returns fields, `onBeforePropertyChange`
-      returns the value to store, `canDrop` answers `true`); with several
-      extensions any `false` refuses, returned fields merge in order, and
-      each `onBeforePropertyChange` sees the value the one before it chose.
+      `false`, `onSerialize` returns fields, `validateProperty` takes,
+      normalises or refuses the value, `canDrop` answers `true`); with
+      several extensions any `false` refuses, returned fields merge in
+      order, and each `validateProperty` sees the value the one before it
+      normalised to.
     - A dispatcher delivers only for a node whose type is the one it was made
       for: a class registered under another name that extends a registered
       class hears none of its hooks; extend that type. `onCreated` and menus
@@ -442,22 +443,36 @@ flowchart TD
 27. Property changes have a check and a notification, both delivered from
     the node's `onPropertyChanged`, which `setProperty` and each property
     `configure` restores call.
-    - `onBeforePropertyChange((node, { name, value }) => valueToStore)` runs
-      first, following the `onBefore…` convention of `onBeforeConnect`.
-      `value` is a lazy frozen copy as a workflow would save it. The hook
-      returns the value to store: `undefined` stores `value` as given, so a
-      hook that returns nothing changes nothing; the node's current value
-      refuses the change (the host puts the old value back and `setProperty`
-      answers `false`); any other value is stored as a copy. Each hook sees
-      the value the one before it chose. A value the workflow cannot save, or
-      a different value for a pack property of decision 45, is reported as a
-      failing hook and ignored. A deletion through `setProperty(name,
-      undefined)` is asked about with `value` `undefined`, and a hook that
-      returns a value keeps the property.
+    - `validateProperty((node, { name, value }) => true | { valid: true,
+      value } | { valid: false, message? })` runs first. It is the host's
+      question, so it has no `on` prefix (decision 26). `value` is a lazy
+      frozen copy as a workflow would save it. `true` takes the value;
+      `{ valid: true, value }` stores that value instead, as a copy; `{ valid:
+      false, message? }` refuses the change: the host puts the old value back,
+      `setProperty` answers `false`, and the host shows the message in a
+      warning toast. The toast, not the Properties panel, because a property
+      is set from many places (a pack's `setProperty`, a widget, the canvas
+      property dialog, the Properties panel, legacy code) and only the toast
+      reaches the user from all of them. Each hook sees the value the one
+      before it normalised to, and the first refusal wins: later hooks are
+      not asked. Any other answer (`undefined`, a bare value, `{ valid: true
+      }` without a value, a message that is not text), a hook that throws,
+      and a value the workflow cannot save are reported as a failing hook
+      and refuse the change: a check that cannot be read is not taken as
+      valid. It is pure and synchronous: an edit it makes throws (decision
+      28). It is not asked for a value a load restores, nor for `cnr_id`,
+      `aux_id` and `ver`, which no pack may change (decision 45). A
+      deletion through `setProperty(name, undefined)` is asked about with
+      `value` `undefined`, and `{ valid: true, value }` keeps the property.
     - `onPropertyChanged` is a pure notification of the value stored, after
       the checks.
     - The 4.0 proposal let `onPropertyChanged` replace the value with
       `event.setValue(value)`; it is withdrawn, and the check replaces it.
+    - Replaced: an earlier draft's `onBeforePropertyChange((node, { name,
+      value }) => valueToStore)`, where `undefined` stored the value as given
+      and returning the current value refused. An answer that says whether
+      the value is valid replaces a value that refused by equality, and a
+      refusal can carry a message.
       Converted packs call it at 2 sites (rgthree-comfy's fast actions button
       and power prompt), which the converter lists for a person.
       `reject()` is withdrawn too: one converted pack called it
@@ -759,8 +774,7 @@ flowchart TD
     stamp when it loads, the one exception to "a load never rewrites saved
     data" (decision 27). A pack cannot change `cnr_id`, `aux_id` or `ver`:
     `setProperty` and the edit core's property patch refuse those names with
-    a `TypeError`, and an `onBeforePropertyChange` that gives them another
-    value is reported and ignored.
+    a `TypeError`, and `validateProperty` is not asked about them.
 
 ## Known gaps in the current code
 

@@ -502,9 +502,9 @@ describe('a pack’s saved fields and identity', () => {
       const asked: string[] = []
       onTestFinished(
         api.comfy.defs.define(alpha, { type: 'Alpha/Guarded' }, (builder) =>
-          builder.onBeforePropertyChange((_, event) => {
+          builder.validateProperty((_, event) => {
             asked.push(event.name)
-            return 'edited'
+            return { valid: true, value: 'edited' }
           })
         )
       )

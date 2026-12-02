@@ -15,6 +15,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { createComfyApi } from '@/platform/nodeApi/v4/comfyApi'
 import type { ComfyApiHost } from '@/platform/nodeApi/v4/comfyApi'
 import type {
@@ -25,7 +26,9 @@ import type {
   DraggedFile,
   NodeDefBuilder,
   PackId,
-  PropertyChangeEvent
+  NodeHandle,
+  PropertyChangeEvent,
+  PropertyValidation
 } from '@/platform/nodeApi/v4/types'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { hostNodeDef, registerHostType } from './__fixtures__/hostNodeTypes'
@@ -460,7 +463,7 @@ describe('connection, property and pointer hooks', () => {
     })
   })
 
-  describe('onPropertyChanged and onBeforePropertyChange', () => {
+  describe('onPropertyChanged and validateProperty', () => {
     function changes(respond: (event: PropertyChangeEvent) => void = () => {}) {
       const events: PropertyChangeEvent[] = []
       extend((builder) =>
@@ -475,16 +478,24 @@ describe('connection, property and pointer hooks', () => {
     function checks(answer: (event: PropertyChangeEvent) => unknown) {
       const seen: PropertyChangeEvent[] = []
       extend((builder) =>
-        builder.onBeforePropertyChange((_, event) => {
-          seen.push(event)
-          return answer(event)
-        })
+        Reflect.apply(builder.validateProperty, builder, [
+          (_: NodeHandle, event: PropertyChangeEvent) => {
+            seen.push(event)
+            return answer(event)
+          }
+        ])
       )
       return seen
     }
 
-    const atMostTen = (event: PropertyChangeEvent) =>
-      Math.min(Number(event.value), 10)
+    const atMostTen = (event: PropertyChangeEvent): PropertyValidation => ({
+      valid: true,
+      value: Math.min(Number(event.value), 10)
+    })
+
+    function warnings() {
+      return useToast().toasts.filter((toast) => toast.kind === 'warning')
+    }
 
     it('hears a property set, with a frozen copy of the value', () => {
       const events = changes()
@@ -510,8 +521,8 @@ describe('connection, property and pointer hooks', () => {
       expect(events.map((event) => event.value)).toEqual([10])
     })
 
-    it('stores the value set when a check returns nothing', () => {
-      const seen = checks(() => undefined)
+    it('stores the value set when a check answers true', () => {
+      const seen = checks(() => true)
       const node = probe()
 
       node.setProperty('max', 50)
@@ -520,8 +531,8 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.max).toBe(50)
     })
 
-    it('refuses the change when a check returns the current value, and tells no listener', () => {
-      checks(() => 5)
+    it('refuses the change with a message: the old value stays, setProperty answers false, the host shows the message and no listener hears it', () => {
+      checks(() => ({ valid: false, message: 'Max must be at most 10' }))
       const events = changes()
       const node = probe()
       node.properties.max = 5
@@ -532,6 +543,105 @@ describe('connection, property and pointer hooks', () => {
 
       expect(node.properties.max).toBe(5)
       expect(events).toEqual([])
+      expect(warnings()).toEqual([
+        expect.objectContaining({ description: 'Max must be at most 10' })
+      ])
+    })
+
+    it('refuses without a message and shows nothing', () => {
+      checks(() => ({ valid: false }))
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(warnings()).toEqual([])
+    })
+
+    it.for([
+      { answer: undefined, name: 'nothing' },
+      { answer: 7, name: 'a bare value' },
+      { answer: { valid: true }, name: 'valid with no value' },
+      {
+        answer: { valid: false, message: 3 },
+        name: 'a message that is not text'
+      },
+      { answer: 'yes', name: 'text' }
+    ])('refuses and reports a check that answers $name', ({ answer }) => {
+      checks(() => answer)
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(TypeError),
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
+      )
+    })
+
+    it('refuses a change whose check throws, and reports it', () => {
+      checks(() => {
+        throw new Error('check failed')
+      })
+      const node = probe()
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('refuses an edit the check makes, and the failed check refuses the change', () => {
+      extend((builder) =>
+        builder.validateProperty((handle) => {
+          handle.setTitle('Checked')
+          return true
+        })
+      )
+      const node = probe()
+      node.title = 'Probe'
+      node.properties.max = 5
+
+      node.setProperty('max', 50)
+
+      expect(node.title).toBe('Probe')
+      expect(node.properties.max).toBe(5)
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'validateProperty only answers; it cannot edit.'
+        }),
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
+      )
+    })
+
+    it("ports rgthree's Seed clamp: randomMax at most 2^50 and randomMin at least -2^50", () => {
+      const LIMIT = 2 ** 50
+      extend((builder) =>
+        builder.validateProperty((_, { name, value }) => {
+          if (name === 'randomMax' && Number(value) > LIMIT)
+            return { valid: true, value: LIMIT }
+          if (name === 'randomMin' && Number(value) < -LIMIT)
+            return { valid: true, value: -LIMIT }
+          return true
+        })
+      )
+      const node = probe()
+      const handle = comfy.graph.node(String(node.id))
+      assert(handle)
+
+      expect(handle.setProperty('randomMax', 2 ** 60)).toBe(false)
+      handle.setProperty('randomMin', -(2 ** 60))
+      handle.setProperty('randomFor', 3)
+
+      expect(node.properties).toMatchObject({
+        randomMax: LIMIT,
+        randomMin: -LIMIT,
+        randomFor: 3
+      })
     })
 
     it('gives the listeners a pure notification: setValue and reject are gone', () => {
@@ -560,7 +670,7 @@ describe('connection, property and pointer hooks', () => {
     })
 
     it('keeps the value a check gives instead of a deletion', () => {
-      checks(() => 1)
+      checks(() => ({ valid: true, value: 1 }))
       const node = probe()
       node.properties.max = 5
       const handle = comfy.graph.node(String(node.id))
@@ -609,8 +719,8 @@ describe('connection, property and pointer hooks', () => {
       expect(node.properties.level).toBe(10)
     })
 
-    it('chains the checks: each sees the value the one before it chose', () => {
-      checks(() => 30)
+    it('chains the checks: each sees the value the one before it chose, and the first refusal wins', () => {
+      checks(() => ({ valid: true, value: 30 }))
       const second = checks(atMostTen)
       const node = probe()
 
@@ -618,29 +728,41 @@ describe('connection, property and pointer hooks', () => {
 
       expect(second[0].value).toBe(30)
       expect(node.properties.max).toBe(10)
+
+      checks(() => ({ valid: false, message: 'first' }))
+      const after = checks(() => ({ valid: false, message: 'second' }))
+      const next = probe()
+      next.properties.max = 1
+
+      next.setProperty('max', 5)
+
+      expect(next.properties.max).toBe(1)
+      expect(after).toEqual([])
+      expect(warnings().map((toast) => toast.description)).toEqual(['first'])
     })
 
-    it('reports a value a workflow cannot save, and stores the value set', () => {
-      checks(() => 10n)
+    it('refuses and reports a value a workflow cannot save', () => {
+      checks(() => ({ valid: true, value: 10n }))
       const node = probe()
+      node.properties.max = 5
 
       node.setProperty('max', 50)
 
-      expect(node.properties.max).toBe(50)
+      expect(node.properties.max).toBe(5)
       expect(reportError).toHaveBeenCalledWith(
         expect.any(TypeError),
-        expect.objectContaining({ tags: { event: 'onBeforePropertyChange' } })
+        expect.objectContaining({ tags: { event: 'validateProperty' } })
       )
     })
 
-    it('reports a check that replaces a pack property, and stores the value set', () => {
-      checks(() => 'other-pack')
+    it('is not asked about a pack property, which no pack may change', () => {
+      const seen = checks(() => ({ valid: false }))
       const node = probe()
 
       node.setProperty('cnr_id', 'mine')
 
       expect(node.properties.cnr_id).toBe('mine')
-      expect(reportError).toHaveBeenCalledOnce()
+      expect(seen).toEqual([])
     })
 
     it('gives every hook one frozen copy of the new value, apart from the value set', () => {

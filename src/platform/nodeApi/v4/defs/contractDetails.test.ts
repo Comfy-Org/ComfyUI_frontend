@@ -302,7 +302,7 @@ describe('contract details', () => {
       const replacement = { nested: [1] }
       onTestFinished(
         defs.extend(packId, type, (builder) =>
-          builder.onBeforePropertyChange(() => replacement)
+          builder.validateProperty(() => ({ valid: true, value: replacement }))
         )
       )
       const node = added(type)
