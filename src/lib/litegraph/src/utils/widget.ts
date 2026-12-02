@@ -1,14 +1,15 @@
-import type { LGraphNode } from '@/lib/litegraph/src/types/entityRegistry'
+import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 
+import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type {
-  IBaseWidget,
-  IWidgetOptions,
-  TWidgetValue
-} from '@/lib/litegraph/src/types/widgets'
-import type { WidgetRenderState } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@/types/widgetId'
+  WidgetRenderer,
+  WidgetRenderState
+} from '@/stores/widgetValueStore'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { UUID } from '@/utils/uuid'
 
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
 import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
 
 /**
@@ -42,54 +43,76 @@ export function formatNumericWidgetValue(
   return coerceNumericWidgetValue(value).toFixed(precision)
 }
 
-function coerceNumericString(value: string): number | string {
-  if (!/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*$/i.test(value))
-    return value
-  const parsed = Number(value)
-  const representable = Number.isInteger(parsed)
-    ? Number.isSafeInteger(parsed)
-    : Number.isFinite(parsed)
-  return representable ? parsed : value
+function localeNumberSymbols(locale: string) {
+  const format = new Intl.NumberFormat(locale)
+  const parts = format.formatToParts(-1111111.1)
+  const symbol = (type: Intl.NumberFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value
+  return {
+    digits: Array.from({ length: 10 }, (_, digit) => format.format(digit)),
+    decimal: symbol('decimal') ?? '.',
+    group: symbol('group'),
+    minusSign: symbol('minusSign') ?? '-',
+    bidiMarks: parts
+      .filter((part) => part.type === 'literal')
+      .map((part) => part.value)
+  }
 }
 
-function coerceBooleanString(value: string): boolean | string {
-  switch (value.trim().toLowerCase()) {
-    case 'true':
-      return true
-    case 'false':
-      return false
-    default:
-      return value
-  }
+function escapeForCharacterClass(chars: string) {
+  return chars.replace(/[\\\]^-]/g, '\\$&')
+}
+
+function resolveSeparators(
+  numberToken: string,
+  decimals: ReadonlySet<string>,
+  groups: ReadonlySet<string>
+) {
+  const chars = Array.from(numberToken)
+  const decimalIndex = chars.findLastIndex(
+    (char) =>
+      decimals.has(char) && chars.indexOf(char) === chars.lastIndexOf(char)
+  )
+  return chars
+    .map((char, index) =>
+      index === decimalIndex ? '.' : groups.has(char) ? '' : char
+    )
+    .join('')
+}
+
+function toAsciiNumber(input: string, locales: readonly string[]) {
+  const symbols = locales.map(localeNumberSymbols)
+  const decimals = new Set(['.', ...symbols.map(({ decimal }) => decimal)])
+  const groups = new Set(
+    symbols.flatMap(({ group }) => (group === undefined ? [] : [group]))
+  )
+  const replacements = new Map(
+    symbols.flatMap(({ digits, minusSign, bidiMarks }) => [
+      ...digits.map<[string, string]>((digit, value) => [digit, `${value}`]),
+      ...bidiMarks.map<[string, string]>((mark) => [mark, '']),
+      [minusSign, '-'] satisfies [string, string]
+    ])
+  )
+  const separators = escapeForCharacterClass([...decimals, ...groups].join(''))
+  return Array.from(input, (char) => replacements.get(char) ?? char)
+    .join('')
+    .replace(new RegExp(`[\\d${separators}]+`, 'gu'), (numberToken) =>
+      resolveSeparators(numberToken, decimals, groups)
+    )
 }
 
 /**
- * Converts a saved numeric or `true`/`false` string to the value type of a
- * numeric or toggle widget, and returns any other value unchanged.
+ * Parses a typed number or arithmetic expression, also accepting the digits,
+ * decimal and group separators, and minus sign of each of `locales`. In each
+ * number, the last decimal separator that appears only once is the decimal
+ * point and group separators are removed; any other separator is invalid.
  */
-export function coerceRestoredWidgetValue(
-  widget: Pick<IBaseWidget, 'type' | 'options'>,
-  value: TWidgetValue
-): TWidgetValue {
-  if (typeof value !== 'string') return value
-  switch (widget.type) {
-    case 'toggle':
-      return coerceBooleanString(value)
-    case 'number':
-    case 'slider':
-    case 'knob':
-    case 'gradientslider':
-      return coerceNumericString(value)
-    case 'color':
-      return 'format' in widget.options && widget.options.format === 'int'
-        ? coerceNumericString(value)
-        : value
-    default:
-      return value
-  }
-}
-
-export function evaluateInput(input: string): number | undefined {
+export function evaluateInput(
+  rawInput: string,
+  locales: readonly string[] = navigator.languages
+): number | undefined {
+  const input = toAsciiNumber(rawInput, locales)
+  if (input.trim() === '' && rawInput.trim() !== '') return undefined
   const result = evaluateMathExpression(input)
   if (result !== undefined) {
     if (!isFinite(result)) return undefined
@@ -128,12 +151,49 @@ function isDOMBackedWidget(widget: Readonly<IBaseWidget>): boolean {
   )
 }
 
-export function deriveWidgetRenderState(
+function prefersDOMElement(widget: Readonly<IBaseWidget>): boolean {
+  return (
+    isDOMBackedWidget(widget) &&
+    'element' in widget &&
+    !!widget.element &&
+    !(
+      'vueNodeRenderer' in widget.options &&
+      widget.options.vueNodeRenderer === 'native'
+    )
+  )
+}
+
+/** The renderer a live widget demands over the one registered for its type, if any. */
+export function widgetRenderer(
   widget: Readonly<IBaseWidget>
+): WidgetRenderer | undefined {
+  if (prefersDOMElement(widget)) return 'dom'
+  if (!isDOMBackedWidget(widget) && typeof widget.draw === 'function')
+    return 'legacy'
+  return undefined
+}
+
+/** The id of the control-after-generate widget linked to a widget, if any. */
+export function controlWidgetId(
+  widget: Readonly<IBaseWidget>,
+  id: WidgetId | undefined
+): WidgetId | undefined {
+  const control = widget.linkedWidgets?.find(
+    (linked) => linked[IS_CONTROL_WIDGET]
+  )
+  if (!control || !id) return undefined
+  const { graphId, nodeId } = parseWidgetId(id)
+  return widgetId(graphId, nodeId, control.name)
+}
+
+export function deriveWidgetRenderState(
+  widget: Readonly<IBaseWidget>,
+  id: WidgetId | undefined
 ): WidgetRenderState {
   return {
-    hasLayoutSize: typeof widget.computeLayoutSize === 'function',
+    control: controlWidgetId(widget, id),
     isDOMWidget: isDOMBackedWidget(widget),
+    renderer: widgetRenderer(widget),
     tooltip: widget.tooltip
   }
 }

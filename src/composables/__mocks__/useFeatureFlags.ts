@@ -1,7 +1,7 @@
 import { onTestFinished, vi } from 'vitest'
 import { computed, reactive, watchEffect } from 'vue'
 
-import type { useFeatureFlags as realUseFeatureFlags } from '../useFeatureFlags'
+import type { useFeatureFlags as realUseFeatureFlags } from '@/composables/useFeatureFlags'
 
 export const startFeatureFlagTelemetry = vi.fn(() => watchEffect(() => {}))
 
@@ -15,35 +15,45 @@ const defaultFlags: FeatureFlags = {
   assetDeletionEnabled: false,
   privateModelsEnabled: false,
   onboardingSurveyEnabled: false,
-  linearToggleEnabled: false,
+  signedOutRerouteEnabled: false,
   partnerNodeGovernanceEnabled: false,
   partnerRunGateEnabled: false,
   partnerNodeTokenEnabled: false,
+  deploymentStartEnabled: false,
   userSecretsEnabled: false,
   nodeReplacementsEnabled: false,
+  deployToCloud: false,
+  openOnCloudEnabled: false,
+  openOnCloudModelUploadEnabled: false,
+  openOnCloudUseLocalAgentEnabled: false,
   nodeLibraryEssentialsEnabled: false,
   comfyHubUploadEnabled: false,
   comfyHubProfileGateEnabled: false,
+  deploymentCompatibilityMarksEnabled: false,
+  lateCustomNodesEnabled: false,
+  customDeploymentsEditorEnabled: false,
+  runtimeLibraryModelsEnabled: false,
+  modelUploadFolders: [],
   hostedBillingDestination: 'stripe',
   hostedBillingWebEnabled: false,
   showSignInButton: undefined,
-  unifiedCloudAuthEnabled: false,
-  unifiedWebSessionEnabled: false,
   ssoEnabled: false,
+  webSessionLapseRecoveryEnabled: false,
   localWebSsoEnabled: false,
+  localMcpConnectEnabled: false,
   billingControlEnabled: false,
   memberCreditLimitsEnabled: false,
-  billingSdkTopupEnabled: false,
-  billingSdkTopupRailEnabled: false,
-  billingSdkSubscriptionEnabled: false,
+  workspaceBudgetsHardCapsEnabled: false,
+  billingNewUxEnabled: false,
+  billingAutoTopUpAtCheckoutEnabled: false,
+  billingSdkRailEnabled: false,
   unifiedBillingSettingsEnabled: false,
-  autoTopUpEnabled: false,
-  billingSdkSubscriptionRailEnabled: false,
+  oauthConsentSwitchAccountEnabled: false,
   v1PaymentRecovery: false,
   signupTurnstileMode: 'off',
   supportsModelTypeTags: false,
-  onboardingTourEnabled: false,
   assetsEnabled: false,
+  agentCrdtDebugEnabled: false,
   agentInAppExperienceEnabled: false
 }
 

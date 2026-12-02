@@ -9,10 +9,10 @@
 import { zBillingBalanceResponse } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
-import type { BillingResult, BillingTransport } from './billingContracts.js'
-import type { BillingScope, BillingScopeSource } from './billingScope.js'
-import { createScopedReader } from './scopedReader.js'
-import { wireCents } from './wireCents.js'
+import type { BillingResult, BillingTransport } from './billingContracts'
+import type { BillingScope, BillingScopeSource } from './billingScope'
+import { createScopedReader } from './scopedReader'
+import { wireCents } from './wireCents'
 
 export const CREDITS_ROUTE = '/billing/balance'
 
@@ -33,6 +33,11 @@ export interface CreditsSnapshot {
 
 export interface CreditsReadOptions {
   readonly signal?: AbortSignal
+  /**
+   * Start a new request instead of joining one in flight. The older request
+   * stops publishing.
+   */
+  readonly fresh?: boolean
 }
 
 export interface CreditsReader {
@@ -74,11 +79,15 @@ export function createCreditsReader(
     project: ({ data }, scope) => ({
       status: 'ok',
       value: { balance: data, scope, readAt: now() }
-    })
+    }),
+    publish: (value, fenced) => (fenced ? undefined : value)
   })
 
   return {
-    read: reader.read,
+    read: (readOptions) => {
+      if (readOptions?.fresh === true) reader.fenceInFlight({ detach: true })
+      return reader.read(readOptions)
+    },
     getSnapshot: reader.getSnapshot,
     dispose: reader.dispose
   }

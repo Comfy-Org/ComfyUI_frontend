@@ -3,53 +3,221 @@ vi.mock(import('@/composables/auth/useAuthDialogs'))
 vi.mock(import('@/scripts/api'))
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/stores/authStore'
-import type { AuthCredential, AuthHeader, AuthScheme } from '@/types/authTypes'
+import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type {
+  AuthCredential,
+  AuthHeader,
+  AuthScheme
+} from '@comfyorg/api-client/authTypes'
 
 import {
   agentSocketAuthParams,
   ensureSignedIn,
+  agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
+  hasAgentCredential,
+  peekLastAgentCredential,
   withAgentAuth
 } from './agentAuth'
 
 beforeEach(() => {
   distribution.isCloud = false
+  localStorage.removeItem('comfy_api_key')
 })
 
 function userHeader(header: AuthHeader | null): void {
   vi.spyOn(useAuthStore(), 'getUserAuthHeader').mockResolvedValue(header)
 }
 
+function workspaceToken(token: string | undefined | Error): void {
+  const spy = vi.spyOn(useAuthStore(), 'getWorkspaceAuthTokenOrThrow')
+  if (token instanceof Error) spy.mockRejectedValue(token)
+  else if (token === undefined)
+    spy.mockRejectedValue(new AuthStoreError('not authenticated'))
+  else spy.mockResolvedValue(token)
+}
+
+function storedApiKey(key: string): void {
+  Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
+  vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue({
+    'X-API-KEY': key
+  })
+}
+
+type CreateCustomerResponse = Awaited<
+  ReturnType<ReturnType<typeof useAuthStore>['createCustomer']>
+>
+
+function validationPending(): () => Promise<void> {
+  let resolveValidation: (value: CreateCustomerResponse) => void = () => {}
+  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
+    new Promise((resolve) => {
+      resolveValidation = resolve
+    })
+  )
+  return async () => {
+    resolveValidation({ id: 'api-key-user' })
+    await vi.waitFor(() =>
+      expect(useApiKeyAuthStore().isAuthenticated).toBe(true)
+    )
+  }
+}
+
+function signInPersonal(): void {
+  useAuthStore().currentUser = fromPartial<User>({ uid: 'user-a' })
+  userHeader({ Authorization: 'Bearer personal-id-token' })
+}
+
+const missingWorkspaceTokens = [
+  { label: 'no workspace token', token: undefined, apiKey: false },
+  {
+    label: 'a workspace token that failed to mint',
+    token: new Error('token exchange failed'),
+    apiKey: false
+  },
+  {
+    label: 'no workspace token and a stored API key',
+    token: undefined,
+    apiKey: true
+  }
+]
+
+function signInWithout(token: undefined | Error, apiKey: boolean) {
+  signInPersonal()
+  if (apiKey) storedApiKey('comfyui-key')
+  workspaceToken(token)
+}
+
+describe('agentSettingsAuthHeader', () => {
+  it('carries the workspace bearer off-cloud, not the personal header', async () => {
+    signInPersonal()
+    workspaceToken('workspace-token')
+
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      Authorization: 'Bearer workspace-token'
+    })
+  })
+
+  it('sends a stored API key as itself off-cloud', async () => {
+    storedApiKey('comfyui-key')
+
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      'X-API-KEY': 'comfyui-key'
+    })
+  })
+
+  it('uses the workspace header on cloud', async () => {
+    distribution.isCloud = true
+    vi.spyOn(useAuthStore(), 'getWorkspaceAuthHeader').mockResolvedValue({
+      Authorization: 'Bearer cloud-workspace'
+    })
+
+    await expect(agentSettingsAuthHeader()).resolves.toEqual({
+      Authorization: 'Bearer cloud-workspace'
+    })
+  })
+
+  it.for(missingWorkspaceTokens)(
+    'resolves null rather than rejecting with $label',
+    async ({ token, apiKey }) => {
+      signInWithout(token, apiKey)
+
+      await expect(agentSettingsAuthHeader()).resolves.toBeNull()
+    }
+  )
+
+  it('resolves null when the cloud workspace header cannot be obtained', async () => {
+    distribution.isCloud = true
+    vi.spyOn(useAuthStore(), 'getWorkspaceAuthHeader').mockRejectedValue(
+      new Error('token exchange failed')
+    )
+
+    await expect(agentSettingsAuthHeader()).resolves.toBeNull()
+  })
+})
+
+describe('hasAgentCredential', () => {
+  it('is false with no account and no stored key, which is what opens the sign-in dialog', () => {
+    expect(hasAgentCredential()).toBe(false)
+  })
+
+  it('is true for a signed-in account', () => {
+    Object.assign(useAuthStore(), { isAuthenticated: true })
+
+    expect(hasAgentCredential()).toBe(true)
+  })
+
+  it('is true for a stored API key with no account', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-persisted')
+    const keys = useApiKeyAuthStore()
+
+    try {
+      expect(keys.getAuthHeader()).toEqual({
+        'X-API-KEY': 'comfyui-persisted'
+      })
+      expect(hasAgentCredential()).toBe(true)
+    } finally {
+      await finishValidation()
+    }
+  })
+
+  it('is true for a persisted key still validating, while the credential is not', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
+    const keys = useApiKeyAuthStore()
+
+    try {
+      expect(keys.isAuthenticated).toBe(false)
+      expect(hasAgentCredential()).toBe(true)
+      await expect(agentSettingsAuthHeader()).resolves.toBeNull()
+    } finally {
+      await finishValidation()
+    }
+  })
+})
+
 describe('withAgentAuth', () => {
   it.for<{
     account: string
-    header: AuthHeader
+    signIn: () => void
     name: string
     value: string
     credential: AuthCredential
   }>([
     {
-      account: 'a signed-in session',
-      header: { Authorization: 'Bearer id-token' },
+      account: 'a workspace session',
+      signIn: () => {
+        signInPersonal()
+        workspaceToken('workspace-token')
+      },
       name: 'Authorization',
-      value: 'Bearer id-token',
+      value: 'Bearer workspace-token',
       credential: 'bearer'
     },
     {
       account: 'an API-key session',
-      header: { 'X-API-KEY': 'comfyui-key' },
+      signIn: () => storedApiKey('comfyui-key'),
       name: 'X-API-KEY',
       value: 'comfyui-key',
       credential: 'api-key'
     }
   ])(
-    "sends $account's user auth header, keeping the request's own",
-    async ({ header, name, value, credential }) => {
-      userHeader(header)
+    "sends $account's credential, keeping the request's own headers",
+    async ({ signIn, name, value, credential }) => {
+      signIn()
       const reported: AuthCredential[] = []
       const schemes: AuthScheme[] = []
 
@@ -72,9 +240,32 @@ describe('withAgentAuth', () => {
     }
   )
 
+  it.for(missingWorkspaceTokens)(
+    'fails closed for a signed-in session with $label',
+    async ({ token, apiKey }) => {
+      signInWithout(token, apiKey)
+
+      await expect(withAgentAuth({ method: 'POST' })).rejects.toThrow(
+        token ?? AuthStoreError
+      )
+    }
+  )
+
+  it('sends nothing for a signed-out user whose last workspace is still selected', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
+    workspaceToken(undefined)
+
+    const headers = new Headers(
+      (await withAgentAuth({ method: 'POST' })).headers
+    )
+
+    expect(headers.has('Authorization')).toBe(false)
+  })
+
   it('leaves a cloud request to fetchApi, never attaching the personal token', async () => {
     distribution.isCloud = true
-    userHeader({ Authorization: 'Bearer personal-id-token' })
+    signInPersonal()
+    workspaceToken('workspace-token')
 
     const init = await withAgentAuth({ method: 'GET' })
 
@@ -83,7 +274,7 @@ describe('withAgentAuth', () => {
   })
 
   it('sends nothing and leaves the redirect policy alone for a signed-out user', async () => {
-    userHeader(null)
+    workspaceToken(undefined)
 
     const init = await withAgentAuth({ method: 'GET' })
 
@@ -91,31 +282,62 @@ describe('withAgentAuth', () => {
     expect(new Headers(init.headers).has('X-API-KEY')).toBe(false)
     expect(init.redirect).toBeUndefined()
   })
+
+  it('remembers the attached credential for a later owner handoff (BE-25360)', async () => {
+    storedApiKey('comfyui-key')
+
+    await withAgentAuth({ method: 'GET' })
+
+    expect(peekLastAgentCredential()).toBe('comfyui-key')
+  })
+
+  it('leaves the last remembered credential alone for a signed-out request', async () => {
+    storedApiKey('comfyui-key')
+    await withAgentAuth({ method: 'GET' })
+
+    workspaceToken(undefined)
+    Object.assign(useApiKeyAuthStore(), { isAuthenticated: false })
+    vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue(null)
+    await withAgentAuth({ method: 'GET' })
+
+    expect(peekLastAgentCredential()).toBe('comfyui-key')
+  })
 })
 
 describe('agentSocketAuthParams', () => {
-  it.for<{ label: string; header: AuthHeader; token: string }>([
+  it.for<{ label: string; signIn: () => void; token: string }>([
     {
-      label: 'a bearer token',
-      header: { Authorization: 'Bearer id-token' },
-      token: 'id-token'
+      label: 'the workspace token',
+      signIn: () => {
+        signInPersonal()
+        workspaceToken('workspace-token')
+      },
+      token: 'workspace-token'
     },
     {
       label: 'an API key',
-      header: { 'X-API-KEY': 'comfyui-key' },
+      signIn: () => storedApiKey('comfyui-key'),
       token: 'comfyui-key'
     }
-  ])(
-    'passes the user credential as the token off-cloud: $label',
-    async ({ header, token }) => {
-      userHeader(header)
+  ])('passes $label as the token off-cloud', async ({ signIn, token }) => {
+    signIn()
 
-      expect((await agentSocketAuthParams())?.get('token')).toBe(token)
+    expect((await agentSocketAuthParams())?.get('token')).toBe(token)
+  })
+
+  it.for(missingWorkspaceTokens)(
+    'fails closed for a signed-in session with $label',
+    async ({ token, apiKey }) => {
+      signInWithout(token, apiKey)
+
+      await expect(agentSocketAuthParams()).rejects.toThrow(
+        token ?? AuthStoreError
+      )
     }
   )
 
   it('connects without a token when signed out', async () => {
-    userHeader(null)
+    workspaceToken(undefined)
 
     expect((await agentSocketAuthParams())?.has('token')).toBe(false)
   })
@@ -177,6 +399,27 @@ describe('ensureSignedIn', () => {
     await expect(ensureSignedIn()).resolves.toBe(false)
   })
 
+  it('reports the failure that kept the sign-in dialog from opening', async () => {
+    const failure = new Error('chunk failed')
+    userHeader(null)
+    vi.mocked(useAuthDialogs().showSignInDialog).mockRejectedValue(failure)
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(reportError).toHaveBeenCalledWith(failure, {
+      surface: 'agent',
+      errorType: 'failure_opening_agent_sign_in_dialog',
+      level: 'warning'
+    })
+  })
+
+  it('does not report when the user simply declines to sign in', async () => {
+    userHeader(null)
+    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it.for([
     { mode: 'development', proxyCredential: 'true', asks: false },
     { mode: 'development', proxyCredential: '', asks: true },
@@ -195,4 +438,37 @@ describe('ensureSignedIn', () => {
       )
     }
   )
+})
+
+describe('agentSettingsCredentialRail', () => {
+  it('names the signed-out rail off Cloud without an account', () => {
+    expect(agentSettingsCredentialRail()).toBe('signed_out')
+  })
+
+  it('names the workspace token rail for a signed-in local account', () => {
+    signInPersonal()
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
+
+  it('names the API key rail when only a stored key signs the tab in', () => {
+    storedApiKey('stored-key')
+    expect(agentSettingsCredentialRail()).toBe('api_key')
+  })
+
+  it('names the workspace token rail on Cloud even with a web session provider', () => {
+    distribution.isCloud = true
+    const restore = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({})
+    )
+    try {
+      expect(agentSettingsCredentialRail()).toBe('workspace_token')
+    } finally {
+      restore()
+    }
+  })
+
+  it('names the workspace token rail on Cloud', () => {
+    distribution.isCloud = true
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
 })

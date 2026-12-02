@@ -1,4 +1,4 @@
-import { useReleaseStore } from '../common/releaseStore'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 beforeEach(() => {
   Object.assign(useReleaseStore(), {
     recentRelease: null as ReleaseNote | null
@@ -9,7 +9,7 @@ beforeEach(() => {
   Object.assign(useReleaseStore(), { releases: [] })
   vi.mocked(useReleaseStore().fetchReleases).mockResolvedValue(undefined)
 })
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +19,7 @@ import { createI18n } from 'vue-i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useErrorHandling } from '@/composables/useErrorHandling'
 
-import type { ReleaseNote } from '../common/releaseService'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
 import ReleaseNotificationToast from './ReleaseNotificationToast.vue'
 
 vi.hoisted(() => {
@@ -45,10 +45,6 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages }
 })
-
-vi.mock(import('@/utils/formatUtil'), () => ({
-  formatVersionAnchor: vi.fn((version: string) => version.replace(/\./g, ''))
-}))
 
 vi.mock(import('@/utils/markdownRendererUtil'), () => ({
   renderMarkdownToHtml: vi.fn((content: string) => `<div>${content}</div>`)
@@ -146,7 +142,7 @@ describe('ReleaseNotificationToast', () => {
     await user.click(screen.getByRole('button', { name: /update/i }))
 
     expect(mockWindowOpen).toHaveBeenCalledWith(
-      'https://docs.comfy.org/installation/update_comfyui',
+      'https://docs.comfy.org/installation/update_comfyui?utm_source=comfyui_local&utm_medium=product&utm_campaign=release_notification',
       '_blank'
     )
   })

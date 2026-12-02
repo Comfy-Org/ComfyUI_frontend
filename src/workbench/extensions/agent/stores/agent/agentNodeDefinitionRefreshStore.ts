@@ -1,12 +1,13 @@
-import { useEventListener } from '@vueuse/core'
+import { until, useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
 
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { serverReportsBootId } from '@/platform/customNodes/serverBootId'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { api } from '@/scripts/api'
-import { useCommandStore } from '@/stores/commandStore'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 
-import type { AgentWsEvent } from '../../schemas/agentApiSchema'
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 function isSuccessfulRestart(event: AgentWsEvent): boolean {
   return (
@@ -16,7 +17,21 @@ function isSuccessfulRestart(event: AgentWsEvent): boolean {
   )
 }
 
-async function refreshNodeDefinitions(): Promise<boolean> {
+function isSuccessfulCatalogRefresh(event: AgentWsEvent): boolean {
+  return (
+    event.type === 'agent_tool_call' &&
+    event.data.tool_name === 'refresh_catalog' &&
+    event.data.status === 'success'
+  )
+}
+
+type NodeDefinitionRefreshErrorType =
+  | 'failure_refreshing_node_definitions_after_agent_restart'
+  | 'failure_refreshing_node_definitions_after_agent_catalog_refresh'
+
+async function refreshNodeDefinitions(
+  errorType: NodeDefinitionRefreshErrorType
+): Promise<boolean> {
   try {
     await useCommandStore().execute('Comfy.RefreshNodeDefinitions', {
       errorHandler: (error) => {
@@ -27,7 +42,7 @@ async function refreshNodeDefinitions(): Promise<boolean> {
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'failure_refreshing_node_definitions_after_agent_restart',
+      errorType,
       level: 'warning'
     })
     return false
@@ -41,27 +56,62 @@ async function reloadWorkflowWithoutRejecting(): Promise<void> {
 }
 
 /**
- * Refreshes node definitions and the open workflow after the agent restarts
- * ComfyUI; a failed refresh runs again on ComfyUI's next reconnect.
+ * How far apart a successful restart and a ComfyUI `/ws` reconnect may be for
+ * the reconnect to count as that restart. The turn can run on after the tool
+ * reports success, and the agent then allows ComfyUI five minutes to go down
+ * and come back.
+ */
+const RESTART_WINDOW_MS = 10 * 60_000
+
+/**
+ * Refreshes node definitions and the open workflow when ComfyUI reconnects
+ * after the agent restarts it. The agent reports the restart before ComfyUI
+ * goes down, but the report and the reconnect arrive on different sockets, so
+ * either may come first: every reconnect within the window refreshes,
+ * including one that came just before the report. An unrelated reconnect in
+ * the window refreshes too, which is harmless, and leaves the restart's own
+ * reconnect to refresh again.
  */
 export const useAgentNodeDefinitionRefreshStore = defineStore(
   'agentNodeDefinitionRefresh',
   () => {
-    let stale = false
+    let restartedAt = -Infinity
+    let reconnectedAt = -Infinity
+    let refreshQueued = false
+    let catalogRefreshQueued = false
     let queue = Promise.resolve()
+    let flagsArrivedThisConnection = true
 
-    async function refreshIfStale(): Promise<void> {
-      if (!stale) return
-      stale = false
-      if (!(await refreshNodeDefinitions())) {
-        stale = true
-        return
+    async function coreOwnsTheRestartRefresh(): Promise<boolean> {
+      if (!serverReportsBootId()) return false
+      if (!api.serverFeatureFlagsSettled.value) {
+        await until(api.serverFeatureFlagsSettled).toBe(true)
       }
-      await reloadWorkflowWithoutRejecting()
+      return flagsArrivedThisConnection && serverReportsBootId()
+    }
+
+    async function refresh(): Promise<void> {
+      refreshQueued = false
+      if (
+        await refreshNodeDefinitions(
+          'failure_refreshing_node_definitions_after_agent_restart'
+        )
+      ) {
+        await reloadWorkflowWithoutRejecting()
+      }
+    }
+
+    async function refreshCatalog(): Promise<void> {
+      catalogRefreshQueued = false
+      await refreshNodeDefinitions(
+        'failure_refreshing_node_definitions_after_agent_catalog_refresh'
+      )
     }
 
     function enqueueRefresh(): void {
-      queue = queue.then(refreshIfStale).catch((error: unknown) => {
+      if (refreshQueued) return
+      refreshQueued = true
+      queue = queue.then(refresh).catch((error: unknown) => {
         reportError(error, {
           surface: 'agent',
           errorType: 'failure_running_agent_node_definition_refresh'
@@ -69,13 +119,43 @@ export const useAgentNodeDefinitionRefreshStore = defineStore(
       })
     }
 
-    function observeAgentEvent(event: AgentWsEvent): void {
-      if (!isSuccessfulRestart(event)) return
-      stale = true
-      enqueueRefresh()
+    function enqueueCatalogRefresh(): void {
+      if (catalogRefreshQueued) return
+      catalogRefreshQueued = true
+      queue = queue.then(refreshCatalog).catch((error: unknown) => {
+        reportError(error, {
+          surface: 'agent',
+          errorType: 'failure_running_agent_node_definition_refresh'
+        })
+      })
     }
 
-    useEventListener(api, 'reconnected', enqueueRefresh)
+    async function refreshIfRestartNearby(): Promise<void> {
+      if (await coreOwnsTheRestartRefresh()) return
+      if (Math.abs(reconnectedAt - restartedAt) <= RESTART_WINDOW_MS) {
+        enqueueRefresh()
+      }
+    }
+
+    function observeAgentEvent(event: AgentWsEvent): void {
+      if (isSuccessfulCatalogRefresh(event)) {
+        enqueueCatalogRefresh()
+        return
+      }
+      if (!isSuccessfulRestart(event)) return
+      restartedAt = Date.now()
+      void refreshIfRestartNearby()
+    }
+
+    useEventListener(api, 'feature_flags', () => {
+      flagsArrivedThisConnection = true
+    })
+
+    useEventListener(api, 'reconnected', () => {
+      flagsArrivedThisConnection = false
+      reconnectedAt = Date.now()
+      void refreshIfRestartNearby()
+    })
 
     return { observeAgentEvent }
   }

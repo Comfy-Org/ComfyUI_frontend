@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import { FREE_USE_VARIANTS } from '../../experiments/freeUsePlacement'
-import { toTurnId } from '../../schemas/agentApiSchema'
-import type { HistoryGroups } from '../../stores/agent/agentChatHistoryStore'
-import '../../agentPanel.css'
+import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
+import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { HistoryGroups } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
+import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentPanel from './AgentPanel.vue'
 
@@ -23,8 +23,7 @@ const meta: Meta<typeof AgentPanel> = {
     entries: [],
     historyGroups: emptyHistory,
     userName: 'Comfy user',
-    activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
-    workflowTabs: [{ path: 'workflows/portrait.json', name: 'portrait' }]
+    activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
   },
   argTypes: {
     freeUsePlacement: { control: 'select', options: FREE_USE_VARIANTS }
@@ -102,8 +101,8 @@ export const ChipStates: Story = {
   }
 }
 
-export const FreeUsePlacements: Story = {
-  name: 'DES-1221 a–e / placement arms',
+export const FreeUseNoticeStates: Story = {
+  name: 'Free-use notice terminal states',
   render: (args) => ({
     components: { AgentPanel },
     setup() {

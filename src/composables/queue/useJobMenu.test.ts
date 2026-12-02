@@ -10,7 +10,7 @@ import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import type { JobListItem } from '@/composables/queue/useJobList'
-import type { MenuItem } from '@/components/ui/menu/types'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -37,6 +37,14 @@ vi.mock(import('@/composables/useCopyToClipboard'), () => ({
 }))
 
 vi.mock(import('@/i18n'))
+
+const askAgentPortMock = {
+  canAskAgent: ref(true),
+  askAgentAboutIssues: vi.fn(async () => {})
+}
+vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
+  useAskAgentPort: () => askAgentPortMock
+}))
 
 let settingStoreMock: ReturnType<typeof useSettingStore>
 
@@ -156,10 +164,13 @@ describe('useJobMenu', () => {
       'Job 55.json',
       workflow
     )
-    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith({
-      filename: 'Job 55.json',
-      content: JSON.stringify(workflow)
-    })
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+      {
+        filename: 'Job 55.json',
+        content: JSON.stringify(workflow)
+      },
+      { initiator: 'user', opening: 'brought_in' }
+    )
   })
 
   it('does nothing when workflow is missing', async () => {
@@ -330,6 +341,48 @@ describe('useJobMenu', () => {
       new Error('Job failed with error'),
       { reportType: 'queueJobError' }
     )
+  })
+
+  it('asks the agent about a failed job from the error group', async () => {
+    askAgentPortMock.canAskAgent.value = true
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(
+      createJobItem({
+        state: 'failed',
+        taskRef: { jobId: 'job-9', errorMessage: 'CUDA out of memory' }
+      })
+    )
+
+    await nextTick()
+    const keys = jobMenuEntries.value.map((entry) => entry.key)
+    expect(keys.indexOf('ask-agent')).toBe(keys.indexOf('report-error') + 1)
+    await runCommand(findActionEntry(jobMenuEntries.value, 'ask-agent'))
+
+    await vi.waitFor(() =>
+      expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalled()
+    )
+    expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryPoint: 'job_failure',
+        problems: [
+          expect.objectContaining({
+            jobId: 'job-9',
+            message: 'CUDA out of memory'
+          })
+        ]
+      }),
+      expect.objectContaining({ beforeAttach: expect.any(Function) })
+    )
+  })
+
+  it('leaves Ask agent out of the failed job menu when the agent is off', async () => {
+    askAgentPortMock.canAskAgent.value = false
+    const { jobMenuEntries } = mountJobMenu()
+    setCurrentItem(createJobItem({ state: 'failed', taskRef: {} }))
+
+    await nextTick()
+    expect(findActionEntry(jobMenuEntries.value, 'ask-agent')).toBeUndefined()
+    askAgentPortMock.canAskAgent.value = true
   })
 
   it('ignores error actions when message missing', async () => {
@@ -745,6 +798,7 @@ describe('useJobMenu', () => {
       'copy-id',
       'copy-error',
       'report-error',
+      'ask-agent',
       'd2',
       'delete'
     ])

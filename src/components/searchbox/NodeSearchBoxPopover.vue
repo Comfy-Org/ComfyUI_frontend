@@ -2,15 +2,14 @@
   <div>
     <Dialog v-model:open="visible">
       <DialogPortal>
-        <DialogOverlay v-reka-z-index />
+        <DialogOverlay />
         <DialogContent
-          v-reka-z-index
           :class="
             cn(
               'border-0 bg-transparent p-0 shadow-none duration-100',
               useSearchBoxV2
                 ? 'w-full max-w-4xl min-w-lg overflow-visible max-md:min-w-0 sm:max-w-4xl'
-                : 'top-1/4 ml-[200px] w-3/5 max-w-3xl min-w-96 translate-y-0 max-md:ml-0 sm:max-w-3xl'
+                : 'w-3/5 max-w-3xl min-w-96 sm:max-w-3xl'
             )
           "
           @pointer-down-outside="
@@ -32,6 +31,7 @@
               @remove-filter="removeFilter"
               @add-node="addNode"
               @hover-node="hoveredNodeDef = $event"
+              @ask-agent="askAgentAboutSearch"
             />
             <NodePreviewCard
               v-if="hoveredNodeDef && enableNodePreview"
@@ -59,24 +59,28 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener, useWindowSize } from '@vueuse/core'
+import { useEventListener, usePointer, useWindowSize } from '@vueuse/core'
 import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toRaw, watch, watchEffect } from 'vue'
 
 import { revealDynamicInputSlot } from '@/core/graph/widgets/revealDynamicInputSlot'
-import type { Point } from '@/lib/litegraph/src/interfaces'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { onRekaPointerDownOutside } from '@/components/dialog/dialogDismissGuards'
-import { vRekaZIndex } from '@/components/dialog/vRekaZIndex'
-import Dialog from '@/components/ui/dialog/Dialog.vue'
-import DialogContent from '@/components/ui/dialog/DialogContent.vue'
-import DialogOverlay from '@/components/ui/dialog/DialogOverlay.vue'
-import DialogPortal from '@/components/ui/dialog/DialogPortal.vue'
-import DialogTitle from '@/components/ui/dialog/DialogTitle.vue'
+import Dialog from '@comfyorg/design-system/dialog/Dialog'
+import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
+import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
+import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import type { LiteGraphCanvasEvent } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { CanvasPointerEvent } from '@/lib/litegraph/src/types/events'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from './nodeSearchAgentContext'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -85,7 +89,7 @@ import { useLitegraphService } from '@/services/litegraphService'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
-import { LinkReleaseTriggerAction } from '@/types/searchBoxTypes'
+import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
 import type { FuseFilterWithValue } from '@/utils/fuseUtil'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
@@ -108,6 +112,7 @@ const dismissable = ref(true)
 const filterVisible = ref(false)
 const hoveredNodeDef = ref<ComfyNodeDefImpl | null>(null)
 const { width: windowWidth } = useWindowSize()
+const { x: pointerX, y: pointerY, pointerType } = usePointer()
 // Minimum viewport width for the preview panel to fit beside the dialog
 const MIN_WIDTH_FOR_PREVIEW = 1320
 const enableNodePreview = computed(
@@ -142,9 +147,27 @@ function clearFilters() {
 function closeDialog() {
   visible.value = false
 }
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+function askAgentAboutSearch(query: string) {
+  closeDialog()
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(query, 'node search', {
+      canInstallPacks: canInstallPacks.value
+    })
+  )
+}
 const canvasStore = useCanvasStore()
 
-function addNode(nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent) {
+function addNode(
+  nodeDef: ComfyNodeDefImpl,
+  dragEvent = (pointerType.value === null ? triggerEvent : null) ??
+    new MouseEvent('click', {
+      clientX: pointerX.value,
+      clientY: pointerY.value
+    })
+) {
   const followCursor = settingStore.get('Comfy.NodeSearchBoxImpl.FollowCursor')
   const node = withNodeAddSource('search_modal', () =>
     litegraphService.addNodeOnGraph(
@@ -164,7 +187,6 @@ function addNode(nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent) {
 
   disconnectOnReset = false
 
-  // Notify changeTracker - new step should be added
   useWorkflowStore().activeWorkflow?.changeTracker?.captureCanvasState()
   window.requestAnimationFrame(closeDialog)
 }

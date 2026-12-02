@@ -24,11 +24,6 @@ interface DeploymentListing {
   pickSource: DeploymentPickSource | null
   /** The workspace's default deployment an owner set, or null. */
   defaultDeploymentId: string | null
-  /**
-   * This browser's own pick, when ingest found it gone (deleted, or no
-   * longer the workspace's) and cleared it. Only the listing that cleared
-   * it says so; the browser is on Comfy Cloud.
-   */
   gonePickedDeploymentId: string | null
   /**
    * The workspace's default deployment, when it is gone; then
@@ -86,6 +81,8 @@ export type DeploymentPickEvent =
    * answers, and end the switch.
    */
   | { type: 'defaultChanged'; defaultDeploymentId: string | null }
+  /** This browser dropped its own pick of the default and now follows it. */
+  | { type: 'followedInPlace' }
   /** Another workspace or account: nothing shown belongs to it. */
   | { type: 'workspaceChanged' }
 
@@ -142,6 +139,11 @@ export function reduceDeploymentPick(
         ...listing,
         defaultDeploymentId: event.defaultDeploymentId,
         goneDefaultDeploymentId: null
+      }))
+    case 'followedInPlace':
+      return endSwitch(state, (listing) => ({
+        ...listing,
+        pickSource: 'workspace_default'
       }))
     case 'workspaceChanged':
       return { phase: 'idle' }

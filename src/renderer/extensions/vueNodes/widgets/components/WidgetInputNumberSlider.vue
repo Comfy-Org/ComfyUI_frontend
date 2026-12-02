@@ -1,10 +1,11 @@
 <template>
-  <WidgetLayoutField :widget="widget">
+  <WidgetLayoutField :widget-id :display-label :input-id fill-width>
+    <template #between><slot name="between" /></template>
     <div
       :class="
         cn(
           WidgetInputBaseClass,
-          'flex items-center gap-2 pr-2 pl-3 not-disabled:hover:bg-muted',
+          'flex items-center gap-2 pr-2 pl-3 not-disabled:bg-transparent not-disabled:hover:bg-muted',
           useWidgetHeight()
         )
       "
@@ -13,35 +14,38 @@
         :model-value="[modelValue]"
         v-bind="filteredProps"
         class="grow text-xs"
-        :step="stepValue"
-        :aria-label="widget.name"
+        :step
+        :aria-label="widgetName(widgetId)"
         @update:model-value="updateLocalValue"
       />
       <NumberField
         v-model="modelValue"
-        :step="stepValue"
-        :min="widget.options?.min"
-        :max="widget.options?.max"
-        :disabled="widget.options?.disabled"
+        :step
+        :min="options.min"
+        :max="options.max"
+        :disabled="options.disabled"
         :format-options="{
           minimumFractionDigits: precision,
           maximumFractionDigits: precision
         }"
-        class="h-auto w-16 shrink-0 bg-transparent hover:bg-transparent"
+        class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
-        <NumberFieldInput :aria-label="widget.name" class="text-xs" />
+        <NumberFieldInput
+          :id="inputId"
+          :aria-label="widgetName(widgetId)"
+          class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs"
+        />
       </NumberField>
     </div>
   </WidgetLayoutField>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 
-import Slider from '@/components/ui/slider/Slider.vue'
-import NumberField from '@/components/ui/number-field/NumberField.vue'
-import NumberFieldInput from '@/components/ui/number-field/NumberFieldInput.vue'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import NumberField from '@comfyorg/design-system/number-field/NumberField'
+import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
@@ -49,27 +53,37 @@ import {
   filterWidgetProps
 } from '@/utils/widgetPropFilter'
 
-import { useNumberStepCalculation } from '../composables/useNumberStepCalculation'
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import {
+  widgetName,
+  widgetOptions
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget<number>
+const { widgetId, displayLabel } = defineProps<{
+  widgetId: WidgetId
+  displayLabel?: string
 }>()
 
+const options = computed(() => widgetOptions(widgetId))
+
 const modelValue = defineModel<number>({ default: 0 })
+const inputId = useId()
 
 const updateLocalValue = (newValue: number[] | undefined): void => {
   if (newValue?.length) modelValue.value = newValue[0]
 }
 
 const filteredProps = computed(() =>
-  filterWidgetProps(widget.options, STANDARD_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS)
 )
 
-const p = widget.options?.precision
-const precision = typeof p === 'number' && p >= 0 ? p : undefined
+const precision = computed(() => {
+  const p = options.value.precision
+  return typeof p === 'number' && p >= 0 ? p : undefined
+})
 
-// Calculate the step value based on precision or widget options
-const stepValue = useNumberStepCalculation(widget.options, precision, true)
+const step = useNumberStepCalculation(options, precision, true)
 </script>

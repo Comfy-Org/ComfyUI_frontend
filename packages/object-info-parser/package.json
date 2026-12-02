@@ -6,10 +6,23 @@
   "type": "module",
   "main": "./src/index.ts",
   "types": "./dist/index.d.ts",
+  "imports": {
+    "#/*": {
+      "@comfyorg/object-info-parser": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./src/*.ts"
+    }
+  },
   "exports": {
     ".": {
+      "@comfyorg/object-info-parser": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
+    },
+    "./*": {
+      "@comfyorg/object-info-parser": "./src/*.ts",
+      "types": "./dist/*.d.ts",
+      "default": "./src/*.ts"
     }
   },
   "scripts": {

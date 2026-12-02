@@ -267,6 +267,121 @@ describe('awaitCheckoutUiVariant', () => {
   })
 })
 
+describe('awaitUnifiedBillingSettings', () => {
+  it.for<{ name: string; reply: () => Promise<Response>; on: boolean }>([
+    {
+      name: 'true',
+      reply: async () => answer({ unified_billing_settings: true }),
+      on: true
+    },
+    {
+      name: 'false',
+      reply: async () => answer({ unified_billing_settings: false }),
+      on: false
+    },
+    {
+      name: 'a non-boolean value',
+      reply: async () => answer({ unified_billing_settings: 'true' }),
+      on: false
+    },
+    {
+      name: 'an absent key',
+      reply: async () => answer({ firebase_config: {} }),
+      on: false
+    },
+    {
+      name: 'a server error',
+      reply: async () => answer({ unified_billing_settings: true }, 500),
+      on: false
+    },
+    {
+      name: 'a refused request',
+      reply: () => Promise.reject(new TypeError('Failed to fetch')),
+      on: false
+    }
+  ])('answers $on for $name', async ({ reply, on }) => {
+    respondToFetch(FEATURES_URL, reply)
+    const { awaitUnifiedBillingSettings } = await freshCheckoutUi()
+
+    expect(await awaitUnifiedBillingSettings()).toBe(on)
+  })
+
+  it('answers false for a signed-out visitor without asking the server', async () => {
+    h.phase = 'signed-out'
+    const { awaitUnifiedBillingSettings } = await freshCheckoutUi()
+
+    expect(await awaitUnifiedBillingSettings()).toBe(false)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shares one features read with the checkout UI variant', async () => {
+    respondToFetch(FEATURES_URL, () =>
+      answer({
+        billing_web_checkout_ui: 'full_page',
+        unified_billing_settings: true
+      })
+    )
+    const { awaitCheckoutUiVariant, awaitUnifiedBillingSettings } =
+      await freshCheckoutUi()
+
+    expect(
+      await Promise.all([
+        awaitCheckoutUiVariant(),
+        awaitUnifiedBillingSettings()
+      ])
+    ).toEqual(['full_page', true])
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it.for([true, false])(
+    'honours a JSON dev override of %s without asking the server',
+    async (on) => {
+      localStorage.setItem('ff:unified_billing_settings', JSON.stringify(on))
+      const { awaitUnifiedBillingSettings } = await freshCheckoutUi()
+
+      expect(await awaitUnifiedBillingSettings()).toBe(on)
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
+})
+
+describe('awaitPlanChangeCardChoice', () => {
+  it.for<{ name: string; reply: () => Promise<Response>; on: boolean }>([
+    {
+      name: 'true',
+      reply: async () => answer({ billing_web_plan_change_card_choice: true }),
+      on: true
+    },
+    {
+      name: 'false',
+      reply: async () => answer({ billing_web_plan_change_card_choice: false }),
+      on: false
+    },
+    {
+      name: 'a non-boolean value',
+      reply: async () =>
+        answer({ billing_web_plan_change_card_choice: 'true' }),
+      on: false
+    },
+    {
+      name: 'an absent key',
+      reply: async () => answer({ firebase_config: {} }),
+      on: false
+    },
+    {
+      name: 'a server error',
+      reply: async () =>
+        answer({ billing_web_plan_change_card_choice: true }, 500),
+      on: false
+    }
+  ])('answers $on for $name', async ({ reply, on }) => {
+    respondToFetch(FEATURES_URL, reply)
+    const { awaitPlanChangeCardChoice } = await freshCheckoutUi()
+
+    expect(await awaitPlanChangeCardChoice()).toBe(on)
+  })
+})
+
 describe('settleCheckoutUi', () => {
   it.for<{ variant: 'embedded' | 'full_page' }>([
     { variant: 'embedded' },
@@ -291,4 +406,201 @@ describe('settleCheckoutUi', () => {
       expect(settleCheckoutUi(settled, late)).toBe(settled)
     }
   )
+})
+
+describe('awaitInPageTopup', () => {
+  it.for([true, false])(
+    'follows unified_billing_settings: %s outside a handoff tab',
+    async (on) => {
+      respondToFetch(FEATURES_URL, async () =>
+        answer({ unified_billing_settings: on })
+      )
+      const { awaitInPageTopup } = await freshCheckoutUi()
+
+      expect(await awaitInPageTopup()).toBe(on)
+    }
+  )
+})
+
+describe('in a billing handoff tab', () => {
+  async function handoffCheckoutUi(
+    read: () => Promise<'embedded' | 'full_page' | undefined>
+  ) {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+    checkoutUi.provideHandoffCheckoutUiRead(read)
+    return checkoutUi
+  }
+
+  it.for([
+    { served: 'full_page', expected: 'full_page' },
+    { served: 'embedded', expected: 'embedded' },
+    { served: undefined, expected: 'embedded' }
+  ] as const)(
+    'renders $expected when billing capabilities serve $served',
+    async ({ served, expected }) => {
+      const { awaitCheckoutUiVariant } = await handoffCheckoutUi(() =>
+        Promise.resolve(served)
+      )
+
+      await expect(awaitCheckoutUiVariant()).resolves.toBe(expected)
+      expect(h.ensureFresh).not.toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
+
+  it('fails closed when the capabilities read rejects', async () => {
+    const { awaitCheckoutUiVariant } = await handoffCheckoutUi(() =>
+      Promise.reject(new Error('offline'))
+    )
+
+    await expect(awaitCheckoutUiVariant()).resolves.toBe('embedded')
+  })
+
+  it('asks billing capabilities once per tab', async () => {
+    const read = vi.fn(() => Promise.resolve('full_page' as const))
+    const { awaitCheckoutUiVariant } = await handoffCheckoutUi(read)
+
+    await awaitCheckoutUiVariant()
+    await awaitCheckoutUiVariant()
+
+    expect(read).toHaveBeenCalledOnce()
+  })
+
+  it('ignores a dev override for the served variant', async () => {
+    localStorage.setItem(
+      'ff:billing_web_checkout_ui',
+      JSON.stringify('full_page')
+    )
+    const { awaitCheckoutUiVariant } = await handoffCheckoutUi(() =>
+      Promise.resolve('embedded')
+    )
+
+    await expect(awaitCheckoutUiVariant()).resolves.toBe('embedded')
+  })
+
+  it('pays top-ups in the page without asking Cloud', async () => {
+    const { awaitInPageTopup } = await handoffCheckoutUi(() =>
+      Promise.resolve('full_page')
+    )
+
+    await expect(awaitInPageTopup()).resolves.toBe(true)
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('reads unified billing settings as off without asking Cloud', async () => {
+    localStorage.setItem('ff:unified_billing_settings', JSON.stringify(true))
+    const { awaitUnifiedBillingSettings } = await handoffCheckoutUi(() =>
+      Promise.resolve('full_page')
+    )
+
+    await expect(awaitUnifiedBillingSettings()).resolves.toBe(false)
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('hosted top-up methods', () => {
+  function liveHostedMethodsHandoff(userId = 'uid-1') {
+    return {
+      kind: 'session' as const,
+      session: {
+        token: 'scoped-' + userId,
+        expiresAt: Date.parse('2099-01-01T00:00:00Z'),
+        userId,
+        email: userId + '@example.com',
+        workspace: { id: 'ws-team', name: 'Team', type: 'team' as const },
+        role: 'owner' as const
+      }
+    }
+  }
+
+  it.for([true, false])(
+    'keeps the normal-session flag decision %s',
+    async (on) => {
+      const checkoutUi = await freshCheckoutUi()
+      respondToFetch(FEATURES_URL, () =>
+        answer({ billing_web_topup_hosted_methods: on })
+      )
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(on)
+    }
+  )
+
+  it.for([
+    { name: 'enabled', served: true, expected: true },
+    { name: 'disabled', served: false, expected: false },
+    { name: 'absent', served: undefined, expected: false }
+  ])(
+    'uses the handoff actor capability when $name',
+    async ({ served, expected }) => {
+      const checkoutUi = await freshCheckoutUi()
+      const { handoffTab } = await import('@/handoff/handoffTab')
+      handoffTab.value = liveHostedMethodsHandoff()
+      const read = vi.fn(async () => served)
+      checkoutUi.provideHandoffTopupHostedMethodsRead(read)
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      expect(read).toHaveBeenCalledOnce()
+      expect(h.ensureFresh).not.toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reads a replacement handoff instead of reusing the previous actor decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(
+      vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('discards an allowed decision that arrives after the handoff changes', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    let resolve = (_allowed: boolean) => {}
+    const promise = new Promise<boolean>((settle) => {
+      resolve = settle
+    })
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() => promise)
+
+    const decision = checkoutUi.awaitTopupHostedMethods()
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    resolve(true)
+
+    await expect(decision).resolves.toBe(false)
+  })
+
+  it('hides hosted methods when the handoff ends after an allowed decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(async () => true)
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('fails closed on handoff capability errors without another auth rail', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() =>
+      Promise.reject(new Error('capabilities unavailable'))
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
 })

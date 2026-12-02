@@ -1,23 +1,49 @@
+import { partition, sortBy } from 'es-toolkit'
+
 import { getLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import {
   pointInBounds,
   polylineIntersectsBounds
 } from '@/renderer/core/layout/utils/layoutMath'
-import type { Bounds, Point } from '@/renderer/core/layout/types'
+import type {
+  Bounds,
+  Point2D as Point,
+  ReadOnlyRect
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
-import type { LGraph } from '../LGraph'
-import { LLink } from '../LLink'
-import { Reroute } from '../Reroute'
-import type { LinkSegment, ReadOnlyRect } from '../interfaces'
-import { deleteLinks, hideLinks } from './linkVisibility'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LLink } from '@/lib/litegraph/src/LLink'
+import { Reroute } from '@/lib/litegraph/src/Reroute'
+import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
+import {
+  inputLink,
+  nodeLinkIds,
+  outputLinks
+} from '@/lib/litegraph/src/node/slotLinks'
+import { LinkRenderType } from '@comfyorg/graph-model/globalEnums'
+import { getLinkEnd, linkEndTop } from './linkGeometry'
+import type { LinkEnd } from './linkGeometry'
+import { deleteLinks, hideLinks, showLinks } from './linkVisibility'
 import type { LinkMutationHost } from './linkVisibility'
 
 interface LinkSelectionHost extends LinkMutationHost {
   graph: LGraph | null
+}
+
+interface NodeLinkToggleHost extends LinkSelectionHost {
+  links_render_mode: number
+}
+
+export interface LinkArrival {
+  readonly socket: Point
+  readonly bounds: ReadOnlyRect
 }
 
 interface MarqueeHost {
@@ -57,13 +83,23 @@ function getSelectedLinks(graph: LGraph): LLink[] {
   const selection = useLinkSelectionStore().selection
   if (!selection) return []
   return selection.links.filter(
-    (link) => graph.getLink(link.id) === link && isLinkVisible(graph, link)
+    (link) =>
+      graph.getLink(link.id) === link &&
+      (selection.socketType !== undefined || isLinkVisible(graph, link))
   )
 }
 
-/** Ids of the selected links that are still the graph's own, visible links. */
+/** Ids of the selected links that are still the graph's own links. */
 export function getSelectedLinkIds(graph: LGraph): LinkId[] {
   return getSelectedLinks(graph).map((link) => link.id)
+}
+
+function partitionSelectedLinksByVisibility(
+  graph: LGraph
+): [visible: LLink[], hidden: LLink[]] {
+  return partition(getSelectedLinks(graph), (link) =>
+    isLinkVisible(graph, link)
+  )
 }
 
 function segmentsOf(graph: LGraph, links: readonly LLink[]): LinkSegment[] {
@@ -110,8 +146,9 @@ export function getSelectedLinksAnchor(graph: LGraph): Point | undefined {
   const selection = useLinkSelectionStore().selection
   const links = getSelectedLinks(graph)
   if (!selection || !links.length) return undefined
+  const visibleLinks = links.filter((link) => isLinkVisible(graph, link))
   const { anchorX: x, marquee } = selection
-  const polylines = segmentsOf(graph, links).flatMap((segment) => {
+  const polylines = segmentsOf(graph, visibleLinks).flatMap((segment) => {
     const polyline = getLinkPolyline(segment)
     return polyline ? [polyline] : []
   })
@@ -124,6 +161,106 @@ export function getSelectedLinksAnchor(graph: LGraph): Point | undefined {
   if (crossing !== Infinity) return { x, y: crossing }
   if (inside !== Infinity) return { x, y: inside }
   return { x, y: marquee.y }
+}
+
+function slotLinks(
+  graph: LGraph,
+  nodeId: NodeId,
+  direction: SlotDirection,
+  slot: number
+): LLink[] {
+  if (direction === 'output') return outputLinks(graph, nodeId, slot)
+  const link = inputLink(graph, nodeId, slot)
+  return link ? [link] : []
+}
+
+export function hasModifierKey(
+  event: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey'>
+): boolean {
+  return event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
+}
+
+export function selectSlotLinks(
+  host: {
+    graph: LGraph | null
+    links_render_mode: number
+    deselectAll(): void
+  },
+  node: LGraphNode,
+  type: 'input' | 'output',
+  slot: number,
+  slotPosition: Point
+): boolean {
+  const { graph } = host
+  if (!graph || node.graph !== graph) return false
+  if (host.links_render_mode === LinkRenderType.HIDDEN_LINK) return false
+  const links = slotLinks(graph, node.id, type, slot)
+  if (!links.length) return false
+  host.deselectAll()
+  selectSocketLinks(links, type, slotPosition)
+  return true
+}
+
+function selectSocketLinks(
+  links: readonly LLink[],
+  socketType: SlotDirection,
+  position: Point
+): void {
+  useLinkSelectionStore().select({
+    links,
+    marquee: { ...position, width: 0, height: 0 },
+    anchorX: position.x,
+    socketType
+  })
+}
+
+function selectedArrivalDirection(): SlotDirection | undefined {
+  const departure = useLinkSelectionStore().selection?.socketType
+  if (!departure) return undefined
+  return departure === 'input' ? 'output' : 'input'
+}
+
+function destinationsByNode(
+  graph: LGraph,
+  arrival: SlotDirection
+): Map<NodeId, LinkEnd> {
+  const destinations = new Map<NodeId, LinkEnd>()
+  for (const link of getSelectedLinks(graph)) {
+    const end = getLinkEnd(graph, link, arrival)
+    if (!end) continue
+    const reached = destinations.get(end.node.id)
+    if (!reached || end.slot < reached.slot) destinations.set(end.node.id, end)
+  }
+  return destinations
+}
+
+/** The nodes at the far end of a socket's selected links, top to bottom, each at the lowest socket reached; none for a marquee. */
+export function getSelectedLinkDestinations(graph: LGraph): LinkEnd[] {
+  const arrival = selectedArrivalDirection()
+  if (!arrival) return []
+  return sortBy(
+    [...destinationsByNode(graph, arrival).values()],
+    [linkEndTop, (destination) => destination.node.pos[0]]
+  )
+}
+
+export function selectLinkDestination(
+  graph: LGraph,
+  nodeId: NodeId
+): LinkArrival | undefined {
+  const arrival = selectedArrivalDirection()
+  if (!arrival) return undefined
+  const destination = destinationsByNode(graph, arrival).get(nodeId)
+  if (!destination) return undefined
+  const [x, y] = destination.position
+  const socket = { x, y }
+  selectSocketLinks(
+    slotLinks(graph, nodeId, arrival, destination.slot),
+    arrival,
+    socket
+  )
+  if (destination.kind === 'node') destination.node.updateArea()
+  return { socket, bounds: destination.node.boundingRect }
 }
 
 export function selectLinksInMarquee(
@@ -156,10 +293,69 @@ export function clearLinkSelection(
 export function hideSelectedLinks(host: LinkSelectionHost): boolean {
   const { graph } = host
   if (!graph) return false
-  const linkIds = getSelectedLinkIds(graph)
-  if (!linkIds.length) return false
-  hideLinks(host, graphScopeOf(graph), linkIds)
+  const [visible] = partitionSelectedLinksByVisibility(graph)
+  if (!visible.length) return false
+  hideLinks(
+    host,
+    graphScopeOf(graph),
+    visible.map((link) => link.id)
+  )
   clearLinkSelection()
+  return true
+}
+
+export function areSelectedLinksHidden(graph: LGraph): boolean {
+  const [visible, hidden] = partitionSelectedLinksByVisibility(graph)
+  return hidden.length > 0 && !visible.length
+}
+
+export function showSelectedLinks(host: LinkSelectionHost): boolean {
+  const { graph } = host
+  if (!graph) return false
+  const [, hidden] = partitionSelectedLinksByVisibility(graph)
+  if (!hidden.length) return false
+  showLinks(
+    host,
+    graphScopeOf(graph),
+    hidden.map((link) => link.id)
+  )
+  clearLinkSelection()
+  return true
+}
+
+function linksOfNodes(graph: LGraph, nodes: readonly LGraphNode[]): LLink[] {
+  const linkIds = new Set(nodes.flatMap((node) => nodeLinkIds(graph, node)))
+  return [...linkIds].flatMap((linkId) => {
+    const link = graph.getLink(linkId)
+    return link ? [link] : []
+  })
+}
+
+export function toggleNodeLinks(
+  host: NodeLinkToggleHost,
+  nodes: readonly LGraphNode[]
+): boolean {
+  const { graph } = host
+  if (!graph || host.links_render_mode === LinkRenderType.HIDDEN_LINK)
+    return false
+  const [visible, hidden] = partition(linksOfNodes(graph, nodes), (link) =>
+    isLinkVisible(graph, link)
+  )
+  const scope = graphScopeOf(graph)
+  if (visible.length) {
+    hideLinks(
+      host,
+      scope,
+      visible.map((link) => link.id)
+    )
+    return true
+  }
+  if (!hidden.length) return false
+  showLinks(
+    host,
+    scope,
+    hidden.map((link) => link.id)
+  )
   return true
 }
 

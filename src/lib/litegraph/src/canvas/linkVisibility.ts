@@ -2,16 +2,21 @@ import type {
   LGraph,
   LLink,
   Reroute
-} from '@/lib/litegraph/src/types/entityRegistry'
+} from '@comfyorg/graph-model/entityRegistry'
 import { st, t } from '@/i18n'
-import type { IContextMenuValue } from '../types/contextMenu'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import type { GraphScope } from '@/types/graphScopeId'
-import type { LinkId } from '@/types/linkId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 
-import { Subgraph } from '../subgraph/Subgraph'
-import type { CanvasPointerEvent } from '../types/events'
+import { Subgraph } from '@/lib/litegraph/src/subgraph/Subgraph'
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import { cancelPendingLinkBadgeStackExpansion } from './linkBadges'
+import {
+  cancelLinkHideTransition,
+  startLinkHideTransitions
+} from '@/lib/litegraph/src/canvas/linkHideTransition'
 
 export interface LinkMutationHost {
   emitBeforeChange(): void
@@ -43,9 +48,7 @@ export function hideLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, { hidden: true })
-  )
+  hideLinks(host, scope, [linkId])
 }
 
 export function hideLinks(
@@ -55,7 +58,25 @@ export function hideLinks(
 ): void {
   mutateLink(host, () => {
     const store = useLinkPresentationStore()
-    for (const linkId of linkIds) store.patch(scope, linkId, { hidden: true })
+    const newlyHidden: LinkId[] = []
+    for (const linkId of linkIds) {
+      if (store.getPresentation(scope, linkId)?.hidden === true) continue
+      store.patch(scope, linkId, { hidden: true })
+      if (store.getPresentation(scope, linkId)?.hidden === true)
+        newlyHidden.push(linkId)
+    }
+    startLinkHideTransitions(scope.rootGraphId, newlyHidden, performance.now())
+  })
+}
+
+export function showLinks(
+  host: LinkMutationHost,
+  scope: GraphScope,
+  linkIds: Iterable<LinkId>
+): void {
+  mutateLink(host, () => {
+    const store = useLinkPresentationStore()
+    for (const linkId of linkIds) store.patch(scope, linkId, { hidden: false })
   })
 }
 
@@ -79,6 +100,13 @@ export function deleteLinks(
   })
 }
 
+export function getLinkStackMenuOptions(): IContextMenuValue<string>[] {
+  return ['Rename', 'Show Links'].map((value) => ({
+    content: st(`contextMenu.${value}`, value),
+    value
+  }))
+}
+
 export function getVisibleRerouteLink(
   graph: LGraph,
   reroute: Reroute
@@ -97,34 +125,41 @@ export function showLink(
   scope: GraphScope,
   linkId: LinkId
 ): void {
-  mutateLink(host, () =>
+  mutateLink(host, () => {
+    cancelLinkHideTransition(scope.rootGraphId, linkId)
     useLinkPresentationStore().patch(scope, linkId, { hidden: false })
-  )
+  })
 }
 
-export function renameLink(
+export function renameLinks(
   host: LinkMutationHost,
   scope: GraphScope,
-  linkId: LinkId,
+  linkIds: Iterable<LinkId>,
   value: string
 ): void {
-  mutateLink(host, () =>
-    useLinkPresentationStore().patch(scope, linkId, {
-      label: value.trim() || undefined
-    })
-  )
+  const label = value.trim() || undefined
+  mutateLink(host, () => {
+    const store = useLinkPresentationStore()
+    for (const linkId of linkIds) store.patch(scope, linkId, { label })
+  })
 }
 
+/** Prompts for one name and gives it to every listed link, seeded with the first link's name. */
 export function promptRenameLinkBadge(
   host: LinkRenameHost,
   scope: GraphScope,
-  linkId: LinkId,
-  event: CanvasPointerEvent
+  linkIds: readonly LinkId[],
+  event: CanvasPointerEvent,
+  onRename?: (value: string) => void
 ): void {
+  cancelPendingLinkBadgeStackExpansion(host)
   host.prompt(
     t('contextMenu.Rename'),
-    useLinkPresentationStore().getPresentation(scope, linkId)?.label ?? '',
-    (value) => renameLink(host, scope, linkId, value),
+    useLinkPresentationStore().getPresentation(scope, linkIds[0])?.label ?? '',
+    (value) => {
+      renameLinks(host, scope, linkIds, value)
+      onRename?.(value)
+    },
     event
   )
 }

@@ -6,7 +6,7 @@ import type {
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { UserDataFullInfo } from '@/platform/remote/comfyui/types'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type {
   AgentTurnAccepted,
@@ -58,9 +58,6 @@ test.describe(
       const staleWorkflowId = workflow.id
       const host = new HostDoc(staleWorkflowId, workflow.seed, workflow.catalog)
 
-      // The previous tab's own in-app cleanup never ran (its browser tab was
-      // simply closed), so the binding cache and the thread pointer survive
-      // untouched into this brand-new page load.
       await page.addInitScript(
         ([bindingKey, threadKey, id, path, threadId]) => {
           localStorage.setItem(bindingKey, JSON.stringify({ [id]: path }))
@@ -111,18 +108,21 @@ test.describe(
         pagination: { offset: 0, limit: 100, total: 1, has_more: false }
       }
       const posted: unknown[] = []
-      await page.route('**/api/agent/threads', (route) =>
+      await page.route('**/api/agent/threads?*', (route) =>
         route.fulfill(jsonRoute(threads))
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() === 'GET')
           return route.fulfill(jsonRoute(history))
-        posted.push(route.request().postDataJSON())
-        // The thread's server-side pointer still names the abandoned workflow.
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        posted.push(body)
         const accepted: AgentTurnAccepted = {
           thread_id: THREAD_ID,
           message_id: TURN_ID,
-          workflow_id: staleWorkflowId
+          workflow_id:
+            body.current_tab_unbound === true
+              ? 'a81718a4-02ae-41e6-ae85-000000000001'
+              : staleWorkflowId
         }
         return route.fulfill({ ...jsonRoute(accepted), status: 202 })
       })
@@ -142,17 +142,13 @@ test.describe(
       )
 
       await bootAgentApp(page, agentFlagEnabled, {
-        // Only the Vue node renderer projects follower edits onto the canvas.
         settings: {
           'Comfy.VueNodes.Enabled': true,
           'Comfy.Graph.CanvasInfo': false
         },
-        // The replayed nodes materialize from registered node types.
         objectInfo: 'server'
       })
 
-      // Re-targeting the fresh tab saves it as a new cloud workflow. These
-      // routes go on after boot so they win over the boot mocks' userdata stub.
       const savedFiles: UserDataFullInfo[] = []
       await page.route('**/api/userdata?*', (route) => {
         const dir = new URL(route.request().url()).searchParams.get('dir')
@@ -194,7 +190,6 @@ test.describe(
         .getByTestId('node-title')
         .allTextContents()
 
-      // A brand-new page on the surviving thread: nobody has sent anything.
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
       const panel = agentPanel.root
@@ -202,29 +197,28 @@ test.describe(
       await expect(panel.getByTestId('user-message-bubble')).toHaveText([
         EARLIER_REQUEST
       ])
-      // The Cloud no longer lists the abandoned workflow, so the chat says so.
       const unavailable = panel.getByText(
         enMessages.agent.targetWorkflowUnavailable
       )
       await expect(unavailable).toBeVisible()
 
-      // The user continues the thread in the fresh tab.
-      const workflowPicker = panel.getByRole('button', {
-        name: enMessages.agent.switchWorkflow
-      })
-      await workflowPicker.click()
-      await page
-        .getByRole('menuitemradio', { name: DEFAULT_TAB_NAME, exact: true })
+      await agentPanel.composer.fill('draft while unavailable')
+      await expect(agentPanel.composer).toHaveText('draft while unavailable')
+      await expect(agentPanel.sendButton).toBeDisabled()
+
+      await panel
+        .getByRole('button', { name: enMessages.agent.startNewChat })
         .click()
-      await expect(workflowPicker).toHaveText(DEFAULT_TAB_NAME)
       await expect(unavailable).toBeHidden()
       await panel.getByRole('textbox').fill('continue here')
-      await panel
-        .getByRole('button', { name: enMessages.agent.send, exact: true })
-        .click()
+      await expect(agentPanel.sendButton).toBeEnabled()
+      await agentPanel.sendButton.click()
       await expect.poll(() => posted.length).toBe(1)
+      expect(posted[0]).not.toMatchObject({
+        workflow_id: staleWorkflowId
+      })
       expect(posted[0]).toMatchObject({
-        workflow_id: 'a81718a4-02ae-41e6-ae85-000000000001'
+        current_tab_unbound: true
       })
 
       await testInfo.attach('stale-workflow-canvas', {
