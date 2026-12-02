@@ -22,12 +22,12 @@ const skipDelayDuration = inject(tooltipSkipDelayKey, () => 0)
 const hovered = ref(false)
 let interactionBlocked = false
 let touchOrigin: { x: number; y: number } | undefined
-let longPressOpened = false
+const longPressOpened = ref(false)
 const { start: startLongPress, stop: stopLongPress } = useTimeoutFn(
   () => {
     if (!touchOrigin || rootContext.disabled.value) return
     interactionBlocked = false
-    longPressOpened = true
+    longPressOpened.value = true
     rootContext.onOpen()
   },
   appTooltipProviderDefaults.delayDuration,
@@ -59,6 +59,18 @@ useEventListener(
   { capture: true, passive: true }
 )
 
+useEventListener(
+  () => (longPressOpened.value ? window : undefined),
+  'click',
+  (event) => {
+    longPressOpened.value = false
+    event.preventDefault()
+    event.stopPropagation()
+    rootContext.onClose()
+  },
+  { capture: true }
+)
+
 onBeforeUnmount(() => {
   if (rootContext.open.value) providerContext.onClose()
 })
@@ -79,7 +91,7 @@ function openOnMouseEnter(event: PointerEvent) {
 }
 
 function onPointerDown(event: PointerEvent) {
-  longPressOpened = false
+  longPressOpened.value = false
   if (!rootContext.disableClosingTrigger.value) cancelInteraction()
   if (event.pointerType !== 'touch' || rootContext.disabled.value) return
   touchOrigin = { x: event.clientX, y: event.clientY }
@@ -106,18 +118,10 @@ function onPointerLeave() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
-  longPressOpened = false
+  longPressOpened.value = false
   if (event.key === 'Escape' && rootContext.open.value) return
   cancelInteraction()
   if (event.key === 'Tab') interactionBlocked = false
-}
-
-function swallowLongPressClick(event: MouseEvent) {
-  if (!longPressOpened) return
-  longPressOpened = false
-  event.preventDefault()
-  event.stopPropagation()
-  rootContext.onClose()
 }
 
 function openOnClickIfEnabled() {
@@ -135,7 +139,6 @@ function openOnClickIfEnabled() {
     @pointerdown.capture="onPointerDown"
     @pointermove.capture="onPointerMove"
     @keydown.capture="onKeyDown"
-    @click.capture="swallowLongPressClick"
     @input="cancelInteraction"
     @blur="interactionBlocked = false"
     @click="openOnClickIfEnabled"
