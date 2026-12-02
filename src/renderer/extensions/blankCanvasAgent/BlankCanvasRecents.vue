@@ -4,7 +4,8 @@
     ref="sectionRef"
     :class="
       cn(
-        'flex w-full max-w-xl flex-col gap-1',
+        'flex w-full flex-col gap-1',
+        cards === 'large' && 'max-w-xl',
         rowsThatFit === 0 && 'invisible'
       )
     "
@@ -55,6 +56,7 @@ import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import { formatEditedAgo, recentRowsThatFit } from './recentWorkflows'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
+import { usePrototypeStates } from './prototype/prototypeStates'
 
 const ROW_HEIGHT_PX = 48
 const BOTTOM_PADDING_PX = 32
@@ -64,6 +66,7 @@ const sectionLabelClass =
 
 const { t, locale } = useI18n()
 const { recents } = useSavedWorkflows()
+const { cards } = usePrototypeStates()
 
 const sectionRef = useTemplateRef<HTMLElement>('sectionRef')
 const listRef = useTemplateRef<HTMLElement>('listRef')

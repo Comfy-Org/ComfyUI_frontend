@@ -17,34 +17,43 @@
         <i class="icon-[lucide--chevron-right] size-3.5" />
       </Button>
     </div>
-    <div class="grid grid-cols-3 gap-2 md:grid-cols-5">
+    <div
+      class="flex scrollbar-hide snap-x snap-mandatory gap-2 overflow-x-auto"
+      data-testid="blank-canvas-agent-template-scroller"
+    >
+      <div :class="cardSlotClass">
+        <BlankCanvasActionCard
+          icon="icon-[lucide--plus]"
+          :title="t('blankCanvasAgent.blankCanvas')"
+          :subtitle="t('blankCanvasAgent.startFromScratch')"
+          data-testid="blank-canvas-agent-blank-card"
+          @select="emit('startBlank')"
+        />
+      </div>
+      <div :class="cardSlotClass">
+        <BlankCanvasOpenFileCard
+          :highlighted="fileDragging"
+          @open="emit('openFile', $event)"
+        />
+      </div>
       <template v-if="templatesStore.isLoaded">
-        <BlankCanvasTemplateCard
+        <div
           v-for="template in templates"
           :key="template.name"
-          :template
-          :loading="loadingTemplateId === template.name"
-          @select="emit('open', template)"
-        />
+          :class="cardSlotClass"
+        >
+          <BlankCanvasTemplateCard
+            :template
+            :loading="loadingTemplateId === template.name"
+            @select="emit('open', template)"
+          />
+        </div>
       </template>
       <template v-else>
-        <Skeleton
-          v-for="n in ROW_COUNT"
-          :key="n"
-          class="aspect-48/27 w-full rounded-lg"
-        />
+        <div v-for="n in SKELETON_COUNT" :key="n" :class="cardSlotClass">
+          <Skeleton class="aspect-48/27 w-full rounded-lg" />
+        </div>
       </template>
-      <BlankCanvasActionCard
-        icon="icon-[lucide--plus]"
-        :title="t('blankCanvasAgent.blankCanvas')"
-        :subtitle="t('blankCanvasAgent.startFromScratch')"
-        data-testid="blank-canvas-agent-blank-card"
-        @select="emit('startBlank')"
-      />
-      <BlankCanvasOpenFileCard
-        :highlighted="fileDragging"
-        @open="emit('openFile', $event)"
-      />
     </div>
   </section>
 </template>
@@ -63,7 +72,9 @@ import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
 import BlankCanvasOpenFileCard from './BlankCanvasOpenFileCard.vue'
 import BlankCanvasTemplateCard from './BlankCanvasTemplateCard.vue'
 
-const ROW_COUNT = 3
+const ROW_COUNT = 10
+const SKELETON_COUNT = 3
+const cardSlotClass = 'w-1/5 shrink-0 snap-start'
 
 const { loadingTemplateId = null, fileDragging = false } = defineProps<{
   loadingTemplateId?: string | null
