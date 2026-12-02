@@ -535,6 +535,23 @@ describe('Composer', () => {
     expect(useAgentComposerStore().prompt.text).toBe('hello!')
   })
 
+  it('puts the caret at the end of a draft restored into the empty editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    const store = useAgentComposerStore()
+    store.setText('hello')
+    store.resetPromptHistory()
+    await nextTick()
+
+    await userEvent.keyboard('!')
+    expect(store.prompt.text).toBe('hello!')
+  })
+
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'
     const props = {
