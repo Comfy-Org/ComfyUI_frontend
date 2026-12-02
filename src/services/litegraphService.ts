@@ -43,6 +43,7 @@ import type {
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
 import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { getRestorationWidgetSerializes } from '@/lib/litegraph/src/node/widgetsView'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -493,7 +494,8 @@ export const useLitegraphService = () => {
         data.widgets_values = migrateWidgetsValues(
           ComfyNode.nodeData.inputs,
           this.widgets,
-          data.widgets_values ?? []
+          data.widgets_values ?? [],
+          getRestorationWidgetSerializes(this)
         )
 
         super.configure(data)
@@ -585,7 +587,8 @@ export const useLitegraphService = () => {
         data.widgets_values = migrateWidgetsValues(
           ComfyNode.nodeData.inputs,
           this.widgets ?? [],
-          data.widgets_values ?? []
+          data.widgets_values ?? [],
+          getRestorationWidgetSerializes(this)
         )
 
         super.configure(data)

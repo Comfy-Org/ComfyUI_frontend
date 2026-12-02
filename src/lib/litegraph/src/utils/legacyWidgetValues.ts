@@ -5,7 +5,8 @@
  * ending at the last serialising widget.
  * Heuristic: there is no format tag to distinguish the two layouts. An array
  * whose length matches the current serialising widget count is always read as
- * compacted.
+ * compacted. `configure()` applies it only to nodes without a node def;
+ * node-def nodes are migrated by `migrateWidgetsValues()` instead.
  *
  * @param serializes `serialize !== false` for each widget, in widget order
  */

@@ -154,12 +154,16 @@ export function executeWidgetsCallback(
  * @param nodeDef the node definition
  * @param widgets the widgets on the node instance (from node definition)
  * @param widgetsValues the widgets values to populate the node during configuration
+ * @param serializes `serialize !== false` for each widget in the layout the values were saved against
  * @returns the widgets values without the dummy widget values
  */
 export function migrateWidgetsValues<TWidgetValue>(
   inputDefs: Record<string, InputSpec>,
   widgets: IBaseWidget[],
-  widgetsValues: TWidgetValue[]
+  widgetsValues: TWidgetValue[],
+  serializes: readonly boolean[] = widgets.map(
+    (widget) => widget.serialize !== false
+  )
 ): TWidgetValue[] {
   if (
     Object.values(inputDefs).some((input) =>
@@ -186,11 +190,16 @@ export function migrateWidgetsValues<TWidgetValue>(
       : [!!input.forceInput]
   })
 
-  if (!widgetIndexHasForceInput.includes(true)) return widgetsValues
+  if (
+    !widgetIndexHasForceInput.includes(true) &&
+    widgetsValues.length === filter(serializes, Boolean).length
+  ) {
+    return widgetsValues
+  }
 
   const compactedWidgetValues = filter(
     widgetsValues,
-    (_, index) => widgets[index]?.serialize !== false
+    (_, index) => serializes[index] ?? true
   )
   const alignedWidgetValues =
     compactedWidgetValues.length === widgetIndexHasForceInput.length

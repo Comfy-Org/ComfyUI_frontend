@@ -1357,11 +1357,12 @@ export class LGraphNode
     const restoration = createWidgetRestorationState(
       {
         widgets_values:
-          info.widgets_values &&
-          compactLegacyWidgetValues(
-            getRestorationWidgetSerializes(this),
-            info.widgets_values
-          ),
+          info.widgets_values && !this.constructor.nodeData
+            ? compactLegacyWidgetValues(
+                getRestorationWidgetSerializes(this),
+                info.widgets_values
+              )
+            : info.widgets_values,
         widgets_values_named: info.widgets_values_named
       },
       this.constructor.nodeData?.fallbackWidgetsValuesNames

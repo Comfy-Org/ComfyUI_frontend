@@ -249,6 +249,50 @@ describe('DynamicGroup widgets', () => {
     expect(saved.widgets_values).toEqual(values)
   })
 
+  it('keeps null row values in a registered group ahead of a trailing widget', async () => {
+    LiteGraph.namedValuesRestore = false
+    const name = 'RegisteredDynamicGroupNullRows'
+    await useLitegraphService().registerNodeDef(name, {
+      name,
+      display_name: name,
+      category: 'testing',
+      python_module: 'nodes',
+      description: '',
+      output_node: false,
+      output: [],
+      input: {
+        required: {
+          rows: [
+            'COMFY_DYNAMICGROUP_V3',
+            {
+              template: {
+                required: {
+                  first: ['STRING', { default: 'a' }],
+                  second: ['STRING', { default: 'b' }]
+                }
+              }
+            }
+          ],
+          tail: ['INT', { default: 0 }]
+        }
+      }
+    })
+    try {
+      const graph = new LGraph()
+      const node = LiteGraph.createNode(name)
+      assert.exists(node)
+      graph.add(node)
+      const saved = node.serialize()
+      saved.widgets_values = [1, null, null, 123]
+
+      node.configure(saved)
+
+      expect(node.widgets?.find((w) => w.name === 'tail')?.value).toBe(123)
+    } finally {
+      LiteGraph.unregisterNodeType(name)
+    }
+  })
+
   it('restores auxiliary controls when a trailing widget has no saved value', () => {
     LiteGraph.namedValuesRestore = false
     const { node, widget } = setup()

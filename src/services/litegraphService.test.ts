@@ -10,6 +10,7 @@ import type {
   LGraphNode
 } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
@@ -488,12 +489,15 @@ describe('addInputs ordering with forceInput', () => {
 describe('loading legacy full-indexed widgets_values on a node-def node', () => {
   const nodeName = 'TestLegacyWidgetValues'
   const namedValuesRestore = LiteGraph.namedValuesRestore
+  let configuredValues: unknown[] | undefined
 
   afterEach(() => {
     LiteGraph.namedValuesRestore = namedValuesRestore
   })
 
-  beforeEach(async () => {
+  async function registerBase(
+    overrides: Partial<ComfyNodeDefV1> = {}
+  ): Promise<void> {
     await useLitegraphService().registerNodeDef(
       nodeName,
       createNodeDefV1({
@@ -504,12 +508,16 @@ describe('loading legacy full-indexed widgets_values on a node-def node', () => 
             b: ['INT', { default: 0 }]
           }
         },
-        input_order: { required: ['a', 'b'] }
+        input_order: { required: ['a', 'b'] },
+        ...overrides
       })
     )
-  })
+  }
+
+  beforeEach(() => registerBase())
 
   function load(type: string, widgetsValues: (number | null)[]) {
+    configuredValues = undefined
     const graph = new LGraph()
     graph.configure({
       ...graph.asSerialisable(),
@@ -545,17 +553,37 @@ describe('loading legacy full-indexed widgets_values on a node-def node', () => 
         button.serialize = false
         arrange(this, button)
       }
+
+      override onConfigure(info: ISerialisedNode) {
+        configuredValues = info.widgets_values
+      }
     }
     LiteGraph.registerNodeType(type, Variant)
   }
 
-  it('compacts null holes at skipped widgets', () => {
-    registerVariant('TestLegacyHole', (node, button) => {
-      const [a, b] = node.widgets!
-      node.widgets!.splice(0, node.widgets!.length, a, button, b)
-    })
+  function placeButtonBetween(node: LGraphNode, button: IBaseWidget) {
+    const [a, b] = node.widgets!
+    node.widgets!.splice(0, node.widgets!.length, a, button, b)
+  }
 
-    expect(load('TestLegacyHole', [20, null, 12345])).toEqual({
+  it.for([
+    { name: 'a null hole', saved: [20, null, 12345] },
+    { name: 'a stale value', saved: [20, 7, 12345] }
+  ])('drops $name at a skipped widget', ({ saved }) => {
+    registerVariant('TestLegacyHole', placeButtonBetween)
+
+    expect(load('TestLegacyHole', saved)).toEqual({
+      names: ['a', 'action', 'b'],
+      values: [20, 'Click', 12345]
+    })
+    expect(configuredValues).toEqual([20, 12345])
+  })
+
+  it('pairs fallback names with legacy full-indexed values', async () => {
+    await registerBase({ fallbackWidgetsValuesNames: ['a', 'b'] })
+    registerVariant('TestLegacyFallbackNames', placeButtonBetween)
+
+    expect(load('TestLegacyFallbackNames', [20, null, 12345])).toEqual({
       names: ['a', 'action', 'b'],
       values: [20, 'Click', 12345]
     })
