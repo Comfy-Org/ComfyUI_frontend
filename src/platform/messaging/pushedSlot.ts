@@ -168,6 +168,7 @@ function saveSpend(
   if (request.budget === 'none') return true
   try {
     const budget = readBudget(store, day)
+    if (budgetSpent(budget, request.budget)) return false
     store.write(spend(budget, request.budget, request.messageId))
     return true
   } catch {

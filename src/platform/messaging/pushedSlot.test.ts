@@ -101,6 +101,26 @@ describe('claimPushedSlot', () => {
     })
   })
 
+  it('refuses a confirmation day whose budget is already spent', async () => {
+    const store = memoryStore({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement'
+    })
+    const claim = await claimed(
+      claimPushedSlot(sharedLocks(), store, {
+        messageId: 'late-announcement',
+        day: DAY,
+        budget: 'daily'
+      })
+    )
+
+    expect(claim.confirmRender('2026-12-02')).toBe(false)
+    expect(store.read()).toEqual({
+      day: '2026-12-02',
+      pushedMessageId: 'earlier-announcement'
+    })
+  })
+
   it('stops a second tab that decided from a stale budget', async () => {
     const locks = sharedLocks()
     const store = memoryStore()

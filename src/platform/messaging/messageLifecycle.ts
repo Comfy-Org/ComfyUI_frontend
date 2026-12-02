@@ -112,9 +112,17 @@ export function createAttemptTracker(
     record(attemptId, kind, at, reason) {
       const attempt = attempts.get(attemptId)
       if (!attempt || !stepAllowed(attempt.shown, kind)) return null
-      if (kind === 'shown') attempt.shown = true
-      else attempts.delete(attemptId)
-      return event(attemptId, attempt, kind, at, reason)
+      if (kind !== 'shown') {
+        attempts.delete(attemptId)
+        return event(attemptId, attempt, kind, at, reason)
+      }
+      attempt.shown = true
+      try {
+        return event(attemptId, attempt, kind, at, reason)
+      } catch (error) {
+        attempts.delete(attemptId)
+        throw error
+      }
     },
     canRecord(attemptId, kind) {
       const attempt = attempts.get(attemptId)

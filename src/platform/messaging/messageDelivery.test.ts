@@ -185,6 +185,77 @@ describe('prepareMessageDelivery', () => {
     expect(critical.ready).toBe(true)
   })
 
+  it('keeps the tester and daily allowances independent', async () => {
+    const feedback = message('beta-survey', {
+      class: 'research',
+      testerFeedback: true
+    })
+    const request = (budget: 'daily' | 'tester', candidate = feedback) => ({
+      message: candidate,
+      at: NOW,
+      day: DAY,
+      budget
+    })
+
+    const dailySpent = memoryStore({ day: DAY, pushedMessageId: 'earlier' })
+    const testerFree = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      dailySpent,
+      request('tester')
+    )
+    expect(testerFree.ready).toBe(true)
+
+    const testerSpent = memoryStore({ day: DAY, testerMessageId: 'earlier' })
+    const testerBlocked = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      testerSpent,
+      request('tester')
+    )
+    expect(testerBlocked).toMatchObject({
+      ready: false,
+      reason: 'budget_used'
+    })
+
+    const dailyFree = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      testerSpent,
+      request('daily')
+    )
+    expect(dailyFree.ready).toBe(true)
+
+    const withoutFeedback = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      dailySpent,
+      request('tester', message('plain-survey', { class: 'research' }))
+    )
+    expect(withoutFeedback).toMatchObject({
+      ready: false,
+      reason: 'budget_used'
+    })
+  })
+
+  it.for(['onboarding', 'recommended_update'] as const)(
+    'never charges a %s message to a spent budget',
+    async (kind) => {
+      const result = await prepareMessageDelivery(
+        harness().tracker,
+        createTabLocalLocks(),
+        memoryStore({ day: DAY, pushedMessageId: 'a', testerMessageId: 'b' }),
+        {
+          message: message(kind, { class: kind }),
+          at: NOW,
+          day: DAY,
+          budget: 'daily'
+        }
+      )
+      expect(result.ready).toBe(true)
+    }
+  )
+
   it('does not take the pushed slot for a user-started message', async () => {
     const pushed = harness()
     const started = harness()
