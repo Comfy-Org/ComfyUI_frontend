@@ -246,8 +246,9 @@ function parseServedPromotion(body: unknown): ServedPromotion | null {
   if (typeof promotion !== 'object' || promotion === null) return null
   const code: unknown = Reflect.get(promotion, 'promotion_code')
   const autoApply: unknown = Reflect.get(promotion, 'auto_apply')
-  if (typeof code !== 'string' || code.trim() === '') return null
-  return { promotionCode: code, autoApply: autoApply === true }
+  const promotionCode = typeof code === 'string' ? code.trim() : ''
+  if (promotionCode === '') return null
+  return { promotionCode, autoApply: autoApply === true }
 }
 
 /**
