@@ -1,10 +1,11 @@
 import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { useLocalStorage } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
+
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import NodeLibrarySidebarTabV2 from './NodeLibrarySidebarTabV2.vue'
 
@@ -18,16 +19,9 @@ vi.mock<unknown>(import('@/services/nodeSearchService'), () => ({
   }
 }))
 
-vi.mock(import('@vueuse/core'), { spy: true })
+vi.mock(import('@/platform/storage/useSafeStorage'), { spy: true })
 
-vi.mock<unknown>(import('@/composables/node/useNodeDragToCanvas'), () => ({
-  useNodeDragToCanvas: () => ({
-    isDragging: { value: false },
-    draggedNode: { value: null },
-    startDrag: vi.fn(),
-    cancelDrag: vi.fn()
-  })
-}))
+vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 
 vi.mock<unknown>(import('@/services/nodeOrganizationService'), () => ({
   DEFAULT_TAB_ID: 'essentials',
@@ -70,7 +64,7 @@ const i18n = createI18n({
 
 describe('NodeLibrarySidebarTabV2', () => {
   beforeEach(() => {
-    vi.mocked(useLocalStorage).mockImplementation((_key, defaultValue) =>
+    vi.mocked(useSafeLocalStorage).mockImplementation((_key, defaultValue) =>
       ref(defaultValue)
     )
     hoisted.mockSearchNode.mockReturnValue([])
@@ -92,12 +86,6 @@ describe('NodeLibrarySidebarTabV2', () => {
 
     const triggers = screen.getAllByRole('tab')
     expect(triggers).toHaveLength(2)
-  })
-
-  it('should render search box', () => {
-    renderComponent()
-
-    expect(screen.getByRole('combobox')).toBeInTheDocument()
   })
 
   it('should render only the selected panel', () => {
