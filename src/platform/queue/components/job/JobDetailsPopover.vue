@@ -50,28 +50,32 @@
         >
           {{ t('queue.jobDetails.errorMessage') }}
         </div>
-        <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center justify-end gap-1">
           <Button
-            class="justify-start px-0"
+            size="icon"
             variant="muted-textonly"
-            size="sm"
-            icon-position="right"
+            :aria-label="t('queue.jobMenu.copyErrorMessage')"
+            :tooltip="t('queue.jobMenu.copyErrorMessage')"
             @click.stop="copyErrorMessage"
           >
-            <span>{{ copyAriaLabel }}</span>
-            <i class="icon-[lucide--copy] block size-3.5 leading-none" />
+            <i class="icon-[lucide--copy] size-3.5" />
           </Button>
           <Button
-            class="justify-start px-0"
+            size="icon"
             variant="muted-textonly"
-            size="sm"
-            icon-position="right"
+            :aria-label="t('queue.jobMenu.reportError')"
+            :tooltip="t('queue.jobMenu.reportError')"
             @click.stop="reportJobError"
           >
-            <span>{{ t('queue.jobDetails.report') }}</span>
-            <i
-              class="icon-[lucide--message-circle-warning] block size-3.5 leading-none"
-            />
+            <i class="icon-[lucide--message-circle-warning] size-3.5" />
+          </Button>
+          <Button
+            v-if="askAgentAboutJob.canAskAgent.value"
+            variant="outline"
+            size="md"
+            @click.stop="askAgentAboutFailure"
+          >
+            {{ t('queue.jobDetails.askAgent') }}
           </Button>
         </div>
         <div
@@ -99,6 +103,7 @@ import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { formatClockTime } from '@/utils/dateTimeUtil'
 import { jobStateFromTask } from '@/platform/queue/presentation/queueDisplay'
 
+import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
 import {
   formatElapsedTime,
@@ -342,4 +347,11 @@ const { errorMessageValue, copyErrorMessage, reportJobError } =
     copyToClipboard,
     dialog
   })
+
+const askAgentAboutJob = useAskAgentAboutJob()
+function askAgentAboutFailure(): void {
+  const task = taskForJob.value
+  if (!task) return
+  void askAgentAboutJob.ask(task, t('agent.entryPoints.job_failure.label'))
+}
 </script>

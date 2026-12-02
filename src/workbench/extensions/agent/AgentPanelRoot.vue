@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import {
+  entryPointAskDistribution,
+  entryPointAskKey
+} from '@/workbench/extensions/agent/utils/agentEntryPoints'
 import './agentPanel.css'
 import type { AgentGreetingAssignment } from './types/proactiveGreeting'
 import { useProactiveGreeting } from './composables/agent/useProactiveGreeting'
@@ -1015,13 +1019,14 @@ function targetWorkflowTurnContext(
   const target = originWorkflow(origin)
   if (!target) return undefined
   const id = cloudIdFor(target)
+  const pinned = {
+    tabPath: target.path,
+    tabInstanceId: target.instanceId,
+    boundIdAtSend: bindingStore.workflowIdFor(target.path)
+  }
   return id === undefined
-    ? {
-        tabPath: target.path,
-        tabInstanceId: target.instanceId,
-        canMint: target.isTemporary
-      }
-    : { id, tabPath: target.path, tabInstanceId: target.instanceId }
+    ? { ...pinned, canMint: target.isTemporary }
+    : { id, ...pinned }
 }
 
 function serializedCanvas(target: ComfyWorkflow) {
@@ -1105,13 +1110,26 @@ function onWorkflowAdopted(
   previousWorkflowId: string | null
 ): void {
   if (sent === undefined) return
+  const tab = originWorkflow(sent)
+  if (tab === undefined) return
+  const reboundTo = bindingStore.workflowIdFor(tab.path)
+  if (
+    reboundTo !== undefined &&
+    reboundTo !== workflowId &&
+    reboundTo !== sent.boundIdAtSend
+  )
+    return
+  const tabWorkflowId = cloudIdFor(tab)
   const adoptable =
     sent.id === undefined
-      ? bindingStore.tabPathFor(workflowId) === undefined &&
+      ? tabWorkflowId === undefined &&
+        bindingStore.tabPathFor(workflowId) === undefined &&
         storedWorkflowFor(workflowId) === null
-      : sent.id === workflowId
+      : sent.id === workflowId &&
+        (tabWorkflowId === undefined || tabWorkflowId === workflowId) &&
+        (bindingStore.tabPathFor(workflowId) ?? tab.path) === tab.path
   if (adoptable) {
-    bindingStore.bind(workflowId, sent.tabPath)
+    bindingStore.bind(workflowId, tab.path)
     reportWorkflowBound(
       workflowId,
       previousWorkflowId,
@@ -1289,6 +1307,7 @@ const {
     current: targetWorkflowTurnContext,
     ambiguousTarget: targetWorkflowAmbiguous,
     adopted: onWorkflowAdopted,
+    liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
     prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
     disowned: forgetCloudWorkflowId,
@@ -2360,12 +2379,21 @@ async function openChatForErroredWorkflow(
     return false
   }
   if (selectedTarget.value?.path === workflow.path) return true
-  if (composerStore.hasDraft) {
-    toast.warning(t('agent.errorContext.draftBlocked'), { duration: 5000 })
-    return false
+  if (showsRememberedChatOf(workflow)) {
+    agentPanelStore.setWorkflowTarget(workflow)
+    return true
   }
   onNewChat('new_chat_button')
   return true
+}
+
+function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
+  const workflowId = authoritativeCloudIdFor(workflow)
+  return (
+    workflowId !== undefined &&
+    threadId.value !== null &&
+    openChats.recall(workflowId) === threadId.value
+  )
 }
 
 async function attachErrorContext(context: AgentErrorContext): Promise<void> {
@@ -2381,7 +2409,18 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
   const run = ++errorAttachRun
   if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(context)
+  composerStore.setErrorContext(
+    context,
+    context.entryPoint
+      ? t(
+          entryPointAskKey(
+            context.entryPoint,
+            entryPointAskDistribution(context, { isCloud })
+          ),
+          context.count
+        )
+      : undefined
+  )
 }
 
 watch(

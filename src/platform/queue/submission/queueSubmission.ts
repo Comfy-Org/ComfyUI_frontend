@@ -37,6 +37,7 @@ import {
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   resolveAccountPrecondition,
+  servedRunRefusal,
   withRefusalReason
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { rescanAndSurfaceMissingNodes } from '@/platform/workflowErrors/nodeReplacement/missingNodeScan'
@@ -68,9 +69,12 @@ function hasQueueingGraphReloadedInPlace(
 }
 
 function servedRefusal(error: unknown): unknown {
-  if (!useFeatureFlags().flags.billingNewUxEnabled) return undefined
+  const { flags } = useFeatureFlags()
+  if (!flags.billingNewUxEnabled) return undefined
   return error instanceof PromptExecutionError
-    ? error.response.error
+    ? servedRunRefusal(error.response, {
+        readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+      })
     : undefined
 }
 
