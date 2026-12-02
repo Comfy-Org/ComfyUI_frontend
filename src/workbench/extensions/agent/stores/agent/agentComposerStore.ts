@@ -238,9 +238,16 @@ function withoutPrefilledAsk(
   state: Extract<PrefillState, { status: 'prefilled' }>,
   current: ComposerPrompt
 ): ComposerPrompt {
+  const text = current.text.slice(
+    0,
+    current.text.length - state.askSuffix.length
+  )
   return {
-    ...current,
-    text: current.text.slice(0, current.text.length - state.askSuffix.length)
+    text,
+    references: current.references.map((item) => ({
+      ...item,
+      textOffset: Math.min(item.textOffset, text.length)
+    }))
   }
 }
 
@@ -1241,10 +1248,13 @@ export const useAgentComposerStore = defineStore('agentComposer', () => {
   ): Pick<SavedDraft, 'text' | 'workflowReferences'> | null {
     const isCurrent = key === currentDraftKey()
     const kept = isCurrent ? undefined : keptDrafts.get(key)
-    const source = isCurrent ? prompt.value : kept?.prompt
-    if (source === undefined) return null
+    const held = isCurrent ? prompt.value : kept?.prompt
+    if (held === undefined) return null
     const ownPrefill = isCurrent ? prefill.value : kept?.prefill
-    if (ownPrefill && isUntouchedPrefill(ownPrefill, source)) return null
+    const source =
+      ownPrefill?.status === 'prefilled' && isUntouchedPrefill(ownPrefill, held)
+        ? withoutPrefilledAsk(ownPrefill, held)
+        : held
     const references = source.references.flatMap((item) => {
       if (item.kind !== 'workflow') return []
       const { kind: _kind, ...reference } = item
