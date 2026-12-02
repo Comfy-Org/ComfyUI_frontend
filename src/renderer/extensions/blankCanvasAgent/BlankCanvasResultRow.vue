@@ -6,14 +6,18 @@
     :class="
       cn(
         resultRowClass,
-        'group/row hover:bg-muted/40',
-        active && 'bg-muted/50 hover:bg-muted/50',
+        'group/row',
+        // In the results menu the highlight follows the pointer, so there is
+        // one state; elsewhere rows show the same fill on hover.
+        followsPointer ? 'hover:bg-transparent' : 'hover:bg-accent/60',
+        active && 'bg-accent/60 hover:bg-accent/60',
         busy && 'pointer-events-none opacity-60'
       )
     "
     :aria-busy="busy"
     :data-active="active || undefined"
     @click="emit('select')"
+    @mouseenter="emit('hover')"
   >
     <span :class="resultRowLeadingClass(plain)" aria-hidden="true">
       <slot name="leading" />
@@ -67,15 +71,17 @@ const {
   active = false,
   busy = false,
   plain = false,
+  followsPointer = false,
   label
 } = defineProps<{
   active?: boolean
   busy?: boolean
   plain?: boolean
+  followsPointer?: boolean
   label?: string
 }>()
 
-const emit = defineEmits<{ select: [] }>()
+const emit = defineEmits<{ select: []; hover: [] }>()
 
 const rowRef = useTemplateRef<InstanceType<typeof Button>>('rowRef')
 watch(

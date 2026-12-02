@@ -70,6 +70,16 @@ describe('useBlankCanvasSearch while typing', () => {
     expect(search.list.value.targets.at(-1)).toEqual({ kind: 'agent' })
   })
 
+  it('moves the one highlight, and Enter, to the row under the pointer', async () => {
+    const { query, search } = mountSearch()
+    query.value = 'krea'
+    await nextTick()
+
+    search.highlight({ kind: 'agent' })
+
+    expect(search.enterTarget.value).toEqual({ kind: 'agent' })
+  })
+
   it('never falls back to a loading state while typing', async () => {
     const { query, search } = mountSearch()
     const typed = 'krea 2 text to image'

@@ -12,6 +12,8 @@
         :key="row.key"
         :row
         :active="isActive({ kind: 'saved', row })"
+        follows-pointer
+        @hover="highlight({ kind: 'saved', row })"
         @select="emit('openSaved', row)"
       />
     </section>
@@ -26,6 +28,8 @@
         :template
         :active="isActiveTemplate(template)"
         :loading="loadingTemplateId === template.name"
+        follows-pointer
+        @hover="highlight({ kind: 'template', template })"
         @select="emit('open', template)"
       />
     </section>
@@ -33,7 +37,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { HIGHLIGHT_TARGET } from './resultHighlight'
+import { computed, inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -66,6 +71,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const highlight = inject(HIGHLIGHT_TARGET, () => {})
 
 const labelClass = useSectionLabelClass()
 /** The first header sits at the menu's top inset; later ones get a section gap. */

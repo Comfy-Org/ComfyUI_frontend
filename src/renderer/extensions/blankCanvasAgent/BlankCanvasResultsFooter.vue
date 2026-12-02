@@ -8,7 +8,9 @@
     <BlankCanvasResultRow
       plain
       :active="seeAllActive"
+      follows-pointer
       data-testid="blank-canvas-agent-see-all"
+      @hover="highlight({ kind: 'seeAll' })"
       @select="emit('browseAll')"
     >
       <template #leading>
@@ -31,12 +33,16 @@
       :query
       :active="agentActive"
       :disabled="isOpeningAgent"
+      follows-pointer
+      @hover="highlight({ kind: 'agent' })"
       @ask="emit('ask')"
     />
   </div>
 </template>
 
 <script setup lang="ts">
+import { HIGHLIGHT_TARGET } from './resultHighlight'
+import { inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BlankCanvasAgentRow from './BlankCanvasAgentRow.vue'
@@ -61,4 +67,5 @@ const {
 const emit = defineEmits<{ browseAll: []; ask: [] }>()
 
 const { t } = useI18n()
+const highlight = inject(HIGHLIGHT_TARGET, () => {})
 </script>

@@ -185,12 +185,18 @@ export function useBlankCanvasSearch(
     activeIndex.value = (Math.max(current, 0) + step + count) % count
   }
 
+  function highlight(target: BlankCanvasTarget): void {
+    const index = targets.value.findIndex((t) => sameTarget(target, t))
+    if (index >= 0) activeIndex.value = index
+  }
+
   return {
     matches: computed(() => result.value.matches),
     list,
     isPending,
     isListShown,
     enterTarget,
-    moveActive
+    moveActive,
+    highlight
   }
 }

@@ -8,6 +8,6 @@ export const resultRowClass =
 export function resultRowLeadingClass(plain: boolean): string {
   return cn(
     'flex shrink-0 items-center justify-center overflow-hidden rounded-md text-muted-foreground',
-    plain ? 'size-6' : 'size-9 bg-foreground/10'
+    plain ? 'size-6' : 'size-9 bg-muted'
   )
 }

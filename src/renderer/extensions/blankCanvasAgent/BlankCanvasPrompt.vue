@@ -131,7 +131,7 @@
 
 <script setup lang="ts">
 import { onClickOutside, useFocusWithin } from '@vueuse/core'
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, onUnmounted, provide, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -151,6 +151,7 @@ import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
 import { useStartScreenArea } from './prototype/startScreenArea'
+import { HIGHLIGHT_TARGET } from './resultHighlight'
 import { startScreenExitClasses } from './startScreenExit'
 import {
   onStartScreenSearchFocusRequest,
@@ -200,8 +201,9 @@ function onSearchFocusOut(event: FocusEvent): void {
 }
 
 const { saved } = useSavedWorkflows()
-const { list, isPending, isListShown, enterTarget, moveActive } =
+const { list, isPending, isListShown, enterTarget, moveActive, highlight } =
   useBlankCanvasSearch(query, canAskAgent, saved)
+provide(HIGHLIGHT_TARGET, highlight)
 
 const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
 function focusSearch(): void {
