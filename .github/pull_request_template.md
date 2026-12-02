@@ -19,6 +19,7 @@
 ## If an agent may approve this
 
 Only needed when you expect agentic approval rather than a human reviewer.
+To include this section, remove the surrounding HTML comment markers and replace the prompts below.
 See docs/guidance/agentic-approval.md.
 - Claim: what observable behaviour differs after this change?
 - Evidence: the test, recording or output that shows that specific claim. Not a description of it.
