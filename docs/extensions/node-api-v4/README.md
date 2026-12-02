@@ -4,7 +4,9 @@ The V4 node API is one supported object a custom node pack's JavaScript uses
 to read and change the editor: nodes, slots, widgets, node types, events, the
 queue, settings and the rest. A pack that uses it does not reach into
 `window.app`, LiteGraph prototypes or the editor's stores, so the editor can
-change those without breaking the pack.
+change those without breaking the pack. The V1 API, `app.registerExtension`,
+keeps working alongside V4 until it is deprecated, and no deprecation is
+planned.
 
 The design and the reasons for it are in the ADRs
 [0070](../../adr/EXTENSIONS-NODE-API-0070-versioned-node-api-with-document-scoped-handles.md)

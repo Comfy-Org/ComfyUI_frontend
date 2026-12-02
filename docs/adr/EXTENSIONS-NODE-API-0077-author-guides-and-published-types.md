@@ -44,6 +44,8 @@ repository already publishes its types as `@comfyorg/comfyui-frontend-types`
    census. The guest-SDK services (`comfy.files`, `clipboard`, `media`,
    `crypto`, `element`, `backend.ownFetch`) are listed with the browser APIs
    a converted pack uses, since they are not API members.
+6. The V1 API, `app.registerExtension`, keeps working alongside V4 until it
+   is deprecated, and no deprecation is planned.
 
 ## Alternatives considered
 

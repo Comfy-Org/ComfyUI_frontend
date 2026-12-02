@@ -66,9 +66,11 @@ Undo, redo and a reload rebuild a node from its type, then give the saved
 values back. A widget the pack adds, removes or moves after the node is made
 is not kept: an undo of the change puts the type's widgets back, but a redo, a
 later undo or a reload does not repeat it. By default the values are given
-back by position, so after a removed or moved widget they land on the wrong
-widgets; with the `Comfy.Workflow.NamedValuesRestore` setting on, they are
-given back by name (core issue #23744). Make such changes in the type's
+back by name, so each stays with its own widget and a removed widget's value
+is dropped. With the experimental `Comfy.Workflow.NamedValuesRestore` setting
+turned off, or for a workflow saved without the names, they are given back by
+position, so after a removed or moved widget they land on the wrong widgets
+(core issue #23744). Make such changes in the type's
 `onCreated` hook, which runs for every rebuilt node too. `move` clamps an index
 past the end to the end and throws for a negative one; it returns `false` for
 a name the node does not have. `add` lower-cases `type`.
