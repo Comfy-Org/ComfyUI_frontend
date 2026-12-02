@@ -6,7 +6,10 @@ import type {
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
-import { linkAllowed } from '@/lib/litegraph/src/linkQuestion'
+import {
+  linkAllowed,
+  mayLinkToSubgraphSlot
+} from '@/lib/litegraph/src/linkQuestion'
 import {
   linkIdReservations,
   mintLinkId
@@ -239,7 +242,10 @@ export class SubgraphInput extends SubgraphSlot {
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean {
     if (isNodeSlot(fromSlot) && 'link' in fromSlot) {
-      return LiteGraph.isValidConnection(this.type, fromSlot.type)
+      return (
+        LiteGraph.isValidConnection(this.type, fromSlot.type) &&
+        mayLinkToSubgraphSlot(this, fromSlot, 'output')
+      )
     }
 
     if (isSubgraphOutput(fromSlot)) {

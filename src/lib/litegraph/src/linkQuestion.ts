@@ -125,3 +125,15 @@ export function mayLinkFrom(
       : slotsMayLink([node, from.node], from.fromSlot, slot)
   }
 }
+
+/** Whether the node a dragged slot belongs to lets it link to a subgraph's own input (which acts as an output) or output. */
+export function mayLinkToSubgraphSlot(
+  io: SlotLike,
+  fromSlot: SlotLike,
+  ioActsAs: 'input' | 'output'
+): boolean {
+  const owner = 'node' in fromSlot ? fromSlot.node : undefined
+  return ioActsAs === 'output'
+    ? slotsMayLink([owner], fromSlot, io)
+    : slotsMayLink([owner], io, fromSlot)
+}

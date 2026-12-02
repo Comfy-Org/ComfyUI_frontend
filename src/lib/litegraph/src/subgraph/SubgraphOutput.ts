@@ -5,7 +5,10 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
-import { linkAllowed } from '@/lib/litegraph/src/linkQuestion'
+import {
+  linkAllowed,
+  mayLinkToSubgraphSlot
+} from '@/lib/litegraph/src/linkQuestion'
 import {
   linkIdReservations,
   mintLinkId
@@ -146,7 +149,10 @@ export class SubgraphOutput extends SubgraphSlot {
     fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
   ): boolean {
     if (isNodeSlot(fromSlot) && 'links' in fromSlot) {
-      return LiteGraph.isValidConnection(fromSlot.type, this.type)
+      return (
+        LiteGraph.isValidConnection(fromSlot.type, this.type) &&
+        mayLinkToSubgraphSlot(this, fromSlot, 'input')
+      )
     }
 
     if (isSubgraphInput(fromSlot)) {

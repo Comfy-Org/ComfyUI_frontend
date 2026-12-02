@@ -444,6 +444,54 @@ describe('node hooks on the host paths', () => {
       expect(link?.target_slot).toBe(1)
     })
 
+    it.for([
+      { io: 'input', side: 'inputs', drag: 'dragNewFromInput' },
+      { io: 'output', side: 'outputs', drag: 'dragNewFromOutput' }
+    ] as const)(
+      "shows a subgraph's own $io as no target for a slot whose node refuses it, as the link it would make is refused",
+      ({ io, side, drag }) => {
+        extend((builder) =>
+          builder.canConnect(
+            (node, candidate) =>
+              candidate.peerNodeId !== undefined ||
+              node.getTitle() !== 'Refusing'
+          )
+        )
+        const subgraph = createTestSubgraph({
+          rootGraph: graph,
+          inputs: [{ name: 'in', type: 'STRING' }],
+          outputs: [{ name: 'out', type: 'STRING' }]
+        })
+        graph.subgraphs.set(subgraph.id, subgraph)
+        const [refusing, allowing] = ['Refusing', 'Allowing'].map((title) => {
+          const node = created()
+          node.title = title
+          if (side === 'inputs') node.addInput('text', 'STRING')
+          else node.addOutput('text', 'STRING')
+          subgraph.add(node)
+          return node
+        })
+        const ioSlot = io === 'input' ? subgraph.inputs[0] : subgraph.outputs[0]
+        const shown = (node: LGraphNode) => {
+          const connector = new LinkConnector(() => {})
+          if (drag === 'dragNewFromInput')
+            connector.dragNewFromInput(subgraph, node, node.inputs[0])
+          else connector.dragNewFromOutput(subgraph, node, node.outputs[0])
+          const target = ioSlot.isValidTarget(node[side][0])
+          connector.reset()
+          return target
+        }
+        const linked = (node: LGraphNode) =>
+          io === 'input'
+            ? subgraph.inputs[0].connect(node.inputs[0], node)
+            : subgraph.outputs[0].connect(node.outputs[0], node)
+
+        expect([shown(refusing), shown(allowing)]).toEqual([false, true])
+        expect(linked(refusing)).toBeUndefined()
+        expect(linked(allowing)).toBeDefined()
+      }
+    )
+
     it('is not asked when a floating link moves its slot end: it still links no two slots', () => {
       const ask = vi.fn(() => false)
       extend((builder) => builder.canConnect(ask))
