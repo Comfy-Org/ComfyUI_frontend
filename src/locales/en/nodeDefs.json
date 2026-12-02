@@ -1696,6 +1696,39 @@
       }
     }
   },
+  "BriaUpscaleExact": {
+    "display_name": "Bria Upscale Exact",
+    "description": "Upscale an image up to 4x with Bria Upscale Exact, which keeps the original detail. Input up to 16.8 megapixels, output up to 70 megapixels.",
+    "inputs": {
+      "image": {
+        "name": "image"
+      },
+      "upscale_factor": {
+        "name": "upscale_factor",
+        "tooltip": "Factor to multiply the image width and height by. The output is limited to 70 megapixels."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls the fine details the model adds; the same seed and image give the same result."
+      },
+      "auto_downscale": {
+        "name": "auto_downscale",
+        "tooltip": "Lower the factor when the output would exceed 70 megapixels, and downscale images over 16.8 megapixels first."
+      },
+      "moderation": {
+        "name": "moderation",
+        "tooltip": "Moderation settings"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "BriaVideoEraser": {
     "display_name": "Bria Video Eraser",
     "description": "Erase whatever a per-frame mask covers from a video with Bria and fill the gap in. The mask must be white on what should go and black elsewhere. Bria accepts clips of at most 5.1 seconds at 20 to 30 frames per second with even pixel dimensions; audio is kept by default. The returned clip can be a few frames shorter than the input.",
@@ -2782,6 +2815,29 @@
       },
       "model_width": {
         "name": "width"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceTalkingAvatarNode": {
+    "display_name": "ByteDance Talking Avatar",
+    "description": "Animate a portrait into a lip-synced video of the person speaking or singing the audio.",
+    "inputs": {
+      "model": {
+        "name": "model"
+      },
+      "control_after_generate": {
+        "name": "control after generate"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_seed": {
+        "name": "seed"
       }
     },
     "outputs": {
@@ -27893,7 +27949,7 @@
     }
   },
   "Tencent3DPartNode": {
-    "display_name": "Hunyuan3D: 3D Part",
+    "display_name": "Hy3D: 3D Part",
     "description": "Automatically perform component identification and generation based on the model structure.",
     "inputs": {
       "model_3d": {
@@ -27916,7 +27972,7 @@
     }
   },
   "Tencent3DTextureEditNode": {
-    "display_name": "Hunyuan3D: 3D Texture Edit",
+    "display_name": "Hy3D: 3D Texture Edit",
     "description": "After inputting the 3D model, perform 3D model texture redrawing.",
     "inputs": {
       "model_3d": {
@@ -27951,7 +28007,7 @@
     }
   },
   "TencentHunyuan3D36ImageToModelNode": {
-    "display_name": "Hunyuan3D 3.6: Image(s) to Model",
+    "display_name": "Hy3D 3.6: Image(s) to Model",
     "inputs": {
       "image": {
         "name": "image",
@@ -28019,7 +28075,7 @@
     }
   },
   "TencentHunyuan3D36TextToModelNode": {
-    "display_name": "Hunyuan3D 3.6: Text to Model",
+    "display_name": "Hy3D 3.6: Text to Model",
     "inputs": {
       "prompt": {
         "name": "prompt",
@@ -28117,7 +28173,7 @@
     }
   },
   "TencentImageToModelNode": {
-    "display_name": "Hunyuan3D: Image(s) to Model",
+    "display_name": "Hy3D: Image(s) to Model",
     "inputs": {
       "model": {
         "name": "model",
@@ -28184,7 +28240,7 @@
     }
   },
   "TencentModelTo3DUVNode": {
-    "display_name": "Hunyuan3D: Model to UV",
+    "display_name": "Hy3D: Model to UV",
     "description": "Perform UV unfolding on a 3D model to generate UV texture. Input model must have less than 30000 faces.",
     "inputs": {
       "model_3d": {
@@ -28215,7 +28271,7 @@
     }
   },
   "TencentSmartTopologyNode": {
-    "display_name": "Hunyuan3D: Smart Topology",
+    "display_name": "Hy3D: Smart Topology",
     "description": "Perform smart retopology on a 3D model. Supports GLB/OBJ formats; max 200MB; recommended for high-poly models.",
     "inputs": {
       "model_3d": {
@@ -28246,7 +28302,7 @@
     }
   },
   "TencentTextToModelNode": {
-    "display_name": "Hunyuan3D: Text to Model",
+    "display_name": "Hy3D: Text to Model",
     "inputs": {
       "model": {
         "name": "model",
@@ -29880,7 +29936,7 @@
   },
   "TripoImportModelNode": {
     "display_name": "Tripo: Import Model",
-    "description": "Import an external 3D model (e.g. from Rodin, Hunyuan3D or a local file) into Tripo to use it with Tripo's post-processing nodes: Texture, Rig, Convert. GLB is recommended: textures survive import only when embedded in the file. Note that texturing an imported model requires a texture prompt.",
+    "description": "Import an external 3D model (e.g. from Rodin, Hy3D or a local file) into Tripo to use it with Tripo's post-processing nodes: Texture, Rig, Convert. GLB is recommended: textures survive import only when embedded in the file. Note that texturing an imported model requires a texture prompt.",
     "inputs": {
       "model_3d": {
         "name": "model_3d",
@@ -31711,6 +31767,40 @@
       },
       "model_target_language": {
         "name": "target_language"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "VeedFabricH3Node": {
+    "display_name": "VEED Fabric H3",
+    "description": "Turn a still image and a speech track into a talking, lip-synced video with VEED Fabric H3. The prompt can direct gestures, objects, emotion and camera movement; the video is as long as the audio.",
+    "inputs": {
+      "image": {
+        "name": "image",
+        "tooltip": "Image with a clearly visible face. The video keeps its aspect ratio."
+      },
+      "audio": {
+        "name": "audio",
+        "tooltip": "Speech to lip-sync to, 1 to 14 seconds. Sets the video length."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Optional. Describe what you want to see: gestures, objects, emotion and one camera move, e.g. 'Lifts the mug, takes a sip, then keeps talking. Static camera.' Don't write the spoken words."
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Seed controls whether the node should re-run; results are non-deterministic regardless of seed."
+      },
+      "resolution": {
+        "name": "resolution",
+        "tooltip": "Short side of the video. The model renders 768p; 1080p and 2k are upscaled from it."
+      },
+      "control_after_generate": {
+        "name": "control after generate"
       }
     },
     "outputs": {
