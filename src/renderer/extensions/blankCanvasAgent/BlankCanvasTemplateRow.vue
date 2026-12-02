@@ -18,7 +18,14 @@
       </Button>
     </div>
     <div
-      class="flex scrollbar-hide snap-x snap-mandatory gap-2 overflow-x-auto"
+      ref="scrollerRef"
+      :class="
+        cn(
+          'flex scrollbar-hide snap-x snap-mandatory gap-2 overflow-x-auto',
+          !arrivedState.left && 'mask-l-from-85%',
+          !arrivedState.right && 'mask-r-from-85%'
+        )
+      "
       data-testid="blank-canvas-agent-template-scroller"
     >
       <div :class="cardSlotClass">
@@ -59,12 +66,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useScroll } from '@vueuse/core'
+import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 
@@ -90,6 +99,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const templatesStore = useWorkflowTemplatesStore()
+const { arrivedState } = useScroll(useTemplateRef('scrollerRef'))
 const templates = computed(() =>
   resolveCuratedTemplates(templatesStore, ROW_COUNT)
 )
