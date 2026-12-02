@@ -2294,7 +2294,10 @@ export class ComfyApp implements IComfyApp {
                   })
                 }
               })
-              console.error(error)
+              reportError(error, {
+                surface: 'billing',
+                errorType: 'error_checking_workspace_budget'
+              })
               break
             }
             const ownerRefusal = servedOwnerBudgetRefusal(error)

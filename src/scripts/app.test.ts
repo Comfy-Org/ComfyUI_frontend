@@ -4825,6 +4825,26 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastPromptError).toBeNull()
       })
 
+      const budgetCheckOutageReport = {
+        surface: 'billing',
+        errorType: 'error_checking_workspace_budget'
+      }
+
+      it('reports the budget check outage once on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(PromptExecutionError),
+          budgetCheckOutageReport
+        )
+      })
+
       const queueNodeIds = [createNodeExecutionId([7])]
 
       function clickTryAgain() {
@@ -4901,6 +4921,10 @@ describe('ComfyApp', () => {
           expect(useExecutionErrorStore().lastPromptError).toMatchObject({
             type: 'SERVICE_UNAVAILABLE'
           })
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.anything(),
+            budgetCheckOutageReport
+          )
         }
       )
     })
