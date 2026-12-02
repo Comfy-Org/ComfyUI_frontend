@@ -49,7 +49,10 @@ function isAnswerTo(askId: string): (url: URL) => boolean {
 }
 
 /** Node definitions a spec needs on the canvas, e.g. a priced api node. */
-export interface AskTurnOptions {
+export interface AskTurnOptions extends Pick<
+  NonNullable<Parameters<typeof bootAgentApp>[2]>,
+  'features' | 'settings'
+> {
   objectInfo?: Record<string, ComfyNodeDef>
 }
 
@@ -57,7 +60,7 @@ async function startAskTurn(
   page: Page,
   prompt: string,
   storedMode: AgentRunMode['mode'],
-  { objectInfo }: AskTurnOptions = {}
+  { objectInfo, settings, features }: AskTurnOptions = {}
 ): Promise<AskTurn> {
   const hostSocket = new AgentFollowerHostSocket(
     page,
@@ -96,7 +99,8 @@ async function startAskTurn(
   await hostSocket.install()
 
   await bootAgentApp(page, true, {
-    settings: { 'Comfy.Graph.CanvasInfo': false },
+    settings: { 'Comfy.Graph.CanvasInfo': false, ...settings },
+    ...(features && { features }),
     ...(objectInfo && { objectInfo })
   })
 
