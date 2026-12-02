@@ -8,7 +8,17 @@ import type {
   IWidget
 } from '@/lib/litegraph/src/litegraph'
 
-import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '@/utils/__tests__/canvasTestUtils'
 
 import {
   translateContextMenuItems,
@@ -17,8 +27,17 @@ import {
 
 vi.mock(import('@/i18n'), () => ({
   resolveNodeDefText: vi.fn(),
-  st: (_key: string, fallback: string) => fallback,
-  te: () => false
+  st: (key: string, fallback: string) =>
+    key === 'contextMenu.Clone' ? 'Klonen' : fallback,
+  te: (key: string) => key === 'contextMenu.Clone'
+}))
+
+vi.mock(import('@/scripts/appInstance'), () => ({
+  useApp: () =>
+    fromPartial({
+      collectCanvasMenuItems: () => [{ content: 'Canvas API item' }],
+      collectNodeMenuItems: () => [{ content: 'Node API item' }]
+    })
 }))
 
 describe('translateContextMenuItems', () => {
@@ -43,30 +62,45 @@ describe('translateContextMenuItems', () => {
 })
 
 describe('useContextMenuTranslation', () => {
-  it('opens a LiteGraph.ContextMenu constructed without options', () => {
-    const OriginalContextMenu = LiteGraph.ContextMenu
+  function installMenuHooks() {
     const prototype = LGraphCanvas.prototype
     const canvasMenu = Object.getOwnPropertyDescriptor(
       prototype,
       'getCanvasMenuOptions'
     )
-    const nodeMenu = Object.getOwnPropertyDescriptor(
-      prototype,
-      'getNodeMenuOptions'
-    )
     assert.exists(canvasMenu)
-    assert.exists(nodeMenu)
     onTestFinished(() => {
-      LiteGraph.ContextMenu = OriginalContextMenu
       Object.defineProperty(prototype, 'getCanvasMenuOptions', canvasMenu)
-      Object.defineProperty(prototype, 'getNodeMenuOptions', nodeMenu)
+      delete graphMenuHooks.canvasMenuItems
+      delete graphMenuHooks.nodeMenuItems
+      delete graphMenuHooks.prepareMenu
     })
     useContextMenuTranslation()
+  }
 
-    const menu = new LiteGraph.ContextMenu(['First', 'Second'])
+  it('translates a LiteGraph.ContextMenu an extension constructs without options', () => {
+    installMenuHooks()
+
+    const menu = new LiteGraph.ContextMenu([{ content: 'Clone' }, 'Second'])
     onTestFinished(() => menu.close())
 
-    expect(menu).toBeInstanceOf(OriginalContextMenu)
+    expect(menu.root.textContent).toContain('Klonen')
     expect(menu.root.textContent).toContain('Second')
+  })
+
+  it('adds extension API items to the canvas and node menus', () => {
+    installMenuHooks()
+    const canvas = createTestCanvas(
+      new LGraph(),
+      createMockCanvasRenderingContext2D()
+    )
+
+    const canvasItems = canvas.getCanvasMenuOptions().map((i) => i?.content)
+    const nodeItems = canvas
+      .getNodeMenuOptions(new LGraphNode('Node'))
+      .map((i) => i?.content)
+
+    expect(canvasItems.at(-1)).toBe('Canvas API item')
+    expect(nodeItems.at(-1)).toBe('Node API item')
   })
 })
