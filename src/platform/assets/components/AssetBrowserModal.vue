@@ -71,12 +71,32 @@
         :loading="isLoading"
         :focused-asset-id="focusedAsset?.id"
         :empty-message
+        :require-node-provider="props.nodeType === undefined"
         @asset-focus="handleAssetFocus"
         @asset-select="handleAssetSelectAndEmit"
         @asset-deleted="refreshAssets"
         @asset-show-info="handleShowInfo"
         @click="focusedAssetId = null"
-      />
+      >
+        <template v-if="agentQuery" #emptyAction>
+          <i18n-t
+            keypath="assetBrowser.askAgent.orAsk"
+            tag="p"
+            class="mt-1 text-center text-sm"
+          >
+            <template #askAgent>
+              <Button
+                variant="link"
+                size="link"
+                class="underline"
+                @click="askAgentAboutSearch"
+              >
+                {{ $t(MODEL_SEARCH_ROW_KEYS.link) }}
+              </Button>
+            </template>
+          </i18n-t>
+        </template>
+      </AssetGrid>
     </template>
 
     <template #rightPanel>
@@ -92,6 +112,11 @@
 </template>
 
 <script setup lang="ts">
+import {
+  MODEL_SEARCH_ROW_KEYS,
+  modelSearchAgentContext
+} from '@/components/sidebar/tabs/modelLibrary/modelSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -109,9 +134,9 @@ import { useAssetBrowser } from '@/platform/assets/composables/useAssetBrowser'
 import { useModelTypes } from '@/platform/assets/composables/useModelTypes'
 import { useModelUpload } from '@/platform/assets/composables/useModelUpload'
 import type { AssetBrowserModalProps } from '@/platform/assets/types/assetBrowserModalProps'
-import { getPrimaryCategoryTag } from '@/platform/assets/utils/assetMetadataUtils'
+import { getPrimaryCategoryTag } from '@comfyorg/assets-core/metadata'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
-import { useAssetsStore } from '@/stores/assetsStore'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
 
@@ -255,6 +280,23 @@ const emptyMessage = computed(() => {
 function handleClose() {
   props.onClose?.()
   emit('close')
+}
+
+const askAgentPort = useAskAgentPort()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+)
+
+function askAgentAboutSearch() {
+  const query = agentQuery.value
+  const { nodeType, pickingFor } = props
+  handleClose()
+  void askAgentPort.askAgentAboutIssues(
+    modelSearchAgentContext(query, {
+      folder: activeCategoryTag.value,
+      pick: nodeType && pickingFor ? { ...pickingFor, nodeType } : undefined
+    })
+  )
 }
 
 function handleAssetFocus(asset: AssetDisplayItem) {

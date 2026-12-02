@@ -1,5 +1,8 @@
+import { isPlainObject } from 'es-toolkit'
+
 import {
   INSUFFICIENT_CREDITS_CATALOG_ID,
+  PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID,
   SIGN_IN_REQUIRED_CATALOG_ID,
   SUBSCRIPTION_REQUIRED_CATALOG_ID,
   SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID,
@@ -13,14 +16,20 @@ import { resolveRuntimeCatalogMatch } from './runtimeErrorMatcher'
 // Account preconditions are gating states (sign-in, subscription, credits) that
 // must open their own modal instead of surfacing as a workflow error. They are
 // excluded from the error panel and the error count.
-export type AccountPrecondition = 'sign_in' | 'subscription' | 'credits'
+export type AccountPrecondition =
+  | 'sign_in'
+  | 'subscription'
+  | 'credits'
+  | 'personal_wallet_session'
+  | 'personal_wallet_api_key'
 
 const CATALOG_ID_TO_PRECONDITION = new Map<string, AccountPrecondition>([
   [SIGN_IN_REQUIRED_CATALOG_ID, 'sign_in'],
   [SUBSCRIPTION_REQUIRED_CATALOG_ID, 'subscription'],
   [SUBSCRIPTION_UPGRADE_REQUIRED_CATALOG_ID, 'subscription'],
   [INSUFFICIENT_CREDITS_CATALOG_ID, 'credits'],
-  [WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID, 'credits']
+  [WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID, 'credits'],
+  [PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID, 'personal_wallet_session']
 ])
 
 export function preconditionForCatalogId(
@@ -42,6 +51,11 @@ export function resolveAccountPrecondition(
   info: RuntimeErrorInfo
 ): AccountPrecondition | undefined {
   const match = resolveRuntimeCatalogMatch(info)
+  if (
+    match?.catalogId === PERSONAL_WALLET_INSUFFICIENT_CREDITS_CATALOG_ID &&
+    match.params?.credential === 'api_key'
+  )
+    return 'personal_wallet_api_key'
   return preconditionForCatalogId(match?.catalogId)
 }
 
@@ -52,6 +66,16 @@ export function promptErrorHasLockedCredits(error: unknown): boolean {
     typeof error === 'object' &&
     'credits_locked' in error &&
     error.credits_locked === true
+  )
+}
+
+/** Cloud's run refusal says free runs were withheld because the session did not sign in with Google. */
+export function promptErrorNeedsGoogleSignIn(error: unknown): boolean {
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    'reason' in error &&
+    error.reason === 'google_sign_in_required'
   )
 }
 
@@ -108,11 +132,135 @@ export function promptRefusalMessageKey(error: unknown): string | undefined {
   return refusal && 'messageKey' in refusal ? refusal.messageKey : undefined
 }
 
-/** Carries the `reason` Cloud serves on a run refusal onto the prompt error. */
+type BudgetCapScope = 'workspace' | 'user' | 'apiKey' | 'deployment'
+
+const BUDGET_CAP_SCOPE_BY_REASON = new Map<string, BudgetCapScope>([
+  ['workspace_cap_exceeded', 'workspace'],
+  ['user_cap_exceeded', 'user'],
+  ['api_key_cap_exceeded', 'apiKey'],
+  ['deployment_cap_exceeded', 'deployment']
+])
+
+interface BudgetCapRefusal {
+  budget_cap: BudgetCapScope
+  budget_resets_at?: string
+}
+
+function budgetResetsAt(response: Record<string, unknown>): string | undefined {
+  const budget = response.budget
+  return isPlainObject(budget) && typeof budget.resets_at === 'string'
+    ? budget.resets_at
+    : undefined
+}
+
+/** The run refusal Cloud served; a hard cap names its cap in `denied_reason` once budget caps are read. */
+export function servedRunRefusal(
+  response: unknown,
+  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+): unknown {
+  if (!isPlainObject(response)) return undefined
+  const refusal = response.error
+  const scope =
+    readsBudgetCaps &&
+    response.error_type === 'budget_exceeded' &&
+    typeof response.denied_reason === 'string'
+      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
+      : undefined
+  if (!scope || !isPlainObject(refusal)) return refusal
+  const resetsAt = budgetResetsAt(response)
+  return {
+    ...refusal,
+    budget_cap: scope,
+    ...(resetsAt !== undefined && { budget_resets_at: resetsAt })
+  }
+}
+
+interface BudgetAmounts {
+  scopeKind: string
+  spentCredits: number
+  limitCredits: number
+}
+
+export interface OwnerBudgetRefusal extends BudgetAmounts {
+  cap: BudgetCapScope
+  resetsAt: string
+  otherBudgets: BudgetAmounts[]
+}
+
+function budgetAmounts(budget: unknown): BudgetAmounts | undefined {
+  if (!isPlainObject(budget)) return undefined
+  const {
+    scope_kind: scopeKind,
+    spent_credits: spentCredits,
+    limit_credits: limitCredits
+  } = budget
+  return typeof scopeKind === 'string' &&
+    typeof spentCredits === 'number' &&
+    typeof limitCredits === 'number'
+    ? { scopeKind, spentCredits, limitCredits }
+    : undefined
+}
+
+/** A hard-cap refusal as Cloud serves it to a workspace Owner: only when the budget carries its credit amounts. */
+export function ownerBudgetRefusal(
+  response: unknown
+): OwnerBudgetRefusal | undefined {
+  if (!isPlainObject(response) || response.error_type !== 'budget_exceeded')
+    return undefined
+  const cap =
+    typeof response.denied_reason === 'string'
+      ? BUDGET_CAP_SCOPE_BY_REASON.get(response.denied_reason)
+      : undefined
+  const amounts = budgetAmounts(response.budget)
+  const resetsAt = budgetResetsAt(response)
+  if (!cap || !amounts || resetsAt === undefined) return undefined
+  const blocking = Array.isArray(response.blocking_budgets)
+    ? response.blocking_budgets
+    : []
+  return {
+    ...amounts,
+    cap,
+    resetsAt,
+    otherBudgets: blocking.slice(1).flatMap((budget: unknown) => {
+      const other = budgetAmounts(budget)
+      return other ? [other] : []
+    })
+  }
+}
+
+function budgetCapRefusal(error: unknown): BudgetCapRefusal | undefined {
+  if (!isPlainObject(error)) return undefined
+  const scope = [...BUDGET_CAP_SCOPE_BY_REASON.values()].find(
+    (candidate) => candidate === error.budget_cap
+  )
+  if (!scope) return undefined
+  return typeof error.budget_resets_at === 'string'
+    ? { budget_cap: scope, budget_resets_at: error.budget_resets_at }
+    : { budget_cap: scope }
+}
+
+/** The sentence for a hard-cap refusal read from `denied_reason`, and the reset date it names. */
+export function budgetCapRefusalMessage(
+  error: unknown
+): { key: string; resetsAt?: string } | undefined {
+  const refusal = budgetCapRefusal(error)
+  if (!refusal) return undefined
+  const base = `subscription.plansLink.budgetRefused.${refusal.budget_cap}`
+  if (refusal.budget_cap === 'deployment') return { key: base }
+  return refusal.budget_resets_at === undefined
+    ? { key: `${base}NoDate` }
+    : { key: base, resetsAt: refusal.budget_resets_at }
+}
+
+/** Carries the `reason` and hard-cap facts Cloud serves on a run refusal onto the prompt error. */
 export function withRefusalReason(
   promptError: PromptError,
   served: unknown
-): PromptError & { reason?: string } {
+): PromptError & { reason?: string } & Partial<BudgetCapRefusal> {
   const reason = servedRefusalReason(served)
-  return reason === undefined ? promptError : { ...promptError, reason }
+  return {
+    ...promptError,
+    ...(reason !== undefined && { reason }),
+    ...budgetCapRefusal(served)
+  }
 }

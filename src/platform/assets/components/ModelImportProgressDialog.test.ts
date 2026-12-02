@@ -7,7 +7,7 @@ import { nextTick } from 'vue'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useToast } from '@/components/ui/toast/toastStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAssetDownloadStore } from '@/stores/assetDownloadStore'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 
 import ModelImportProgressDialog from './ModelImportProgressDialog.vue'
 
@@ -201,5 +201,21 @@ describe('ModelImportProgressDialog after a file upload', () => {
     ])
 
     expect(announced('All downloads completed')).toBeInTheDocument()
+  })
+})
+
+describe('ModelImportProgressDialog after a build adds models', () => {
+  it('says the models are in the build once they are ready', async () => {
+    const store = useAssetDownloadStore()
+    store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
+    render(ModelImportProgressDialog, { global: { plugins: [i18n] } })
+    store.updateBuildModels('r-2', { status: 'completed' })
+    await nextTick()
+
+    expect(
+      screen.getByText('2 models are in your build', {
+        selector: '[role="status"]'
+      })
+    ).toBeInTheDocument()
   })
 })

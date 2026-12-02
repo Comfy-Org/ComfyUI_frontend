@@ -11,6 +11,7 @@ import * as Y from 'yjs'
 import { assert } from '@/base/assert'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
@@ -100,6 +101,18 @@ function buildLiveGraph() {
   widgetsOf(note)[0].value = '# Draft'
   source.connect(0, note, 0)
   return { graph, source, note }
+}
+
+function renderedBox(node: LGraphNode): Rect {
+  const out: Rect = [0, 0, 0, 0]
+  node.measure(out)
+  return out
+}
+
+function renderedBoxesOverlap(a: LGraphNode, b: LGraphNode): boolean {
+  const [ax, ay, aw, ah] = renderedBox(a)
+  const [bx, by, bw, bh] = renderedBox(b)
+  return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
 }
 
 /** A canvas context whose text measures {@link width} px wide. */
@@ -392,6 +405,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       })
     ).toEqual({
       applied: true,
+      hadChanges: true,
       nodes: { added: ['1'], removed: [] },
       createdNodeIds: [],
       failureCount: 0
@@ -503,6 +517,75 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(inserted && group, 'the insertion reached the canvas')
     expect([...inserted.pos]).not.toEqual([20, 30])
+    expect([
+      group.pos[0] - inserted.pos[0],
+      group.pos[1] - inserted.pos[1]
+    ]).toEqual([-20, -20])
+    expect([...group.size]).toEqual([300, 200])
+  })
+  it('places a connected insertion with a new frame beside the existing hull', () => {
+    const { graph, source, note } = buildLiveGraph()
+    source.setSize([200, 100])
+    note.setSize([200, 100])
+    note.disconnectInput(0)
+    note.pos = [8000, 20]
+    source.updateArea()
+    note.updateArea()
+    const { host, hostEdit, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+
+    hostEdit(
+      () => {
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a5e'.padEnd(32, '0'),
+          op: 'insert_workflow',
+          workflow: {
+            nodes: [
+              {
+                id: 'inserted-source',
+                type: 'TestSource',
+                pos: [20, 30],
+                size: [200, 100],
+                outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
+                widgets_values: [20, 7]
+              }
+            ],
+            groups: [
+              { id: 1, title: 'Inserted group', bounding: [0, 10, 300, 200] }
+            ]
+          }
+        })
+        const insertedId = [...nodesMap(host).keys()].find(
+          (id) => id !== String(source.id) && id !== String(note.id)
+        )
+        assert(insertedId, 'host created the inserted node')
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a5f'.padEnd(32, '0'),
+          stamp: [2, HOST_OP.actor],
+          op: 'connect',
+          link_id: 2,
+          from_node: insertedId,
+          from_slot: 0,
+          to_node: note.id,
+          to_slot: 0,
+          link_type: 'IMAGE'
+        })
+      },
+      { actor: HOST_OP.actor, catchUp: false }
+    )
+
+    const inserted = graph._nodes.find(
+      (node) => node !== source && node !== note
+    )
+    const group = graph.groups.find(({ title }) => title === 'Inserted group')
+    assert(inserted && group, 'the insertion reached the canvas')
+    expect([...group.pos]).toEqual([8280, 0])
+    expect(note.getInputLink(0)?.origin_id).toBe(inserted.id)
     expect([
       group.pos[0] - inserted.pos[0],
       group.pos[1] - inserted.pos[1]
@@ -737,6 +820,131 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
       group.pos[1] - inserted.pos[1]
     ]).toEqual([-20, -50])
   })
+  it('moves a new node whose title bar alone would cover an existing node', () => {
+    const { graph, source, note } = buildLiveGraph()
+    source.setSize([200, 100])
+    note.setSize([200, 100])
+    source.updateArea()
+    note.updateArea()
+    const { host, hostEdit, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+
+    const existingBodyBottom = source.pos[1] + source.size[1]
+    const gapThatClearsTheBodiesOnly = 10
+    expect(gapThatClearsTheBodiesOnly).toBeLessThan(LiteGraph.NODE_TITLE_HEIGHT)
+
+    hostEdit(
+      () =>
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a66'.padEnd(32, '0'),
+          op: 'insert_workflow',
+          workflow: {
+            nodes: [
+              {
+                id: 1,
+                type: 'TestSource',
+                pos: [10, existingBodyBottom + gapThatClearsTheBodiesOnly],
+                size: [200, 100],
+                widgets_values: [20, 7]
+              }
+            ]
+          }
+        }),
+      { actor: HOST_OP.actor, catchUp: false }
+    )
+
+    const inserted = graph._nodes.find(
+      (node) => node !== source && node !== note
+    )
+    assert(inserted, 'the insertion reached the canvas')
+    expect([...inserted.pos]).toEqual([680, 20])
+  })
+  it('moves a new node clear of an existing node that moved since the last frame', () => {
+    const { graph, source, note } = buildLiveGraph()
+    source.setSize([200, 100])
+    note.setSize([200, 100])
+    source.updateArea()
+    note.updateArea()
+    const { host, hostEdit, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+
+    source.pos = [680, 20]
+
+    hostEdit(
+      () =>
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a67'.padEnd(32, '0'),
+          op: 'insert_workflow',
+          workflow: {
+            nodes: [
+              {
+                id: 1,
+                type: 'TestSource',
+                pos: [10, 20],
+                size: [200, 100],
+                widgets_values: [20, 7]
+              }
+            ]
+          }
+        }),
+      { actor: HOST_OP.actor, catchUp: false }
+    )
+
+    const inserted = graph._nodes.find(
+      (node) => node !== source && node !== note
+    )
+    assert(inserted, 'the insertion reached the canvas')
+    expect(renderedBoxesOverlap(inserted, source)).toBe(false)
+  })
+  it('uses the cached width of a collapsed existing node without a canvas context', () => {
+    const { graph, source, note } = buildLiveGraph()
+    source.setSize([240, 100])
+    source.flags.collapsed = true
+    note.pos = [1000, 20]
+    source.updateArea()
+    note.updateArea()
+    const { host, hostEdit, destroy } = bindAndCatchUp(
+      graph,
+      structuredClone(graph.serialize())
+    )
+    onTestFinished(destroy)
+
+    source._collapsed_width = 200
+    hostEdit(
+      () =>
+        applyHostOp(host, {
+          ...HOST_OP,
+          op_id: '1a68'.padEnd(32, '0'),
+          op: 'insert_workflow',
+          workflow: {
+            nodes: [
+              {
+                id: 1,
+                type: 'TestSource',
+                pos: [100, 20],
+                size: [200, 100],
+                widgets_values: [20, 7]
+              }
+            ]
+          }
+        }),
+      { actor: HOST_OP.actor, catchUp: false }
+    )
+
+    const inserted = graph._nodes.find(
+      (node) => node !== source && node !== note
+    )
+    assert(inserted, 'the insertion reached the canvas')
+    expect([...inserted.pos]).not.toEqual([100, 20])
+  })
   it('keeps a group clear of a new collapsed node it only overlaps unrendered', () => {
     LiteGraph.vueNodesMode = true
     onTestFinished(() => {
@@ -915,7 +1123,7 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
     assert(group, 'the inserted group reached the canvas')
     expect([...group.pos]).toEqual([150, -20])
   })
-  it('places a group-only insertion that frames no node clear of the canvas content', () => {
+  it('places a group-only insertion that frames no node clear of the rendered top of the canvas content', () => {
     const { graph, source, note } = buildLiveGraph()
     source.setSize([200, 100])
     note.setSize([200, 100])
@@ -945,7 +1153,10 @@ describe('AgentCrdtProjection catch-up over a live graph', () => {
 
     const group = graph.groups.find(({ title }) => title === 'Inserted group')
     assert(group, 'the inserted group reached the canvas')
-    expect([...group.pos]).toEqual([680, 20])
+    expect([...group.pos]).toEqual([
+      680,
+      source.pos[1] - LiteGraph.NODE_TITLE_HEIGHT
+    ])
   })
   it('places a group-only insertion clear of the groups already on the canvas', () => {
     const graph = new LGraph()

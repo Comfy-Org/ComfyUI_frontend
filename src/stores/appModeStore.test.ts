@@ -40,6 +40,9 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     get rootGraph() {
       return undefined
     },
+    get rootGraphOrUndefined() {
+      return this.rootGraph
+    },
     get isGraphReady() {
       return Boolean(this.rootGraph)
     }

@@ -165,7 +165,24 @@
         <p class="mb-2 text-lg">
           {{ $t('templateWorkflows.noResults', 'No templates found') }}
         </p>
-        <p class="text-sm">
+        <i18n-t
+          v-if="canAskAgentAboutSearch"
+          keypath="templateWorkflows.noResultsAskAgent"
+          tag="p"
+          class="text-sm"
+        >
+          <template #askAgent>
+            <Button
+              variant="link"
+              size="unset"
+              class="font-normal text-foreground underline opacity-70 hover:opacity-100"
+              @click="askAgentAboutSearch"
+            >
+              {{ $t('templateWorkflows.askAgentForHelp') }}
+            </Button>
+          </template>
+        </i18n-t>
+        <p v-else class="text-sm">
           {{
             $t(
               'templateWorkflows.noResultsHint',
@@ -444,6 +461,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch
 } from 'vue'
@@ -476,13 +494,23 @@ import type { TemplateSortMode } from '@/platform/workflow/templates/composables
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { isCloud } from '@/platform/distribution/types'
-import { isLocalDesktopHost } from '@/utils/envUtil'
+import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
+  TemplateDownloadAgentKey,
+  templateDownloadAgentContext,
+  withModelSources
+} from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import {
+  downloadModel,
   isModelDownloadable,
   modelDownloadNeedsFolderPaths
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
@@ -710,6 +738,38 @@ watch(searchQuery, (value) => {
   if (value !== searchInput.value) searchInput.value = value
 })
 
+const askAgentPort = useAskAgentPort()
+const canAskAgentAboutSearch = computed(
+  () => askAgentPort.canAskAgent.value && searchQuery.value.trim() !== ''
+)
+
+function activeFilterDetails(): string | undefined {
+  const lines = [
+    ['Models', selectedModelObjects.value],
+    ['Tasks', selectedUseCaseObjects.value],
+    ['Runs on', selectedRunsOnObjects.value]
+  ] as const
+  const details = lines
+    .filter(([, options]) => options.length > 0)
+    .map(
+      ([name, options]) => `${name}: ${options.map((o) => o.name).join(', ')}`
+    )
+  return details.length > 0 ? details.join('\n') : undefined
+}
+
+function askAgentAboutSearch(): void {
+  const query = searchQuery.value.trim()
+  const details = activeFilterDetails()
+  handleClose()
+  void askAgentPort.askAgentAboutIssues(
+    buildEntryPointContext('template_search', {
+      label: query,
+      problems: [
+        { message: `Template search with no results: "${query}"`, details }
+      ]
+    })
+  )
+}
 /**
  * Coordinates state between the selected navigation item and the sort order to
  * create deterministic, predictable behavior.
@@ -791,6 +851,27 @@ type ActiveTemplateModelSetup = {
 
 const modalLayout = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 const detailView = ref<InstanceType<typeof WorkflowTemplateDetail> | null>(null)
+
+provide(TemplateDownloadAgentKey, {
+  canAsk: askAgentPort.canAskAgent,
+  ask(failures: readonly FailedTemplateDownload[]) {
+    const models = activeDetail.value?.modelSetup.result.rows ?? []
+    const context = templateDownloadAgentContext(
+      activeDetailTitle.value,
+      t('templateWorkflows.detail.modelDownloads'),
+      withModelSources(
+        failures,
+        models.map(({ model }) => ({
+          id: `model:${getModelFileKey(model)}`,
+          url: model.url,
+          directory: model.directory
+        }))
+      )
+    )
+    handleClose()
+    void askAgentPort.askAgentAboutIssues(context)
+  }
+})
 const activeDetail = ref<{
   template: TemplateInfo
   prepared: PreparedWorkflowTemplate
@@ -1308,12 +1389,24 @@ async function resolveTemplateAssetInventory(
   return { requirements, availability, folderPaths, inputAssets }
 }
 
+function offersAssetChoice(): boolean {
+  return isLocalDesktopHost() || isSelfHostedBrowser()
+}
+
+function requestModelDownload(
+  rowDownloads: TemplateModelRowDownloads,
+  model: ModelWithUrl
+) {
+  if (isSelfHostedBrowser()) downloadModel(model, {})
+  else rowDownloads.request(model)
+}
+
 async function showAssetSetupIfNeeded(
   template: TemplateInfo,
   prepared: PreparedWorkflowTemplate,
   generation: number
 ): Promise<boolean> {
-  if (!isLocalDesktopHost()) return false
+  if (!offersAssetChoice()) return false
 
   const { requirements, availability, folderPaths, inputAssets } =
     await resolveTemplateAssetInventory(template.name, prepared)
@@ -1412,7 +1505,7 @@ async function onLoadWorkflow(template: TemplateInfo, event: MouseEvent) {
       generation
     )
     if (!didShowAssetSetup) {
-      await openPreparedTemplate(prepared, generation, !isLocalDesktopHost())
+      await openPreparedTemplate(prepared, generation, !offersAssetChoice())
     }
   } catch (error) {
     handleTemplateSelectionError(error, prepared, generation)
@@ -1439,7 +1532,8 @@ function onDownloadModel(rowId: string) {
       candidate.status === 'downloadable' &&
       `model:${getModelFileKey(candidate.model)}` === rowId
   )
-  if (row?.status === 'downloadable') setup.rowDownloads.request(row.model)
+  if (row?.status === 'downloadable')
+    requestModelDownload(setup.rowDownloads, row.model)
 }
 
 async function onDownloadAssetsAndOpen() {
@@ -1448,7 +1542,7 @@ async function onDownloadAssetsAndOpen() {
   if (!detail || !setup || setup.pending || openPending.value) return
 
   for (const row of activeDetailModelDownloadCandidates.value) {
-    setup.rowDownloads.request(row.model)
+    requestModelDownload(setup.rowDownloads, row.model)
   }
 
   await openPreparedTemplate(

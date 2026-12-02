@@ -1,11 +1,10 @@
-import {
-  OPAQUE_WIDGETS_KEY,
-  WIDGET_FORM_KEY,
-  nodesMap
-} from '@comfyorg/comfy-multi-player'
+import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import { zSparseSubgraphDefinition } from '@comfyorg/graph-model/workflowSchema'
+
+import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
 /**
  * Root map the op layer mints `definitions.subgraphs` into, keyed by
@@ -17,13 +16,6 @@ const DEFINITIONS_ROOT = 'definitions'
 /** Mint-order registers kept beside the interior `nodes`/`links` maps. */
 const NODE_ORDER = 'node_order'
 const LINK_ORDER = 'link_order'
-
-/**
- * Per-node bookkeeping the op layer's applier stamps on every node record
- * (`NODE_INCARNATION_KEY`, not exported by the package). Its own `project()`
- * drops it; so does this reader.
- */
-const NODE_INCARNATION = '__incarnation'
 
 /** The op layer reserves double-underscore definition keys for bookkeeping. */
 function isDefinitionBookkeeping(key: string): boolean {
@@ -103,13 +95,6 @@ function orderedKeys(register: unknown, map: Y.Map<unknown>): string[] {
   return [...new Set(order)].filter((key) => map.has(key))
 }
 
-/**
- * Interior node record → serialised node. Named widget values go to
- * `widgets_values_named`, the only name-keyed slot `LGraphNode.configure()`
- * reads; the opaque positional form stays `widgets_values`. A record whose
- * `widgets` is not a map cannot be read and is skipped, as the package's
- * `tryProjectNode()` skips it.
- */
 function readInteriorNode(source: unknown): Record<string, unknown> | null {
   if (!(source instanceof Y.Map)) return null
   if (source.has('widgets') && !(source.get('widgets') instanceof Y.Map)) {
@@ -117,7 +102,6 @@ function readInteriorNode(source: unknown): Record<string, unknown> | null {
   }
   const node: Record<string, unknown> = {}
   source.forEach((value, key) => {
-    if (key === NODE_INCARNATION || key === WIDGET_FORM_KEY) return
     if (!isReadableKey(key)) return
     if (key === 'widgets' && value instanceof Y.Map) {
       node.widgets_values_named = Object.fromEntries(
@@ -131,7 +115,7 @@ function readInteriorNode(source: unknown): Record<string, unknown> | null {
       node[key] = plain(value)
     }
   })
-  return node
+  return omitDocumentBookkeeping(node)
 }
 
 function isSkippedDefinitionKey(key: string): boolean {
@@ -196,60 +180,6 @@ function projectSubgraphDefinition(
   return definition as unknown as ExportedSubgraph
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function hasSafeInputs(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (input) =>
-          isRecord(input) &&
-          typeof input.name === 'string' &&
-          (input.linkIds === undefined || Array.isArray(input.linkIds))
-      ))
-  )
-}
-
-function hasSafeNodes(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) &&
-      value.every(
-        (node) =>
-          isRecord(node) &&
-          (node.inputs === undefined ||
-            (Array.isArray(node.inputs) && node.inputs.every(isRecord)))
-      ))
-  )
-}
-
-function hasSafeLinks(value: unknown): boolean {
-  return value === undefined || (Array.isArray(value) && value.every(isRecord))
-}
-
-function hasSafeNestedDefinitions(value: unknown): boolean {
-  if (value === undefined) return true
-  if (!isRecord(value)) return false
-  const nested = value.subgraphs
-  return (
-    nested === undefined ||
-    (Array.isArray(nested) && nested.every(isSafeDefinition))
-  )
-}
-
-function isSafeDefinition(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    hasSafeInputs(value.inputs) &&
-    hasSafeNodes(value.nodes) &&
-    hasSafeLinks(value.links) &&
-    hasSafeNestedDefinitions(value.definitions)
-  )
-}
-
 function isExcludedDefinition(
   source: Y.Map<unknown>,
   excludedDefinitionIds: ReadonlySet<string>
@@ -279,7 +209,7 @@ function readNestedDefinitions(
         }
         return [
           definition instanceof Y.Map
-            ? readDefinition(definition, excludedDefinitionIds)
+            ? projectSubgraphDefinition(definition, excludedDefinitionIds)
             : null
         ]
       })
@@ -288,14 +218,6 @@ function readNestedDefinitions(
     }
   })
   return definitions
-}
-
-function readDefinition(
-  source: Y.Map<unknown>,
-  excludedDefinitionIds: ReadonlySet<string>
-): ExportedSubgraph | null {
-  const definition = projectSubgraphDefinition(source, excludedDefinitionIds)
-  return isSafeDefinition(definition) ? definition : null
 }
 
 function readField(source: unknown, key: string): unknown {
@@ -372,18 +294,18 @@ function readInteriorWidgets(source: Y.Map<unknown>): InteriorWidgetValues {
   return undefined
 }
 
-function collectInteriorWidgets(
+function collectInteriors<T>(
   source: Y.Map<unknown>,
-  into: Map<string, Map<string, InteriorWidgetValues>>
+  read: (node: Y.Map<unknown>) => T,
+  into: Map<string, Map<string, T>>
 ): void {
   const id = plain(source.get('id'))
   const nodes = source.get('nodes')
   if (typeof id === 'string' && nodes instanceof Y.Map) {
-    const interiors = new Map<string, InteriorWidgetValues>()
+    const interiors = new Map<string, T>()
     for (const nodeId of orderedKeys(source.get(NODE_ORDER), nodes)) {
       const node = nodes.get(nodeId)
-      if (node instanceof Y.Map)
-        interiors.set(nodeId, readInteriorWidgets(node))
+      if (node instanceof Y.Map) interiors.set(nodeId, read(node))
     }
     into.set(id, interiors)
   }
@@ -392,23 +314,39 @@ function collectInteriorWidgets(
     const subgraphs = nested.get('subgraphs')
     if (subgraphs instanceof Y.Map) {
       subgraphs.forEach((value) => {
-        if (value instanceof Y.Map) collectInteriorWidgets(value, into)
+        if (value instanceof Y.Map) collectInteriors(value, read, into)
       })
     }
   }
+}
+
+function readAllInteriors<T>(
+  doc: Y.Doc,
+  read: (node: Y.Map<unknown>) => T
+): Map<string, Map<string, T>> {
+  const result = new Map<string, Map<string, T>>()
+  const root = definitionsMap(doc)
+  if (!root) return result
+  root.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriors(value, read, result)
+  })
+  return result
 }
 
 /** Every definition's interior widget values, in mint order. */
 export function readSubgraphInteriorWidgets(
   doc: Y.Doc
 ): Map<string, Map<string, InteriorWidgetValues>> {
-  const result = new Map<string, Map<string, InteriorWidgetValues>>()
-  const root = definitionsMap(doc)
-  if (!root) return result
-  root.forEach((value) => {
-    if (value instanceof Y.Map) collectInteriorWidgets(value, result)
+  return readAllInteriors(doc, readInteriorWidgets)
+}
+
+export function readSubgraphInteriorTypes(
+  doc: Y.Doc
+): Map<string, Map<string, string | undefined>> {
+  return readAllInteriors(doc, (node) => {
+    const type = plain(node.get('type'))
+    return typeof type === 'string' ? type : undefined
   })
-  return result
 }
 
 export function allSubgraphDefinitions(
@@ -432,29 +370,43 @@ export function readSubgraphDefinitionIds(doc: Y.Doc): string[] {
   return ids
 }
 
+interface MalformedSubgraphDefinition {
+  id: unknown
+  issues: string
+}
+
 /**
- * Project the subgraph definitions the op layer minted into the follower doc
- * back to the `ExportedSubgraph` shape `LGraph.createSubgraphs()` consumes,
- * interior nodes and links in mint order.
- *
- * Mirrors the package's own `projectDefinition()` so that what the agent
- * seeded and what the canvas instantiates agree byte-for-byte on structure.
- * Excluded IDs are checked before projection so their bodies are not copied.
+ * The document's top-level subgraph definitions in the `ExportedSubgraph`
+ * shape `LGraph.createSubgraphs()` consumes, interior nodes and links in mint
+ * order. A definition failing `zSparseSubgraphDefinition` is returned as
+ * malformed instead. Excluded IDs are skipped before their bodies are copied.
  */
 export function readSubgraphDefinitions(
   doc: Y.Doc,
   excludedDefinitionIds: ReadonlySet<string> = new Set()
-): ExportedSubgraph[] {
+): {
+  definitions: ExportedSubgraph[]
+  malformed: MalformedSubgraphDefinition[]
+} {
   const definitions: ExportedSubgraph[] = []
-  const root = definitionsMap(doc)
-  if (!root) return definitions
-  root.forEach((value) => {
+  const malformed: MalformedSubgraphDefinition[] = []
+  definitionsMap(doc)?.forEach((value) => {
     if (!(value instanceof Y.Map)) return
     if (isExcludedDefinition(value, excludedDefinitionIds)) return
-    const definition = readDefinition(value, excludedDefinitionIds)
-    if (definition) definitions.push(definition)
+    const definition = projectSubgraphDefinition(value, excludedDefinitionIds)
+    const parsed = zSparseSubgraphDefinition.safeParse(definition)
+    if (parsed.success) {
+      definitions.push(definition)
+      return
+    }
+    malformed.push({
+      id: definition.id,
+      issues: parsed.error.issues
+        .map((issue) => `${issue.path.join('.')} ${issue.message}`)
+        .join('; ')
+    })
   })
-  return definitions
+  return { definitions, malformed }
 }
 
 /**

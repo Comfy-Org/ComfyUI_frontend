@@ -273,11 +273,13 @@ export const preview3DExtension: ComfyExtension = {
   onNodeOutputsUpdated(
     nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
   ) {
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return
     for (const [locatorId, output] of Object.entries(nodeOutputs)) {
       const result = (output as Load3dPreviewOutput).result
       if (!result?.[0]) continue
 
-      const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+      const node = getNodeByLocatorId(rootGraph, locatorId)
       if (!node || node.constructor.comfyClass !== 'Preview3D') continue
 
       applyPreview3DOutput(node, result)
@@ -437,11 +439,13 @@ function createPreview3DAdvancedExtension(
     onNodeOutputsUpdated(
       nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
     ) {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return
       for (const [locatorId, output] of Object.entries(nodeOutputs)) {
         const reported = readModel3DOutput(output)
         if (!reported) continue
 
-        const node = getNodeByLocatorId(useApp().rootGraph, locatorId)
+        const node = getNodeByLocatorId(rootGraph, locatorId)
         if (!node || node.constructor.comfyClass !== comfyClass) continue
 
         useLoad3d(node).waitForLoad3d((load3d) => {
@@ -473,6 +477,31 @@ function createPreview3DAdvancedExtension(
 
       const onExecuted = node.onExecuted
       const { onLoad3dReady, waitForLoad3d } = useLoad3d(node)
+
+      // Installed synchronously (not inside waitForLoad3d below): a live "executed"
+      // event calls node.onExecuted directly before the viewer may have mounted,
+      // and a result arriving while this is unset is dropped for good.
+      node.onExecuted = function (output: NodeExecutionOutput) {
+        onExecuted?.call(this, output)
+
+        const reported = readModel3DOutput(output)
+        if (!reported) {
+          const msg = t('toastMessages.unableToGetModelFilePath')
+          console.error(msg)
+          useToast().warning(msg)
+          return
+        }
+
+        waitForLoad3d((load3d) => {
+          applyPreview3DAdvancedResult(
+            node,
+            nodeToLoad3dMap.get(node) ?? load3d,
+            reported,
+            loadFolder,
+            comfyClass
+          )
+        })
+      }
 
       onLoad3dReady((load3d) => {
         const lastTimeModelFile = node.properties['Last Time Model File']
@@ -562,26 +591,6 @@ function createPreview3DAdvancedExtension(
             recording: '',
             model_3d_info
           }
-        }
-
-        node.onExecuted = function (output: NodeExecutionOutput) {
-          onExecuted?.call(this, output)
-
-          const reported = readModel3DOutput(output)
-          if (!reported) {
-            const msg = t('toastMessages.unableToGetModelFilePath')
-            console.error(msg)
-            useToast().warning(msg)
-            return
-          }
-
-          applyPreview3DAdvancedResult(
-            node,
-            resolveLoad3d(),
-            reported,
-            loadFolder,
-            comfyClass
-          )
         }
       })
     }
