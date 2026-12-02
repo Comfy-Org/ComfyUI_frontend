@@ -12,7 +12,7 @@
       :selected-workflow-filter="selectedWorkflowFilter"
       :selected-sort-mode="selectedSortMode"
       :has-failed-jobs="hasFailedJobs"
-      :has-held-jobs="hasHeldJobs"
+      :has-held-jobs="flags.workspaceBudgetsHardCapsEnabled && hasHeldJobs"
       @show-assets="$emit('showAssets')"
       @update:selected-job-tab="onUpdateSelectedJobTab"
       @update:selected-workflow-filter="
@@ -22,11 +22,11 @@
     />
 
     <HeldJobsCard
-      v-if="showHeldCard"
-      :held-count="heldJobs.length"
+      v-if="flags.workspaceBudgetsHardCapsEnabled"
+      :held-job-ids="heldJobs.map((job) => job.id)"
       :can-resume-all="resumableJobIds.length > 0"
       :result="lastResult"
-      @dismiss="dismissHeldCard"
+      @dismiss="clearResult"
       @resume-all="resumeJobs(resumableJobIds)"
     />
 
@@ -69,7 +69,6 @@ import type {
 import { useHeldJobResume } from '@/components/queue/useHeldJobResume'
 import { useJobMenu } from '@/composables/queue/useJobMenu'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
@@ -122,21 +121,6 @@ const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))
 )
-
-const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
-  'Comfy.Queue.DismissedHeldJobIds',
-  []
-)
-const showHeldCard = computed(
-  () =>
-    lastResult.value !== null ||
-    heldJobs.value.some((job) => !dismissedHeldJobIds.value.includes(job.id))
-)
-
-function dismissHeldCard() {
-  dismissedHeldJobIds.value = heldJobs.value.map((job) => job.id)
-  clearResult()
-}
 
 async function resumeSelected() {
   const outcome = await resumeJobs(selectedResumableJobIds.value)

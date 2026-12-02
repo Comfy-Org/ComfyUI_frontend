@@ -1,5 +1,6 @@
 <template>
   <div
+    v-if="visible"
     role="status"
     data-testid="held-jobs-card"
     class="mx-3 flex items-start gap-3 rounded-lg border bg-background p-4 shadow-lg"
@@ -18,7 +19,7 @@
         }}
       </p>
       <div class="mt-3 flex flex-wrap justify-end gap-2">
-        <Button size="md" variant="secondary" @click="emit('dismiss')">
+        <Button size="md" variant="secondary" @click="dismiss">
           {{ $t('queue.held.dismiss') }}
         </Button>
         <Button
@@ -39,9 +40,10 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
-const { heldCount, canResumeAll, result } = defineProps<{
-  heldCount: number
+const { heldJobIds, canResumeAll, result } = defineProps<{
+  heldJobIds: string[]
   canResumeAll: boolean
   result: { resumed: number; stillHeld: number } | null
 }>()
@@ -53,8 +55,24 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
+  'Comfy.Queue.DismissedHeldJobIds',
+  []
+)
+
+const visible = computed(
+  () =>
+    result !== null ||
+    heldJobIds.some((id) => !dismissedHeldJobIds.value.includes(id))
+)
+
+function dismiss() {
+  dismissedHeldJobIds.value = heldJobIds
+  emit('dismiss')
+}
+
 const title = computed(() => {
-  if (!result) return t('queue.held.cardTitle', heldCount)
+  if (!result) return t('queue.held.cardTitle', heldJobIds.length)
   const resumed = t('queue.held.resultResumed', result.resumed)
   return result.stillHeld
     ? `${resumed} ${t('queue.held.resultStillHeld', result.stillHeld)}`

@@ -38,9 +38,11 @@ const QueueOverlayHeaderStub = {
   template: '<div />'
 }
 
-const JobFiltersBarStub = {
-  template: '<div />'
-}
+const JobFiltersBarStub = defineComponent({
+  props: { hasHeldJobs: { type: Boolean, default: false } },
+  template:
+    '<div data-testid="job-filters-bar-stub" :data-has-held-jobs="String(hasHeldJobs)" />'
+})
 
 const testJob: JobListItem = {
   id: 'job-1',
@@ -333,6 +335,7 @@ describe('QueueOverlayExpanded', () => {
       state: 'held',
       canResume
     })
+    const DISMISSED_KEY = 'Comfy.Queue.DismissedHeldJobIds'
     const groupsOf = (items: JobListItem[]): JobGroup[] => [
       { key: 'today', label: 'Today', items: [testJob, ...items] }
     ]
@@ -350,7 +353,67 @@ describe('QueueOverlayExpanded', () => {
       localStorage.clear()
       lastResult.value = null
       heldJobActions.resumeJobs.mockClear()
+      heldJobActions.clearResult.mockClear()
       vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
+
+    describe('when budget hard caps are off', () => {
+      beforeEach(() => {
+        vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
+          false
+      })
+
+      it('shows no held card and no mixed result', () => {
+        lastResult.value = { resumed: 1, stillHeld: 1 }
+        renderCard([heldItem('held-1', true)])
+
+        expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+        expect(screen.queryByText(/resumed/)).not.toBeInTheDocument()
+      })
+
+      it('hides the On hold tab even when held jobs are present', () => {
+        render(QueueOverlayExpanded, {
+          props: {
+            ...defaultProps,
+            hasHeldJobs: true,
+            displayedJobGroups: groupsOf([heldItem('held-1', true)])
+          },
+          global
+        })
+
+        expect(screen.getByTestId('job-filters-bar-stub')).toHaveAttribute(
+          'data-has-held-jobs',
+          'false'
+        )
+      })
+
+      it('never creates the dismissed held jobs storage', () => {
+        renderCard([heldItem('held-1', true)])
+
+        expect(localStorage.getItem(DISMISSED_KEY)).toBeNull()
+      })
+    })
+
+    it('shows the On hold tab when budget hard caps are on and jobs are held', () => {
+      render(QueueOverlayExpanded, {
+        props: {
+          ...defaultProps,
+          hasHeldJobs: true,
+          displayedJobGroups: groupsOf([heldItem('held-1', true)])
+        },
+        global
+      })
+
+      expect(screen.getByTestId('job-filters-bar-stub')).toHaveAttribute(
+        'data-has-held-jobs',
+        'true'
+      )
+    })
+
+    it('creates the dismissed held jobs storage when budget hard caps are on', () => {
+      renderCard([heldItem('held-1', true)])
+
+      expect(localStorage.getItem(DISMISSED_KEY)).toBe('[]')
     })
 
     it('shows no card when no held job is shown', () => {
@@ -402,6 +465,7 @@ describe('QueueOverlayExpanded', () => {
 
       await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+      expect(heldJobActions.clearResult).toHaveBeenCalled()
 
       await rerender({
         displayedJobGroups: groupsOf([heldItem('held-1', true)])
