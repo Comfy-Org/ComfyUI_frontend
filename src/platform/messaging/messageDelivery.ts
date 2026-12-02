@@ -1,0 +1,173 @@
+import type { MessageEnvelope } from './messageArbiter'
+import type { AttemptTracker, LifecycleEvent } from './messageLifecycle'
+import { claimPushedSlot } from './pushedSlot'
+import type {
+  BudgetStore,
+  SlotLocks,
+  SlotRequest,
+  SlotResult
+} from './pushedSlot'
+
+type BeforeShownKind = 'collision' | 'deferred' | 'suppressed'
+
+type AfterShownKind =
+  | 'dismissed'
+  | 'actioned'
+  | 'completed'
+  | 'expired'
+  | 'displaced'
+
+export interface DeliveryRequest {
+  message: MessageEnvelope
+  at: number
+  day: string
+  budget: SlotRequest['budget']
+  renderTimeoutMs?: number
+}
+
+interface DeliveryAttempt {
+  attemptId: string
+  released: Promise<'released' | 'render_timeout'>
+  confirmShown: (at: number) => boolean
+  cancel: (
+    at: number,
+    kind: BeforeShownKind,
+    reason?: string
+  ) => LifecycleEvent | null
+  finish: (
+    at: number,
+    kind: AfterShownKind,
+    reason?: string
+  ) => LifecycleEvent | null
+}
+
+export type DeliveryResult =
+  | { ready: true; attempt: DeliveryAttempt }
+  | {
+      ready: false
+      reason: 'slot_held' | 'budget_used' | 'budget_unreadable' | 'slot_error'
+      event: LifecycleEvent | null
+    }
+
+interface HeldSlot {
+  confirmRender: () => boolean
+  release: () => void
+  released: Promise<'released' | 'render_timeout'>
+}
+
+function createDeliveryAttempt(
+  tracker: AttemptTracker,
+  attemptId: string,
+  slot?: HeldSlot
+): DeliveryAttempt {
+  let phase: 'ready' | 'shown' | 'ended' = 'ready'
+
+  function confirmShown(at: number): boolean {
+    if (phase !== 'ready') return false
+    if (slot && !slot.confirmRender()) return false
+    const event = tracker.record(attemptId, 'shown', at)
+    if (!event) {
+      slot?.release()
+      phase = 'ended'
+      return false
+    }
+    phase = 'shown'
+    return true
+  }
+
+  function cancel(
+    at: number,
+    kind: BeforeShownKind,
+    reason?: string
+  ): LifecycleEvent | null {
+    if (phase !== 'ready') return null
+    const event = tracker.record(attemptId, kind, at, reason)
+    if (!event) return null
+    phase = 'ended'
+    slot?.release()
+    return event
+  }
+
+  function finish(
+    at: number,
+    kind: AfterShownKind,
+    reason?: string
+  ): LifecycleEvent | null {
+    if (phase !== 'shown') return null
+    const event = tracker.record(attemptId, kind, at, reason)
+    if (!event) return null
+    phase = 'ended'
+    slot?.release()
+    return event
+  }
+
+  return {
+    attemptId,
+    released: slot?.released ?? Promise.resolve('released'),
+    confirmShown,
+    cancel,
+    finish
+  }
+}
+
+function failedSlotEvent(
+  tracker: AttemptTracker,
+  attemptId: string,
+  at: number,
+  reason: Exclude<DeliveryResult, { ready: true }>['reason']
+): LifecycleEvent | null {
+  const kind = reason === 'slot_held' ? 'collision' : 'deferred'
+  return tracker.record(attemptId, kind, at, reason)
+}
+
+export async function prepareMessageDelivery(
+  tracker: AttemptTracker,
+  locks: SlotLocks,
+  store: BudgetStore,
+  request: DeliveryRequest
+): Promise<DeliveryResult> {
+  const eligible = tracker.begin(request.message, request.at)
+  if (request.message.source !== 'pushed') {
+    return {
+      ready: true,
+      attempt: createDeliveryAttempt(tracker, eligible.attemptId)
+    }
+  }
+
+  let slot: SlotResult
+  try {
+    slot = await claimPushedSlot(locks, store, {
+      messageId: request.message.id,
+      day: request.day,
+      budget: request.budget,
+      ...(request.renderTimeoutMs === undefined
+        ? {}
+        : { renderTimeoutMs: request.renderTimeoutMs })
+    })
+  } catch {
+    const reason = 'slot_error'
+    return {
+      ready: false,
+      reason,
+      event: failedSlotEvent(tracker, eligible.attemptId, request.at, reason)
+    }
+  }
+
+  if (!slot.claimed) {
+    return {
+      ready: false,
+      reason: slot.reason,
+      event: failedSlotEvent(
+        tracker,
+        eligible.attemptId,
+        request.at,
+        slot.reason
+      )
+    }
+  }
+
+  return {
+    ready: true,
+    attempt: createDeliveryAttempt(tracker, eligible.attemptId, slot.claim)
+  }
+}
