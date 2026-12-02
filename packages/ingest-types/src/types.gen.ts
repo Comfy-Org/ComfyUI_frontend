@@ -23088,7 +23088,7 @@ export type ListCatalogTemplatesData = {
      */
     limit?: number
     /**
-     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. After a publish a page can repeat a template but never skips one; a caller drops names it already has. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
+     * Query mode. The `next_cursor` of the previous page, for the same `sort`. It holds the sort, the last names of the page (at most 8), the position and, for `popular`, `newest` and `size`, the last sort value, not a snapshot, so it works on every pod and after a publish. In the snapshot that made the cursor, the next page continues right after the last item. After a publish (a new `snapshot_id`), the next page starts again at the first item, so a caller sees repeats and drops names it already has, but never misses a template. A cursor for another sort returns 400; `default` and an omitted sort are one sort.
      */
     cursor?: string
   }
