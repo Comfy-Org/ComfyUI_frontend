@@ -1313,6 +1313,18 @@ describe('following a build after the dialog closes', () => {
     expect(store.isHidden).toBe(false)
   })
 
+  it('leaves a dialog opened while the second build finishes open, however often the listing shows it ready', async () => {
+    vi.useFakeTimers()
+    const { store } = finishSecondFromListing()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS * 3)
+
+    store.open({ step: 'new' }, 'pencil')
+    const opened = store.session?.id
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+
+    expect(store.session?.id).toBe(opened)
+  })
+
   it('stops reading the listing once the last parked build is ready', async () => {
     vi.useFakeTimers()
     const { store, load } = startSecondBuildBeside()

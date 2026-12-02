@@ -373,7 +373,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!resumeCheck) return
     landParked()
     const current = build.value
-    if (!current || buildNotice === undefined) {
+    if (!current || !isInFlight(current) || buildNotice === undefined) {
       if (!parked) stopResumeCheck()
       return
     }
