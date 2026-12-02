@@ -144,6 +144,20 @@ function localDay(at: number): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
+function deliveryBudget(request: DeliveryRequest): SlotRequest['budget'] {
+  if (
+    request.message.class === 'critical' ||
+    request.message.class === 'onboarding' ||
+    request.message.class === 'recommended_update'
+  ) {
+    return 'none'
+  }
+  if (request.budget === 'tester' && request.message.testerFeedback) {
+    return 'tester'
+  }
+  return 'daily'
+}
+
 function failedSlotEvent(
   tracker: AttemptTracker,
   attemptId: string,
@@ -173,7 +187,7 @@ export async function prepareMessageDelivery(
     slot = await claimPushedSlot(locks, store, {
       messageId: request.message.id,
       day: request.day,
-      budget: request.budget,
+      budget: deliveryBudget(request),
       ...(request.renderTimeoutMs === undefined
         ? {}
         : { renderTimeoutMs: request.renderTimeoutMs })

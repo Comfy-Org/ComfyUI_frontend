@@ -8,7 +8,9 @@ import { createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError: vi.fn() }))
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: vi.fn()
+}))
 
 const NOW = Date.UTC(2026, 11, 2, 12)
 const DAY = '2026-12-02'
@@ -149,6 +151,38 @@ describe('prepareMessageDelivery', () => {
       event: { kind: 'deferred', reason: 'budget_used' }
     })
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
+  })
+
+  it('derives budget exemptions from the message instead of the caller', async () => {
+    const spent = memoryStore({
+      day: DAY,
+      pushedMessageId: 'earlier-message'
+    })
+    const regular = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      spent,
+      {
+        message: message('announcement'),
+        at: NOW,
+        day: DAY,
+        budget: 'none'
+      }
+    )
+    expect(regular).toMatchObject({ ready: false, reason: 'budget_used' })
+
+    const critical = await prepareMessageDelivery(
+      harness().tracker,
+      createTabLocalLocks(),
+      spent,
+      {
+        message: message('critical', { class: 'critical' }),
+        at: NOW,
+        day: DAY,
+        budget: 'daily'
+      }
+    )
+    expect(critical.ready).toBe(true)
   })
 
   it('does not take the pushed slot for a user-started message', async () => {
