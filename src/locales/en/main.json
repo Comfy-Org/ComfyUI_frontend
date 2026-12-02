@@ -6525,10 +6525,7 @@
       "shell": "Shell",
       "shellNone": "None",
       "shellScrim": "Scrim",
-      "shellHideToolbars": "Hide toolbars",
-      "matching": "Matching",
-      "matchingStrict": "Strict",
-      "matchingWeak": "Weak"
+      "shellHideToolbars": "Hide toolbars"
     },
     "workflows": "Workflows",
     "apps": "Apps",

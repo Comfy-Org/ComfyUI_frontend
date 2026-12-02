@@ -21,7 +21,7 @@
         @focusout="onSearchFocusOut"
       >
         <InputGroup class="h-12 rounded-full border border-border shadow-md">
-          <InputGroupAddon>
+          <InputGroupAddon class="pl-3.75">
             <i class="icon-[lucide--astroid]" aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
@@ -37,9 +37,14 @@
             @keydown.up.prevent="moveActive(-1)"
             @keydown.escape.prevent="query = ''"
           />
-          <InputGroupAddon v-if="query" align="inline-end">
+          <InputGroupAddon
+            v-if="query"
+            align="inline-end"
+            class="has-[>button]:pr-1.75"
+          >
             <InputGroupButton
-              size="icon-xs"
+              size="icon-sm"
+              class="rounded-full"
               :aria-label="t('blankCanvasAgent.clearSearch')"
               data-testid="blank-canvas-agent-clear"
               @click="clearQuery"
