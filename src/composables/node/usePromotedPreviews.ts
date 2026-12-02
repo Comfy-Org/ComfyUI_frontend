@@ -10,7 +10,10 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
 } from '@/stores/previewExposureStore'
-import { nodePreviewOf, previewDisplay } from '@/systems/nodePreviewSystem'
+import {
+  chosenPreviewDisplay,
+  nodePreviewOf
+} from '@/systems/nodePreviewSystem'
 import type { NodePreviewPart } from '@/systems/nodePreviewSystem'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
@@ -59,7 +62,7 @@ export function usePromotedPreviews(
   const promotedPreviews = computed((): PromotedPreview[] => {
     const node = toValue(lgraphNode)
     if (!(node instanceof SubgraphNode)) return []
-    if (node.isDetached || previewDisplay(node) === 'hidden') return []
+    if (node.isDetached || chosenPreviewDisplay(node) === 'hidden') return []
 
     const rootGraphId = node.rootGraph.id
     const hostLocator = getPreviewExposureHostLocator(node)
@@ -99,7 +102,7 @@ export function usePromotedPreviews(
     }
 
     return exposures.flatMap((exposure): PromotedPreview[] => {
-      if (previewDisplay(node, exposure.name) === 'hidden') return []
+      if (chosenPreviewDisplay(node, exposure.name) === 'hidden') return []
       const resolved = previewExposureStore.resolveChain(
         rootGraphId,
         hostLocator,

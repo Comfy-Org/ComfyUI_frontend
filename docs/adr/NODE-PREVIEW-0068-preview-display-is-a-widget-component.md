@@ -42,7 +42,9 @@ user has chosen nothing. Outputs and live frames stay in the node output store;
 once. The preview system derives the effective display, which folds in
 `hideOutputImages`. Vue nodes and the canvas's subgraph activity preview read
 the effective display; the canvas's own image previews read the user's chosen
-display. Neither renderer draws the zone of a collapsed node.
+display. A subgraph node's promoted previews read the chosen display too:
+`hideOutputImages` means a node draws its own preview, which says nothing about
+the previews it exposes. Neither renderer draws the zone of a collapsed node.
 
 ## Alternatives considered
 

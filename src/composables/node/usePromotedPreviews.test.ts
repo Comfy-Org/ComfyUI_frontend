@@ -8,6 +8,8 @@ import {
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { setPreviewDisplay } from '@/systems/nodePreviewSystem'
+import type { PreviewDisplay } from '@/systems/nodePreviewSystem'
 import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
@@ -151,6 +153,22 @@ describe(usePromotedPreviews, () => {
       }
     ])
   })
+
+  it.for<{ chosen: PreviewDisplay; previews: number }>([
+    { chosen: 'auto', previews: 1 },
+    { chosen: 'shown', previews: 1 },
+    { chosen: 'hidden', previews: 0 }
+  ])(
+    'shows $previews previews on a host whose extension hides output images when the user chose $chosen',
+    ({ chosen, previews }) => {
+      const { setup } = arrangePromotedPreview()
+      setup.subgraphNode.hideOutputImages = true
+      setPreviewDisplay(setup.subgraphNode, chosen)
+
+      const { promotedPreviews } = usePromotedPreviews(() => setup.subgraphNode)
+      expect(promotedPreviews.value).toHaveLength(previews)
+    }
+  )
 
   it('returns video type when interior node has video previewMediaType', () => {
     const { setup } = arrangePromotedPreview({
