@@ -701,25 +701,28 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(tags?.since_confirm_s).toBeGreaterThanOrEqual(3600)
   })
 
-  it('drops the previous document diagnostics on retarget', () => {
-    const { lifecycle, onGaveUp } = wire()
-    lifecycle.onSubscribeSent(WORKFLOW_ID)
-    lifecycle.onSubscribeConfirmed()
-    lifecycle.onSubscribeRefused('unauthorized')
-    vi.setSystemTime(Date.now() + 3_600_000)
+  it.for(['clearForRetarget', 'clearForNewDocument'] as const)(
+    'drops the previous document diagnostics on %s',
+    (reset) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeConfirmed()
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.setSystemTime(Date.now() + 3_600_000)
 
-    lifecycle.clearForRetarget()
-    lifecycle.onSubscribeSent(WORKFLOW_ID)
-    for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
-      lifecycle.onSubscribeRefused()
-      vi.runOnlyPendingTimers()
+      lifecycle[reset]()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+        lifecycle.onSubscribeRefused()
+        vi.runOnlyPendingTimers()
+      }
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'none' }
+      })
     }
-
-    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
-      ...GAVE_UP_REPORT,
-      tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'none' }
-    })
-  })
+  )
 
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()

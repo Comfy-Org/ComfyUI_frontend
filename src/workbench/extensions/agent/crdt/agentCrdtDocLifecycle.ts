@@ -317,10 +317,13 @@ export class AgentCrdtDocLifecycle {
 
   clearForRetarget(): void {
     this.resetForNewAttempt()
-    this.resetNotifiedGiveUp()
+    this.clearForNewDocument()
     this.silenceReconnectSpent = false
-    // A new document starts a new diagnostic episode; reconnects and
-    // `retry()` keep the same document and keep these.
+  }
+
+  /** Starts a fresh reporting episode when the target or document lineage changes. */
+  clearForNewDocument(): void {
+    this.resetNotifiedGiveUp()
     this.lastRetryableRefusalCode = null
     this.lastConfirmedAt = null
   }
@@ -348,7 +351,7 @@ export class AgentCrdtDocLifecycle {
    * (`onSubscribeConfirmed`) - never on a bare reconnect that never
    * recovers, which keeps the same episode and the same unrecoverable fact.
    */
-  resetNotifiedGiveUp(): void {
+  private resetNotifiedGiveUp(): void {
     this.lastNotifiedGiveUpWorkflowId = null
     this.lastReportedRecoverableWorkflowId = null
   }

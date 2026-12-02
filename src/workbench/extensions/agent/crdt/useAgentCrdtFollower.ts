@@ -1296,7 +1296,7 @@ function startAgentCrdtFollower(
     updatesApplied.value = 0
     lastFrameType.value = event.type
     lifecycle.clearStaleProbe()
-    lifecycle.resetNotifiedGiveUp()
+    lifecycle.clearForNewDocument()
     pendingLiveNodeIds.clear()
     recordDevEvent(
       'doc_reset',
