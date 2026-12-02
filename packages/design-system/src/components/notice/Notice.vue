@@ -41,10 +41,7 @@ const emit = defineEmits<{ dismiss: [event: MouseEvent] }>()
       </slot>
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-2">
-      <div class="flex flex-col items-start text-sm/5">
-        <p class="my-0"><slot /></p>
-        <slot name="link" />
-      </div>
+      <p class="my-0 text-sm/5"><slot /> <slot name="link" /></p>
       <div
         v-if="$slots.actions"
         data-testid="notice-actions"

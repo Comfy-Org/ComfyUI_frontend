@@ -77,7 +77,7 @@ describe('Notice', () => {
     expect(onDismiss).toHaveBeenCalledOnce()
   })
 
-  it('places a link under the text and actions in their own row', () => {
+  it('runs a link inline after the text and puts actions in their own row', () => {
     render(Notice, {
       slots: {
         default: 'Text',
@@ -87,6 +87,7 @@ describe('Notice', () => {
     })
 
     expect(screen.getByRole('link', { name: 'Learn more' })).toBeVisible()
+    expect(screen.getByText(/^Text/)).toHaveTextContent('Text Learn more')
     expect(
       within(screen.getByTestId('notice-actions')).getByRole('button', {
         name: 'Show target'

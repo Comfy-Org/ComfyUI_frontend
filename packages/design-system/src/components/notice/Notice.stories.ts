@@ -23,7 +23,7 @@ export default meta
 type Story = StoryObj<ComponentPropsAndSlots<typeof Notice>>
 
 const learnMore = `<template #link>
-  <Button variant="link" size="unset" as="a" href="https://docs.comfy.org" target="_blank" rel="noopener noreferrer" class="p-0 text-sm/5 font-normal text-foreground underline underline-offset-4">Learn more</Button>
+  <Button variant="link" size="unset" as="a" href="https://docs.comfy.org" target="_blank" rel="noopener noreferrer" class="inline p-0 text-sm/5 font-normal text-foreground underline underline-offset-4">Learn more</Button>
 </template>`
 
 export const Default: Story = {

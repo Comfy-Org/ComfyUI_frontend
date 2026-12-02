@@ -37,7 +37,7 @@ const visible = computed(() => isAuthInitialized.value && !dismissed.value)
         :href="AGENT_COST_DOCS_URL"
         target="_blank"
         rel="noopener noreferrer"
-        class="p-0 text-sm/5 font-normal text-foreground underline underline-offset-4"
+        class="inline p-0 text-sm/5 font-normal text-foreground underline underline-offset-4"
       >
         {{ $t('g.learnMore') }}
       </Button>
