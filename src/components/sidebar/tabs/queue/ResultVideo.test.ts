@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -101,5 +101,35 @@ describe('ResultVideo', () => {
     expect(renderVideo(jobOutput).getAttribute('src')).toMatch(
       /^\/api\/view\?filename=clip_00001_\.mp4&/
     )
+  })
+
+  it('falls back to the item url when the VHS preview fails to load', async () => {
+    setVhsAdvancedPreviews(true)
+    const load = vi
+      .spyOn(HTMLMediaElement.prototype, 'load')
+      .mockImplementation(() => {})
+    const agentOutput: AugmentedResultItem = {
+      ...jobOutput,
+      url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
+    }
+
+    const source = renderVideo(agentOutput)
+    expect(source.getAttribute('src')).toMatch(/^\/api\/viewvideo\?/)
+
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(agentOutput.url)
+    expect(source.getAttribute('type')).toBe('video/mp4')
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the failed VHS preview when there is nothing to fall back to', async () => {
+    setVhsAdvancedPreviews(true)
+
+    const source = renderVideo({ ...jobOutput, filename: '' })
+    const before = source.getAttribute('src')
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(before)
   })
 })

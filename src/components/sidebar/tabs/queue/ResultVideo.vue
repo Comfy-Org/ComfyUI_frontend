@@ -9,13 +9,14 @@
       data-testid="result-video-source"
       :src="url"
       :type="htmlVideoType"
+      @error="onSourceError"
     />
     {{ $t('g.videoFailedToLoad') }}
   </video>
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, useTemplateRef } from 'vue'
+import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
@@ -48,9 +49,14 @@ const playsResolvedUrl = computed(
   () => !!props.result.url && props.result.filenameIsDisplayName === true
 )
 
+/* A VHS preview that fails (ffmpeg missing, file not where /viewvideo looks)
+   falls back to the file the item points at, which is what its thumbnail plays. */
+const vhsPreviewFailed = ref(false)
+
 const vhsAdvancedPreviews = computed(() => {
   return (
     !playsResolvedUrl.value &&
+    !vhsPreviewFailed.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&
     isExtensionEnabled('VideoHelperSuite.Core') &&
     settingStore.get('VHS.AdvancedPreviews') &&
@@ -63,6 +69,15 @@ const url = computed(() =>
     ? resultItemVhsAdvancedPreviewUrl(props.result)
     : resultItemUrl(props.result)
 )
+
+function onSourceError(): void {
+  if (vhsAdvancedPreviews.value && resultItemUrl(props.result))
+    vhsPreviewFailed.value = true
+}
+
+/* A <video> does not re-run source selection when a <source> src changes. */
+watch(url, () => videoElement.value?.load(), { flush: 'post' })
+
 const htmlVideoType = computed(() =>
   vhsAdvancedPreviews.value
     ? 'video/webm'

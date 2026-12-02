@@ -262,15 +262,36 @@ export function htmlReplyAssets(html: string): ReplyAsset[] {
   return out
 }
 
+const RESULT_ITEM_TYPES = ['input', 'output', 'temp'] as const
+type ReplyResultItemType = (typeof RESULT_ITEM_TYPES)[number]
+
+function isResultItemType(value: string | null): value is ReplyResultItemType {
+  return RESULT_ITEM_TYPES.some((type) => type === value)
+}
+
+/**
+ * The ComfyUI `/view` query `url` serves `filename` from, or null when `url`
+ * is not a `/view` URL for that file (an asset route, an external link, a
+ * name taken from the path).
+ */
+function viewQueryFor(url: string, filename: string): URLSearchParams | null {
+  const parsed = parseUrl(url, window.location.origin)
+  if (!parsed || !parsed.pathname.endsWith('/view')) return null
+  if (parsed.searchParams.get('filename') !== filename) return null
+  return parsed.searchParams
+}
+
 export function replyAssetResultItem(asset: ReplyAsset): AugmentedResultItem {
+  const view = viewQueryFor(asset.url, asset.filename)
+  const type = view?.get('type') ?? null
   return {
     filename: asset.filename,
-    subfolder: '',
-    type: 'output',
+    subfolder: view?.get('subfolder') ?? '',
+    type: isResultItemType(type) ? type : 'output',
     nodeId: '',
     mediaType: asset.kind === 'image' ? 'images' : asset.kind,
     mediaTypeIsResolved: true,
     url: asset.url,
-    filenameIsDisplayName: isCloud
+    filenameIsDisplayName: isCloud || view === null
   }
 }
