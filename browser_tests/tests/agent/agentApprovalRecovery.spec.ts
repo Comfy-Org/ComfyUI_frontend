@@ -89,6 +89,87 @@ test.describe(
       await expect.poll(() => turnLock.answeredAsks()).toEqual(['run'])
     })
 
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24656#discussion_r4765433025
+    test('retries when a late card defers the final confirmed poll', async ({
+      page,
+      turnLock
+    }) => {
+      await page.clock.install()
+      const responseAfter = (action: () => Promise<unknown>) =>
+        Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.url().endsWith('/messages') &&
+              response.request().method() === 'GET'
+          ),
+          action()
+        ])
+
+      await responseAfter(() => turnLock.dropSocket())
+      for (const delay of [1000, 2000, 4000])
+        await responseAfter(() => page.clock.fastForward(delay + 1))
+
+      turnLock.holdNextTranscript()
+      await page.clock.fastForward(8001)
+      await turnLock.waitForHeldTranscript()
+      turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+      await expect(turnLock.runApprovalButton).toBeVisible()
+      if (RUN_APPROVAL_EVENT.type !== 'agent_ask')
+        throw new Error('Expected an approval frame')
+      turnLock.primePendingAsk({
+        ...RUN_APPROVAL_EVENT,
+        data: {
+          ...RUN_APPROVAL_EVENT.data,
+          ask_id: 'recovered-approval'
+        }
+      })
+      await responseAfter(async () => turnLock.releaseHeldTranscript())
+      await responseAfter(() => page.clock.fastForward(16_001))
+
+      // Clicks on the recovered card must address the server's current ask.
+      await page.route('**/asks/recovered-approval/answer', (route) =>
+        route.fulfill({ json: { status: 'answered', selected: ['run'] } })
+      )
+      const answer = page.waitForRequest('**/asks/recovered-approval/answer', {
+        timeout: 10_000
+      })
+      await turnLock.runApprovalButton.click()
+      await answer
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24656#discussion_r4765433041
+    test('an accepted answer stays non-actionable after stale hydration', async ({
+      page,
+      turnLock
+    }) => {
+      await page.clock.install()
+      turnLock.parkOnApproval()
+      turnLock.push(await turnLock.liveSocket(), RUN_APPROVAL_EVENT)
+      const answerUrl = '**/api/agent/threads/*/asks/*/answer'
+      let answerRequests = 0
+      await page.route(answerUrl, (route) => {
+        answerRequests++
+        return route.fulfill({ json: { status: 'answered' } })
+      })
+      await Promise.all([
+        page.waitForResponse(answerUrl),
+        turnLock.runApprovalButton.click()
+      ])
+      await expect(turnLock.runApprovalButton).toBeDisabled()
+
+      await turnLock.minimizePanel()
+      await turnLock.restorePanel()
+      await expect(turnLock.runApprovalButton).toBeDisabled()
+      expect(answerRequests).toBe(1)
+
+      // With the resolution frame missing, the answer watchdog retires the card.
+      await page.clock.fastForward(15_001)
+      await expect(turnLock.runApprovalButton).toHaveCount(0)
+      await turnLock.minimizePanel()
+      await turnLock.restorePanel()
+      await expect(turnLock.runApprovalButton).toHaveCount(0)
+    })
+
     test('a refresh restores the persisted approval ask', async ({
       page,
       turnLock
