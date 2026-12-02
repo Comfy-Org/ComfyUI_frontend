@@ -173,20 +173,32 @@ describe('proactive assignment boundary', () => {
   })
 
   it.for([
-    undefined,
-    null,
-    { ...assignment, user_id: 'another-user' },
-    { ...assignment, workspace_id: 'another-workspace' },
-    { ...assignment, group_key: 'user-a:workspace-a' },
-    { ...assignment, variant: 'unknown' }
-  ])('fails closed for absent, malformed or stale assignments', (wire) => {
-    expect(
-      resolveProactiveGreetingAssignment(
-        { agent_proactive_greeting_assignment: wire },
-        identity
-      )
-    ).toBeUndefined()
-  })
+    { name: 'undefined assignment', wire: undefined },
+    { name: 'null assignment', wire: null },
+    {
+      name: 'mismatched user_id',
+      wire: { ...assignment, user_id: 'another-user' }
+    },
+    {
+      name: 'mismatched workspace_id',
+      wire: { ...assignment, workspace_id: 'another-workspace' }
+    },
+    {
+      name: 'malformed group_key',
+      wire: { ...assignment, group_key: 'user-a:workspace-a' }
+    },
+    { name: 'unknown variant', wire: { ...assignment, variant: 'unknown' } }
+  ])(
+    'fails closed for absent, malformed or stale assignments: $name',
+    ({ wire }) => {
+      expect(
+        resolveProactiveGreetingAssignment(
+          { agent_proactive_greeting_assignment: wire },
+          identity
+        )
+      ).toBeUndefined()
+    }
+  )
 
   it('does not accept a valid assignment before identity is resolved', () => {
     expect(

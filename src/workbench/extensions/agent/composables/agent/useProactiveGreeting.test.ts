@@ -353,17 +353,23 @@ it('does not restart usage work when an outstanding send settles after disposal'
 
 describe('Desktop local history qualification', () => {
   it.for([
-    { response: { has_used_agent: false }, eligible: false },
     {
+      name: 'missing installation scope',
+      response: { has_used_agent: false },
+      eligible: false
+    },
+    {
+      name: 'used installation-scoped history',
       response: { has_used_agent: true, scope: 'local_installation' as const },
       eligible: false
     },
     {
+      name: 'unused installation-scoped history',
       response: { has_used_agent: false, scope: 'local_installation' as const },
       eligible: true
     }
   ])(
-    'requires unused installation-scoped history: $eligible',
+    'requires unused installation-scoped history: $name',
     async ({ response, eligible }) => {
       const state = setup({ requireLocalInstallation: true })
       state.getUsageStatus.mockResolvedValue(response)
