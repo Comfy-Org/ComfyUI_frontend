@@ -53,6 +53,13 @@ function apiKeySession(key: string): void {
   })
 }
 
+function unvalidatedStoredApiKey(key: string): void {
+  Object.assign(useApiKeyAuthStore(), { isAuthenticated: false })
+  vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue({
+    'X-API-KEY': key
+  })
+}
+
 function requestHeaders(): Headers {
   const init = vi.mocked(api.fetchApi).mock.calls[0][1]
   return new Headers(init?.headers)
@@ -113,9 +120,46 @@ describe('skill pack request authentication', () => {
     workspaceSession(failure)
     apiKeySession('unrelated-key')
 
-    await expect(publishSkillPack(payload)).rejects.toBe(failure)
+    await expect(publishSkillPack(payload)).rejects.toMatchObject({
+      name: 'SkillPacksApiError',
+      status: 401,
+      message: 'token exchange failed'
+    })
+    await expect(deleteSkillPack('my-pack')).rejects.toMatchObject({
+      name: 'SkillPacksApiError',
+      status: 401
+    })
 
     expect(api.fetchApi).not.toHaveBeenCalled()
+  })
+
+  it('still lists, with no credential, when workspace minting fails', async () => {
+    workspaceSession(new AuthStoreError('token exchange failed'))
+    apiKeySession('unrelated-key')
+    vi.mocked(api.fetchApi).mockResolvedValue(Response.json({ skills: [pack] }))
+
+    await expect(listSkillPacks()).resolves.toEqual([pack])
+
+    expect(api.fetchApi).toHaveBeenCalledExactlyOnceWith('/agent/skills', {})
+  })
+
+  it('rethrows a list credential failure that is not a sign-in refusal', async () => {
+    const failure = new TypeError('unexpected')
+    workspaceSession(failure)
+
+    await expect(listSkillPacks()).rejects.toBe(failure)
+
+    expect(api.fetchApi).not.toHaveBeenCalled()
+  })
+
+  it('does not send a stored API key that was never validated', async () => {
+    unvalidatedStoredApiKey('stored-key')
+    vi.mocked(api.fetchApi).mockResolvedValue(Response.json(pack))
+
+    await publishSkillPack(payload)
+
+    expect(requestHeaders().has('X-API-KEY')).toBe(false)
+    expect(requestHeaders().has('Authorization')).toBe(false)
   })
 
   it('sends no credential when signed out and preserves backend refusal', async () => {
