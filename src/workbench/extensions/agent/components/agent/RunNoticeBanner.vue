@@ -49,7 +49,6 @@ const contextAction = computed(() => {
         label: 'agent.showTarget',
         name: 'agent.showTargetWorkflow',
         workflowName,
-        icon: 'icon-[lucide--arrow-up-right]',
         run: () => emit('showTarget')
       }
     case 'unavailable':

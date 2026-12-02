@@ -5,7 +5,6 @@ defineProps<{
   label: string
   name: string
   workflowName?: string
-  icon?: string
 }>()
 
 defineEmits<{ run: [] }>()
@@ -21,6 +20,5 @@ defineEmits<{ run: [] }>()
     @click="$emit('run')"
   >
     {{ $t(label) }}
-    <i v-if="icon" aria-hidden="true" :class="icon" />
   </Button>
 </template>
