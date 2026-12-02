@@ -432,7 +432,7 @@ export const CORE_SETTINGS: SettingParams[] = [
     options: ['Never', 'Always', 'When Locked'],
     defaultValue: 'Never',
     tooltip:
-      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, the path is relative to the locked folder.'
+      'Nodes 2.0 only. Show the folder path before the filename in closed model widgets. "When Locked" shows it only while the widget is locked to a folder. While locked, values inside the locked folder show the path relative to it; other values show the full path.'
   },
   {
     id: 'Comfy.VueNodes.CaseInsensitiveModelSort',
