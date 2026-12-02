@@ -617,9 +617,17 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     }
   }
 
+  function canTakeBuildUpdate(
+    current: AssetDownload['status'],
+    next: BuildModelUpdate['status']
+  ) {
+    if (current === 'completed') return false
+    return next === 'completed' || !isDownloadFinished(current)
+  }
+
   function updateBuildModels(releaseId: string, update: BuildModelUpdate) {
     for (const download of buildModelsOf(releaseId)) {
-      if (isDownloadFinished(download.status)) continue
+      if (!canTakeBuildUpdate(download.status, update.status)) continue
       download.status = update.status
       download.buildStep = 'buildStep' in update ? update.buildStep : undefined
       download.error = 'error' in update ? update.error : undefined

@@ -706,6 +706,33 @@ describe('following a build after the dialog closes', () => {
       ])
     })
 
+    it('shows the rows ready when the release is ready after a failure', () => {
+      const { frame } = startModelBuild()
+
+      receive(
+        { type: 'deploy-failed', releaseId: 'r-2', reason: 'Timed out' },
+        frame
+      )
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+
+      expect(rows().map((row) => row.status)).toEqual([
+        'completed',
+        'completed'
+      ])
+    })
+
+    it('takes the rows away when the build starts again without models', () => {
+      const { frame } = startModelBuild()
+
+      receive(started, frame)
+
+      expect(rows()).toEqual([])
+      expect(toastTitles()).toEqual(['Building portrait-upscale'])
+    })
+
     it('ignores news of another release', () => {
       const { frame } = startModelBuild()
 

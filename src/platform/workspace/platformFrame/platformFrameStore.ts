@@ -315,8 +315,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const isNew = build.value?.buildId !== message.buildId
     contentHeight.value = null
     isLimitShown.value = false
-    if (build.value?.releaseId !== message.releaseId)
-      dropBuildModels(build.value)
+    dropBuildModels(build.value)
     build.value = startFollowing(message, running, currentOwner())
     if (isNew) trackDeploymentCreateClicked(build.value)
     keepBuild(build.value)

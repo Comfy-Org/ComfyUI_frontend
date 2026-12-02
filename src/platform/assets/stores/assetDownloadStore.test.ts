@@ -616,6 +616,23 @@ describe('useAssetDownloadStore', () => {
       ])
     })
 
+    it('lets a later ready replace a failed row but not progress', () => {
+      const store = useAssetDownloadStore()
+      store.trackBuildModels('r-2', ['a.safetensors'])
+
+      store.updateBuildModels('r-2', { status: 'failed', error: 'timeout' })
+      store.updateBuildModels('r-2', {
+        status: 'running',
+        buildStep: { kind: 'deploying' }
+      })
+      expect(store.downloadList[0].status).toBe('failed')
+
+      store.updateBuildModels('r-2', { status: 'completed' })
+      expect(
+        store.downloadList.map((row) => [row.status, row.error, row.progress])
+      ).toEqual([['completed', undefined, 1]])
+    })
+
     it('drops the unfinished rows of a release it stops following', () => {
       const store = useAssetDownloadStore()
       store.trackBuildModels('r-2', ['a.safetensors', 'b.safetensors'])
