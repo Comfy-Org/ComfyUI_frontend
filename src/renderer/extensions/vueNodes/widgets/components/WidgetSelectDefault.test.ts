@@ -28,6 +28,7 @@ const i18n = createI18n({
       widgets: {
         selectFolder: 'Folder: {name}',
         backFromFolder: 'Back: {name}',
+        goToFolder: 'Go to folder: {name}',
         lockFolder: 'Lock folder: {name}',
         unlockFolder: 'Unlock folder: {name}',
         folderLocked: 'Locked to folder: {name}',
@@ -598,6 +599,69 @@ describe('WidgetSelectDefault', () => {
       )
       await openDropdown(user)
       expect(optionLabels()).toEqual(labels)
+    }
+  )
+
+  it('returns to a parent folder from its breadcrumb segment', async () => {
+    const { user } = renderComponent(
+      createWidget([
+        'MOSS/image/nested/portrait.safetensors',
+        'MOSS/video/clip.safetensors'
+      ]),
+      '',
+      undefined,
+      true
+    )
+    await openDropdown(user)
+    await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
+    await user.click(screen.getByRole('option', { name: 'Folder: image' }))
+    await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
+    expect(
+      screen.queryByRole('button', {
+        name: 'Go to folder: MOSS / image / nested'
+      })
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Go to folder: MOSS' }))
+
+    expect(screen.getByTitle('MOSS')).toBeVisible()
+    expect(optionLabels()).toEqual(['image', 'video'])
+  })
+
+  it.for([
+    {
+      scenario: 'inside a locked folder',
+      search: '{Shift}',
+      buttons: [
+        'Go to folder: MOSS / image',
+        'Go to folder: MOSS / image / nested'
+      ]
+    },
+    { scenario: 'while searching', search: 'portrait', buttons: [] }
+  ])(
+    'offers breadcrumb buttons $buttons $scenario',
+    async ({ search, buttons }) => {
+      const { user } = renderComponent(
+        createWidget(['MOSS/image/nested/deep/portrait.safetensors']),
+        '',
+        undefined,
+        true
+      )
+      await openDropdown(user)
+      await user.click(screen.getByRole('option', { name: 'Folder: MOSS' }))
+      await user.click(screen.getByRole('option', { name: 'Folder: image' }))
+      await user.click(
+        screen.getByRole('button', { name: 'Lock folder: MOSS / image' })
+      )
+      await user.click(screen.getByRole('option', { name: 'Folder: nested' }))
+      await user.click(screen.getByRole('option', { name: 'Folder: deep' }))
+      await user.type(screen.getByRole('combobox', { name: 'Search' }), search)
+
+      expect(
+        screen
+          .queryAllByRole('button', { name: /^Go to folder/ })
+          .map((button) => button.getAttribute('aria-label'))
+      ).toEqual(buttons)
     }
   )
 

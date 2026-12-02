@@ -174,11 +174,14 @@
             >
               <i class="icon-[lucide--arrow-left]" aria-hidden="true" />
             </Button>
-            <span
-              class="min-w-0 flex-1 truncate px-1 text-muted-foreground"
+            <WidgetSelectFolderBreadcrumb
+              :directory
               :title="folderPath"
-              >{{ folderPath }}</span
-            >
+              :locked-directory
+              :search-query
+              @navigate="browseDirectory"
+              @close="handleOpenChange(false)"
+            />
             <Button
               type="button"
               variant="muted-textonly"
@@ -311,6 +314,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
+import WidgetSelectFolderBreadcrumb from './WidgetSelectFolderBreadcrumb.vue'
 
 interface Props {
   widgetId: WidgetId
