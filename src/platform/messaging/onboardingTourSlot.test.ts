@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, shallowRef } from 'vue'
+
+import { createAttemptTracker } from './messageLifecycle'
+import type { LifecycleEvent } from './messageLifecycle'
+import {
+  holdPushedSlotDuringTours,
+  localDay,
+  tourMessageId
+} from './onboardingTourSlot'
+import { claimPushedSlot, createTabLocalLocks } from './pushedSlot'
+import type { BudgetStore, DailyBudget } from './pushedSlot'
+
+const DAY = '2026-12-02'
+
+interface Ending {
+  tour: string
+  outcome: 'completed' | 'skipped'
+  skipReason?: string
+}
+
+function memoryStore(initial: DailyBudget | null = null): BudgetStore {
+  let value = initial
+  return {
+    read: () => value,
+    write: (next) => {
+      value = next
+    }
+  }
+}
+
+/** Lets the claim promise and the pre-flush watchers settle. */
+async function settle() {
+  await vi.advanceTimersByTimeAsync(0)
+  await nextTick()
+}
+
+function setup(initialTour: string | null = null) {
+  const activeTour = shallowRef<string | null>(initialTour)
+  const stepSettled = shallowRef(false)
+  const lastEnding = shallowRef<Ending | null>(null)
+  const locks = createTabLocalLocks()
+  const store = memoryStore()
+  const events: LifecycleEvent[] = []
+  let id = 0
+  const tracker = createAttemptTracker(
+    { installId: 'install-1' },
+    (event) => events.push(event),
+    () => `id-${++id}`
+  )
+  const stop = holdPushedSlotDuringTours(
+    { activeTour, stepSettled, lastEnding },
+    { locks, store, today: () => DAY, now: () => 1, tracker }
+  )
+
+  /** What another tab sees when it tries to push a message now. */
+  const otherTabClaim = () =>
+    claimPushedSlot(locks, store, {
+      messageId: 'whatsnew',
+      day: DAY,
+      budget: 'daily'
+    })
+
+  function endTour(ending: Ending) {
+    activeTour.value = null
+    stepSettled.value = false
+    lastEnding.value = ending
+  }
+
+  return {
+    activeTour,
+    stepSettled,
+    lastEnding,
+    store,
+    events,
+    stop,
+    otherTabClaim,
+    endTour,
+    kinds: () => events.map((e) => [e.kind, e.reason])
+  }
+}
+
+describe('holdPushedSlotDuringTours', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  it('holds the slot from tour start until the tour ends', async () => {
+    const t = setup()
+    t.activeTour.value = 'firstRun'
+    await settle()
+
+    expect(await t.otherTabClaim()).toEqual({
+      claimed: false,
+      reason: 'slot_held'
+    })
+
+    t.stepSettled.value = true
+    await settle()
+    t.endTour({ tour: 'firstRun', outcome: 'completed' })
+    await settle()
+
+    const later = await t.otherTabClaim()
+    expect(later.claimed).toBe(true)
+    if (later.claimed) later.claim.release()
+  })
+
+  it('spends no daily budget when the tour renders', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+
+    expect(t.store.read()).toBeNull()
+  })
+
+  it('reports eligible, shown and completed for a finished tour', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+    t.endTour({ tour: 'firstRun', outcome: 'completed' })
+    await settle()
+
+    expect(t.kinds()).toEqual([
+      ['eligible', undefined],
+      ['shown', undefined],
+      ['completed', undefined]
+    ])
+    expect(new Set(t.events.map((e) => e.attemptId)).size).toBe(1)
+    expect(t.events[0].messageId).toBe(tourMessageId('firstRun'))
+  })
+
+  it.for([
+    {
+      ending: { outcome: 'skipped', skipReason: 'user' },
+      final: ['dismissed', undefined]
+    },
+    {
+      ending: { outcome: 'skipped', skipReason: 'target_timeout' },
+      final: ['expired', 'target_timeout']
+    },
+    {
+      ending: { outcome: 'skipped', skipReason: 'trigger_lost' },
+      final: ['expired', 'trigger_lost']
+    }
+  ] as const)(
+    'maps a shown tour skipped as $ending.skipReason to $final.0',
+    async ({ ending, final }) => {
+      const t = setup('appMode')
+      await settle()
+      t.stepSettled.value = true
+      await settle()
+      t.endTour({ tour: 'appMode', ...ending })
+      await settle()
+
+      expect(t.kinds().at(-1)).toEqual(final)
+    }
+  )
+
+  it('reports suppressed when the tour ends before its first step shows', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.activeTour.value = null
+    await settle()
+
+    expect(t.kinds()).toEqual([
+      ['eligible', undefined],
+      ['suppressed', 'not_started']
+    ])
+    const later = await t.otherTabClaim()
+    expect(later.claimed).toBe(true)
+  })
+
+  it('still runs and reports a tour when another tab holds the slot', async () => {
+    const t = setup()
+    const other = await t.otherTabClaim()
+    expect(other.claimed).toBe(true)
+
+    t.activeTour.value = 'firstRun'
+    await settle()
+    t.stepSettled.value = true
+    await settle()
+    t.endTour({ tour: 'firstRun', outcome: 'completed' })
+    await settle()
+
+    expect(t.kinds().map(([kind]) => kind)).toEqual([
+      'eligible',
+      'shown',
+      'completed'
+    ])
+    if (other.claimed) other.claim.release()
+  })
+
+  it('releases the slot when stopped mid-tour', async () => {
+    const t = setup('firstRun')
+    await settle()
+    t.stop()
+    await settle()
+
+    const later = await t.otherTabClaim()
+    expect(later.claimed).toBe(true)
+  })
+})
+
+describe('localDay', () => {
+  it('formats the local calendar day', () => {
+    expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
+  })
+})
