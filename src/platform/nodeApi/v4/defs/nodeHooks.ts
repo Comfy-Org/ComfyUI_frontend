@@ -55,7 +55,7 @@ export interface HookCallbacks {
 }
 
 /** An `onDrop` with the `canDrop` answers of the builder that added it, which pick the files it gets. */
-export interface DropHandler {
+interface DropHandler {
   takes(node: NodeHandle, file: DraggedFile): boolean
   handle(node: NodeHandle, file: File): unknown
 }

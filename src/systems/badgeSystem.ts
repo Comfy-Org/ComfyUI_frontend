@@ -19,13 +19,17 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { CORE_PART_ORDER } from '@/types/badgeData'
-import type { BadgeData, CoreBadgePart } from '@/types/badgeData'
+import type {
+  BadgeData,
+  BadgeStatusLevel,
+  CoreBadgePart
+} from '@/types/badgeData'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { NodeBadgeMode } from '@/types/nodeSource'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 import { nodeStatusProgress, nodeStatuses } from '@/systems/nodeStatus'
-import type { NodeStatus, NodeStatusLevel } from '@/systems/nodeStatus'
+import type { NodeStatus } from '@/systems/nodeStatus'
 import type { UUID } from '@/utils/uuid'
 
 /** The badge-relevant projection of a node's definition. */
@@ -58,7 +62,7 @@ export interface BadgeSources {
     fgColor: string
     bgColor: string
     creditsBgColor: string
-    statusBgColors: Readonly<Record<NodeStatusLevel, string>>
+    statusBgColors: Readonly<Record<BadgeStatusLevel, string>>
   }
   statuses: readonly NodeStatus[]
   pricing: PricingBadgeSources

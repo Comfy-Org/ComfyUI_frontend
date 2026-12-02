@@ -1,8 +1,7 @@
 import { shallowReactive } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-
-export type NodeStatusLevel = 'info' | 'warning' | 'error'
+import type { BadgeStatusLevel } from '@/types/badgeData'
 
 /** The characters a status badge shows; longer text is cut, with an ellipsis, and shown whole in its tooltip. */
 export const NODE_STATUS_TEXT_LIMIT = 24
@@ -13,7 +12,7 @@ export const NODE_STATUS_TOOLTIP_LIMIT = 200
 /** A status as the host draws it: the badge's text and, when that is cut, the tooltip's. */
 export interface NodeStatus {
   readonly owner: string
-  readonly level: NodeStatusLevel
+  readonly level: BadgeStatusLevel
   readonly text: string
   readonly tooltip: string | undefined
 }
@@ -41,7 +40,7 @@ function cut(text: string, limit: number): string {
 export function setNodeStatus(
   node: LGraphNode,
   owner: string,
-  status: { readonly level: NodeStatusLevel; readonly text: string } | null
+  status: { readonly level: BadgeStatusLevel; readonly text: string } | null
 ): void {
   const current = statuses.get(node) ?? []
   const shown: NodeStatus | undefined = status

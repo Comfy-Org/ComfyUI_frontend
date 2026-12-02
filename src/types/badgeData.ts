@@ -1,5 +1,3 @@
-import type { NodeStatusLevel } from '@/systems/nodeStatus'
-
 /** The display order shared by badge renderers. */
 export const CORE_PART_ORDER = ['id', 'lifecycle', 'source'] as const
 
@@ -20,9 +18,12 @@ interface CreditsBadgeData {
   fgColor?: string
 }
 
+/** How a pack's status of a node reads; the host gives each its own style. */
+export type BadgeStatusLevel = 'info' | 'warning' | 'error'
+
 interface StatusBadgeData {
   kind: 'status'
-  level: NodeStatusLevel
+  level: BadgeStatusLevel
   text: string
   tooltip: string | undefined
   bgColor: string

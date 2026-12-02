@@ -112,7 +112,7 @@ function checkedOrder(order: unknown): readonly string[] {
 }
 
 /** Compares two orders segment by segment: two numbers by value, anything else by code unit; a prefix comes first. */
-export function compareOrders(
+function compareOrders(
   first: readonly string[],
   second: readonly string[]
 ): number {
@@ -127,7 +127,7 @@ export function compareOrders(
 }
 
 /** The group an order puts its item in: its first segment, when it has two or more. */
-export function groupOf(order: readonly string[]): string {
+function groupOf(order: readonly string[]): string {
   return order.length > 1 ? order[0] : ''
 }
 
