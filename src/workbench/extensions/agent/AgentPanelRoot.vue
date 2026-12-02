@@ -146,6 +146,8 @@ import type {
   TurnTab
 } from './stores/agent/agentConversationStore'
 import { useAgentConversationStore } from './stores/agent/agentConversationStore'
+import { useAgentModelSelectionStore } from './stores/agent/agentModelSelectionStore'
+import { normalizeModelThreadId } from './stores/agent/modelSelectionState'
 import { useAgentRunModeStore } from './stores/agent/agentRunModeStore'
 import type {
   OffscreenBlankSendFailure,
@@ -1239,6 +1241,8 @@ function recordSendChatVersion(
   )
 }
 
+const modelSelectionStore = useAgentModelSelectionStore()
+
 const {
   sendMessage,
   stopTurn,
@@ -1267,9 +1271,33 @@ const {
 } = useAgentSession({
   rest,
   events,
+  modelSelection: (targetThreadId) =>
+    modelSelectionStore.turnModelSelectionForThread(targetThreadId),
+  onModelUnavailable: ({
+    threadId: failedThreadId,
+    workspaceId: failedWorkspaceId,
+    modelSelection: failedModelSelection
+  }) => {
+    if (failedWorkspaceId !== (workspaceStore.activeWorkspaceId ?? null)) return
+    if (
+      normalizeModelThreadId(failedThreadId) !==
+      normalizeModelThreadId(threadId.value)
+    )
+      return
+    return modelSelectionStore.handleTurnModelUnavailable(
+      failedThreadId,
+      failedModelSelection
+    )
+  },
   onThreadStarted: (source) =>
     useTelemetry()?.trackAgentThreadStarted({ source }),
   onBlankSendAccepted: (blankChatId, acceptedThreadId) => {
+    if (
+      threadId.value === null &&
+      conversationStore.activeBlankChatId === blankChatId
+    ) {
+      modelSelectionStore.adoptThread(acceptedThreadId)
+    }
     chatDrafts.rekeyBlankDraft(blankChatId, acceptedThreadId)
     rekeySavingReference(
       blankChatId,
@@ -1695,6 +1723,23 @@ watch(
 watch([threadId, boundWorkflowId], () => {
   completedTurnClaimedCanvasContent.value = false
 })
+let hasObservedModelWorkspace = false
+let lastObservedModelWorkspaceId: string | null | undefined
+watch(
+  [threadId, () => workspaceStore.activeWorkspaceId],
+  ([nextThreadId, nextWorkspaceId]) => {
+    const workspaceChanged =
+      hasObservedModelWorkspace &&
+      nextWorkspaceId !== lastObservedModelWorkspaceId
+    hasObservedModelWorkspace = true
+    lastObservedModelWorkspaceId = nextWorkspaceId
+    if (workspaceChanged) modelSelectionStore.reset()
+    void modelSelectionStore.load(nextThreadId, {
+      force: workspaceChanged
+    })
+  },
+  { immediate: true }
+)
 
 const executionErrorStore = useExecutionErrorStore()
 
