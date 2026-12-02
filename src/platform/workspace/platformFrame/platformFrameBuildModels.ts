@@ -61,6 +61,6 @@ export function dropBuildModels(build: FollowedBuild | null) {
   useAssetDownloadStore().dropBuildModels(build.releaseId)
 }
 
-export function forgetBuildModels() {
-  useAssetDownloadStore().forgetBuildModels()
+export function forgetBuildModels(releaseId?: string) {
+  useAssetDownloadStore().forgetBuildModels(releaseId)
 }

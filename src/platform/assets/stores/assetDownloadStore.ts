@@ -634,9 +634,13 @@ export const useAssetDownloadStore = defineStore('assetDownload', () => {
     }
   }
 
-  function forgetBuildModels() {
+  function forgetBuildModels(releaseId?: string) {
     for (const download of downloadList.value) {
-      if (download.source === 'build') downloads.value.delete(download.taskId)
+      if (
+        download.source === 'build' &&
+        (releaseId === undefined || download.releaseId === releaseId)
+      )
+        downloads.value.delete(download.taskId)
     }
   }
 

@@ -773,6 +773,22 @@ describe('following a build after the dialog closes', () => {
       expect(rows()[0].step).toEqual({ kind: 'deploying' })
     })
 
+    it('takes failed rows away when the same release starts again without models', () => {
+      const { frame } = startModelBuild()
+      receive(
+        { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
+        frame
+      )
+
+      receive(started, frame)
+      receive(
+        { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
+        frame
+      )
+
+      expect(rows()).toEqual([])
+    })
+
     it('clears the rows, finished or not, when the account changes', () => {
       const { frame } = startModelBuild()
       receive(
