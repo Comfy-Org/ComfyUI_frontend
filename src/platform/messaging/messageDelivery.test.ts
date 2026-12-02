@@ -6,6 +6,9 @@ import { createAttemptTracker } from './messageLifecycle'
 import type { LifecycleEvent } from './messageLifecycle'
 import { createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({ reportError: vi.fn() }))
 
 const NOW = Date.UTC(2026, 11, 2, 12)
 const DAY = '2026-12-02'
@@ -289,6 +292,10 @@ describe('prepareMessageDelivery', () => {
       event: { kind: 'deferred', reason: 'slot_error' }
     })
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
+    expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
+      surface: 'platform',
+      errorType: 'message_delivery_slot_claim_failed'
+    })
   })
 
   it('closes an attempt when its render claim times out', async () => {

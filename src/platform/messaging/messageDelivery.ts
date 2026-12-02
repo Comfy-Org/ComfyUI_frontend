@@ -178,7 +178,11 @@ export async function prepareMessageDelivery(
         ? {}
         : { renderTimeoutMs: request.renderTimeoutMs })
     })
-  } catch {
+  } catch (error) {
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'message_delivery_slot_claim_failed'
+    })
     const reason = 'slot_error'
     return {
       ready: false,
