@@ -161,23 +161,30 @@ export function useAgentWorkflowResolver({
       : undefined
   }
 
-  function namedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+  function uniqueSavedCloudIdFor(
+    workflow: ComfyWorkflow,
+    candidates: ComfyWorkflow[]
+  ): string | undefined {
+    if (workflow.isTemporary) return undefined
     const name = cloudWorkflowName(workflow)
-    return !workflow.isTemporary &&
-      savedMatches(name, workflows.openWorkflows).length === 1
+    const matches = savedMatches(name, candidates)
+    return matches.length === 1 && matches[0].path === workflow.path
       ? cloudIdsByName.value.get(name)
       : undefined
   }
 
   function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    return namedCloudIdFor(workflow) ?? boundCloudIdFor(workflow)
+    return (
+      uniqueSavedCloudIdFor(workflow, workflows.openWorkflows) ??
+      boundCloudIdFor(workflow)
+    )
   }
 
   function authoritativeCloudIdFor(
     workflow: ComfyWorkflow
   ): string | undefined {
     if (listingComplete.value) {
-      const saved = namedCloudIdFor(workflow)
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
       if (saved !== undefined) return saved
     }
     return boundCloudIdFor(workflow)
@@ -195,6 +202,14 @@ export function useAgentWorkflowResolver({
       (cloudMatches > 0 &&
         savedMatches(name, workflows.openWorkflows).length > 1)
     )
+  }
+
+  function persistedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+    if (listingComplete.value) {
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.workflows)
+      if (saved !== undefined) return saved
+    }
+    return boundCloudIdFor(workflow)
   }
 
   function indexedNameFor(workflowId: string): string | undefined {
@@ -229,9 +244,24 @@ export function useAgentWorkflowResolver({
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
-      return matches.length === 1 ? matches[0] : null
+      return matches.length === 1 && !boundElsewhere(matches[0], workflowId)
+        ? matches[0]
+        : null
     }
     return null
+  }
+
+  function boundElsewhere(
+    workflow: ComfyWorkflow,
+    workflowId: string
+  ): boolean {
+    if (!workflows.openWorkflows.includes(workflow)) return false
+    const bound = boundCloudIdFor(workflow)
+    return (
+      bound !== undefined &&
+      bound !== workflowId &&
+      !bindingIsStale(bound, workflow)
+    )
   }
 
   function boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
@@ -406,6 +436,7 @@ export function useAgentWorkflowResolver({
     cloudIdFor,
     authoritativeCloudIdFor,
     cloudIdAmbiguous,
+    persistedCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
     cachedOpenWorkflowFor,
