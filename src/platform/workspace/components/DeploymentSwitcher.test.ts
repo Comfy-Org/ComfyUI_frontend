@@ -2838,6 +2838,72 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     ).toHaveLength(0)
   })
 
+  it.for([
+    { stage: 'building', progress: { step: 3, of: 7 }, detail: 'Building' },
+    { stage: 'deploying', progress: null, detail: 'Deploying' }
+  ] as const)(
+    'says $detail, not Starting, on the listed row of the deployment being built',
+    async ({ stage, progress, detail }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: listing.items.map((item) =>
+          item.deployment_id === D2 || item.deployment_id === D1
+            ? { ...item, status: 'queued' as const, can_start: false }
+            : item
+        )
+      })
+      following(stage, progress)
+      const user = renderSwitcher()
+      await openList(user)
+
+      const built = screen.getByTestId(`deployment-row-${D2}`)
+      expect(built).toHaveTextContent(detail)
+      expect(built).not.toHaveTextContent('Starting')
+      expect(screen.getByTestId(`deployment-row-${D1}`)).toHaveTextContent(
+        'Starting'
+      )
+    }
+  )
+
+  it.for(['failed', 'stopped'] as const)(
+    'keeps the listing status on a %s row the editor still follows',
+    async (status) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        items: listing.items.map((item) =>
+          item.deployment_id === D2
+            ? { ...item, status, can_start: true }
+            : item
+        )
+      })
+      following('building', null)
+      const user = renderSwitcher()
+      await openList(user)
+
+      expect(screen.getByTestId(`deployment-row-${D2}`)).not.toHaveTextContent(
+        'Building'
+      )
+    }
+  )
+
+  it('keeps Starting on the listed row once the build has failed', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue({
+      ...listing,
+      items: listing.items.map((item) =>
+        item.deployment_id === D2
+          ? { ...item, status: 'queued' as const, can_start: false }
+          : item
+      )
+    })
+    following('failed', null)
+    const user = renderSwitcher()
+    await openList(user)
+
+    expect(screen.getByTestId(`deployment-row-${D2}`)).toHaveTextContent(
+      'Starting'
+    )
+  })
+
   it('keeps the update pencil on the row being built beside its spinner', async () => {
     Object.assign(useFeatureFlags().flags, {
       customDeploymentsEditorEnabled: true
@@ -2855,11 +2921,11 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   })
 
   it.for([
-    { stage: 'building', deploymentId: '' },
-    { stage: 'deploying', deploymentId: 'dep-c4c4c4c4' }
+    { stage: 'building', deploymentId: '', detail: 'Building' },
+    { stage: 'deploying', deploymentId: 'dep-c4c4c4c4', detail: 'Deploying' }
   ] as const)(
     'lists the first deployment while $stage, unpickable, instead of saying there are none',
-    async ({ stage, deploymentId }) => {
+    async ({ stage, deploymentId, detail }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue({
         ...listing,
         items: []
@@ -2888,7 +2954,7 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       const row = screen.getByRole('menuitemradio', {
         name: /lora-stack-demo/
       })
-      expect(row).toHaveTextContent('Building')
+      expect(row).toHaveTextContent(detail)
       expect(row).toHaveAttribute('aria-checked', 'false')
 
       await user.click(row)

@@ -58,6 +58,51 @@ const test = cloudAppFixture.extend<{ billing: BillingScenario }>({
 })
 
 test.describe('Cloud Billing refresh', { tag: '@cloud' }, () => {
+  test('ING-373: explains pending usage in Billing and the profile credits flyout', async ({
+    billing,
+    page
+  }) => {
+    billing.balance = {
+      ...EMPTY_BILLING_BALANCE,
+      amount_micros: 373.5,
+      effective_balance_micros: 238,
+      prepaid_balance_micros: 373.5,
+      pending_charges_cents: 135.5
+    }
+    const deduction = 'Pending usage deducted: 286 credits'
+
+    const content = await billing.settings.openPlanAndCreditsSettings('Billing')
+    await expect(content.getByTestId('billing-credits-available')).toHaveText(
+      '502'
+    )
+    await expect(content.getByText(deduction)).toBeVisible()
+
+    await page
+      .getByTestId('settings-dialog')
+      .getByRole('button', { name: 'Close dialog' })
+      .click()
+    await page.getByRole('button', { name: 'Current user' }).click()
+    await expect(page.getByTestId('credits-balance')).toHaveText('502')
+    await page.getByTestId('credits-menu-item').click()
+    const flyout = page.getByTestId('credits-flyout')
+    await expect(flyout.getByTestId('credits-breakdown-top-up')).toHaveText(
+      '788'
+    )
+    await expect(flyout.getByText(deduction)).toBeVisible()
+
+    billing.balance = {
+      ...billing.balance,
+      effective_balance_micros: 373.5,
+      pending_charges_cents: 0
+    }
+    const refreshed =
+      await billing.settings.openPlanAndCreditsSettings('Billing')
+    await expect(refreshed.getByTestId('billing-credits-available')).toHaveText(
+      '788'
+    )
+    await expect(refreshed.getByText(/Pending usage deducted/)).toHaveCount(0)
+  })
+
   test('FRONT-4141: replaces an ended Pro plan with Team on return and after reload', async ({
     billing,
     page

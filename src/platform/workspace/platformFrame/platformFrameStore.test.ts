@@ -290,6 +290,70 @@ describe('usePlatformFrameStore', () => {
     expect(store.contentHeight).toBeNull()
   })
 
+  it('keeps the limit screen shown until Platform says it went', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.isLimitShown).toBe(true)
+
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame loads a new page', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'ready', signedIn: true, userId: 'uid-ben' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('keeps the height Platform sent whichever of the two messages comes first', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+
+    receive({ type: 'content-height', height: 546 }, frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+    expect(store.contentHeight).toBe(546)
+
+    receive({ type: 'content-height', height: 786 }, frame)
+    receive({ type: 'limit-shown', shown: false }, frame)
+    expect(store.contentHeight).toBe(786)
+  })
+
+  it('forgets the limit screen once pre-install moves to the models step', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    receive({ type: 'step-shown', step: 'models' }, frame)
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
+  it('forgets the limit screen when the frame closes', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive({ type: 'limit-shown', shown: true }, frame)
+
+    store.dismiss()
+
+    expect(store.isLimitShown).toBe(false)
+  })
+
   it('takes a shown step only on the pre-install screen', () => {
     const store = usePlatformFrameStore()
     const { frame } = framedWindow()
