@@ -1039,6 +1039,19 @@ describe('useAgentConversationStore', () => {
     expect(store.awaitsRunApproval).toBe(false)
   })
 
+  it('stops awaiting run approval while the card answer is in flight', () => {
+    const store = useAgentConversationStore()
+    store.startTurn(T1)
+    store.ingest(runApproval('t1', 'ask-1'))
+    expect(store.awaitsRunApproval).toBe(true)
+
+    store.setAskAnswering('ask-1', true)
+    expect(store.awaitsRunApproval).toBe(false)
+
+    store.setAskAnswering('ask-1', false)
+    expect(store.awaitsRunApproval).toBe(true)
+  })
+
   describe('ask_user', () => {
     const pendingAskUser = {
       message_id: 'assistant-message-1',
