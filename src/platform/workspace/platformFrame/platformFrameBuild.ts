@@ -37,7 +37,7 @@ export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
 export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
-export const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
+const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
 
 export function startFollowing(
   message: BuildStarted,
