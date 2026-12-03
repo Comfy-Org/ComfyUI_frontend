@@ -377,15 +377,24 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
 
-  /** The control widget that drives a widget, through any subgraph promotion. */
+  function isOnItsNode(widgetId: WidgetId): boolean {
+    const { graphId, nodeId } = parseWidgetId(widgetId)
+    const order = graphNodeWidgetOrders.value.get(graphId)?.get(nodeId)
+    return order?.includes(widgetId) ?? false
+  }
+
+  /**
+   * The control widget that drives a widget, through any subgraph promotion.
+   * A control its node removed from its widgets drives nothing.
+   */
   function getWidgetControl(widgetId: WidgetId): WidgetId | undefined {
     const render = getWidgetRenderState(widgetId)
     if (!render) return undefined
     const sourceWidgetId = render.promotion?.sourceWidgetId
-    return (
+    const controlId =
       render.control ??
       (sourceWidgetId && getWidgetRenderState(sourceWidgetId)?.control)
-    )
+    return controlId && isOnItsNode(controlId) ? controlId : undefined
   }
 
   /** Every widget in a root graph that a control widget drives, with that control. */
