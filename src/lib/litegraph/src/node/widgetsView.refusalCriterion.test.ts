@@ -222,6 +222,20 @@ describe('unique-name refusal criterion', () => {
     expect(node.serialize().widgets_values).toEqual([11, 33])
   })
 
+  it('lets a fresh widget adopt the retained entry of a widget emptied off its node', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    graph.add(node)
+    node.addWidget('number', 'alpha', 11, () => undefined, {})
+
+    node.widgets = []
+    const fresh = node.addWidget('number', 'alpha', 99, () => undefined, {})
+
+    expect(graph.getNodeById(node.id)).toBe(node)
+    expect(fresh.widgetId).toBe(widgetId(graph.id, node.id, 'alpha'))
+    expect(fresh.value).toBe(11)
+  })
+
   it('does not let a duplicate rename steal the entry of a widget on another node', () => {
     const graph = new LGraph()
     const store = useWidgetValueStore()
