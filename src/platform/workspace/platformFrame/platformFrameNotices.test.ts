@@ -1,11 +1,11 @@
-import type { JobListItem } from '@comfyorg/api-client/jobTypes'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { createToastId } from '@/types/toastId'
 
 import type { FollowedBuild } from './platformFrameBuild'
@@ -209,15 +209,50 @@ describe('build notices', () => {
     noticeBuildFailed(
       followed({ kind: 'new', previousReleaseId: null, previousVersion: null }),
       createToastId(),
-      { failed, reason: 'pip install failed' },
+      { failed, reason: 'stopped' },
       vi.fn()
     )
 
-    expect(onlyToast()).toMatchObject({
-      kind: 'error',
-      title,
-      description: 'pip install failed'
-    })
+    expect(onlyToast()).toMatchObject({ kind: 'error', title })
+  })
+
+  it('says why a build failed in plain words, not the builder output', () => {
+    noticeBuildFailed(
+      followed({ kind: 'new', previousReleaseId: null, previousVersion: null }),
+      createToastId(),
+      {
+        failed: 'build-failed',
+        reason:
+          'freeze: freeze a793cc5f: pin node "qa-repo" "": resolve "https://github.com/octocat/qa-repo" "": git ls-remote: repository not found or not accessible: remote: Repository not found.'
+      },
+      vi.fn()
+    )
+
+    expect(onlyToast().description).toBe(
+      "Couldn't find github.com/octocat/qa-repo. Check the address and that the repository is public."
+    )
+  })
+
+  it('leaves builder output it cannot read to View details', () => {
+    noticeBuildFailed(
+      followed({ kind: 'new', previousReleaseId: null, previousVersion: null }),
+      createToastId(),
+      { failed: 'build-failed', reason: 'assemble: boom' },
+      vi.fn()
+    )
+
+    expect(onlyToast().description).toBeUndefined()
+  })
+
+  it('keeps the reason a failed deployment gives', () => {
+    noticeBuildFailed(
+      followed({ kind: 'new', previousReleaseId: null, previousVersion: null }),
+      createToastId(),
+      { failed: 'deploy-failed', reason: 'No GPUs are free right now.' },
+      vi.fn()
+    )
+
+    expect(onlyToast().description).toBe('No GPUs are free right now.')
   })
 
   it.for([

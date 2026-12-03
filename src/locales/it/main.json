@@ -277,7 +277,6 @@
     "entryStartingReason": "ComfyUI sta avviando l'agente: {reason}",
     "errorContext": {
       "allLabel": "Tutti i problemi",
-      "draftBlocked": "Prima invia o cancella il messaggio corrente, quindi chiedi all'agente informazioni su questi errori.",
       "noOriginWorkflow": "Questi errori non provengono dal workflow aperto, quindi non è stato allegato nulla.",
       "problemCount": "{count} problema | {count} problemi",
       "remove": "Rimuovi il problema allegato",

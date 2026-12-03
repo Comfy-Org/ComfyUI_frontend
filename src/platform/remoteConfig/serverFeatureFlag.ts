@@ -36,6 +36,7 @@ export enum ServerFeatureFlag {
   LOCAL_MCP_CONNECT = 'local_mcp_connect',
   BILLING_CONTROL_ENABLED = 'billing_control_enabled',
   MEMBER_CREDIT_LIMITS_ENABLED = 'member_credit_limits_enabled',
+  WORKSPACE_BUDGETS_HARD_CAPS_ENABLED = 'workspace_budgets_hard_caps_enabled',
   BILLING_NEW_UX_ENABLED = 'billing_new_ux_enabled',
   BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED = 'billing_auto_top_up_at_checkout_enabled',
   V1_PAYMENT_RECOVERY = 'v1_payment_recovery',

@@ -14,9 +14,11 @@ import type {
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
 import { default as DOMPurify } from 'dompurify'
+import { partition } from 'es-toolkit'
 import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
+import { getNodeMenuSource } from './canvas/nodeMenuSource'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -65,6 +67,7 @@ import {
   applyLogicalCanvasStyle,
   applyViewport,
   measureViewport,
+  measureViewportFromElement,
   readBrowserDpr
 } from '@/renderer/core/canvas/canvasViewport'
 import { useLinkStore } from '@/stores/linkStore'
@@ -103,11 +106,15 @@ import type { AnimationOptions } from './DragAndScale'
 import { LGraphGroup } from './LGraphGroup'
 
 import { LGraphNode } from './LGraphNode'
-import { markNodeMenuCallback } from './types/nodeMenu'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
+import {
+  inputHasLink,
+  nodeLinkIds,
+  outputLinks,
+  slotLinkIds
+} from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -131,6 +138,7 @@ import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
+  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
@@ -393,6 +401,27 @@ const cursors = {
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
 
+const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
+
+function reportKeyboardCallbackFailure(
+  cause: unknown,
+  node: LGraphNode,
+  event: KeyboardEvent
+) {
+  const reportedEvents = reportedKeyboardFailures.get(node) ?? new Set<string>()
+  if (reportedEvents.has(event.type)) {
+    console.error(cause)
+    return
+  }
+  reportedEvents.add(event.type)
+  reportedKeyboardFailures.set(node, reportedEvents)
+  reportError(cause, {
+    errorType: 'error_handling_node_keyboard_event',
+    surface: 'graph',
+    context: { nodeId: node.id, eventType: event.type }
+  })
+}
+
 // Optimised buffers used during rendering
 const temp = new Rectangle()
 const temp_vec2: Point = [0, 0]
@@ -505,6 +534,13 @@ function connectSearchBoxNodeTo(
       ? nodeTo.slots[slotIndex].type
       : nodeTo.inputs[slotIndex].type
   )
+}
+
+function compareByContent(a: { content?: string }, b: { content?: string }) {
+  return (a.content ?? '').localeCompare(b.content ?? '', undefined, {
+    numeric: true,
+    sensitivity: 'base'
+  })
 }
 
 interface DeselectAllOptions {
@@ -956,7 +992,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** The viewport of this canvas.  Tightly coupled with {@link ds}. */
   readonly viewport?: Rect
   autoresize: boolean
-  static active_canvas: LGraphCanvas
+  private static _activeCanvas: LGraphCanvas
+  /** The most recently constructed canvas, which global menu and extension callbacks act on. */
+  static get active_canvas(): LGraphCanvas {
+    return LGraphCanvas._activeCanvas
+  }
+
+  /** @deprecated The canvas sets this when it is constructed; assignments are ignored. */
+  static set active_canvas(_canvas: LGraphCanvas) {
+    warnDeprecated(
+      'Assigning LGraphCanvas.active_canvas is deprecated and has no effect. The canvas sets it when it is constructed.'
+    )
+  }
   frame = 0
   last_draw_time = 0
   render_time = 0
@@ -1581,7 +1628,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph } = canvas
     if (!graph) return
 
-    inner_onMenuAdded('', prev_menu)
+    const filter = canvas.filter || graph.filter
+    const listedTypes = Object.values(LiteGraph.registered_node_types).filter(
+      (type) => type.filter == filter && !type.skip_list
+    )
+    const [coreTypes, customTypes] = partition(
+      listedTypes,
+      (type) => type.nodeData?.isCoreNode === true
+    )
+    const coreEntries = buildEntries('', coreTypes)
+    const customEntries = buildEntries('', customTypes)
+    const separator = coreEntries.length && customEntries.length ? [null] : []
+    const entries = [...coreEntries, ...separator, ...customEntries]
+
+    new LiteGraph.ContextMenu(entries, {
+      event: e,
+      parentMenu: prev_menu,
+      autoopen: true
+    })
     return false
 
     type AddNodeMenu = Omit<IContextMenuValue<string>, 'callback'> & {
@@ -1593,65 +1657,46 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       ) => void
     }
 
-    function inner_onMenuAdded(
+    function buildEntries(
       base_category: string,
-      prev_menu?: ContextMenu<string>
-    ): void {
-      if (!graph) return
-
-      const categories = LiteGraph.getNodeTypesCategories(
-        canvas.filter || graph.filter
-      ).filter((category) => category.startsWith(base_category))
+      types: (typeof LGraphNode)[]
+    ): AddNodeMenu[] {
       const categoryEntries: AddNodeMenu[] = []
 
-      for (const category of categories) {
-        if (!category) continue
+      for (const type of types) {
+        if (!type.category?.startsWith(base_category)) continue
 
-        const base_category_regex = new RegExp(`^(${base_category})`)
-        const category_name = category
-          .replace(base_category_regex, '')
+        const category_name = type.category
+          .slice(base_category.length)
           .split('/', 1)[0]
-        const category_path =
-          base_category === ''
-            ? `${category_name}/`
-            : `${base_category}${category_name}/`
+        if (!category_name) continue
 
-        let name = category_name
-        // in case it has a namespace like "shader::math/rand" it hides the namespace
-        if (name.includes('::')) name = name.split('::', 2)[1]
+        const category_path = `${base_category}${category_name}/`
+        if (categoryEntries.some((entry) => entry.value === category_path))
+          continue
 
-        const index = categoryEntries.findIndex(
-          (entry) => entry.value === category_path
-        )
-        if (index === -1) {
-          categoryEntries.push({
-            value: category_path,
-            content: name,
-            has_submenu: true,
-            callback: function (value, _event, _mouseEvent, contextMenu) {
-              inner_onMenuAdded(value.value, contextMenu)
-            }
-          })
-        }
+        categoryEntries.push({
+          value: category_path,
+          content: category_name.includes('::')
+            ? category_name.split('::', 2)[1]
+            : category_name,
+          has_submenu: true,
+          callback: function (value, _event, mouseEvent, contextMenu) {
+            new LiteGraph.ContextMenu(buildEntries(value.value, types), {
+              event: mouseEvent,
+              parentMenu: contextMenu,
+              autoopen: true
+            })
+          }
+        })
       }
 
-      const compareByContent = (a: AddNodeMenu, b: AddNodeMenu) =>
-        (a.content ?? '').localeCompare(b.content ?? '', undefined, {
-          numeric: true,
-          sensitivity: 'base'
-        })
-      categoryEntries.sort(compareByContent)
-
-      const nodes = LiteGraph.getNodeTypesInCategory(
-        base_category.slice(0, -1),
-        canvas.filter || graph.filter
-      )
-
-      const nodeEntries: AddNodeMenu[] = []
-      for (const node of nodes) {
-        if (node.skip_list) continue
-
-        const entry: AddNodeMenu = {
+      const category = base_category.slice(0, -1)
+      const nodeEntries: AddNodeMenu[] = types
+        .filter((type) =>
+          category === '' ? type.category == null : type.category === category
+        )
+        .map((node) => ({
           value: node.type,
           content: node.title,
           has_submenu: false,
@@ -1675,16 +1720,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             callback?.(node)
             canvas.graph.afterChange()
           }
-        }
+        }))
 
-        nodeEntries.push(entry)
-      }
-
-      nodeEntries.sort(compareByContent)
-
-      const entries: AddNodeMenu[] = [...categoryEntries, ...nodeEntries]
-
-      new LiteGraph.ContextMenu(entries, { event: e, parentMenu: prev_menu })
+      return [
+        ...categoryEntries.sort(compareByContent),
+        ...nodeEntries.sort(compareByContent)
+      ]
     }
   }
 
@@ -2362,6 +2403,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       throw "This browser doesn't support Canvas"
     }
     this.ctx = ctx
+    LGraphCanvas._activeCanvas = this
 
     if (!skip_events) this.bindEvents()
   }
@@ -2748,8 +2790,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     const ref_window = this.getCanvasWindow()
-    LGraphCanvas.active_canvas = this
-
     const x = e.clientX
     const y = e.clientY
     this.ds.viewport = this.viewport
@@ -3590,7 +3630,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, resizingGroup, linkConnector, pointer, subgraph } = this
     if (!graph) return
 
-    LGraphCanvas.active_canvas = this
     this.adjustMouseEvent(e)
     const mouse: Readonly<Point> = [e.clientX, e.clientY]
     this.mouse[0] = mouse[0]
@@ -4245,8 +4284,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this._finishDragZoom()
 
-    LGraphCanvas.active_canvas = this
-
     this.adjustMouseEvent(e)
 
     const now = LiteGraph.getTime()
@@ -4417,9 +4454,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      // TODO: Switch
       if (e.key === ' ') {
-        // space
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only
@@ -4445,19 +4480,25 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // TODO
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
-          node.onKeyDown?.(e)
+          try {
+            node.onKeyDown?.(e)
+          } catch (cause) {
+            reportKeyboardCallbackFailure(cause, node, e)
+          }
         }
       }
     } else if (e.type == 'keyup' && !this.selectOnly) {
       for (const node of selectedCanvasNodes(this)) {
-        node.onKeyUp?.(e)
+        try {
+          node.onKeyUp?.(e)
+        } catch (cause) {
+          reportKeyboardCallbackFailure(cause, node, e)
+        }
       }
     }
 
-    // TODO: Do we need to remeasure and recalculate everything on every key down/up?
     graph.change()
 
     if (block_default) {
@@ -5000,6 +5041,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
+    if (readBrowserDpr() !== this.dpr) {
+      const vp = measureViewportFromElement(this.canvas)
+      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
+        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
+        applyViewport(vp, this.canvas, this.bgcanvas, this)
+        force_canvas = force_bgcanvas = true
+      }
+    }
+
     const now = LiteGraph.getTime()
     this.render_time = (now - this.last_draw_time) * 0.001
     this.last_draw_time = now
@@ -5086,7 +5136,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     clearTextMeasureCache()
     this.dirty_canvas = false
 
-    const { ctx, canvas } = this
+    const { ctx, canvas, dpr } = this
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     if (
       'start2D' in ctx &&
@@ -5127,7 +5178,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : undefined
       this.drawBackCanvas(false, nodesInFrameOrder, nodesGraph)
     } else {
-      const { dpr } = this
       ctx.drawImage(
         this.bgcanvas,
         0,
@@ -8441,6 +8491,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   getNodeMenuOptions(node: LGraphNode) {
+    const source = getNodeMenuSource(this)
     let options: (
       | IContextMenuValue<string>
       | IContextMenuValue<string | null>
@@ -8451,14 +8502,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )[]
     if (node.getMenuOptions) {
       options = node.getMenuOptions(this)
+    } else if (source) {
+      options = source()
     } else {
       options = [
         {
           content: 'Convert to Subgraph',
-          callback: markNodeMenuCallback(
-            () => this._graph.convertToSubgraph(this.selectedItems),
-            'convertSubgraph'
-          )
+          callback: () => this._graph.convertToSubgraph(this.selectedItems)
         },
         {
           content: 'Properties',
@@ -8467,7 +8517,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         },
         {
           content: 'Properties Panel',
-          callback: markNodeMenuCallback(function (
+          callback: function (
             _item: Positionable,
             _options: IContextMenuOptions | undefined,
             _e: MouseEvent | undefined,
@@ -8475,7 +8525,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             node: LGraphNode
           ) {
             LGraphCanvas.active_canvas.showShowNodePanel(node)
-          }, null)
+          }
         },
         null,
         {
@@ -8509,10 +8559,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.push(
         {
           content: node.pinned ? 'Unpin' : 'Pin',
-          callback: markNodeMenuCallback(() => {
+          callback: () => {
             for (const node of selectedCanvasNodes(this)) node.pin()
             this.setDirty(true, true)
-          }, null)
+          }
         },
         {
           content: 'Colors',
@@ -8533,6 +8583,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       extra.push(null)
       options = extra.concat(options)
     }
+
+    if (source) return options
 
     if (node.clonable !== false) {
       options.push({
@@ -8604,6 +8656,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             : node.isInputConnected(slot.slot)
           if (slotConnected) {
             menu_info.push({ content: 'Disconnect Links', slot })
+          }
+
+          const { graph } = node
+          if (graph) {
+            const scope = graphScopeOf(graph)
+            const direction = slot.output ? 'output' : 'input'
+            const linksToHide = () =>
+              getSlotLinksToHide(
+                scope,
+                direction,
+                slotLinkIds(graph, node.id, direction, slot.slot)
+              )
+            const toHide = linksToHide()
+            if (toHide) {
+              menu_info.push({
+                content: toHide.label,
+                callback: () => {
+                  const current = linksToHide()
+                  if (current) hideLinks(this, scope, current.linkIds)
+                }
+              })
+            }
           }
 
           const _slot = slot.input || slot.output

@@ -277,7 +277,6 @@
     "entryStartingReason": "ComfyUI はエージェントを起動しています: {reason}",
     "errorContext": {
       "allLabel": "すべての問題",
-      "draftBlocked": "まず現在のメッセージを送信またはクリアしてから、これらのエラーについてエージェントに質問してください。",
       "noOriginWorkflow": "これらのエラーは開いているワークフローから発生したものではないため、何も添付されませんでした。",
       "problemCount": "{count} 件の問題 | {count} 件の問題",
       "remove": "添付した問題を削除",

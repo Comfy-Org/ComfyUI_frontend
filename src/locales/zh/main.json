@@ -277,7 +277,6 @@
     "entryStartingReason": "ComfyUI 正在启动智能体：{reason}",
     "errorContext": {
       "allLabel": "所有问题",
-      "draftBlocked": "请先发送或清除当前消息，然后再向智能助手询问这些错误。",
       "noOriginWorkflow": "这些错误并非来自已打开的工作流，因此未附加任何内容。",
       "problemCount": "{count} 个问题 | {count} 个问题",
       "remove": "移除已附加的问题",

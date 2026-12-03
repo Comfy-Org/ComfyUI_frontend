@@ -277,7 +277,6 @@
     "entryStartingReason": "يبدأ ComfyUI الوكيل: {reason}",
     "errorContext": {
       "allLabel": "كل المشكلات",
-      "draftBlocked": "أرسل رسالتك الحالية أو امسحها أولًا، ثم اسأل الوكيل عن هذه الأخطاء.",
       "noOriginWorkflow": "لم تأتِ هذه الأخطاء من سير العمل المفتوح، لذا لم يُرفق شيء.",
       "problemCount": "{count} مشكلة | {count} مشكلات",
       "remove": "إزالة المشكلة المرفقة",
