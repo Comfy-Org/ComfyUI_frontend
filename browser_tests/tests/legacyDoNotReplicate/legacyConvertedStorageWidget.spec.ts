@@ -56,12 +56,20 @@ test.describe(
         )
         .toBe('{"positive":[[120,80]],"negative":[]}')
 
-      await comfyPage.page.evaluate((id) => {
-        const source = window.LiteGraph!.createNode('PrimitiveString')!
-        source.pos = [50, 200]
-        window.app!.graph.add(source)
-        source.connect(0, window.app!.graph.getNodeById(id), 0)
-      }, nodeId)
+      const source = await comfyPage.nodeOps.addNode(
+        'PrimitiveString',
+        undefined,
+        { x: 50, y: 200 }
+      )
+      await comfyPage.page.evaluate(
+        ({ sourceId, targetId }) => {
+          const graph = window.app!.graph
+          graph
+            .getNodeById(sourceId)!
+            .connect(0, graph.getNodeById(targetId), 0)
+        },
+        { sourceId: source.id, targetId: nodeId }
+      )
       await comfyPage.nextFrame()
 
       await expect(
