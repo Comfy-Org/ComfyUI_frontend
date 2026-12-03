@@ -3,18 +3,8 @@ import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
-import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-
 const SAFE_INTEGER_MAX = 1125899906842624
 const SAFE_INTEGER_MIN = -1125899906842624
-
-export function isValueControlWidget(widget: IBaseWidget): boolean {
-  return (
-    (widget as Record<symbol, unknown>)[IS_CONTROL_WIDGET] === true &&
-    typeof widget.beforeQueued === 'function' &&
-    typeof widget.afterQueued === 'function'
-  )
-}
 
 function buildComboFilter(
   filter: string | undefined,

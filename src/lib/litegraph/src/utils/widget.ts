@@ -173,14 +173,19 @@ export function widgetRenderer(
   return undefined
 }
 
+/** The control-after-generate widget linked to a widget, if any. */
+export function linkedControlWidget(
+  widget: Readonly<IBaseWidget>
+): IBaseWidget | undefined {
+  return widget.linkedWidgets?.find((linked) => linked[IS_CONTROL_WIDGET])
+}
+
 /** The id of the control-after-generate widget linked to a widget, if any. */
 export function controlWidgetId(
   widget: Readonly<IBaseWidget>,
   id: WidgetId | undefined
 ): WidgetId | undefined {
-  const control = widget.linkedWidgets?.find(
-    (linked) => linked[IS_CONTROL_WIDGET]
-  )
+  const control = linkedControlWidget(widget)
   if (!control || !id) return undefined
   const { graphId, nodeId } = parseWidgetId(id)
   return widgetId(graphId, nodeId, control.name)
