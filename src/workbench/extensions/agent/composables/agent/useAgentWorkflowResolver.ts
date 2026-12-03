@@ -105,9 +105,16 @@ export function useAgentWorkflowResolver({
       savedMatches(name, workflows.openWorkflows).length === 1
         ? cloudIdsByName.value.get(name)
         : undefined
-    if (saved !== undefined) return saved
+    return saved ?? nonStaleBoundCloudIdFor(workflow)
+  }
+
+  function nonStaleBoundCloudIdFor(
+    workflow: ComfyWorkflow
+  ): string | undefined {
     const bound = bindings.workflowIdFor(workflow.path)
-    return bound !== undefined && bindings.matchesWorkflow(bound, workflow)
+    return bound !== undefined &&
+      bindings.matchesWorkflow(bound, workflow) &&
+      !bindingIsStale(bound, workflow)
       ? bound
       : undefined
   }
@@ -254,6 +261,7 @@ export function useAgentWorkflowResolver({
     refreshCloudWorkflowIds,
     forgetCloudWorkflowId,
     cloudIdFor,
+    nonStaleBoundCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
     cachedOpenWorkflowFor,

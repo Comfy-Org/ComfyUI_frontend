@@ -10,6 +10,7 @@ import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/age
 import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
 import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadPage,
@@ -25,6 +26,9 @@ const TURN = {
 } satisfies AgentTurnAccepted
 const PROMPT = 'Help me refine this workflow'
 const SAVED_NAME = 'Portrait Study'
+const RENAMED_NAME = 'Portrait Final'
+const FOLLOW_UP = 'Keep this chat on the renamed workflow'
+const FOLLOW_UP_MESSAGE_ID = 'bbc19989-eec3-4812-af5d-e4783a749e6c'
 const LISTED_WORKFLOW = {
   id: '3e6f6bd7-a3a8-4e06-b474-1a0d17d85a6b',
   name: 'Landscape Study'
@@ -32,7 +36,7 @@ const LISTED_WORKFLOW = {
 
 // PM-2721: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24654
 test(
-  'restores the original Agent chat when returning to a workflow after Save As',
+  'restores Agent chat after Save As and continues it after workflow rename',
   { tag: ['@cloud', '@agent'] },
   async ({ page, workflowSelection }) => {
     let socket: WebSocketRoute | undefined
@@ -63,6 +67,19 @@ test(
       const request = route.request()
       if (request.method() === 'GET')
         return route.fulfill(jsonRoute(transcript))
+      if (transcript.length > 0) {
+        const savedId = workflowSelection.savedWorkflowId(RENAMED_NAME)
+        if (!savedId || !request.url().includes(`/threads/${TURN.thread_id}/`))
+          return route.fulfill({ status: 409 })
+        return route.fulfill({
+          ...jsonRoute({
+            ...TURN,
+            message_id: FOLLOW_UP_MESSAGE_ID,
+            workflow_id: savedId
+          }),
+          status: 202
+        })
+      }
       const { client_message_id } = zAgentPostMessageRequest.parse(
         request.postDataJSON()
       )
@@ -82,6 +99,7 @@ test(
     await panel.open()
     await panel.sendMessage(PROMPT)
     await expect(panel.stopButton).toBeVisible()
+    await expect(panel.userMessageBubbles).toHaveText([PROMPT])
     if (!socket) throw new Error('Agent WebSocket was not connected')
     socket.send(
       JSON.stringify({
@@ -107,6 +125,9 @@ test(
     await topbar.newWorkflowButton.click()
     await expect(topbar.tabs).toHaveCount(2)
     await expect(savedTab.and(topbar.getActiveTab())).toHaveCount(0)
+    await panel.root
+      .getByRole('button', { name: enMessages.agent.newChat })
+      .click()
     await expect(panel.userMessageBubbles).toHaveCount(0)
 
     // This workflow has no tab, so its menu item can only come from the
@@ -130,5 +151,17 @@ test(
     await savedTab.click()
     await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
     await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+
+    const sidebar = new WorkflowsSidebarTab(page)
+    await sidebar.open()
+    await sidebar.renameWorkflow(
+      sidebar.getPersistedItem(SAVED_NAME),
+      RENAMED_NAME
+    )
+    await expect(
+      topbar.getWorkflowTab(RENAMED_NAME).and(topbar.getActiveTab())
+    ).toBeVisible()
+    await panel.sendMessage(FOLLOW_UP)
+    await expect(panel.userMessageBubbles).toHaveText([PROMPT, FOLLOW_UP])
   }
 )

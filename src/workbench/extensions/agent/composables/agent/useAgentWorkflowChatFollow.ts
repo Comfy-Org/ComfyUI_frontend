@@ -38,6 +38,7 @@ type FollowDeps = {
   hasDraft: () => boolean
   userEngaged: () => boolean
   cloudIdFor: (workflow: ComfyWorkflow) => string | undefined
+  nonStaleBoundCloudIdFor?: (workflow: ComfyWorkflow) => string | undefined
   refreshCloudWorkflowIds: () => Promise<boolean>
   refreshHistory: (
     uiTreatment?: 'error_overlay' | 'none',
@@ -226,6 +227,17 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         !isCurrent(operation)
       )
         return
+      const boundId = deps.nonStaleBoundCloudIdFor?.(workflow)
+      if (
+        latestChatFor(workflowId) === undefined &&
+        boundId !== undefined &&
+        boundId !== workflowId &&
+        (await refreshForFollow(boundId, operation)) &&
+        isCurrent(operation)
+      ) {
+        await openLatestChat(boundId, operation)
+        return
+      }
       await openLatestChat(workflowId, operation)
     } finally {
       dispatch({ type: 'finished', generation: operation.generation })
