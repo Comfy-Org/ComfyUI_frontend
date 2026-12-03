@@ -126,3 +126,34 @@ describe('wireScene', () => {
     expect(nodesOf(graph)).toHaveLength(2)
   })
 })
+
+describe('wire index bounds', () => {
+  it('lists a wire too long to index cell by cell everywhere instead', () => {
+    const graph = new LGraph()
+    const target = linkedPair(graph, 0)
+    target.pos = [1_000_000, 1_000_000]
+    const index = wireIndex(graph)
+
+    expect(index.size).toBeLessThan(10)
+    expect(wireTargetsIn(index, [500_000, 500_000, 100, 100]).has(target)).toBe(
+      true
+    )
+  })
+})
+
+describe('wireScene and reroutes', () => {
+  it('changes when a reroute moves to another parent', () => {
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    linkedPair(graph, 0)
+    const link = graph.links.values().next().value!
+    const first = graph.createReroute([100, 0], link)!
+    const second = graph.createReroute([150, 0], link)!
+    const third = graph.createReroute([200, 0], link)!
+    const before = wireScene(canvas, graph)
+
+    third.parentId = first.id === third.parentId ? second.id : first.id
+
+    expect(wireScene(canvas, graph)).not.toBe(before)
+  })
+})

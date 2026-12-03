@@ -34,13 +34,17 @@ describe('Layer', () => {
     expect(layer.tiles.has('1,0')).toBe(false)
   })
 
-  it('starts over its drawn tiles when the scene changes', () => {
+  it('drops and frees its pictures when the scene changes, so none is shown stale', () => {
     const layer = new Layer(1, 1024)
+    const old = picture()
+    layer.keep('0,0', old)
     layer.fresh.add('0,0')
     layer.restart(7)
 
     expect(layer.scene).toBe(7)
     expect(layer.fresh.size).toBe(0)
+    expect(layer.tiles.size).toBe(0)
+    expect(old.surface?.width).toBe(0)
   })
 
   it('frees a picture it releases', () => {

@@ -81,14 +81,27 @@ export function wireBox(points: readonly (readonly [number, number])[]): Rect {
   return [left - reach, top - reach, width + 2 * reach, height + 2 * reach]
 }
 
-/** For each cell of a fixed grid, the nodes whose incoming wires may be drawn in it. */
+const EVERYWHERE = '*'
+const MAX_CELLS_PER_WIRE = 1024
+
+function cellCount([x, y, width, height]: Readonly<Rect>, cell: number) {
+  const columns = Math.floor((x + width) / cell) - Math.floor(x / cell) + 1
+  const rows = Math.floor((y + height) / cell) - Math.floor(y / cell) + 1
+  return columns * rows
+}
+
+/** For each cell of a fixed grid, the nodes whose incoming wires may be drawn in it; a wire that would cover too many cells is listed everywhere. */
 export function indexWires<T>(
   wires: readonly { target: T; box: Readonly<Rect> }[],
   cell: number
 ): Map<string, Set<T>> {
   const index = new Map<string, Set<T>>()
   for (const { target, box } of wires) {
-    for (const { key } of tilesCovering(box, cell)) {
+    const keys =
+      cellCount(box, cell) > MAX_CELLS_PER_WIRE
+        ? [{ key: EVERYWHERE }]
+        : tilesCovering(box, cell)
+    for (const { key } of keys) {
       let targets = index.get(key)
       if (!targets) index.set(key, (targets = new Set()))
       targets.add(target)
@@ -142,7 +155,13 @@ export function wireScene(lgCanvas: LGraphCanvas, graph: Graph): number {
   }
   for (const link of graph.floatingLinks.values()) parts.push(link.id)
   for (const reroute of graph.reroutes.values())
-    parts.push(reroute.id, reroute.pos[0], reroute.pos[1], reroute.selected)
+    parts.push(
+      reroute.id,
+      reroute.parentId,
+      reroute.pos[0],
+      reroute.pos[1],
+      reroute.selected
+    )
   for (const id of Object.keys(lgCanvas.highlighted_links)) parts.push('h', id)
   for (const id of getSelectedLinkIds(graph)) parts.push('s', id)
   return lookSignature(parts)
@@ -179,7 +198,7 @@ export function wireTargetsIn(
   index: WireIndex,
   area: Readonly<Rect>
 ): Set<LGraphNode> {
-  const targets = new Set<LGraphNode>()
+  const targets = new Set<LGraphNode>(index.get(EVERYWHERE))
   for (const cell of tilesCovering(area, INDEX_CELL)) {
     for (const node of index.get(cell.key) ?? []) targets.add(node)
   }

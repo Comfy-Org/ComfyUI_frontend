@@ -23,6 +23,7 @@ export class Layer {
   restart(scene: number): void {
     this.scene = scene
     this.fresh = new Set()
+    this.clear()
   }
 
   /** Marks a tile as just used, so the least recently shown tiles are dropped first. */
