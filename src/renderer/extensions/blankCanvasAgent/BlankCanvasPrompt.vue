@@ -25,7 +25,7 @@
         </h1>
 
         <BlankCanvasChips
-          v-if="isVersionB"
+          v-if="chipsPlacement === 'above'"
           :composing
           @ask="toggleComposer"
           @templates="browseAllTemplates()"
@@ -82,14 +82,16 @@
             @open-saved="openSavedRow"
             @browse-all="browseAllTemplates(query)"
           />
-          <p
-            v-if="showDoubleClickHint"
-            class="pointer-events-none absolute inset-x-0 top-full m-0 mt-3 text-center text-xs text-muted-foreground"
-            data-testid="blank-canvas-agent-double-click-hint"
-          >
-            {{ t('blankCanvasAgent.doubleClickHint') }}
-          </p>
         </div>
+        <BlankCanvasChips
+          v-if="chipsPlacement === 'below'"
+          :look="chipsLook"
+          :composing
+          @ask="toggleComposer"
+          @templates="browseAllTemplates()"
+          @blank="startBlank"
+          @open-file="openFile($event, 'file_button')"
+        />
       </div>
 
       <BlankCanvasStartBody
@@ -98,6 +100,10 @@
         :loading-template-id="loadingTemplateId"
         :file-dragging="isDraggingFile"
         :file-button-in-header="fileButtonInTemplates"
+        :start-list="
+          isVersionB && prototypeStates.actions.value === 'startList'
+        "
+        @ask="toggleComposer"
         @open-saved="openSavedRow"
         @open-template="openTemplate"
         @browse-templates="browseAllTemplates()"
@@ -238,15 +244,25 @@ const spacerClass = computed(() =>
 const visibleShortcutHint = computed(() =>
   searchFocused.value ? undefined : shortcutHint.value
 )
-// Version B tells people they can skip the start screen by double-clicking
-// the canvas, which opens node search there.
-const showDoubleClickHint = computed(
-  () => isVersionB.value && !showResults.value && !composing.value
-)
+// Version B: double-clicking the empty canvas opens node search there and
+// skips the start screen.
 useEventListener(window, 'dblclick', (event) => {
   if (!visible.value || !isVersionB.value) return
   if (event.target instanceof HTMLCanvasElement) startBlank()
 })
+
+// Where version B shows its actions: chips above or below the search bar,
+// text links below it, or a Start list in the body.
+const chipsPlacement = computed(() => {
+  if (!isVersionB.value) return null
+  const actions = prototypeStates.actions.value
+  if (actions === 'chipsAbove') return 'above'
+  if (actions === 'startList') return null
+  return 'below'
+})
+const chipsLook = computed(() =>
+  prototypeStates.actions.value === 'textLinks' ? 'links' : 'chips'
+)
 
 const showResults = computed(
   () => isListShown.value && isListOpen.value && !composing.value

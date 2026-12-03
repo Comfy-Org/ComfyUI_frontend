@@ -2,15 +2,16 @@
   <div
     :class="
       cn(
-        'flex w-full flex-wrap items-center justify-center gap-2',
+        'flex w-full flex-wrap items-center justify-center',
+        look === 'links' ? 'gap-1' : 'gap-2',
         START_SCREEN_COLUMN
       )
     "
     data-testid="blank-canvas-agent-chips"
   >
     <Button
-      variant="secondary"
-      size="md"
+      :variant="variant"
+      :size="size"
       :class="chipTextClass"
       data-testid="blank-canvas-chip-templates"
       @click="emit('templates')"
@@ -20,13 +21,14 @@
     </Button>
     <BlankCanvasOpenFile
       as="chip"
-      chip-size="md"
+      :chip-variant="variant"
+      :chip-size="size"
       :chip-class="chipTextClass"
       @open="emit('openFile', $event)"
     />
     <Button
-      variant="secondary"
-      size="md"
+      :variant="variant"
+      :size="size"
       :class="chipTextClass"
       :tooltip="t('blankCanvasAgent.doubleClickHint')"
       data-testid="blank-canvas-chip-blank"
@@ -36,8 +38,8 @@
       {{ t('blankCanvasAgent.startFromScratch') }}
     </Button>
     <Button
-      :variant="composing ? 'inverted' : 'secondary'"
-      size="md"
+      :variant="composing ? 'inverted' : variant"
+      :size="size"
       :class="composing ? undefined : chipTextClass"
       :aria-pressed="composing"
       data-testid="blank-canvas-chip-ask"
@@ -65,7 +67,11 @@ import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import { usePrototypeStates } from './prototype/prototypeStates'
 
-const { composing = false } = defineProps<{ composing?: boolean }>()
+const { composing = false, look = 'chips' } = defineProps<{
+  composing?: boolean
+  /** Filled chips, or a quiet row of text buttons. */
+  look?: 'chips' | 'links'
+}>()
 
 const emit = defineEmits<{
   ask: []
@@ -78,8 +84,12 @@ const { t } = useI18n()
 const { chipText } = usePrototypeStates()
 // The DS has no filled button with muted text, so Muted overrides the
 // secondary variant's text colour.
+const variant = computed(() =>
+  look === 'links' ? 'muted-textonly' : 'secondary'
+)
+const size = computed(() => (look === 'links' ? 'sm' : 'md'))
 const chipTextClass = computed(() =>
-  chipText.value === 'muted'
+  look === 'chips' && chipText.value === 'muted'
     ? 'text-muted-foreground hover:text-foreground'
     : undefined
 )

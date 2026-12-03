@@ -6547,7 +6547,12 @@
       "versionB": "B · Recents first",
       "chipText": "Chip text",
       "chipTextDefault": "Default",
-      "chipTextMuted": "Muted"
+      "chipTextMuted": "Muted",
+      "actions": "Actions",
+      "actionsChipsAbove": "Chips above",
+      "actionsChipsBelow": "Chips below",
+      "actionsStartList": "Start list",
+      "actionsTextLinks": "Text links"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
@@ -6564,7 +6569,11 @@
     "popularTemplates": "Popular templates",
     "openInTab": "Open",
     "placeholderVersionB": "Search workflows and templates",
-    "doubleClickHint": "Double-click anywhere to add a node"
+    "doubleClickHint": "Double-click anywhere to add a node",
+    "start": "Start",
+    "templatesRowHint": "Browse ready-made workflows",
+    "openFileRowHint": "Load a .json or image",
+    "askAgentRowHint": "Describe what you want to make"
   },
   "agent": {
     "previewAsset": "Preview {name}",

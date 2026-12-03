@@ -1,7 +1,7 @@
 <template>
   <Button
     v-if="as === 'chip'"
-    variant="secondary"
+    :variant="chipVariant"
     :size="chipSize"
     :class="chipClass"
     data-testid="blank-canvas-agent-open-file"
@@ -21,6 +21,17 @@
     <i class="icon-[lucide--folder-open] size-3.5" />
     {{ t('blankCanvasAgent.openFile') }}
   </Button>
+  <BlankCanvasResultRow
+    v-else-if="as === 'row'"
+    data-testid="blank-canvas-agent-open-file"
+    @select="pickFile"
+  >
+    <template #leading>
+      <i class="icon-[lucide--folder-open]" />
+    </template>
+    <template #title>{{ t('blankCanvasAgent.openFile') }}</template>
+    <template #subtitle>{{ t('blankCanvasAgent.openFileRowHint') }}</template>
+  </BlankCanvasResultRow>
   <BlankCanvasActionCard
     v-else
     icon="icon-[lucide--folder-open]"
@@ -48,16 +59,19 @@ import Button from '@comfyorg/design-system/button/Button'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
 import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
+import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 
 const {
   as = 'card',
   highlighted = false,
-  chipSize = 'lg',
+  chipSize = 'md',
+  chipVariant = 'secondary',
   chipClass
 } = defineProps<{
-  as?: 'card' | 'button' | 'chip'
+  as?: 'card' | 'button' | 'chip' | 'row'
   highlighted?: boolean
-  chipSize?: 'lg' | 'md' | 'sm'
+  chipSize?: 'md' | 'sm'
+  chipVariant?: 'secondary' | 'muted-textonly'
   chipClass?: string
 }>()
 

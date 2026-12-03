@@ -90,7 +90,8 @@ const {
   sidePanel,
   thumbnailEdge,
   version,
-  chipText
+  chipText,
+  actions
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -147,13 +148,19 @@ const versionOptions = [
   { value: 'a', label: label('versionA') },
   { value: 'b', label: label('versionB') }
 ] as const
+const actionsOptions = [
+  { value: 'chipsAbove', label: label('actionsChipsAbove') },
+  { value: 'chipsBelow', label: label('actionsChipsBelow') },
+  { value: 'startList', label: label('actionsStartList') },
+  { value: 'textLinks', label: label('actionsTextLinks') }
+] as const
 const chipTextOptions = [
   { value: 'default', label: label('chipTextDefault') },
   { value: 'muted', label: label('chipTextMuted') }
 ] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['chipText'])
+const VERSION_B_ONLY = new Set(['actions', 'chipText'])
 
 const allRows = computed(() => [
   {
@@ -162,6 +169,13 @@ const allRows = computed(() => [
     value: version.value,
     options: versionOptions,
     pick: picker(versionOptions, (next) => (version.value = next))
+  },
+  {
+    key: 'actions',
+    label: label('actions'),
+    value: actions.value,
+    options: actionsOptions,
+    pick: picker(actionsOptions, (next) => (actions.value = next))
   },
   {
     key: 'chipText',
@@ -232,10 +246,11 @@ const allRows = computed(() => [
 ])
 
 const rows = computed(() =>
-  allRows.value.filter((row) =>
-    version.value === 'a'
-      ? !VERSION_B_ONLY.has(row.key)
-      : !VERSION_A_ONLY.has(row.key)
-  )
+  allRows.value.filter((row) => {
+    if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
+    if (VERSION_A_ONLY.has(row.key)) return false
+    // Chip text only applies to the chip layouts.
+    return row.key !== 'chipText' || actions.value.startsWith('chips')
+  })
 )
 </script>

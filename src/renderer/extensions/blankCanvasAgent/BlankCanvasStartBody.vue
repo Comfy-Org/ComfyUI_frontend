@@ -18,6 +18,13 @@
         )
       "
     >
+      <BlankCanvasStartActions
+        v-if="versionB && startList"
+        @templates="emit('browseTemplates')"
+        @open-file="emit('openFile', $event)"
+        @blank="emit('startBlank')"
+        @ask="emit('ask')"
+      />
       <BlankCanvasRecentList
         v-if="versionB"
         :loading-template-id="loadingTemplateId"
@@ -49,6 +56,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasRecentList from './BlankCanvasRecentList.vue'
+import BlankCanvasStartActions from './BlankCanvasStartActions.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
@@ -60,13 +68,16 @@ const {
   large = false,
   loadingTemplateId = null,
   fileDragging = false,
-  fileButtonInHeader = false
+  fileButtonInHeader = false,
+  startList = false
 } = defineProps<{
   versionB?: boolean
   large?: boolean
   loadingTemplateId?: string | null
   fileDragging?: boolean
   fileButtonInHeader?: boolean
+  /** Version B's actions shown as a Start section above Recent. */
+  startList?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -76,5 +87,6 @@ const emit = defineEmits<{
   startBlank: []
   openFile: [file: File]
   recentsShown: [shown: boolean]
+  ask: []
 }>()
 </script>
