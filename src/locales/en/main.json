@@ -6501,6 +6501,7 @@
     "templates": "Templates",
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
+    "startEmptyWorkflow": "Start with an empty workflow",
     "addNode": "Add a node",
     "imageGeneration": "Image generation",
     "videoGeneration": "Video generation",

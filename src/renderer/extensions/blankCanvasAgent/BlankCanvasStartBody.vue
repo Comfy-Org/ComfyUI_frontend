@@ -38,7 +38,9 @@
         <template #leading>
           <i class="icon-[lucide--plus]" />
         </template>
-        <template #title>{{ t('blankCanvasAgent.startFromScratch') }}</template>
+        <template #title>{{
+          t('blankCanvasAgent.startEmptyWorkflow')
+        }}</template>
         <template #subtitle>
           {{ t('blankCanvasAgent.doubleClickHint') }}
         </template>
