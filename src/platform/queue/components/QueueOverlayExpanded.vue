@@ -124,7 +124,7 @@ const selectedResumableJobIds = computed(() =>
 
 async function resumeSelected() {
   const outcome = await resumeJobs(selectedResumableJobIds.value)
-  if (!outcome?.ok) return
+  if (!outcome) return
   const resumed = new Set(outcome.resumed)
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
     (id) => !resumed.has(id)
