@@ -92,6 +92,27 @@ describe('WidgetLayoutField', () => {
       )
       expect(screen.getByTestId('slot')).toBeInTheDocument()
     })
+
+    it.for([
+      { fit: 'overflows', scrollWidth: 200, expected: 'Random Seed' },
+      { fit: 'fits', scrollWidth: 100, expected: undefined }
+    ])(
+      'offers the label as a tooltip heading when its text $fit',
+      async ({ scrollWidth, expected }) => {
+        vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
+          scrollWidth
+        )
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
+          100
+        )
+        renderField({ name: 'seed', label: 'Random Seed' })
+        const label = screen.getByTestId('widget-layout-field-label')
+
+        await userEvent.setup().hover(label)
+
+        expect(label.dataset.nodeTooltipTitle).toBe(expected)
+      }
+    )
   })
 
   describe('Label visibility', () => {
