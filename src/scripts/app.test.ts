@@ -4941,6 +4941,17 @@ describe('ComfyApp', () => {
       const budgetRefusalDialogOpen = () =>
         useDialogStore().isDialogOpen('budget-refusal')
 
+      function recordBillingEvents() {
+        const trackBillingEvent = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackBillingEvent })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+        return trackBillingEvent
+      }
+
+      const memberCapRefusal = { ...ownerCapRefusal, budget: undefined }
+
       it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
         refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
 
@@ -5006,6 +5017,83 @@ describe('ComfyApp', () => {
         expect(useExecutionErrorStore().lastPromptError).toBeNull()
       })
 
+      it('leaves the Owner refusal view to the dialog and reports no member view', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      })
+
+      it('reports the member refusal viewed when Cloud serves no budget amounts', async () => {
+        refuseRun(memberCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(false)
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_refusal',
+          stage: 'viewed',
+          outcome: 'pending',
+          reason: 'workspace_cap_exceeded',
+          view: 'member',
+          has_reset_date: false
+        })
+      })
+
+      it('reports a budget check outage viewed on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_check_unavailable',
+          stage: 'viewed',
+          outcome: 'pending'
+        })
+      })
+
+      it.for(
+        (
+          [
+            [
+              'with the hard-caps flag off',
+              { onCloud: true, hardCapsEnabled: false }
+            ],
+            ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+          ] as const
+        ).flatMap(([gateName, gate]) =>
+          (
+            [
+              ['an Owner refusal', ownerCapRefusal, 402],
+              ['a member refusal', memberCapRefusal, 402],
+              ['a budget check outage', budgetCheckOutage, 503]
+            ] as const
+          ).map(
+            ([refusalName, response, status]) =>
+              [`${refusalName} ${gateName}`, gate, response, status] as const
+          )
+        )
+      )(
+        'reports no billing event for %s',
+        async ([, gate, response, status]) => {
+          refuseRun(response, gate, status)
+          const trackBillingEvent = recordBillingEvents()
+
+          await app.queuePrompt(0)
+
+          expect(trackBillingEvent).not.toHaveBeenCalled()
+        }
+      )
+
       const budgetCheckOutageReport = {
         surface: 'billing',
         errorType: 'error_checking_workspace_budget'
@@ -5050,6 +5138,7 @@ describe('ComfyApp', () => {
         const intent = { trigger_source: 'keybinding' } as const
         await app.queuePrompt(0, 3, { queueNodeIds, intent })
         const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
 
         clickTryAgain()
 
@@ -5057,6 +5146,9 @@ describe('ComfyApp', () => {
           queueNodeIds,
           intent
         })
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+        )
       })
 
       it('does not retry on Try again after the signed-in identity changed', async () => {
@@ -5124,10 +5216,17 @@ describe('ComfyApp', () => {
         refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
         await runWorkflowA
         const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
 
         clickTryAgain()
 
         expect(retry).not.toHaveBeenCalled()
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            stage: 'retried',
+            result: 'workflow_changed'
+          })
+        )
       })
 
       it.for([

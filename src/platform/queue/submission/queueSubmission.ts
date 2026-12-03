@@ -27,7 +27,8 @@ import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToke
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
 import {
   showBudgetCheckUnavailableDialog,
-  showOwnerBudgetRefusalDialog
+  showOwnerBudgetRefusalDialog,
+  trackMemberBudgetRefusalViewed
 } from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
@@ -457,13 +458,14 @@ export class QueueSubmission {
                     teamWorkspaceStore.workspaceTransitionGeneration !==
                       executionWorkspaceGeneration
                   )
-                    return
+                    return 'workflow_changed'
                   this.app
                     .queuePrompt(number, remainingBatchCount, {
                       queueNodeIds,
                       intent: workflowQueueIntent
                     })
                     .catch(useErrorHandling().toastErrorHandler)
+                  return 'resubmitted'
                 }
               })
               reportError(error, {
@@ -478,6 +480,7 @@ export class QueueSubmission {
               console.error(error)
               break
             }
+            trackMemberBudgetRefusalViewed(servedBudgetRefusal(error)?.response)
             const hasPromptNodeErrors =
               error instanceof PromptExecutionError &&
               Object.keys(error.response.node_errors ?? {}).length > 0
