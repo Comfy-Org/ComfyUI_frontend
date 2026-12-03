@@ -1,17 +1,36 @@
 import { render } from '@testing-library/vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { api } from '@/scripts/api'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 import { useHeldJobResume } from './useHeldJobResume'
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true
+}))
+vi.mock(import('@/composables/useFeatureFlags'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
+
+function recordBillingEvents() {
+  const trackBillingEvent = vi.fn()
+  const registry = new TelemetryRegistry()
+  registry.registerProvider({ trackBillingEvent })
+  setTelemetryRegistry(registry)
+  onTestFinished(() => setTelemetryRegistry(null))
+  return trackBillingEvent
+}
 
 function setupComposable() {
   let result!: ReturnType<typeof useHeldJobResume>
@@ -57,7 +76,9 @@ describe('useHeldJobResume', () => {
   beforeEach(() => {
     resumeHeldJobs = vi.fn()
     vi.spyOn(api, 'resumeHeldJobs').mockImplementation(resumeHeldJobs)
-    cancelJobsSpy = vi.spyOn(api, 'cancelJobs').mockResolvedValue()
+    cancelJobsSpy = vi
+      .spyOn(api, 'cancelJobs')
+      .mockImplementation(async (jobIds) => ({ cancelled: jobIds }))
     updateQueue = vi.spyOn(useQueueStore(), 'update').mockResolvedValue()
   })
 
@@ -69,7 +90,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
 
     expect(resumeHeldJobs).toHaveBeenCalledWith(['held-1'])
     expect(updateQueue).toHaveBeenCalled()
@@ -91,7 +112,7 @@ describe('useHeldJobResume', () => {
     updateQueue.mockImplementation(async () => holdInQueue(['held-3']))
     const { resumeJobs, lastResult } = setupComposable()
 
-    await resumeJobs(['held-1', 'held-2', 'held-3'])
+    await resumeJobs(['held-1', 'held-2', 'held-3'], 'row')
 
     expect(lastResult.value).toEqual({ resumed: 2, stillHeld: 1 })
     expect(useToast().toasts).toEqual([])
@@ -106,7 +127,7 @@ describe('useHeldJobResume', () => {
     updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
     const { resumeJobs, cancelJobs, lastResult } = setupComposable()
 
-    await resumeJobs(['held-1', 'held-2'])
+    await resumeJobs(['held-1', 'held-2'], 'row')
     expect(lastResult.value).toEqual({ resumed: 1, stillHeld: 1 })
 
     updateQueue.mockImplementation(async () => holdInQueue([]))
@@ -126,7 +147,7 @@ describe('useHeldJobResume', () => {
       updateQueue.mockImplementation(async () => holdInQueue(['held-2']))
       const { resumeJobs, lastResult } = setupComposable()
 
-      await resumeJobs(['held-1', 'held-2'])
+      await resumeJobs(['held-1', 'held-2'], 'row')
 
       expect(lastResult.value).toEqual({ resumed: 1, stillHeld: 0 })
     }
@@ -140,7 +161,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs, clearResult, lastResult } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
     clearResult()
 
     expect(lastResult.value).toBeNull()
@@ -161,7 +182,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
@@ -187,7 +208,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
 
     expect(useToast().toasts[0]?.description).toBe(
       "You've used your budget in this workspace for this month. Contact a workspace owner to raise it."
@@ -202,7 +223,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
 
     expect(useToast().toasts[0]?.description).toBe(
       "Budgets couldn't be checked. Try again in a moment."
@@ -234,7 +255,7 @@ describe('useHeldJobResume', () => {
       })
       const { resumeJobs } = setupComposable()
 
-      await resumeJobs(['held-1'])
+      await resumeJobs(['held-1'], 'row')
 
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
@@ -257,7 +278,7 @@ describe('useHeldJobResume', () => {
     updateQueue.mockImplementation(async () => holdInQueue(['held-3']))
     const { resumeJobs, lastResult } = setupComposable()
 
-    await resumeJobs(['held-1', 'held-2', 'held-3'])
+    await resumeJobs(['held-1', 'held-2', 'held-3'], 'selected')
 
     expect(lastResult.value).toEqual({ resumed: 2, stillHeld: 1 })
     expect(useToast().toasts).toEqual([
@@ -278,7 +299,7 @@ describe('useHeldJobResume', () => {
     })
     const { resumeJobs } = setupComposable()
 
-    await resumeJobs(['held-1'])
+    await resumeJobs(['held-1'], 'row')
 
     expect(updateQueue).toHaveBeenCalled()
     expect(useToast().toasts).toEqual([
@@ -316,12 +337,214 @@ describe('useHeldJobResume', () => {
     const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
     cancelJobsSpy
       .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
-      .mockResolvedValueOnce()
+      .mockResolvedValueOnce({ cancelled: ['held-100'] })
     const { cancelJobs } = setupComposable()
 
     const cancelled = await cancelJobs(jobIds)
 
     expect(cancelled).toEqual(['held-100'])
     expect(updateQueue).toHaveBeenCalled()
+  })
+
+  describe('telemetry', () => {
+    beforeEach(() => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
+
+    it.for(['row', 'selected', 'all'] as const)(
+      'reports a resume from %s with what the server resumed and left held',
+      async (source) => {
+        resumeHeldJobs.mockResolvedValue({
+          ok: true,
+          resumed: ['held-1', 'held-2'],
+          not_resumed: [{ job_id: 'held-3', reason: 'no_free_slot' }]
+        })
+        const trackBillingEvent = recordBillingEvents()
+        const { resumeJobs } = setupComposable()
+
+        await resumeJobs(['held-1', 'held-2', 'held-3'], source)
+
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'held_jobs',
+          stage: 'resumed',
+          outcome: 'success',
+          source,
+          resumed_count: 2,
+          not_resumed_count: 1
+        })
+      }
+    )
+
+    it('reports a refused resume as an error, not a resume', async () => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: false,
+        reason: 'rejected',
+        status: 503,
+        resumed: [],
+        not_resumed: []
+      })
+      const trackBillingEvent = recordBillingEvents()
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs(['held-1'], 'row')
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          message: 'Held jobs resume rejected: 503'
+        }),
+        {
+          errorType: 'held_jobs_resume_failed',
+          surface: 'billing',
+          tags: { reason: 'rejected', status: 503 }
+        }
+      )
+    })
+
+    it('counts the jobs earlier batches resumed when a later batch fails', async () => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: false,
+        reason: 'rejected',
+        status: 503,
+        resumed: ['held-1', 'held-2'],
+        not_resumed: [{ job_id: 'held-3', reason: 'no_free_slot' }]
+      })
+      const trackBillingEvent = recordBillingEvents()
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs(['held-1', 'held-2', 'held-3', 'held-4'], 'all')
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'resumed',
+        outcome: 'success',
+        source: 'all',
+        resumed_count: 2,
+        not_resumed_count: 1
+      })
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
+    it('reports nothing when there is nothing to resume', async () => {
+      const trackBillingEvent = recordBillingEvents()
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs([], 'selected')
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+    })
+
+    it('reports the selected cancel with only the jobs the server cancelled, and the failed batch as an error', async () => {
+      const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
+      const refusal = new Error('Failed to cancel jobs: 400')
+      cancelJobsSpy
+        .mockRejectedValueOnce(refusal)
+        .mockResolvedValueOnce({ cancelled: ['held-100'] })
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      await cancelJobs(jobIds)
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'selected',
+        job_count: 1
+      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(refusal, {
+        errorType: 'held_jobs_cancel_failed',
+        surface: 'billing',
+        tags: undefined
+      })
+    })
+
+    it('reports no cancel when the server cancelled none', async () => {
+      cancelJobsSpy.mockRejectedValue(new Error('Failed to cancel jobs: 400'))
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      await cancelJobs(['held-1'])
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+    })
+
+    it('counts only the jobs the server confirmed cancelled', async () => {
+      cancelJobsSpy.mockResolvedValueOnce({ cancelled: ['held-2'] })
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      const settled = await cancelJobs(['held-1', 'held-2', 'held-3'])
+
+      expect(settled).toEqual(['held-1', 'held-2', 'held-3'])
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'cancelled',
+        outcome: 'success',
+        source: 'selected',
+        job_count: 1
+      })
+    })
+
+    it.for<[string, Awaited<ReturnType<typeof api.cancelJobs>>]>([
+      ['confirmed no cancellations', { cancelled: [] }],
+      ['sent a body that is not a cancel response', undefined]
+    ])('reports no cancel when the server %s', async ([, response]) => {
+      cancelJobsSpy.mockResolvedValueOnce(response)
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      const settled = await cancelJobs(['held-1'])
+
+      expect(settled).toEqual(['held-1'])
+      expect(updateQueue).toHaveBeenCalled()
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+
+    it('does not count a repeated cancel of jobs the server already cancelled', async () => {
+      cancelJobsSpy
+        .mockResolvedValueOnce({ cancelled: ['held-1', 'held-2'] })
+        .mockResolvedValueOnce({ cancelled: [] })
+      const trackBillingEvent = recordBillingEvents()
+      const { cancelJobs } = setupComposable()
+
+      await cancelJobs(['held-1', 'held-2'])
+      await cancelJobs(['held-1', 'held-2'])
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ stage: 'cancelled', job_count: 2 })
+      )
+    })
+
+    it('sends no event and no error with budget hard caps off', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = false
+      resumeHeldJobs
+        .mockResolvedValueOnce({
+          ok: true,
+          resumed: ['held-1'],
+          not_resumed: []
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          reason: 'malformed',
+          status: 200,
+          resumed: [],
+          not_resumed: []
+        })
+      cancelJobsSpy
+        .mockResolvedValueOnce({ cancelled: ['held-3'] })
+        .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
+      const trackBillingEvent = recordBillingEvents()
+      const { resumeJobs, cancelJobs } = setupComposable()
+
+      await resumeJobs(['held-1'], 'all')
+      await resumeJobs(['held-2'], 'row')
+      await cancelJobs(['held-3'])
+      await cancelJobs(['held-4'])
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    })
   })
 })

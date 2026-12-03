@@ -4442,6 +4442,9 @@
     "fullLabel": "{build} · {deployment}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
+    "minutesLeft": "~{count} min left",
+    "openBuildOnPlatform": "Open {deployment} on Platform",
+    "openShortcut": "Press O to open it on Platform.",
     "status": {
       "building": "Building",
       "deploying": "Deploying",
@@ -6687,6 +6690,7 @@
     },
     "dismiss": "Dismiss",
     "latest": "Latest",
+    "scrollableTable": "Scrollable table",
     "copyUnavailable": "Only the current conversation can be copied in this version",
     "beta": "BETA",
     "takeTour": "Take the tour",
