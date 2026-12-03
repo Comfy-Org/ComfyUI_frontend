@@ -8,14 +8,12 @@
       aria-labelledby="agent-panel-title"
       :class="
         cn(
-          'docked-agent-panel pointer-events-auto shrink-0 overflow-hidden',
-          dockSide === 'right' && '[anchor-name:--docked-agent-panel]',
+          'docked-agent-panel pointer-events-auto max-w-full shrink-0 overflow-hidden',
+          dockLayout.anchor,
           isOverlay
-            ? cn(
-                'fixed inset-y-0 z-panel max-w-full bg-background shadow-lg',
-                dockSide === 'left' ? 'left-0' : 'right-0'
-              )
-            : 'relative h-full max-w-full'
+            ? 'fixed inset-y-0 z-panel bg-background shadow-lg'
+            : 'relative h-full',
+          isOverlay && dockLayout.overlayEdge
         )
       "
       :style="{ width: `${panelWidth}px` }"
@@ -23,11 +21,11 @@
       <div
         v-if="!isOverlay"
         data-testid="agent-panel-resize-handle"
-        :data-handle-side="dockSide === 'left' ? 'right' : 'left'"
+        :data-handle-side="dockLayout.handleSide"
         :class="
           cn(
             'absolute top-0 z-10 h-full w-[5px] cursor-col-resize transition-colors delay-300 duration-200 hover:bg-primary data-[resizing=true]:bg-primary',
-            dockSide === 'left' ? 'right-0' : 'left-0'
+            dockLayout.handleEdge
           )
         "
         :data-resizing="isResizing"
@@ -39,11 +37,8 @@
         :class="
           cn(
             'size-full p-2',
-            hasOpaqueNeighbor &&
-              cn(
-                'border-border bg-background',
-                dockSide === 'left' ? 'border-r' : 'border-l'
-              )
+            hasOpaqueNeighbor && 'border-border bg-background',
+            hasOpaqueNeighbor && dockLayout.neighborBorder
           )
         "
       >
@@ -147,10 +142,29 @@ function retryMount(): void {
   mountAttempt.value++
 }
 
+const DOCK_SIDE_LAYOUT = {
+  left: {
+    anchor: '',
+    overlayEdge: 'left-0',
+    handleEdge: 'right-0',
+    handleSide: 'right',
+    neighborBorder: 'border-r'
+  },
+  right: {
+    anchor: '[anchor-name:--docked-agent-panel]',
+    overlayEdge: 'right-0',
+    handleEdge: 'left-0',
+    handleSide: 'left',
+    neighborBorder: 'border-l'
+  }
+} as const
+
 const { hasOpaqueNeighbor = false, dockSide = 'right' } = defineProps<{
   hasOpaqueNeighbor?: boolean
   dockSide?: 'left' | 'right'
 }>()
+
+const dockLayout = computed(() => DOCK_SIDE_LAYOUT[dockSide])
 
 const agentPanelStore = useAgentPanelStore()
 const {
