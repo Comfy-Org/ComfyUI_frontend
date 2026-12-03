@@ -6620,8 +6620,6 @@
     "screenLabel": "Start screen",
     "searchPlaceholder": "Search workflows and templates",
     "searchLabel": "Search workflows and templates",
-    "composerPlaceholder": "Describe what you want to create",
-    "composerLabel": "Message to the agent",
     "clearSearch": "Clear search",
     "templates": "Templates",
     "openFile": "Open a file",

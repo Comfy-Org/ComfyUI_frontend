@@ -9,9 +9,9 @@
       :aria-label="t('newTabStart.screenLabel')"
       :data-testid="START_SCREEN_TEST_ID"
     >
-      <div class="h-1/6 shrink-0" aria-hidden="true" />
+      <div class="h-1/8 shrink-0" aria-hidden="true" />
       <div
-        class="pointer-events-auto relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
+        class="relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
       >
         <StartScreenChips
           :composing
@@ -22,7 +22,9 @@
         />
         <div
           ref="searchRef"
-          :class="cn('relative w-full', START_SCREEN_COLUMN)"
+          :class="
+            cn('pointer-events-auto relative w-full', START_SCREEN_COLUMN)
+          "
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >
@@ -55,7 +57,7 @@
         <div
           :class="
             cn(
-              'pointer-events-auto mx-auto box-content flex w-auto flex-col items-center gap-6 px-6 pt-8 pb-8',
+              'mx-auto box-content flex w-auto flex-col items-center gap-6 px-6 pt-6 pb-8 *:pointer-events-auto',
               START_SCREEN_COLUMN
             )
           "

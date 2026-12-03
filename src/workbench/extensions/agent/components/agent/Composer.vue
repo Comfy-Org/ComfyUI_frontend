@@ -74,8 +74,7 @@ const {
   openingChat = false,
   getMentionNodes = () => [],
   framed = true,
-  inputClass,
-  placeholder
+  inputClass
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -95,7 +94,6 @@ const {
   getMentionNodes?: () => SelectedNode[]
   framed?: boolean
   inputClass?: string
-  placeholder?: string
 }>()
 const emit = defineEmits<{
   send: [
@@ -188,13 +186,15 @@ function withErrorContext(text: string): string {
   return context ? formatAgentErrorContext(context, text) : text
 }
 
-const placeholderLabel = computed(() => {
-  if (openingChat) return t('agent.openingChat')
-  if (placeholder) return placeholder
-  return t(
-    skills.enabled ? 'agent.placeholder' : 'agent.placeholderWithoutSkills'
+const placeholderLabel = computed(() =>
+  t(
+    openingChat
+      ? 'agent.openingChat'
+      : skills.enabled
+        ? 'agent.placeholder'
+        : 'agent.placeholderWithoutSkills'
   )
-})
+)
 const frameClass = computed(() =>
   cn('relative', framed && 'rounded-lg border border-border/50 bg-background')
 )

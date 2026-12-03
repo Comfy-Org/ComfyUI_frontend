@@ -4,7 +4,6 @@
       ref="composerRef"
       :framed="false"
       :input-class="COMPOSER_TEXT_INSET"
-      :placeholder="t('newTabStart.composerPlaceholder')"
       can-attach
       @send="onSend"
       @attach="fileInputRef?.click()"
@@ -25,7 +24,6 @@
 
 <script setup lang="ts">
 import { onMounted, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
 import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
@@ -39,7 +37,6 @@ import { COMPOSER_TEXT_INSET } from './startScreenStyles'
 const { uploadScope } = defineProps<{ uploadScope: string }>()
 const emit = defineEmits<{ send: [draft: AgentPromptDraft]; exit: [] }>()
 
-const { t } = useI18n()
 const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
 const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
 const { attachment } = useAgentAttachmentUploads({

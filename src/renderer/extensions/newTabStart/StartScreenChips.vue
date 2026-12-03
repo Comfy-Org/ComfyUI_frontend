@@ -2,7 +2,7 @@
   <div
     :class="
       cn(
-        'flex w-full flex-wrap items-center justify-center gap-2',
+        'flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto',
         START_SCREEN_COLUMN
       )
     "
