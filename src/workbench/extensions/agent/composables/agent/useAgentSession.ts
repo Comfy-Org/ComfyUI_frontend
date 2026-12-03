@@ -663,8 +663,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     PendingAskObservation
   >()
   const deliveredAsks = new Set<string>()
-  const socketDeliveredAsks = new Map<string, symbol>()
-  const inFlightAnswerRequests = new Set<string>()
+  const socketDeliveredAsks = conversationStore.socketAskDeliveryRevisions()
   const observedDeliveredAsks = new Set<string>()
   const supersededAnswerReports = new Set<string>()
   const acceptedUnconfirmedReports = new Set<string>()
@@ -684,14 +683,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (ledger.size <= MAX_DELIVERED_ASKS) return
     const oldest = ledger.values().next().value
     if (oldest !== undefined) ledger.delete(oldest)
-  }
-
-  function rememberSocketAskDelivery(askId: string): void {
-    socketDeliveredAsks.delete(askId)
-    socketDeliveredAsks.set(askId, Symbol())
-    if (socketDeliveredAsks.size <= MAX_DELIVERED_ASKS) return
-    const oldest = socketDeliveredAsks.keys().next().value
-    if (oldest !== undefined) socketDeliveredAsks.delete(oldest)
   }
 
   function recordDeliveredAsk(askId: string): void {
@@ -1882,14 +1873,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
       return false
     }
     if (
-      inFlightAnswerRequests.has(askId) ||
+      conversationStore.isAskAnswerRequestInFlight(askId) ||
       answeringAskIds.value.has(askId) ||
       conversationStore.submittedAskAnswer(askId) !== undefined
     ) {
       conversationStore.setAskAnswering(askId, true)
       return false
     }
-    socketDeliveredAsks.delete(askId)
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
     const minSelections = conversationStore.submittedAskMinSelections(askId)
     conversationStore.setAskAnswering(askId, true)
@@ -1901,7 +1891,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const resolutionChannelWasLost = () =>
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
     let answerRetried = false
-    inFlightAnswerRequests.add(askId)
+    conversationStore.setAskAnswerRequestInFlight(askId, true)
     try {
       const receipt = await sendAnswer(currentThreadId, askId, answer, () => {
         answerRetried = true
@@ -1926,7 +1916,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         )
       return false
     } finally {
-      inFlightAnswerRequests.delete(askId)
+      conversationStore.setAskAnswerRequestInFlight(askId, false)
     }
   }
 
@@ -1958,7 +1948,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       committed.status === 'answered' &&
       isSupersededAnswer(answer, committed, Array.isArray(receipt.selected))
     reportSupersededAnswer(askId, receipt)
-    socketDeliveredAsks.delete(askId)
+    conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     conversationStore.commitAsk(askId, currentThreadId, committed)
     return !superseded
@@ -1995,7 +1985,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         channelDropped,
         conversationStore.threadId === currentThreadId
       )
-    socketDeliveredAsks.delete(askId)
+    conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     if (resolutionStillPending)
       conversationStore.commitAsk(askId, currentThreadId, {
@@ -2512,7 +2502,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       !namesAnswer
     )
     recordDeliveredAsk(event.data.ask_id)
-    socketDeliveredAsks.delete(event.data.ask_id)
+    conversationStore.clearSocketAskDelivery(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)
   }
 
@@ -2830,8 +2820,9 @@ export function useAgentSession(deps: AgentSessionDeps) {
         [...deliveredAtRecoveryStart]
           .filter(
             ([askId, revision]) =>
+              askId !== previousObservation?.pendingAskId &&
               previousObservation?.socketDeliveryRevisions.get(askId) !==
-              revision
+                revision
           )
           .map(([askId]) => askId)
       ),
@@ -3027,7 +3018,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     for (const askId of hiddenAskIds) {
       deliveredAsks.delete(askId)
-      socketDeliveredAsks.delete(askId)
+      conversationStore.clearSocketAskDelivery(askId)
     }
   }
 
@@ -3119,17 +3110,21 @@ export function useAgentSession(deps: AgentSessionDeps) {
       messageId: toTurnId(event.data.message_id)
     }
     const alreadyShown = conversationStore.isAskShown(turn, askId)
-    if (!alreadyShown) conversationStore.ingest(event)
+    if (!deliveredAsks.has(askId) || !alreadyShown)
+      conversationStore.ingest(event)
     withdrawLateAskReport(event.data.thread_id, askId)
-    if (!alreadyShown && !conversationStore.isAskShown(turn, askId)) return
+    if (!conversationStore.isAskShown(turn, askId)) return
 
     recordDeliveredAsk(askId)
     if (conversationStore.isAskAwaitingResolution(askId)) {
       conversationStore.setAskAnswering(askId, true)
       return
     }
-    if (!answeringAskIds.value.has(askId) || inFlightAnswerRequests.has(askId))
-      rememberSocketAskDelivery(askId)
+    if (
+      !answeringAskIds.value.has(askId) ||
+      conversationStore.isAskAnswerRequestInFlight(askId)
+    )
+      conversationStore.recordSocketAskDelivery(askId)
   }
 
   function withdrawLateAskReport(threadId: string, askId: string): void {

@@ -107,6 +107,7 @@ function isProvisional(tab: TurnTab): boolean {
  * cannot leave the card disabled for the rest of the session.
  */
 const ASK_RESOLUTION_GRACE_MS = 15_000
+const MAX_SOCKET_ASK_DELIVERIES = 128
 
 function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
   return part.type === 'tool' && part.name === 'load_skill'
@@ -894,6 +895,38 @@ export const useAgentConversationStore = defineStore(
 
     function submittedAskAnswer(askId: string): AgentAnswerRequest | undefined {
       return submittedAskAnswers.get(askId)?.answer
+    }
+
+    const socketDeliveredAsks = new Map<string, symbol>()
+
+    function socketAskDeliveryRevisions(): ReadonlyMap<string, symbol> {
+      return socketDeliveredAsks
+    }
+
+    function clearSocketAskDelivery(askId: string): void {
+      socketDeliveredAsks.delete(askId)
+    }
+
+    function recordSocketAskDelivery(askId: string): void {
+      socketDeliveredAsks.delete(askId)
+      socketDeliveredAsks.set(askId, Symbol())
+      if (socketDeliveredAsks.size <= MAX_SOCKET_ASK_DELIVERIES) return
+      const oldest = socketDeliveredAsks.keys().next().value
+      if (oldest !== undefined) socketDeliveredAsks.delete(oldest)
+    }
+
+    const inFlightAnswerRequests = new Set<string>()
+
+    function setAskAnswerRequestInFlight(
+      askId: string,
+      inFlight: boolean
+    ): void {
+      if (inFlight) inFlightAnswerRequests.add(askId)
+      else inFlightAnswerRequests.delete(askId)
+    }
+
+    function isAskAnswerRequestInFlight(askId: string): boolean {
+      return inFlightAnswerRequests.has(askId)
     }
 
     function isAskAwaitingResolution(askId: string): boolean {
@@ -2132,6 +2165,11 @@ export const useAgentConversationStore = defineStore(
       recordAskAnswer,
       submittedAskAnswer,
       isAskAwaitingResolution,
+      socketAskDeliveryRevisions,
+      clearSocketAskDelivery,
+      recordSocketAskDelivery,
+      setAskAnswerRequestInFlight,
+      isAskAnswerRequestInFlight,
       submittedAskKind,
       submittedAskMessageId,
       submittedAskMinSelections,
