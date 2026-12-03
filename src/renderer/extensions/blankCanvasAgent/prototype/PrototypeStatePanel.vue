@@ -92,7 +92,8 @@ const {
   version,
   actions,
   emptyRow,
-  rowStates
+  rowStates,
+  tile
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -161,9 +162,13 @@ const rowStatesOptions = [
   { value: 'tint', label: label('rowStatesTint') },
   { value: 'muted', label: label('rowStatesMuted') }
 ] as const
+const tileOptions = [
+  { value: 'secondary', label: label('tileSecondary') },
+  { value: 'tint', label: label('tileTint') }
+] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates'])
+const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates', 'tile'])
 
 const allRows = computed(() => [
   {
@@ -193,6 +198,13 @@ const allRows = computed(() => [
     value: rowStates.value,
     options: rowStatesOptions,
     pick: picker(rowStatesOptions, (next) => (rowStates.value = next))
+  },
+  {
+    key: 'tile',
+    label: label('tile'),
+    value: tile.value,
+    options: tileOptions,
+    pick: picker(tileOptions, (next) => (tile.value = next))
   },
   {
     key: 'user',

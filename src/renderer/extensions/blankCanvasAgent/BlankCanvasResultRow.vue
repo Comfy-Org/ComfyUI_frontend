@@ -21,7 +21,9 @@
     @mouseenter="emit('hover')"
   >
     <span
-      :class="cn(resultRowLeadingClass(plain), leadingClass)"
+      :class="
+        cn(resultRowLeadingClass(plain), !plain && rowStates.tile, leadingClass)
+      "
       aria-hidden="true"
     >
       <slot name="leading" />
