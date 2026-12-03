@@ -6727,7 +6727,8 @@ describe('useAgentSession (v1 composition root)', () => {
     'idle',
     'replay during answer',
     'replay before answer',
-    'remount during answer'
+    'remount during answer',
+    'replay during confirmed poll'
   ] as const)(
     'keeps a socket replay visible through a stale recovery poll with %s',
     async (mode) => {
@@ -6740,6 +6741,17 @@ describe('useAgentSession (v1 composition root)', () => {
         }
         let finishRead: (history: AgentMessages) => void = () => {}
         let rejectAnswer: (error: Error) => void = () => {}
+        const getMessages = vi
+          .fn(async (): Promise<AgentMessages> => [newer])
+          .mockResolvedValueOnce([parkedRow()])
+        if (mode === 'replay during confirmed poll')
+          getMessages.mockResolvedValueOnce([newer])
+        getMessages.mockImplementationOnce(
+          () =>
+            new Promise<AgentMessages>((resolve) => {
+              finishRead = resolve
+            })
+        )
         const rest = fakeRest({
           answerAsk: vi.fn(
             () =>
@@ -6747,15 +6759,7 @@ describe('useAgentSession (v1 composition root)', () => {
                 rejectAnswer = reject
               })
           ),
-          getMessages: vi
-            .fn(async (): Promise<AgentMessages> => [newer])
-            .mockResolvedValueOnce([parkedRow()])
-            .mockImplementationOnce(
-              () =>
-                new Promise<AgentMessages>((resolve) => {
-                  finishRead = resolve
-                })
-            )
+          getMessages
         })
         const { source, emit, status } = fakeEvents()
         let receiveSocketFrame = emit
@@ -6784,7 +6788,9 @@ describe('useAgentSession (v1 composition root)', () => {
           remounted.status(false)
           remounted.status(true)
         }
-        await vi.advanceTimersByTimeAsync(1_000)
+        await vi.advanceTimersByTimeAsync(
+          mode === 'replay during confirmed poll' ? 3_000 : 1_000
+        )
         receiveSocketFrame(runApproval('msg-1'))
         if (mode === 'replay before answer')
           answering = session.answerAsk(oldAskId, { selected: ['run'] })
@@ -6797,7 +6803,11 @@ describe('useAgentSession (v1 composition root)', () => {
           )
           await expect(answering).resolves.toBe(false)
         }
-        await vi.advanceTimersByTimeAsync(slowRejection ? 4_000 : 2_001)
+        await vi.advanceTimersByTimeAsync(
+          slowRejection || mode === 'replay during confirmed poll'
+            ? 4_000
+            : 2_001
+        )
         expect(approvalParts(session).map((part) => part.askId)).toEqual([
           oldAskId
         ])
@@ -6852,6 +6862,24 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     }
   )
+
+  it('lets the user answer when a submitted record has no request or watchdog', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['cancel'] }, 'th-1')
+    store.hydrate([parkedRow()])
+
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+    expect(rest.answerAsk).toHaveBeenCalledWith('th-1', askId, {
+      selected: ['run']
+    })
+  })
 
   it('does not set an answering indicator for a request with no submitted record', async () => {
     const rest = fakeRest()

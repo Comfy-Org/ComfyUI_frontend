@@ -1878,8 +1878,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
       return false
     if (conversationStore.submittedAskAnswer(askId) !== undefined) {
-      conversationStore.setAskAnswering(askId, true)
-      return false
+      if (conversationStore.isAskCompletionPending(askId)) {
+        conversationStore.setAskAnswering(askId, true)
+        return false
+      }
+      conversationStore.takeSubmittedAskAnswer(askId)
     }
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
     const minSelections = conversationStore.submittedAskMinSelections(askId)
@@ -2903,7 +2906,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
     state.needsAnotherObservation = !pendingAskConfirmed || deferred
     if (pendingAskConfirmed)
-      consumeDeliveredAskSnapshotProtection(state, pendingAskId)
+      consumeDeliveredAskSnapshotProtection(
+        state,
+        pendingAskId,
+        deliveredBeforeFetch
+      )
     state.previousObservation = recordPendingAskObservation(
       key,
       pendingAskId,
@@ -2936,15 +2943,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function consumeDeliveredAskSnapshotProtection(
     state: RecoveryObservationState,
-    pendingAskId: string | undefined
+    pendingAskId: string | undefined,
+    deliveredBeforeFetch: ReadonlyMap<string, symbol>
   ): void {
-    for (const askId of state.deliveredAsksAwaitingSnapshot)
-      if (askId !== pendingAskId) {
-        state.deliveredAsksAwaitingSnapshot.delete(askId)
-        const revision = socketDeliveredAsks.get(askId)
-        if (revision !== undefined)
-          state.consumedSnapshotProtection.set(askId, revision)
-      }
+    for (const askId of state.deliveredAsksAwaitingSnapshot) {
+      if (askId === pendingAskId) continue
+      const revision = deliveredBeforeFetch.get(askId)
+      if (revision === undefined || socketDeliveredAsks.get(askId) !== revision)
+        continue
+      state.deliveredAsksAwaitingSnapshot.delete(askId)
+      state.consumedSnapshotProtection.set(askId, revision)
+    }
   }
 
   function nextThreadMissingCount(

@@ -918,11 +918,16 @@ export const useAgentConversationStore = defineStore(
     function pruneSocketAskDeliveries(): void {
       const retained = new Set(inFlightAnswerRequests)
       const active = activeSlot.value
-      if (active)
-        for (const askId of pendingAskIdsOf(active.message)) retained.add(askId)
+      const retainOpenAsks = (message: AssistantMessage) => {
+        for (const part of message.parts) {
+          if (!isOpenAskPart(part)) continue
+          const askId = askIdOf(part)
+          if (askId !== undefined) retained.add(askId)
+        }
+      }
+      if (active) retainOpenAsks(active.message)
       for (const turn of backgroundTurns.values())
-        if (!turn.settled)
-          for (const askId of pendingAskIdsOf(turn.message)) retained.add(askId)
+        if (!turn.settled) retainOpenAsks(turn.message)
       for (const askId of socketDeliveredAsks.keys())
         if (!retained.has(askId)) socketDeliveredAsks.delete(askId)
     }
@@ -939,6 +944,10 @@ export const useAgentConversationStore = defineStore(
 
     function isAskAnswerRequestInFlight(askId: string): boolean {
       return inFlightAnswerRequests.has(askId)
+    }
+
+    function isAskCompletionPending(askId: string): boolean {
+      return isAskAwaitingResolution(askId) || askRetirementWatchdogs.has(askId)
     }
 
     function isAskAwaitingResolution(askId: string): boolean {
@@ -1909,7 +1918,10 @@ export const useAgentConversationStore = defineStore(
       const owner = threadKey()
       for (const message of messages)
         for (const askId of pendingAskIdsOf(message))
-          if (submittedAskAnswers.get(askId)?.owner === owner)
+          if (
+            submittedAskAnswers.get(askId)?.owner === owner &&
+            (isAskAnswerRequestInFlight(askId) || isAskCompletionPending(askId))
+          )
             setAskAnswering(askId, true)
     }
 
@@ -2178,6 +2190,7 @@ export const useAgentConversationStore = defineStore(
       recordAskAnswer,
       submittedAskAnswer,
       isAskAwaitingResolution,
+      isAskCompletionPending,
       socketAskDeliveryRevisions,
       clearSocketAskDelivery,
       recordSocketAskDelivery,
