@@ -278,7 +278,7 @@ function nextAlong(
 
 function addSpacingLines(add: (line: SnapLine) => void, targets: VisualBox[]) {
   for (const axis of ['x', 'y'] as const) {
-    const sorted = targets.toSorted(
+    const sorted = [...targets].sort(
       axis === 'x' ? (a, b) => a.x - b.x : (a, b) => a.y - b.y
     )
     for (const [i, first] of sorted.entries()) {

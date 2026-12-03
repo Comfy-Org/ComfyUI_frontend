@@ -41,7 +41,7 @@ export class TaskItemImpl {
   get previewOutput(): AugmentedResultItem | undefined {
     const previewable = this.previewableOutputs
     return (
-      previewable.findLast((output) => output.type === 'output') ??
+      [...previewable].reverse().find((output) => output.type === 'output') ??
       previewable.at(-1)
     )
   }
