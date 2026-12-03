@@ -1023,6 +1023,7 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     )
   }
 
+  // fallow-ignore-next-line unused-class-member
   trackAgentRunApprovalRecoverySkipped(
     metadata: AgentRunApprovalRecoverySkippedMetadata
   ): void {

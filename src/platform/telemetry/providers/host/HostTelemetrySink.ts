@@ -502,6 +502,7 @@ export class HostTelemetrySink implements TelemetryProvider {
     this.capture(TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME, metadata)
   }
 
+  // fallow-ignore-next-line unused-class-member
   trackAgentRunApprovalRecoverySkipped(
     metadata: AgentRunApprovalRecoverySkippedMetadata
   ): void {
