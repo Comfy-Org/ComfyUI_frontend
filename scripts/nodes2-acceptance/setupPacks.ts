@@ -1,6 +1,12 @@
 #!/usr/bin/env tsx
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync
+} from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -140,10 +146,30 @@ function installedInEnvironment(python: string, name: string) {
   return result.status === 0
 }
 export function reportedInstalls(report: string): string[] {
+  return reportedPackages(report).map(({ name }) => name)
+}
+
+function reportedPackages(report: string): { name: string; version: string }[] {
   const parsed = JSON.parse(report) as {
-    install?: { metadata: { name: string } }[]
+    install?: { metadata: { name: string; version: string } }[]
   }
-  return (parsed.install ?? []).map((item) => item.metadata.name)
+  return (parsed.install ?? []).map(({ metadata }) => ({
+    name: metadata.name,
+    version: metadata.version
+  }))
+}
+
+const distInfoName = (name: string, version: string) =>
+  `${name.toLowerCase().replace(/[-.]+/g, '_')}-${version}.dist-info`
+
+export function packagesMissingFrom(
+  report: string,
+  installed: readonly string[]
+): string[] {
+  const present = new Set(installed.map((entry) => entry.toLowerCase()))
+  return reportedPackages(report)
+    .filter(({ name, version }) => !present.has(distInfoName(name, version)))
+    .map(({ name, version }) => `${name}==${version}`)
 }
 
 function plannedPackages(python: string, pipPackage: string): string[] {
@@ -225,12 +251,12 @@ function installCoreRequirements(
       stdio: ['ignore', 'pipe', 'ignore']
     }
   )
-  const needed = reportedInstalls(report).filter(
-    (name) => !CORE_PACKAGES_NOT_NEEDED.test(name)
+  mkdirSync(overlay, { recursive: true })
+  const needed = packagesMissingFrom(report, readdirSync(overlay)).filter(
+    (spec) => !CORE_PACKAGES_NOT_NEEDED.test(spec)
   )
   if (needed.length === 0) return
   console.log(`ComfyUI needs newer: ${needed.join(', ')}`)
-  mkdirSync(overlay, { recursive: true })
   execFileSync(
     python,
     [

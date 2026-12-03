@@ -6,6 +6,7 @@ import {
   importNameFor,
   requirementNames,
   missingModulesByPack,
+  packagesMissingFrom,
   pipPackageFor,
   reportedInstalls,
   stubFile
@@ -137,5 +138,24 @@ describe('reportedInstalls', () => {
 
   it('reads a report with nothing to install', () => {
     expect(reportedInstalls('{}')).toEqual([])
+  })
+})
+
+describe('packagesMissingFrom', () => {
+  const report = JSON.stringify({
+    install: [
+      { metadata: { name: 'comfy-kitchen', version: '0.2.42' } },
+      { metadata: { name: 'comfyui-embedded-docs', version: '0.5.19' } }
+    ]
+  })
+
+  it('skips packages the overlay already has at the required version', () => {
+    expect(
+      packagesMissingFrom(report, [
+        'comfy_kitchen-0.2.42.dist-info',
+        'comfy_kitchen',
+        'comfyui_embedded_docs-0.5.18.dist-info'
+      ])
+    ).toEqual(['comfyui-embedded-docs==0.5.19'])
   })
 })
