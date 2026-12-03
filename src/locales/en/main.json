@@ -6502,7 +6502,6 @@
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
     "addNode": "Add a node",
-    "addNodeChipHint": "Or double-click anywhere to add a node",
     "imageGeneration": "Image generation",
     "videoGeneration": "Video generation",
     "audioGeneration": "Audio generation",

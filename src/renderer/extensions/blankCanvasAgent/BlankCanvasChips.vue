@@ -11,6 +11,7 @@
     <Button
       variant="secondary"
       size="md"
+      :tooltip="t('blankCanvasAgent.templatesRowHint')"
       data-testid="blank-canvas-chip-templates"
       @click="emit('templates')"
     >
@@ -25,7 +26,7 @@
     <Button
       variant="secondary"
       size="md"
-      :tooltip="t('blankCanvasAgent.addNodeChipHint')"
+      :tooltip="t('blankCanvasAgent.doubleClickHint')"
       data-testid="blank-canvas-chip-add-node"
       @click="emit('addNode')"
     >
@@ -37,6 +38,7 @@
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
       :aria-pressed="composing"
+      :tooltip="t('blankCanvasAgent.askAgentRowHint')"
       data-testid="blank-canvas-chip-ask"
       @click="emit('ask')"
     >

@@ -3,6 +3,7 @@
     v-if="as === 'chip'"
     variant="secondary"
     :size="chipSize"
+    :tooltip="t('blankCanvasAgent.openFileRowHint')"
     data-testid="blank-canvas-agent-open-file"
     @click="pickFile"
   >
