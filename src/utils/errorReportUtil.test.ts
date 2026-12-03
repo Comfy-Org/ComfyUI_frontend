@@ -76,6 +76,7 @@ describe('report source safety', () => {
     expect(report).toContain(
       `**Explanation:** The run exceeded the maximum runtime for your plan. token=${REDACTED}`
     )
+    expect(report).toContain('**Exception Message:** boom\n')
     expect(report).not.toContain('private-value')
     expect(report).toContain('RuntimeError: stopped')
     expect(report).toContain('## System Information\n_Source unavailable._')
