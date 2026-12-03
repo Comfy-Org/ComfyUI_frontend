@@ -6788,14 +6788,16 @@ describe('useAgentSession (v1 composition root)', () => {
         receiveSocketFrame(runApproval('msg-1'))
         if (mode === 'replay before answer')
           answering = session.answerAsk(oldAskId, { selected: ['run'] })
+        finishRead([newer])
+        const slowRejection = mode === 'replay during answer'
+        if (slowRejection) await vi.advanceTimersByTimeAsync(2_001)
         if (answering) {
           rejectAnswer(
             new AgentApiError('selection is invalid', 422, undefined)
           )
           await expect(answering).resolves.toBe(false)
         }
-        finishRead([newer])
-        await vi.advanceTimersByTimeAsync(2_001)
+        await vi.advanceTimersByTimeAsync(slowRejection ? 4_000 : 2_001)
         expect(approvalParts(session).map((part) => part.askId)).toEqual([
           oldAskId
         ])
@@ -6850,6 +6852,44 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     }
   )
+
+  it('does not set an answering indicator for a request with no submitted record', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.hydrate([parkedRow()])
+    store.setAskAnswerRequestInFlight(askId, true)
+
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    expect(rest.answerAsk).not.toHaveBeenCalled()
+  })
+
+  it('keeps a live socket delivery through churn and clears it on retirement', async () => {
+    const rest = fakeRest()
+    const { source, status, emit } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const askId = PARKED_ASK.ask_id
+    const store = useAgentConversationStore()
+    const deliveries = store.socketAskDeliveryRevisions()
+    const revision = deliveries.get(askId)
+    expect(revision).toBeDefined()
+
+    for (let index = 0; index < 129; index++)
+      store.recordSocketAskDelivery(`inactive-${index}`)
+
+    expect(deliveries.get(askId)).toBe(revision)
+    store.retireAsk(askId, { status: 'retired' })
+    expect(deliveries.has(askId)).toBe(false)
+  })
 
   it('disables a hydrated card while its submitted answer awaits resolution', async () => {
     const rest = fakeRest()

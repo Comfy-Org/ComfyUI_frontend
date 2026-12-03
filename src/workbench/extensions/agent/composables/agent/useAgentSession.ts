@@ -1874,9 +1874,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
     if (
       conversationStore.isAskAnswerRequestInFlight(askId) ||
-      answeringAskIds.value.has(askId) ||
-      conversationStore.submittedAskAnswer(askId) !== undefined
-    ) {
+      answeringAskIds.value.has(askId)
+    )
+      return false
+    if (conversationStore.submittedAskAnswer(askId) !== undefined) {
       conversationStore.setAskAnswering(askId, true)
       return false
     }
@@ -2084,6 +2085,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     const settle: Record<AnswerFailure, () => void> = {
       rejected: () => {
+        if (socketDeliveredAsks.has(askId))
+          conversationStore.recordSocketAskDelivery(askId)
         deliveredAsks.delete(askId)
         conversationStore.takeSubmittedAskAnswer(askId)
         conversationStore.setAskAnswering(askId, false)
@@ -3110,11 +3113,20 @@ export function useAgentSession(deps: AgentSessionDeps) {
       messageId: toTurnId(event.data.message_id)
     }
     const alreadyShown = conversationStore.isAskShown(turn, askId)
+    const submittedOnDepartedTurn =
+      !alreadyShown &&
+      conversationStore.submittedAskAnswer(askId) !== undefined &&
+      !isTurnLive(turn, ownedGeneration)
+    withdrawLateAskReport(event.data.thread_id, askId)
+    if (submittedOnDepartedTurn) return
     if (!deliveredAsks.has(askId) || !alreadyShown)
       conversationStore.ingest(event)
-    withdrawLateAskReport(event.data.thread_id, askId)
     if (!conversationStore.isAskShown(turn, askId)) return
 
+    recordShownSocketAsk(askId)
+  }
+
+  function recordShownSocketAsk(askId: string): void {
     recordDeliveredAsk(askId)
     if (conversationStore.isAskAwaitingResolution(askId)) {
       conversationStore.setAskAnswering(askId, true)

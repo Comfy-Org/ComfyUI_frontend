@@ -667,6 +667,7 @@ export const useAgentConversationStore = defineStore(
       provisionalTurnId?: TurnId,
       preserveSubmitted = false
     ): void {
+      clearSocketAskDelivery(askId)
       const key = threadKey(owner)
       const askTurnId =
         askOwnerMessageId(askId, owner) ??
@@ -910,9 +911,20 @@ export const useAgentConversationStore = defineStore(
     function recordSocketAskDelivery(askId: string): void {
       socketDeliveredAsks.delete(askId)
       socketDeliveredAsks.set(askId, Symbol())
-      if (socketDeliveredAsks.size <= MAX_SOCKET_ASK_DELIVERIES) return
-      const oldest = socketDeliveredAsks.keys().next().value
-      if (oldest !== undefined) socketDeliveredAsks.delete(oldest)
+      if (socketDeliveredAsks.size > MAX_SOCKET_ASK_DELIVERIES)
+        pruneSocketAskDeliveries()
+    }
+
+    function pruneSocketAskDeliveries(): void {
+      const retained = new Set(inFlightAnswerRequests)
+      const active = activeSlot.value
+      if (active)
+        for (const askId of pendingAskIdsOf(active.message)) retained.add(askId)
+      for (const turn of backgroundTurns.values())
+        if (!turn.settled)
+          for (const askId of pendingAskIdsOf(turn.message)) retained.add(askId)
+      for (const askId of socketDeliveredAsks.keys())
+        if (!retained.has(askId)) socketDeliveredAsks.delete(askId)
     }
 
     const inFlightAnswerRequests = new Set<string>()
@@ -1859,6 +1871,7 @@ export const useAgentConversationStore = defineStore(
       undeliverableAskReporter.reset()
       departedTurns.clear()
       clearActive()
+      pruneSocketAskDeliveries()
     }
 
     function reapplyRetiredAsks(
