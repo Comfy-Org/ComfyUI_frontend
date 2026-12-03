@@ -744,8 +744,9 @@ describe('agentPanelStore width', () => {
   it.for([
     { windowWidth: 1440, reserved: 610, expected: 670 },
     { windowWidth: 1440, reserved: 297, expected: 960 },
+    { windowWidth: 1200, reserved: 297, expected: 743 },
     { windowWidth: 1100, reserved: 610, expected: 420 },
-    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 484 }
+    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 960 }
   ] as const)(
     'caps maxDockedWidth to $expected in a $windowWidth window reserving $reserved',
     ({ windowWidth, reserved, expected }) => {

@@ -294,12 +294,20 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH)
   )
 
+  const hasReservedSidePanel = computed(
+    () => reservedWorkspaceWidth.value > SIDE_TOOLBAR_WIDTH
+  )
+
   const maxDockedWidth = computed(() =>
-    clamp(
-      windowWidth.value - reservedWorkspaceWidth.value - CENTER_PANEL_MIN_WIDTH,
-      PANEL_MIN_WIDTH,
-      PANEL_MAX_WIDTH
-    )
+    hasReservedSidePanel.value
+      ? clamp(
+          windowWidth.value -
+            reservedWorkspaceWidth.value -
+            CENTER_PANEL_MIN_WIDTH,
+          PANEL_MIN_WIDTH,
+          PANEL_MAX_WIDTH
+        )
+      : PANEL_MAX_WIDTH
   )
 
   /**

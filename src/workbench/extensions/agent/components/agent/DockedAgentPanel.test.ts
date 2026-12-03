@@ -365,6 +365,34 @@ describe('DockedAgentPanel', () => {
     }
   )
 
+  it('allows dragging into viewport overlay at 700px when no outer side panel is open', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 700
+    const store = openPanel()
+    store.setReservedWorkspaceWidth(56)
+    const user = userEvent.setup()
+    renderPanel()
+
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    handle.setPointerCapture = () => {}
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 280, y: 10 }
+    })
+    await user.pointer({ coords: { x: 0, y: 10 } })
+
+    expect(store.isOverlay).toBe(true)
+    expect(screen.getByTestId('docked-agent-panel')).toHaveClass('fixed')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+    ).toBe('0px')
+  })
+
   it('anchors overlay to the left and publishes zero right workspace inset when docked on the left', async () => {
     const store = openPanel()
     const { rerender } = renderPanel({ dockSide: 'left' })
