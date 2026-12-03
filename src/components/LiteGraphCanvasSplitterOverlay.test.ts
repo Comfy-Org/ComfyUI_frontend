@@ -381,7 +381,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(probe).toHaveAttribute('data-opaque', 'false')
   })
 
-  it('clamps center panel minimum width to the remaining splitter space across sidebar sides and select mode', async () => {
+  it('scales side panel minimums proportionally to protect the center panel across sidebar sides and select mode', async () => {
     const resizeCallbacks = new Map<Element, ResizeObserverCallback>()
     class MockResizeObserver implements ResizeObserver {
       readonly callback: ResizeObserverCallback
@@ -470,14 +470,18 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
       expect(separatorFor('first-side-panel')).toHaveAttribute(
         'aria-valuemin',
-        '31'
+        '24'
       )
-      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '45')
+      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '58')
 
       deliverSplitterWidth(1400)
       await nextTick()
       await nextTick()
 
+      expect(separatorFor('first-side-panel')).toHaveAttribute(
+        'aria-valuemin',
+        '22'
+      )
       expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '41')
 
       settingStore.$patch({
@@ -490,9 +494,9 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
       expect(separatorFor('first-side-panel')).toHaveAttribute(
         'aria-valuemin',
-        '24'
+        '18'
       )
-      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '45')
+      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '58')
 
       const workflowStore = useWorkflowStore()
       workflowStore.provideChangeTracker(ChangeTracker)

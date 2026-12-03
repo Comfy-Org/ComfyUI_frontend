@@ -421,28 +421,59 @@ const lastMinWidth = computed(() =>
       : oppositePanelMinPx.value
     : 0
 )
+const desiredCenterMinWidth = computed(
+  () =>
+    (isSelectMode.value || agentPanelStore.isMaximized
+      ? 0
+      : CENTER_PANEL_MIN_WIDTH) + dockedAgentWidth.value
+)
+const sideMinScale = computed(() => {
+  const sideMinTotal = firstMinWidth.value + lastMinWidth.value
+  if (sideMinTotal <= 0 || availableSplitterWidth.value <= 0) return 1
+  const remainingForSides = Math.max(
+    0,
+    availableSplitterWidth.value - desiredCenterMinWidth.value
+  )
+  return Math.min(1, remainingForSides / sideMinTotal)
+})
+const effectiveSidebarMinWidth = computed(
+  () => SIDEBAR_MIN_WIDTH * sideMinScale.value
+)
+const effectivePropertiesMinWidth = computed(
+  () => PROPERTIES_PANEL_MIN_WIDTH * sideMinScale.value
+)
+const effectiveFirstMinWidth = computed(() =>
+  isSelectMode.value && sidebarLocation.value === 'right'
+    ? firstMinWidth.value
+    : firstMinWidth.value * sideMinScale.value
+)
+const effectiveLastMinWidth = computed(() =>
+  isSelectMode.value && sidebarLocation.value === 'left'
+    ? lastMinWidth.value
+    : lastMinWidth.value * sideMinScale.value
+)
 const centerMinSize = computed(() => {
   if (availableSplitterWidth.value <= 0) return 0
   const maxCenterMinWidth = Math.max(
     0,
-    availableSplitterWidth.value - firstMinWidth.value - lastMinWidth.value
+    availableSplitterWidth.value -
+      effectiveFirstMinWidth.value -
+      effectiveLastMinWidth.value
   )
-  const desiredCenterMinWidth =
-    (isSelectMode.value ? 0 : CENTER_PANEL_MIN_WIDTH) + dockedAgentWidth.value
   return (
-    (Math.min(desiredCenterMinWidth, maxCenterMinWidth) /
+    (Math.min(desiredCenterMinWidth.value, maxCenterMinWidth) /
       availableSplitterWidth.value) *
     100
   )
 })
 const sidebarMinSize = computed(() =>
   availableSplitterWidth.value
-    ? (SIDEBAR_MIN_WIDTH / availableSplitterWidth.value) * 100
+    ? (effectiveSidebarMinWidth.value / availableSplitterWidth.value) * 100
     : SIDEBAR_MIN_SIZE
 )
 const propertiesMinSize = computed(() =>
   availableSplitterWidth.value
-    ? (PROPERTIES_PANEL_MIN_WIDTH / availableSplitterWidth.value) * 100
+    ? (effectivePropertiesMinWidth.value / availableSplitterWidth.value) * 100
     : BUILDER_MIN_SIZE
 )
 
@@ -549,8 +580,8 @@ const {
       visible: () => firstPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'left'
-          ? SIDEBAR_MIN_WIDTH
-          : PROPERTIES_PANEL_MIN_WIDTH,
+          ? effectiveSidebarMinWidth.value
+          : effectivePropertiesMinWidth.value,
       defaultWidth: () => defaultPanelWidth(sidebarLocation.value === 'left')
     },
     {
@@ -562,13 +593,13 @@ const {
       visible: () => lastPanelRendered.value && !isSelectMode.value,
       minWidth: () =>
         sidebarLocation.value === 'right'
-          ? SIDEBAR_MIN_WIDTH
-          : PROPERTIES_PANEL_MIN_WIDTH,
+          ? effectiveSidebarMinWidth.value
+          : effectivePropertiesMinWidth.value,
       defaultWidth: () => defaultPanelWidth(sidebarLocation.value === 'right')
     }
   ],
   availableSplitterWidth,
-  () => CENTER_PANEL_MIN_WIDTH + dockedAgentWidth.value
+  () => desiredCenterMinWidth.value
 )
 
 function onResizeEnd() {

@@ -323,6 +323,48 @@ describe('DockedAgentPanel', () => {
     expect(store.width).toBe(420)
   })
 
+  it.for(['right', 'left'] as const)(
+    'caps pointer drag below the overlay threshold when docked on the %s so the resize handle survives close and reopen',
+    async (dockSide) => {
+      const realInnerWidth = window.innerWidth
+      onTestFinished(() => {
+        window.innerWidth = realInnerWidth
+      })
+      window.innerWidth = 1440
+      const store = openPanel()
+      store.setReservedWorkspaceWidth(610)
+      const user = userEvent.setup()
+      renderPanel({ dockSide })
+
+      const handle = screen.getByTestId('agent-panel-resize-handle')
+      handle.setPointerCapture = () => {}
+
+      await user.pointer({
+        keys: '[MouseLeft>]',
+        target: handle,
+        coords: { x: 700, y: 10 }
+      })
+      await user.pointer({
+        coords: { x: dockSide === 'right' ? 0 : 1440, y: 10 }
+      })
+
+      expect(store.width).toBe(670)
+      expect(store.isOverlay).toBe(false)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+
+      await user.pointer({ keys: '[/MouseLeft]' })
+
+      store.close('topbar_button')
+      await nextTick()
+      store.open('topbar_button')
+      await nextTick()
+
+      expect(store.isOverlay).toBe(false)
+      expect(store.width).toBe(670)
+      expect(screen.getByTestId('agent-panel-resize-handle')).toBeVisible()
+    }
+  )
+
   it('anchors overlay to the left and publishes zero right workspace inset when docked on the left', async () => {
     const store = openPanel()
     const { rerender } = renderPanel({ dockSide: 'left' })

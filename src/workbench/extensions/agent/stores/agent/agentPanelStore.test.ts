@@ -741,6 +741,22 @@ describe('agentPanelStore width', () => {
     expect(store.width).toBe(600)
   })
 
+  it.for([
+    { windowWidth: 1440, reserved: 610, expected: 670 },
+    { windowWidth: 1440, reserved: 297, expected: 960 },
+    { windowWidth: 1100, reserved: 610, expected: 420 },
+    { windowWidth: 700, reserved: SIDEBAR_CLOSED, expected: 484 }
+  ] as const)(
+    'caps maxDockedWidth to $expected in a $windowWidth window reserving $reserved',
+    ({ windowWidth, reserved, expected }) => {
+      resizeWindowTo(windowWidth)
+      const store = useAgentPanelStore()
+      store.setReservedWorkspaceWidth(reserved)
+
+      expect(store.maxDockedWidth).toBe(expected)
+    }
+  )
+
   // `getAgentPanelOpen` powers the agent_panel_open run-attribution flag. It
   // cannot import this store (platform/ may not import workbench/), so it reads
   // OPEN_STORAGE_KEY directly. Renaming the key here without updating that util

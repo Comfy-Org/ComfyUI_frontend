@@ -7,6 +7,7 @@ import { computed, onScopeDispose, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { readComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeature'
 import {
+  CENTER_PANEL_MIN_WIDTH,
   SIDEBAR_MIN_WIDTH,
   SIDE_TOOLBAR_WIDTH
 } from '@/constants/splitterConstants'
@@ -291,6 +292,14 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
 
   const maxWidth = computed(() =>
     clamp(windowWidth.value - reservedWorkspaceWidth.value, 0, PANEL_MAX_WIDTH)
+  )
+
+  const maxDockedWidth = computed(() =>
+    clamp(
+      windowWidth.value - reservedWorkspaceWidth.value - CENTER_PANEL_MIN_WIDTH,
+      PANEL_MIN_WIDTH,
+      PANEL_MAX_WIDTH
+    )
   )
 
   /**
@@ -621,6 +630,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     cancelFundsRechecks,
     hasPendingFundsRecheck,
     width,
+    maxDockedWidth,
     requestedWidth,
     isOverlay,
     isMaximized,

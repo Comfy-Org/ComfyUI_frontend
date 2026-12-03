@@ -208,7 +208,9 @@ useEventListener(document, 'pointermove', (e: PointerEvent) => {
   if (!isResizing.value) return
   const delta =
     dockSide === 'left' ? e.clientX - resizeStartX : resizeStartX - e.clientX
-  agentPanelStore.setWidth(resizeStartWidth + delta)
+  agentPanelStore.setWidth(
+    Math.min(resizeStartWidth + delta, agentPanelStore.maxDockedWidth)
+  )
 })
 
 function stopResizing(): void {
