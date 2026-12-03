@@ -402,9 +402,7 @@ describe('useReleaseStore', () => {
     it('keeps releases an array when the response carries no payload', async () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
-      vi.mocked(releaseService.getReleases).mockResolvedValue(
-        undefined as unknown as ReleaseNote[]
-      )
+      vi.mocked(releaseService.getReleases).mockResolvedValue(null)
 
       await store.initialize()
       await nextTick()

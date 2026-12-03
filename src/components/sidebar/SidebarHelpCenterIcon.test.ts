@@ -163,7 +163,14 @@ describe('SidebarHelpCenterIcon', () => {
   it('reports the release red dot only from a visible graph toolbar', async () => {
     useCanvasStore().linearMode = false
     Object.assign(useReleaseStore(), {
-      recentRelease: { version: '1.2.3' } as ReleaseNote,
+      recentRelease: {
+        id: 1,
+        project: 'comfyui',
+        version: '1.2.3',
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote,
       shouldShowRedDot: true
     })
 

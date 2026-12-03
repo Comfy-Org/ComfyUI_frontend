@@ -110,9 +110,13 @@ describe('ReleaseNotificationToast', () => {
   it('reports the toast only when it is visible', async () => {
     Object.assign(useReleaseStore(), {
       recentRelease: {
+        id: 1,
+        project: 'comfyui',
         version: '1.2.3',
-        content: '# Test Release'
-      } as ReleaseNote
+        content: '# Test Release',
+        published_at: '2023-12-01T00:00:00Z',
+        attention: 'high'
+      } satisfies ReleaseNote
     })
 
     const { rerender } = renderComponent({ isVisible: false })
