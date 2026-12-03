@@ -7,25 +7,23 @@ import {
 } from '@/platform/extApi/registryAccess'
 import type { CompletionItem } from '@/platform/extApi/types'
 
-const DEFAULT_TRIGGERS = ['<lora:', ', ', '@', '/'] as const
+const DEFAULT_TRIGGERS = ['<lora:', 'embedding:', '__', ', ', '@', '/'] as const
 
 function detectTrigger(text: string, cursor: number): string | undefined {
   const before = text.slice(0, cursor)
   for (const trigger of DEFAULT_TRIGGERS) {
     if (before.endsWith(trigger)) return trigger
   }
-  const tokenStart = Math.max(
-    before.lastIndexOf('<lora:'),
-    before.lastIndexOf(', '),
-    before.lastIndexOf('@')
-  )
-  if (tokenStart !== -1 && cursor - tokenStart <= 48) {
-    const slice = before.slice(tokenStart)
-    if (slice.startsWith('<lora:')) return '<lora:'
-    if (slice.startsWith(', ')) return ', '
-    if (slice.startsWith('@')) return '@'
+  let bestIndex = -1
+  let bestTrigger: string | undefined
+  for (const trigger of DEFAULT_TRIGGERS) {
+    const idx = before.lastIndexOf(trigger)
+    if (idx > bestIndex && cursor - idx <= 48) {
+      bestIndex = idx
+      bestTrigger = trigger
+    }
   }
-  return undefined
+  return bestTrigger
 }
 
 /** Computes the spliced string and new caret offset when accepting a completion item. */
@@ -59,6 +57,7 @@ export function applyCompletionItem(
 
 export function useExtCompletionPopover(options: {
   readonly getNodeType: () => string
+  readonly getWidgetName?: () => string
   readonly getText: () => string
   readonly isReadOnly: () => boolean
   readonly onApply: (nextText: string, nextCursor: number) => void
@@ -101,7 +100,8 @@ export function useExtCompletionPopover(options: {
         text,
         cursor,
         trigger,
-        nodeType: options.getNodeType()
+        nodeType: options.getNodeType(),
+        widgetName: options.getWidgetName?.()
       },
       { inputType: 'STRING', signal: controller.signal }
     )

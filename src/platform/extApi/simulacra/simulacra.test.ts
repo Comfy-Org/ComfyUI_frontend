@@ -90,7 +90,16 @@ function createSimHost(): FakeSimHost {
     getAllNodes: () => [...nodes.values()],
     getScreenRect: () => undefined,
     getLinks: () => [],
-    getGroups: () => [],
+    getGroups: () => [
+      {
+        id: 'g-1',
+        graphId: docInfo.rootGraphId,
+        title: 'Main',
+        color: undefined,
+        bounds: { x: 0, y: 0, width: 300, height: 200 },
+        nodeIds: ['1' as NodeId]
+      }
+    ],
     getSelection: () => ['1' as NodeId, '2' as NodeId],
     getWidgetValue: () => undefined,
     select: () => true,
@@ -461,6 +470,116 @@ describe('extApi devtools simulacra packs', () => {
 
     deactivateSimulacrumPack(runtime, 'simulacra/vhs')
     expect(runtime.activePacks()).toEqual([])
-    expect(SIMULACRUM_PACKS).toHaveLength(4)
+    expect(SIMULACRUM_PACKS).toHaveLength(14)
+  })
+
+  it('activates, mounts every widget, and cleanly tears down all 14 simulacrum packs', async () => {
+    const sim = createSimHost()
+    const runtime = createExtensionRuntime(sim.host)
+
+    for (const pack of SIMULACRUM_PACKS) {
+      const result = await activateSimulacrumPack(runtime, pack.id)
+      expect(result?.ok).toBe(true)
+
+      for (const widgetType of pack.widgetTypes) {
+        const widget = runtime.registries.getWidgetType(widgetType)
+        expect(widget).toBeDefined()
+        const hostEl = document.createElement('div')
+        const controller = new AbortController()
+        const { binding } = makeBinding(widget?.definition.defaultValue)
+        widget?.definition.render(hostEl, binding, controller.signal)
+        expect(hostEl.childElementCount).toBeGreaterThan(0)
+        controller.abort()
+        expect(hostEl.childElementCount).toBe(0)
+      }
+
+      expect(deactivateSimulacrumPack(runtime, pack.id)).toBe(true)
+      for (const widgetType of pack.widgetTypes) {
+        expect(runtime.registries.getWidgetType(widgetType)).toBeUndefined()
+      }
+    }
+
+    expect(runtime.activePacks()).toEqual([])
+    expect(runtime.registries.listWidgetTypes()).toEqual([])
+    expect(runtime.registries.hasCompletionProviders()).toBe(false)
+    expect(runtime.registries.hasAssetMetadataProviders()).toBe(false)
+    expect(sim.sidebarTabs.size).toBe(0)
+    expect(sim.topBarBadges.size).toBe(0)
+  })
+
+  it('supports widget presentation rules, word completions, and fluent group edits', async () => {
+    const sim = createSimHost()
+    const runtime = createExtensionRuntime(sim.host)
+
+    const activation = await runtime.activatePack('devex-test', (ctx) => {
+      ctx.rules.registerWidgetPresentationRule((_node, widget) =>
+        widget.name === 'advanced_cfg'
+          ? { hidden: true, disabled: true }
+          : undefined
+      )
+      ctx.editors.registerCompletionProvider({
+        id: 'word-tags',
+        triggers: [', '],
+        triggerOnWord: true,
+        provideCompletions: async (query) =>
+          query.widgetName === 'positive'
+            ? [{ label: 'masterpiece', insertText: 'masterpiece' }]
+            : []
+      })
+    })
+    expect(activation.ok).toBe(true)
+
+    const node = sim.nodes.get('1' as NodeId)!
+    expect(
+      runtime.registries.evaluateWidgetPresentation(node, {
+        id: 'w:1' as WidgetId,
+        name: 'advanced_cfg',
+        type: 'number',
+        label: undefined,
+        value: 7,
+        disabled: false,
+        hidden: false
+      })
+    ).toEqual({ hidden: true, disabled: true })
+
+    expect(
+      await runtime.registries.queryCompletions({
+        text: 'mas',
+        cursor: 3,
+        trigger: '',
+        nodeType: 'CLIPTextEncode',
+        widgetName: 'positive'
+      })
+    ).toEqual([{ label: 'masterpiece', insertText: 'masterpiece' }])
+
+    const doc = runtime.getActiveDocumentReader()!
+    const editResult = doc.edit((tx) => {
+      tx.addGroup({
+        title: 'Refiner',
+        bounds: { x: 0, y: 0, width: 400, height: 300 }
+      })
+      tx.group('g-1')
+        .bounds({ x: 10, y: 20, width: 500, height: 320 }, { title: 'Updated' })
+        .remove()
+    })
+    expect(editResult.ok).toBe(true)
+    expect(sim.dispatchedOps.map((op) => op.op)).toEqual([
+      'addGroup',
+      'setGroupBounds',
+      'removeGroup'
+    ])
+
+    if (activation.ok) activation.dispose()
+    expect(
+      runtime.registries.evaluateWidgetPresentation(node, {
+        id: 'w:1' as WidgetId,
+        name: 'advanced_cfg',
+        type: 'number',
+        label: undefined,
+        value: 7,
+        disabled: false,
+        hidden: false
+      })
+    ).toEqual({})
   })
 })

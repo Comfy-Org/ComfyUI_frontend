@@ -32,6 +32,7 @@ const { widgetId, nodeId } = defineProps<{
 
 const modelValue = defineModel<WidgetValue>()
 const containerRef = ref<HTMLElement>()
+const captureWheel = ref(false)
 const canvasStore = useCanvasStore()
 const themeStore = useThemeStore()
 
@@ -85,6 +86,16 @@ function isJsonRecord(
   value: JsonValue | undefined
 ): value is Readonly<Record<string, JsonValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readSiblingWidgetValue(
+  lgNode:
+    | ReturnType<NonNullable<typeof canvasStore.currentGraph>['getNodeById']>
+    | undefined,
+  siblingName: string
+): JsonValue | undefined {
+  const sibling = lgNode?.widgets?.find((w) => w.name === siblingName)
+  return sibling ? toSafeJson(sibling.value) : undefined
 }
 
 function createWidgetBinding(controller: AbortController): WidgetBinding {
@@ -141,6 +152,8 @@ function createWidgetBinding(controller: AbortController): WidgetBinding {
     options: optionsRecord,
     theme: readThemeTokens(),
     getValue: () => toSafeJson(modelValue.value),
+    getSiblingValue: (siblingName) =>
+      readSiblingWidgetValue(lgNode, siblingName),
     setValue: (value) => {
       if (controller.signal.aborted) return false
       modelValue.value = value as WidgetValue
@@ -171,6 +184,7 @@ function mountRenderer(): void {
   const registered = getExtWidgetType(typeName)
   if (!registered) return
 
+  captureWheel.value = registered.definition.interaction?.captureWheel === true
   const controller = new AbortController()
   mountController = controller
   const binding = createWidgetBinding(controller)
@@ -192,6 +206,7 @@ watch([() => widgetId, () => extRegistryVersion.value], mountRenderer)
   <div
     ref="containerRef"
     data-part="widget-ext-host"
+    :data-capture-wheel="captureWheel ? 'true' : undefined"
     class="flex size-full flex-col *:flex-1"
     @pointerdown.stop
     @pointermove.stop

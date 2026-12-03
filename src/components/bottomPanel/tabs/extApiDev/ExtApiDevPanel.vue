@@ -13,6 +13,7 @@ import {
   activateSimulacrumPack,
   deactivateSimulacrumPack
 } from '@/platform/extApi/simulacra/catalog'
+import type { SimulacrumCategory } from '@/platform/extApi/simulacra/catalog'
 import type {
   AssetMetadata,
   CompletionItem,
@@ -27,7 +28,7 @@ import ExtApiDevWidgetPreview from './ExtApiDevWidgetPreview.vue'
 const S = {
   heading: 'Extension API Simulacra Lab',
   subheading:
-    'Toggle ported example packs running strictly against @comfyorg/ext (STABLE = false).',
+    'Toggle 14 ported example packs running strictly against @comfyorg/ext (STABLE = false).',
   enableAll: 'Enable all',
   disableAll: 'Disable all',
   enable: 'Enable',
@@ -45,15 +46,37 @@ const S = {
   emptyProbe: 'Run a probe to inspect live provider output.'
 } as const
 
-const SANDBOX_WIDGET_TYPES = [
-  'LORA_STACK',
-  'SPLINE_COORDS',
-  'VHS_VIDEO_INFO'
-] as const
+type CategoryFilter = 'all' | SimulacrumCategory
 
-const selectedWidgetType = ref<string>(SANDBOX_WIDGET_TYPES[0])
+const CATEGORY_TABS: readonly {
+  readonly id: CategoryFilter
+  readonly label: string
+}[] = [
+  { id: 'all', label: 'All (14)' },
+  { id: 'flagship', label: 'Flagship' },
+  { id: 'prompt', label: 'Prompt' },
+  { id: 'workspace', label: 'Workspace' },
+  { id: 'topology', label: 'Topology' },
+  { id: 'media', label: 'Media' },
+  { id: 'audio-color', label: 'Audio & Color' }
+]
+
+const SANDBOX_WIDGET_TYPES = SIMULACRUM_PACKS.flatMap(
+  (pack) => pack.widgetTypes
+)
+
+const selectedCategory = ref<CategoryFilter>('all')
+const selectedWidgetType = ref<string>(SANDBOX_WIDGET_TYPES[0] ?? 'LORA_STACK')
 const probeSummary = ref<string>(S.emptyProbe)
 const activeSetVersion = ref(0)
+
+const filteredPacks = computed(() =>
+  selectedCategory.value === 'all'
+    ? SIMULACRUM_PACKS
+    : SIMULACRUM_PACKS.filter(
+        (pack) => pack.category === selectedCategory.value
+      )
+)
 
 const activePackIds = computed(() => {
   void extRegistryVersion.value
@@ -74,7 +97,7 @@ async function togglePack(packId: string): Promise<void> {
 
 async function enableAll(): Promise<void> {
   const runtime = getSharedExtensionRuntime()
-  for (const pack of SIMULACRUM_PACKS) {
+  for (const pack of filteredPacks.value) {
     if (!activePackIds.value.has(pack.id)) {
       await activateSimulacrumPack(runtime, pack.id)
     }
@@ -84,7 +107,7 @@ async function enableAll(): Promise<void> {
 
 function disableAll(): void {
   const runtime = getSharedExtensionRuntime()
-  for (const pack of SIMULACRUM_PACKS) {
+  for (const pack of filteredPacks.value) {
     deactivateSimulacrumPack(runtime, pack.id)
   }
   activeSetVersion.value += 1
@@ -171,6 +194,10 @@ function clearSelectedOverlay(): void {
   probeSummary.value = `Cleared overlay on node ${target.nodeId}`
 }
 
+function categoryVariant(id: CategoryFilter): 'primary' | 'secondary' {
+  return selectedCategory.value === id ? 'primary' : 'secondary'
+}
+
 function packStatusLabel(packId: string): string {
   return activePackIds.value.has(packId) ? S.active : S.inactive
 }
@@ -211,15 +238,27 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
       </div>
     </div>
 
+    <div class="flex flex-wrap gap-1.5">
+      <Button
+        v-for="cat in CATEGORY_TABS"
+        :key="cat.id"
+        size="sm"
+        :variant="categoryVariant(cat.id)"
+        @click="selectedCategory = cat.id"
+      >
+        {{ cat.label }}
+      </Button>
+    </div>
+
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
       <div class="flex flex-col gap-2">
         <div
-          v-for="pack in SIMULACRUM_PACKS"
+          v-for="pack in filteredPacks"
           :key="pack.id"
           class="flex flex-col gap-1.5 rounded-md border border-border bg-secondary/20 p-2.5"
         >
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <span class="font-semibold text-foreground">{{
                 pack.label
               }}</span>
@@ -258,11 +297,11 @@ function widgetTabVariant(widgetType: string): 'primary' | 'secondary' {
 
       <div class="flex flex-col gap-3">
         <div class="flex flex-col gap-2 rounded-md border border-border p-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-col gap-1.5">
             <span class="font-semibold text-foreground">
               {{ S.widgetSandbox }}
             </span>
-            <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center gap-1">
               <Button
                 v-for="widgetType in SANDBOX_WIDGET_TYPES"
                 :key="widgetType"

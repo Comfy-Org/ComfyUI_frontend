@@ -2,6 +2,7 @@ import type {
   EditBuilder,
   GraphEditResult,
   GraphOp,
+  GroupDraft,
   NodeDraft,
   PendingNodeId
 } from './types'
@@ -98,6 +99,21 @@ export function createEdit(
           return draft
         },
         remove: () => append({ op: 'removeNode', nodeId })
+      }
+      return draft
+    },
+    addGroup(group) {
+      append({ op: 'addGroup', ...group })
+      return tx
+    },
+    group(groupId) {
+      const draft: GroupDraft = {
+        id: groupId,
+        bounds(bounds, patch) {
+          append({ op: 'setGroupBounds', groupId, bounds, ...patch })
+          return draft
+        },
+        remove: () => append({ op: 'removeGroup', groupId })
       }
       return draft
     },

@@ -193,6 +193,7 @@ const completion = useExtCompletionPopover({
     (nodeId !== undefined
       ? (useCanvasStore().currentGraph?.getNodeById(nodeId)?.type ?? '')
       : ''),
+  getWidgetName: () => widgetName(widgetId) ?? '',
   getText: () => text.value,
   isReadOnly: () => isReadOnly.value,
   onApply(nextText, nextCursor) {

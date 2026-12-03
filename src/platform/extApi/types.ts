@@ -214,6 +214,15 @@ export interface NodeDraft {
   remove(): void
 }
 
+export interface GroupDraft {
+  readonly id: string
+  bounds(
+    bounds: Bounds,
+    patch?: { readonly title?: string; readonly color?: string | null }
+  ): GroupDraft
+  remove(): void
+}
+
 export interface EditBuilder {
   addNode(
     type: string,
@@ -223,6 +232,8 @@ export interface EditBuilder {
     >
   ): NodeDraft
   node(id: NodeId | PendingNodeId): NodeDraft
+  addGroup(group: Omit<Extract<GraphOp, { op: 'addGroup' }>, 'op'>): EditBuilder
+  group(groupId: string): GroupDraft
   connect(
     source: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef },
     target: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef }
@@ -404,9 +415,16 @@ export interface WidgetSizingSpec {
   readonly grow?: boolean
 }
 
+export interface WidgetInteractionSpec {
+  readonly captureDrag?: boolean
+  readonly captureWheel?: boolean
+}
+
 export interface WidgetTypeDefinition {
   /** Declarative sizing per ADR-WIDGET-LAYOUT-0054. */
   readonly sizing?: WidgetSizingSpec
+  /** Declarative pointer/wheel isolation for scrubbers, point canvases, and 3D viewports. */
+  readonly interaction?: WidgetInteractionSpec
   /** Set `false` for transient widgets so they never leak into saved workflows. */
   readonly serialize?: boolean
   readonly defaultValue?: JsonValue
@@ -429,6 +447,7 @@ export interface WidgetBinding {
   readonly options: Readonly<Record<string, JsonValue>>
   readonly theme: ThemeTokens
   getValue(): JsonValue | undefined
+  getSiblingValue?(widgetName: string): JsonValue | undefined
   setValue(value: JsonValue): boolean
   onChange(listener: (next: JsonValue | undefined) => void): Unsubscribe
   onThemeChange(listener: (theme: ThemeTokens) => void): Unsubscribe
@@ -448,11 +467,13 @@ export interface CompletionQuery {
   readonly cursor: number
   readonly trigger: string
   readonly nodeType: string
+  readonly widgetName?: string
 }
 
 export interface CompletionProvider {
   readonly id: string
   readonly triggers: readonly string[]
+  readonly triggerOnWord?: boolean
   readonly inputTypes?: readonly string[]
   provideCompletions(
     query: CompletionQuery,
@@ -553,11 +574,23 @@ export interface NodeDropHandler {
   ) => boolean | Promise<boolean>
 }
 
+export interface WidgetPresentation {
+  readonly hidden?: boolean
+  readonly disabled?: boolean
+}
+
 export interface InteractionRulesService {
   registerConnectionRule(
     rule: (candidate: ConnectionCandidate) => boolean
   ): Unsubscribe
   registerNodeDropHandler(handler: NodeDropHandler): Unsubscribe
+  /** Read-only UI visibility/disabled rule; never mutates `widgets_values` or serialization. */
+  registerWidgetPresentationRule(
+    rule: (
+      node: NodeRecord,
+      widget: WidgetRecord
+    ) => WidgetPresentation | undefined
+  ): Unsubscribe
 }
 
 export interface NodeStatusOverlay {

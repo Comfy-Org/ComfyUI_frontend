@@ -17,9 +17,12 @@ import type {
   NodeDropHandler,
   NodeId,
   NodeOverlayService,
+  NodeRecord,
   NodeStatusOverlay,
   PackId,
   Unsubscribe,
+  WidgetPresentation,
+  WidgetRecord,
   WidgetTypeDefinition,
   WidgetsService,
   WorkflowImporter
@@ -141,6 +144,10 @@ export interface ExtensionRegistries {
     ctx: MenuContext
   ): readonly ResolvedMenuAction[]
   evaluateConnectionRules(candidate: ConnectionCandidate): boolean
+  evaluateWidgetPresentation(
+    node: NodeRecord,
+    widget: WidgetRecord
+  ): WidgetPresentation
   dispatchNodeDrop(
     doc: DocumentReader,
     nodeId: NodeId,
@@ -180,6 +187,9 @@ export function createExtensionRegistries(
     (candidate: ConnectionCandidate) => boolean
   >[] = []
   const dropHandlers: OwnedEntry<NodeDropHandler>[] = []
+  const presentationRules: OwnedEntry<
+    (node: NodeRecord, widget: WidgetRecord) => WidgetPresentation | undefined
+  >[] = []
   const importers: OwnedEntry<WorkflowImporter>[] = []
   const overlays = new Map<string, OverlayEntry[]>()
   const overlayListeners = new Set<
@@ -336,6 +346,20 @@ export function createExtensionRegistries(
         const entry: OwnedEntry<NodeDropHandler> = { packId, value: handler }
         dropHandlers.push(entry)
         return bindAutoDispose(signal, () => removeOwned(dropHandlers, entry))
+      },
+      registerWidgetPresentationRule(rule) {
+        if (signal.aborted) return () => {}
+        const entry: OwnedEntry<
+          (
+            node: NodeRecord,
+            widget: WidgetRecord
+          ) => WidgetPresentation | undefined
+        > = { packId, value: rule }
+        presentationRules.push(entry)
+        notifyRegistryChange()
+        return bindAutoDispose(signal, () =>
+          removeOwned(presentationRules, entry)
+        )
       }
     }
   }
@@ -438,7 +462,11 @@ export function createExtensionRegistries(
   ): Promise<readonly CompletionItem[]> {
     const abortSignal = options?.signal ?? new AbortController().signal
     const matching = completionProviders.filter(({ value }) => {
-      if (!value.triggers.includes(query.trigger)) return false
+      const triggerMatch =
+        query.trigger === ''
+          ? value.triggerOnWord === true
+          : value.triggers.includes(query.trigger)
+      if (!triggerMatch) return false
       if (
         value.inputTypes &&
         options?.inputType !== undefined &&
@@ -590,6 +618,28 @@ export function createExtensionRegistries(
     return undefined
   }
 
+  function evaluateWidgetPresentation(
+    node: NodeRecord,
+    widget: WidgetRecord
+  ): WidgetPresentation {
+    let hidden: boolean | undefined
+    let disabled: boolean | undefined
+    for (const { packId, value } of presentationRules) {
+      try {
+        const res = value(node, widget)
+        if (!res) continue
+        if (res.hidden !== undefined) hidden = res.hidden
+        if (res.disabled !== undefined) disabled = res.disabled
+      } catch (error) {
+        reportFailure(packId, 'rules.widgetPresentation', error)
+      }
+    }
+    return {
+      ...(hidden !== undefined ? { hidden } : {}),
+      ...(disabled !== undefined ? { disabled } : {})
+    }
+  }
+
   return {
     createWidgetsService,
     createEditorsService,
@@ -610,6 +660,7 @@ export function createExtensionRegistries(
     resolveAssetMetadata,
     collectMenuActions,
     evaluateConnectionRules,
+    evaluateWidgetPresentation,
     dispatchNodeDrop,
     getNodeOverlay: computeOverlaySnapshot,
     onOverlayChange(listener) {
