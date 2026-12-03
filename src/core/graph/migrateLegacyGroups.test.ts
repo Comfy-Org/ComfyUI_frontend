@@ -754,7 +754,11 @@ describe('serialized legacy migration', () => {
   })
 
   it.for([
-    { version: 0.4, links: [[12, 1, 1, 2, 0, 'IMAGE']] },
+    {
+      version: 0.4,
+      links: [[12, 1, 1, 2, 0, 'IMAGE']],
+      reason: 'Unmapped parent output: Pair:1'
+    },
     {
       version: 1,
       links: [
@@ -766,36 +770,56 @@ describe('serialized legacy migration', () => {
           target_slot: 0,
           type: 'IMAGE'
         }
-      ]
-    }
-  ])(
-    'refuses a vanished parent output in version $version',
-    ({ version, links }) => {
-      const { workflow, defs } = fixture()
-      const input = {
-        ...workflow,
-        version,
-        links,
-        state: {
-          lastNodeId: 99,
-          lastLinkId: 100,
-          lastGroupId: 0,
-          lastRerouteId: 0
+      ],
+      reason: 'Unmapped parent output: Pair:1'
+    },
+    {
+      version: 0.4,
+      links: [[11, 2, 0, 1, 1, 'IMAGE']],
+      reason: 'Unmapped parent input: Pair:1'
+    },
+    {
+      version: 1,
+      links: [
+        {
+          id: 11,
+          origin_id: 2,
+          origin_slot: 0,
+          target_id: 1,
+          target_slot: 1,
+          type: 'IMAGE'
         }
-      }
-      const before = structuredClone(input)
-      expect(migrateLegacyGroups(input, defs)).toEqual({
-        kind: 'refused',
-        reason: 'Unmapped parent output: Pair:1'
-      })
-      expect(input).toEqual(before)
+      ],
+      reason: 'Unmapped parent input: Pair:1'
     }
-  )
-
-  it('preserves a mapped parent output link', () => {
+  ])('refuses $reason in version $version', ({ version, links, reason }) => {
     const { workflow, defs } = fixture()
-    const input = { ...workflow, links: [[12, 1, 0, 2, 0, 'IMAGE']] }
-    expect(converted(input, defs).links).toEqual([[12, 1, 0, 2, 0, 'IMAGE']])
+    const input = {
+      ...workflow,
+      version,
+      links,
+      state: {
+        lastNodeId: 99,
+        lastLinkId: 100,
+        lastGroupId: 0,
+        lastRerouteId: 0
+      }
+    }
+    const before = structuredClone(input)
+    expect(migrateLegacyGroups(input, defs)).toEqual({
+      kind: 'refused',
+      reason
+    })
+    expect(input).toEqual(before)
+  })
+
+  it.for([
+    { direction: 'output', links: [[12, 1, 0, 2, 0, 'IMAGE']] },
+    { direction: 'input', links: [[11, 2, 0, 1, 0, 'IMAGE']] }
+  ])('preserves a mapped parent $direction link', ({ links }) => {
+    const { workflow, defs } = fixture()
+    const input = { ...workflow, links }
+    expect(converted(input, defs).links).toEqual(links)
   })
 
   it('preserves a text Primitive without generating numeric controls', () => {

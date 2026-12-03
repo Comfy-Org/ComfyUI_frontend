@@ -6,7 +6,9 @@ import type {
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
+import { t } from '@/i18n'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
@@ -27,6 +29,7 @@ export function workflowToClipboardItems(
       surface: 'graph',
       errorType: 'failure_pasting_legacy_group'
     })
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
     return
   }
   const graph =

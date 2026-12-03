@@ -155,7 +155,7 @@ export function insertItems(
         errorType: 'failure_pasting_legacy_group'
       }
     )
-    useToast().warning(t('toastMessages.legacyGroupTemplateUnavailable'))
+    useToast().warning(t('toastMessages.legacyGroupMigrationRefused'))
     return
   }
   const previousSelection = [...canvas.selectedItems]

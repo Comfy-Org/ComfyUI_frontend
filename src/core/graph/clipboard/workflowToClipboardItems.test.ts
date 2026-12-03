@@ -2,6 +2,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID
@@ -75,6 +76,13 @@ describe('workflowToClipboardItems', () => {
       surface: 'graph',
       errorType: 'failure_pasting_legacy_group'
     })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        title:
+          'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
+      })
+    ])
   })
 
   it.for([

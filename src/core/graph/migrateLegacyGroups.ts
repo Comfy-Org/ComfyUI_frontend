@@ -498,13 +498,34 @@ function migrateContainers(
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
+    const inputSlots = new Set(
+      Object.values(plan.config.oldToNewInputMap).flatMap((mapping) =>
+        Object.values(mapping ?? {})
+      )
+    )
     for (const link of parentLinks ?? []) {
-      const origin = Array.isArray(link) ? link[1] : link.origin_id
-      const slot = Array.isArray(link) ? link[2] : link.origin_slot
-      if (origin === instance.id && !plan.config.newToOldOutputMap[slot])
+      const { origin_id, origin_slot, target_id, target_slot } = Array.isArray(
+        link
+      )
+        ? {
+            origin_id: link[1],
+            origin_slot: link[2],
+            target_id: link[3],
+            target_slot: link[4]
+          }
+        : link
+      if (
+        origin_id === instance.id &&
+        !plan.config.newToOldOutputMap[origin_slot]
+      )
         return {
           kind: 'refused',
-          reason: `Unmapped parent output: ${name}:${slot}`
+          reason: `Unmapped parent output: ${name}:${origin_slot}`
+        }
+      if (target_id === instance.id && !inputSlots.has(target_slot))
+        return {
+          kind: 'refused',
+          reason: `Unmapped parent input: ${name}:${target_slot}`
         }
     }
     return convertGroup(instance, name, plan)

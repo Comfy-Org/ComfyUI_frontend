@@ -66,7 +66,7 @@ describe('workflow clipboard insertion', () => {
         expect.objectContaining({
           kind: 'warning',
           title:
-            'This template contains legacy group nodes without their definitions. Open the original workflow and create the template again.'
+            'These legacy group nodes could not be converted. Open the original workflow and recreate the affected groups as subgraphs.'
         })
       ])
     }
