@@ -113,6 +113,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   )
   let buildNotice: ToastId | undefined
   let parked: ParkedBuild[] = []
+  const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -196,11 +197,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     build.value = null
     buildSessionId.value = null
     parked = []
+    parkedBuilds.value = []
     isHidden.value = false
   }
 
   function setParked(next: ParkedBuild[]) {
     parked = next
+    parkedBuilds.value = next.map((entry) => entry.build)
     keepParked(next.map((entry) => entry.build))
   }
 
@@ -389,6 +392,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     ownedNotices.clear()
     buildNotice = undefined
     parked = []
+    parkedBuilds.value = []
     forgetBuildModels()
     if (!session.value) return
     forgetBuild()
@@ -833,6 +837,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isSignedOut,
     isUnanswered,
     build,
+    parkedBuilds,
     followsBuild,
     isHidden,
     isAvailable,

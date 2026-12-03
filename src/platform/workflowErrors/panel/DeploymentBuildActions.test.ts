@@ -245,6 +245,46 @@ describe('DeploymentBuildActions', () => {
       )
     })
 
+    it('shows the progress of this deployment while its build waits behind another one', () => {
+      Object.assign(usePlatformFrameStore(), {
+        build: { ...building, deploymentId: 'dep-2', releaseId: 'rel-9' },
+        parkedBuilds: [building]
+      })
+      renderActions()
+
+      expect(
+        screen.getByRole('link', { name: 'Building v4' })
+      ).toBeInTheDocument()
+    })
+
+    it('shows the step and time left of a build part way through', () => {
+      vi.useFakeTimers({ now: 10 * 60_000, toFake: ['Date'] })
+      usePlatformFrameStore().build = {
+        ...building,
+        startedAt: 0,
+        progress: { step: 3, of: 6, at: 8 * 60_000 }
+      }
+      renderActions()
+
+      expect(screen.getByTestId('deployment-row-progress')).toHaveStyle({
+        width: '33%'
+      })
+      expect(screen.getByText('~14 min left')).toBeInTheDocument()
+      vi.useRealTimers()
+    })
+
+    it('offers the change again once a build has gone quiet past the age limit', () => {
+      usePlatformFrameStore().build = {
+        ...building,
+        startedAt: Date.now() - 3 * 60 * 60_000
+      }
+      renderActions()
+
+      expect(
+        screen.getByRole('link', { name: 'Add missing items to Build' })
+      ).toBeInTheDocument()
+    })
+
     it('still offers the change while another deployment builds', () => {
       usePlatformFrameStore().build = { ...building, deploymentId: 'dep-2' }
       renderActions()

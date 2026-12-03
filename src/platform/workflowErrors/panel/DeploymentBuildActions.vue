@@ -85,7 +85,8 @@ import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDe
 import DeploymentSwitcherRowFill from '@/platform/workspace/components/DeploymentSwitcherRowFill.vue'
 import {
   buildRowProgress,
-  isInFlight
+  isInFlight,
+  isStale
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
@@ -161,9 +162,15 @@ function openFrameOnClick(event: MouseEvent) {
 
 const now = useTimestamp({ interval: 30_000 })
 const runningBuild = computed(() => {
-  const build = platformFrames.build
-  if (!build || !isInFlight(build)) return null
-  return build.deploymentId === deployment.deployment_id ? build : null
+  const followed = platformFrames.build ? [platformFrames.build] : []
+  return (
+    [...followed, ...platformFrames.parkedBuilds].find(
+      (build) =>
+        isInFlight(build) &&
+        !isStale(build, now.value) &&
+        build.deploymentId === deployment.deployment_id
+    ) ?? null
+  )
 })
 const runningProgress = computed(() =>
   runningBuild.value
