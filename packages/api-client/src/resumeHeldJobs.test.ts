@@ -122,6 +122,29 @@ describe('resumeHeldJobs', () => {
     })
   })
 
+  it('keeps what earlier batches resumed when a later request never answers', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+    )
+    const fetchApi = respondWith({
+      resumed: ids.slice(0, 100),
+      not_resumed: [],
+      more_held: false
+    })
+    fetchApi.mockRejectedValueOnce(
+      new DOMException('timed out', 'TimeoutError')
+    )
+
+    await expect(resumeHeldJobs(fetchApi, ids)).resolves.toEqual({
+      ok: false,
+      reason: 'unreachable',
+      status: 0,
+      resumed: ids.slice(0, 100),
+      not_resumed: []
+    })
+  })
+
   it('returns the refusal when the server rejects the request', async () => {
     const fetchApi = vi
       .fn<(url: string, init?: RequestInit) => Promise<Response>>()
