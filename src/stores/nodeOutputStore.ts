@@ -15,7 +15,7 @@ import type {
   ResultItem
 } from '@comfyorg/api-client/executionTypes'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
-import { parseNodeOutput } from '@/stores/resultItemParsing'
+import { parseNodeOutput } from '@comfyorg/api-client/results/resultItemParsing'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -42,7 +42,7 @@ import {
   isVideoNode,
   resolveNode
 } from '@/utils/litegraphUtil'
-import { isInputPreviewOutput } from '@/utils/nodeOutputUtil'
+import { isInputPreviewOutput, mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import {
   releaseSharedObjectUrl,
   retainSharedObjectUrl
@@ -289,16 +289,7 @@ export const useNodeOutputStore = defineStore('nodeOutput', () => {
     }
 
     if (options.merge && existingOutput) {
-      const mergedOutput = { ...existingOutput }
-      for (const [key, newValue] of Object.entries(outputs)) {
-        const existingValue = existingOutput[key]
-
-        if (Array.isArray(existingValue) && Array.isArray(newValue)) {
-          mergedOutput[key] = existingValue.concat(newValue)
-        } else {
-          mergedOutput[key] = newValue
-        }
-      }
+      const mergedOutput = mergeNodeOutput(existingOutput, outputs)
       nodeOutputs.value[nodeLocatorId] = mergedOutput
       useApp().nodeOutputs[nodeLocatorId] = clone(mergedOutput)
       return

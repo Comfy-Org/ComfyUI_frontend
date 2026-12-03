@@ -36,12 +36,12 @@
     <MenuSeparator />
   </template>
   <template v-for="section in listedSections" :key="section.key">
-    <DropdownMenuLabel
+    <MenuLabel
       :id="section.labelId"
-      :class="cn('px-2 pb-1 text-xs text-muted-foreground', section.labelClass)"
+      :class="cn('px-2 pb-1', section.labelClass)"
     >
       {{ section.label }}
-    </DropdownMenuLabel>
+    </MenuLabel>
     <DropdownMenuRadioGroup
       :model-value="pickedValue"
       :aria-labelledby="section.labelId"
@@ -61,20 +61,22 @@
         :problem="row.problem"
         :muted="row.muted"
         :switching="row.switching"
-        :building="row.building"
+        :progress="row.progress"
         :disabled="row.disabled"
         :unpickable="row.unpickable"
         :data-focus-row="row.value"
         :aria-label="row.ariaLabel"
         :data-testid="row.testId"
         :edit-label="row.editLabel"
+        :open-label="row.openLabel"
         @select="chooseRow($event, row)"
         @edit="updateRow(row)"
+        @open="openBuildPage"
       />
     </DropdownMenuRadioGroup>
   </template>
   <p
-    v-if="deployments.length === 0"
+    v-if="!listsDeployments"
     class="m-0 w-0 min-w-full px-2 py-1.5 text-xs text-pretty text-muted-foreground"
     data-testid="deployment-switcher-empty"
   >
@@ -82,8 +84,9 @@
   </p>
   <MenuSeparator v-else />
   <DeploymentSwitcherDefaultMenu
-    v-if="canSetDefault && (deployments.length > 0 || defaultGone)"
+    v-if="workspaceDefaultOffered && (deployments.length > 0 || defaultGone)"
     :disabled="isSwitching"
+    :clear-only="!onTeamPlan"
     @set-default="emit('setDefault', $event)"
   />
   <DeploymentSwitcherBuildAction
@@ -102,11 +105,13 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTimestamp } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { DropdownMenuLabel, DropdownMenuRadioGroup } from 'reka-ui'
+import { DropdownMenuRadioGroup } from 'reka-ui'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import DeploymentSwitcherBuildAction from '@/platform/workspace/components/DeploymentSwitcherBuildAction.vue'
@@ -119,7 +124,8 @@ import { useDeploymentRows } from '@/platform/workspace/composables/useDeploymen
 import { useKeepRowFocus } from '@/platform/workspace/composables/useKeepRowFocus'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { DeploymentRowAction } from '@/platform/workspace/deploymentStartState'
-import { isInFlight } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+import { buildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
@@ -134,8 +140,9 @@ const STOPPED_PICK_ACTIONS = new Set<DeploymentRowAction>([
   'open'
 ])
 
-const { switchingTo } = defineProps<{
+const { switchingTo, onTeamPlan } = defineProps<{
   switchingTo: string | null
+  onTeamPlan: boolean
 }>()
 
 const emit = defineEmits<{
@@ -159,14 +166,13 @@ const {
   followsWorkspace
 } = storeToRefs(useDeploymentPickStore())
 const { currentLabel, changeSinceBootMessage } = useDeploymentLabels()
-const { sections, pickedValue, pickedRow } = useDeploymentRows()
+const { sections, pickedValue, pickedRow, buildingValue, listsDeployments } =
+  useDeploymentRows()
 const startStore = useDeploymentStartStore()
 const sectionLabelId = useId()
 const frames = usePlatformFrameStore()
 const updatesInEditor = computed(() => frames.isAvailable())
-const buildingDeploymentId = computed(() =>
-  isInFlight(frames.build) ? frames.build?.deploymentId : undefined
-)
+const now = useTimestamp({ interval: 30_000 })
 useKeepRowFocus(sections)
 
 const listedSections = computed(() =>
@@ -174,34 +180,64 @@ const listedSections = computed(() =>
     ...section,
     labelId: `${sectionLabelId}-${section.key}`,
     labelClass: index === 0 ? 'pt-1.5' : 'pt-2.5',
-    rows: section.rows.map((row) => {
-      const editLabel = updateLabel(row)
-      const unpickable = row.action === 'none'
-      return {
-        ...row,
-        testId: `deployment-row-${row.deploymentId ?? 'cloud'}`,
-        muted: row.action !== 'pick' && !isSwitching.value,
-        switching: isSwitching.value && switchingTo === row.value,
-        building:
-          row.deploymentId !== null &&
-          row.deploymentId === buildingDeploymentId.value,
-        disabled: isSwitching.value || (unpickable && editLabel === null),
-        unpickable,
-        editLabel
-      }
-    })
+    rows: section.rows.map(listedRow)
   }))
 )
 
+function listedRow(row: DeploymentRow) {
+  const build = buildParts(row)
+  const unpickable = row.action === 'none'
+  const opensNothing = unpickable && !build.editLabel && !build.progress
+  return {
+    ...row,
+    ...build,
+    testId: `deployment-row-${row.deploymentId ?? 'cloud'}`,
+    muted: row.action !== 'pick' && !isSwitching.value,
+    switching: isSwitching.value && switchingTo === row.value,
+    disabled: isSwitching.value || opensNothing,
+    unpickable
+  }
+}
+
+function buildParts(row: DeploymentRow) {
+  const build = frames.build
+  const building =
+    build !== null &&
+    row.deploymentId !== null &&
+    row.deploymentId === buildingValue.value
+  if (!building)
+    return { progress: null, openLabel: null, editLabel: updateLabel(row) }
+  return {
+    progress: buildRowProgress(build, now.value),
+    openLabel: openLabel(row),
+    editLabel: null
+  }
+}
+
 function updateLabel(row: DeploymentRow): string | null {
-  if (!updatesInEditor.value || row.deploymentId === null) return null
+  if (!updatesInEditor.value || !row.updatable) return null
   return t(
     'platformFrame.updateDeployment',
     { deployment: row.title },
     { escapeParameter: false }
   )
 }
+function openLabel(row: DeploymentRow): string {
+  return t(
+    'deploymentSwitcher.openBuildOnPlatform',
+    { deployment: row.title },
+    { escapeParameter: false }
+  )
+}
+
 const defaultGone = computed(() => goneDefaultDeploymentId.value !== null)
+const workspaceDefaultOffered = computed(() =>
+  pendingServerFact(
+    'BE-20674',
+    canSetDefault.value &&
+      (onTeamPlan || defaultDeploymentId.value !== null || defaultGone.value)
+  )
+)
 
 const notice = computed(() => {
   if (goneDeployment.value === 'pick') return t('deploymentSwitcher.pickGone')
@@ -216,7 +252,7 @@ const notice = computed(() => {
     )
   }
   if (goneDeployment.value !== 'default') return null
-  return canSetDefault.value
+  return workspaceDefaultOffered.value && onTeamPlan
     ? t('deploymentSwitcher.defaultGoneOwner')
     : t('deploymentSwitcher.defaultGone')
 })
@@ -243,11 +279,24 @@ function updateRow(row: DeploymentRow) {
 }
 
 function openDeploymentPage(deploymentId: string) {
+  openOnPlatform(`/profile/deployments/${encodeURIComponent(deploymentId)}`)
+}
+
+function openBuildPage() {
+  const build = frames.build
+  if (!build) return
+  if (build.stage !== 'building' && build.deploymentId) {
+    openDeploymentPage(build.deploymentId)
+    return
+  }
+  openOnPlatform(
+    `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
+  )
+}
+
+function openOnPlatform(path: `/${string}`) {
   window.open(
-    platformSurfaceLink(
-      `/profile/deployments/${encodeURIComponent(deploymentId)}`,
-      'deployment-switcher'
-    ),
+    platformSurfaceLink(path, 'deployment-switcher'),
     '_blank',
     platformLinkWindowFeatures()
   )
