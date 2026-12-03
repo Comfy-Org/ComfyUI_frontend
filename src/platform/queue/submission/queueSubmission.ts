@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getGraphLoadGeneration,
@@ -24,7 +25,11 @@ import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
 import { queueAuthToken } from '@/platform/auth/partnerNode/partnerNodeQueueToken'
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
-import { showOwnerBudgetRefusalDialog } from '@/platform/billing/budgetRefusalDialog'
+import {
+  showBudgetCheckUnavailableDialog,
+  showOwnerBudgetRefusalDialog,
+  trackMemberBudgetRefusalViewed
+} from '@/platform/billing/budgetRefusalDialog'
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
@@ -36,9 +41,11 @@ import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workfl
 import {
   promptErrorHasLockedCredits,
   promptErrorNeedsGoogleSignIn,
+  isBudgetCheckUnavailable,
   ownerBudgetRefusal,
   promptRefusalPrecondition,
   resolveAccountPrecondition,
+  retryAfterSeconds,
   servedRunRefusal,
   withRefusalReason
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
@@ -70,16 +77,47 @@ function hasQueueingGraphReloadedInPlace(
   )
 }
 
-function servedOwnerBudgetRefusal(error: unknown) {
-  const { flags } = useFeatureFlags()
-  if (
-    !isCloud ||
-    !flags.billingNewUxEnabled ||
-    !flags.workspaceBudgetsHardCapsEnabled ||
-    !(error instanceof PromptExecutionError)
+interface QueueingScope {
+  queueingWorkflowKey: string | undefined
+  queueingGraph: LGraph
+  queueingGraphGeneration: number
+}
+
+function hasQueueingScopeChanged(
+  rootGraph: LGraph,
+  { queueingWorkflowKey, queueingGraph, queueingGraphGeneration }: QueueingScope
+): boolean {
+  const currentWorkflow = useWorkspaceStore().workflow.activeWorkflow as
+    | ComfyWorkflow
+    | undefined
+  return (
+    (currentWorkflow?.instanceId ?? currentWorkflow?.path) !==
+      queueingWorkflowKey ||
+    rootGraph !== queueingGraph ||
+    hasQueueingGraphReloadedInPlace(queueingGraph, queueingGraphGeneration)
   )
-    return undefined
-  return ownerBudgetRefusal(error.response)
+}
+
+function servedBudgetRefusal(error: unknown): PromptExecutionError | undefined {
+  const { flags } = useFeatureFlags()
+  return isCloud &&
+    flags.billingNewUxEnabled &&
+    flags.workspaceBudgetsHardCapsEnabled &&
+    error instanceof PromptExecutionError
+    ? error
+    : undefined
+}
+
+function servedOwnerBudgetRefusal(error: unknown) {
+  const refusal = servedBudgetRefusal(error)
+  return refusal && ownerBudgetRefusal(refusal.response)
+}
+
+function servedBudgetCheckOutage(error: unknown): number | undefined {
+  const refusal = servedBudgetRefusal(error)
+  return refusal && isBudgetCheckUnavailable(refusal.response)
+    ? retryAfterSeconds(refusal.retryAfter)
+    : undefined
 }
 
 function servedRefusal(error: unknown): unknown {
@@ -110,16 +148,13 @@ function withCloudRefusalReason(promptError: PromptError, error: unknown) {
 }
 
 export class QueueSubmission {
-  private queueItems: {
+  private queueItems: (QueueingScope & {
     number: number
     batchCount: number
     requestId: number
     queueNodeIds?: NodeExecutionId[]
     workflowQueueIntent?: WorkflowQueueIntent
-    queueingWorkflowKey: string | undefined
-    queueingGraph: LGraph
-    queueingGraphGeneration: number
-  }[] = []
+  })[] = []
   private nextQueueRequestId = 1
   private processingQueue = false
 
@@ -235,10 +270,9 @@ export class QueueSubmission {
           queueNodeIds,
           requestId,
           workflowQueueIntent,
-          queueingWorkflowKey,
-          queueingGraph,
-          queueingGraphGeneration
+          ...queueingScope
         } = this.queueItems.pop()!
+        const { queueingGraph, queueingGraphGeneration } = queueingScope
         let queuedCount = 0
         let acceptedCount = 0
         const workflowExecutionIntent: WorkflowExecutionIntent = {
@@ -253,18 +287,7 @@ export class QueueSubmission {
         const isPartialExecution = !!queueNodeIds?.length
         let stoppedOnWorkflowChange = false
         for (let i = 0; i < batchCount; i++) {
-          const currentWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow | undefined
-          const currentWorkflowKey =
-            currentWorkflow?.instanceId ?? currentWorkflow?.path
-          if (
-            currentWorkflowKey !== queueingWorkflowKey ||
-            this.app.rootGraph !== queueingGraph ||
-            hasQueueingGraphReloadedInPlace(
-              queueingGraph,
-              queueingGraphGeneration
-            )
-          ) {
+          if (hasQueueingScopeChanged(this.app.rootGraph, queueingScope)) {
             stoppedOnWorkflowChange = true
             break
           }
@@ -421,12 +444,43 @@ export class QueueSubmission {
               queueResultOverride = false
               break
             }
+            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            if (outageRetryAfterSeconds !== undefined) {
+              const remainingBatchCount = batchCount - i
+              showBudgetCheckUnavailableDialog({
+                retryAfterSeconds: outageRetryAfterSeconds,
+                onTryAgain: () => {
+                  if (
+                    hasQueueingScopeChanged(
+                      this.app.rootGraph,
+                      queueingScope
+                    ) ||
+                    teamWorkspaceStore.workspaceTransitionGeneration !==
+                      executionWorkspaceGeneration
+                  )
+                    return 'workflow_changed'
+                  this.app
+                    .queuePrompt(number, remainingBatchCount, {
+                      queueNodeIds,
+                      intent: workflowQueueIntent
+                    })
+                    .catch(useErrorHandling().toastErrorHandler)
+                  return 'resubmitted'
+                }
+              })
+              reportError(error, {
+                surface: 'billing',
+                errorType: 'error_checking_workspace_budget'
+              })
+              break
+            }
             const ownerRefusal = servedOwnerBudgetRefusal(error)
             if (ownerRefusal) {
               showOwnerBudgetRefusalDialog(ownerRefusal)
               console.error(error)
               break
             }
+            trackMemberBudgetRefusalViewed(servedBudgetRefusal(error)?.response)
             const hasPromptNodeErrors =
               error instanceof PromptExecutionError &&
               Object.keys(error.response.node_errors ?? {}).length > 0

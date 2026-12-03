@@ -51,7 +51,7 @@
       <p class="text-sm text-foreground/80">
         {{ $t('textEditor.noPrompt', { node: promptlessNode?.title ?? '' }) }}
       </p>
-      <p class="max-w-64 text-[13px]/5 text-muted-foreground">
+      <p class="max-w-64 text-xs text-muted-foreground">
         {{ $t('textEditor.noPromptHint') }}
       </p>
       <Button
