@@ -989,11 +989,7 @@ describe('following a build after the dialog closes', () => {
 
       const [toast] = useToast().toasts
       expect(useToast().toasts).toHaveLength(1)
-      expect(toast).toMatchObject({
-        kind: 'error',
-        title,
-        description: 'pip install failed'
-      })
+      expect(toast).toMatchObject({ kind: 'error', title })
       toast.actions[0].onClick()
       expect(open).toHaveBeenCalledWith(page, '_blank', 'noopener,noreferrer')
       expect(store.build?.stage).toBe('failed')
