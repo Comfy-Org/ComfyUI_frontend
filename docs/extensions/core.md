@@ -9,6 +9,7 @@ This directory contains the core extensions that provide essential functionality
 - [Core Extensions](#core-extensions)
 - [Extension Development](#extension-development)
 - [Extension Hooks](#extension-hooks)
+- [Deprecated group migration](#deprecated-group-migration)
 - [Per-Workflow Graphs: Troubleshooting](#per-workflow-graphs-troubleshooting)
 - [Further Reading](#further-reading)
 
@@ -267,6 +268,72 @@ nodeCreated
 | `getSelectionToolboxCommands` | Allows extensions to add commands to the selection toolbox |
 
 For the complete list of available hooks and detailed descriptions, see the [ComfyExtension interface in comfy.ts](https://github.com/Comfy-Org/ComfyUI_frontend/blob/main/src/types/comfy.ts).
+
+## Deprecated group migration
+
+Legacy `workflow>` and `workflow/` nodes are converted from saved data into
+ordinary subgraph definitions before node construction. There are no temporary
+legacy group instances or registered legacy group types. Extensions that
+recognize these type prefixes in live nodes must handle ordinary subgraph
+nodes instead. Use `node.isSubgraphNode()` to recognize a subgraph, and use
+`node.graph` for its owning graph rather than a cached `app.graph`.
+
+### Callback changes
+
+The `groupNodeExtension` export and its `Comfy.GroupNode` registration are
+removed. Its `addCustomNodeDefs`, `beforeConfigureGraph`,
+`afterConfigureGraph`, and `nodeCreated` implementations no longer run.
+Those hooks remain available to other extensions.
+
+Extensions no longer receive `beforeRegisterNodeDef` for synthesized legacy
+group types, or `nodeCreated` and `loadedGraphNode` for temporary group
+instances. The migration also stops constructing member nodes in the parent
+graph, reconnecting them, removing the group instance, and moving the members
+into a subgraph. Do not depend on that intermediate sequence of `onAdded`,
+`onConfigure`, `onRemoved`, `onConnectInput`, `onConnectOutput`, and
+`onConnectionsChange` callbacks, or its widget writes and notifications.
+
+Ordinary node construction and subgraph loading still run their callbacks.
+Move member-node initialization to the ordinary node's hooks. Do not recreate
+the temporary group type or replay migration callbacks. On workflow load,
+`beforeConfigureGraph` receives the converted workflow, and
+`afterConfigureGraph` receives the constructed graph. Use the latter for work
+that requires the configured graph. Callback side effects during ordinary
+construction are not transactional and can still occur before a later failure.
+
+### Removed legacy helpers
+
+`GroupNodeConfig` now builds schema mappings from saved group data and supplied
+node definitions. It does not register node types or read a global definition
+cache. Extensions that imported its former public members must migrate as
+follows:
+
+| Removed member                             | Replacement                                                                                                                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerType`                             | For schema mapping only, construct `GroupNodeConfig` with node definitions as its third argument and call `build()`. There is no replacement for registering a legacy group type. |
+| `registerFromWorkflow`                     | Use ordinary workflow loading or graph transfer to import legacy data. Do not register group types yourself.                                                                      |
+| `getLinks`                                 | The constructor builds `linksFrom`, `linksTo`, and `externalFrom` from saved data. There is no separate refresh method.                                                           |
+| `processNodeInputs`                        | `build()` processes all members and produces the input mappings. There is no separate input-processing entry point.                                                               |
+| `checkPrimitiveConnection`                 | No replacement. The serialized converter handles Primitive connections.                                                                                                           |
+| `widgetToPrimitive`, `primitiveToWidget`   | No replacement. Live Primitive widget synchronization during migration is removed.                                                                                                |
+| `nodeInputs`, `inputs`, `outputVisibility` | No replacement for these intermediate collections. Inspect the converted subgraph's inputs and outputs instead.                                                                   |
+
+`GroupNodeHandler`, including `getHandler`, `isGroupNode`, and `convertToNodes`,
+is removed. Import saved data through ordinary workflow loading or graph
+transfer instead of unpacking live group nodes. `replaceLegacySeparators` and
+`findUnconsumedWidgetIndex` are also removed without replacement. The
+serialized converter handles both legacy separators and saved widget values.
+Runtime-only custom widget layouts can cause conversion to be refused. There
+is no live-migration fallback.
+
+This follows the saved-data compatibility boundary in
+[ADR-GRAPH-MIGRATION-0067](../adr/GRAPH-MIGRATION-0067-convert-legacy-groups-before-construction.md#decision).
+For the distinction between entity data and behavior, see
+[ADR-ECS-0008: Decision](../adr/ECS-0008-entity-component-system.md#decision).
+Its [relationship to graph commands](../adr/ECS-0008-entity-component-system.md#relationship-to-adr-crdt-layout-0003-command-pattern--crdt)
+describes the existing imperative entity callbacks and the absence of a
+workflow-wide transaction. This migration changes the callback sequence only
+for deprecated groups; it does not replace the general entity lifecycle.
 
 ## Per-Workflow Graphs: Troubleshooting
 
