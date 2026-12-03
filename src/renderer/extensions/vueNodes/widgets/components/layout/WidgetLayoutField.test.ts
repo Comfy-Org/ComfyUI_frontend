@@ -111,6 +111,7 @@ describe('WidgetLayoutField', () => {
         await userEvent.setup().hover(label)
 
         expect(label.dataset.nodeTooltipTitle).toBe(expected)
+        expect(label).not.toHaveAttribute('title')
       }
     )
   })
