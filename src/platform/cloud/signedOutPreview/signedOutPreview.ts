@@ -3,11 +3,13 @@ import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
 const ADMISSION_TIMEOUT_MS = 10_000
+const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
 
 const admittedShareId = ref<string | null>(null)
 const probes = new Map<string, Promise<boolean>>()
@@ -49,16 +51,25 @@ function probeShare(shareId: string): Promise<boolean> {
   return probe
 }
 
+function rememberedShareId(query: LocationQuery): string | null {
+  if ('share' in query) return null
+  return safeSessionStorage.getItem(ADMITTED_SHARE_KEY)
+}
+
 export async function admitSignedOutPreview(
   query: LocationQuery
 ): Promise<boolean> {
   if (!useFeatureFlags().flags.signedOutSharePreviewEnabled) return false
-  const shareId = previewShareIdFromQuery(query)
+  const shareId = previewShareIdFromQuery(query) ?? rememberedShareId(query)
   if (!shareId) return false
   if (admittedShareId.value === shareId) return true
-  if (!(await probeShare(shareId))) return false
+  if (!(await probeShare(shareId))) {
+    safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
+    return false
+  }
   installGuestApi()
   admittedShareId.value = shareId
+  safeSessionStorage.setItem(ADMITTED_SHARE_KEY, shareId)
   return true
 }
 
@@ -81,6 +92,7 @@ export function opensAsAppForGuest(
 export function leaveForSignUp(): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
+  safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
   window.location.assign(signUpPath(shareId))
   return true
 }
@@ -88,6 +100,7 @@ export function leaveForSignUp(): boolean {
 export function leaveForSignedInShare(): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
+  safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
   window.location.assign(sharePath(shareId))
   return true
 }

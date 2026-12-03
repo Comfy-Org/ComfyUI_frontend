@@ -36,6 +36,7 @@ async function load() {
 }
 
 beforeEach(() => {
+  sessionStorage.clear()
   state.previewOn = true
   mockApi.fetchApi = vi.fn()
   mockApi.init = vi.fn()
@@ -243,6 +244,47 @@ describe('signUpPath', () => {
     expect(decodeURIComponent(url.searchParams.get('previousFullPath')!)).toBe(
       '/?share=abc'
     )
+  })
+})
+
+describe('a reload in the same tab', () => {
+  it('admits the same share again once the address has lost the link', async () => {
+    await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    const reloaded = await load()
+
+    expect(await reloaded.admitSignedOutPreview({})).toBe(true)
+    expect(reloaded.signedOutPreviewShareId()).toBe('abc')
+  })
+
+  it('does not stand in for a different share link', async () => {
+    await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    const reloaded = await load()
+
+    expect(await reloaded.admitSignedOutPreview({ share: 'other' })).toBe(false)
+  })
+
+  it('forgets the share once the server stops listing it', async () => {
+    await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
+    fetchMock.mockResolvedValue(new Response('{}', { status: 404 }))
+
+    const reloaded = await load()
+
+    expect(await reloaded.admitSignedOutPreview({})).toBe(false)
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+    expect(await (await load()).admitSignedOutPreview({})).toBe(false)
+  })
+
+  it('forgets the share when the guest leaves for sign-up', async () => {
+    vi.stubGlobal('location', { assign: vi.fn() })
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    preview.leaveForSignUp()
+
+    expect(await (await load()).admitSignedOutPreview({})).toBe(false)
+    vi.unstubAllGlobals()
   })
 })
 
