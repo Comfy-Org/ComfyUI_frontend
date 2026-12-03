@@ -84,12 +84,11 @@ export function registerAgentPanelExtension(): void {
       const composer = useAgentComposerStore()
       if (composer.nodeScope !== useWorkflowStore().activeWorkflow?.instanceId)
         return
+      const rootGraph = app.rootGraphOrUndefined
+      if (!rootGraph) return
       composer.setNodes(
         composer.nodes.flatMap((reference) => {
-          const node = getNodeByLocatorId(
-            app.rootGraph,
-            selectedNodeKey(reference)
-          )
+          const node = getNodeByLocatorId(rootGraph, selectedNodeKey(reference))
           return node ? [{ ...reference, title: node.title }] : []
         })
       )

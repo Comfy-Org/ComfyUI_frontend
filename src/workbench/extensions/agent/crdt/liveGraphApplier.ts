@@ -2410,6 +2410,11 @@ export class LiveGraphApplier {
         ? []
         : createdGroups.filter((group) => !kept.includes(group))
     const incoming = [...createdNodes, ...placedGroups]
+    const connectedBatch =
+      moveCollisions &&
+      createdNodes.length > 0 &&
+      placedGroups.length === 0 &&
+      hasLinkToExistingNode(graph, createdSet)
     const offset = placementOffset({
       existing: [
         ...existingNodes.map((node) => toPlacementRect(measureNow(node))),
@@ -2422,13 +2427,24 @@ export class LiveGraphApplier {
         ...createdBounds.map(toPlacementRect),
         ...placedGroups.map(groupRect)
       ],
-      moveCollisions
+      moveCollisions,
+      connectedBatch
     })
     if (!offset) return
     for (const item of incoming) {
       item.pos = [item.pos[0] + offset.dx, item.pos[1] + offset.dy]
     }
   }
+}
+
+function hasLinkToExistingNode(
+  graph: LGraph,
+  created: ReadonlySet<NodeId>
+): boolean {
+  for (const link of graph.links.values()) {
+    if (created.has(link.origin_id) !== created.has(link.target_id)) return true
+  }
+  return false
 }
 
 function toPlacementRect([x, y, width, height]: ReadOnlyRect): PlacementRect {
