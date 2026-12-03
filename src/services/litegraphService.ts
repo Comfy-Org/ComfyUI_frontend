@@ -42,6 +42,7 @@ import type {
   Subgraph
 } from '@/lib/litegraph/src/litegraph'
 import { markNodeMenuCallback } from '@/lib/litegraph/src/types/nodeMenu'
+import { getNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -83,7 +84,6 @@ import { parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { isBlueprintType } from '@/utils/blueprintUtils'
 import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
-import { markCoreMediaMenuCallback } from '@/utils/coreMediaMenuActionUtils'
 import { getImageFileUrl } from '@/utils/hdrFormatUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { normalizeI18nKey } from '@/utils/formatUtil'
@@ -370,7 +370,11 @@ export const useLitegraphService = () => {
       static override nodeData: ComfyNodeDefV1 & ComfyNodeDefV2
 
       constructor() {
-        super(useApp().rootGraph, subgraph, instanceData)
+        super(
+          useApp().rootGraphOrUndefined ?? subgraph.rootGraph,
+          subgraph,
+          instanceData
+        )
 
         setupStrokeStyles(this)
         addInputs(this, ComfyNode.nodeData.inputs)
@@ -587,18 +591,13 @@ export const useLitegraphService = () => {
       return [
         {
           content: 'Copy Image',
-          callback: markNodeMenuCallback(
-            markCoreMediaMenuCallback(
-              () => copyImageToClipboard(img),
-              'preview'
-            ),
-            null
-          )
+          callback: () => copyImageToClipboard(img)
         }
       ]
     }
 
     node.prototype.getExtraMenuOptions = function (canvas, options) {
+      if (getNodeMenuSource(canvas)) return []
       if (this.imgs) {
         let img
         if (this.imageIndex != null) {
@@ -610,31 +609,23 @@ export const useLitegraphService = () => {
           options.unshift(
             {
               content: 'Open Image',
-              callback: markNodeMenuCallback(
-                markCoreMediaMenuCallback(() => {
-                  const url = getImageFileUrl(img)
-                  void openFileInNewTab(url.toString())
-                }, 'preview'),
-                null
-              )
+              callback: () => {
+                const url = getImageFileUrl(img)
+                void openFileInNewTab(url.toString())
+              }
             },
             ...getCopyImageOption(img),
             {
               content: 'Save Image',
-              callback: markNodeMenuCallback(
-                markCoreMediaMenuCallback(() => {
-                  const url = getImageFileUrl(img)
-                  const filename = new URLSearchParams(url.search).get(
-                    'filename'
-                  )
-                  downloadFile(
-                    url.toString(),
-                    filename ?? undefined,
-                    'canvas_menu'
-                  )
-                }, 'preview'),
-                null
-              )
+              callback: () => {
+                const url = getImageFileUrl(img)
+                const filename = new URLSearchParams(url.search).get('filename')
+                downloadFile(
+                  url.toString(),
+                  filename ?? undefined,
+                  'canvas_menu'
+                )
+              }
             }
           )
         }
@@ -642,52 +633,49 @@ export const useLitegraphService = () => {
 
       options.push({
         content: 'Bypass',
-        callback: markNodeMenuCallback(() => {
+        callback: () => {
           toggleSelectedNodesMode(LGraphEventMode.BYPASS)
           canvas.setDirty(true, true)
-        }, null)
+        }
       })
 
       if (!clipspace.returnNode) {
         options.push({
           content: 'Copy (Clipspace)',
-          callback: markNodeMenuCallback(() => {
+          callback: () => {
             copyToClipspace(this)
-          }, null)
+          }
         })
 
         if (clipspace.current != null) {
           options.push({
             content: 'Paste (Clipspace)',
-            callback: markNodeMenuCallback(
-              markCoreMediaMenuCallback(() => {
-                pasteFromClipspace(this)
-              }, 'input'),
-              'pasteClipspace'
-            )
+            callback: () => {
+              pasteFromClipspace(this)
+            }
           })
         }
       }
       options.push(
-        ...previewDisplayChoices(this).map(({ id, label, choose }) => ({
+        ...previewDisplayChoices(this).map(({ label, choose }) => ({
           content: label,
-          callback: markNodeMenuCallback(choose, id)
+          callback: choose
         }))
       )
       if (this instanceof SubgraphNode) {
         options.unshift(
           {
             content: 'Edit Subgraph Widgets',
-            callback: markNodeMenuCallback(() => {
+            callback: () => {
               usePropertiesPanelStore().openPanel('subgraph')
-            }, 'editSubgraphWidgets')
+            }
           },
           {
             content: 'Unpack Subgraph',
-            callback: markNodeMenuCallback(() => {
+            callback: () => {
               const { unpackSubgraph } = useSubgraphOperations()
               unpackSubgraph()
-            }, null)
+            }
           }
         )
       }
@@ -843,13 +831,15 @@ export const useLitegraphService = () => {
       return node
     }
 
+    const graph =
+      useWorkflowStore().activeSubgraph ?? useApp().rootGraphOrUndefined
+    if (!graph) return null
+
     const node = LiteGraph.createNode(
       nodeDef.name,
       nodeDef.display_name,
       options
     )
-
-    const graph = useWorkflowStore().activeSubgraph ?? useApp().rootGraph
     if (!node) return null
 
     graph.add(node, addOptions)

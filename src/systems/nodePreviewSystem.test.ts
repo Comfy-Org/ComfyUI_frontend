@@ -14,7 +14,7 @@ import {
   getPreviewExposureHostLocator,
   usePreviewExposureStore
 } from '@/stores/previewExposureStore'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   createNodeExecutionId,
