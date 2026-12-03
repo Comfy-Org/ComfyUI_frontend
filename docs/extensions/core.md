@@ -275,8 +275,12 @@ Legacy `workflow>` and `workflow/` nodes are converted from saved data into
 ordinary subgraph definitions before node construction. There are no temporary
 legacy group instances or registered legacy group types. Extensions that
 recognize these type prefixes in live nodes must handle ordinary subgraph
-nodes instead. Use `node.isSubgraphNode()` to recognize a subgraph, and use
-`node.graph` for its owning graph rather than a cached `app.graph`.
+nodes instead. Use `node.isSubgraphNode()` to recognize a subgraph. For
+node-specific graph work, read `node.graph` in `loadedGraphNode` rather than
+using a cached `app.graph`. In `nodeCreated`, ordinary nodes are not attached
+yet, and subgraph nodes can still reference the visible root graph during a
+background restore. Use `afterConfigureGraph` for graph-wide work that requires
+the configured graph.
 
 ### Callback changes
 
