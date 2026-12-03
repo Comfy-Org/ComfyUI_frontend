@@ -627,7 +627,6 @@ const openTutorial = (template: TemplateInfo) => {
   }
 }
 
-// Matches skeleton nav ids only: generated category ids always contain a hyphen
 const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
 
 // Get navigation items from the store, with skeleton items while loading
@@ -1635,7 +1634,6 @@ const activeDetailCloudUrl = computed(() => {
   return url.toString()
 })
 
-// Maps a loading placeholder picked in the sidebar to its loaded category
 function categoryForPlaceholder(placeholderId: string) {
   const basics =
     placeholderId === 'placeholder:basics'
@@ -1661,7 +1659,6 @@ const { isLoading } = useAsyncState(
   }
 )
 
-// Waits for the catalog too: a load started elsewhere can succeed after ours
 whenever(
   () => !isLoading.value && workflowTemplatesStore.isLoaded,
   () => {

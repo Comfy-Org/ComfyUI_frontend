@@ -113,7 +113,6 @@ describe('template picker close lifecycle', () => {
       store.isLoaded = false
 
       renderPicker(undefined, requested)
-      // The skeleton-only Basics item goes away once the dialog's load settles
       await screen.findByRole('button', { name: 'Basics' })
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
