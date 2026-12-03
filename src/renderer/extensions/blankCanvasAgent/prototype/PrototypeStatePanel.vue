@@ -147,8 +147,8 @@ const searchOptions = [
 ] as const
 
 const versionOptions = [
-  { value: 'a', label: label('versionA') },
-  { value: 'b', label: label('versionB') }
+  { value: 'b', label: label('versionB') },
+  { value: 'a', label: label('versionA') }
 ] as const
 const actionsOptions = [
   { value: 'chips', label: label('actionsChips') },
