@@ -1,4 +1,5 @@
 import { expect, mergeTests } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 import { TestIds } from '@e2e/fixtures/selectors'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -10,7 +11,20 @@ import {
 
 const test = mergeTests(agentTest, webSocketFixture)
 
-for (const container of ['top-level', 'blockquote']) {
+const containers = [
+  {
+    container: 'top-level',
+    linePrefix: '',
+    proseScope: (reply: Locator) => reply
+  },
+  {
+    container: 'blockquote',
+    linePrefix: '> ',
+    proseScope: (reply: Locator) => reply.locator('blockquote')
+  }
+]
+
+for (const { container, linePrefix, proseScope } of containers) {
   test.describe(
     `Agent reply tables (${container})`,
     { tag: ['@cloud', '@ui'] },
@@ -40,13 +54,10 @@ for (const container of ['top-level', 'blockquote']) {
                 '| Portrait | Base | 24 | Euler | Normal | Preview |'
               ].join('\n')
               const content = `${table}\n\nReady to continue.`
-              const body =
-                container === 'blockquote'
-                  ? content
-                      .split('\n')
-                      .map((line) => `> ${line}`)
-                      .join('\n')
-                  : content
+              const body = content
+                .split('\n')
+                .map((line) => `${linePrefix}${line}`)
+                .join('\n')
               socket.send(
                 JSON.stringify(
                   agentMessageDeltaEvent(
@@ -103,10 +114,8 @@ for (const container of ['top-level', 'blockquote']) {
             socket.send(
               JSON.stringify(agentMessageDeltaEvent(' More settings follow.'))
             )
-            const textContainer =
-              container === 'blockquote' ? reply.locator('blockquote') : reply
             await expect(
-              textContainer.getByText(
+              proseScope(reply).getByText(
                 'Ready to continue. More settings follow.'
               )
             ).toBeVisible()

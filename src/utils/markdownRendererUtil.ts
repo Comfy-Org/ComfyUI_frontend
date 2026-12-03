@@ -56,7 +56,6 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
   return href
 }
 
-// Create a marked Renderer that prefixes relative URLs with base
 function createMarkdownRenderer(
   baseUrl?: string,
   renderTable?: Renderer['table']
@@ -69,7 +68,6 @@ function createMarkdownRenderer(
     return `<img src="${escapeHtml(src)}" alt="${escapeHtml(text)}"${titleAttr} />`
   }
   renderer.link = ({ href, title, tokens, text }: RuntimeLinkToken) => {
-    // For autolinks (bare URLs), tokens may be undefined, so fall back to text
     const target = resolveMarkdownUrl(href, normalizedBase)
     const linkText =
       text === href
@@ -93,7 +91,7 @@ export function renderMarkdownToHtml(
 
   let html = marked.parse(markdown, {
     renderer: createMarkdownRenderer(baseUrl, renderTable),
-    gfm: true // Enable GitHub Flavored Markdown (including autolinks)
+    gfm: true
   }) as string
 
   if (baseUrl) {

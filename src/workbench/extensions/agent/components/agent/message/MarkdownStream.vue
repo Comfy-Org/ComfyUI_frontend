@@ -152,7 +152,6 @@ function tableRegions() {
 let tableState: Array<{ region: HTMLElement; left: number; focused: boolean }> =
   []
 
-// Updating a quote or list replaces its sanitized HTML, including its tables.
 onBeforeUpdate(() => {
   tableState = Array.from(tableRegions() ?? [], (region) => ({
     region,
