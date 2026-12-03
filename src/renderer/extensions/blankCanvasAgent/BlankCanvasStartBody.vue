@@ -14,7 +14,9 @@
             ? cn('box-content w-auto px-6', START_SCREEN_COLUMN)
             : large
               ? 'px-2'
-              : 'px-6'
+              : 'px-6',
+          // B's Start list: even 24px above the actions and above Recent.
+          versionB && startList && 'gap-6 pt-6'
         )
       "
     >
