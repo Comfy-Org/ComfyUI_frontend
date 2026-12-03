@@ -10,6 +10,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -282,7 +283,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
       }
     })
     vi.mocked(settingStore.set).mockImplementation(async (id, value) => {
-      settingStore.settingValues[id] = value
+      settingStore.$patch({ settingValues: { [id]: value } })
       return { status: 'saved' }
     })
     const agentPanelStore = useAgentPanelStore()
@@ -494,7 +495,10 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
       expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '45')
 
       const workflowStore = useWorkflowStore()
-      const workflow = workflowStore.createTemporary('select-mode.json')
+      workflowStore.provideChangeTracker(ChangeTracker)
+      const workflow = await workflowStore
+        .createTemporary('select-mode.json')
+        .load()
       workflow.activeMode = 'builder:inputs'
       workflowStore.activeWorkflow = workflow
       await nextTick()
