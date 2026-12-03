@@ -1,3 +1,4 @@
+import type { Axis } from '@comfyorg/graph-model/arrange/arrange'
 import type { SmartGuide } from '@comfyorg/graph-model/arrange/snapSolver'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -5,6 +6,9 @@ import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 const GAP_LABEL_FONT_SIZE = 10
 
 type ToScreen = (point: Point2D) => Point2D
+
+const SIZE_GUIDE_OFFSET = 8
+const SIZE_TICK = 3
 
 function stroke(
   ctx: CanvasRenderingContext2D,
@@ -46,7 +50,10 @@ function drawGuide(
     return
   }
   const { axis, from, to, cross } = guide
-  const [start, end, middle] =
+  const outward = guide.kind === 'size' ? -SIZE_GUIDE_OFFSET : 0
+  const shift = ({ x, y }: Point2D) =>
+    axis === 'x' ? { x, y: y + outward } : { x: x + outward, y }
+  const [start, end, middle] = (
     axis === 'x'
       ? [
           { x: from, y: cross },
@@ -58,14 +65,29 @@ function drawGuide(
           { x: cross, y: to },
           { x: cross, y: (from + to) / 2 }
         ]
-  stroke(ctx, toScreen(start), toScreen(end), 1)
-  const label = toScreen(middle)
+  ).map((point) => shift(toScreen(point)))
+  stroke(ctx, start, end, 1)
+  if (guide.kind === 'size') {
+    for (const tip of [start, end]) stroke(ctx, ...endTick(axis, tip), 1)
+  }
   ctx.textAlign = 'center'
   ctx.fillText(
     String(Math.round(to - from)),
-    axis === 'x' ? label.x : label.x + 14,
-    axis === 'x' ? label.y - 4 : label.y + 4
+    axis === 'x' ? middle.x : middle.x + (outward < 0 ? -14 : 14),
+    axis === 'x' ? middle.y - 4 : middle.y + 4
   )
+}
+
+function endTick(axis: Axis, { x, y }: Point2D): [Point2D, Point2D] {
+  return axis === 'x'
+    ? [
+        { x, y: y - SIZE_TICK },
+        { x, y: y + SIZE_TICK }
+      ]
+    : [
+        { x: x - SIZE_TICK, y },
+        { x: x + SIZE_TICK, y }
+      ]
 }
 
 /** Draws `guides` in screen pixels in `color`, with gap labels in the node font. */

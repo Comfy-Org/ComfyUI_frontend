@@ -734,6 +734,7 @@
     "Paste (Clipspace)": "Paste (Clipspace)",
     "Add Node": "Add Node",
     "Hide Link": "Hide Link",
+    "Hide Links": "Hide Links",
     "Show Link": "Show Link",
     "Show Links": "Show Links",
     "Add Group": "Add Group",
@@ -1626,6 +1627,29 @@
     "failedToClearJobs": "Could not clear jobs. Please try again.",
     "initializingAlmostReady": "Initializing - Almost ready",
     "inQueue": "In queue...",
+    "onHold": "On hold",
+    "heldBudgetUsedUp": "Budget used up",
+    "heldBudgetCheckUnavailable": "Held while budgets couldn't be checked",
+    "held": {
+      "resume": "Resume",
+      "select": "Select job",
+      "selectedCount": "{count} selected",
+      "deselectAll": "Deselect all",
+      "resumeSelected": "Resume selected",
+      "stillOnHold": "Jobs are still on hold",
+      "checkUnavailable": "Budgets couldn't be checked. Try again in a moment.",
+      "spendDenied": "This workspace can't spend credits right now. Check its credits and billing, then resume again.",
+      "noFreeSlot": "Too many jobs are running at once. Resume again when a running job finishes.",
+      "notMoved": "Some jobs couldn't be resumed. Try again in a moment.",
+      "resumeFailed": "Couldn't resume jobs. Try again in a moment.",
+      "cardTitle": "{n} job on hold | {n} jobs on hold",
+      "cardDescription": "Held jobs don't start on their own, even after a budget is raised or a new month starts. Resume them when you're ready.",
+      "cardDescriptionNoResume": "Held jobs don't start on their own. Contact a workspace owner to resume them.",
+      "dismiss": "Dismiss",
+      "resumeAll": "Resume all",
+      "resultResumed": "{n} job resumed. | {n} jobs resumed.",
+      "resultStillHeld": "{n} is still on hold. | {n} are still on hold."
+    },
     "jobAddedToQueue": "Job queued",
     "jobQueueing": "Job queuing",
     "completedIn": "Finished in {duration}",
@@ -2758,6 +2782,7 @@
     "dropFileError": "Unable to process dropped item: {error}",
     "failedToRegisterSubgraph": "Failed to register subgraph",
     "assetDropFailed": "Unable to load the dropped asset",
+    "altDropHint": "Tip: hold Alt (Option on Mac) while dropping to add the file as a Load node instead of opening its workflow.",
     "missingMediaVerificationFailed": "Failed to verify missing media. Some inputs may not be shown in the Issues tab.",
     "missingModelVerificationFailed": "Failed to verify missing models. Some models may not be shown in the Issues tab.",
     "interrupted": "Execution has been interrupted",
@@ -3567,6 +3592,11 @@
             "api_key": "API key",
             "deployment": "Deployment"
           }
+        },
+        "unavailable": {
+          "body": "We couldn't check budgets just now. This is a problem on our side, not your budget.",
+          "tryAgain": "Try again",
+          "tryAgainIn": "Try again in {seconds}s"
         }
       },
       "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",
@@ -4408,6 +4438,9 @@
     "fullLabel": "{build} · {deployment}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
+    "minutesLeft": "~{count} min left",
+    "openBuildOnPlatform": "Open {deployment} on Platform",
+    "openShortcut": "Press O to open it on Platform.",
     "status": {
       "building": "Building",
       "deploying": "Deploying",
@@ -5278,6 +5311,8 @@
     "feedbackTooltip": "Feedback",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} runs left",
     "freeTierPartner": "Partner nodes need a paid plan",
+    "freeTierMaxDuration": "max @:subscription.maxDuration.free each",
+    "freeTierMaxDurationHint": "Each run stops after @:subscription.maxDuration.free and still counts as a run",
     "partnerRunGate": {
       "signInCaption": "Partner nodes require an account",
       "signInToRun": "Sign in to run"
@@ -6653,6 +6688,7 @@
     },
     "dismiss": "Dismiss",
     "latest": "Latest",
+    "scrollableTable": "Scrollable table",
     "copyUnavailable": "Only the current conversation can be copied in this version",
     "beta": "BETA",
     "takeTour": "Take the tour",
