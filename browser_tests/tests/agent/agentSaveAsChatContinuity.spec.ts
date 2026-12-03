@@ -25,6 +25,10 @@ const TURN = {
 } satisfies AgentTurnAccepted
 const PROMPT = 'Help me refine this workflow'
 const SAVED_NAME = 'Portrait Study'
+const LISTED_WORKFLOW = {
+  id: '3e6f6bd7-a3a8-4e06-b474-1a0d17d85a6b',
+  name: 'Landscape Study'
+}
 
 // PM-2721: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24654
 test(
@@ -94,6 +98,9 @@ test(
       .toEqual([`workflows/${SAVED_NAME}.json`])
     workflowSelection.finishSave(true)
     await saving
+    const savedId = workflowSelection.savedWorkflowId(SAVED_NAME)
+    expect(savedId).toBeDefined()
+    expect(savedId).not.toBe(TURN.workflow_id)
     const savedTab = topbar.getWorkflowTab(SAVED_NAME)
     await expect(savedTab.and(topbar.getActiveTab())).toBeVisible()
 
@@ -102,20 +109,22 @@ test(
     await expect(savedTab.and(topbar.getActiveTab())).toHaveCount(0)
     await expect(panel.userMessageBubbles).toHaveCount(0)
 
-    // Opening the mention picker refreshes the workflow list before returning.
+    // This workflow has no tab, so its menu item can only come from the
+    // refreshed listing that also contains the saved workflow's new ID.
+    workflowSelection.addListedWorkflow(LISTED_WORKFLOW)
     await panel.composer.fill('@')
-    await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/workflows' && response.ok()
-      ),
-      panel.root
-        .getByRole('menuitem', {
-          name: enMessages.agent.workflows,
-          exact: true
-        })
-        .click()
-    ])
+    await panel.root
+      .getByRole('menuitem', { name: enMessages.agent.workflows, exact: true })
+      .click()
+    await expect(
+      panel.root.getByRole('menuitem', {
+        name: LISTED_WORKFLOW.name,
+        exact: true
+      })
+    ).toBeVisible()
+    await expect(
+      panel.root.getByRole('menuitem', { name: SAVED_NAME, exact: true })
+    ).toBeVisible()
     await panel.composer.fill('')
 
     await savedTab.click()
