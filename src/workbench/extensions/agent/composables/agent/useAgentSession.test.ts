@@ -6723,6 +6723,77 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('does not treat an answer receipt as delivery of a newer approval card', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      const rest = fakeRest({
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+          ]
+        )
+      })
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      useAgentConversationStore().hydrate([parkedRow()])
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+      await expect(
+        session.answerAsk('turn-1:call-1', { selected: ['run'] })
+      ).resolves.toBe(true)
+      await vi.advanceTimersByTimeAsync(1_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps an accepted approval disabled on a stale multi-row hydrate', async () => {
+    const rest = parkedOnApprovalRest()
+    vi.mocked(rest.answerAsk).mockResolvedValue({ status: 'answered' })
+    const { source, status, emit } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const askId = 'turn-1:call-1'
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+
+    const store = useAgentConversationStore()
+    store.hydrate([
+      parkedRow(),
+      {
+        ...historyRow(3, 'assistant', 'msg-1', '', 'later-row'),
+        status: 'streaming'
+      }
+    ])
+    expect(store.answeringAskIds.has(askId)).toBe(true)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    store.setAskAnswering(askId, false)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(rest.answerAsk).toHaveBeenCalledTimes(1)
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
