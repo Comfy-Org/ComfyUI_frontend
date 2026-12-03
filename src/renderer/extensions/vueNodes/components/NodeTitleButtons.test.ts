@@ -7,13 +7,18 @@ import { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import NodeTitleButtons from './NodeTitleButtons.vue'
 
 describe('NodeTitleButtons', () => {
-  it('names each button by its label, or by its text when it has none, and emits the clicked button', async () => {
+  it('names each button by its label, or by its name when it has none, and emits the clicked button', async () => {
     const help = new LGraphButton({
       name: 'help',
       text: '\ue93b',
-      label: 'Show help'
+      label: 'Show help',
+      iconClass: 'icon-[lucide--circle-help]'
     })
-    const pin = new LGraphButton({ name: 'pin', text: 'Pin' })
+    const pin = new LGraphButton({
+      name: 'pin',
+      text: '',
+      iconClass: 'icon-[lucide--pin]'
+    })
     const { emitted } = render(NodeTitleButtons, {
       props: { buttons: [help, pin] }
     })
@@ -22,7 +27,7 @@ describe('NodeTitleButtons', () => {
       'title',
       'Show help'
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Pin' }))
+    await userEvent.click(screen.getByRole('button', { name: 'pin' }))
 
     expect(emitted('click')).toEqual([[pin]])
   })

@@ -807,9 +807,7 @@ const lgraphNode = computed(resolveLGraphNode)
 
 const titleButtons = computed(
   () =>
-    lgraphNode.value?.title_buttons.filter(
-      (button) => button.visible && button.name !== 'enter_subgraph'
-    ) ?? []
+    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? []
 )
 
 function handleTitleButtonClick(button: LGraphButton) {

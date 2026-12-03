@@ -15,7 +15,13 @@ test.describe(
           name: 'TestTitleButtons',
           nodeCreated(node) {
             if (node.comfyClass !== 'ImageScale') return
-            node.addTitleButton({ name: 'help', text: '?', label: 'Show help' })
+            node.addTitleButton({
+              name: 'help',
+              text: '?',
+              label: 'Show help',
+              iconClass: 'icon-[lucide--circle-help]'
+            })
+            node.addTitleButton({ name: 'canvas-only', text: '!' })
             node.onTitleButtonClick = (button) => {
               node.title = `Clicked ${button.name}`
             }
@@ -31,7 +37,8 @@ test.describe(
       const button = node.root.getByRole('button', { name: 'Show help' })
 
       await test.step('the button renders in the node header', async () => {
-        await expect(button).toHaveText('?')
+        await expect(button).toBeVisible()
+        await expect(node.root.getByTestId('node-title-button')).toHaveCount(1)
         await expect(
           comfyPage.vueNodes
             .getNodeByTitle('KSampler')
@@ -52,11 +59,16 @@ test.describe(
         await comfyPage.page.evaluate(() => {
           window
             .app!.graph.nodes.find((n) => n.comfyClass === 'ImageScale')!
-            .addTitleButton({ name: 'pin', text: 'P', label: 'Pin preview' })
+            .addTitleButton({
+              name: 'pin',
+              text: 'P',
+              label: 'Pin preview',
+              iconClass: 'icon-[lucide--pin]'
+            })
         })
         await expect(
           node.root.getByRole('button', { name: 'Pin preview' })
-        ).toHaveText('P')
+        ).toBeVisible()
       })
     })
   }

@@ -9,18 +9,16 @@ const emit = defineEmits<{ click: [button: LGraphButton] }>()
 <template>
   <Button
     v-for="button in buttons"
-    :key="button.name ?? button.text"
-    size="fit-sm"
+    :key="button.name ?? button.iconClass"
+    size="icon-sm"
     variant="inherit"
-    class="z-40 shrink-0 font-[PrimeIcons,sans-serif]"
-    :style="{ fontSize: `${button.fontSize}px` }"
-    :aria-label="button.label ?? button.text"
+    class="z-40 shrink-0"
+    :icon="button.iconClass"
+    :aria-label="button.label ?? button.name"
     :title="button.label"
     data-testid="node-title-button"
     @pointerdown.stop
     @dblclick.stop
     @click.stop="emit('click', button)"
-  >
-    {{ button.text }}
-  </Button>
+  />
 </template>
