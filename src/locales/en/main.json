@@ -4595,6 +4595,20 @@
     "nothingChanged": "Nothing changed: {deployment} still runs v{version}.",
     "nothingChangedNoVersion": "Nothing changed: {deployment} still runs as before.",
     "updateUnfinished": "{deployment} didn't finish updating to v{version}.",
+    "buildFailure": {
+      "repositoryNotFound": "Couldn't find {repository}. Check the address and that the repository is public.",
+      "versionNotFound": "{pack} has no version {version}.",
+      "packUnavailable": "Couldn't fetch {pack}.",
+      "repositoryPrivate": "A custom node's GitHub repository is missing or private.",
+      "commitMissing": "A custom node is pinned to a commit its repository doesn't have.",
+      "dependencies": "The custom nodes' dependencies couldn't be installed together.",
+      "download": "A custom node or model couldn't be downloaded.",
+      "comfyuiStart": "ComfyUI didn't start with these custom nodes.",
+      "nodeTest": "A custom node failed its test.",
+      "packageIndex": "The Python package index was down. Try again in a few minutes.",
+      "tooLong": "The build took too long and was stopped.",
+      "stopped": "The build was stopped."
+    },
     "viewDetails": "View details",
     "updateShortcut": "Press E to update it."
   },
