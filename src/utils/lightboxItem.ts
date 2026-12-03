@@ -3,14 +3,14 @@ import {
   getMediaTypeFromFilename,
   htmlVideoTypeForFilename
 } from '@/utils/formatUtil'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   isAudioResult,
   isImageResult,
   isTextResult,
   isVideoResult,
   resultItemHtmlVideoType
-} from '@/utils/resultItem'
+} from '@comfyorg/api-client/results/resultItem'
 import { resultItemUrl, vhsAdvancedPreviewUrl } from '@/utils/resultItemUrl'
 
 export interface LightboxEntry<TSource> {

@@ -463,6 +463,45 @@ describe('replyAssetLightboxItem', () => {
     }
   )
 
+  it.for([
+    { isCloud: true, url: '/api/view?filename=a.mp4&type=output' },
+    { isCloud: false, url: '/api/assets/abc/content' },
+    { isCloud: false, url: 'https://cdn.example.com/out/a.mp4' },
+    {
+      isCloud: false,
+      url: 'https://other.example.com/api/view?filename=a.mp4&type=output'
+    }
+  ])(
+    'plays only the source url for $url (Cloud: $isCloud)',
+    ({ isCloud, url }) => {
+      distribution.isCloud = isCloud
+
+      expect(
+        replyAssetLightboxItem({ url, filename: 'a.mp4', kind: 'video' })
+      ).toEqual({ kind: 'video', url, mimeType: 'video/mp4' })
+    }
+  )
+
+  it.for([
+    { type: 'temp', expected: 'temp' },
+    { type: 'bogus', expected: 'output' }
+  ])(
+    'offers a VHS preview of the /view file off Cloud (type $type)',
+    ({ type, expected }) => {
+      const item = replyAssetLightboxItem({
+        url: `/api/view?filename=clip.mp4&subfolder=video&type=${type}`,
+        filename: 'clip.mp4',
+        kind: 'video'
+      })
+
+      expect(item).toMatchObject({
+        advancedPreviewUrl: expect.stringContaining(
+          `/viewvideo?filename=clip.mp4&type=${expected}&subfolder=video`
+        )
+      })
+    }
+  )
+
   it('has no lightbox item for a 3D asset, which its own viewer handles', () => {
     expect(
       replyAssetLightboxItem({

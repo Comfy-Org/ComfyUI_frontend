@@ -3,15 +3,22 @@
     ref="video"
     controls
     :autoplay="autoplay"
+    data-testid="lightbox-video"
     class="max-h-[90vh] max-w-[90vw]"
+    @error="onSourceError"
   >
-    <source data-testid="lightbox-video-source" :src :type="sourceType" />
+    <source
+      data-testid="lightbox-video-source"
+      :src
+      :type="sourceType"
+      @error="onSourceError"
+    />
     {{ $t('g.videoFailedToLoad') }}
   </video>
 </template>
 
 <script setup lang="ts">
-import { computed, onActivated, useTemplateRef } from 'vue'
+import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -40,8 +47,13 @@ const vhsAdvancedPreviews = computed(
     settingStore.get('VHS.AdvancedPreviews') !== 'Never'
 )
 
+const advancedPreviewFailed = ref(false)
+
 const useAdvancedPreview = computed(
-  () => vhsAdvancedPreviews.value && advancedPreviewUrl !== undefined
+  () =>
+    vhsAdvancedPreviews.value &&
+    advancedPreviewUrl !== undefined &&
+    !advancedPreviewFailed.value
 )
 
 const src = computed(() =>
@@ -50,4 +62,10 @@ const src = computed(() =>
 const sourceType = computed(() =>
   useAdvancedPreview.value ? 'video/webm' : mimeType
 )
+
+function onSourceError(): void {
+  if (useAdvancedPreview.value && url) advancedPreviewFailed.value = true
+}
+
+watch(src, () => videoElement.value?.load(), { flush: 'post' })
 </script>

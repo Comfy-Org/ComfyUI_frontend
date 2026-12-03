@@ -1,9 +1,11 @@
 import type { Token } from 'marked'
 
 import { isMediaRoute } from '@comfyorg/api-client/sessionMediaUrl'
+import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { isLoopbackHost } from '@/utils/hostWhitelist'
 import type { LightboxItem } from '@/types/lightboxItem'
+import { vhsAdvancedPreviewUrl } from '@/utils/resultItemUrl'
 import type { MediaType } from '@/utils/formatUtil'
 import {
   getMediaTypeFromFilename,
@@ -264,6 +266,36 @@ export function htmlReplyAssets(html: string): ReplyAsset[] {
   return out
 }
 
+const RESULT_ITEM_TYPES = ['input', 'output', 'temp'] as const
+type ReplyResultItemType = (typeof RESULT_ITEM_TYPES)[number]
+
+function isResultItemType(value: string | null): value is ReplyResultItemType {
+  return RESULT_ITEM_TYPES.some((type) => type === value)
+}
+
+function viewQueryFor(url: string, filename: string): URLSearchParams | null {
+  const parsed = parseUrl(url, window.location.origin)
+  if (!parsed || parsed.origin !== window.location.origin) return null
+  if (!parsed.pathname.endsWith('/view')) return null
+  if (parsed.searchParams.get('filename') !== filename) return null
+  return parsed.searchParams
+}
+
+function advancedPreviewUrlFor(
+  url: string,
+  filename: string
+): string | undefined {
+  if (isCloud) return undefined
+  const view = viewQueryFor(url, filename)
+  if (!view) return undefined
+  const type = view.get('type')
+  return vhsAdvancedPreviewUrl({
+    filename,
+    subfolder: view.get('subfolder') ?? '',
+    type: isResultItemType(type) ? type : 'output'
+  })
+}
+
 export function replyAssetLightboxItem(
   asset: ReplyAsset
 ): LightboxItem | undefined {
@@ -275,7 +307,8 @@ export function replyAssetLightboxItem(
       return {
         kind: 'video',
         url,
-        mimeType: htmlVideoTypeForFilename(filename)
+        mimeType: htmlVideoTypeForFilename(filename),
+        advancedPreviewUrl: advancedPreviewUrlFor(url, filename)
       }
     case 'audio':
       return { kind: 'audio', url }

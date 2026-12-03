@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/vue'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -56,5 +56,31 @@ describe('LightboxVideo', () => {
 
     expect(source.getAttribute('src')).toBe(src)
     expect(source.getAttribute('type')).toBe(type)
+  })
+
+  it.for(['lightbox-video-source', 'lightbox-video'])(
+    'falls back to the item url when %s reports an error',
+    async (testId) => {
+      setVhsAdvancedPreviews(true)
+      const load = vi
+        .spyOn(HTMLMediaElement.prototype, 'load')
+        .mockImplementation(() => {})
+      const source = renderSource(video)
+
+      await fireEvent.error(screen.getByTestId(testId))
+
+      expect(source.getAttribute('src')).toBe(video.url)
+      expect(source.getAttribute('type')).toBe(video.mimeType)
+      expect(load).toHaveBeenCalledOnce()
+    }
+  )
+
+  it('keeps the failed VHS preview when there is nothing to fall back to', async () => {
+    setVhsAdvancedPreviews(true)
+    const source = renderSource({ ...video, url: '' })
+
+    await fireEvent.error(source)
+
+    expect(source.getAttribute('src')).toBe(video.advancedPreviewUrl)
   })
 })

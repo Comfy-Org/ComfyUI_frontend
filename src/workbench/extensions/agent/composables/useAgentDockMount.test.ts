@@ -724,6 +724,45 @@ describe('useAgentDockMount', () => {
         expect(freshReads()).toBe(1)
       })
 
+      it('holds the standing out-of-credits card until the acceptance read settles', async () => {
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        let finishRead = (_adopted: boolean): void => {}
+        fetchStatusFresh.mockImplementationOnce(
+          () =>
+            new Promise<boolean>((resolve) => {
+              finishRead = resolve
+            })
+        )
+
+        consent.confirmedAcceptances += 1
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        await settleRefreshes()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        finishRead(true)
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+      })
+
+      it('releases the standing card hold when the acceptance read fails', async () => {
+        const failure = new Error('status read failed')
+        const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+        fetchStatusFresh.mockRejectedValueOnce(failure)
+
+        consent.confirmedAcceptances += 1
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
+        expect(reportError).toHaveBeenCalledWith(failure, {
+          errorType: 'error_refreshing_agent_billing_status',
+          surface: 'agent'
+        })
+      })
+
       it('passes the acceptance read the option that detaches an in-flight read', async () => {
         const { consent, fetchStatusFresh } = mountWithFreshBilling()
 
@@ -753,6 +792,13 @@ describe('useAgentDockMount', () => {
         const { consent, store, fetchStatus, fetchStatusFresh } =
           mountWithFreshBilling()
         fetchStatusFresh.mockResolvedValueOnce(false)
+        let finishRetry = (_adopted: boolean): void => {}
+        fetchStatusFresh.mockImplementationOnce(
+          () =>
+            new Promise<boolean>((resolve) => {
+              finishRetry = resolve
+            })
+        )
 
         consent.confirmedAcceptances += 1
         await nextTick()
@@ -763,12 +809,58 @@ describe('useAgentDockMount', () => {
         )
         expect(fetchStatusFresh).toHaveBeenNthCalledWith(1, { fresh: true })
         expect(fetchStatus).not.toHaveBeenCalled()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+        finishRetry(true)
+        await vi.waitFor(() =>
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        )
       })
 
       it('starts the open read when the acceptance read times out', async () => {
         vi.useFakeTimers()
         try {
           const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+          fetchStatusFresh.mockImplementationOnce(() => new Promise(() => {}))
+          let finishRetry = (_adopted: boolean): void => {}
+          fetchStatusFresh.mockImplementationOnce(
+            () =>
+              new Promise<boolean>((resolve) => {
+                finishRetry = resolve
+              })
+          )
+
+          consent.confirmedAcceptances += 1
+          await nextTick()
+          store.isOpen = true
+          await nextTick()
+          await vi.advanceTimersByTimeAsync(10_000)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+          await vi.advanceTimersByTimeAsync(5_000)
+
+          expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
+          expect(fetchStatusFresh).toHaveBeenNthCalledWith(2, { fresh: true })
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          finishRetry(true)
+          await vi.advanceTimersByTimeAsync(0)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      })
+
+      it('releases the hold when a timed-out acceptance read adopts late', async () => {
+        vi.useFakeTimers()
+        try {
+          const { consent, store, fetchStatusFresh } = mountWithFreshBilling()
+          let finishAcceptance = (_adopted: boolean): void => {}
+          fetchStatusFresh.mockImplementationOnce(
+            () =>
+              new Promise<boolean>((resolve) => {
+                finishAcceptance = resolve
+              })
+          )
           fetchStatusFresh.mockImplementationOnce(() => new Promise(() => {}))
 
           consent.confirmedAcceptances += 1
@@ -778,7 +870,11 @@ describe('useAgentDockMount', () => {
           await vi.advanceTimersByTimeAsync(15_000)
 
           expect(fetchStatusFresh).toHaveBeenCalledTimes(2)
-          expect(fetchStatusFresh).toHaveBeenNthCalledWith(2, { fresh: true })
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+          finishAcceptance(true)
+          await vi.advanceTimersByTimeAsync(0)
+          expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
         } finally {
           vi.useRealTimers()
         }
@@ -845,12 +941,34 @@ describe('useAgentDockMount', () => {
         })
         useAgentDockMount()
 
+        const store = useAgentPanelStore()
         useAgentConsentStore().confirmedAcceptances += 1
         await nextTick()
 
         expect(fetchStatus).toHaveBeenCalledWith({ fresh: true })
         expect(fetchStatusFresh).not.toHaveBeenCalled()
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
       })
+    })
+
+    it('holds the standing card until the fallback acceptance read settles', async () => {
+      const { consent, fetchStatus } = mountWithBilling()
+      let finishRead = (): void => {}
+      fetchStatus.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishRead = resolve
+          })
+      )
+      const store = useAgentPanelStore()
+
+      consent.confirmedAcceptances += 1
+      expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(true)
+
+      finishRead()
+      await vi.waitFor(() =>
+        expect(store.hasPendingFundsRecheck('anonymous:none')).toBe(false)
+      )
     })
 
     it('reports a failed refresh without rejecting', async () => {

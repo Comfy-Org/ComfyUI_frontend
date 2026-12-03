@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { LightboxItem } from '@/types/lightboxItem'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { fileLightboxItem, resultLightboxEntries } from '@/utils/lightboxItem'
 
 describe('fileLightboxItem', () => {

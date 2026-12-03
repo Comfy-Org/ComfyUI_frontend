@@ -228,7 +228,7 @@ import {
   getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
 import type { LightboxItem } from '@/types/lightboxItem'
 import { fileLightboxItem, toLightboxEntries } from '@/utils/lightboxItem'

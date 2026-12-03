@@ -458,8 +458,7 @@ describe('NodeSlots.vue', () => {
     node.addInput('unlinked', 'FAKE')
     graph.add(node)
     upstream.connect(0, node, 0)
-    vi.spyOn(app, 'isGraphReady', 'get').mockReturnValue(true)
-    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
     const { container } = renderSlots(
       makeNodeData({
