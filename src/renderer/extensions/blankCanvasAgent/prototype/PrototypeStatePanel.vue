@@ -91,7 +91,8 @@ const {
   thumbnailEdge,
   version,
   actions,
-  emptyRow
+  emptyRow,
+  rowStates
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -156,9 +157,13 @@ const emptyRowOptions = [
   { value: 'below', label: label('emptyRowBelow') },
   { value: 'above', label: label('emptyRowAbove') }
 ] as const
+const rowStatesOptions = [
+  { value: 'tint', label: label('rowStatesTint') },
+  { value: 'muted', label: label('rowStatesMuted') }
+] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions', 'emptyRow'])
+const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates'])
 
 const allRows = computed(() => [
   {
@@ -181,6 +186,13 @@ const allRows = computed(() => [
     value: emptyRow.value,
     options: emptyRowOptions,
     pick: picker(emptyRowOptions, (next) => (emptyRow.value = next))
+  },
+  {
+    key: 'rowStates',
+    label: label('rowStates'),
+    value: rowStates.value,
+    options: rowStatesOptions,
+    pick: picker(rowStatesOptions, (next) => (rowStates.value = next))
   },
   {
     key: 'user',

@@ -6552,7 +6552,10 @@
       "actionsChips": "Chips",
       "emptyRow": "Empty workflow row",
       "emptyRowAbove": "Above list",
-      "emptyRowBelow": "Below list"
+      "emptyRowBelow": "Below list",
+      "rowStates": "Row states",
+      "rowStatesTint": "Foreground tint",
+      "rowStatesMuted": "Muted"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",

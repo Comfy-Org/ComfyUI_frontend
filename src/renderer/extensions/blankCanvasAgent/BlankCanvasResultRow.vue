@@ -8,10 +8,10 @@
         resultRowClass,
         'group/row',
         // In the results menu the highlight follows the pointer, so there is
-        // one state; elsewhere rows show a lighter fill on hover.
-        // muted/50 and muted were picked for light-mode contrast; accent/60 barely shows there.
-        followsPointer ? 'hover:bg-transparent' : 'hover:bg-muted/50',
-        active && 'bg-muted hover:bg-muted',
+        // one state; elsewhere rows show a lighter fill on hover. The fills
+        // come from useRowStates, which explains the tokens.
+        followsPointer ? 'hover:bg-transparent' : rowStates.hover,
+        active && rowStates.active,
         busy && 'pointer-events-none opacity-60'
       )
     "
@@ -69,6 +69,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 
+import { useRowStates } from './prototype/rowStates'
 import { resultRowClass, resultRowLeadingClass } from './resultRowStyles'
 
 const {
@@ -89,6 +90,8 @@ const {
 }>()
 
 const emit = defineEmits<{ select: []; hover: [] }>()
+
+const rowStates = useRowStates()
 
 const rowRef = useTemplateRef<InstanceType<typeof Button>>('rowRef')
 watch(

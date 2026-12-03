@@ -15,8 +15,8 @@ export const resultRowClass =
 /**
  * The box that holds a row's thumbnail or icon: plain rows get a bare icon box.
  * The tile is bg-foreground/10 so it stays a step apart from the row at rest,
- * hovered (muted/50) and active (muted). Picked for light-mode
- * contrast; keep it.
+ * hovered and active, in light and dark. It tints the foreground, like the
+ * row states, so it reads over any scrim; keep it.
  */
 export function resultRowLeadingClass(plain: boolean): string {
   return cn(
