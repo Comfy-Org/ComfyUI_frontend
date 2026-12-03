@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import {
@@ -156,6 +158,31 @@ describe('drawNodeBitmap', () => {
     settle()
 
     expect(setDirty).not.toHaveBeenCalled()
+  })
+
+  it('draws a node whose look cannot be read live, and makes no picture of it', () => {
+    node.strokeStyles.broken = () => {
+      throw new Error('broken stroke')
+    }
+
+    expect(drawNodeBitmap(canvas, node, ctx)).toBe(false)
+    settle()
+    expect(drawLive).not.toHaveBeenCalled()
+  })
+
+  it('keeps making pictures of other nodes when one fails to draw, and reports it once', () => {
+    const other = createNode(graph)
+    drawLive.mockImplementation((drawn) => {
+      if (drawn === node) throw new Error('foreground failed')
+    })
+    drawNodeBitmap(canvas, node, ctx)
+    drawNodeBitmap(canvas, other, ctx)
+    settle()
+
+    pan()
+    expect(drawNodeBitmap(canvas, node, ctx)).toBe(false)
+    expect(drawNodeBitmap(canvas, other, ctx)).toBe(true)
+    expect(reportError).toHaveBeenCalledOnce()
   })
 
   it('draws a node live while its upload spinner turns', () => {

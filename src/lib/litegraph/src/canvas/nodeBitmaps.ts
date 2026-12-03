@@ -2,6 +2,7 @@ import type {
   LGraphCanvas,
   LGraphNode
 } from '@comfyorg/graph-model/entityRegistry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { idleSlices } from '@/lib/litegraph/src/canvas/idleSlices'
 import type { IdleSlices } from '@/lib/litegraph/src/canvas/idleSlices'
@@ -11,6 +12,7 @@ import { isViewMoving } from '@/lib/litegraph/src/canvas/viewMotion'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 
 const MARGIN = 12
+let pictureFailureReported = false
 const BADGE_ROOM = 32
 const MAX_SIDE_PIXELS = 4096
 const PIXEL_BUDGET = 48_000_000
@@ -42,6 +44,16 @@ interface NodeBitmap {
   dpr: number
   look: number
   pixels: number
+}
+
+function reportPictureFailure(error: unknown, node: LGraphNode): void {
+  if (pictureFailureReported) return
+  pictureFailureReported = true
+  reportError(error, {
+    surface: 'graph',
+    errorType: 'node_picture_draw_failed',
+    context: { nodeType: node.type }
+  })
 }
 
 function release(bitmap: NodeBitmap): void {
@@ -84,6 +96,7 @@ class NodeBitmapCache {
     if (drawsLive(lgCanvas, node)) return false
 
     const look = nodeLook(lgCanvas, node)
+    if (look === undefined) return false
     const bitmap = this.bitmaps.get(node)
     const current = bitmap?.look === look && bitmap.dpr === lgCanvas.dpr
     if (!current || bitmap.zoom !== zoom) {
@@ -129,13 +142,21 @@ class NodeBitmapCache {
     if (width > MAX_SIDE_PIXELS || height > MAX_SIDE_PIXELS) return undefined
 
     const look = nodeLook(lgCanvas, node)
+    if (look === undefined) return undefined
     const surface = document.createElement('canvas')
     surface.width = Math.max(1, width)
     surface.height = Math.max(1, height)
     const ctx = surface.getContext('2d')
     if (!ctx) return undefined
     ctx.setTransform(scale, 0, 0, scale, -bounds[0] * scale, -bounds[1] * scale)
-    lgCanvas.drawNode(node, ctx)
+    try {
+      lgCanvas.drawNode(node, ctx)
+    } catch (error) {
+      reportPictureFailure(error, node)
+      surface.width = 0
+      surface.height = 0
+      return undefined
+    }
     return {
       surface,
       bounds,
