@@ -39,6 +39,7 @@
                 )
               "
               :preview-url="getJobPreviewUrl(row.job)"
+              image-fetch-priority="low"
               :is-video-preview="isVideoPreviewJob(row.job)"
               :preview-alt="row.job.title"
               :icon-name="row.job.iconName ?? iconForJobState(row.job.state)"
@@ -159,6 +160,7 @@ import type { VirtualJobRow } from './buildVirtualJobRows'
 const HEADER_ROW_HEIGHT = 20
 const GROUP_ROW_GAP = 16
 const JOB_ROW_HEIGHT = 48
+const JOB_THUMBNAIL_SIZE = 128
 const DETAILS_SHOW_DELAY_MS = 200
 const DETAILS_HIDE_DELAY_MS = 150
 
@@ -390,7 +392,9 @@ function getPreviewOutput(job: JobListItem) {
 function getJobPreviewUrl(job: JobListItem) {
   const preview = getPreviewOutput(job)
   if (preview && (isImageResult(preview) || isVideoResult(preview))) {
-    return resultItemPreviewUrl(preview)
+    return resultItemPreviewUrl(preview, {
+      localThumbnailSize: JOB_THUMBNAIL_SIZE
+    })
   }
   return job.iconImageUrl
 }
