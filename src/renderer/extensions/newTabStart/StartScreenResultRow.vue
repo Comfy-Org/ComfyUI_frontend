@@ -8,6 +8,7 @@
         active
           ? 'bg-foreground/12 hover:bg-foreground/12'
           : 'hover:bg-foreground/8',
+        !plain && 'min-h-12.5',
         busy && 'pointer-events-none opacity-60'
       )
     "
