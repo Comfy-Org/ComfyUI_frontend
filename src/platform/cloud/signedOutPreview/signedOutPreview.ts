@@ -4,6 +4,7 @@ import {
 } from '@comfyorg/api-client/abortSignal'
 import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { AssetInfo } from '@comfyorg/ingest-types'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
@@ -21,6 +22,7 @@ const admittedShareId = ref<string | null>(null)
 const probes = new Map<string, Promise<ProbeOutcome>>()
 let latestAdmission = 0
 let blockedHandler: () => void = () => {}
+let guestShareFiles: ReadonlyMap<string, string> = new Map()
 
 export function signedOutPreviewShareId(): string | null {
   return admittedShareId.value
@@ -84,6 +86,36 @@ export async function admitSignedOutPreview(
   admittedShareId.value = shareId
   safeSessionStorage.setItem(ADMITTED_SHARE_KEY, shareId)
   return true
+}
+
+function storedFileName(url: string): string | undefined {
+  try {
+    return new URL(url).pathname.split('/').at(-1) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+function guestFileEntries({
+  name,
+  preview_url: url
+}: AssetInfo): [string, string][] {
+  if (!url) return []
+  const stored = storedFileName(url)
+  return stored
+    ? [
+        [name, url],
+        [stored, url]
+      ]
+    : [[name, url]]
+}
+
+export function rememberGuestShareFiles(assets: readonly AssetInfo[]) {
+  guestShareFiles = new Map(assets.flatMap(guestFileEntries))
+}
+
+export function guestShareFileUrl(filename: string): string | undefined {
+  return isSignedOutPreview() ? guestShareFiles.get(filename) : undefined
 }
 
 function sharePath(shareId: string): string {
