@@ -9,6 +9,7 @@ import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
@@ -33,10 +34,23 @@ export interface SharedReportInputs {
  * whatever could be collected. Never fails: a partial report is more useful than none, and the
  * caller cannot tell the difference anyway because `generateErrorReport` handles the nulls.
  *
+ * The workflow is serialized before the first await, so a workflow switch while logs or stats
+ * load cannot pair another workflow's graph with this error. Each missing input is reported
+ * once with a fixed message, never with the collected contents.
+ *
  * Exported so the agent's attached report is built from the same inputs the panel displays,
  * rather than a second assembly that drifts from this one (ADR-AGENT-ERRORS-0059).
  */
 export async function collectReportInputs(): Promise<SharedReportInputs> {
+  const workflow = (() => {
+    try {
+      return useApp().rootGraph.serialize()
+    } catch {
+      reportMissingInput('workflow')
+      return null
+    }
+  })()
+
   const systemStatsStore = useSystemStatsStore()
   if (!systemStatsStore.systemStats) {
     if (systemStatsStore.isLoading) {
@@ -44,26 +58,29 @@ export async function collectReportInputs(): Promise<SharedReportInputs> {
     } else {
       try {
         await systemStatsStore.refetchSystemStats()
-      } catch (e) {
-        console.warn('Failed to fetch system stats for error report:', e)
+      } catch {
+        reportMissingInput('system_stats')
       }
     }
   }
 
-  const serverLogs = await api
-    .getLogs()
-    .catch(() => 'Failed to retrieve server logs')
-
-  const workflow = (() => {
-    try {
-      return useApp().rootGraph.serialize()
-    } catch (e) {
-      console.warn('Failed to serialize workflow for error report:', e)
-      return null
-    }
-  })()
+  const serverLogs = await api.getLogs().catch(() => {
+    reportMissingInput('server_logs')
+    return 'Failed to retrieve server logs'
+  })
 
   return { systemStats: systemStatsStore.systemStats, serverLogs, workflow }
+}
+
+type ReportInput = 'workflow' | 'system_stats' | 'server_logs'
+
+function reportMissingInput(input: ReportInput): void {
+  reportError(new Error(`Error report input unavailable: ${input}`), {
+    surface: 'platform',
+    errorType: `error_report_${input}_unavailable`,
+    level: 'warning',
+    sentryMode: 'once_per_page'
+  })
 }
 
 export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {

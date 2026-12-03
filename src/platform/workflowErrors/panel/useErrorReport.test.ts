@@ -19,9 +19,14 @@ async function flushPromises() {
 const mocks = vi.hoisted(() => {
   return {
     serialize: vi.fn(),
-    generateErrorReport: vi.fn()
+    generateErrorReport: vi.fn(),
+    reportError: vi.fn()
   }
 })
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mocks.reportError
+}))
 
 vi.mock(import('@/scripts/api'))
 
@@ -212,7 +217,14 @@ describe('useErrorReport', () => {
       expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
-    expect(console.warn).toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledOnce()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      new Error('Error report input unavailable: system_stats'),
+      expect.objectContaining({
+        errorType: 'error_report_system_stats_unavailable',
+        level: 'warning'
+      })
+    )
   })
 
   it('still generates a report when workflow serialization throws', async () => {
@@ -234,8 +246,74 @@ describe('useErrorReport', () => {
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ workflow: null, serverLogs: 'logs' })
     )
-    expect(console.warn).toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledOnce()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      new Error('Error report input unavailable: workflow'),
+      expect.objectContaining({
+        errorType: 'error_report_workflow_unavailable'
+      })
+    )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
+  })
+
+  it('reports a failed log fetch once and keeps the degraded report', async () => {
+    const store = useSystemStatsStore()
+    store.systemStats = sampleSystemStats
+    vi.mocked(api.getLogs).mockRejectedValue(
+      new Error('GET /logs failed: synthetic-log-secret')
+    )
+    mocks.serialize.mockReturnValue({ nodes: [] })
+    mocks.generateErrorReport.mockReturnValue('partial report')
+
+    const { displayedDetailsMap } = useErrorReport(
+      makeCard({
+        errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      })
+    )
+    await flushPromises()
+
+    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+      expect.objectContaining({ serverLogs: 'Failed to retrieve server logs' })
+    )
+    expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
+    expect(mocks.reportError).toHaveBeenCalledOnce()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      new Error('Error report input unavailable: server_logs'),
+      expect.objectContaining({
+        errorType: 'error_report_server_logs_unavailable'
+      })
+    )
+    expect(JSON.stringify(mocks.reportError.mock.calls)).not.toContain(
+      'synthetic-log-secret'
+    )
+  })
+
+  it('serializes the workflow that was active before the inputs were awaited', async () => {
+    const store = useSystemStatsStore()
+    store.systemStats = sampleSystemStats
+    let activeGraph = { nodes: ['errored workflow'] }
+    mocks.serialize.mockImplementation(() => activeGraph)
+    let releaseLogs: (logs: string) => void = () => {}
+    vi.mocked(api.getLogs).mockReturnValue(
+      new Promise<string>((resolve) => {
+        releaseLogs = resolve
+      })
+    )
+    mocks.generateErrorReport.mockReturnValue('report')
+
+    useErrorReport(
+      makeCard({
+        errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
+      })
+    )
+    await flushPromises()
+    activeGraph = { nodes: ['another workflow'] }
+    releaseLogs('logs')
+    await flushPromises()
+
+    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow: { nodes: ['errored workflow'] } })
+    )
   })
 
   it('falls back to original error.details when generateErrorReport throws', async () => {

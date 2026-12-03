@@ -7,7 +7,12 @@ import type { collectReportInputs } from './useErrorReport'
 
 const mocks = vi.hoisted(() => ({
   collectReportInputs: vi.fn<typeof collectReportInputs>(),
-  generateErrorReport: vi.fn()
+  generateErrorReport: vi.fn(),
+  reportError: vi.fn()
+}))
+
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
+  reportError: mocks.reportError
 }))
 
 vi.mock(import('./useErrorReport'), () => ({
@@ -70,10 +75,28 @@ describe('buildErrorReportForHandoff', () => {
       expect.objectContaining({
         exceptionMessage: 'boom',
         traceback: 'trace',
-        serverLogs: INPUTS.serverLogs,
         workflow: INPUTS.workflow
       })
     )
+    expect(mocks.reportError).not.toHaveBeenCalled()
+  })
+
+  it('redacts plain-text server logs before they leave in the report', async () => {
+    mocks.collectReportInputs.mockResolvedValue({
+      ...INPUTS,
+      serverLogs:
+        'loading model\nrequest failed token=synthetic-log-secret\nretrying'
+    })
+
+    await buildErrorReportForHandoff([
+      card([{ message: 'boom', isRuntimeError: true }])
+    ])
+
+    const [{ serverLogs }] = mocks.generateErrorReport.mock.calls[0]
+    expect(serverLogs).not.toContain('synthetic-log-secret')
+    expect(serverLogs).toContain('token=[redacted by the debug report]')
+    expect(serverLogs).toContain('loading model')
+    expect(serverLogs).toContain('retrying')
   })
 
   it('attaches nothing when no error is a runtime error', async () => {
@@ -136,17 +159,37 @@ describe('buildErrorReportForHandoff', () => {
       '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
         '\n\n---\n\nREPORT(second)'
     )
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      new Error('Error report sections unavailable'),
+      expect.objectContaining({
+        errorType: 'agent_error_report_partial',
+        context: { failed: 1, total: 2 }
+      })
+    )
   })
 
-  it('returns nothing when every section throws', async () => {
+  it('reports, without its contents, a report whose every section throws', async () => {
+    // The inline summary is still attached, so the handoff proceeds without a file; the
+    // failure is reported so it is distinguishable from an error that needed no report.
     mocks.generateErrorReport.mockImplementation(() => {
-      throw new Error('bad workflow')
+      throw new Error('bad workflow synthetic-section-secret')
     })
 
     const report = await buildErrorReportForHandoff([
-      card([{ message: 'boom', isRuntimeError: true }])
+      card([{ message: 'synthetic-message-secret', isRuntimeError: true }])
     ])
 
     expect(report).toBeUndefined()
+    expect(mocks.reportError).toHaveBeenCalledOnce()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      new Error('Error report sections unavailable'),
+      expect.objectContaining({
+        errorType: 'agent_error_report_unavailable',
+        context: { failed: 1, total: 1 }
+      })
+    )
+    const telemetry = JSON.stringify(mocks.reportError.mock.calls)
+    expect(telemetry).not.toContain('synthetic-section-secret')
+    expect(telemetry).not.toContain('synthetic-message-secret')
   })
 })

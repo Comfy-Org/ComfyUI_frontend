@@ -1,4 +1,6 @@
+import { sanitizeDiagnosticText } from '@/platform/telemetry/redact'
 import { generateErrorReport } from '@/utils/errorReportUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import { collectReportInputs } from './useErrorReport'
@@ -27,6 +29,9 @@ export async function buildErrorReportForHandoff(
   // Never bails on partial inputs: `generateErrorReport` accepts a null workflow and null
   // system stats, and a degraded report still carries the logs and traceback the summary drops.
   const inputs = await collectReportInputs()
+  // The panel shows plain-text logs as-is, but this report leaves the browser, so the logs get
+  // the same redaction as the report's other free text.
+  const serverLogs = sanitizeDiagnosticText(inputs.serverLogs)
 
   const sections = runtime.map(({ card, error }) => {
     try {
@@ -40,17 +45,29 @@ export async function buildErrorReportForHandoff(
           nodeId: card.nodeId,
           nodeType: card.title,
           systemStats: inputs.systemStats,
-          serverLogs: inputs.serverLogs,
+          serverLogs,
           workflow: inputs.workflow
         })
       }
     } catch (e) {
-      console.warn('Failed to generate error report for handoff:', e)
       return { built: false, text: unavailableSection(card, e) }
     }
   })
 
-  if (!sections.some((section) => section.built)) return undefined
+  const failed = sections.filter((section) => !section.built).length
+  if (failed > 0) {
+    // Counts only: the sections and their causes can carry the user's error text.
+    reportError(new Error('Error report sections unavailable'), {
+      surface: 'agent',
+      errorType:
+        failed === sections.length
+          ? 'agent_error_report_unavailable'
+          : 'agent_error_report_partial',
+      level: 'warning',
+      context: { failed, total: sections.length }
+    })
+  }
+  if (failed === sections.length) return undefined
   return sections.map((section) => section.text).join('\n\n---\n\n')
 }
 
