@@ -1834,6 +1834,31 @@ describe('ChangeTracker', () => {
       expect(nextNode.id).toBe('2')
     })
 
+    it('saves a legacy workflow with a non-numeric node counter unchanged after Undo', async () => {
+      const graph = app.rootGraph
+      graph.clear()
+      const legacyGraph = { ...graph.serialize(), last_node_id: 'legacy' }
+      const legacyState = await requireValidWorkflow(legacyGraph)
+      graph.configure(legacyGraph)
+      graph.add(new LGraphNode('Removed by undo'))
+      const tracker = createTracker(
+        await requireValidWorkflow(graph.serialize())
+      )
+      tracker.undoQueue.push(legacyState)
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        graph.configure(legacyGraph)
+        tracker.reset(legacyState)
+        mockCanvasState(legacyState)
+        return true
+      })
+
+      await tracker.undo()
+
+      expect(JSON.parse(JSON.stringify(tracker.activeState))).toEqual(
+        legacyState
+      )
+    })
+
     it('announces no restore when the load restores nothing', async () => {
       const tracker = createTracker(createState(2))
       tracker.undoQueue.push(createState(1))
