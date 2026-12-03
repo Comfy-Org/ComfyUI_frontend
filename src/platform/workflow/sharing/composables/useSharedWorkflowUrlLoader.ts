@@ -201,7 +201,7 @@ export function useSharedWorkflowUrlLoader() {
       }
 
       try {
-        await useApp().loadGraphData(
+        const loaded = await useApp().loadGraphData(
           payload.workflowJson,
           true,
           true,
@@ -213,6 +213,7 @@ export function useSharedWorkflowUrlLoader() {
           }
         )
         if (
+          loaded !== false &&
           opensAsAppForGuest(payload.workflowJson, {
             narrowScreen: narrowScreen.value
           })

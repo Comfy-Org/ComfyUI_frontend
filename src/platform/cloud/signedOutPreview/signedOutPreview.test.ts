@@ -153,6 +153,41 @@ describe('admitSignedOutPreview', () => {
     ).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
+
+  it('asks the server again after an answer that is neither listed nor unlisted', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 503 }))
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(false)
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the share of the newest link when an older probe answers last', async () => {
+    let answerFirst!: (response: Response) => void
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerFirst = resolve
+        })
+    )
+    const preview = await load()
+
+    const first = preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    const second = preview.admitSignedOutPreview({
+      share: 'other',
+      preview: '1'
+    })
+    expect(await second).toBe(true)
+    answerFirst(new Response('{}', { status: 200 }))
+
+    expect(await first).toBe(false)
+    expect(preview.signedOutPreviewShareId()).toBe('other')
+  })
 })
 
 describe('guestRoute', () => {
@@ -307,6 +342,18 @@ describe('a reload in the same tab', () => {
     expect(await reloaded.admitSignedOutPreview({})).toBe(false)
     fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
     expect(await (await load()).admitSignedOutPreview({})).toBe(false)
+  })
+
+  it('keeps the share when the server cannot answer the reload', async () => {
+    await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
+    fetchMock.mockResolvedValue(new Response('{}', { status: 503 }))
+
+    expect(await (await load()).admitSignedOutPreview({})).toBe(false)
+    fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+    const recovered = await load()
+
+    expect(await recovered.admitSignedOutPreview({})).toBe(true)
+    expect(recovered.signedOutPreviewShareId()).toBe('abc')
   })
 
   it('forgets the share when the guest leaves for sign-up', async () => {

@@ -103,6 +103,7 @@ export const useNodeImageUpload = (
     file: File,
     timeoutMs = uploadTimeoutMs([file])
   ) => {
+    if (blockForSignUp()) return
     try {
       const path = await uploadFile(file, timeoutMs, {
         type: options.folder
@@ -123,6 +124,7 @@ export const useNodeImageUpload = (
   }
 
   const handleUploadBatch = async (files: File[]) => {
+    if (blockForSignUp()) return []
     if (node.isUploading) {
       useToast().warning(t('g.uploadAlreadyInProgress'))
       return []
