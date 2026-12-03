@@ -49,9 +49,11 @@ export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
 const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
 
-const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldBuilds'
+const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldReleases'
 
-const KEPT_TOLD_LIMIT = 50
+const KEPT_STARTED_KEY = 'Comfy.Deployment.StartedHere'
+
+const KEPT_IDS_LIMIT = 50
 
 export function startFollowing(
   message: BuildStarted,
@@ -332,19 +334,19 @@ export function readParked(): FollowedBuild[] {
   return parsed.data.filter((build) => !isStale(build))
 }
 
-export function keepTold(buildIds: Iterable<string>): void {
+function keepIds(key: string, ids: Iterable<string>): void {
   try {
     safeSessionStorage.setItem(
-      KEPT_TOLD_KEY,
-      JSON.stringify([...buildIds].slice(-KEPT_TOLD_LIMIT))
+      key,
+      JSON.stringify([...ids].slice(-KEPT_IDS_LIMIT))
     )
   } catch {
     return
   }
 }
 
-export function readTold(): string[] {
-  const outcome = safeSessionStorage.read(KEPT_TOLD_KEY)
+function readIds(key: string): string[] {
+  const outcome = safeSessionStorage.read(key)
   if (!outcome.ok || outcome.value === null) return []
   let kept: unknown
   try {
@@ -354,4 +356,20 @@ export function readTold(): string[] {
   }
   const parsed = z.array(z.string()).safeParse(kept)
   return parsed.success ? parsed.data : []
+}
+
+export function keepTold(releaseIds: Iterable<string>): void {
+  keepIds(KEPT_TOLD_KEY, releaseIds)
+}
+
+export function readTold(): string[] {
+  return readIds(KEPT_TOLD_KEY)
+}
+
+export function keepStartedHere(deploymentIds: Iterable<string>): void {
+  keepIds(KEPT_STARTED_KEY, deploymentIds)
+}
+
+export function readStartedHere(): string[] {
+  return readIds(KEPT_STARTED_KEY)
 }

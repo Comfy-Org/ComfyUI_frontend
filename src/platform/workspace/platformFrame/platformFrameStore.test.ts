@@ -2626,8 +2626,10 @@ describe('following a build another editor started', () => {
     )
 
     expect(
-      JSON.parse(sessionStorage.getItem('Comfy.Deployment.ToldBuilds') ?? '[]')
-    ).toEqual(['b-7'])
+      JSON.parse(
+        sessionStorage.getItem('Comfy.Deployment.ToldReleases') ?? '[]'
+      )
+    ).toEqual(['r-7'])
   })
 
   it('follows nothing for a deployment this tab started, after its Start settles', () => {
@@ -2645,6 +2647,45 @@ describe('following a build another editor started', () => {
 
     expect(store.followListed()).toBe(false)
     expect(store.build).toBeNull()
+    expect(
+      JSON.parse(sessionStorage.getItem('Comfy.Deployment.StartedHere') ?? '[]')
+    ).toEqual(['dep-7'])
+  })
+
+  it('follows a new deployment of a Build whose earlier release was told', () => {
+    const NEXT_RELEASE: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-8',
+      release_id: 'r-8',
+      release_version: 2
+    }
+    const { pickStore } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame
+    )
+    store.close()
+    pickStore.state = listing([BUILDING, NEXT_RELEASE])
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-8' })
+  })
+
+  it('keeps following a picked-up build while its new deployment reads unhealthy', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'unhealthy' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7' })
   })
 
   it('lets a picked-up build go quietly once the listing stops showing it', async () => {

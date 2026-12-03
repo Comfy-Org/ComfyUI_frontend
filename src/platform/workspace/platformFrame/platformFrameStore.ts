@@ -35,9 +35,11 @@ import {
   keepParked,
   listedBuildStage,
   listedCreatedAt,
+  keepStartedHere,
   keepTold,
   readKeptBuild,
   readParked,
+  readStartedHere,
   readTold,
   startFollowing
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
@@ -121,8 +123,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   )
   let buildNotice: ToastId | undefined
   let parked: ParkedBuild[] = []
-  const toldBuilds = new Set<string>(readTold())
-  const startedHere = new Set<string>()
+  const toldReleases = new Set<string>(readTold())
+  const startedHere = new Set<string>(readStartedHere())
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -394,9 +396,6 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function dropForAnotherOwner() {
-    toldBuilds.clear()
-    keepTold(toldBuilds)
-    startedHere.clear()
     const toast = useToast()
     for (const id of ownedNotices) toast.dismiss(id)
     ownedNotices.clear()
@@ -477,7 +476,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         deployment.deployment_id === followed.deploymentId &&
         deployment.release_id === followed.releaseId
     )
-    return !listed || deploymentStatusTone(listed.status) === 'stopped'
+    return !listed || listed.status === 'stopped'
   }
 
   function isSettledByListing(waiting: ParkedBuild): boolean {
@@ -607,13 +606,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function markTold(followed: FollowedBuild) {
-    toldBuilds.delete(followed.buildId)
-    toldBuilds.add(followed.buildId)
-    keepTold(toldBuilds)
+    toldReleases.delete(followed.releaseId)
+    toldReleases.add(followed.releaseId)
+    keepTold(toldReleases)
   }
 
   function isSameBuild(known: FollowedBuild, listed: FollowedBuild): boolean {
-    if (known.buildId === listed.buildId) return true
     return (
       known.releaseId === listed.releaseId &&
       (!known.deploymentId || known.deploymentId === listed.deploymentId)
@@ -623,7 +621,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function isTracked(listed: FollowedBuild): boolean {
     const followed = [build.value, ...parked.map((entry) => entry.build)]
     return (
-      toldBuilds.has(listed.buildId) ||
+      toldReleases.has(listed.releaseId) ||
       followed.some((known) => known !== null && isSameBuild(known, listed))
     )
   }
@@ -644,14 +642,20 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function noteStartedHere(deployments: readonly WorkspaceDeployment[]) {
+    const before = startedHere.size
     for (const [deploymentId, start] of useDeploymentStartStore().starts)
       if (start.phase === 'requested') startedHere.add(deploymentId)
+    let changed = startedHere.size !== before
     for (const deploymentId of startedHere) {
       const listed = deployments.find(
         (deployment) => deployment.deployment_id === deploymentId
       )
-      if (listed && !isListedInFlight(listed)) startedHere.delete(deploymentId)
+      if (listed && !isListedInFlight(listed)) {
+        startedHere.delete(deploymentId)
+        changed = true
+      }
     }
+    if (changed) keepStartedHere(startedHere)
   }
 
   function isFrameFree(): boolean {
