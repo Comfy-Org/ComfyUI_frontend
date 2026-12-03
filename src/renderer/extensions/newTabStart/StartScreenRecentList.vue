@@ -12,10 +12,11 @@
         }}
       </h2>
       <Button
+        v-if="rows.length"
         variant="muted-textonly"
         size="md"
         class="-mr-2 gap-1"
-        @click="rows.length ? emit('seeAllWorkflows') : emit('browseTemplates')"
+        @click="emit('seeAllWorkflows')"
       >
         {{ t('newTabStart.seeAll') }}
         <i class="icon-[lucide--chevron-right] size-3.5" />
@@ -81,7 +82,6 @@ const emit = defineEmits<{
   openRecent: [row: RecentRow]
   openTemplate: [template: TemplateInfo]
   seeAllWorkflows: []
-  browseTemplates: []
 }>()
 
 const { t } = useI18n()

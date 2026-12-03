@@ -12,11 +12,10 @@ describe('startScreenExitClasses', () => {
     expect(classes.leaveToClass).toContain('-translate-y-2')
   })
 
-  it('only fades under reduced motion', () => {
-    const { leaveToClass } = startScreenExitClasses('animated')
+  it('leaves at once under reduced motion', () => {
+    const { leaveActiveClass } = startScreenExitClasses('animated')
 
-    expect(leaveToClass).toContain('motion-reduce:translate-y-0')
-    expect(leaveToClass).toContain('motion-reduce:scale-100')
+    expect(leaveActiveClass).toContain('motion-reduce:transition-none')
   })
 
   it('leaves at once when instant', () => {

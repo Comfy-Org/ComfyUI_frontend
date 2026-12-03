@@ -67,7 +67,6 @@
             @open-recent="track('recent', () => openRecentRow($event))"
             @open-template="track('template', () => openTemplate($event))"
             @see-all-workflows="seeAllWorkflows"
-            @browse-templates="track('template', browseTemplates)"
           />
           <StartScreenEmptyWorkflowRow @select="track('node', dismiss)" />
         </div>
@@ -94,6 +93,7 @@ import type { NewTabActionMetadata } from '@comfyorg/telemetry/types'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
@@ -271,6 +271,11 @@ watch(isAgentPanelOpen, (open) => {
   composing.value = false
 })
 
+function leaveToCanvas(): void {
+  dismiss()
+  useCanvasStore().getCanvas().canvas.focus()
+}
+
 function within(el: HTMLElement | null, target: EventTarget | null): boolean {
   return target instanceof Node && !!el?.contains(target)
 }
@@ -295,7 +300,7 @@ useEventListener(
     event.preventDefault()
     event.stopPropagation()
     if (action === 'closeMenu') isListOpen.value = false
-    else track('close', dismiss)
+    else track('close', leaveToCanvas)
   },
   { capture: true }
 )

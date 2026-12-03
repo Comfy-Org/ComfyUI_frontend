@@ -18,7 +18,7 @@ export function useStartScreenShown() {
 }
 
 const CHROME_TRANSITION =
-  'transition duration-200 ease-out motion-reduce:transition-opacity'
+  'transition duration-200 ease-out motion-reduce:transition-none'
 
 /** Hides a canvas toolbar while the start screen shows; bind `hidden` to `inert`. */
 export function useStartScreenChrome(edge: 'top' | 'bottom') {
@@ -26,10 +26,7 @@ export function useStartScreenChrome(edge: 'top' | 'bottom') {
     cn(
       CHROME_TRANSITION,
       startScreenShown.value &&
-        cn(
-          'opacity-0 motion-reduce:translate-y-0',
-          edge === 'top' ? '-translate-y-2' : 'translate-y-2'
-        )
+        cn('opacity-0', edge === 'top' ? '-translate-y-2' : 'translate-y-2')
     )
   )
   return { hidden: startScreenShown, chromeClass }
