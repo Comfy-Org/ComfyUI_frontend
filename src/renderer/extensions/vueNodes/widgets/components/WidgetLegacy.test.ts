@@ -345,24 +345,6 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     expect(readGeometry(widget, node)).toEqual(canvasGeometry)
   })
 
-  it('on Vue nodes a draw sees its own canvas row and last_y returns to the node row afterward', async () => {
-    LiteGraph.vueNodesMode = true
-    onTestFinished(() => {
-      LiteGraph.vueNodesMode = false
-    })
-    const lastYInDraw: (number | undefined)[] = []
-    const { widget } = await renderInPanel({
-      draw(this: IBaseWidget) {
-        lastYInDraw.push(this.last_y)
-      }
-    })
-
-    widget.triggerDraw?.()
-
-    expect(lastYInDraw.at(-1)).toBe(panelRowGeometry.last_y)
-    expect(widget.last_y).toBe(canvasGeometry.last_y)
-  })
-
   it('restores the canvas geometry from before Vue nodes when the renderer switches back to LiteGraph', async () => {
     LiteGraph.vueNodesMode = true
     onTestFinished(() => {
@@ -370,10 +352,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     })
     const { node, widget } = await renderInPanel()
     widget.triggerDraw?.()
-    expect(readGeometry(widget, node)).toEqual({
-      ...panelRowGeometry,
-      last_y: canvasGeometry.last_y
-    })
+    expect(readGeometry(widget, node)).toEqual(panelRowGeometry)
 
     LiteGraph.vueNodesMode = false
     restoreGeometryBeforeVueNodes(node)
@@ -429,6 +408,7 @@ describe('WidgetLegacy repaint', () => {
       expect(draw).toHaveBeenCalledTimes(drawsOnMount)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
+      expect(widget.last_y).toBe(widget.y)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
     }
