@@ -4,7 +4,6 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   getWidgetSizing,
   minRowHeight
@@ -18,11 +17,7 @@ import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/util
 import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
-import {
-  readLegacyWidgetGeometry,
-  rememberGeometryBeforeVueNodes,
-  writeLegacyWidgetGeometry
-} from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import { withLegacyWidgetCanvasRow } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -119,23 +114,7 @@ function classicDrawY(
 
 function withRowGeometry(run: () => void) {
   if (!widgetInstance || !node || !rowGeometry) return run()
-  const widget = widgetInstance
-  const host = node
-  const canvasGeometry = readLegacyWidgetGeometry(widget, host)
-  if (LiteGraph.vueNodesMode)
-    rememberGeometryBeforeVueNodes(widget, host, canvasGeometry)
-  writeLegacyWidgetGeometry(widget, host, {
-    y: rowGeometry.y,
-    last_y: rowGeometry.y,
-    width: rowGeometry.width,
-    canvasHeight: rowGeometry.canvasHeight
-  })
-  try {
-    run()
-  } finally {
-    if (!LiteGraph.vueNodesMode)
-      writeLegacyWidgetGeometry(widget, host, canvasGeometry)
-  }
+  withLegacyWidgetCanvasRow(widgetInstance, node, rowGeometry, run)
 }
 
 function draw() {
