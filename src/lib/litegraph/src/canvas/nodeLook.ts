@@ -9,7 +9,6 @@ import { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
 import { badgeDrawObjects, badgeRows } from '@/lib/litegraph/src/nodeBadgeDraw'
 
 const textHashes = new WeakMap<object, { text: string; hash: number }>()
-let unserializable = 0
 
 function textHash(owner: object, text: string): number {
   const last = textHashes.get(owner)
@@ -19,19 +18,10 @@ function textHash(owner: object, text: string): number {
   return hash
 }
 
-function serialized(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return undefined
-  }
-}
-
 function valueParts(owner: object, value: unknown): LookPart[] {
   if (value == null || typeof value === 'number' || typeof value === 'boolean')
     return [String(value)]
-  const text = typeof value === 'string' ? value : serialized(value)
-  if (text === undefined) return [`unserializable ${++unserializable}`]
+  const text = typeof value === 'string' ? value : JSON.stringify(value)
   return [text.length, textHash(owner, text)]
 }
 
@@ -47,6 +37,7 @@ function badgeParts(badge: LGraphBadge): LookPart[] {
     badge.cornerRadius,
     badge.xOffset,
     badge.yOffset,
+    badge.centerOnCapHeight,
     icon?.unicode,
     icon?.fontFamily,
     icon?.image?.src,
@@ -62,9 +53,22 @@ function badgeParts(badge: LGraphBadge): LookPart[] {
 
 /**
  * Everything {@link LGraphCanvas.drawNode} reads to draw a node, apart from the
- * zoom: when this changes, a picture of the node is stale.
+ * zoom: when this changes, a picture of the node is stale. `undefined` when the
+ * look cannot be read, such as a widget value that cannot be serialized or an
+ * extension callback that throws: such a node is always drawn live.
  */
-export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
+export function nodeLook(
+  lgCanvas: LGraphCanvas,
+  node: LGraphNode
+): number | undefined {
+  try {
+    return lookSignature(lookParts(lgCanvas, node))
+  } catch {
+    return undefined
+  }
+}
+
+function lookParts(lgCanvas: LGraphCanvas, node: LGraphNode): LookPart[] {
   const [width, height] = node.renderingSize
   const parts: LookPart[] = [
     node.id,
@@ -95,7 +99,7 @@ export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
   ]
   for (const [key, style] of Object.entries(node.strokeStyles)) {
     const stroke = style.call(node)
-    parts.push(key, stroke && serialized(stroke))
+    parts.push(key, stroke && JSON.stringify(stroke))
   }
   for (const badge of badgeDrawObjects(node, badgeRows(node)))
     parts.push(...badgeParts(badge))
@@ -116,6 +120,8 @@ export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
       widget.hidden,
       widget.disabled,
       widget.computedDisabled,
+      widget.options.precision,
+      widget.options.round,
       ...valueParts(widget, widget.value)
     )
   }
@@ -133,5 +139,5 @@ export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
       node.isOutputConnected(slot)
     )
   )
-  return lookSignature(parts)
+  return parts
 }

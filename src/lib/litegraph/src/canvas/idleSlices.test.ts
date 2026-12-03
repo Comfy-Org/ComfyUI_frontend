@@ -87,4 +87,25 @@ describe('idleSlices', () => {
 
     expect(ready.mock.calls.length).toBeLessThanOrEqual(11)
   })
+
+  it('goes back to idle scheduling once work may run again', () => {
+    let ready = false
+    const idle = vi.fn((callback: IdleRequestCallback) =>
+      setTimeout(() => callback({ didTimeout: false, timeRemaining: () => 5 }))
+    )
+    vi.stubGlobal('requestIdleCallback', idle)
+    vi.stubGlobal('cancelIdleCallback', vi.fn())
+    const slices = idleSlices(
+      () => false,
+      () => ready
+    )
+
+    slices.request()
+    vi.advanceTimersByTime(50)
+    ready = true
+    idle.mockClear()
+    vi.advanceTimersByTime(150)
+
+    expect(idle).toHaveBeenCalled()
+  })
 })

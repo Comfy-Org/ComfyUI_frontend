@@ -116,6 +116,22 @@ describe('nodeLook', () => {
       }
     },
     {
+      change: 'where a badge centers its text',
+      apply: (node: LGraphNode) => {
+        node.badges[0] = new LGraphBadge({
+          text: 'v1',
+          fontSize: 12,
+          centerOnCapHeight: true
+        })
+      }
+    },
+    {
+      change: 'the precision of a number widget',
+      apply: (node: LGraphNode) => {
+        node.widgets![0].options.precision = 2
+      }
+    },
+    {
       change: 'execution progress',
       apply: (node: LGraphNode) => {
         node.progress = 0.5
@@ -128,12 +144,35 @@ describe('nodeLook', () => {
     expect(nodeLook(canvas, node)).not.toBe(before)
   })
 
-  it('draws a node whose widget value cannot be serialized live, without throwing', () => {
+  it.for([
+    {
+      case: 'a widget value that cannot be serialized',
+      apply: (node: LGraphNode) => {
+        const cyclic: Record<string, unknown> = {}
+        cyclic.self = cyclic
+        node.widgets![1].value = cyclic
+      }
+    },
+    {
+      case: 'a stroke style that throws',
+      apply: (node: LGraphNode) => {
+        node.strokeStyles.broken = () => {
+          throw new Error('broken stroke')
+        }
+      }
+    },
+    {
+      case: 'a badge callback that throws',
+      apply: (node: LGraphNode) => {
+        node.badges.push(() => {
+          throw new Error('broken badge')
+        })
+      }
+    }
+  ])('has no look, so it is drawn live, with $case', ({ apply }) => {
     const node = createNode(graph)
-    const cyclic: Record<string, unknown> = {}
-    cyclic.self = cyclic
-    node.widgets![1].value = cyclic
+    apply(node)
 
-    expect(nodeLook(canvas, node)).not.toBe(nodeLook(canvas, node))
+    expect(nodeLook(canvas, node)).toBeUndefined()
   })
 })

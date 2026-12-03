@@ -37,7 +37,10 @@ export function idleSlices(
 
   function retryLater() {
     if (pending) return
-    const handle = setTimeout(run, NOT_READY_RETRY_MS)
+    const handle = setTimeout(() => {
+      pending = undefined
+      request()
+    }, NOT_READY_RETRY_MS)
     pending = () => clearTimeout(handle)
   }
 
