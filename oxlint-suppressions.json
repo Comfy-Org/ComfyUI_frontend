@@ -697,11 +697,6 @@
       "count": 1
     }
   },
-  "src/platform/telemetry/redactTelemetryUrls.ts": {
-    "regexp/no-dupe-characters-character-class": {
-      "count": 13
-    }
-  },
   "src/platform/telemetry/utils/surveyNormalization.ts": {
     "regexp/no-empty-alternative": {
       "count": 2
