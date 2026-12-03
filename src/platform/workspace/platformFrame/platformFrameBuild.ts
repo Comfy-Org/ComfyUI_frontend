@@ -39,6 +39,8 @@ export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
 export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
+const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
+
 export function startFollowing(
   message: BuildStarted,
   running: RunningRelease | undefined,
@@ -230,12 +232,42 @@ export function readKeptBuild(): FollowedBuild | null {
     return null
   }
   const parsed = zKeptBuild.safeParse(kept)
-  if (
-    !parsed.success ||
-    Date.now() - parsed.data.startedAt > KEPT_BUILD_MAX_AGE_MS
-  ) {
+  if (!parsed.success || isStale(parsed.data)) {
     forgetBuild()
     return null
   }
   return parsed.data
+}
+
+export function isStale(build: FollowedBuild, now = Date.now()): boolean {
+  return now - build.startedAt > KEPT_BUILD_MAX_AGE_MS
+}
+
+export function keepParked(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeSessionStorage.removeItem(KEPT_PARKED_KEY)
+    return
+  }
+  try {
+    safeSessionStorage.setItem(
+      KEPT_PARKED_KEY,
+      JSON.stringify(builds.map((build) => ({ ...build, progress: null })))
+    )
+  } catch {
+    return
+  }
+}
+
+export function readParked(): FollowedBuild[] {
+  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
+  if (!outcome.ok || outcome.value === null) return []
+  let kept: unknown
+  try {
+    kept = JSON.parse(outcome.value)
+  } catch {
+    return []
+  }
+  const parsed = z.array(zKeptBuild).safeParse(kept)
+  if (!parsed.success) return []
+  return parsed.data.filter((build) => !isStale(build))
 }
