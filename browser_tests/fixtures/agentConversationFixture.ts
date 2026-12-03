@@ -853,7 +853,7 @@ export class AgentConversationHarness {
     return this.hostSocket.clientDocFrames()
   }
 
-  async activateEmptyWorkflow(workflowId: string, name: string): Promise<void> {
+  private addEmptyWorkflow(workflowId: string): void {
     const seed = structuredClone(this.conversation.workflow.seed)
     seed.nodes = []
     seed.links = []
@@ -862,6 +862,39 @@ export class AgentConversationHarness {
       workflowId,
       new HostDoc(workflowId, seed, this.conversation.workflow.catalog)
     )
+  }
+
+  /** Opens an empty workflow whose first subscribe ack is held. */
+  async activateEmptyWorkflowBeforeSubscribeAck(
+    workflowId: string,
+    name: string
+  ): Promise<void> {
+    this.addEmptyWorkflow(workflowId)
+    await this.activateWorkflowBeforeSubscribeAck(workflowId, name)
+  }
+
+  /** Makes an open workflow's tab active and holds its subscribe ack. */
+  async activateWorkflowBeforeSubscribeAck(
+    workflowId: string,
+    name: string
+  ): Promise<void> {
+    this.hostSocket.pauseSubscribes(workflowId)
+    const subscribesSent = () =>
+      this.clientDocFrames().filter(
+        (frame) =>
+          frame.type === 'doc_subscribe' && frame.workflowId === workflowId
+      ).length
+    const sent = subscribesSent()
+    this.hostSocket.send({
+      type: 'agent_active_tab',
+      data: { workflow_id: workflowId, name }
+    })
+    await expect(this.topbar.getActiveTab()).toContainText(name)
+    await expect.poll(subscribesSent).toBeGreaterThanOrEqual(sent + 1)
+  }
+
+  async activateEmptyWorkflow(workflowId: string, name: string): Promise<void> {
+    this.addEmptyWorkflow(workflowId)
     const subscribes = this.subscribeCount(workflowId)
     this.hostSocket.send({
       type: 'agent_active_tab',

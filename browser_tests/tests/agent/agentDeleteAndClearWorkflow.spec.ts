@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 
 function isClear(ops: readonly RecordedGraphOperation[]): boolean {
@@ -49,6 +50,54 @@ test.describe(
 
         await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
         expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)
+      })
+
+      test.describe('Undo with a host that applies human edits', () => {
+        test.use({ humanOpsHost: 'apply' })
+
+        test('Undo restores the nodes after the Agent clears the workflow', async ({
+          agentConversation,
+          page
+        }) => {
+          test.setTimeout(90_000)
+          const nodeId = '3802035302970761'
+          const prompt = 'prompt written before the clear'
+          const text = agentConversation.vueNodes
+            .getNodeLocator(nodeId)
+            .getByRole('textbox', { name: 'text' })
+
+          await agentConversation.runTurns({
+            beforeGraphOps: async (ops) => {
+              if (!isClear(ops)) return
+              agentConversation.pushHostOps([
+                {
+                  op: 'set_widget',
+                  node_id: Number(nodeId),
+                  widget: 'text',
+                  value: prompt
+                }
+              ])
+              await expect(text).toHaveValue(prompt)
+            }
+          })
+
+          await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
+          await new Topbar(page).triggerTopbarCommand(['Edit', 'Undo'])
+
+          await expect
+            .poll(() => agentConversation.hostNodeIds())
+            .toEqual([nodeId])
+          await expect(text).toHaveValue(prompt)
+          expect(agentConversation.hostWidgetValue(nodeId, 'text')).toBe(prompt)
+
+          await agentConversation.waitForPendingFrames(
+            nodeId,
+            'text',
+            'next remote frame landed'
+          )
+          expect(agentConversation.hostNodeIds()).toEqual([nodeId])
+          await expect(agentConversation.vueNodes.nodes).toHaveCount(1)
+        })
       })
 
       test.describe('with groups on the canvas', () => {
