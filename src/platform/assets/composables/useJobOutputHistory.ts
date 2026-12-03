@@ -1,3 +1,4 @@
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
@@ -38,6 +39,14 @@ function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
 
 const BATCH_SIZE = 200
 const MAX_HISTORY_ITEMS = 1000
+
+function reportHistoryFailure(err: unknown) {
+  if (err instanceof JobsAuthSuppressedError) return
+  reportError(err, {
+    errorType: 'failure_loading_job_history',
+    surface: 'assets'
+  })
+}
 
 export const useJobOutputHistory = createSharedComposable(
   (): PagedList<AssetItem> => {
@@ -90,10 +99,7 @@ export const useJobOutputHistory = createSharedComposable(
           try {
             historyAssets.value = await fetchHistoryAssets(false)
           } catch (err) {
-            reportError(err, {
-              errorType: 'failure_loading_job_history',
-              surface: 'assets'
-            })
+            reportHistoryFailure(err)
           }
         } while (refreshedRequest !== refreshRequest)
       } finally {
@@ -118,10 +124,7 @@ export const useJobOutputHistory = createSharedComposable(
         historyAssets.value = await fetchHistoryAssets(true)
         return true
       } catch (err) {
-        reportError(err, {
-          errorType: 'failure_loading_job_history',
-          surface: 'assets'
-        })
+        reportHistoryFailure(err)
         return false
       } finally {
         isLoadingMore.value = false

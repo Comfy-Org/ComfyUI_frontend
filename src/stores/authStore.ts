@@ -16,6 +16,8 @@ import {
   socialSignInWithProvisioning
 } from '@comfyorg/account-core/provisioning'
 
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
+
 import { getComfyApiBaseUrl } from '@/config/comfyApi'
 import { t } from '@/i18n'
 import {
@@ -284,6 +286,11 @@ export const useAuthStore = defineStore('auth', () => {
   const notifyTokenRefreshed = (): void => {
     tokenRefreshTrigger.value++
   }
+
+  watch(
+    [currentUser, () => desktopHostUser.value?.id ?? null, tokenRefreshTrigger],
+    () => clearJobsAuthBackoff()
+  )
 
   /**
    * While Desktop shares its session, every credential comes from Desktop;

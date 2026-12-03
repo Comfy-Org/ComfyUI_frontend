@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { isEqual } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -9,6 +10,12 @@ import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownlo
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+
+function logJobsFailure(message: string, error: unknown) {
+  if (error instanceof JobsAuthSuppressedError) return
+  console.error(message, error)
+}
+
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
@@ -78,7 +85,7 @@ export const useQueueStore = defineStore('queue', () => {
       heldSnapshot = held.map((job) => new TaskItemImpl(job))
       applyHeldSnapshot()
     } catch (error) {
-      console.error('Failed to fetch held jobs:', error)
+      logJobsFailure('Failed to fetch held jobs:', error)
     } finally {
       heldRefresh.inFlight = false
       if (hasSkippedHeldRefresh()) void refreshHeldTasks()
@@ -116,7 +123,7 @@ export const useQueueStore = defineStore('queue', () => {
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
-        console.error('Failed to fetch queue:', queueResult.reason)
+        logJobsFailure('Failed to fetch queue:', queueResult.reason)
       }
       if (historyResult.status === 'fulfilled') {
         const history = historyResult.value
@@ -150,7 +157,7 @@ export const useQueueStore = defineStore('queue', () => {
         }
         hasFetchedHistorySnapshot.value = true
       } else {
-        console.error('Failed to fetch history:', historyResult.reason)
+        logJobsFailure('Failed to fetch history:', historyResult.reason)
       }
       if (includeHeld) {
         applyHeldSnapshot()
