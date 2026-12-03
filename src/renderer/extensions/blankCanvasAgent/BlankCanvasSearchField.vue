@@ -1,13 +1,17 @@
 <template>
   <InputGroup
     :class="
-      boxed
-        ? // The box around it draws the edge and the focus state, so the
-          // input's own focus ring is off; it would show as a second
-          // outline while the box shrinks back from composer mode.
-          'h-12 rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0'
-        : 'h-12 rounded-full border border-border shadow-md'
+      cn(
+        SEARCH_BAR_HEIGHT,
+        boxed
+          ? // The box around it draws the edge and the focus state, so the
+            // input's own focus ring is off; it would show as a second
+            // outline while the box shrinks back from composer mode.
+            'rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0'
+          : 'rounded-full border border-border shadow-md'
+      )
     "
+    @click.self="focus"
   >
     <InputGroupAddon class="pl-3.75">
       <i class="icon-[lucide--search]" aria-hidden="true" />
@@ -15,7 +19,11 @@
     <InputGroupInput
       ref="inputRef"
       v-model="query"
-      class="text-sm"
+      :class="
+        // In the box, the input is one line tall, like the composer's line
+        // box, so both render their first line at the same pixel row.
+        cn('text-sm', boxed && 'h-lh py-0')
+      "
       :placeholder="
         boxed
           ? t('blankCanvasAgent.placeholderVersionB')
@@ -66,6 +74,9 @@ import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
+import { cn } from '@comfyorg/tailwind-utils'
+
+import { SEARCH_BAR_HEIGHT } from './searchBarMetrics'
 
 /** The start screen's search bar. The shortcut hint shows while it is empty. */
 const { shortcutHint, boxed = false } = defineProps<{
