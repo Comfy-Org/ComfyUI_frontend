@@ -2851,19 +2851,25 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
   )
 
   it.for([
-    { stage: 'building', progress: { step: 3, of: 5 }, left: '~6 min left' },
+    {
+      stage: 'building',
+      progress: { step: 3, of: 5 },
+      left: '~6 min left'
+    },
     { stage: 'building', progress: null, left: null },
     { stage: 'deploying', progress: null, left: null }
   ] as const)(
     'shows a rough time left in place of the deployment name while $stage: $left',
     async ({ stage, progress, left }) => {
       mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
-      following(stage, progress, { startedAt: Date.now() - 4 * 60_000 })
+      following(stage, progress && { ...progress, at: Date.now() }, {
+        startedAt: Date.now() - 4 * 60_000
+      })
       const user = renderSwitcher()
       await openList(user)
 
       const row = screen.getByTestId(`deployment-row-${D2}`)
-      expect(row).not.toHaveTextContent('production')
+      expect(within(row).getByText('production')).toHaveClass('sr-only')
       if (left) expect(row).toHaveTextContent(left)
       else expect(row).not.toHaveTextContent('min left')
     }
@@ -2978,6 +2984,20 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
       '_blank',
       'noopener,noreferrer'
     )
+  })
+
+  it('ignores a held O key, so one press opens one tab', async () => {
+    const openPage = vi.spyOn(window, 'open').mockReturnValue(null)
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    following('building', null)
+    const user = renderSwitcher()
+    await openList(user)
+
+    const row = screen.getByTestId(`deployment-row-${D2}`)
+    row.focus()
+    await user.keyboard('{o>3/}')
+
+    expect(openPage).toHaveBeenCalledTimes(1)
   })
 
   it.for([

@@ -271,7 +271,19 @@ describe('buildRowProgress', () => {
       when: 'the step runs past the total, still building',
       build: at('building', { step: 7, of: 5, at: NOW }),
       now: NOW,
-      expected: { percent: 100, minutesLeft: 1, deploying: false }
+      expected: { percent: 100, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the step has no report time',
+      build: at('building', { step: 3, of: 5 }),
+      now: NOW,
+      expected: { percent: 40, minutesLeft: null, deploying: false }
+    },
+    {
+      when: 'the steps take longer than the estimate',
+      build: at('building', { step: 3, of: 5, at: NOW }),
+      now: NOW + 20 * MINUTE,
+      expected: { percent: 40, minutesLeft: null, deploying: false }
     },
     {
       when: 'it deploys, with no time from Platform',
@@ -295,5 +307,22 @@ describe('buildRowProgress', () => {
       label: 'Installing nodes'
     })
     expect(build.progress).toEqual({ step: 2, of: 5, at: NOW })
+  })
+
+  it('keeps the first stamp when the same step reports again', () => {
+    const progress = {
+      type: 'build-progress',
+      releaseId: 'r-2',
+      step: 2,
+      of: 5,
+      label: 'Installing nodes'
+    } as const
+    const first = advanceBuild(following(), progress)
+    vi.setSystemTime(NOW + MINUTE)
+
+    expect(advanceBuild(first, progress).progress?.at).toBe(NOW)
+    expect(advanceBuild(first, { ...progress, step: 3 }).progress?.at).toBe(
+      NOW + MINUTE
+    )
   })
 })

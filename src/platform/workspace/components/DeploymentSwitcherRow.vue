@@ -44,6 +44,9 @@
         </span>
         <span ref="deploymentText" :class="deploymentCellClass">
           {{ deploymentCell }}
+          <span v-if="progress && deployment" class="sr-only">
+            {{ deployment }}
+          </span>
         </span>
         <span v-if="showsAction" class="flex min-w-14 shrink-0">
           <span
@@ -206,6 +209,7 @@ const shortcut = computed(() => {
 
 function actOnKey(event: KeyboardEvent) {
   const action = shortcut.value
+  if (event.repeat || event.isComposing) return
   if (!action || event.key.toLowerCase() !== action.key) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   event.preventDefault()
