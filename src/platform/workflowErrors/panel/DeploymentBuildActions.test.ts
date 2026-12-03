@@ -273,6 +273,25 @@ describe('DeploymentBuildActions', () => {
       vi.useRealTimers()
     })
 
+    it('counts the time left down as the build runs', async () => {
+      vi.useFakeTimers({
+        now: 10 * 60_000,
+        toFake: ['Date', 'setInterval', 'clearInterval']
+      })
+      usePlatformFrameStore().build = {
+        ...building,
+        startedAt: 0,
+        progress: { step: 3, of: 6, at: 8 * 60_000 }
+      }
+      renderActions()
+      expect(screen.getByText('~14 min left')).toBeInTheDocument()
+
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+
+      expect(screen.getByText('~10 min left')).toBeInTheDocument()
+      vi.useRealTimers()
+    })
+
     it('offers the change again once a build has gone quiet past the age limit', () => {
       usePlatformFrameStore().build = {
         ...building,
