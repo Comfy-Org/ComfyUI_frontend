@@ -1,339 +1,201 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { cleanup, render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeLayout } from '@/renderer/core/layout/types'
-import { toNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
-import type { UUID } from '@/utils/uuid'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  readMountedNodeSize,
+  retireMountedGraphSizes,
+  retireMountedNodeSize
+} from '@/renderer/core/layout/store/mountedNodeSizes'
 
-type ResizeEntryLike = Pick<
-  ResizeObserverEntry,
-  | 'target'
-  | 'borderBoxSize'
-  | 'contentBoxSize'
-  | 'devicePixelContentBoxSize'
-  | 'contentRect'
->
+import { useMountedNodeSize } from './useVueNodeResizeTracking'
 
-const resizeObserverState = vi.hoisted(() => {
-  const state = {
-    callback: null as ResizeObserverCallback | null,
-    observe: vi.fn<(element: Element) => void>(),
-    unobserve: vi.fn<(element: Element) => void>(),
-    disconnect: vi.fn<() => void>()
+class Observer implements ResizeObserver {
+  static live = new Set<Observer>()
+  observe = vi.fn()
+  unobserve = vi.fn()
+
+  constructor(readonly deliver: ResizeObserverCallback) {
+    Observer.live.add(this)
   }
 
-  const MockResizeObserver: typeof ResizeObserver = class MockResizeObserver implements ResizeObserver {
-    observe = state.observe
-    unobserve = state.unobserve
-    disconnect = state.disconnect
-
-    constructor(callback: ResizeObserverCallback) {
-      state.callback = callback
-    }
+  disconnect() {
+    Observer.live.delete(this)
   }
 
-  globalThis.ResizeObserver = MockResizeObserver
+  resize(target: Element, width: number, height: number) {
+    const size = { inlineSize: width, blockSize: height }
+    this.deliver(
+      [
+        {
+          target,
+          borderBoxSize: [size],
+          contentBoxSize: [size],
+          devicePixelContentBoxSize: [size],
+          contentRect: new DOMRect(0, 0, width, height)
+        }
+      ],
+      this
+    )
+  }
+}
 
-  return state
+const id = toNodeId('node')
+const dirty = vi.fn()
+const TrackedNode = defineComponent({
+  props: { nodeId: { type: String, default: 'node' } },
+  setup(props) {
+    useMountedNodeSize(
+      useTemplateRef<HTMLElement>('node'),
+      () => props.nodeId,
+      () => 'Note'
+    )
+    return () => h('div', { ref: 'node', 'data-testid': props.nodeId })
+  }
 })
 
-const ROOT_GRAPH_ID = vi.hoisted<UUID>(() => 'root-graph')
-
-const testState = vi.hoisted(() => ({
-  linearMode: false,
-  nodeLayouts: new Map<NodeId, NodeLayout>(),
-  reportContentSize: vi.fn(),
-  syncNodeSlotLayoutsFromDOM: vi.fn(),
-  scheduleSlotLayoutSync: vi.fn()
-}))
-
-vi.mock('@vueuse/core', () => ({
-  useDocumentVisibility: () => ref<'visible' | 'hidden'>('visible'),
-  createSharedComposable: <T>(fn: T) => fn
-}))
-
-vi.mock('@/renderer/core/canvas/canvasStore', () => ({
-  useCanvasStore: () => ({
-    linearMode: testState.linearMode,
-    rootGraphId: ROOT_GRAPH_ID
-  })
-}))
-
-vi.mock('@/composables/element/useCanvasPositionConversion', () => ({
-  useSharedCanvasPositionConversion: () => ({
-    clientPosToCanvasPos: ([x, y]: [number, number]) => [x, y]
-  })
-}))
-
-vi.mock('@/renderer/core/layout/store/layoutStore', () => ({
-  layoutStore: {
-    reportContentSize: testState.reportContentSize,
-    getNodeLayout: (_rootGraphId: UUID, rawNodeId: NodeId): NodeLayout | null =>
-      testState.nodeLayouts.get(rawNodeId) ?? null
-  }
-}))
-
-vi.mock('./useSlotElementTracking', () => ({
-  scheduleSlotLayoutSync: testState.scheduleSlotLayoutSync,
-  syncNodeSlotLayoutsFromDOM: testState.syncNodeSlotLayoutsFromDOM
-}))
-
-import './useVueNodeResizeTracking'
-
-function createResizeEntry(options?: {
-  nodeId?: NodeId
-  width?: number
-  height?: number
-  left?: number
-  top?: number
-  collapsed?: boolean
-}) {
-  const {
-    nodeId = toNodeId('test-node'),
-    width = 240,
-    height = 180,
-    left = 100,
-    top = 200,
-    collapsed = false
-  } = options ?? {}
-
-  const element = document.createElement('div')
-  element.dataset.nodeId = String(nodeId)
-  if (collapsed) {
-    element.dataset.collapsed = ''
-  }
-  const rectSpy = vi.fn(() => new DOMRect(left, top, width, height))
-  element.getBoundingClientRect = rectSpy
-  const boxSizes = [{ inlineSize: width, blockSize: height }]
-
-  const entry = {
-    target: element,
-    borderBoxSize: boxSizes,
-    contentBoxSize: boxSizes,
-    devicePixelContentBoxSize: boxSizes,
-    contentRect: new DOMRect(left, top, width, height)
-  } satisfies ResizeEntryLike
-
-  return {
-    entry,
-    rectSpy
-  }
+async function mountNode(nodeId = 'node') {
+  const view = render(TrackedNode, { props: { nodeId } })
+  await nextTick()
+  const element = screen.getByTestId(nodeId)
+  const observer = [...Observer.live][0]
+  return { view, element, observer }
 }
 
-function createObserverMock(): ResizeObserver {
-  return {
-    observe: vi.fn(),
-    unobserve: vi.fn(),
-    disconnect: vi.fn()
-  }
-}
-
-function seedNodeLayout(options: {
-  nodeId: NodeId
-  left: number
-  top: number
-  width: number
-  height: number
-}) {
-  const { nodeId, left, top, width, height } = options
-  const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-  const contentHeight = height - titleHeight
-
-  testState.nodeLayouts.set(nodeId, {
-    id: nodeId,
-    position: { x: left, y: top + titleHeight },
-    size: { width, height: contentHeight },
-    zIndex: 0,
-    visible: true,
-    bounds: {
-      x: left,
-      y: top + titleHeight,
-      width,
-      height: contentHeight
-    }
-  })
-}
-
-describe('useVueNodeResizeTracking', () => {
+describe('mounted Vue node measurements', () => {
+  let graph: LGraph
   beforeEach(() => {
-    testState.linearMode = false
-    testState.nodeLayouts.clear()
+    vi.stubGlobal('ResizeObserver', Observer)
+    graph = new LGraph()
+    const canvas = useCanvasStore()
+    canvas.currentGraph = graph
+    canvas.canvas = fromPartial({ graph, setDirty: dirty })
+    canvas.linearMode = false
   })
 
-  it('reports the first measurement and skips repeated entries', () => {
-    const nodeId = toNodeId('test-node')
-    const width = 240
-    const height = 180
-    const left = 100
-    const top = 200
-    const { entry, rectSpy } = createResizeEntry({
-      nodeId,
-      width,
-      height,
-      left,
-      top
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shares the observer until the last mounted element leaves', async () => {
+    const first = await mountNode()
+    const second = await mountNode('second')
+    expect(Observer.live.size).toBe(1)
+    first.view.unmount()
+    expect(Observer.live.size).toBe(1)
+    second.view.unmount()
+    expect(Observer.live.size).toBe(0)
+  })
+
+  it('redraws changed measurements and uses the correct collapse state', async () => {
+    const { observer, element } = await mountNode()
+    observer.resize(element, 225, 100 + LiteGraph.NODE_TITLE_HEIGHT)
+    observer.resize(element, 225, 100 + LiteGraph.NODE_TITLE_HEIGHT)
+    expect(readMountedNodeSize(graph, id, { collapsed: false })).toEqual({
+      width: 225,
+      height: 100
     })
+    expect(dirty).toHaveBeenCalledTimes(1)
+    element.dataset.collapsed = ''
+    observer.resize(element, 136, LiteGraph.NODE_TITLE_HEIGHT)
+    expect(readMountedNodeSize(graph, id, { collapsed: false })).toBeUndefined()
+    expect(readMountedNodeSize(graph, id, { collapsed: true })).toEqual({
+      width: 136,
+      height: 0
+    })
+    delete element.dataset.collapsed
+    observer.resize(element, 225, 123 + LiteGraph.NODE_TITLE_HEIGHT)
+    expect(readMountedNodeSize(graph, id, { collapsed: false })).toEqual({
+      width: 225,
+      height: 123
+    })
+    expect(dirty).toHaveBeenCalledTimes(3)
+  })
 
-    seedNodeLayout({ nodeId, left, top, width, height })
+  it.for([
+    { scope: 'node', retire: retireMountedNodeSize },
+    { scope: 'graph', retire: retireMountedGraphSizes }
+  ])(
+    'drops measurements after retiring the $scope before a replacement can be measured',
+    async ({ retire }) => {
+      const { observer, element } = await mountNode()
+      observer.resize(element, 420, 180)
+      retire(graph, id)
+      observer.resize(element, 420, 180)
+      expect(
+        readMountedNodeSize(graph, id, { collapsed: false })
+      ).toBeUndefined()
+      await nextTick()
+      const replacementObserver = [...Observer.live][0]
+      replacementObserver.resize(element, 225, 150)
+      expect(readMountedNodeSize(graph, id, { collapsed: false })?.width).toBe(
+        225
+      )
+    }
+  )
 
-    resizeObserverState.callback?.([entry], createObserverMock())
+  it('does not reuse a measurement when a mounted element moves to another graph', async () => {
+    const { observer, element, view } = await mountNode()
+    observer.resize(element, 420, 180)
+    const next = new LGraph()
+    useCanvasStore().currentGraph = next
+    await nextTick()
+    expect(readMountedNodeSize(graph, id, { collapsed: false })).toBeUndefined()
+    expect(readMountedNodeSize(next, id, { collapsed: false })).toBeUndefined()
+    ;[...Observer.live][0].resize(element, 225, 150)
+    expect(readMountedNodeSize(next, id, { collapsed: false })?.width).toBe(225)
+    view.unmount()
+    expect(readMountedNodeSize(next, id, { collapsed: false })).toBeUndefined()
+  })
 
-    // When layout store already has correct position, getBoundingClientRect
-    // is not needed — position is read from the store instead.
-    expect(rectSpy).not.toHaveBeenCalled()
-    expect(testState.reportContentSize).toHaveBeenCalledWith(
-      ROOT_GRAPH_ID,
-      nodeId,
-      {
-        width,
-        height: height - LiteGraph.NODE_TITLE_HEIGHT
-      }
+  it('keeps mounted measurements when history rebuilds the open subgraph', async () => {
+    const original = graph.createSubgraph(createTestSubgraphData())
+    const canvasStore = useCanvasStore()
+    canvasStore.currentGraph = original
+    const { observer, element } = await mountNode()
+    observer.resize(element, 420, 180)
+    const snapshot = graph.asSerialisable()
+    snapshot.definitions = { subgraphs: [original.asSerialisable()] }
+
+    graph.configure(snapshot, undefined, { preserveMountedNodeSizes: true })
+    const restored = graph.subgraphs.get(original.id)
+    if (!restored || restored === original)
+      throw new Error('Expected a rebuilt subgraph')
+    canvasStore.currentGraph = restored
+    await nextTick()
+    expect(readMountedNodeSize(restored, id, { collapsed: false })?.width).toBe(
+      420
     )
-    expect(testState.syncNodeSlotLayoutsFromDOM).toHaveBeenCalledWith(nodeId)
 
-    testState.reportContentSize.mockReset()
-    testState.syncNodeSlotLayoutsFromDOM.mockReset()
-
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    expect(rectSpy).not.toHaveBeenCalled()
-    expect(testState.reportContentSize).not.toHaveBeenCalled()
-    expect(testState.syncNodeSlotLayoutsFromDOM).not.toHaveBeenCalled()
+    graph.configure(snapshot)
+    const replacement = graph.subgraphs.get(original.id)
+    if (!replacement) throw new Error('Expected a replacement subgraph')
+    expect(
+      readMountedNodeSize(replacement, id, { collapsed: false })
+    ).toBeUndefined()
   })
 
-  it('reports size without replacing the stored position', () => {
-    const nodeId = toNodeId('test-node')
-    const width = 240
-    const height = 180
-    const { entry, rectSpy } = createResizeEntry({
-      nodeId,
-      width,
-      height,
-      left: 100,
-      top: 200
-    })
-
-    seedNodeLayout({
-      nodeId,
-      left: 90,
-      top: 190,
-      width,
-      height
-    })
-
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    // Position from DOM should NOT override layout store position
-    expect(rectSpy).not.toHaveBeenCalled()
-    expect(testState.reportContentSize).toHaveBeenCalledWith(
-      ROOT_GRAPH_ID,
-      nodeId,
-      {
-        width,
-        height: height - LiteGraph.NODE_TITLE_HEIGHT
-      }
+  it('defers hidden deliveries and ignores unchanged measurements on return', async () => {
+    const { observer, element } = await mountNode()
+    observer.resize(element, 225, 150)
+    const visibility = vi.spyOn(document, 'visibilityState', 'get')
+    visibility.mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    observer.resize(element, 420, 180)
+    expect(readMountedNodeSize(graph, id, { collapsed: false })?.width).toBe(
+      225
     )
-  })
-
-  it('updates node bounds + slot layouts when size changes', () => {
-    const nodeId = toNodeId('test-node')
-    const { entry } = createResizeEntry({
-      nodeId,
-      width: 240,
-      height: 180,
-      left: 100,
-      top: 200
-    })
-    const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-
-    seedNodeLayout({
-      nodeId,
-      left: 100,
-      top: 200,
-      width: 220,
-      height: 140
-    })
-
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    expect(testState.reportContentSize).toHaveBeenCalledWith(
-      ROOT_GRAPH_ID,
-      nodeId,
-      {
-        width: 240,
-        height: 180 - titleHeight
-      }
-    )
-    expect(testState.syncNodeSlotLayoutsFromDOM).toHaveBeenCalledWith(nodeId)
-  })
-
-  it('writes collapsed dimensions through the normal bounds path', () => {
-    const nodeId = toNodeId('test-node')
-    const collapsedWidth = 200
-    const collapsedHeight = 40
-    const { entry } = createResizeEntry({
-      nodeId,
-      width: collapsedWidth,
-      height: collapsedHeight,
-      left: 100,
-      top: 200,
-      collapsed: true
-    })
-    const titleHeight = LiteGraph.NODE_TITLE_HEIGHT
-
-    // Seed with larger expanded size so the collapsed write is a real change
-    seedNodeLayout({ nodeId, left: 100, top: 200, width: 240, height: 180 })
-
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    expect(testState.reportContentSize).toHaveBeenCalledWith(
-      ROOT_GRAPH_ID,
-      nodeId,
-      {
-        width: collapsedWidth,
-        height: Math.max(0, collapsedHeight - titleHeight)
-      }
-    )
-    expect(testState.syncNodeSlotLayoutsFromDOM).toHaveBeenCalledWith(nodeId)
-  })
-
-  it('updates bounds with expanded dimensions on collapse-to-expand transition', () => {
-    const nodeId = toNodeId('test-node')
-
-    // Seed with smaller (collapsed) size so expand triggers a real bounds update
-    seedNodeLayout({ nodeId, left: 100, top: 200, width: 200, height: 10 })
-
-    const { entry } = createResizeEntry({
-      nodeId,
-      width: 240,
-      height: 180,
-      left: 100,
-      top: 200
-    })
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    expect(testState.reportContentSize).toHaveBeenCalled()
-  })
-
-  it('widgets-grid resize schedules a slot resync without writing node bounds', () => {
-    const parentNodeId = toNodeId('parent-node')
-    const element = document.createElement('div')
-    element.dataset.widgetsGridNodeId = parentNodeId
-    const boxSizes = [{ inlineSize: 200, blockSize: 80 }]
-    const entry = {
-      target: element,
-      borderBoxSize: boxSizes,
-      contentBoxSize: boxSizes,
-      devicePixelContentBoxSize: boxSizes,
-      contentRect: new DOMRect(0, 0, 200, 80)
-    } satisfies ResizeEntryLike
-
-    resizeObserverState.callback?.([entry], createObserverMock())
-
-    expect(testState.scheduleSlotLayoutSync).toHaveBeenCalledWith(parentNodeId)
-    expect(testState.reportContentSize).not.toHaveBeenCalled()
-    expect(testState.syncNodeSlotLayoutsFromDOM).not.toHaveBeenCalled()
+    expect(observer.unobserve).toHaveBeenCalledWith(element)
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    await nextTick()
+    expect(observer.observe).toHaveBeenCalledTimes(2)
+    observer.resize(element, 225, 150)
+    expect(dirty).toHaveBeenCalledTimes(1)
   })
 })

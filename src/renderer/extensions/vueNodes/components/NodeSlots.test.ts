@@ -1,19 +1,21 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
+import { getActivePinia } from 'pinia'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { toNodeId } from '@/types/nodeId'
-import { defineComponent, nextTick } from 'vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { defineComponent, nextTick, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { NodeState } from '@/types/nodeState'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import type { VueNodeBodyContext } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import {
   createTestSubgraph,
   createTestSubgraphNode
@@ -23,7 +25,8 @@ import type { NodeId as VueNodeId } from '@/renderer/core/layout/types'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
-import { createNodeExecutionId } from '@/types/nodeIdentification'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { seedRequiredInputMissingNodeError } from '@/utils/__tests__/executionErrorTestUtils'
 import {
   createMockNodeInputSlot,
@@ -74,6 +77,7 @@ const InputSlotStub = defineComponent({
       :data-name="slotData && slotData.name ? slotData.name : ''"
       :data-type="slotData && slotData.type ? slotData.type : ''"
       :data-node-id="nodeId"
+      :data-slot-key="nodeId + '-in-' + index"
       :data-has-error="hasError ? 'true' : 'false'"
       :data-readonly="readonly ? 'true' : 'false'"
       :data-connected="connected ? 'true' : 'false'"
@@ -91,6 +95,7 @@ const OutputSlotStub = defineComponent({
       :data-name="slotData && slotData.name ? slotData.name : ''"
       :data-type="slotData && slotData.type ? slotData.type : ''"
       :data-node-id="nodeId"
+      :data-slot-key="nodeId + '-out-' + index"
       :data-readonly="readonly ? 'true' : 'false'"
       :data-connected="connected ? 'true' : 'false'"
     />
@@ -122,7 +127,7 @@ function createTrackingStub(
     name: componentName,
     props: STUB_SLOT_PROPS,
     setup(props) {
-      const key = `${props.slotData?.name ?? ''}`
+      const key = props.slotData.name ?? ''
       mountCounts.set(key, (mountCounts.get(key) ?? 0) + 1)
     },
     template: `
@@ -138,20 +143,22 @@ function createTrackingStub(
 function renderSlots(
   nodeData: NodeState,
   stubs: SlotComponentStubs = defaultSlotStubs,
-  pinia = createTestingPinia({ stubActions: false })
+  pinia = getActivePinia()!,
+  syncLayout = true,
+  body?: VueNodeBodyContext
 ) {
   return render(NodeSlots, {
     global: {
       plugins: [i18n, pinia],
-      stubs
+      stubs,
+      provide: body ? { [vueNodeBodyKey]: body } : {}
     },
-    props: { nodeData }
+    props: { nodeData, syncLayout }
   })
 }
 
 function createConnectedGraph() {
-  const pinia = createTestingPinia({ stubActions: false })
-  setActivePinia(pinia)
+  const pinia = getActivePinia()!
 
   const graph = new LGraph()
   useCanvasStore().canvas = fromPartial<LGraphCanvas>({ graph })
@@ -192,7 +199,7 @@ function querySlotElements(
   container: Element,
   selector: string
 ): HTMLElement[] {
-  // eslint-disable-next-line testing-library/no-node-access
+  // oxlint-disable-next-line testing-library/no-node-access
   const nodes = container.querySelectorAll(selector)
   return Array.from(nodes).filter(
     (el): el is HTMLElement => el instanceof HTMLElement
@@ -204,7 +211,7 @@ function getRenderedSlotIndex(container: Element, slotName: string) {
 }
 
 function getRenderedSlotElement(container: Element, slotName: string) {
-  // eslint-disable-next-line testing-library/no-node-access
+  // oxlint-disable-next-line testing-library/no-node-access
   const el = container.querySelector(`[data-name="${slotName}"]`)
   if (!(el instanceof HTMLElement)) {
     throw new Error(`Slot element "${slotName}" not found`)
@@ -224,9 +231,56 @@ function expectSlotError(
 }
 
 describe('NodeSlots.vue', () => {
+  beforeEach(() => layoutStore.resetForTests())
+
+  it.for([
+    { syncLayout: true, handsSlots: true },
+    { syncLayout: false, handsSlots: false }
+  ])(
+    'hands its rendered slot indices to the node body when syncLayout=$syncLayout',
+    ({ syncLayout, handsSlots }) => {
+      const body: VueNodeBodyContext = {
+        slotItems: shallowRef(),
+        widgetItems: shallowRef(),
+        rowOf: () => undefined,
+        reportContentHeight: vi.fn()
+      }
+      const nodeData = makeNodeData({
+        inputs: [
+          createMockNodeInputSlot({ name: 'model', type: 'MODEL' }),
+          createMockNodeInputSlot({
+            name: 'seed',
+            type: 'INT',
+            widget: { name: 'seed' }
+          }),
+          createMockNodeInputSlot({ name: 'clip', type: 'CLIP' })
+        ],
+        outputs: [
+          createMockNodeOutputSlot({ name: 'a', type: 'MODEL' }),
+          createMockNodeOutputSlot({ name: 'b', type: 'CLIP' })
+        ]
+      })
+
+      const { unmount } = renderSlots(
+        nodeData,
+        defaultSlotStubs,
+        getActivePinia(),
+        syncLayout,
+        body
+      )
+
+      expect(body.slotItems.value?.()).toEqual(
+        handsSlots
+          ? [{ kind: 'slots', inputs: [0, 2], outputs: [0, 1] }]
+          : undefined
+      )
+      unmount()
+      expect(body.slotItems.value).toBeUndefined()
+    }
+  )
+
   it('renders slots from nodeDataStore without resolving the live node', async () => {
-    const pinia = createTestingPinia({ stubActions: false })
-    setActivePinia(pinia)
+    const pinia = getActivePinia()!
 
     const graph = new LGraph()
     const canvasStore = useCanvasStore()
@@ -295,7 +349,7 @@ describe('NodeSlots.vue', () => {
       }
     ])
 
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
     expect(container.querySelector('[data-name="objWithWidget"]')).toBeNull()
   })
 
@@ -382,6 +436,48 @@ describe('NodeSlots.vue', () => {
     )
   })
 
+  it('lists a hidden advanced socket only while it is connected', async () => {
+    const { pinia, graph, upstream } = createConnectedGraph()
+    useNodeDefStore().addNodeDef({
+      name: 'AdvancedSockets',
+      display_name: 'Advanced Sockets',
+      category: 'testing',
+      python_module: 'nodes',
+      description: '',
+      input: {
+        required: {
+          linked: ['FAKE', { advanced: true }],
+          unlinked: ['FAKE', { advanced: true }]
+        }
+      },
+      output: [],
+      output_node: false
+    })
+    const node = new LGraphNode('Advanced Sockets', 'AdvancedSockets')
+    node.addInput('linked', 'FAKE')
+    node.addInput('unlinked', 'FAKE')
+    graph.add(node)
+    upstream.connect(0, node, 0)
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
+
+    const { container } = renderSlots(
+      makeNodeData({
+        id: toVueNodeId(node.id),
+        graphId: graph.id,
+        inputs: node.inputs
+      }),
+      defaultSlotStubs,
+      pinia
+    )
+    await nextTick()
+
+    expect(
+      querySlotElements(container, INPUT_SLOT_SELECTOR).map(
+        (el) => el.dataset.name
+      )
+    ).toEqual(['linked'])
+  })
+
   it('passes validation error state to matching input slots', async () => {
     const inputs = [
       createMockNodeInputSlot({ name: 'model', type: 'MODEL' }),
@@ -411,10 +507,9 @@ describe('NodeSlots.vue', () => {
     const subgraphNode = createTestSubgraphNode(subgraph, { id: 65 })
     const graph = subgraphNode.rootGraph
     graph.add(subgraphNode)
-    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
-    const pinia = createTestingPinia({ stubActions: false })
-    setActivePinia(pinia)
+    const pinia = getActivePinia()!
     useCanvasStore().currentGraph = subgraph
 
     const nodeData = makeNodeData({
@@ -452,10 +547,9 @@ describe('NodeSlots.vue', () => {
     const outerSubgraphNode = createTestSubgraphNode(outerSubgraph, { id: 65 })
     const graph = outerSubgraphNode.rootGraph
     graph.add(outerSubgraphNode)
-    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(graph)
+    vi.spyOn(app, 'rootGraphOrUndefined', 'get').mockReturnValue(graph)
 
-    const pinia = createTestingPinia({ stubActions: false })
-    setActivePinia(pinia)
+    const pinia = getActivePinia()!
     useCanvasStore().currentGraph = innerSubgraph
 
     const nodeData = makeNodeData({
@@ -540,11 +634,7 @@ describe('NodeSlots.vue', () => {
   })
 
   describe('unified mode', () => {
-    function renderUnified(
-      nodeData: NodeState,
-      pinia = createTestingPinia({ stubActions: false })
-    ) {
-      setActivePinia(pinia)
+    function renderUnified(nodeData: NodeState, pinia = getActivePinia()!) {
       return render(NodeSlots, {
         global: {
           plugins: [i18n, pinia],

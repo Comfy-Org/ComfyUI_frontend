@@ -1,6 +1,8 @@
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+
+import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApiWorkflow } from '@/platform/workflow/validation/schemas/workflowSchema'
 import type { ChatHistoryMessage, ChatMessage } from '@/schemas/chatSchema'
 
 export type TranscriptMessage = ChatHistoryMessage & {
@@ -11,24 +13,26 @@ export type TranscriptMessage = ChatHistoryMessage & {
 const generators = new Set(['TextGenerate', 'TextGenerateV2'])
 
 export function chatTurn(output: ComfyApiWorkflow, chatId: string) {
-  const link = output[chatId]?.inputs.text
+  const nodes = new Map(Object.entries(output))
+  const link = nodes.get(chatId)?.inputs.text
   const generatorId = Array.isArray(link) ? String(link[0]) : ''
-  const generator = output[generatorId]
+  const generator = nodes.get(generatorId)
   if (!generator || !generators.has(generator.class_type))
-    throw new Error('Connect Generate Text.text to Chat.text.')
+    return { ok: false, reason: 'generator' } as const
   const inputLink = generator.inputs.prompt
   const inputId = Array.isArray(inputLink) ? String(inputLink[0]) : ''
-  if (output[inputId]?.class_type !== 'ChatInput')
-    throw new Error('Connect Chat Input.text to Generate Text.prompt.')
+  if (nodes.get(inputId)?.class_type !== 'ChatInput')
+    return { ok: false, reason: 'input' } as const
   const keep = new Set<string>()
   function visit(id: string) {
     if (keep.has(id)) return
     keep.add(id)
-    for (const value of Object.values(output[id]?.inputs ?? {}))
+    for (const value of Object.values(nodes.get(id)?.inputs ?? {}))
       if (Array.isArray(value) && typeof value[0] === 'string') visit(value[0])
   }
   visit(chatId)
   return {
+    ok: true as const,
     generatorId,
     output: Object.fromEntries(
       Object.entries(output).filter(([id]) => keep.has(id))
@@ -39,7 +43,7 @@ export function chatTurn(output: ComfyApiWorkflow, chatId: string) {
 export function connectChat(node: LGraphNode) {
   const graph = node.graph
   const generator = node.getInputNode(node.findInputSlot('text'))
-  if (!graph || !generator || !generators.has(generator.type ?? '')) return ''
+  if (!graph || !generator || !generators.has(generator.type)) return ''
   const promptSlot = generator.findInputSlot('prompt')
   let input = generator.getInputNode(promptSlot)
   let draft = ''
@@ -84,10 +88,15 @@ export function upsertMessage(
   const index = messages.findIndex(
     ({ message_id }) => message_id === message.message_id
   )
-  return index < 0 ? [...messages, message] : messages.with(index, message)
+  return index < 0
+    ? [...messages, message]
+    : messages.map((previous, i) => (i === index ? message : previous))
 }
 
-export function assistantPreview(raw: string, thinking: boolean) {
+export function assistantPreview(
+  raw: string,
+  { thinking }: { thinking: boolean }
+) {
   const marker = raw.indexOf('</think>')
   if (marker >= 0) return raw.slice(marker + 8).trimStart()
   return thinking || raw.trimStart().startsWith('<think>') ? '' : raw
@@ -123,4 +132,3 @@ export function messageParts(message: TranscriptMessage) {
   text(points.length)
   return parts
 }
-import { t } from '@/i18n'

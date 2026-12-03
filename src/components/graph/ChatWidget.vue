@@ -3,8 +3,8 @@ import { useResizeObserver } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@/components/ui/button/Button.vue'
-import Textarea from '@/components/ui/textarea/Textarea.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import type { useChatNode } from '@/composables/node/useChatNode'
 import type { ChatMedia } from '@/schemas/chatSchema'
 import { api } from '@/scripts/api'
@@ -51,7 +51,7 @@ useResizeObserver(content, scrollToBottom)
 
 <template>
   <section
-    class="comfy-chat-node flex size-full min-h-140 flex-col bg-base-background text-base-foreground"
+    class="comfy-chat-node flex size-full min-h-140 flex-col bg-(--color-base-background) text-(--color-base-foreground)"
     :aria-label="t('chat.title')"
     @pointerdown.stop
     @keydown.stop
@@ -68,7 +68,7 @@ useResizeObserver(content, scrollToBottom)
         <article
           v-for="message in messages"
           :key="message.message_id"
-          class="chat-entry mb-4 border-l-2 border-border-default pl-3"
+          class="chat-entry mb-4 border-l-2 border-(--color-border-default) pl-3"
         >
           <div class="text-xs text-muted-foreground">
             {{ message.kind === 'user' ? t('chat.you') : t('chat.assistant') }}
@@ -115,10 +115,13 @@ useResizeObserver(content, scrollToBottom)
     >
       {{ status }}
     </p>
-    <form class="border-t border-border-default p-3" @submit.prevent="send">
+    <form
+      class="border-t border-(--color-border-default) p-3"
+      @submit.prevent="send"
+    >
       <Textarea
         v-model="draft"
-        class="chat-message min-h-18 w-full resize-y"
+        class="chat-message min-h-18 resize-y"
         :placeholder="t('chat.messagePlaceholder')"
         :aria-label="t('chat.message')"
         @keydown="onKeydown"

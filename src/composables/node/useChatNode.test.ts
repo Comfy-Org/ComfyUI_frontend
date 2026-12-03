@@ -1,5 +1,4 @@
 import { render } from '@testing-library/vue'
-import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowReactive } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -14,6 +13,7 @@ const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 const mocks = vi.hoisted(() => {
   const state: { graph: LGraph | null } = { graph: null }
   return {
+    bus: new EventTarget(),
     state,
     fetchApi: vi.fn(),
     queuePrompt: vi.fn(),
@@ -21,20 +21,21 @@ const mocks = vi.hoisted(() => {
     cancelJob: vi.fn()
   }
 })
-vi.mock('@/scripts/app', () => ({
-  app: {
+vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
+  useApp: () => ({
     get rootGraph() {
       return mocks.state.graph
     },
     graphToPrompt: mocks.graphToPrompt
-  }
+  })
 }))
-vi.mock('@/scripts/api', () => {
-  const bus = new EventTarget()
+vi.mock<unknown>(import('@/scripts/api'), () => {
+  const { bus } = mocks
   return {
     api: {
       clientId: 'rattus',
       addEventListener: bus.addEventListener.bind(bus),
+      addCustomEventListener: bus.addEventListener.bind(bus),
       dispatchCustomEvent: (name: string, detail: unknown) =>
         bus.dispatchEvent(new CustomEvent(name, { detail })),
       fetchApi: mocks.fetchApi,
@@ -44,8 +45,11 @@ vi.mock('@/scripts/api', () => {
   }
 })
 
+function emit(name: string, detail: unknown) {
+  mocks.bus.dispatchEvent(new CustomEvent(name, { detail }))
+}
+
 beforeEach(() => {
-  setActivePinia(createPinia())
   mocks.fetchApi.mockImplementation(async () => Response.json([]))
 })
 
@@ -163,7 +167,7 @@ describe('embedded Chat lifecycle', () => {
       }
     })
     mocks.queuePrompt.mockImplementation(async () => {
-      api.dispatchCustomEvent('chat.waiting', {
+      emit('chat.waiting', {
         prompt_id: 'turn',
         request_id: 'request',
         node_id: chatId,
@@ -208,7 +212,7 @@ describe('embedded Chat lifecycle', () => {
         ]
       }
     ]
-    api.dispatchCustomEvent('chat.output', {
+    emit('chat.output', {
       node_id: chatId,
       prompt_id: 'turn',
       message_id: `turn:${chatId}:assistant:0`,

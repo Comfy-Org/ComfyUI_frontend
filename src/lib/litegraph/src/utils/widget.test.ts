@@ -7,10 +7,11 @@ import {
   getWidgetStep,
   resolveNodeRootGraphId
 } from '@/lib/litegraph/src/litegraph'
+import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/widget'
 
 describe('getWidgetStep', () => {
   test('should return step2 when available', () => {
-    const options: IWidgetOptions<unknown> = {
+    const options: IWidgetOptions = {
       step2: 0.5,
       step: 20
     }
@@ -19,7 +20,7 @@ describe('getWidgetStep', () => {
   })
 
   test('should calculate from step when step2 is not available', () => {
-    const options: IWidgetOptions<unknown> = {
+    const options: IWidgetOptions = {
       step: 20
     }
 
@@ -27,24 +28,33 @@ describe('getWidgetStep', () => {
   })
 
   test('should use default step value of 10 when neither step2 nor step is provided', () => {
-    const options: IWidgetOptions<unknown> = {}
+    const options: IWidgetOptions = {}
 
     expect(getWidgetStep(options)).toBe(1) // 10 * 0.1 = 1
   })
   // Zero value is not allowed for step, fallback to 1.
   test('should handle zero values correctly', () => {
-    const optionsWithZeroStep2: IWidgetOptions<unknown> = {
+    const optionsWithZeroStep2: IWidgetOptions = {
       step2: 0,
       step: 20
     }
 
     expect(getWidgetStep(optionsWithZeroStep2)).toBe(2)
 
-    const optionsWithZeroStep: IWidgetOptions<unknown> = {
+    const optionsWithZeroStep: IWidgetOptions = {
       step: 0
     }
 
     expect(getWidgetStep(optionsWithZeroStep)).toBe(1)
+  })
+})
+
+describe('formatNumericWidgetValue', () => {
+  test.for<[string, unknown]>([
+    ['symbol', Symbol('legacy')],
+    ['object without primitive conversion', Object.create(null)]
+  ])('formats %s coercion failures as NaN', ([_label, value]) => {
+    expect(formatNumericWidgetValue(value)).toBe('NaN')
   })
 })
 
@@ -90,6 +100,38 @@ describe('evaluateInput', () => {
   ])('expression: "%s" = %d', ([input, expected]) => {
     expect(evaluateInput(input)).toBe(expected)
   })
+
+  test.for<[string, string[], number]>([
+    ['1,25', ['de-DE'], 1.25],
+    ['1.25', ['de-DE'], 1.25],
+    ['1.000,5', ['de-DE'], 1000.5],
+    ['1.000.000', ['de-DE'], 1000000],
+    ['1,000,000', ['en-US', 'nl-NL'], 1000000],
+    ['1,5*2', ['de-DE'], 3],
+    ['1\u202f000,5', ['fr-FR'], 1000.5],
+    ['1,000.5', ['en-US'], 1000.5],
+    ['1,25', ['en-US', 'nl-NL'], 1.25],
+    ['۱۲٫۷۵', ['fa'], 12.75],
+    ['۱٬۰۰۰', ['fa'], 1000],
+    ['\u200e−۳٫۵', ['fa'], -3.5],
+    ['۲*۴', ['fa'], 8],
+    ['\u200e-5', ['he'], -5]
+  ])('"%s" in %j = %d', ([input, locales, expected]) => {
+    expect(evaluateInput(input, locales)).toBe(expected)
+  })
+
+  test.for<[string, string[]]>([
+    ['1,000,000', ['fr-FR']],
+    ['1.000,5', ['fr-FR']],
+    ['1.2.3', ['en-US']],
+    [',', ['en-US']],
+    ['\u200e', ['fa']]
+  ])(
+    'rejects "%s" in %j, which is not a number in those locales',
+    ([input, locales]) => {
+      expect(evaluateInput(input, locales)).toBeUndefined()
+    }
+  )
 
   test('empty string returns 0 (Number("") === 0)', () => {
     expect(evaluateInput('')).toBe(0)

@@ -5,12 +5,13 @@ import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   zChatHistoryMessage,
+  zChatInputClosed,
   zChatMessage,
   zChatWaiter
 } from '@/schemas/chatSchema'
 import type { ChatMessage, ChatWaiter } from '@/schemas/chatSchema'
 import { api } from '@/scripts/api'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import {
   assistantPreview,
   chatTurn,
@@ -42,10 +43,15 @@ type ChatRun =
     }
 
 export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
+  const app = useApp()
   const messages = shallowRef<TranscriptMessage[]>([])
   const draft = ref(lifecycle.draft)
   const error = ref('')
   const run = shallowRef<ChatRun>({ phase: 'idle' })
+  function activeTurn() {
+    const current = run.value
+    return current.phase === 'turn' ? current : undefined
+  }
   const listeners = new AbortController()
   let historyFilename: string | null = null
   let historyRequest = 0
@@ -100,7 +106,11 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
       const response = await api.fetchApi(
         `/chat/history?filename=${encodeURIComponent(name)}`
       )
-      if (!response.ok) throw new Error(await response.text())
+      if (!response.ok) {
+        const message = await response.text()
+        if (request === historyRequest) error.value = message
+        return
+      }
       const history = z.array(zChatHistoryMessage).parse(await response.json())
       if (request !== historyRequest || name !== filename()) return
       messages.value = restoreMessages(history, messages.value)
@@ -135,18 +145,19 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
           text
         })
       })
-      if (!response.ok) throw new Error(await response.text())
+      if (!response.ok) {
+        error.value = await response.text()
+        return
+      }
       if (draft.value === text) draft.value = ''
-      if (
-        run.value.phase === 'turn' &&
-        run.value.waiter?.request_id === waiter.request_id
-      )
-        run.value = { ...run.value, waiter: null }
+      const updated = activeTurn()
+      if (updated?.waiter?.request_id === waiter.request_id)
+        run.value = { ...updated, waiter: null }
     } catch (problem) {
       error.value = String(problem)
     } finally {
-      if (run.value.phase === 'turn')
-        run.value = { ...run.value, pending: null }
+      const updated = activeTurn()
+      if (updated) run.value = { ...updated, pending: null }
     }
   }
 
@@ -159,9 +170,22 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     try {
       connectChat(node)
       const nodeId = getExecutionIdByNode(app.rootGraph, node)
-      if (!nodeId) throw new Error('Chat is not attached to a workflow.')
+      if (!nodeId) {
+        error.value = t('chat.queueFailed')
+        run.value = { phase: 'idle' }
+        return
+      }
       const prompt = await app.graphToPrompt()
       const turn = chatTurn(prompt.output, nodeId)
+      if (!turn.ok) {
+        error.value = t(
+          turn.reason === 'generator'
+            ? 'chat.connectGenerator'
+            : 'chat.connectInput'
+        )
+        run.value = { phase: 'idle' }
+        return
+      }
       run.value = {
         phase: 'turn',
         promptId: null,
@@ -177,9 +201,13 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
           partialExecutionTargets: [nodeId]
         }
       )
-      if (!result.prompt_id) throw new Error(t('chat.queueFailed'))
-      if (run.value.phase === 'turn')
-        run.value = { ...run.value, promptId: result.prompt_id }
+      if (!result.prompt_id) {
+        error.value = t('chat.queueFailed')
+        run.value = { phase: 'idle' }
+        return
+      }
+      const updated = activeTurn()
+      if (updated) run.value = { ...updated, promptId: result.prompt_id }
     } catch (problem) {
       error.value = String(problem)
       run.value = { phase: 'idle' }
@@ -220,7 +248,10 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
       const response = await api.fetchApi(
         `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`
       )
-      if (!response.ok) throw new Error(await response.text())
+      if (!response.ok) {
+        error.value = await response.text()
+        return
+      }
       const waiters = z.array(zChatWaiter).parse(await response.json())
       const waiter = waiters.find(
         (item) =>
@@ -261,7 +292,10 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filename: name })
       })
-      if (!response.ok) throw new Error(await response.text())
+      if (!response.ok) {
+        error.value = await response.text()
+        return
+      }
       messages.value = []
       draft.value = ''
       historyFilename = name
@@ -275,7 +309,7 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   }
 
   const options = { signal: listeners.signal }
-  api.addEventListener(
+  api.addCustomEventListener(
     'chat.waiting',
     ({ detail }) => {
       const result = zChatWaiter.safeParse(detail)
@@ -283,18 +317,20 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     },
     options
   )
-  api.addEventListener(
+  api.addCustomEventListener(
     'chat.input_closed',
     ({ detail }) => {
+      const result = zChatInputClosed.safeParse(detail)
       if (
+        result.success &&
         run.value.phase === 'turn' &&
-        run.value.waiter?.request_id === detail.request_id
+        run.value.waiter?.request_id === result.data.request_id
       )
         run.value = { ...run.value, waiter: null }
     },
     options
   )
-  api.addEventListener(
+  api.addCustomEventListener(
     'chat.output',
     ({ detail }) => {
       const result = zChatMessage.safeParse(detail)
@@ -318,7 +354,7 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
       )
         return
       if (detail.prompt_id && detail.prompt_id !== current.promptId) return
-      const text = assistantPreview(detail.text, current.thinking)
+      const text = assistantPreview(detail.text, { thinking: current.thinking })
       if (text)
         output({
           node_id: String(getExecutionIdByNode(app.rootGraph, node)),
@@ -345,7 +381,7 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
         )
           return
         error.value =
-          'exception_message' in detail ? String(detail.exception_message) : ''
+          'exception_message' in detail ? detail.exception_message : ''
         run.value = { phase: 'idle' }
         void loadHistory()
       },

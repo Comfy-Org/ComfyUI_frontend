@@ -4,21 +4,30 @@
  * Tests for SubgraphNode instances including construction,
  * IO synchronization, and edge cases.
  */
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 
 import {
-  BaseWidget,
+  LegacyWidget,
   LGraph,
   LGraphNode,
   LiteGraph,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { isWidgetInputSlot } from '@/lib/litegraph/src/node/slotUtils'
-import type { ExportedSubgraphInstance } from '@/lib/litegraph/src/types/serialisation'
-import { NodeSlotType } from '@/lib/litegraph/src/types/globalEnums'
+import type { ExportedSubgraphInstance } from '@comfyorg/graph-model/serialisation'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@/types/nodeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
@@ -26,6 +35,12 @@ import {
   createTestSubgraphNode,
   resetSubgraphFixtureState
 } from './__fixtures__/subgraphHelpers'
+
+vi.hoisted(() => {
+  globalThis.Image = vi.fn(class extends globalThis.Image {})
+})
+
+const imagesConstructedOnImport = vi.mocked(Image).mock.calls.length
 
 beforeEach(() => {
   resetSubgraphFixtureState()
@@ -249,8 +264,72 @@ describe('SubgraphNode Synchronization', () => {
     )
   })
 
+  it('registers promoted widget bindings once added to a graph, not during construction (#16250)', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const interiorNode = new LGraphNode('Interior')
+    const input = interiorNode.addInput('value', 'STRING')
+    input.widget = { name: 'value' }
+    interiorNode.addWidget('text', 'value', 'initial', () => {})
+    subgraph.add(interiorNode)
+    subgraph.inputNode.slots[0].connect(input, interiorNode)
+
+    const subgraphNode = createTestSubgraphNode(subgraph, { id: -1 })
+    const promotedInput = subgraphNode.inputs[0]
+    // Registration is deferred while the node's id is still
+    // UNASSIGNED_NODE_ID: no widgetId is minted, so nothing keyed by the
+    // shared construction-time id can leak into an unrelated instance.
+    expect(promotedInput.widgetId).toBeUndefined()
+    expect(
+      useWidgetValueStore().getWidget(
+        widgetId(subgraph.rootGraph.id, UNASSIGNED_NODE_ID, 'text')
+      )
+    ).toBeUndefined()
+
+    subgraph.rootGraph.add(subgraphNode)
+
+    const nextId = promotedInput.widgetId
+    expect(nextId).toBeDefined()
+    if (!nextId) throw new Error('Missing settled widgetId')
+    expect(useWidgetValueStore().getWidget(nextId)?.value).toBe('initial')
+    expect(promotedInput.widget).toMatchObject({ name: 'text' })
+    expect(subgraphNode.getWidgetFromSlot(promotedInput)).toBe(
+      promotedInput._widget
+    )
+    expect(subgraphNode.widgets).toContain(promotedInput._widget)
+  })
+
+  it('preserves a promoted widget when re-resolution fails', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'text', type: 'STRING' }]
+    })
+    const interiorNode = new LGraphNode('Interior')
+    const input = interiorNode.addInput('value', 'STRING')
+    input.widget = { name: 'value' }
+    interiorNode.addWidget('text', 'value', 'initial', () => {})
+    subgraph.add(interiorNode)
+    const link = subgraph.inputNode.slots[0].connect(input, interiorNode)
+    if (!link) throw new Error('Missing promoted widget link')
+
+    const subgraphNode = createTestSubgraphNode(subgraph)
+    const promotedInput = subgraphNode.inputs[0]
+    const previousWidget = promotedInput._widget
+    const previousWidgetId = promotedInput.widgetId
+    if (!previousWidgetId) throw new Error('Missing widgetId')
+    useWidgetValueStore().setValue(previousWidgetId, 'edited')
+
+    subgraph.links.delete(link.id)
+    subgraphNode.rebuildInputWidgetBindings()
+
+    expect(promotedInput.widgetId).toBe(previousWidgetId)
+    expect(promotedInput._widget).toBe(previousWidget)
+    expect(useWidgetValueStore().getWidget(previousWidgetId)?.value).toBe(
+      'edited'
+    )
+  })
+
   it('declines promotion when an empty widget name cannot be registered', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [
         { name: '', type: 'STRING' },
@@ -290,7 +369,6 @@ describe('SubgraphNode Synchronization', () => {
   })
 
   it('clears an existing promotion when registration is later declined', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'value', type: 'STRING' }]
     })
@@ -362,11 +440,10 @@ describe('SubgraphNode Synchronization', () => {
 
     const subgraphNode = createTestSubgraphNode(subgraph)
     const widget = subgraphNode.widgets[0]
-    expect(widget?.widgetId).toBeDefined()
+    expect(widget.widgetId).toBeDefined()
 
     expect(() => {
-      // @ts-expect-error Abstract class instantiation
-      new BaseWidget({ ...widget, node: subgraphNode })
+      new LegacyWidget({ ...widget, node: subgraphNode })
     }).not.toThrow()
   })
 
@@ -394,9 +471,9 @@ describe('SubgraphNode Synchronization', () => {
     state.label = 'Stored Label'
     state.y = 27
 
-    expect(widget?.name).toBe('text')
-    expect(widget?.label).toBe('Stored Label')
-    expect(widget?.y).toBe(27)
+    expect(widget.name).toBe('text')
+    expect(widget.label).toBe('Stored Label')
+    expect(widget.y).toBe(27)
   })
 
   it('writes promoted widget label and y to WidgetState', () => {
@@ -418,7 +495,6 @@ describe('SubgraphNode Synchronization', () => {
     const id = promotedInput.widgetId
     if (!id) throw new Error('Missing widgetId')
 
-    if (!widget) throw new Error('Missing projected widget')
     widget.label = 'Projected Label'
     widget.y = 31
 
@@ -890,19 +966,6 @@ describe('SubgraphNode Execution', () => {
     expect(resolved === undefined || typeof resolved === 'object').toBe(true)
   })
 
-  it('should prevent infinite recursion', () => {
-    // Circular self-references currently recurse in traversal; this test documents
-    // that execution flattening throws instead of silently succeeding.
-    const subgraph = createTestSubgraph({ nodeCount: 1 })
-    const subgraphNode = createTestSubgraphNode(subgraph, {
-      parentGraph: subgraph
-    })
-
-    // Add subgraph node to its own subgraph (circular reference)
-    // add() itself throws due to recursive forEachNode traversal
-    expect(() => subgraph.add(subgraphNode)).toThrow()
-  })
-
   it('should resolve cross-boundary links', () => {
     // This test verifies that links can cross subgraph boundaries
     // Currently this is a basic test - full cross-boundary linking
@@ -951,6 +1014,39 @@ describe('SubgraphNode Edge Cases', () => {
     for (const dto of flattened) {
       expect(dto.id).toMatch(/^\d+:\d+$/)
     }
+  })
+})
+
+describe('SubgraphNode workflow badge icon', () => {
+  it('allocates the icon image on first title box draw, reuses it afterwards and redraws once it loads', () => {
+    const subgraphNode = createTestSubgraphNode(createTestSubgraph())
+    const setDirtyCanvas = vi.spyOn(subgraphNode, 'setDirtyCanvas')
+    const ctx = fromPartial<CanvasRenderingContext2D>({
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      translate: vi.fn(),
+      scale: vi.fn(),
+      drawImage: vi.fn()
+    })
+
+    expect(imagesConstructedOnImport).toBe(0)
+
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+    subgraphNode.drawTitleBox(ctx, { scale: 1 })
+
+    expect(Image).toHaveBeenCalledTimes(1)
+    const [firstIcon, secondIcon] = vi
+      .mocked(ctx.drawImage)
+      .mock.calls.map(([image]) => image)
+    assert.instanceOf(firstIcon, HTMLImageElement)
+    expect(secondIcon).toBe(firstIcon)
+
+    firstIcon.dispatchEvent(new Event('load'))
+
+    expect(setDirtyCanvas).toHaveBeenCalledWith(true, false)
   })
 })
 

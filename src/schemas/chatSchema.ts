@@ -35,7 +35,7 @@ export const zChatWaiter = z.object({
   history: z.array(zChatHistoryMessage)
 })
 
-const zChatInputClosed = z.object({
+export const zChatInputClosed = z.object({
   prompt_id: z.string(),
   request_id: z.string(),
   node_id: z.string()
@@ -43,6 +43,5 @@ const zChatInputClosed = z.object({
 
 export type ChatMessage = z.infer<typeof zChatMessage>
 export type ChatWaiter = z.infer<typeof zChatWaiter>
-export type ChatInputClosed = z.infer<typeof zChatInputClosed>
 export type ChatMedia = z.infer<typeof zChatMedia>
 export type ChatHistoryMessage = z.infer<typeof zChatHistoryMessage>

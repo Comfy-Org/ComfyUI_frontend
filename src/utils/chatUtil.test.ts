@@ -1,8 +1,7 @@
-import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ComfyApiWorkflow } from '@/platform/workflow/validation/schemas/workflowSchema'
 import {
   assistantPreview,
   chatTurn,
@@ -12,8 +11,6 @@ import {
   upsertMessage
 } from '@/utils/chatUtil'
 import type { TranscriptMessage } from '@/utils/chatUtil'
-
-beforeEach(() => setActivePinia(createPinia()))
 
 function message(text: string): TranscriptMessage {
   return { message_id: 'reply', kind: 'assistant', text, replacements: [] }
@@ -53,15 +50,14 @@ describe('chat graph', () => {
         _meta: { title: 'Save Image' }
       }
     }
-    expect(Object.keys(chatTurn(output, '3').output)).toEqual([
-      '1',
-      '2',
-      '3',
-      '4',
-      '5'
-    ])
-    expect(chatTurn(output, '3').generatorId).toBe('2')
-    expect(() => chatTurn({ '3': output['3'] }, '3')).toThrow('Generate Text')
+    const turn = chatTurn(output, '3')
+    assert(turn.ok)
+    expect(Object.keys(turn.output)).toEqual(['1', '2', '3', '4', '5'])
+    expect(turn.generatorId).toBe('2')
+    expect(chatTurn({ '3': output['3'] }, '3')).toEqual({
+      ok: false,
+      reason: 'generator'
+    })
   })
 
   it('adds Chat Input and state links once without a back-edge or renamed nodes', () => {
@@ -100,9 +96,11 @@ describe('chat graph', () => {
 
 describe('chat transcript', () => {
   it('hides reasoning while streaming and uses a final reply to replace its preview', () => {
-    expect(assistantPreview('private reasoning', true)).toBe('')
-    expect(assistantPreview('<think>private', false)).toBe('')
-    expect(assistantPreview('private</think>\nhello', true)).toBe('hello')
+    expect(assistantPreview('private reasoning', { thinking: true })).toBe('')
+    expect(assistantPreview('<think>private', { thinking: false })).toBe('')
+    expect(assistantPreview('private</think>\nhello', { thinking: true })).toBe(
+      'hello'
+    )
     const messages = upsertMessage([message('hel')], message('hello'))
     expect(messages).toEqual([message('hello')])
   })

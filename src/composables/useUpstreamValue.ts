@@ -2,9 +2,16 @@ import { computed } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { Bounds } from '@/renderer/core/layout/types'
-import type { LinkedUpstreamInfo, WidgetValue } from '@/types/simplifiedWidget'
-import type { WidgetState } from '@/types/widgetState'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+
+export interface LinkedUpstreamInfo {
+  nodeId: NodeId
+  outputName?: string
+}
 
 type ValueExtractor<T = unknown> = (
   widgets: WidgetState[],
@@ -39,17 +46,6 @@ export function singleValueExtractor<T extends WidgetValue>(
     const validValues = widgets.map((w) => w.value).filter(isValid)
     return validValues.length === 1 ? validValues[0] : undefined
   }
-}
-
-function isBoundsObject(value: unknown): value is Bounds {
-  if (typeof value !== 'object' || value === null) return false
-  const v = value as Record<string, unknown>
-  return (
-    typeof v.x === 'number' &&
-    typeof v.y === 'number' &&
-    typeof v.width === 'number' &&
-    typeof v.height === 'number'
-  )
 }
 
 export function boundsExtractor(): ValueExtractor<Bounds> {

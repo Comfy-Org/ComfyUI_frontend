@@ -1,71 +1,73 @@
 <template>
   <div class="flex h-full flex-col justify-between gap-6 text-sm">
     <div class="flex flex-col gap-6">
-      <div class="flex flex-col gap-2">
-        <p class="text-foreground m-0">
-          {{ $t('assetBrowser.uploadModelDescription1Generic') }}
-        </p>
-        <div class="m-0">
-          <p class="m-0 text-muted-foreground">
-            {{ $t('assetBrowser.uploadModelDescription2Generic') }}
+      <template v-if="linkImport">
+        <div class="flex flex-col gap-2">
+          <p class="m-0">
+            {{ $t('assetBrowser.uploadModelDescription1Generic') }}
           </p>
-          <span class="mt-2 inline-flex flex-wrap items-center gap-1">
-            <span class="inline-flex items-center gap-1">
-              <img
-                :src="civitaiIcon"
-                :alt="$t('assetBrowser.providerCivitai')"
-                class="size-4"
-              />
-              <a
-                :href="civitaiUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-muted-foreground underline"
-              >
-                {{ $t('assetBrowser.providerCivitai') }}</a
-              ><span>,</span>
+          <div>
+            <p class="m-0 text-muted-foreground">
+              {{ $t('assetBrowser.uploadModelDescription2Generic') }}
+            </p>
+            <span class="mt-2 inline-flex flex-wrap items-center gap-1">
+              <span class="inline-flex items-center gap-1">
+                <img
+                  :src="civitaiIcon"
+                  :alt="$t('assetBrowser.providerCivitai')"
+                  class="size-4"
+                />
+                <a
+                  :href="civitaiUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-muted-foreground underline"
+                >
+                  {{ $t('assetBrowser.providerCivitai') }}</a
+                ><span>,</span>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <img
+                  :src="huggingFaceIcon"
+                  :alt="$t('assetBrowser.providerHuggingFace')"
+                  class="size-4"
+                />
+                <a
+                  :href="huggingFaceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-muted-foreground underline"
+                >
+                  {{ $t('assetBrowser.providerHuggingFace') }}
+                </a>
+              </span>
             </span>
-            <span class="inline-flex items-center gap-1">
-              <img
-                :src="huggingFaceIcon"
-                :alt="$t('assetBrowser.providerHuggingFace')"
-                class="size-4"
-              />
-              <a
-                :href="huggingFaceUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-muted-foreground underline"
-              >
-                {{ $t('assetBrowser.providerHuggingFace') }}
-              </a>
-            </span>
-          </span>
+          </div>
         </div>
-      </div>
 
-      <div class="flex flex-col gap-2">
-        <InputText
-          v-model="url"
-          autofocus
-          :placeholder="$t('assetBrowser.genericLinkPlaceholder')"
-          class="w-full border-0 bg-secondary-background p-4"
-          data-attr="upload-model-step1-url-input"
-        />
-        <p v-if="error" class="text-sm text-error">
-          {{ error }}
-        </p>
-      </div>
+        <div class="flex flex-col gap-2">
+          <Input
+            v-model="url"
+            autofocus
+            :placeholder="$t('assetBrowser.genericLinkPlaceholder')"
+            data-attr="upload-model-step1-url-input"
+          />
+          <p v-if="error" class="text-destructive">
+            {{ error }}
+          </p>
+        </div>
+      </template>
+      <slot />
     </div>
 
-    <div class="flex flex-col gap-6 text-sm text-muted-foreground">
+    <div v-if="linkImport" class="flex flex-col gap-6 text-muted-foreground">
       <div v-if="showSecretsHint">
         <i18n-t keypath="assetBrowser.apiKeyHint" tag="span">
           <template #link>
             <Button
-              variant="textonly"
+              variant="muted-textonly"
               size="unset"
-              class="p-0 text-muted-foreground underline"
+              class="p-0 underline"
               @click="openSecretsSettings"
             >
               {{ $t('assetBrowser.apiKeyHintLink') }}
@@ -81,10 +83,10 @@
 </template>
 
 <script setup lang="ts">
-import InputText from 'primevue/inputtext'
 import { computed } from 'vue'
 
-import Button from '@/components/ui/button/Button.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import Input from '@comfyorg/design-system/input/Input'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
 
@@ -97,9 +99,10 @@ function openSecretsSettings() {
   settingsDialog.show('secrets')
 }
 
-const props = defineProps<{
+const { modelValue, linkImport = true } = defineProps<{
   modelValue: string
   error?: string
+  linkImport?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -107,7 +110,7 @@ const emit = defineEmits<{
 }>()
 
 const url = computed({
-  get: () => props.modelValue,
+  get: () => modelValue,
   set: (value: string) => emit('update:modelValue', value)
 })
 

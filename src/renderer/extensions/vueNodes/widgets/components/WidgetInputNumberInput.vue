@@ -1,46 +1,44 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { useWidgetHeight } from '@/types/widgetTypes'
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import {
+  useWidgetBorderStyle,
+  widgetLabel,
+  widgetName,
+  widgetOptions
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   INPUT_EXCLUDED_PROPS,
   filterWidgetProps
 } from '@/utils/widgetPropFilter'
 
-import { WidgetInputBaseClass } from './layout'
-import WidgetLayoutField from './layout/WidgetLayoutField.vue'
+import WidgetLayoutFieldLabel from './layout/WidgetLayoutFieldLabel.vue'
 
 const { locale } = useI18n()
+const inputId = useId()
 
-const props = defineProps<{
-  widget: SimplifiedWidget<number>
+const { widgetId, displayLabel, rootClass } = defineProps<{
+  widgetId: WidgetId
+  displayLabel?: string
   rootClass?: string
 }>()
+
+const options = computed(() => widgetOptions(widgetId))
+const borderStyle = useWidgetBorderStyle(() => widgetId)
 
 function formatNumber(value: number, options?: Intl.NumberFormatOptions) {
   return new Intl.NumberFormat(locale.value, options).format(value)
 }
 
-const decimalSeparator = computed(() =>
-  formatNumber(1.1).replace(/\p{Number}/gu, '')
-)
-const groupSeparator = computed(() =>
-  formatNumber(11111).replace(/\p{Number}/gu, '')
-)
-function unformatValue(value: string) {
-  return value
-    .replaceAll(groupSeparator.value, '')
-    .replaceAll(decimalSeparator.value, '.')
-}
-
 const modelValue = defineModel<number>({ default: 0 })
 
-const formattedValue = computed(() => {
+const displayValue = computed(() => {
   const value = modelValue.value
   if ((value as unknown) === '' || !isFinite(value)) return `${value}`
 
@@ -54,8 +52,19 @@ const formattedValue = computed(() => {
   return formatNumber(value, options)
 })
 
-function parseWidgetValue(raw: string): number | undefined {
-  return evaluateInput(unformatValue(raw))
+const displayGroupSeparator = computed(
+  () =>
+    new Intl.NumberFormat(locale.value)
+      .formatToParts(1111111)
+      .find(({ type }) => type === 'group')?.value
+)
+
+function parseValue(raw: string): number | undefined {
+  const separator = displayGroupSeparator.value
+  const ungrouped =
+    useGrouping.value && separator ? raw.replaceAll(separator, '') : raw
+  if (ungrouped.trim() === '' && raw.trim() !== '') return undefined
+  return evaluateInput(ungrouped, [locale.value, ...navigator.languages])
 }
 
 interface NumericWidgetOptions {
@@ -69,67 +78,24 @@ interface NumericWidgetOptions {
 }
 
 const filteredProps = computed(() => {
-  const filtered = filterWidgetProps(props.widget.options, INPUT_EXCLUDED_PROPS)
+  const filtered = filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
   return filtered as Partial<NumericWidgetOptions>
 })
 
-const isDisabled = computed(() => props.widget.options?.disabled ?? false)
+const disabled = computed(() => options.value.disabled ?? false)
 
-// Get the precision value for proper number formatting
 const precision = computed(() => {
-  const p = props.widget.options?.precision
-  // Treat negative or non-numeric precision as undefined
+  const p = options.value.precision
   return typeof p === 'number' && p >= 0 ? p : undefined
 })
 
-// Calculate the step value based on precision or widget options
-const stepValue = computed(() => {
-  // Use step2 (correct input spec value) if available
-  if (props.widget.options?.step2 !== undefined) {
-    return Number(props.widget.options.step2)
-  }
-  // Use step / 10 for custom large step values (> 10) to match litegraph behavior
-  // This is important for extensions like Impact Pack that use custom step values (e.g., 640)
-  // We skip default step values (1, 10) to avoid affecting normal widgets
-  const step = props.widget.options?.step as number | undefined
-  if (step !== undefined && step > 10) {
-    return Number(step) / 10
-  }
-  // Otherwise, derive from precision
-  if (precision.value !== undefined) {
-    if (precision.value === 0) {
-      return 1
-    }
-    // For precision > 0, step = 1 / (10^precision)
-    // precision 1 → 0.1, precision 2 → 0.01, etc.
-    return Number((1 / Math.pow(10, precision.value)).toFixed(precision.value))
-  }
-  // Default to 'any' for unrestricted stepping
-  return 0
-})
+const step = useNumberStepCalculation(options, precision)
 
-// Disable grouping separators by default unless explicitly enabled by the node author
 const useGrouping = computed(() => {
-  return props.widget.options?.useGrouping === true
+  return options.value.useGrouping === true
 })
 
-// Check if increment/decrement buttons should be disabled due to precision limits
-const buttonsDisabled = computed(() => {
-  const currentValue = modelValue.value ?? 0
-  return (
-    !Number.isFinite(currentValue) ||
-    Math.abs(currentValue) > Number.MAX_SAFE_INTEGER
-  )
-})
-
-const buttonTooltip = computed(() => {
-  if (buttonsDisabled.value) {
-    return 'Increment/decrement disabled: value exceeds JavaScript precision limit (±2^53)'
-  }
-  return null
-})
-
-const sliderWidth = computed(() => {
+const sliderClip = computed(() => {
   const { max, min, step } = filteredProps.value
   if (
     min === undefined ||
@@ -137,12 +103,14 @@ const sliderWidth = computed(() => {
     step === undefined ||
     (max - min) / step >= 100
   )
-    return 0
+    return undefined
   const ratio = (modelValue.value - min) / (max - min)
-  return (ratio * 100).toFixed(0)
+  return `inset(0 ${100 - Math.round(ratio * 100)}% 0 0)`
 })
 
-const inputAriaAttrs = computed(() => ({
+const inputAttrs = computed(() => ({
+  id: inputId,
+  'aria-label': widgetLabel(widgetId) || widgetName(widgetId),
   'aria-valuenow': modelValue.value,
   'aria-valuemin': filteredProps.value.min,
   'aria-valuemax': filteredProps.value.max,
@@ -152,38 +120,38 @@ const inputAriaAttrs = computed(() => ({
 </script>
 
 <template>
-  <WidgetLayoutField :widget :root-class="props.rootClass">
-    <ScrubableNumberInput
-      v-model="modelValue"
-      v-tooltip="buttonTooltip"
-      :aria-label="widget.name"
-      :min="filteredProps.min"
-      :max="filteredProps.max"
-      :step="stepValue"
-      :display-value="formattedValue"
-      :disabled="isDisabled"
-      :hide-buttons="buttonsDisabled"
-      :parse-value="parseWidgetValue"
-      :input-attrs="inputAriaAttrs"
-      :class="
-        cn(
-          WidgetInputBaseClass,
-          'relative flex grow text-xs',
-          useWidgetHeight()
-        )
-      "
-    >
-      <template #background>
-        <div
-          class="pointer-events-none absolute size-full overflow-clip rounded-md"
-        >
-          <div
-            class="size-full bg-primary-background/15"
-            :style="{ width: `${sliderWidth}%` }"
-          />
-        </div>
-      </template>
-      <slot />
-    </ScrubableNumberInput>
-  </WidgetLayoutField>
+  <ScrubableNumberInput
+    v-model="modelValue"
+    data-testid="widget-number-row"
+    :min="filteredProps.min"
+    :max="filteredProps.max"
+    :step
+    :display-value
+    :disabled
+    :parse-value
+    :input-attrs
+    :class="cn('cursor-ew-resize touch-pan-y', borderStyle, rootClass)"
+    @pointerdown.stop
+    @pointermove.stop
+    @pointerup.stop
+  >
+    <template #label>
+      <WidgetLayoutFieldLabel
+        :widget-id
+        :display-label
+        :input-id
+        class="pl-2"
+        data-leading
+      />
+    </template>
+    <template #between><slot name="between" /></template>
+    <template #background>
+      <div
+        v-if="sliderClip !== undefined"
+        class="pointer-events-none absolute inset-0 -z-10 rounded-md bg-foreground/10"
+        :style="{ clipPath: sliderClip }"
+      />
+    </template>
+    <slot />
+  </ScrubableNumberInput>
 </template>

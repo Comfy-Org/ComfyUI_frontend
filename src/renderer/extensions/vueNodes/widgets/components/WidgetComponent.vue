@@ -1,21 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
+import { widgetLive } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { isComponentWidget } from '@/scripts/domWidget'
-import type { NodeId } from '@/types/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { nodeId, widget } = defineProps<{
-  nodeId: NodeId
-  widget: SimplifiedWidget
+const { widgetId } = defineProps<{
+  widgetId: WidgetId
 }>()
-const canvasStore = useCanvasStore()
 const componentWidget = computed(() => {
-  const host = canvasStore.canvas?.graph?.getNodeById(nodeId)
-  const resolved = resolveWidgetFromHostNode(host ?? undefined, widget.name)
-  return resolved && isComponentWidget(resolved.widget) ? resolved.widget : null
+  const widget = widgetLive(widgetId)?.widget
+  return widget && isComponentWidget(widget) ? widget : null
 })
 </script>
 

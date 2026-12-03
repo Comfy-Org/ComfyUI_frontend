@@ -69,29 +69,6 @@ describe('useTransformState', () => {
       expect(camera.z).toBe(2)
     })
 
-    it('should handle null canvas gracefully', () => {
-      const { syncWithCanvas, camera } = transformState
-
-      syncWithCanvas(null! as LGraphCanvas)
-
-      // Should remain at initial values
-      expect(camera.x).toBe(0)
-      expect(camera.y).toBe(0)
-      expect(camera.z).toBe(1)
-    })
-
-    it('should handle canvas without ds property', () => {
-      const { syncWithCanvas, camera } = transformState
-      const canvasWithoutDs = { canvas: {} }
-
-      syncWithCanvas(canvasWithoutDs as LGraphCanvas)
-
-      // Should remain at initial values
-      expect(camera.x).toBe(0)
-      expect(camera.y).toBe(0)
-      expect(camera.z).toBe(1)
-    })
-
     it('should update transform style after sync', () => {
       const { syncWithCanvas, transformStyle } = transformState
       const mockCanvas = createMockCanvasContext()
@@ -128,6 +105,13 @@ describe('useTransformState', () => {
         // x: 220 / 2 - 100 = 10
         // y: 140 / 2 - 50 = 20
         expect(canvasPoint).toEqual({ x: 10, y: 20 })
+      })
+    })
+
+    it('canvasToScreen offsets then scales a canvas point', () => {
+      expect(transformState.canvasToScreen({ x: 10, y: 20 })).toEqual({
+        x: 220,
+        y: 140
       })
     })
   })

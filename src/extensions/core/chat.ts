@@ -5,13 +5,14 @@ import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { ChatNodeLifecycle } from '@/composables/node/useChatNode'
 import { useChatNode } from '@/composables/node/useChatNode'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { app } from '@/scripts/app'
+import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
+import type { ComfyExtension } from '@/types/comfy'
 import { connectChat } from '@/utils/chatUtil'
 
 const lifecycles = new WeakMap<LGraphNode, ChatNodeLifecycle>()
 
-app.registerExtension({
+export const chatExtension: ComfyExtension = {
   name: 'Comfy.Chat',
   nodeCreated(node) {
     if (node.comfyClass !== 'Chat') return
@@ -47,7 +48,7 @@ app.registerExtension({
         })
       let wiring = false
       function wire() {
-        if (wiring || !node.graph || app.configuringGraph) return
+        if (wiring || !node.graph || useApp().configuringGraph) return
         wiring = true
         try {
           const draft = connectChat(node)
@@ -70,7 +71,7 @@ app.registerExtension({
     node.onRemoved = useChainCallback(node.onRemoved, () => scope.stop())
   },
   afterConfigureGraph() {
-    for (const node of app.graph.nodes) {
+    for (const node of useApp().graph.nodes) {
       const lifecycle = lifecycles.get(node)
       if (!lifecycle) continue
       const draft = connectChat(node)
@@ -78,4 +79,4 @@ app.registerExtension({
       lifecycle.revision++
     }
   }
-})
+}
