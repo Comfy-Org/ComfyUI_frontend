@@ -1,6 +1,16 @@
 import { render, screen } from '@testing-library/vue'
 import { afterAll, describe, expect, it } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import {
+  createApp,
+  defineComponent,
+  Fragment,
+  h,
+  nextTick,
+  ref,
+  setTransitionHooks,
+  Teleport
+} from 'vue'
+import type { TransitionHooks } from 'vue'
 
 import { installTranslationSafeDomOps } from './translationSafeDomOps'
 
@@ -95,6 +105,39 @@ describe('unmounting a fragment after a translator removed an anchor', () => {
       expect(host.textContent).toBe('tail')
     }
   )
+
+  it('lets a teleported child finish leaving after an anchor is gone', async () => {
+    const show = ref(true)
+    const host = document.createElement('div')
+    const target = document.createElement('section')
+    const holdLeave: TransitionHooks = {
+      mode: 'default',
+      persisted: false,
+      beforeEnter: () => {},
+      enter: () => {},
+      leave: () => {},
+      clone: () => holdLeave
+    }
+    const leaving = () => {
+      const vnode = h('em', 'Leaving')
+      setTransitionHooks(vnode, holdLeave)
+      return vnode
+    }
+    const app = createApp(() =>
+      show.value
+        ? h(Fragment, [h(Teleport, { to: target }, [leaving()])])
+        : null
+    )
+    app.mount(host)
+    const [fragmentStart] = emptyTextNodes(host)
+    fragmentStart.remove()
+
+    show.value = false
+    await nextTick()
+
+    expect(target.textContent).toBe('Leaving')
+    app.unmount()
+  })
 
   it('patches a keyed list of fragments after an anchor is gone', async () => {
     const items = ref(['Load', 'Save', 'Run'])
