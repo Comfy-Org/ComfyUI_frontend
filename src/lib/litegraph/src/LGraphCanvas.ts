@@ -1187,6 +1187,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** If true, the clear colour and grid are the canvas element's CSS background instead of being filled every frame. */
   cssBackdrop: boolean = false
 
+  /** If true, wires are drawn from tiles made in idle time while the view pans or zooms. */
+  wireTiles: boolean = false
+
   getMenuOptions?(): IContextMenuValue<string>[]
   getExtraMenuOptions?(
     canvas: LGraphCanvas,
@@ -5532,7 +5535,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this.viewport,
       nodesInFrameOrder,
       nodesGraph,
-      { cssBackdrop }
+      { cssBackdrop, wireTiles: this.wireTiles && cssBackdrop }
     )
 
     if (redrawFrontCanvas) this.dirty_canvas = true

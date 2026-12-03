@@ -270,7 +270,8 @@ function restoreHitAreas(lgCanvas: LGraphCanvas, shown: TilePicture[]): void {
   }
 }
 
-function drawsLive(lgCanvas: LGraphCanvas): boolean {
+/** Whether wires must be drawn live this frame: something is being dragged or animated. */
+export function drawsLive(lgCanvas: LGraphCanvas): boolean {
   return (
     lgCanvas.isDragging ||
     lgCanvas.linkConnector.isConnecting ||

@@ -1,6 +1,7 @@
 import { watch, watchEffect } from 'vue'
 
 import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
+import { releaseWireTiles } from '@/lib/litegraph/src/canvas/wireTiles'
 import {
   CanvasPointer,
   LGraphNode,
@@ -128,6 +129,20 @@ export const useLitegraphSettings = () => {
         canvas.cssBackdrop = cssBackdrop
         canvas.setDirty(true, true)
       }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
+      () => settingStore.get('LiteGraph.Canvas.WireTiles'),
+      () => canvasStore.canvas
+    ],
+    ([wireTiles, canvas]) => {
+      if (!canvas) return
+      canvas.wireTiles = wireTiles
+      if (!wireTiles) releaseWireTiles(canvas)
+      canvas.setDirty(false, true)
     },
     { immediate: true }
   )

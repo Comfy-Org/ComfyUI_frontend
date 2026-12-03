@@ -6,6 +6,8 @@ import type {
 } from '@comfyorg/graph-model/entityRegistry'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 
+import { drawWireTiles } from '@/lib/litegraph/src/canvas/wireTiles'
+
 export function backgroundImageOf(
   lgCanvas: LGraphCanvas,
   source: string
@@ -94,7 +96,10 @@ export function drawGraphBackground(
   viewportRect: Rect | undefined,
   nodesInFrameOrder: LGraphNode[] | undefined,
   nodesGraph: LGraph | Subgraph | null,
-  { cssBackdrop = false }: { cssBackdrop?: boolean } = {}
+  {
+    cssBackdrop = false,
+    wireTiles = false
+  }: { cssBackdrop?: boolean; wireTiles?: boolean } = {}
 ): void {
   const { canvas } = ctx
   const viewport = viewportRect || [0, 0, canvas.width, canvas.height]
@@ -125,7 +130,8 @@ export function drawGraphBackground(
   } else {
     ctx.shadowColor = 'rgba(0,0,0,0)'
   }
-  lgCanvas.drawConnections(ctx, nodesInFrameOrder, nodesGraph)
+  if (!(wireTiles && drawWireTiles(lgCanvas, ctx, nodesGraph)))
+    lgCanvas.drawConnections(ctx, nodesInFrameOrder, nodesGraph)
   ctx.shadowColor = 'rgba(0,0,0,0)'
   ctx.restore()
 }
