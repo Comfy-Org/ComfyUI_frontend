@@ -33,6 +33,7 @@
       </BlankCanvasResultRow>
       <BlankCanvasOpenFile as="row" @open="emit('openFile', $event)" />
       <BlankCanvasResultRow
+        v-if="showAsk"
         :active="composing"
         :aria-pressed="composing"
         data-testid="blank-canvas-start-ask"
@@ -63,7 +64,11 @@ import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 
 /** Version B's Start list: the actions as rows between the search bar and Recent. */
-const { composing = false } = defineProps<{ composing?: boolean }>()
+const { composing = false, showAsk = true } = defineProps<{
+  composing?: boolean
+  /** False while the agent panel is open, so there is one agent composer. */
+  showAsk?: boolean
+}>()
 
 const emit = defineEmits<{
   templates: []

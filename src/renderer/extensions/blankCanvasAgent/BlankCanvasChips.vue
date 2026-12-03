@@ -36,6 +36,7 @@
       {{ t('blankCanvasAgent.startFromScratch') }}
     </Button>
     <Button
+      v-if="showAsk"
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
       :class="composing ? undefined : chipTextClass"
@@ -65,7 +66,11 @@ import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import { usePrototypeStates } from './prototype/prototypeStates'
 
-const { composing = false } = defineProps<{ composing?: boolean }>()
+const { composing = false, showAsk = true } = defineProps<{
+  composing?: boolean
+  /** False while the agent panel is open, so there is one agent composer. */
+  showAsk?: boolean
+}>()
 
 const emit = defineEmits<{
   ask: []

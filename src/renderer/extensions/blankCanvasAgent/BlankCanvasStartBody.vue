@@ -23,6 +23,7 @@
       <BlankCanvasStartActions
         v-if="versionB && startList"
         :composing
+        :show-ask
         @templates="emit('browseTemplates')"
         @open-file="emit('openFile', $event)"
         @blank="emit('startBlank')"
@@ -76,7 +77,8 @@ const {
   fileDragging = false,
   fileButtonInHeader = false,
   startList = false,
-  composing = false
+  composing = false,
+  showAsk = true
 } = defineProps<{
   versionB?: boolean
   large?: boolean
@@ -86,6 +88,7 @@ const {
   /** Version B's actions shown as a Start section above Recent. */
   startList?: boolean
   composing?: boolean
+  showAsk?: boolean
 }>()
 
 const emit = defineEmits<{

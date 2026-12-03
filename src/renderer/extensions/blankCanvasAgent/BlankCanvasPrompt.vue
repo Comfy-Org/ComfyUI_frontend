@@ -27,6 +27,7 @@
         <BlankCanvasChips
           v-if="showChips"
           :composing
+          :show-ask="!isAgentPanelOpen"
           @ask="toggleComposer"
           @templates="browseAllTemplates()"
           @blank="startBlank"
@@ -95,6 +96,7 @@
           isVersionB && prototypeStates.actions.value === 'startList'
         "
         :composing
+        :show-ask="!isAgentPanelOpen"
         @ask="toggleComposer"
         @open-saved="openSavedRow"
         @open-template="openTemplate"
@@ -165,6 +167,8 @@ const {
   activePath,
   canAskAgent,
   isOpeningAgent,
+  isAgentPanelOpen,
+  addToAgentDraft,
   askAgent,
   draftToAgent,
   startBlank,
@@ -265,13 +269,34 @@ function exitComposer(): void {
   void nextTick(focusSearch)
 }
 
-async function handOffToAgent(): Promise<void> {
-  if (await draftToAgent(query.value)) composing.value = false
+// Set while the composer itself opens the panel, so the watcher below does
+// not copy the same text into the panel a second time.
+let handingOff = false
+async function fromComposer(run: () => Promise<boolean>): Promise<void> {
+  handingOff = true
+  try {
+    if (await run()) composing.value = false
+  } finally {
+    handingOff = false
+  }
 }
 
-async function sendToAgent(text: string): Promise<void> {
-  if (await askAgent(text)) composing.value = false
+function handOffToAgent(): Promise<void> {
+  return fromComposer(() => draftToAgent(query.value))
 }
+
+function sendToAgent(text: string): Promise<void> {
+  return fromComposer(() => askAgent(text))
+}
+
+// Version B never shows two agent composers. When the panel opens while the
+// start screen composer is up, the typed text moves to the panel's draft.
+watch(isAgentPanelOpen, (open) => {
+  if (!open || !composing.value || handingOff) return
+  addToAgentDraft(query.value)
+  query.value = ''
+  composing.value = false
+})
 const startScreenArea = useStartScreenArea()
 const isLarge = computed(() => prototypeStates.cards.value === 'large')
 const recentsShown = ref(false)

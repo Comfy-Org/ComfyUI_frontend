@@ -13,6 +13,7 @@ import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import { startScreenLoadTarget, templateTabPath } from './startScreenLoad'
 import {
@@ -141,6 +142,18 @@ export function useBlankCanvasAgent() {
     return opened
   }
 
+  const agentPanelStore = useAgentPanelStore()
+  const { isVisible: isAgentPanelOpen } = storeToRefs(agentPanelStore)
+
+  /**
+   * Adds text to the open agent panel's composer draft, without sending it
+   * and without changing which screen the panel shows.
+   */
+  function addToAgentDraft(text: string): void {
+    const draft = text.trim()
+    if (draft) agentPanelStore.pendingCloudHandoff = draft
+  }
+
   const checkingTemplateId = ref<string | null>(null)
   const busyTemplateId = computed(
     () => loadingTemplateId.value ?? checkingTemplateId.value
@@ -254,6 +267,8 @@ export function useBlankCanvasAgent() {
     activePath,
     canAskAgent: agentPanel.enabled,
     isOpeningAgent: agentPanel.isOpening,
+    isAgentPanelOpen,
+    addToAgentDraft,
     askAgent,
     draftToAgent,
     startBlank: dismiss,
