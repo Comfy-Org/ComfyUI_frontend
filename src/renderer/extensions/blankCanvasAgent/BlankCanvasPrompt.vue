@@ -1,6 +1,5 @@
 <template>
-  <!-- Version B shows the canvas at full strength, with no scrim. -->
-  <ShellScrim :shown="visible && !isVersionB" />
+  <ShellScrim :shown="scrimShown" />
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"
@@ -12,24 +11,9 @@
       <div :class="spacerClass" aria-hidden="true" />
       <!-- Version B lets double-clicks on the empty space beside the chips and
            search reach the canvas: the chips and search take the pointer. -->
-      <div
-        :class="
-          cn(
-            'relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6',
-            isVersionB ? 'pointer-events-none' : 'pointer-events-auto'
-          )
-        "
-        data-testid="blank-canvas-agent-header"
-      >
+      <div :class="headerClass" data-testid="blank-canvas-agent-header">
         <!-- Version B leads with the chips; the heading stays for screen readers. -->
-        <h1
-          :class="
-            cn(
-              'm-0 text-center text-2xl font-semibold text-foreground',
-              isVersionB && 'sr-only'
-            )
-          "
-        >
+        <h1 :class="headingClass">
           {{ t('agent.greetingQuestion') }}
         </h1>
 
@@ -102,9 +86,7 @@
         :loading-template-id="loadingTemplateId"
         :file-dragging="isDraggingFile"
         :file-button-in-header="fileButtonInTemplates"
-        :start-list="
-          isVersionB && prototypeStates.actions.value === 'startList'
-        "
+        :start-list="startList"
         :composing
         :show-ask="!isAgentPanelOpen"
         @ask="toggleComposer"
@@ -196,6 +178,24 @@ const {
 const prototypeStates = usePrototypeStates()
 // Version B: chips, a Recent list and an agent composer.
 const isVersionB = computed(() => prototypeStates.version.value === 'b')
+// Version B shows the canvas at full strength, with no scrim.
+const scrimShown = computed(() => visible.value && !isVersionB.value)
+const headerClass = computed(() =>
+  cn(
+    'relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6',
+    isVersionB.value ? 'pointer-events-none' : 'pointer-events-auto'
+  )
+)
+// Version B leads with the chips; the heading stays for screen readers.
+const headingClass = computed(() =>
+  cn(
+    'm-0 text-center text-2xl font-semibold text-foreground',
+    isVersionB.value && 'sr-only'
+  )
+)
+const startList = computed(
+  () => isVersionB.value && prototypeStates.actions.value === 'startList'
+)
 
 const query = ref('')
 const isDraggingFile = ref(false)
