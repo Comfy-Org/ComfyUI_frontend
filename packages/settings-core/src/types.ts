@@ -121,6 +121,7 @@ export type Settings = {
   'Comfy.Server.LaunchArgs': Record<string, string>
   'LiteGraph.Canvas.MaximumFps': number
   'LiteGraph.Canvas.CssBackdrop': boolean
+  'LiteGraph.Canvas.NodeBitmaps': boolean
   'Comfy.Workflow.ConfirmDelete': boolean
   'Comfy.Workflow.AutoSaveDelay': number
   'Comfy.Workflow.AutoSave': 'off' | 'after delay'

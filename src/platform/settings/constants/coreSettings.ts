@@ -1035,6 +1035,16 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionAdded: '1.62.0'
   },
   {
+    id: 'LiteGraph.Canvas.NodeBitmaps',
+    category: ['LiteGraph', 'Canvas', 'NodeBitmaps'],
+    name: 'Draw nodes from cached pictures',
+    tooltip:
+      'In the classic node renderer, draw each node once into a picture in idle time and reuse it while nothing drawn on it changes, so large graphs pan and zoom smoothly.',
+    type: 'boolean',
+    defaultValue: true,
+    versionAdded: '1.62.0'
+  },
+  {
     id: 'Comfy.EnableWorkflowViewRestore',
     category: ['Comfy', 'Workflow', 'EnableWorkflowViewRestore'],
     name: 'Save and restore canvas position and zoom level in workflows',

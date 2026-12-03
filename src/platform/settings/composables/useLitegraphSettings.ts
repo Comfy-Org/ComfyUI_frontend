@@ -1,6 +1,7 @@
 import { watch, watchEffect } from 'vue'
 
 import { clearLinkSelection } from '@/lib/litegraph/src/canvas/linkSelection'
+import { releaseNodeBitmaps } from '@/lib/litegraph/src/canvas/nodeBitmaps'
 import {
   CanvasPointer,
   LGraphNode,
@@ -128,6 +129,20 @@ export const useLitegraphSettings = () => {
         canvas.cssBackdrop = cssBackdrop
         canvas.setDirty(true, true)
       }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    [
+      () => settingStore.get('LiteGraph.Canvas.NodeBitmaps'),
+      () => canvasStore.canvas
+    ],
+    ([nodeBitmaps, canvas]) => {
+      if (!canvas) return
+      canvas.nodeBitmaps = nodeBitmaps
+      if (!nodeBitmaps) releaseNodeBitmaps(canvas)
+      canvas.setDirty(true, false)
     },
     { immediate: true }
   )
