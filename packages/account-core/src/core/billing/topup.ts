@@ -331,6 +331,36 @@ function hostedCheckoutBody(input: CreateHostedTopupCheckoutInput) {
   }
 }
 
+function hostedCheckoutRequest(
+  input: CreateHostedTopupCheckoutInput,
+  idempotencyKey: () => string
+): BillingRequest {
+  const base = {
+    method: 'POST' as const,
+    route: TOPUP_CHECKOUT_ROUTE,
+    body: hostedCheckoutBody(input),
+    ...(input.signal === undefined ? {} : { signal: input.signal })
+  }
+  const binding = input.carriedBalance
+  if (binding !== undefined) {
+    return {
+      ...base,
+      route: `${TOPUP_CHECKOUT_ROUTE}/recover`,
+      body: {
+        ...base.body,
+        purchase_id: binding.purchaseId,
+        expected_billing_op_id: binding.expectedBillingOpId
+      }
+    }
+  }
+  const key = idempotencyKey()
+  return {
+    ...base,
+    body: { ...base.body, idempotency_key: key },
+    idempotencyKey: key
+  }
+}
+
 function validateHostedCheckoutInput(
   input: CreateHostedTopupCheckoutInput
 ): TopupInvalidAmount | TopupInvalidReturnUrl | undefined {
@@ -577,30 +607,9 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function issueHostedCheckout(
     input: CreateHostedTopupCheckoutInput
   ): Promise<BillingResult<Pick<HostedTopupCheckout, 'url' | 'sessionId'>>> {
-    const binding = input.carriedBalance
-    const key = binding === undefined ? idempotencyKey() : undefined
-    const body = {
-      ...hostedCheckoutBody(input),
-      ...(key === undefined ? {} : { idempotency_key: key }),
-      ...(binding === undefined
-        ? {}
-        : {
-            purchase_id: binding.purchaseId,
-            expected_billing_op_id: binding.expectedBillingOpId
-          })
-    }
     const response = await readValidatedBillingResponse(
       transport,
-      {
-        method: 'POST',
-        route:
-          binding === undefined
-            ? TOPUP_CHECKOUT_ROUTE
-            : `${TOPUP_CHECKOUT_ROUTE}/recover`,
-        body,
-        ...(key === undefined ? {} : { idempotencyKey: key }),
-        ...(input.signal === undefined ? {} : { signal: input.signal })
-      },
+      hostedCheckoutRequest(input, idempotencyKey),
       (raw) => zCreateTopupCheckoutResponse.safeParse(raw)
     )
     if (response.status === 'error') return response
