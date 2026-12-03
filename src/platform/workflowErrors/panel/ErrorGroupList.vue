@@ -84,12 +84,12 @@
           <div
             v-if="offersCustomDeployment"
             data-testid="errors-summary-custom-deployment"
-            class="flex items-center gap-2 px-2 pb-2"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
           >
             <Button
               variant="inverted"
               size="md"
-              class="min-w-0 flex-1"
+              class="flex-1"
               @click="customDeploymentSetup?.setUp()"
             >
               {{ t('rightSidePanel.setUpCustomDeployment') }}
