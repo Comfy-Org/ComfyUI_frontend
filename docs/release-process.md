@@ -127,25 +127,8 @@ have reached users. See the dependency and rollout notes in PR #23229.
 
 ## Release Sheriff Assignment
 
-The sheriff is a **fixed role**, declared in `.github/release-sheriff.json`:
-
-```json
-{ "sheriff": "thedatalife", "backupReviewer": "christian-byrne" }
-```
-
-It is deliberately not the Datadog on-call person. On-call pages for incidents
-and hands over weekly; the sheriff shepherds releases through QA. Reading the
-release owner off the paging rota is what coupled the two roles. Changing
-sheriff is a PR to that file.
-
-`backupReviewer` must name someone other than the sheriff, and
-`parseSheriffConfig` fails the run if it does not — see below for why. Because
-the unit suite runs on any change under `.github/`, a malformed or
-self-naming edit fails CI on the PR that writes it.
-
-If the file is missing or unreadable the run exits non-zero and assigns
-**nothing**. There is no fallback on purpose: there is no sensible person to
-guess at, and a bad declaration should not reach `main` in the first place.
+The active responder on the **Frontend Team – Oncall Schedule** in Datadog
+owns release work. Datadog shift overrides also apply to release assignment.
 
 `pr-assign-release-sheriff.yaml` assigns the release sheriff to any
 open PR that has no assignee and is either:
@@ -166,11 +149,11 @@ non-zero rather than reporting a PR as owned when it is not — an unassigned
 backport with no requested reviewer never reaches the approval
 `backport-auto-merge.yaml` waits for.
 
-When the sheriff wrote the PR themselves, the review is requested from
-`backupReviewer` instead — GitHub rejects a self-review request, so previously
-those PRs were assigned to their own author with nobody asked to review, and
-then waited on an approval that had never been requested. That is also why
-`backupReviewer` may not name the sheriff.
+When the sheriff authored the PR, GitHub requires a different reviewer. The
+workflow requests `backupReviewer` from `.github/release-sheriff.json`. When the
+configured backup is the active sheriff, it requests the next scheduled
+sheriff. If neither is a distinct GitHub user, the run fails with a configuration
+error.
 
 Automation-authored PRs are included because nobody feels addressed by what a
 robot opens: they accumulated unassigned for weeks. Note these are matched by
@@ -182,14 +165,17 @@ branches, and teaching it about bot logins would duplicate the author list in a
 second syntax (the webhook says `dependabot[bot]` where `gh` says
 `app/dependabot`), which would drift.
 
-The job needs no secrets beyond the workflow's own `GITHUB_TOKEN` (and
-`SLACK_BOT_TOKEN` for the failure alert). It previously read the Datadog
-On-Call schedule and bridged Datadog emails to GitHub logins through the
-`RELEASE_SHERIFF_DIRECTORY` secret, sourced from
+Configure `DATADOG_API_KEY` and `DATADOG_APP_KEY` as repository secrets. The
+application key needs Datadog's `on_call_read` permission. Sync the `RELEASE_SHERIFF_DIRECTORY` secret from
 `rosters/release-sheriff-directory.json` in `Comfy-Org/github-workflows-ops`.
-All of that is gone: the sheriff is declared in this repo. `DATADOG_API_KEY`,
-`DATADOG_APP_KEY` and `RELEASE_SHERIFF_DIRECTORY` can be deleted from the repo
-secrets, and the roster file and its sync script retired.
+Every scheduled member needs a mapped GitHub login with write access to this
+repository. Add their mapping before their first shift.
+
+Both the PR assignment and monthly corpus-pin workflows use the same lookup.
+A missing or ambiguous current responder, a missing GitHub mapping, or a
+failed Datadog request stops the workflow and reports the cause. After
+configuring the secrets, run **PR: Assign Release Sheriff** from
+`main` and check the active login in the run summary.
 
 ### Failure alerting
 

@@ -25,6 +25,9 @@ document instead of by live index, through the same module the applier uses,
 and holds an edit on an input it grew until the document carries that input.
 The durable on-wire addressing question still stays with #448.
 
+Extended 2026-12-01: a declared subgraph host input the document lacks is
+grown with `grow.promoted` (see Decision).
+
 ## Context
 
 The shared agent document addresses connections by numeric input slot. The
@@ -76,7 +79,14 @@ recreated, then its incident document links are reconnected by name.
 On the mint side, a live input the document lacks is grown rather than
 addressed: a widget-backed socket, an autogrow member, or a dynamic-combo child
 under the document's selection mints `connect` with `to_slot: null` and a
-`grow` naming the input, and the host appends a slot for it. The minter does
+`grow` naming the input, and the host appends a slot for it. A subgraph host input declared by both
+the live and bound document definitions mints a `promoted` grow instead (schema
+Amendment A15): the live host rebuilds
+those inputs from the definition at configure, so the document can carry the
+host with fewer of them (an agent insert, an older save), and the document host
+materializes the declared name verbatim, gated like a concrete input. Before
+this, a hand-wired link into such an input was reported and dropped
+(CLOUD-FRONTEND-PROD-3KB). The minter does
 not predict where that slot lands: the host may rename a grow whose name is
 taken and re-ranks concurrent grows of one family by stamp, so neither the name
 nor the index is known until the echo. A later edit on that input is held until
