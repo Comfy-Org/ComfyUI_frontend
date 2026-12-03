@@ -111,12 +111,11 @@ describe('template picker close lifecycle', () => {
     store.isLoaded = false
 
     renderPicker(undefined, 'popular')
+    // The skeleton-only Basics item goes away once the dialog's load settles
+    await screen.findByRole('button', { name: 'Basics' })
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'All Templates' })
-      ).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
     )
-    await waitFor(() => expect(store.loadWorkflowTemplates).toHaveBeenCalled())
     store.isLoaded = true
 
     await waitFor(() =>
