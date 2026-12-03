@@ -249,6 +249,41 @@ export class HostDoc {
     )
   }
 
+  /**
+   * Test-only frame that gives a subgraph definition interior another node
+   * type and a widget value, the shape a saved document leaves when its
+   * interior ids no longer line up with the live definition.
+   */
+  retypeDefinitionInterior(
+    definitionId: string,
+    nodeId: number,
+    type: string,
+    widget: string,
+    value: unknown
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const definition = this.doc.getMap<unknown>('definitions').get(definitionId)
+    const nodes =
+      definition instanceof Y.Map ? definition.get('nodes') : undefined
+    const node = nodes instanceof Y.Map ? nodes.get(String(nodeId)) : undefined
+    const widgets = node instanceof Y.Map ? node.get('widgets') : undefined
+    if (!(node instanceof Y.Map) || !(widgets instanceof Y.Map)) {
+      throw new Error(
+        `Definition ${definitionId} has no interior ${String(nodeId)} with named widgets`
+      )
+    }
+    this.doc.transact(() => {
+      node.set('type', type)
+      widgets.set(widget, value)
+    })
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      []
+    )
+  }
+
   /** Test-only replacement preserving the caller's named-widget key order. */
   replaceDocumentWidgets(
     nodeId: number,

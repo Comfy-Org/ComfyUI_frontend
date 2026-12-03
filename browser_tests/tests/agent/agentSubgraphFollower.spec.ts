@@ -21,14 +21,17 @@ import {
   AGENT_SUBGRAPH_INITIAL_TEXT,
   AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
   AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT,
+  AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS,
   AGENT_SUBGRAPH_LINK_ID,
   AGENT_SUBGRAPH_REUSED_HOST_ID,
+  AGENT_SUBGRAPH_SHIFTED_INTERIOR_STEPS,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentOutOfOrderSubgraphFrames,
   agentSubgraphNodeDefs,
   agentSubgraphFrames,
   agentSubgraphInteriorFrames,
   agentSubgraphReuseFrames,
+  agentSubgraphShiftedInteriorFrames,
   agentSubgraphWidgetDriftFrames
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
@@ -488,6 +491,141 @@ test.describe(
         )
         await page.screenshot({
           path: test.info().outputPath('subgraph-interior-edited.png')
+        })
+        expect(outboundFrames.some((frame) => frame.includes('doc_ops'))).toBe(
+          false
+        )
+      })
+    })
+
+    // https://github.com/Comfy-Org/ComfyUI_frontend/pull/24052
+    test('keeps a shifted interior of another type and still applies same-type edits', async ({
+      page,
+      getAgentSocket
+    }) => {
+      await test.step('open the agent-enabled workflow', async () => {
+        await page.setViewportSize({ width: 1920, height: 1280 })
+        await bootAgentApp(page, true, {
+          onboardingCompleted: true,
+          settings: { 'Comfy.VueNodes.Enabled': true },
+          objectInfo: agentSubgraphNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: '6f0c5d0e-2a4b-4c39-9a51-7b0d3e8c1f24',
+              thread_id: '0b9e4f6a-8c2d-4e17-a3f5-5d6c7e8f9a01',
+              workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID
+            })
+            await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
+          }
+        })
+      })
+
+      const outboundFrames: string[] = []
+
+      const socket = await test.step('open the agent panel', async () => {
+        await loadSeedIntoActiveTab(page, subgraphWorkflow)
+        const agentPanel = new AgentPanel(page)
+        await agentPanel.open()
+        const opened = await getAgentSocket()
+        opened.onMessage((message) => outboundFrames.push(String(message)))
+        return opened
+      })
+
+      await test.step('select the workflow and send an agent turn', async () => {
+        const agentPanel = new AgentPanel(page)
+        await agentPanel.selectWorkflow()
+        await agentPanel.composer.fill('Edit inside the subgraph')
+        await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+      })
+
+      await test.step('subscribe the follower to the workflow document', async () => {
+        await expect
+          .poll(() => outboundFrames, { timeout: 15_000 })
+          .toContainEqual(
+            expect.stringMatching(
+              new RegExp(
+                `doc_subscribe.*${AGENT_SUBGRAPH_WORKFLOW_ID}|${AGENT_SUBGRAPH_WORKFLOW_ID}.*doc_subscribe`
+              )
+            )
+          )
+      })
+
+      const frames = agentSubgraphShiftedInteriorFrames()
+      function readInterior() {
+        return page.evaluate((hostId) => {
+          const graph = window.app!.graph
+          const host = graph.nodes.find(
+            ({ id }) => String(id) === String(hostId)
+          )
+          const subgraph = host ? graph.subgraphs.get(host.type) : undefined
+          function widgetsOf(type: string) {
+            const node = subgraph?.nodes.find(
+              (candidate) => candidate.type === type
+            )
+            return {
+              type: node?.type,
+              widgets: node?.widgets?.map(({ name, value }) => ({
+                name,
+                value
+              }))
+            }
+          }
+          return {
+            sampler: widgetsOf('KSampler'),
+            textEncode: widgetsOf('CLIPTextEncode')
+          }
+        }, AGENT_SUBGRAPH_HOST_ID)
+      }
+
+      await test.step('materialize the host and its subgraph', async () => {
+        for (const frame of frames.initial) socket.send(JSON.stringify(frame))
+        await expect.poll(readInterior).toMatchObject({
+          sampler: {
+            type: 'KSampler',
+            widgets: expect.arrayContaining([
+              { name: 'steps', value: AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS }
+            ])
+          }
+        })
+      })
+
+      await test.step('a document interior of another type leaves the KSampler alone', async () => {
+        socket.send(JSON.stringify(frames.shifted))
+        // The same-type edit that follows proves the shifted frame was
+        // processed before the KSampler is read.
+        socket.send(JSON.stringify(frames.textEdit))
+        await expect.poll(readInterior).toMatchObject({
+          textEncode: {
+            type: 'CLIPTextEncode',
+            widgets: [
+              { name: 'text', value: AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT }
+            ]
+          }
+        })
+        const { sampler } = await readInterior()
+        expect(sampler.type).toBe('KSampler')
+        expect(sampler.widgets).toContainEqual({
+          name: 'steps',
+          value: AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS
+        })
+        expect(sampler.widgets).not.toContainEqual({
+          name: 'steps',
+          value: AGENT_SUBGRAPH_SHIFTED_INTERIOR_STEPS
+        })
+      })
+
+      await test.step('the same-type edit is visible on the canvas', async () => {
+        await page
+          .getByRole('button', { name: 'Fit View (.)', exact: true })
+          .click()
+        const node = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID)
+        )
+        await expect(node.getByRole('textbox')).toHaveValue(
+          AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT
+        )
+        await page.screenshot({
+          path: test.info().outputPath('subgraph-shifted-interior.png')
         })
         expect(outboundFrames.some((frame) => frame.includes('doc_ops'))).toBe(
           false

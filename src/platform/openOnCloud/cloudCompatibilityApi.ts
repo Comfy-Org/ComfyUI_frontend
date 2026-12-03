@@ -1,13 +1,18 @@
 import {
+  awaitWithAbort,
   combineAbortSignals,
   createTimeoutSignal,
   throwIfAborted
 } from '@comfyorg/api-client/abortSignal'
-import type { CompatibilityModel } from '@comfyorg/ingest-types'
+import type {
+  CloudWorkflowCompatibility,
+  CompatibilityModel
+} from '@comfyorg/ingest-types'
 import { zCheckCloudCompatibilityResponse } from '@comfyorg/ingest-types/zod'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { trustedCloudHandoffOrigin } from '@/platform/openOnCloud/localHandoffProtocol'
+import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
@@ -29,6 +34,7 @@ import type {
   CloudWorkflowCheckResult,
   UncheckedModelInput
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
+import { trustedCloudHandoffOrigin } from '@/platform/openOnCloud/localHandoffProtocol'
 
 const LINKED = Symbol('linked')
 
@@ -234,48 +240,106 @@ async function collectModels(nodes: CheckedNode[]): Promise<CollectedModels> {
   }
 }
 
-function awaitWithAbort<T>(
-  operation: Promise<T>,
-  signal?: AbortSignal
-): Promise<T> {
-  if (!signal) return operation
-  return new Promise((resolve, reject) => {
-    const onAbort = () =>
-      reject(signal.reason ?? new DOMException('Aborted', 'AbortError'))
-    if (signal.aborted) onAbort()
-    else signal.addEventListener('abort', onAbort, { once: true })
-    void operation
-      .then(resolve, reject)
-      .finally(() => signal.removeEventListener('abort', onAbort))
-  })
+async function compatibilityAuth(expectedWorkspaceId?: string) {
+  const authStore = useAuthStore()
+  const { flags } = useFeatureFlags()
+  if (!expectedWorkspaceId && !flags.openOnCloudModelUploadEnabled)
+    return {
+      ok: true,
+      headers: await authStore.getAuthHeader(),
+      workspaceId: undefined
+    } as const
+
+  return workspaceCompatibilityAuth(expectedWorkspaceId)
 }
 
-async function postCompatibilityCheck(
-  origin: string,
+function matchesRequestedWorkspace(
+  required: boolean,
+  actual?: string,
+  expected?: string
+): boolean {
+  if (required && !actual) return false
+  return !expected || actual === expected
+}
+
+async function workspaceCompatibilityAuth(expectedWorkspaceId?: string) {
+  const { isApiKeyLogin, isLoggedIn } = useCurrentUser()
+  const requireWorkspace =
+    !!expectedWorkspaceId || (isLoggedIn.value && !isApiKeyLogin.value)
+  const { headers, workspaceId } = await useAuthStore().getWorkspaceAuthContext(
+    {
+      requireWorkspace
+    }
+  )
+  if (
+    !matchesRequestedWorkspace(
+      requireWorkspace,
+      workspaceId,
+      expectedWorkspaceId
+    )
+  )
+    return { ok: false } as const
+  if (!headers && (requireWorkspace || isLoggedIn.value))
+    return { ok: false } as const
+  return {
+    ok: true,
+    headers,
+    workspaceId: headers ? workspaceId : undefined
+  } as const
+}
+
+async function requestCompatibility(
   nodeTypes: string[],
   models: CompatibilityModel[],
+  { workspaceId, signal }: { workspaceId?: string; signal?: AbortSignal } = {}
+) {
+  try {
+    const origin = trustedCloudHandoffOrigin()
+    if (!origin) return giveUp(new Error('Cloud API origin unavailable'))
+    const timeout = createTimeoutSignal(10_000)
+    const requestSignal = signal
+      ? combineAbortSignals([signal, timeout])
+      : timeout
+    throwIfAborted(requestSignal)
+    const auth = await awaitWithAbort(
+      compatibilityAuth(workspaceId),
+      requestSignal
+    )
+    throwIfAborted(requestSignal)
+    if (!auth.ok)
+      return giveUp(new Error('Workspace authorization unavailable'))
+    const response = await fetch(new URL('/api/cloud/compatibility', origin), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth.headers },
+      body: JSON.stringify({ node_types: nodeTypes, models }),
+      redirect: 'error',
+      signal: requestSignal
+    })
+    if (!response.ok)
+      return giveUp(
+        new Error(`Cloud compatibility returned ${response.status}`)
+      )
+    const parsed = zCheckCloudCompatibilityResponse.safeParse(
+      await response.json()
+    )
+    if (!parsed.success) return giveUp(parsed.error)
+    return { cloud: parsed.data.cloud, workspaceId: auth.workspaceId }
+  } catch (error) {
+    if (signal?.aborted) return null
+    return giveUp(error)
+  }
+}
+
+export async function readCloudMissingModels(
+  models: CompatibilityModel[],
+  workspaceId: string,
   signal?: AbortSignal
-): Promise<Response> {
-  const timeout = createTimeoutSignal(10_000)
-  const requestSignal = signal
-    ? combineAbortSignals([signal, timeout])
-    : timeout
-  throwIfAborted(requestSignal)
-  const auth = await awaitWithAbort(
-    useAuthStore().getAuthHeader(),
-    requestSignal
-  )
-  throwIfAborted(requestSignal)
-  return fetch(new URL('/api/cloud/compatibility', origin), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...auth },
-    body: JSON.stringify({
-      node_types: nodeTypes,
-      models
-    }),
-    redirect: 'error',
-    signal: requestSignal
+) {
+  const verdict = await requestCompatibility([], models, {
+    workspaceId,
+    signal
   })
+  return verdict?.cloud.missing_models ?? null
 }
 
 function giveUp(cause: unknown): null {
@@ -286,25 +350,33 @@ function giveUp(cause: unknown): null {
   return null
 }
 
-function cloudVerdict(
-  body: unknown,
+function workflowVerdict(
+  verdict: CloudWorkflowCompatibility,
+  requireModelVerdict: boolean,
+  workspaceId: string | undefined,
   unchecked: UncheckedModelInput[]
 ): CloudWorkflowCheckResult {
-  const parsed = zCheckCloudCompatibilityResponse.safeParse(body)
-  if (!parsed.success) return giveUp(parsed.error)
-  const { missing_node_types: nodePacks, missing_models: models = [] } =
-    parsed.data.cloud
-  return nodePacks.length || models.length
-    ? { kind: 'missing', gaps: { nodePacks, models } }
-    : {
-        kind: 'canOpen',
-        ...(unchecked.length > 0 && { uncheckedInputs: unchecked })
-      }
+  const { missing_node_types: nodePacks, missing_models: models } = verdict
+  if (nodePacks.length || models?.length)
+    return { kind: 'missing', gaps: { nodePacks, models: models ?? [] } }
+  if (requireModelVerdict && models === undefined)
+    return giveUp(new Error('Cloud compatibility omitted the model verdict'))
+  return {
+    kind: 'canOpen',
+    ...(workspaceId && { workspaceId }),
+    ...(unchecked.length && { uncheckedInputs: unchecked })
+  }
+}
+
+export interface ConfirmedWorkspaceModels {
+  workspaceId: string
+  models: readonly CompatibilityModel[]
 }
 
 /** Resolves null when no verdict is available. */
 export async function checkCloudCompatibility(
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  confirmedUploads?: ConfirmedWorkspaceModels
 ): Promise<CloudWorkflowCheckResult> {
   try {
     throwIfAborted(signal)
@@ -316,21 +388,34 @@ export async function checkCloudCompatibility(
         kind: 'unreadableModelLoader',
         nodeType: unreadableLoader.class_type
       }
-    const collected = await awaitWithAbort(collectModels(nodes), signal)
-    const nodeTypes = [...new Set(nodes.map((node) => node.class_type))]
-    const origin = trustedCloudHandoffOrigin()
-    if (!origin) return giveUp(new Error('Cloud API origin unavailable'))
-    const response = await postCompatibilityCheck(
-      origin,
-      nodeTypes,
-      collected.models,
+    const { models, unchecked } = await awaitWithAbort(
+      collectModels(nodes),
       signal
     )
-    if (!response.ok)
-      return giveUp(
-        new Error(`Cloud compatibility returned ${response.status}`)
+    const nodeTypes = [...new Set(nodes.map((node) => node.class_type))]
+    const workspaceId = confirmedUploads?.models.some((uploaded) =>
+      models.some(
+        ({ folder, name }) =>
+          folder === uploaded.folder && name === uploaded.name
       )
-    return cloudVerdict(await response.json(), collected.unchecked)
+    )
+      ? confirmedUploads.workspaceId
+      : undefined
+    const verdict = await requestCompatibility(nodeTypes, models, {
+      workspaceId,
+      signal
+    })
+    if (!verdict) return null
+    const requireModelVerdict =
+      models.length > 0 &&
+      (verdict.workspaceId !== undefined ||
+        useFeatureFlags().flags.openOnCloudModelUploadEnabled)
+    return workflowVerdict(
+      verdict.cloud,
+      requireModelVerdict,
+      verdict.workspaceId,
+      unchecked
+    )
   } catch (error) {
     if (signal?.aborted) return null
     return giveUp(error)
