@@ -8,7 +8,7 @@
       {{ t('newTabStart.noMatches') }}
     </p>
     <section v-if="results.recent.length" class="flex flex-col">
-      <h2 :class="cn(SECTION_LABEL, 'pt-2 pr-2 pb-1.5 pl-1.5')">
+      <h2 :class="cn(MENU_GROUP_LABEL, 'pt-2 pr-2 pb-1.5 pl-1.5')">
         {{ t('newTabStart.recent') }}
       </h2>
       <StartScreenRecentResult
@@ -21,7 +21,9 @@
       />
     </section>
     <section v-if="results.templates.length" class="flex flex-col">
-      <h2 :class="cn(SECTION_LABEL, 'pr-2 pb-1.5 pl-1.5', templatesLabelGap)">
+      <h2
+        :class="cn(MENU_GROUP_LABEL, 'pr-2 pb-1.5 pl-1.5', templatesLabelGap)"
+      >
         {{ t('newTabStart.templates') }}
       </h2>
       <StartScreenTemplateResult
@@ -50,7 +52,7 @@ import type {
   StartScreenTarget
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
-import { SECTION_LABEL } from './startScreenStyles'
+import { MENU_GROUP_LABEL, SECTION_LABEL } from './startScreenStyles'
 
 const {
   results,
