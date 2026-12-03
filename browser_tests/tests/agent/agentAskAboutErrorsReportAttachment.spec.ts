@@ -1,9 +1,10 @@
-import type { Page, Request } from '@playwright/test'
+import type { Page, Request, Route, WebSocketRoute } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 
 import type { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -38,6 +39,58 @@ async function recordUploads(page: Page): Promise<Request[]> {
   return uploads
 }
 
+const SYNTHETIC_LOG_LINE = 'synthetic-server-log-24768'
+
+async function holdServerLogs(page: Page): Promise<() => Promise<void>> {
+  const held: Route[] = []
+  let released = false
+  const fulfill = (route: Route) =>
+    route.fulfill({ contentType: 'text/plain', body: SYNTHETIC_LOG_LINE })
+  await page.route('**/api/logs', (route) =>
+    released ? fulfill(route) : held.push(route)
+  )
+  return async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0)
+    released = true
+    await Promise.all(held.splice(0).map(fulfill))
+  }
+}
+
+async function failKSampler(
+  comfyPage: ComfyPage,
+  getWebSocket: () => Promise<WebSocketRoute>
+) {
+  const ws = await getWebSocket()
+  const jobId = await new ExecutionHelper(comfyPage, ws).run()
+  ws.send(
+    JSON.stringify({
+      type: 'execution_error',
+      data: {
+        prompt_id: jobId,
+        timestamp: Date.now(),
+        node_id: '3',
+        node_type: 'KSampler',
+        executed: [],
+        exception_type: 'RuntimeError',
+        exception_message: SYNTHETIC_MESSAGE,
+        traceback: [`RuntimeError: ${SYNTHETIC_MESSAGE}`],
+        current_inputs: {},
+        current_outputs: {}
+      }
+    })
+  )
+  await expect(
+    comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+  ).toBeVisible()
+  await openErrorsTab(comfyPage)
+}
+
+function reportChipOf(page: Page, agentPanel: AgentPanel) {
+  return agentPanel.attachmentChips.and(
+    page.locator('[data-attachment-name$="-report.md"]')
+  )
+}
+
 async function askAgentFromErrorsTab(page: Page, agentPanel: AgentPanel) {
   await page.getByTestId('errors-footer-ask-agent').click()
   await expect(agentPanel.root).toBeVisible()
@@ -62,32 +115,10 @@ test.describe(
       const page = comfyPage.page
       const uploads = await recordUploads(page)
 
-      const ws = await getWebSocket()
-      const jobId = await new ExecutionHelper(comfyPage, ws).run()
-      ws.send(
-        JSON.stringify({
-          type: 'execution_error',
-          data: {
-            prompt_id: jobId,
-            timestamp: Date.now(),
-            node_id: '3',
-            node_type: 'KSampler',
-            executed: [],
-            exception_type: 'RuntimeError',
-            exception_message: SYNTHETIC_MESSAGE,
-            traceback: [`RuntimeError: ${SYNTHETIC_MESSAGE}`],
-            current_inputs: {},
-            current_outputs: {}
-          }
-        })
-      )
-      await expect(page.getByTestId(TestIds.dialogs.errorOverlay)).toBeVisible()
-      await openErrorsTab(comfyPage)
+      await failKSampler(comfyPage, getWebSocket)
       await askAgentFromErrorsTab(page, agentPanel)
 
-      const reportChip = agentPanel.attachmentChips.and(
-        page.locator('[data-attachment-name$="-report.md"]')
-      )
+      const reportChip = reportChipOf(page, agentPanel)
       await expect(reportChip).toHaveCount(1)
       await expect(reportChip).toHaveAccessibleName(/-report\.md$/)
 
@@ -125,6 +156,50 @@ test.describe(
       const turn = sentTurn(postedMessages)
       expect(turn.attachments ?? []).toEqual([])
       expect(turn.content).toContain('Ref: ')
+      await expect(agentPanel.attachmentChips).toHaveCount(0)
+      expect(uploads).toHaveLength(0)
+    })
+
+    test('a delayed report still attaches to the chat that asked for it', async ({
+      comfyPage,
+      agentPanel,
+      getWebSocket
+    }) => {
+      const page = comfyPage.page
+      const uploads = await recordUploads(page)
+      const releaseLogs = await holdServerLogs(page)
+
+      await failKSampler(comfyPage, getWebSocket)
+      await askAgentFromErrorsTab(page, agentPanel)
+      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
+
+      await releaseLogs()
+
+      await expect(reportChipOf(page, agentPanel)).toHaveCount(1)
+      await expect.poll(() => uploads.length).toBe(1)
+      const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
+      expect(body).toContain(SYNTHETIC_LOG_LINE)
+      expect(body).not.toContain(SYNTHETIC_SECRET)
+    })
+
+    test('a report that finishes after the user starts a new chat stays out of it', async ({
+      comfyPage,
+      agentPanel,
+      getWebSocket
+    }) => {
+      const page = comfyPage.page
+      const uploads = await recordUploads(page)
+      const releaseLogs = await holdServerLogs(page)
+
+      await failKSampler(comfyPage, getWebSocket)
+      await askAgentFromErrorsTab(page, agentPanel)
+      await agentPanel.newChatButton.click()
+      await expect(page.getByTestId('error-reference-chip')).toHaveCount(0)
+
+      await releaseLogs()
+
+      await expect(agentPanel.composer).toBeVisible()
+      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
       await expect(agentPanel.attachmentChips).toHaveCount(0)
       expect(uploads).toHaveLength(0)
     })

@@ -36,6 +36,7 @@ import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import type { AgentMessages } from './schemas/agentApiSchema'
 import { zAgentMessages } from './schemas/agentApiSchema'
 import { createAgentEventSource } from './services/agent/agentEventSource'
+import { useAgentWorkflowChatFollow } from './composables/agent/useAgentWorkflowChatFollow'
 import { destroyAgentPageSession } from './agentPageSession'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
 import type { AgentIdentityState } from './services/agent/agentIdentity'
@@ -99,6 +100,9 @@ vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'), {
 })
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
 vi.mock(import('./services/agent/agentIdentity'), { spy: true })
+vi.mock(import('./composables/agent/useAgentWorkflowChatFollow'), {
+  spy: true
+})
 
 const runningTab = 'workflows/current.json'
 const otherTab = 'workflows/other.json'
@@ -489,6 +493,35 @@ describe('AgentPanelRoot Ask agent about errors', () => {
       expect(useAgentComposerStore().draft).toBe('keep this draft')
     )
     expect(useAgentComposerStore().errorContext).toBeNull()
+  })
+
+  it('attaches the diagnostic report when the handoff itself opens a new chat', async () => {
+    vi.mocked(useAgentWorkflowChatFollow).mockImplementationOnce((deps) => ({
+      ...useAgentWorkflowChatFollow(deps),
+      followTab: async () => {}
+    }))
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Running chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    await useWorkflowService().openWorkflow(other)
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
+
+    const otherErrorContext = { ...errorContext, workflowPath: otherTab }
+    useAgentPanelStore().pendingErrorReport = async () =>
+      '# ComfyUI Error Report'
+    useAgentPanelStore().pendingErrorContext = otherErrorContext
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(otherErrorContext)
+    )
+    expect(useAgentPanelStore().selectedWorkflow?.path).toBe(otherTab)
+    expect(
+      await screen.findByRole('group', {
+        name: 'execution-failed-report.md'
+      })
+    ).toBeInTheDocument()
   })
 
   it('does not attach diagnostics from a workflow that is no longer active', async () => {

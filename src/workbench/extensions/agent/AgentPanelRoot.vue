@@ -34,7 +34,10 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { buildErrorReportFile } from '@/workbench/extensions/agent/utils/errorReportAttachment'
+import {
+  buildErrorReportFile,
+  produceErrorReport
+} from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
   AgentCoachReleaseReason,
   AgentErrorMetadata,
@@ -2456,20 +2459,20 @@ function warnNoOriginWorkflow(): void {
 async function openChatForErroredWorkflow(
   workflow: ComfyWorkflow,
   run: number
-): Promise<boolean> {
+): Promise<number | null> {
   await followTab(workflow)
-  if (run !== errorAttachRun) return false
+  if (run !== errorAttachRun) return null
   if (workflowStore.activeWorkflow?.path !== workflow.path) {
     warnWorkflowChanged()
-    return false
+    return null
   }
-  if (selectedTarget.value?.path === workflow.path) return true
+  if (selectedTarget.value?.path === workflow.path) return run
   if (showsRememberedChatOf(workflow)) {
     agentPanelStore.setWorkflowTarget(workflow)
-    return true
+    return run
   }
   onNewChat('new_chat_button')
-  return true
+  return errorAttachRun
 }
 
 function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
@@ -2494,8 +2497,12 @@ async function attachErrorContext(
     else warnWorkflowChanged()
     return
   }
-  const run = ++errorAttachRun
-  if (workflow && !(await openChatForErroredWorkflow(workflow, run))) return
+  let run = ++errorAttachRun
+  if (workflow) {
+    const opened = await openChatForErroredWorkflow(workflow, run)
+    if (opened === null) return
+    run = opened
+  }
   agentPanelStore.retainWorkflowTarget()
   composerStore.setErrorContext(
     context,
@@ -3664,7 +3671,16 @@ watch(
     if (!pending) return
     errorReportToAttach.value = null
     try {
-      const report = await pending.produce()
+      const outcome = await produceErrorReport(pending.produce)
+      if (outcome.status === 'timed_out') {
+        reportError('Error report not ready in time', {
+          surface: 'agent',
+          errorType: 'agent_error_report_timeout',
+          level: 'warning'
+        })
+        return
+      }
+      const { report } = outcome
       if (!report || pending.run !== errorAttachRun) return
       const file = buildErrorReportFile(report, pending.context)
       if (file) await attachment.addFiles([file])

@@ -1,4 +1,7 @@
+import { promiseTimeout } from '@vueuse/core'
+
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 
 /**
  * Markdown, because the agent can read it directly: `.md` sits in the readable attachment tier,
@@ -47,4 +50,21 @@ export function buildErrorReportFile(
   return new File([blob], errorReportFileName(context), {
     type: REPORT_MEDIA_TYPE
   })
+}
+
+const REPORT_TIMEOUT_MS = 20_000
+
+export type ErrorReportOutcome =
+  | { status: 'ready'; report: string | undefined }
+  | { status: 'timed_out' }
+
+/** Runs a report producer, giving up once `timeoutMs` passes without a result. */
+export function produceErrorReport(
+  produce: AgentErrorReportProducer,
+  timeoutMs = REPORT_TIMEOUT_MS
+): Promise<ErrorReportOutcome> {
+  return Promise.race([
+    produce().then((report) => ({ status: 'ready' as const, report })),
+    promiseTimeout(timeoutMs).then(() => ({ status: 'timed_out' as const }))
+  ])
 }

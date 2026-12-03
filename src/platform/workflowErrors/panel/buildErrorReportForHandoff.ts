@@ -30,10 +30,11 @@ export async function buildErrorReportForHandoff(
   // system stats, and a degraded report still carries the logs and traceback the summary drops.
   const inputs = await collectReportInputs()
 
-  const sections = runtime.flatMap(({ card, error }) => {
+  const sections = runtime.map(({ card, error }) => {
     try {
-      return [
-        generateErrorReport({
+      return {
+        built: true,
+        text: generateErrorReport({
           exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
           exceptionMessage: error.message,
           displayMessage: error.displayMessage,
@@ -44,13 +45,19 @@ export async function buildErrorReportForHandoff(
           serverLogs: inputs.serverLogs,
           workflow: inputs.workflow
         })
-      ]
+      }
     } catch (e) {
       console.warn('Failed to generate error report for handoff:', e)
-      return []
+      return { built: false, text: unavailableSection(card, e) }
     }
   })
 
-  if (sections.length === 0) return undefined
-  return sections.join('\n\n---\n\n')
+  if (!sections.some((section) => section.built)) return undefined
+  return sections.map((section) => section.text).join('\n\n---\n\n')
+}
+
+function unavailableSection(card: ErrorCardData, cause: unknown): string {
+  const node = card.nodeId === undefined ? '' : ` (node ${card.nodeId})`
+  const reason = cause instanceof Error ? cause.name : 'unknown error'
+  return `## Report unavailable\n\nThe report for ${card.title}${node} could not be generated: ${reason}.`
 }

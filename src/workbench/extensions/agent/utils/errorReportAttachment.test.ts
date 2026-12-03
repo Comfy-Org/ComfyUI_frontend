@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
 import {
   MAX_REPORT_BYTES,
   buildErrorReportFile,
-  errorReportFileName
+  errorReportFileName,
+  produceErrorReport
 } from './errorReportAttachment'
 
 function context(label: string): AgentErrorContext {
@@ -55,5 +56,22 @@ describe('buildErrorReportFile', () => {
   it('accepts a report right at the limit', () => {
     const atLimit = 'x'.repeat(MAX_REPORT_BYTES)
     expect(buildErrorReportFile(atLimit, context('x'))).toBeDefined()
+  })
+})
+
+describe('produceErrorReport', () => {
+  it('returns the report the producer resolves', async () => {
+    await expect(
+      produceErrorReport(async () => '# Report', 1000)
+    ).resolves.toEqual({ status: 'ready', report: '# Report' })
+  })
+
+  it('gives up when the producer never settles, so the caller can report it', async () => {
+    vi.useFakeTimers()
+    const pending = produceErrorReport(() => new Promise(() => {}), 1000)
+
+    await vi.advanceTimersByTimeAsync(1000)
+
+    await expect(pending).resolves.toEqual({ status: 'timed_out' })
   })
 })

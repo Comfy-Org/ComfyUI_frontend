@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+
 import type { ErrorCardData } from './types'
 
 const mocks = vi.hoisted(() => ({
@@ -91,21 +93,27 @@ describe('buildErrorReportForHandoff', () => {
     expect(report).toBe('REPORT(boom)')
   })
 
-  it('drops a section that throws rather than losing the whole report', async () => {
+  it('marks a section that throws instead of dropping it silently', async () => {
     mocks.generateErrorReport
       .mockImplementationOnce(() => {
-        throw new Error('bad workflow')
+        throw new TypeError('bad workflow')
       })
       .mockImplementationOnce(() => 'REPORT(second)')
 
     const report = await buildErrorReportForHandoff([
-      card([
-        { message: 'first', isRuntimeError: true },
-        { message: 'second', isRuntimeError: true }
-      ])
+      {
+        ...card([
+          { message: 'first', isRuntimeError: true },
+          { message: 'second', isRuntimeError: true }
+        ]),
+        nodeId: createNodeExecutionId([3])
+      }
     ])
 
-    expect(report).toBe('REPORT(second)')
+    expect(report).toBe(
+      '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
+        '\n\n---\n\nREPORT(second)'
+    )
   })
 
   it('returns nothing when every section throws', async () => {
