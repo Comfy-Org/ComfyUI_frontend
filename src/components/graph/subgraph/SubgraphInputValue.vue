@@ -32,10 +32,7 @@ const widgets = computed(() =>
     :node-title="source.node.title"
     :sync-layout="false"
   />
-  <div
-    v-else
-    class="mx-3 flex h-(--node-widget-height) min-w-0 items-center gap-2 rounded-(--node-widget-radius) bg-input/50 px-3"
-  >
+  <div v-else class="mx-3 flex h-5 min-w-0 items-center gap-2 bg-input/50 px-3">
     <span class="truncate">{{ label }}</span>
     <span class="ml-auto truncate text-muted-foreground italic empty:hidden">{{
       status
