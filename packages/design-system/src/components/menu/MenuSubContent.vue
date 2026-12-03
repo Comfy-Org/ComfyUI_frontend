@@ -3,7 +3,7 @@ import type {
   DropdownMenuSubContentEmits,
   DropdownMenuSubContentProps
 } from 'reka-ui'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useWindowSize } from '@vueuse/core'
 import { DropdownMenuSubContent, useForwardPropsEmits } from 'reka-ui'
 import { computed, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
@@ -32,6 +32,7 @@ const probe = useTemplateRef('probe')
 const contentElement = computed(
   () => probe.value?.closest<HTMLElement>('[role="menu"]') ?? undefined
 )
+const { width: viewportWidth } = useWindowSize()
 const { width: contentWidth } = useElementSize(contentElement, undefined, {
   box: 'border-box'
 })
@@ -66,7 +67,7 @@ const placement = computed(() => {
     parentSide: parent.dataset.side === 'left' ? 'left' : 'right',
     width: contentWidth.value,
     gap: restProps.sideOffset ?? 0,
-    viewportWidth: window.innerWidth
+    viewportWidth: viewportWidth.value
   })
   const gap = restProps.sideOffset ?? 0
   const triggerSpan = menuSpan(trigger)
@@ -74,7 +75,7 @@ const placement = computed(() => {
     side === 'right'
       ? [
           parentSpan.right - triggerSpan.right,
-          window.innerWidth - parentSpan.right - contentWidth.value
+          viewportWidth.value - parentSpan.right - contentWidth.value
         ]
       : [
           triggerSpan.left - parentSpan.left,
@@ -86,7 +87,7 @@ const placement = computed(() => {
     collisionPadding:
       side === 'right'
         ? { left: Math.max(0, parentSpan.left) }
-        : { right: Math.max(0, window.innerWidth - parentSpan.left) }
+        : { right: Math.max(0, viewportWidth.value - parentSpan.left) }
   }
 })
 </script>
