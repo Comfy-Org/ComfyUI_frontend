@@ -28,6 +28,7 @@ export interface FollowedBuild extends BuildOwner {
   stage: BuildStage
   progress: { step: number; of: number; at?: number } | null
   startedAt: number
+  adopted?: true
 }
 
 type ListedDeployment = z.infer<typeof zWorkspaceDeployment>
@@ -77,29 +78,34 @@ export function listedBuildStage(
   return LISTED_BUILD_STAGES[deployment.status] ?? null
 }
 
+export function listedCreatedAt(deployment: ListedDeployment): number {
+  const createdAt = Date.parse(deployment.created_at)
+  return Number.isFinite(createdAt) ? createdAt : Number.NEGATIVE_INFINITY
+}
+
 export function followingListed(
   deployment: ListedDeployment,
   owner: BuildOwner,
   now = Date.now()
 ): FollowedBuild | null {
-  const stage = listedBuildStage(deployment)
-  const startedAt = Date.parse(deployment.created_at)
-  if (!stage || !Number.isFinite(startedAt) || isStale({ startedAt }, now))
-    return null
+  const { build_id: buildId, release_version: version } = deployment
+  if (deployment.status !== 'queued' || !buildId || !version) return null
+  if (isStale({ startedAt: listedCreatedAt(deployment) }, now)) return null
   return {
     ...owner,
     kind: 'new',
-    buildId: deployment.build_id ?? '',
+    buildId,
     deploymentId: deployment.deployment_id,
     deploymentName: deployment.deployment_name || deployment.build_name || '',
     ...(deployment.build_name ? { buildName: deployment.build_name } : {}),
     releaseId: deployment.release_id,
-    version: deployment.release_version ?? 0,
+    version,
     previousReleaseId: null,
     previousVersion: null,
-    stage,
+    stage: 'building',
     progress: null,
-    startedAt
+    startedAt: now,
+    adopted: true
   }
 }
 
@@ -242,7 +248,8 @@ const zKeptBuild = z.object({
   previousVersion: z.number().nullable(),
   stage: z.enum(['building', 'deploying']),
   progress: z.null(),
-  startedAt: z.number()
+  startedAt: z.number(),
+  adopted: z.literal(true).optional()
 })
 
 export function keepBuild(build: FollowedBuild): void {
