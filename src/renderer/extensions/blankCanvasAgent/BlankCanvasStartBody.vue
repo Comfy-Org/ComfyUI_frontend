@@ -15,8 +15,8 @@
             : large
               ? 'px-2'
               : 'px-6',
-          // B's Start list: even 24px above the actions and above Recent.
-          versionB && startList && 'gap-6 pt-6'
+          // B: even 24px above the first row and above Recent.
+          versionB && 'gap-6 pt-6'
         )
       "
     >
@@ -29,6 +29,20 @@
         @add-node="emit('addNode')"
         @ask="emit('ask')"
       />
+      <BlankCanvasResultRow
+        v-if="versionB && !startList"
+        leading-class="border border-dashed border-border bg-transparent"
+        data-testid="blank-canvas-start-from-scratch"
+        @select="emit('startBlank')"
+      >
+        <template #leading>
+          <i class="icon-[lucide--plus]" />
+        </template>
+        <template #title>{{ t('blankCanvasAgent.startFromScratch') }}</template>
+        <template #subtitle>
+          {{ t('blankCanvasAgent.doubleClickHint') }}
+        </template>
+      </BlankCanvasResultRow>
       <BlankCanvasRecentList
         v-if="versionB"
         :limit="startList ? START_LIST_RECENT_ROWS : undefined"
@@ -57,10 +71,13 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
 import { cn } from '@comfyorg/tailwind-utils'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasRecentList from './BlankCanvasRecentList.vue'
+import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import BlankCanvasStartActions from './BlankCanvasStartActions.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
@@ -101,4 +118,6 @@ const emit = defineEmits<{
   recentsShown: [shown: boolean]
   ask: []
 }>()
+
+const { t } = useI18n()
 </script>

@@ -24,16 +24,6 @@
       @open="emit('openFile', $event)"
     />
     <Button
-      variant="secondary"
-      size="md"
-      :tooltip="t('blankCanvasAgent.doubleClickHint')"
-      data-testid="blank-canvas-chip-add-node"
-      @click="emit('addNode')"
-    >
-      <i class="icon-[comfy--node]" />
-      {{ t('blankCanvasAgent.addNode') }}
-    </Button>
-    <Button
       v-if="showAsk"
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
@@ -71,7 +61,6 @@ const { composing = false, showAsk = true } = defineProps<{
 const emit = defineEmits<{
   ask: []
   templates: []
-  addNode: []
   openFile: [file: File]
 }>()
 

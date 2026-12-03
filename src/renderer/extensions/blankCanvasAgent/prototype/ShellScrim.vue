@@ -3,7 +3,7 @@
     <Transition v-bind="fade">
       <div
         v-if="shown"
-        class="pointer-events-none fixed z-1 bg-background/50"
+        class="pointer-events-none fixed z-1 bg-background/20"
         :style="cover"
         aria-hidden="true"
         data-testid="blank-canvas-agent-scrim"

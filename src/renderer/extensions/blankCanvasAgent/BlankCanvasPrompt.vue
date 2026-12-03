@@ -31,7 +31,6 @@
           :show-ask="!isAgentPanelOpen"
           @ask="toggleComposer"
           @templates="browseAllTemplates()"
-          @add-node="addNode"
           @open-file="openFile($event, 'file_button')"
         />
 
