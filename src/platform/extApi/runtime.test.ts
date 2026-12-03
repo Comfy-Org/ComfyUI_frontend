@@ -10,7 +10,6 @@ import type {
   DocumentUid,
   GraphOp,
   GraphScopeId,
-  GroupRecord,
   JsonValue,
   LinkId,
   LinkRecord,
@@ -178,7 +177,6 @@ function createFakeHost(): FakeHostState {
   ])
 
   const links = new Map<LinkId, LinkRecord>()
-  const groups = new Map<string, GroupRecord>()
   const persistedComponents = new Map<string, JsonValue>()
   const legacyFields = new Map<string, Record<string, unknown>>([
     ['node:1', { legacyTag: 'from-v1' }]
@@ -221,10 +219,7 @@ function createFakeHost(): FakeHostState {
         : undefined
     },
     getLinks: () => [...links.values()],
-    getGroups: (graphId) =>
-      graphId
-        ? [...groups.values()].filter((g) => g.graphId === graphId)
-        : [...groups.values()],
+    getGroups: () => [],
     getSelection: () => [],
     getWidgetValue: (nodeId, widgetName) =>
       nodes.get(nodeId)?.widgets.find((w) => w.name === widgetName)?.value,
@@ -253,13 +248,14 @@ function createFakeHost(): FakeHostState {
       switch (op.op) {
         case 'addNode': {
           const def = defs.get(op.type)
+          assert.exists(def)
           const id = String(nextNodeNum++) as NodeId
           const graphId = op.graphId ?? rootGraphId
           nodes.set(id, {
             id,
             graphId,
             type: op.type,
-            title: op.title ?? def?.title ?? op.type,
+            title: op.title ?? def.title,
             mode: 'always',
             collapsed: false,
             pinned: false,
@@ -268,7 +264,7 @@ function createFakeHost(): FakeHostState {
             position: op.position ?? { x: 0, y: 0 },
             size: { width: 200, height: 100 },
             inputs: buildSlotRecords(
-              (def?.inputs ?? []).map((inp) => ({
+              def.inputs.map((inp) => ({
                 name: inp.name,
                 type: inp.type,
                 isWidgetInput: false,
@@ -276,7 +272,7 @@ function createFakeHost(): FakeHostState {
               }))
             ),
             outputs: buildSlotRecords(
-              (def?.outputs ?? []).map((out) => ({
+              def.outputs.map((out) => ({
                 name: out.name,
                 type: out.type,
                 isWidgetInput: false,
@@ -287,46 +283,6 @@ function createFakeHost(): FakeHostState {
           })
           return { createdNodeId: id }
         }
-        case 'removeNode':
-          nodes.delete(resolveId(op.nodeId))
-          return {}
-        case 'setNodeFields': {
-          const existing = nodes.get(resolveId(op.nodeId))
-          if (existing) {
-            nodes.set(existing.id, {
-              ...existing,
-              title: op.title ?? existing.title,
-              mode: op.mode ?? existing.mode,
-              collapsed: op.collapsed ?? existing.collapsed,
-              pinned: op.pinned ?? existing.pinned,
-              color:
-                op.color === undefined
-                  ? existing.color
-                  : (op.color ?? undefined),
-              bgColor:
-                op.bgColor === undefined
-                  ? existing.bgColor
-                  : (op.bgColor ?? undefined)
-            })
-          }
-          return {}
-        }
-        case 'moveNodes':
-          for (const move of op.moves) {
-            const existing = nodes.get(resolveId(move.nodeId))
-            if (existing) {
-              nodes.set(existing.id, { ...existing, position: move.position })
-            }
-          }
-          return {}
-        case 'resizeNodes':
-          for (const resize of op.resizes) {
-            const existing = nodes.get(resolveId(resize.nodeId))
-            if (existing) {
-              nodes.set(existing.id, { ...existing, size: resize.size })
-            }
-          }
-          return {}
         case 'setWidgetValues': {
           const existing = nodes.get(resolveId(op.nodeId))
           if (existing) {
@@ -353,37 +309,8 @@ function createFakeHost(): FakeHostState {
           })
           return {}
         }
-        case 'disconnect':
-          if (op.linkId) links.delete(op.linkId)
-          return {}
-        case 'addGroup': {
-          const id = `g:${groups.size + 1}`
-          groups.set(id, {
-            id,
-            graphId: op.graphId ?? rootGraphId,
-            title: op.title,
-            color: op.color,
-            bounds: op.bounds,
-            nodeIds: []
-          })
-          return {}
-        }
-        case 'removeGroup':
-          groups.delete(op.groupId)
-          return {}
-        case 'setGroupBounds': {
-          const existing = groups.get(op.groupId)
-          if (existing) {
-            groups.set(op.groupId, {
-              ...existing,
-              bounds: op.bounds,
-              title: op.title ?? existing.title
-            })
-          }
-          return {}
-        }
-        case 'setComponent':
-          return {}
+        default:
+          assert.fail(`Unexpected graph operation in fake host: ${op.op}`)
       }
     },
     onCommit: () => () => {}

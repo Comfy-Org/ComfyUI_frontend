@@ -26,6 +26,7 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
@@ -33,7 +34,6 @@ import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useQueuePendingTaskCountStore } from '@/stores/queueStore'
 import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
@@ -246,6 +246,14 @@ function findGroupInRoot(
   return undefined
 }
 
+function setNodeColors(
+  node: LGraphNode,
+  { color, bgColor }: Extract<GraphOp, { op: 'setNodeFields' }>
+) {
+  if (color !== undefined) node.color = color ?? ''
+  if (bgColor !== undefined) node.bgcolor = bgColor ?? ''
+}
+
 const HOST_OP_APPLIERS: OpApplierMap = {
   addNode(ctx, op) {
     const targetGraph =
@@ -269,8 +277,7 @@ const HOST_OP_APPLIERS: OpApplierMap = {
     if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
     if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
     if (op.pinned !== undefined) node.flags.pinned = op.pinned
-    if (op.color !== undefined) node.color = op.color ?? ''
-    if (op.bgColor !== undefined) node.bgcolor = op.bgColor ?? ''
+    setNodeColors(node, op)
     return {}
   },
   moveNodes(ctx, op) {
