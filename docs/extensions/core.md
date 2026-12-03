@@ -46,7 +46,6 @@ when the first 3D node appears. The tables below follow that grouping.
 | dynamicPrompts.ts       | `Comfy.DynamicPrompts`                                        | Wildcard/dynamic prompt expansion                     | Prompts  |
 | editAttention.ts        | `Comfy.EditAttention`                                         | Ctrl+Up/Down attention weight editing in text widgets | Text     |
 | electronAdapter.ts      | `Comfy.ElectronAdapter`                                       | Desktop (Electron) environment adaptations            | Platform |
-| groupNode.ts            | `Comfy.GroupNode`                                             | Migrates deprecated group nodes to subgraphs on load  | Graph    |
 | groupOptions.ts         | `Comfy.GroupOptions`                                          | Group context-menu options                            | Graph    |
 | imageCompare.ts         | `Comfy.ImageCompare`                                          | Side-by-side / slider image comparison widget         | Image    |
 | imageCompositor.ts      | `Comfy.ImageCompositor`                                       | Layer compositing widget                              | Image    |

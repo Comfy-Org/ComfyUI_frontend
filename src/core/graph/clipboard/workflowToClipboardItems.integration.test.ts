@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import {
@@ -20,8 +21,49 @@ import { createUuidv4 } from '@/utils/uuid'
 import { workflowToClipboardItems } from './workflowToClipboardItems'
 
 vi.mock(import('@/services/litegraphService'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 describe('workflow clipboard insertion', () => {
+  it.for(['root', 'interior'])(
+    'refuses a stale legacy type in the %s before inserting any clipboard item',
+    (location) => {
+      const nodeType = 'test/stale-legacy-paste'
+      LiteGraph.registerNodeType(nodeType, class extends LGraphNode {})
+      const graph = new LGraph()
+      const retained = new LGraphNode('Retained')
+      graph.add(retained)
+      const canvas = createCanvas(graph)
+      onTestFinished(() => canvas.unbindEvents())
+      canvas.selectItems([retained])
+      const before = graph.serialize()
+      const legacy = serialisedNode(2, 'workflow>Unavailable', [210, 20])
+      const items: ClipboardItems = {
+        nodes: [serialisedNode(1, nodeType, [10, 20])]
+      }
+      if (location === 'root') items.nodes?.push(legacy)
+      else
+        items.subgraphs = [
+          {
+            ...workflow(nodeType),
+            name: 'Legacy interior',
+            inputNode: { id: -10, bounding: [0, 0, 75, 100] },
+            outputNode: { id: -20, bounding: [700, 0, 75, 100] },
+            nodes: [legacy]
+          }
+        ]
+
+      const result = canvas._deserializeItems(items, {})
+
+      expect(result).toBeUndefined()
+      expect(graph.serialize()).toEqual(before)
+      expect([...canvas.selectedItems]).toEqual([retained])
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group'
+      })
+    }
+  )
+
   it('pastes reroutes at their source-relative position', () => {
     const nodeType = 'test/workflow-clipboard'
 

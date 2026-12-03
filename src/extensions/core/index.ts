@@ -13,7 +13,6 @@ import { customWidgetsExtension } from './customWidgets'
 import { dynamicPromptsExtension } from './dynamicPrompts'
 import { editAttentionExtension } from './editAttention'
 import { registerElectronAdapterExtension } from './electronAdapter'
-import { groupNodeExtension } from './groupNode'
 import { groupOptionsExtension } from './groupOptions'
 import { imageCompareExtension } from './imageCompare'
 import { imageCompositorExtension } from './imageCompositor'
@@ -48,7 +47,6 @@ const baseCoreExtensions: ComfyExtension[] = [
   dynamicPromptsExtension,
   editAttentionExtension,
   widgetInputsExtension,
-  groupNodeExtension,
   groupOptionsExtension,
   imageCompareExtension,
   imageCompositorExtension,

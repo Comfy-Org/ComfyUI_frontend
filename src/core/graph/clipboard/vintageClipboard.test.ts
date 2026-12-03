@@ -1,0 +1,123 @@
+import { assert, expect, it, onTestFinished, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { useSubgraphService } from '@/services/subgraphService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '@/utils/__tests__/canvasTestUtils'
+
+import { deserialiseAndCreate } from './vintageClipboard'
+
+vi.mock(import('@/scripts/app'))
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
+
+const definition: ComfyNodeDef = {
+  name: 'test/vintage-socket',
+  display_name: 'Socket',
+  category: 'test',
+  python_module: 'test',
+  description: '',
+  input: { required: { input: ['IMAGE', {}] } },
+  output: ['IMAGE'],
+  output_name: ['IMAGE'],
+  output_is_list: [false],
+  output_node: false
+}
+
+function setup() {
+  const attached: LGraphNode[] = []
+  class Socket extends LGraphNode {
+    constructor() {
+      super('Socket')
+      this.addInput('input', 'IMAGE')
+      this.addOutput('IMAGE', 'IMAGE')
+    }
+
+    override onAdded() {
+      attached.push(this)
+    }
+  }
+  LiteGraph.registerNodeType(definition.name, Socket)
+  useNodeDefStore().addNodeDef(definition)
+  const graph = new LGraph()
+  graph.events.addEventListener('subgraph-created', ({ detail }) => {
+    useSubgraphService().registerNewSubgraph(detail.subgraph, detail.data)
+  })
+  const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+  onTestFinished(() => canvas.unbindEvents())
+  const member = new Socket().serialize()
+  return { graph, canvas, member, attached }
+}
+
+it('migrates a relative-index template before normal paste without temporary attachments', () => {
+  const { graph, canvas, member, attached } = setup()
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, id: 41, title: 'Source', pos: [10, 20] },
+        {
+          ...member,
+          id: 87,
+          type: 'workflow>Socket group',
+          widgets_values: [],
+          pos: [210, 20]
+        },
+        { ...member, id: 103, title: 'Sink', pos: [410, 20] }
+      ],
+      links: [
+        [0, 0, 1, 0],
+        [1, 0, 2, 0]
+      ],
+      groupNodes: { 'Socket group': { nodes: [member], links: [] } }
+    }),
+    canvas
+  )
+
+  const source = graph.nodes.find((node) => node.title === 'Source')
+  const host = graph.nodes.find((node) => node.isSubgraphNode())
+  const sink = graph.nodes.find((node) => node.title === 'Sink')
+  assert(source && host && sink)
+  expect(
+    [...graph.links.values()].map(({ origin_id, target_id }) => [
+      origin_id,
+      target_id
+    ])
+  ).toEqual([
+    [source.id, host.id],
+    [host.id, sink.id]
+  ])
+  expect(graph.subgraphs.size).toBe(1)
+  expect(attached.filter((node) => node.graph === graph)).toEqual([
+    source,
+    sink
+  ])
+  expect(attached.filter((node) => node.graph !== graph)).toHaveLength(1)
+  expect([...canvas.selectedItems]).toEqual(graph.nodes)
+})
+
+it('preserves the destination when a vintage group lacks its definition', () => {
+  const { graph, canvas, member } = setup()
+  const retained = new LGraphNode('Retained')
+  graph.add(retained)
+  canvas.selectItems([retained])
+  const before = graph.serialize()
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [{ ...member, type: 'workflow>Unavailable', widgets_values: [] }],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(graph.serialize()).toEqual(before)
+  expect([...canvas.selectedItems]).toEqual([retained])
+  expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
+    surface: 'graph',
+    errorType: 'failure_parsing_node_template'
+  })
+})

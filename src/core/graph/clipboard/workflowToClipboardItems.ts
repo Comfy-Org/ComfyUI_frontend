@@ -5,6 +5,8 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 type LegacyWorkflowGraph = Omit<ISerialisedGraph, 'links'> & {
   links?: ISerialisedGraph['links']
@@ -15,7 +17,15 @@ type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 export function workflowToClipboardItems(
   workflow: WorkflowGraph
 ): ClipboardItems {
-  const graph = structuredClone(workflow)
+  const migration = migrateLegacyGroups(
+    workflow,
+    useNodeDefStore().nodeDefsByName
+  )
+  if (migration.kind === 'refused') throw new TypeError(migration.reason)
+  const graph =
+    migration.kind === 'converted'
+      ? migration.workflow
+      : structuredClone(workflow)
 
   return zClipboardItems.parse({
     nodes: graph.nodes ?? [],

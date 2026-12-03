@@ -1,70 +1,88 @@
-import type {
-  LGraph,
-  LGraphCanvas,
-  LGraphNode,
-  Vector2
-} from '@/lib/litegraph/src/litegraph'
-import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { z } from 'zod'
+import { zComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { ClipboardItems } from '@comfyorg/graph-model/serialisation'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
-/** Creates serialised nodes and links in `graph` at `position`; returns the created nodes in serialised order. */
-export function deserialiseIntoGraph(
-  data: string,
-  graph: LGraph,
-  position: Readonly<Vector2>
-): LGraphNode[] {
-  const deserialised = JSON.parse(data)
+import { workflowToClipboardItems } from './workflowToClipboardItems'
 
-  const topLeft = [Infinity, Infinity]
-  for (const { pos } of deserialised.nodes) {
-    if (topLeft[0] > pos[0]) topLeft[0] = pos[0]
-    if (topLeft[1] > pos[1]) topLeft[1] = pos[1]
-  }
+const vintageClipboard = z.object({
+  nodes: z.array(zComfyNode),
+  links: z.array(
+    z
+      .tuple([
+        z.number().int().nullable(),
+        z.number().int(),
+        z.number().int(),
+        z.number().int()
+      ])
+      .rest(z.unknown())
+  ),
+  groupNodes: z.unknown().optional(),
+  extra: z.object({ groupNodes: z.unknown().optional() }).optional()
+})
 
-  if (!Number.isFinite(topLeft[0]) || !Number.isFinite(topLeft[1])) {
-    topLeft[0] = position[0]
-    topLeft[1] = position[1]
-  }
-
-  const nodes: LGraphNode[] = []
-  for (const info of deserialised.nodes) {
-    const node = LiteGraph.createNode(info.type)
-    if (!node) continue
-
-    node.configure(info)
-
-    node.pos = [
-      node.pos[0] + position[0] - topLeft[0],
-      node.pos[1] + position[1] - topLeft[1]
-    ]
-
-    withNodeAddSource('paste', () => graph.add(node, true))
-    nodes.push(node)
-  }
-
-  for (const info of deserialised.links) {
-    const relativeId = info[0]
-    const outNode = relativeId != null ? nodes[relativeId] : undefined
-
-    const inNode = nodes[info[2]]
-    if (outNode) outNode.connect(info[1], inNode, info[3])
-    else console.warn('Warning, nodes missing on pasting')
-  }
-  return nodes
-}
-
-/** Inserts legacy relative-index payloads, configuring nodes before graph attachment. */
 export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
-  if (!data) return
+  if (!data || !canvas.graph) return
 
-  const { graph, graph_mouse } = canvas
-  if (!graph) return
-  canvas.emitBeforeChange()
+  let decoded: unknown
   try {
-    graph.beforeChange()
-    canvas.selectNodes(deserialiseIntoGraph(data, graph, graph_mouse))
-    graph.afterChange()
-  } finally {
-    canvas.emitAfterChange()
+    decoded = JSON.parse(data)
+  } catch (cause) {
+    reportError(cause, {
+      surface: 'graph',
+      errorType: 'failure_parsing_node_template'
+    })
+    return
   }
+  const parsed = vintageClipboard.safeParse(decoded)
+  if (!parsed.success) {
+    reportError(parsed.error, {
+      surface: 'graph',
+      errorType: 'failure_parsing_node_template'
+    })
+    return
+  }
+  const { nodes, links, groupNodes, extra } = parsed.data
+  const workflow: ComfyWorkflowJSON = {
+    version: 1,
+    state: {
+      lastNodeId: nodes.length,
+      lastLinkId: links.length,
+      lastGroupId: 0,
+      lastRerouteId: 0
+    },
+    nodes: nodes.map((node, id) => ({ ...node, id })),
+    links: links.flatMap(([origin, originSlot, target, targetSlot], index) => {
+      if (origin === null) return []
+      const type = nodes[origin]?.outputs?.[originSlot]?.type
+      return [
+        {
+          id: index + 1,
+          origin_id: origin,
+          origin_slot: originSlot,
+          target_id: target,
+          target_slot: targetSlot,
+          type: type ?? '*'
+        }
+      ]
+    }),
+    extra: {
+      groupNodes:
+        groupNodes ?? extra?.groupNodes ?? canvas.graph.extra.groupNodes
+    }
+  }
+  let items: ClipboardItems
+  try {
+    items = workflowToClipboardItems(workflow)
+  } catch (cause) {
+    reportError(cause, {
+      surface: 'graph',
+      errorType: 'failure_parsing_node_template'
+    })
+    return
+  }
+  withNodeAddSource('paste', () => canvas._deserializeItems(items, {}))
 }

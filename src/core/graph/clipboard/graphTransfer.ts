@@ -138,6 +138,23 @@ export function insertItems(
 
   const { graph } = canvas
   if (!graph) throw new NullGraphError()
+  if (
+    [clipboardItems, ...(clipboardItems.subgraphs ?? [])].some(({ nodes }) =>
+      nodes?.some(
+        ({ type }) =>
+          type.startsWith('workflow>') || type.startsWith('workflow/')
+      )
+    )
+  ) {
+    reportError(
+      new Error('Legacy group definitions are required before pasting'),
+      {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group'
+      }
+    )
+    return
+  }
   const previousSelection = [...canvas.selectedItems]
   graph.beforeChange()
   canvas.emitBeforeChange()

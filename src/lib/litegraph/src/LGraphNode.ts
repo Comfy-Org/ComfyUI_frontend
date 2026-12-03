@@ -307,7 +307,8 @@ export function createWidgetRestorationState(
     positional,
     named: named ? { ...named } : undefined,
     restoreNamed: Boolean(
-      named && (LiteGraph.namedValuesRestore || fallbackNames)
+      named &&
+      (positional.length === 0 || LiteGraph.namedValuesRestore || fallbackNames)
     )
   }
 }
