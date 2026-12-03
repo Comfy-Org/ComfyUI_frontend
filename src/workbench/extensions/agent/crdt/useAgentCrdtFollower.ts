@@ -5,101 +5,132 @@ import {
   readonly,
   ref,
   shallowRef,
-  watch
+  watch,
+  watchEffect
 } from 'vue'
-import type { Ref } from 'vue'
-import * as Y from 'yjs'
+import type { EffectScope, Ref, ShallowRef } from 'vue'
 
-import { reportError } from '@/platform/telemetry/reportError'
-import { api } from '@/scripts/api'
-import type { RemoteMutationContext } from '@/types/graphMutationContext'
-import { parseNodeId } from '@/types/nodeId'
-import type { NodeId } from '@/types/nodeId'
+import {
+  observedDocCounter,
+  SCHEMA_VERSION,
+  SchemaVersionError
+} from '@comfyorg/comfy-multi-player'
+import type { Op } from '@comfyorg/comfy-multi-player'
+
+import { assert } from '@/base/assert'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AgentGraphProjectionStage } from '@comfyorg/telemetry/types'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-import type { MaterializableGraph } from './agentNodeMaterializer'
-import {
-  AgentCrdtDocLifecycle,
-  STALE_AFTER_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS
-} from './agentCrdtDocLifecycle'
+import type {
+  AgentCanvasStaleCause,
+  AgentCrdtOutcomeCounters,
+  AgentCrdtTerminalState,
+  AgentCrdtStatus
+} from './agentCrdtStatus'
+import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
+import { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS } from './lifecycleTiming'
 import { AgentCrdtProjection } from './agentCrdtProjection'
-import { apiTransport, createLoggedTransport } from './agentCrdtTransport'
-import { recordDevEvent } from './devPanelLog'
+import type { DocNodeDelta, FrameOutcome } from './agentCrdtProjection'
+import { createLoggedTransport } from './agentCrdtTransport'
+import type { AgentDocFrameTransport } from './agentDocFrameTransport'
+import { recordDevEvent } from './crdtLog'
 import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import { readCrdtSnapshot } from './crdtSnapshot'
 import { DocFrameClient } from './docFrameClient'
-import type { MutationsForTarget } from './ecsFollowerAdapter'
+import { createFollowerSessionRegistry } from './followerSessionRegistry'
+import type {
+  FollowerSessionLease,
+  FollowerSessionRegistry
+} from './followerSessionRegistry'
+import {
+  RESEED_CONFLICT,
+  SOCKET_CREDENTIAL_REFUSED,
+  isPermanentSubscribeRefusalCode,
+  isRetryableReseedCode
+} from './docFrameCodes'
 import type { GraphOperation } from './graphOperations'
 import type { ClassifiedDocUpdate } from './layoutFollowerBridge'
-import { LayoutFollowerBridge } from './layoutFollowerBridge'
+import { LayoutFollowerBridge, isLiveAgentUpdate } from './layoutFollowerBridge'
+import type { LiveGraphApplierDeps } from './liveGraphApplier'
+import {
+  readDocPromotedWidgets,
+  readSubgraphDefinitionIds
+} from './agentSubgraphDefinitions'
+import { readDocSlotNames, readDocWidgetValue } from './liveGraphApplier'
 import { createOpCoalescer } from './opCoalescer'
-import type { OpsResultView } from './opSender'
 import { createOpSender } from './opSender'
+import type { OpSender, BatchOutcome, OpsResultView } from './opSender'
+import { createRejectedOpNotifier } from './rejectedOpNotice'
+import type { LostEdits } from './rejectedOpNotice'
+import {
+  forgetUnsyncedAtLoad,
+  hasBlockingUnsyncedHumanOps,
+  recordUnsyncedHumanOps,
+  releaseUnsyncedHumanOpsRecorder
+} from './unsyncedHumanOps'
 
-export { apiTransport, STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
+export { STALE_AFTER_MS, SUBSCRIBE_CATCHUP_GRACE_MS }
 
-/**
- * s5-metrics-1: per-outcome counters for every `doc_update` the composable's
- * listeners observe, replacing the single overloaded `updatesApplied`
- * observable. Each counter increments exactly once, at the boundary where
- * that outcome is decided — never inferred after the fact. `received` counts
- * only frames the bridge re-dispatched as `doc_update`, so
- * `received === applied + skipped` always holds; `errored`, `gap` and
- * `dropped` are disjoint from it because the bridge returns before
- * re-dispatching in each of those cases (schema gate, FEB-2 seq jump,
- * stale/duplicate discard). Frames the bridge drops for a workflowId other
- * than its `sentWorkflowId` emit no event and are not counted anywhere.
- * `applied` is tracked independently of `bridge.follower.updatesApplied`
- * (which counts Yjs merges, including frames this composable skips) so a
- * divergence between the two is visible instead of hidden behind one number.
- * No payload bodies or actor identifiers are recorded here — see
- * `recordDevEvent` call sites for the (dev-only) frame detail surface.
- */
-interface AgentCrdtOutcomeCounters {
-  /** Every `doc_update` event the composable's listener was invoked with. */
-  received: number
-  /** Passed this composable's own filter and the adapter had a bound session to apply it to. */
-  applied: number
-  /** Received but not applied: inactive target, workflow mismatch, or no bound adapter session. */
-  skipped: number
-  /** The merged doc failed the KA-11 read gate (`schema_error`). */
-  errored: number
-  /** A seq jump was detected upstream; the frame was withheld and a resubscribe forced (`doc_gap`). */
-  gap: number
-  /** An explicit lineage break (`doc_reset`). */
-  reset: number
-  /** A stale/duplicate frame the bridge discarded before it became a `doc_update` event (`doc_stale`). */
-  dropped: number
+interface ProjectionFrameId {
+  opIds?: readonly string[]
+  seq: number
+  isLive?: boolean
+}
+
+type SyncStaleCause = Exclude<AgentCanvasStaleCause, 'projection_failed' | null>
+
+const NOTHING_APPLIED: FrameOutcome = {
+  applied: false,
+  nodes: { added: [], removed: [] }
+}
+
+function isAgentFrame(actor: string | undefined): boolean {
+  return actor === undefined || actor.startsWith('agent:')
+}
+
+function projectionAppliedCleanly(outcome: FrameOutcome): boolean {
+  return outcome.applied && outcome.failureCount === 0
+}
+
+function reportAgentProjection(
+  frame: ProjectionFrameId,
+  stage: AgentGraphProjectionStage,
+  outcome: FrameOutcome
+): void {
+  const opIds = frame.opIds?.filter((id) => id.length > 0) ?? []
+  const addedCount = outcome.nodes.added.length
+  const removedCount = outcome.nodes.removed.length
+  const applyFailureCount = outcome.applied ? outcome.failureCount : 0
+  if (outcome.applied && !outcome.hadChanges && applyFailureCount === 0) {
+    return
+  }
+  useTelemetry()?.trackAgentGraphProjection({
+    op_id: opIds[0] ?? null,
+    op_count: opIds.length,
+    sequence: frame.seq,
+    stage,
+    added_count: addedCount,
+    removed_count: removedCount,
+    apply_failure_count: applyFailureCount
+  })
 }
 
 function liveAddedNodeIds(
   added: readonly string[],
-  graph: MaterializableGraph | null
+  graph: LGraph | null
 ): NodeId[] {
   if (!graph) return []
   return added.flatMap((id) => {
     const nodeId = parseNodeId(id)
-    return nodeId && graph._nodes_by_id[nodeId] ? [nodeId] : []
+    return nodeId && graph.getNodeById(nodeId) ? [nodeId] : []
   })
-}
-
-function updateNodeIds(update: Uint8Array): NodeId[] {
-  try {
-    return Y.decodeUpdate(update).structs.flatMap((struct) => {
-      if (!(struct instanceof Y.Item)) return []
-      if (
-        String(struct.parent) !== 'nodes' ||
-        typeof struct.parentSub !== 'string'
-      )
-        return []
-      const nodeId = parseNodeId(struct.parentSub)
-      return nodeId ? [nodeId] : []
-    })
-  } catch {
-    return []
-  }
 }
 
 function emitPendingMaterializations(
@@ -115,62 +146,140 @@ function emitPendingMaterializations(
   events.onMaterialized?.({ workflowId, actor, nodeIds })
 }
 
+interface SubscribeRefusalOutcome {
+  shouldNotify: boolean
+  message?: string
+  code?: string
+}
+
+// PM-1604 / BE-11437: a subscribe refusal carries a `code` that is either
+// retryable (the lifecycle keeps retrying on its own) or one of
+// `PERMANENT_SUBSCRIBE_REFUSAL_CODES`, which the lifecycle won't recover
+// from by itself — surface those to the person via `onSyncError`, except
+// `unsupported`, which the lifecycle already declines to notify (a
+// deployment with the doc surface off shouldn't toast every user). The
+// caller notifies only after its own held-ops cleanup, matching
+// `onDocReset`'s cleanup-before-notify order, so a throw from consumer code
+// reaching into the toast store can't strand an in-flight op batch. `code`
+// rides along so the presentation layer can pick accurate copy instead of
+// collapsing every permanent code to the same message.
+function handleSubscribeRefusal(
+  detail: { code?: unknown; message?: unknown } | null,
+  lifecycle: AgentCrdtDocLifecycle
+): SubscribeRefusalOutcome {
+  const code = typeof detail?.code === 'string' ? detail.code : undefined
+  const shouldNotify = lifecycle.onSubscribeRefused(code)
+  return {
+    shouldNotify,
+    message: typeof detail?.message === 'string' ? detail.message : undefined,
+    code
+  }
+}
+
 function notifyAgentMaterialization(
   update: ClassifiedDocUpdate,
-  added: readonly string[],
+  nodes: DocNodeDelta,
   materialized: readonly NodeId[],
-  graph: MaterializableGraph | null,
+  graph: LGraph | null,
   pendingLiveNodeIds: Set<NodeId>,
   events: AgentCrdtFollowerEvents
 ): void {
-  const isLiveAgentUpdate =
-    !update.catchUp && update.actor?.startsWith('agent:') === true
-  if (isLiveAgentUpdate) {
-    if (update.update instanceof Uint8Array) {
-      for (const nodeId of updateNodeIds(update.update))
-        pendingLiveNodeIds.add(nodeId)
-    }
+  for (const id of nodes.removed) {
+    const nodeId = parseNodeId(id)
+    if (nodeId) pendingLiveNodeIds.delete(nodeId)
+  }
+  const liveAgentUpdate = isLiveAgentUpdate(update)
+  if (liveAgentUpdate) {
     for (const nodeId of materialized) pendingLiveNodeIds.add(nodeId)
-    for (const id of added) {
+    for (const id of nodes.added) {
       const nodeId = parseNodeId(id)
       if (nodeId) pendingLiveNodeIds.add(nodeId)
     }
   }
   const available = new Set([
     ...materialized,
-    ...liveAddedNodeIds(added, graph)
+    ...liveAddedNodeIds(nodes.added, graph)
   ])
   emitPendingMaterializations(
     update.workflowId,
-    isLiveAgentUpdate ? update.actor : undefined,
+    liveAgentUpdate ? update.actor : undefined,
     available,
     pendingLiveNodeIds,
     events
   )
 }
 
-export interface AgentCrdtStatus {
-  enabled: boolean
-  connected: boolean
-  workflowId: string | null
-  /**
-   * Mirror of `bridge.follower.updatesApplied` (Yjs merges, reset to 0 on
-   * `doc_reset` / `follower_replaced`). Not interchangeable with
-   * `outcomes.applied`, which is monotonic and counts only frames that passed
-   * this composable's filter. Kept for AgentPanelRoot.vue and CrdtDevPanel.vue.
-   */
-  updatesApplied: number
-  lastFrameType: string | null
-  outcomes: AgentCrdtOutcomeCounters
+function hasNodes(
+  canvas: Record<string, unknown> | null
+): canvas is Record<string, unknown> {
+  return Array.isArray(canvas?.nodes) && canvas.nodes.length > 0
 }
 
-export interface AgentCrdtFollowerEvents {
+type OpsResultDropReason = 'inactive_target' | 'workflow_mismatch'
+
+function opsResultDropReason(
+  active: boolean,
+  workflowId: unknown,
+  subscribedWorkflowId: string | null
+): OpsResultDropReason | null {
+  if (!active) return 'inactive_target'
+  return workflowId === subscribedWorkflowId ? null : 'workflow_mismatch'
+}
+
+interface AgentCrdtFollowerEvents {
+  onAppliedUpdate?: (event: {
+    workflowId: string
+    opIds: readonly string[]
+    isLive: boolean
+  }) => void
   onMaterialized?: (event: {
     workflowId: string
     actor: string | undefined
     nodeIds: readonly NodeId[]
   }) => void
   onReset?: (workflowId: string) => void
+  onLineageConfirmed?: (event: {
+    workflowId: string
+    lineageSeq: number
+  }) => void
+  /**
+   * PM-1604 / BE-11437: the doc-host classified a resync refusal as
+   * permanent (one of `PERMANENT_SUBSCRIBE_REFUSAL_CODES`) — the lifecycle
+   * has already stopped retrying it, so this is the one chance to tell the
+   * person their canvas is out of sync instead of leaving them to notice a
+   * channel that silently stopped updating. Not fired for `unsupported`
+   * (the doc surface is off for this deployment; every user hits it, so it
+   * latches silently) or for a refusal that repeats on reconnect for a
+   * workflow already notified. `code` is the doc-host's permanent refusal
+   * code (e.g. `schema_version_mismatch`, `catalog_mismatch`) so the
+   * presentation layer can choose accurate localized copy instead of a
+   * single message for every permanent reason.
+   */
+  onSyncError?: (message?: string, code?: string) => void
+}
+
+function notifyAppliedUpdate(
+  update: ClassifiedDocUpdate,
+  outcome: FrameOutcome,
+  events: AgentCrdtFollowerEvents
+): void {
+  if (!outcome.applied || outcome.failureCount > 0) return
+  events.onAppliedUpdate?.({
+    workflowId: update.workflowId,
+    opIds: update.opIds ?? [],
+    isLive: !update.catchUp
+  })
+}
+
+function notifyLineageConfirmed(
+  detail: { workflowId?: string; lineageSeq?: number },
+  events: AgentCrdtFollowerEvents
+): void {
+  if (detail.workflowId === undefined || detail.lineageSeq === undefined) return
+  events.onLineageConfirmed?.({
+    workflowId: detail.workflowId,
+    lineageSeq: detail.lineageSeq
+  })
 }
 
 // Nothing is re-thrown: an error escaping onBeforeUnmount reaches Vue's
@@ -183,36 +292,287 @@ function runFollowerTeardown(cleanups: readonly (() => void)[]): void {
       cleanup()
     } catch (error) {
       reportError(error, {
+        surface: 'agent',
         errorType: 'failure_tearing_down_agent_crdt_follower'
       })
     }
   }
 }
 
+type AgentCrdtApplierDeps = Omit<
+  LiveGraphApplierDeps,
+  'getGraph' | 'holdsLocalWrite'
+>
+
+export interface AgentCrdtFollowerOptions {
+  transport: AgentDocFrameTransport
+  diagnosticsEnabled?: () => boolean
+  userId?: () => string | null
+  /** Whether the current authenticated actor may mint and send operations. */
+  identityReady?: () => boolean
+  isTargetActive?: Ref<boolean>
+  /**
+   * Live graph the document is applied to. Reactive reads inside the getter
+   * are tracked, so a `null` → graph flip syncs the graph from the document
+   * without waiting for the next remote frame.
+   */
+  getGraph?: () => LGraph | null
+  events?: AgentCrdtFollowerEvents
+  applierDeps?: AgentCrdtApplierDeps
+  canvasFor?: (workflowId: string) => Record<string, unknown> | null
+  knownLineageFor?: (workflowId: string) => number | null
+}
+
+export type AgentFollowerSession = ReturnType<typeof startAgentCrdtFollower>
+
+type AgentFollowerConsumer = Required<
+  Omit<AgentCrdtFollowerOptions, 'isTargetActive'>
+> & {
+  isTargetActive: Ref<boolean>
+  workflowId: Ref<string | null>
+}
+
+interface AgentFollowerSessionOwner {
+  readonly transport: AgentDocFrameTransport
+  readonly consumer: ReturnType<typeof shallowRef<AgentFollowerConsumer | null>>
+  readonly documentId: Ref<string | null>
+  readonly registry: FollowerSessionRegistry<AgentFollowerSession>
+  readonly binding: { boundBy: AgentFollowerConsumer | null }
+  pageScope: EffectScope | null
+  pageLease: FollowerSessionLease<AgentFollowerSession> | null
+  pageLeaseDocumentId: string | null
+  readonly pageSession: ShallowRef<AgentFollowerSession | null>
+  detachedConsumerSession: AgentFollowerSession | null
+}
+
+const NOT_A_DOCUMENT_HOLDER = null
+const HELD_WORKFLOW_LIMIT_MS = 5 * 60_000
+
+const owners = new WeakMap<AgentDocFrameTransport, AgentFollowerSessionOwner>()
+const liveOwners = new Set<AgentFollowerSessionOwner>()
+
+function createOwner(
+  transport: AgentDocFrameTransport
+): AgentFollowerSessionOwner {
+  const consumer = shallowRef<AgentFollowerConsumer | null>(null)
+  const documentId = ref<string | null>(null)
+  const binding: { boundBy: AgentFollowerConsumer | null } = { boundBy: null }
+  const registry = createFollowerSessionRegistry<AgentFollowerSession>(() => {
+    const creator = consumer.value
+    assert(
+      creator !== null,
+      'minted a follower session with no consumer installed — a session is created on a consumer claim and reads its inputs through the live consumer, see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Decision 2'
+    )
+    binding.boundBy = creator
+    documentId.value = creator.workflowId.value
+    const scope = effectScope(true)
+    const session = scope.run(() => {
+      watchEffect(
+        () => {
+          const active = consumer.value
+          const next = active?.workflowId.value ?? null
+          if (next !== null) {
+            binding.boundBy = active
+            documentId.value = next
+            return
+          }
+          if (active === binding.boundBy) documentId.value = null
+        },
+        { flush: 'sync' }
+      )
+      const inputsCapturedFromTheFirstConsumer = {
+        transport,
+        applierDeps: creator.applierDeps
+      }
+      const inputsReadFromTheLiveConsumer: Omit<
+        Required<AgentCrdtFollowerOptions>,
+        'transport' | 'applierDeps'
+      > = {
+        isTargetActive: computed(
+          () =>
+            (consumer.value?.isTargetActive.value ?? false) &&
+            (consumer.value?.identityReady() ?? true)
+        ),
+        identityReady: () => consumer.value?.identityReady() ?? true,
+        userId: () => consumer.value?.userId() ?? null,
+        getGraph: () => consumer.value?.getGraph() ?? null,
+        diagnosticsEnabled: () => consumer.value?.diagnosticsEnabled() ?? false,
+        canvasFor: (id) => consumer.value?.canvasFor(id) ?? null,
+        knownLineageFor: (id) => consumer.value?.knownLineageFor(id) ?? null,
+        events: {
+          onAppliedUpdate: (event) =>
+            consumer.value?.events.onAppliedUpdate?.(event),
+          onMaterialized: (event) =>
+            consumer.value?.events.onMaterialized?.(event),
+          onReset: (id) => consumer.value?.events.onReset?.(id),
+          onLineageConfirmed: (event) =>
+            consumer.value?.events.onLineageConfirmed?.(event),
+          onSyncError: (message, code) =>
+            consumer.value?.events.onSyncError?.(message, code)
+        }
+      }
+      return startAgentCrdtFollower(documentId, {
+        ...inputsCapturedFromTheFirstConsumer,
+        ...inputsReadFromTheLiveConsumer
+      })
+    })
+    assert(
+      session !== undefined,
+      'the follower session scope was stopped before it built the seam — see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 1b'
+    )
+    return { session, dispose: () => scope.stop() }
+  })
+  return {
+    transport,
+    consumer,
+    documentId,
+    registry,
+    binding,
+    pageScope: null,
+    pageLease: null,
+    pageLeaseDocumentId: null,
+    pageSession: shallowRef<AgentFollowerSession | null>(null),
+    detachedConsumerSession: null
+  }
+}
+
+function ownerFor(
+  transport: AgentDocFrameTransport
+): AgentFollowerSessionOwner {
+  const existing = owners.get(transport)
+  if (existing !== undefined) return existing
+  const owner = createOwner(transport)
+  owners.set(transport, owner)
+  liveOwners.add(owner)
+  return owner
+}
+
+function claimCurrentDocumentForPage(owner: AgentFollowerSessionOwner): void {
+  const documentId = owner.documentId.value
+  if (documentId === null || documentId === owner.pageLeaseDocumentId) return
+  const claim = owner.registry.acquire(documentId)
+  if (claim === null) return
+  const leaseForThePreviousDocument = owner.pageLease
+  owner.pageLease = claim
+  owner.pageLeaseDocumentId = documentId
+  owner.pageSession.value = claim.session
+  leaseForThePreviousDocument?.release()
+}
+
+function releasePageClaim(owner: AgentFollowerSessionOwner): void {
+  const lease = owner.pageLease
+  owner.pageSession.value = null
+  owner.pageLease = null
+  owner.pageLeaseDocumentId = null
+  lease?.release()
+}
+
+function trackGateEdgeSynchronously(
+  owner: AgentFollowerSessionOwner,
+  productGate: { readonly enabled: boolean }
+): void {
+  watch(
+    () => productGate.enabled,
+    (enabled) => {
+      if (!enabled) {
+        releasePageClaim(owner)
+        return
+      }
+      claimCurrentDocumentForPage(owner)
+    },
+    { immediate: true, flush: 'sync' }
+  )
+}
+
+function trackDocumentEdgeAfterSessionCreationReturns(
+  owner: AgentFollowerSessionOwner,
+  productGate: { readonly enabled: boolean }
+): void {
+  watch(owner.documentId, () => {
+    if (!productGate.enabled) return
+    claimCurrentDocumentForPage(owner)
+  })
+}
+
+/**
+ * Hold the follower session for the page. Never release it on panel teardown.
+ */
+export function retainAgentFollowerSessionsForPage(
+  transport: AgentDocFrameTransport
+): void {
+  const owner = ownerFor(transport)
+  if (owner.pageScope !== null) return
+  const productGate = useAgentPanelStore()
+  const scope = effectScope(true)
+  owner.pageScope = scope
+  scope.run(() => {
+    trackGateEdgeSynchronously(owner, productGate)
+    trackDocumentEdgeAfterSessionCreationReturns(owner, productGate)
+  })
+}
+
+/** Drop every page claim and dispose the sessions. Page teardown and tests. */
+export function destroyAgentFollowerSessions(): void {
+  for (const owner of liveOwners) {
+    owner.pageLease = null
+    owner.pageLeaseDocumentId = null
+    owner.pageSession.value = null
+    owner.detachedConsumerSession = null
+    owner.pageScope?.stop()
+    owner.pageScope = null
+    owner.registry.destroy()
+    owner.consumer.value = null
+    owner.binding.boundBy = null
+    owner.documentId.value = null
+    owners.delete(owner.transport)
+  }
+  liveOwners.clear()
+}
+
+export function retainedAgentFollowerSessionRef(
+  transport: AgentDocFrameTransport
+): Readonly<ShallowRef<AgentFollowerSession | null>> {
+  return ownerFor(transport).pageSession
+}
+
+/** Document ids a follower session is currently held for, across owners. */
+export function heldAgentFollowerDocumentIds(): readonly string[] {
+  return [...liveOwners].flatMap((owner) => [
+    ...owner.registry.heldDocumentIds()
+  ])
+}
+
 export function useAgentCrdtFollower(
   workflowId: Ref<string | null>,
-  graphMutations: MutationsForTarget,
-  userId: () => string | null = () => null,
-  isTargetActive: Ref<boolean> = ref(true),
-  /**
-   * Live graph that receives node adapters for store-only records. Reactive
-   * reads inside the getter are tracked, so a `null` → graph flip triggers a
-   * reconcile without waiting for the next remote frame.
-   */
-  getGraph: () => MaterializableGraph | null = () => null,
-  events: AgentCrdtFollowerEvents = {}
+  {
+    transport,
+    diagnosticsEnabled,
+    userId = () => null,
+    identityReady = () => true,
+    isTargetActive = ref(true),
+    getGraph = () => null,
+    events = {},
+    applierDeps = {},
+    canvasFor = () => null,
+    knownLineageFor = () => null
+  }: AgentCrdtFollowerOptions
 ) {
   const productGate = useAgentPanelStore()
-  const follower = shallowRef<ReturnType<typeof startAgentCrdtFollower>>()
+  const { flags } = useFeatureFlags()
+  const follower = shallowRef<AgentFollowerSession>()
   const disabledStatus: AgentCrdtStatus = {
     enabled: false,
     connected: false,
+    canvasMayBeStale: false,
+    canvasStaleCause: null,
     workflowId: null,
     updatesApplied: 0,
     lastFrameType: null,
+    terminal: null,
     outcomes: {
       received: 0,
       applied: 0,
+      appliedLive: 0,
       skipped: 0,
       errored: 0,
       gap: 0,
@@ -226,21 +586,32 @@ export function useAgentCrdtFollower(
     () => productGate.enabled,
     (enabled, _previous, onCleanup) => {
       if (!enabled) return
-      const scope = effectScope()
+      const owner = ownerFor(transport)
+      owner.consumer.value = {
+        workflowId,
+        transport,
+        userId,
+        identityReady,
+        isTargetActive,
+        getGraph,
+        events,
+        applierDeps,
+        canvasFor,
+        knownLineageFor,
+        diagnosticsEnabled:
+          diagnosticsEnabled ?? (() => flags.agentCrdtDebugEnabled)
+      }
+      const lease = owner.registry.acquire(NOT_A_DOCUMENT_HOLDER)
+      if (lease === null) return
       onCleanup(() => {
+        owner.detachedConsumerSession = follower.value ?? null
         follower.value = undefined
-        scope.stop()
+        lease.release()
       })
-      follower.value = scope.run(() =>
-        startAgentCrdtFollower(
-          workflowId,
-          graphMutations,
-          userId,
-          isTargetActive,
-          getGraph,
-          events
-        )
-      )
+      follower.value = lease.session
+      if (owner.detachedConsumerSession === lease.session)
+        lease.session.refreshSubscription()
+      owner.detachedConsumerSession = null
     },
     { immediate: true, flush: 'sync' }
   )
@@ -256,25 +627,68 @@ export function useAgentCrdtFollower(
         schemaError: null
       }),
     enqueueHumanOperations: (operations: GraphOperation[]) =>
-      follower.value?.enqueueHumanOperations(operations)
+      follower.value?.enqueueHumanOperations(operations),
+    noteUnboundLocalIntent: (target?: string) =>
+      follower.value?.noteUnboundLocalIntent(target),
+    retrySubscription: () => follower.value?.retrySubscription(),
+    docInputNames: (nodeId: NodeId) =>
+      follower.value?.docInputNames(nodeId) ?? null,
+    docWidgetValue: (nodeId: NodeId, widgetName: string) =>
+      follower.value?.docWidgetValue(nodeId, widgetName),
+    docPromotedWidgets: (nodeId: NodeId) =>
+      follower.value?.docPromotedWidgets(nodeId) ?? null,
+    mayWritePromotedHost: (nodeId: NodeId) =>
+      follower.value?.mayWritePromotedHost(nodeId) ?? false,
+    isPreMintBinding: () => follower.value?.isPreMintBinding() ?? false,
+    docHasSubgraphDefinition: (definitionId: string) =>
+      follower.value?.docHasSubgraphDefinition(definitionId) ?? false,
+    notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
+      follower.value?.notifyWidgetWriteRefused(nodeId, widgetName),
+    subscriptionSent: () => follower.value?.subscriptionSent() ?? false,
+    holdsWorkflow: (workflowId: string) =>
+      follower.value?.holdsWorkflow(workflowId) ?? false,
+    canResumeHeldWorkflow: (workflowId: string) =>
+      follower.value?.canResumeHeldWorkflow(workflowId) ?? false
   }
 }
 
 function startAgentCrdtFollower(
   workflowId: Ref<string | null>,
-  graphMutations: MutationsForTarget,
-  userId: () => string | null,
-  isTargetActive: Ref<boolean>,
-  getGraph: () => MaterializableGraph | null,
-  events: AgentCrdtFollowerEvents
+  {
+    transport,
+    diagnosticsEnabled,
+    userId,
+    isTargetActive,
+    getGraph,
+    events,
+    applierDeps,
+    canvasFor,
+    knownLineageFor
+  }: Required<AgentCrdtFollowerOptions>
 ) {
   const connected = ref(false)
+  let catchUpAwaitingProjectionFor: string | null = null
+  const syncCanvasMayBeStale = ref(false)
+  const projectionFailureFor = ref<string | null>(null)
+  const syncStaleCause = ref<SyncStaleCause | null>(null)
+  const canvasMayBeStale = computed(
+    () => syncCanvasMayBeStale.value || projectionFailureFor.value !== null
+  )
+  const canvasStaleCause = computed<AgentCanvasStaleCause>(() =>
+    syncCanvasMayBeStale.value
+      ? syncStaleCause.value
+      : projectionFailureFor.value !== null
+        ? 'projection_failed'
+        : null
+  )
+  const terminal = ref<AgentCrdtTerminalState>(null)
   const updatesApplied = ref(0)
   const lastFrameType = ref<string | null>(null)
   const subscribedWorkflowId = ref<string | null>(null)
   const outcomes = ref<AgentCrdtOutcomeCounters>({
     received: 0,
     applied: 0,
+    appliedLive: 0,
     skipped: 0,
     errored: 0,
     gap: 0,
@@ -282,95 +696,352 @@ function startAgentCrdtFollower(
     dropped: 0
   })
 
-  const client = new DocFrameClient(createLoggedTransport())
+  const client = new DocFrameClient(
+    createLoggedTransport(transport, diagnosticsEnabled)
+  )
   const bridge = new LayoutFollowerBridge(client)
   const lifecycle = new AgentCrdtDocLifecycle(
     () => subscribedWorkflowId.value,
     () => bridge.resubscribe(),
-    () => {
+    (reason) => {
       connected.value = false
-    }
+      terminal.value = reason
+    },
+    () => transport.reconnect()
   )
   const tabId = createUuidv4()
+  const ownActor = (): string => `human:${userId() ?? 'anonymous'}:${tabId}`
   // Doc node ids whose human delete the host has applied but whose effect
   // frame has not yet removed them from the doc. Kept pending for the
   // reconcile so the result-to-effect window cannot resurrect them.
   const confirmedDeletes = new Set<string>()
-  const sender = createOpSender({
-    sendOps: (target, tab, ops) => client.sendOps(target, tab, ops),
-    onOpsResult(listener) {
-      const handler: EventListener = (event) => {
-        if (!(event instanceof CustomEvent)) return
-        const detail = event.detail as OpsResultView & { failed?: unknown }
-        listener({
-          workflowId: detail.workflowId,
-          ok: detail.ok,
-          applied: detail.applied,
-          skipped: detail.skipped,
-          ...(detail.failed && typeof detail.failed === 'object'
-            ? { failure: detail.failed }
-            : {})
-        })
-      }
-      bridge.addEventListener('doc_ops_result', handler)
-      return () => bridge.removeEventListener('doc_ops_result', handler)
-    },
-    // Send REALITY, not this composable's intent: the sender re-reads it before
-    // every send and resend, so ops never reach a doc we are not subscribed to.
-    workflowId: () => bridge.subscribedWorkflowId,
-    tab: tabId,
-    actor: () => `human:${userId() ?? 'anonymous'}:${tabId}`,
-    baseVersion: () => bridge.lastSequence,
-    onBatchSettled: (outcome) => {
-      if (outcome.state === 'acknowledged') {
-        const applied = new Set(outcome.result.applied)
-        for (const op of outcome.ops) {
-          if (op.op === 'delete_node' && applied.has(op.op_id))
-            confirmedDeletes.add(String(op.node_id))
-        }
-      }
+  const rejectedOpNotifier = createRejectedOpNotifier()
+  const sentAddsByDoc = new WeakMap<typeof bridge.follower.doc, Set<string>>()
+  const sentAddsToCurrentDoc = (): Set<string> => {
+    const doc = bridge.follower.doc
+    const sentAdds = sentAddsByDoc.get(doc) ?? new Set<string>()
+    sentAddsByDoc.set(doc, sentAdds)
+    return sentAdds
+  }
+  const projection = new AgentCrdtProjection(getGraph, applierDeps)
+  const pendingRejected = new Map<string, Op[]>()
+
+  function markCanvasStale(cause: SyncStaleCause): void {
+    syncCanvasMayBeStale.value = true
+    syncStaleCause.value = cause
+    catchUpAwaitingProjectionFor = null
+  }
+
+  function markProjectionStale(workflowId: string): void {
+    projectionFailureFor.value = workflowId
+  }
+
+  function clearProjectionStaleness(workflowId: string): void {
+    if (projectionFailureFor.value === workflowId)
+      projectionFailureFor.value = null
+  }
+
+  function clearSyncStaleness(): void {
+    syncCanvasMayBeStale.value = false
+    syncStaleCause.value = null
+    catchUpAwaitingProjectionFor = null
+  }
+
+  function followerDocIsBehind(): boolean {
+    return (
+      bridge.isCatchingUp ||
+      (syncCanvasMayBeStale.value && catchUpAwaitingProjectionFor === null)
+    )
+  }
+
+  function clearCanvasStaleness(): void {
+    syncCanvasMayBeStale.value = false
+    syncStaleCause.value = null
+    projectionFailureFor.value = null
+    catchUpAwaitingProjectionFor = null
+  }
+
+  const applyRejectedOps = (
+    workflowId: string,
+    rejected: readonly Op[],
+    seq: number = bridge.lastSequence
+  ): boolean => {
+    if (
+      bridge.isCatchingUp ||
+      !(bridge.isSubscribeBaselineIntegrated || bridge.isPreMintBaseline) ||
+      getGraph() === null
+    )
+      return false
+    const projectionOutcome = projection.revertRejected(workflowId, rejected)
+    if (!projectionOutcome.applied) return true
+    reportMaterialized(workflowId, projectionOutcome.createdNodeIds)
+    reportAgentProjection(
+      {
+        opIds: rejected.map((op) => op.op_id),
+        seq
+      },
+      'reverted',
+      projectionOutcome
+    )
+    return true
+  }
+
+  const drainRejectedOps = (workflowId: string): void => {
+    const rejected = pendingRejected.get(workflowId)
+    if (!rejected) return
+    if (applyRejectedOps(workflowId, rejected))
+      pendingRejected.delete(workflowId)
+  }
+
+  const trackAcknowledgedDeletes = (
+    outcome: Extract<BatchOutcome, { state: 'acknowledged' }>
+  ) => {
+    const applied = new Set(outcome.result.applied)
+    for (const op of outcome.ops) {
+      if (op.op === 'delete_node' && applied.has(op.op_id))
+        confirmedDeletes.add(String(op.node_id))
+    }
+    rejectedOpNotifier.notify(outcome.ops, outcome.result)
+  }
+
+  const revertRejectedOps = (
+    workflowId: string,
+    rejected: readonly Op[],
+    seq: number | undefined
+  ) => {
+    if (
+      isTargetActive.value &&
+      workflowId === subscribedWorkflowId.value &&
+      applyRejectedOps(workflowId, rejected, seq)
+    )
+      return
+    pendingRejected.set(workflowId, [
+      ...(pendingRejected.get(workflowId) ?? []),
+      ...rejected
+    ])
+  }
+
+  const classifyLostEdits = ({
+    ops,
+    result,
+    resent
+  }: Extract<BatchOutcome, { state: 'acknowledged' }>): LostEdits => {
+    const dropped = new Set(result.lwwDropped)
+    const skipped = new Set(resent ? result.skipped : [])
+    return {
+      overwritten: ops.filter((op) => dropped.has(op.op_id)),
+      unconfirmed: ops.filter(
+        (op) => skipped.has(op.op_id) && !dropped.has(op.op_id)
+      )
+    }
+  }
+
+  const refreshCanonicalDocument = (workflowId: string): void => {
+    if (!isTargetActive.value || workflowId !== subscribedWorkflowId.value)
+      return
+    holdSender(workflowId)
+    lifecycle.refresh()
+  }
+
+  const compensateAcknowledgedOps = (
+    outcome: Extract<BatchOutcome, { state: 'acknowledged' }>
+  ) => {
+    const { result } = outcome
+    const lost = classifyLostEdits(outcome)
+    const anyLost = lost.overwritten.length + lost.unconfirmed.length > 0
+    if (anyLost) rejectedOpNotifier.notifyLostEdits(result, lost)
+    const lostIds = new Set(
+      [...lost.overwritten, ...lost.unconfirmed].map((op) => op.op_id)
+    )
+    const accepted = new Set([...result.applied, ...result.skipped])
+    const reverted = result.ok
+      ? [...lost.overwritten, ...lost.unconfirmed]
+      : outcome.ops.filter(
+          (op) => !accepted.has(op.op_id) || lostIds.has(op.op_id)
+        )
+    const workflowId = result.workflowId ?? bridge.subscribedWorkflowId
+    if (workflowId === null || (result.ok && !anyLost)) return
+    revertRejectedOps(workflowId, reverted, result.seq)
+    if (anyLost) refreshCanonicalDocument(workflowId)
+  }
+
+  const workflowsWithUnsyncedOps = new Set<string>()
+  const recordUnsynced = (): void => {
+    recordUnsyncedHumanOps(
+      tabId,
+      workflowsWithUnsyncedOps,
+      [...senders].flatMap(([workflowId, sender]) =>
+        workflowId !== null && sender.pending() > 0 ? [workflowId] : []
+      )
+    )
+  }
+  const noteSettledHumanOps = (
+    outcome: BatchOutcome,
+    workflowId: string | null
+  ): void => {
+    if (workflowId !== null && outcome.state !== 'acknowledged')
+      workflowsWithUnsyncedOps.add(workflowId)
+    recordUnsynced()
+  }
+
+  const settleHumanOps = (outcome: BatchOutcome, workflowId: string | null) => {
+    if (outcome.state === 'acknowledged') {
+      trackAcknowledgedDeletes(outcome)
       recordDevEvent('human_ops_settled', outcome)
     }
-  })
-  const pendingHumanDeletes = (workflowId: string): ReadonlySet<string> => {
-    const docNodeIds = currentDocNodeIds()
-    for (const id of confirmedDeletes) {
-      if (!docNodeIds.has(id)) confirmedDeletes.delete(id)
-    }
-    const pending = new Set(confirmedDeletes)
-    for (const batch of sender.pendingOps()) {
-      if (batch.workflowId !== workflowId) continue
-      for (const op of batch.ops) {
-        if (op.op === 'delete_node') pending.add(String(op.node_id))
-      }
-    }
-    return pending
+    if (workflowId !== null)
+      projection.settleLocalWrites(outcome.ops, workflowId)
+    if (outcome.state === 'acknowledged') compensateAcknowledgedOps(outcome)
+    noteSettledHumanOps(outcome, workflowId)
   }
-  const projection = new AgentCrdtProjection(
-    graphMutations,
-    getGraph,
-    () => bridge.follower.doc,
-    { pendingDeletes: pendingHumanDeletes }
-  )
-  const coalescer = createOpCoalescer(sender.admit, sender.flush)
 
-  // Dev-panel tap (poc-4): track the doc's node-id set so the panel can show
-  // exactly which nodes each doc_update added/removed. Rebuilt from zero on
-  // doc_reset (remint) because the lineage broke.
-  let knownDocNodeIds: Set<string> = new Set()
-  const pendingLiveNodeIds = new Set<NodeId>()
-  const currentDocNodeIds = (): Set<string> => {
-    try {
-      const doc = bridge.follower.doc as unknown as {
-        getMap: (k: string) => { toJSON: () => Record<string, unknown> }
-      }
-      return new Set(Object.keys(doc.getMap('nodes').toJSON()))
-    } catch {
-      return new Set()
+  let counterReadFailureReported = false
+  const senders = new Map<string | null, OpSender>()
+  const heldSenders = new Map<string, number | null>()
+  const resultListeners = new Map<
+    string | null,
+    (result: OpsResultView) => void
+  >()
+  const routeSenderResult: EventListener = (event) => {
+    if (!(event instanceof CustomEvent)) return
+    const result = event.detail as OpsResultView
+    resultListeners.get(result.workflowId ?? null)?.(result)
+  }
+  const senderFor = (workflowId: string | null): OpSender => {
+    const existing = senders.get(workflowId)
+    if (existing) return existing
+    const sender = createOpSender({
+      sendOps: (target, tab, ops) =>
+        !followerDocIsBehind() && client.sendOps(target, tab, ops),
+      onOpsResult(listener) {
+        resultListeners.set(workflowId, listener)
+        return () => resultListeners.delete(workflowId)
+      },
+      workflowId: () =>
+        bridge.subscribedWorkflowId === workflowId ? workflowId : null,
+      get tab() {
+        return tabId
+      },
+      actor: ownActor,
+      baseVersion: () => bridge.lastSequence,
+      observedCounter: () => {
+        try {
+          return observedDocCounter(bridge.follower.doc)
+        } catch (error) {
+          if (
+            !counterReadFailureReported &&
+            !(error instanceof SchemaVersionError)
+          ) {
+            counterReadFailureReported = true
+            reportError(error, {
+              surface: 'agent',
+              errorType: 'failure_reading_agent_doc_counter',
+              tags: {
+                feature_area: 'agent',
+                operation: 'sync',
+                outcome: 'degraded'
+              },
+              level: 'warning'
+            })
+          }
+          return undefined
+        }
+      },
+      onBatchSettled: settleHumanOps
+    })
+    senders.set(workflowId, sender)
+    return sender
+  }
+  const activeSender = () => senders.get(subscribedWorkflowId.value)
+  const unprovenHeldOps = new Map<string, ReadonlySet<string>>()
+  const holdSender = (workflowId: string): void => {
+    const sender = senders.get(workflowId)
+    if (!heldSenders.has(workflowId)) {
+      heldSenders.set(workflowId, bridge.currentLineageSeq)
+      sender?.suspend()
+      if (sender && bridge.currentLineageSeq === null)
+        unprovenHeldOps.set(workflowId, sender.sealPendingOpIds())
+      return
+    }
+    sender?.suspend()
+  }
+  const heldExpiries = new Map<string, ReturnType<typeof setTimeout>>()
+  const cancelHeldExpiry = (workflowId: string): void => {
+    clearTimeout(heldExpiries.get(workflowId))
+    heldExpiries.delete(workflowId)
+  }
+  const releaseHeldSender = (workflowId: string | null): void => {
+    if (workflowId === null) return
+    cancelHeldExpiry(workflowId)
+    unprovenHeldOps.delete(workflowId)
+    if (!heldSenders.delete(workflowId)) return
+    senders.get(workflowId)?.resume()
+  }
+  const confirmSenderSubscription = (
+    workflowId: string | null,
+    acknowledgedWorkflowId: string | undefined
+  ): void => {
+    if (workflowId === null || acknowledgedWorkflowId !== workflowId) return
+    const unproven = unprovenHeldOps.get(workflowId)
+    if (heldSenders.get(workflowId) === null && unproven) {
+      pendingRejected.delete(workflowId)
+      if (senders.get(workflowId)?.abortOps(unproven))
+        projection.replaceOnNextFrame(workflowId)
+    }
+    drainRejectedOps(workflowId)
+    releaseHeldSender(workflowId)
+  }
+  const expireHeldSender = (workflowId: string): void => {
+    heldExpiries.delete(workflowId)
+    if (!heldSenders.has(workflowId)) return
+    const sender = senders.get(workflowId)
+    sender?.abortOps(sender.sealPendingOpIds(), 'hold_expired')
+    releaseHeldSender(workflowId)
+  }
+  const boundHeldSendersOtherThan = (next: string): void => {
+    cancelHeldExpiry(next)
+    for (const workflowId of heldSenders.keys()) {
+      if (workflowId === next || heldExpiries.has(workflowId)) continue
+      heldExpiries.set(
+        workflowId,
+        setTimeout(() => expireHeldSender(workflowId), HELD_WORKFLOW_LIMIT_MS)
+      )
     }
   }
-  const reconcileAndReportPending = (workflowId: string): void => {
-    const materialized = projection.reconcileLiveGraph(workflowId)
+  const abortRefusedSender = (): void => {
+    activeSender()?.abortIfUnbound('subscribe_refused')
+    releaseHeldSender(subscribedWorkflowId.value)
+  }
+  watch(
+    () => userId(),
+    (next, previous) => {
+      if (previous === null || next === previous) return
+      for (const sender of senders.values()) sender.abortForIdentityChange()
+      for (const workflowId of heldSenders.keys()) releaseHeldSender(workflowId)
+    },
+    { flush: 'sync' }
+  )
+  const admittedSenders = new Set<OpSender>()
+  const coalescer = createOpCoalescer(
+    (operations) => {
+      const sender = senderFor(bridge.subscribedWorkflowId)
+      admittedSenders.add(sender)
+      sender.admit(operations)
+      recordUnsynced()
+    },
+    () => {
+      const admitted = [...admittedSenders]
+      admittedSenders.clear()
+      for (const sender of admitted) sender.flush()
+    }
+  )
+
+  const pendingLiveNodeIds = new Set<NodeId>()
+  const pendingProjectionFrames = new Map<string, ProjectionFrameId[]>()
+  const reportMaterialized = (
+    workflowId: string,
+    materialized: readonly NodeId[]
+  ): void => {
     emitPendingMaterializations(
       workflowId,
       undefined,
@@ -379,50 +1050,270 @@ function startAgentCrdtFollower(
       events
     )
   }
+  const retainPendingFrame = (update: ClassifiedDocUpdate): void => {
+    const frames = pendingProjectionFrames.get(update.workflowId)
+    const frame = {
+      opIds: update.opIds,
+      seq: update.seq,
+      isLive: !update.catchUp
+    }
+    if (frames) frames.push(frame)
+    else pendingProjectionFrames.set(update.workflowId, [frame])
+  }
+  const reportPendingFrames = (
+    workflowId: string,
+    stage: Extract<AgentGraphProjectionStage, 'applied_deferred' | 'discarded'>,
+    outcome: FrameOutcome
+  ): void => {
+    const frames = pendingProjectionFrames.get(workflowId)
+    pendingProjectionFrames.delete(workflowId)
+    for (const frame of frames ?? [])
+      reportAgentProjection(frame, stage, outcome)
+  }
+  const notifyPendingFramesApplied = (
+    workflowId: string,
+    frames: readonly ProjectionFrameId[]
+  ): void => {
+    for (const frame of frames) {
+      events.onAppliedUpdate?.({
+        workflowId,
+        opIds: frame.opIds ?? [],
+        isLive: frame.isLive ?? true
+      })
+    }
+  }
+  const flushPendingFrames = (
+    workflowId: string,
+    outcome: FrameOutcome
+  ): void => {
+    if (projectionAppliedCleanly(outcome))
+      notifyPendingFramesApplied(
+        workflowId,
+        pendingProjectionFrames.get(workflowId) ?? []
+      )
+    reportPendingFrames(workflowId, 'applied_deferred', outcome)
+  }
+  const reportFrameProjection = (
+    update: ClassifiedDocUpdate,
+    outcome: FrameOutcome
+  ): void => {
+    const stage = outcome.applied
+      ? 'applied'
+      : getGraph() === null
+        ? 'received_no_graph'
+        : 'discarded'
+    if (isAgentFrame(update.actor)) {
+      const reported = stage === 'discarded' ? NOTHING_APPLIED : outcome
+      reportAgentProjection(update, stage, reported)
+    }
+    if (stage === 'received_no_graph') {
+      if (isAgentFrame(update.actor)) retainPendingFrame(update)
+      return
+    }
+    if (stage === 'applied') flushPendingFrames(update.workflowId, outcome)
+    else reportPendingFrames(update.workflowId, 'discarded', NOTHING_APPLIED)
+  }
+  const settleCollectedProjection = (
+    workflowId: string,
+    outcome: Extract<FrameOutcome, { applied: true }>,
+    pendingFrames: readonly ProjectionFrameId[]
+  ): void => {
+    if (outcome.failureCount > 0) {
+      markProjectionStale(workflowId)
+      return
+    }
+    notifyPendingFramesApplied(workflowId, pendingFrames)
+    if (!projection.hasPendingFailure(workflowId))
+      clearProjectionStaleness(workflowId)
+  }
+  const applyCollected = (workflowId: string): void => {
+    const pendingFrames = pendingProjectionFrames.get(workflowId) ?? []
+    const outcome = projection.applyCollected(workflowId)
+    if (!outcome.applied) return
+    const settlesCatchUp = catchUpAwaitingProjectionFor === workflowId
+    settleCollectedProjection(workflowId, outcome, pendingFrames)
+    if (settlesCatchUp) clearSyncStaleness()
+    reportMaterialized(workflowId, outcome.createdNodeIds)
+    reportPendingFrames(workflowId, 'applied_deferred', outcome)
+  }
   const incrementOutcome = (
-    key: 'received' | 'applied' | 'skipped' | 'reset'
+    key: 'received' | 'applied' | 'appliedLive' | 'skipped' | 'reset'
   ): void => {
     outcomes.value = { ...outcomes.value, [key]: outcomes.value[key] + 1 }
   }
   const isCurrentWorkflow = (workflowId: unknown): workflowId is string =>
     isTargetActive.value && workflowId === subscribedWorkflowId.value
-  const trackNodeChanges = (): string[] => {
-    const ids = currentDocNodeIds()
-    const added = [...ids].filter((id) => !knownDocNodeIds.has(id))
-    const removed = [...knownDocNodeIds].filter((id) => !ids.has(id))
-    if (added.length > 0 || removed.length > 0)
-      recordDevEvent('doc_nodes_changed', { added, removed })
-    for (const id of removed) {
-      const nodeId = parseNodeId(id)
-      if (nodeId) pendingLiveNodeIds.delete(nodeId)
+  /**
+   * The host echoes this tab's own ops back as a `doc_update`. The graph
+   * already holds that edit (the intent was minted from it), so the frame is
+   * merged into the doc and never re-applied. Catch-up frames are exempt:
+   * they can carry this actor as the last writer while replaying state the
+   * graph has not seen.
+   */
+  const isOwnEcho = (update: ClassifiedDocUpdate): boolean =>
+    !update.catchUp && update.actor === ownActor()
+  const applyFrame = (update: ClassifiedDocUpdate): FrameOutcome => {
+    if (isOwnEcho(update) && getGraph() !== null) {
+      const nodes = projection.discardPending(update.workflowId)
+      incrementOutcome('skipped')
+      return { applied: false, nodes }
     }
-    knownDocNodeIds = ids
-    return added
+    const outcome = projection.applyFrame(update)
+    incrementOutcome(outcome.applied ? 'applied' : 'skipped')
+    if (outcome.applied && !update.catchUp) incrementOutcome('appliedLive')
+    return outcome
   }
-  const applyAndReconcile = (update: ClassifiedDocUpdate): NodeId[] => {
-    const applied = projection.applyFrame(update)
-    incrementOutcome(applied ? 'applied' : 'skipped')
-    return applied ? projection.reconcileLiveGraph(update.workflowId) : []
+
+  function tryReseed(): boolean {
+    const target = subscribedWorkflowId.value
+    if (target === null || !bridge.canReseed(target)) return false
+    const canvas = canvasFor(target)
+    if (!hasNodes(canvas) || !bridge.reseed(target, canvas)) return false
+    recordDevEvent('doc_reseed_sent', { workflowId: target })
+    lifecycle.onSubscribeSent(target)
+    return true
+  }
+  const onReseedResult: EventListener = (event) => {
+    if (!(event instanceof CustomEvent)) return
+    const detail = event.detail as {
+      workflowId?: unknown
+      ok?: unknown
+      code?: unknown
+    } | null
+    if (!isCurrentWorkflow(detail?.workflowId)) return
+    lastFrameType.value = event.type
+    recordDevEvent('doc_reseed_result', detail)
+    const code = typeof detail.code === 'string' ? detail.code : undefined
+    if (detail.ok === true || code === RESEED_CONFLICT) return
+    if (isRetryableReseedCode(code)) lifecycle.onSubscribeRefused(code)
+    else {
+      lifecycle.stopProbing()
+      terminal.value = 'refused'
+    }
+  }
+
+  let credentialReconnectSpent = false
+  function reconnectForCredential(code: unknown): boolean {
+    if (credentialReconnectSpent || code !== SOCKET_CREDENTIAL_REFUSED)
+      return false
+    credentialReconnectSpent = true
+    lifecycle.recordRetryableRefusal(code)
+    lifecycle.awaitReconnect()
+    recordDevEvent('subscribe_credential_reconnect', {
+      workflowId: subscribedWorkflowId.value
+    })
+    transport.reconnect()
+    abortRefusedSender()
+    return true
+  }
+
+  function handleRejectedSubscription(
+    detail: {
+      workflowId?: unknown
+      ok?: unknown
+      code?: unknown
+      message?: unknown
+    } | null
+  ): void {
+    const reseeding = tryReseed()
+    const refusal = reseeding
+      ? { shouldNotify: false }
+      : handleSubscribeRefusal(detail, lifecycle)
+    if (
+      !reseeding &&
+      refusal.code !== undefined &&
+      isPermanentSubscribeRefusalCode(refusal.code) &&
+      lifecycle.refusalIsFinal()
+    )
+      terminal.value = 'refused'
+    abortRefusedSender()
+    if (refusal.shouldNotify)
+      events.onSyncError?.(refusal.message, refusal.code)
+  }
+
+  function answerRefusedSubscription(
+    detail: Parameters<typeof handleRejectedSubscription>[0]
+  ): void {
+    if (!reconnectForCredential(detail?.code))
+      handleRejectedSubscription(detail)
+  }
+
+  function subscribeBaselineIsIntegrated(seq: number | undefined): boolean {
+    return (seq ?? 0) === 0 || bridge.isSubscribeBaselineIntegrated
+  }
+
+  function retryFailedProjection(workflowId: string): boolean {
+    const outcome = projection.retryFailed(workflowId)
+    if (outcome === null) {
+      const pending =
+        projection.hasPendingFailure(workflowId) ||
+        (getGraph() === null && projectionFailureFor.value === workflowId)
+      if (!pending) clearProjectionStaleness(workflowId)
+      return !pending
+    }
+    reportMaterialized(workflowId, outcome.createdNodeIds)
+    if (outcome.failureCount === 0) {
+      clearProjectionStaleness(workflowId)
+      return true
+    }
+    markProjectionStale(workflowId)
+    return false
   }
 
   const onSubscribed: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     if (!isTargetActive.value) return
-    const ok = event.detail?.ok === true
+    const detail = event.detail as {
+      ok?: unknown
+      code?: unknown
+      message?: unknown
+      seq?: number
+      workflowId?: string
+      lineageSeq?: number
+    } | null
+    const ok = detail?.ok === true
+    if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
     if (ok) {
+      notifyLineageConfirmed(detail, events)
+      const workflowId = subscribedWorkflowId.value
+      const projectionIsClean =
+        workflowId === null || retryFailedProjection(workflowId)
+      if (subscribeBaselineIsIntegrated(detail.seq)) {
+        if (projectionIsClean) clearCanvasStaleness()
+        else {
+          clearSyncStaleness()
+          markProjectionStale(workflowId)
+        }
+      }
+      terminal.value = null
+      credentialReconnectSpent = false
       lifecycle.onSubscribeConfirmed()
-      resumeHeldOpsIfSubscribed()
+      forgetUnsyncedAtLoad(subscribedWorkflowId.value)
+      confirmSenderSubscription(workflowId, detail.workflowId)
+      activeSender()?.retryTransport()
     } else {
-      lifecycle.onSubscribeRefused()
-      // FE #16637 residual: a refusal is the earliest signal the sender can
-      // get that its in-flight batch's doc is gone — don't make it wait out
-      // the 10 s result-silence window to notice on its own.
-      releaseHeldOps()
-      sender.abortIfUnbound()
+      answerRefusedSubscription(detail)
     }
+  }
+  function settleCatchUpProjection(
+    update: ClassifiedDocUpdate,
+    outcome: FrameOutcome
+  ): void {
+    if (outcome.applied ? outcome.failureCount > 0 : getGraph() === null) {
+      markProjectionStale(update.workflowId)
+    } else if (
+      projectionAppliedCleanly(outcome) &&
+      !projection.hasPendingFailure(update.workflowId)
+    ) {
+      clearProjectionStaleness(update.workflowId)
+    }
+    if (!update.catchUp) return
+    if (outcome.applied) clearSyncStaleness()
+    else catchUpAwaitingProjectionFor = update.workflowId
+    activeSender()?.retryTransport()
   }
   const onUpdate: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
@@ -435,24 +1326,27 @@ function startAgentCrdtFollower(
     lifecycle.onDocumentUpdate()
     updatesApplied.value = bridge.follower.updatesApplied
     lastFrameType.value = event.type
-    const materialized = applyAndReconcile(update)
+    retryFailedProjection(update.workflowId)
+    const outcome = applyFrame(update)
+    drainRejectedOps(update.workflowId)
+    settleCatchUpProjection(update, outcome)
+    notifyAppliedUpdate(update, outcome, events)
+    const nodes = outcome.nodes
+    const created = outcome.applied ? outcome.createdNodeIds : []
+    reportFrameProjection(update, outcome)
     recordDevEvent('doc_update', {
       workflowId: update.workflowId,
       seq: update.seq,
       actor: update.actor,
+      echo: isOwnEcho(update),
       bytes: update.update instanceof Uint8Array ? update.update.length : null
     })
-    const added = trackNodeChanges()
-    if (!update.actor?.startsWith('agent:')) {
-      const liveDocIds = currentDocNodeIds()
-      for (const nodeId of pendingLiveNodeIds) {
-        if (!liveDocIds.has(nodeId)) pendingLiveNodeIds.delete(nodeId)
-      }
-    }
+    if (nodes.added.length > 0 || nodes.removed.length > 0)
+      recordDevEvent('doc_nodes_changed', nodes)
     notifyAgentMaterialization(
       update,
-      added,
-      materialized,
+      nodes,
+      created,
       getGraph(),
       pendingLiveNodeIds,
       events
@@ -461,11 +1355,19 @@ function startAgentCrdtFollower(
   const onOpsResult: EventListener = (event) => {
     if (!(event instanceof CustomEvent)) return
     const detail = event.detail as { workflowId?: unknown } | null
-    if (
-      !isTargetActive.value ||
-      detail?.workflowId !== subscribedWorkflowId.value
+    const dropReason = opsResultDropReason(
+      isTargetActive.value,
+      detail?.workflowId,
+      subscribedWorkflowId.value
     )
+    if (dropReason !== null) {
+      recordDevEvent('doc_ops_result_dropped', {
+        reason: dropReason,
+        subscribedWorkflowId: subscribedWorkflowId.value,
+        frame: event.detail ?? null
+      })
       return
+    }
     lifecycle.onDocumentResult()
     lastFrameType.value = event.type
     recordDevEvent('doc_ops_result', event.detail ?? null)
@@ -473,29 +1375,29 @@ function startAgentCrdtFollower(
   const onDocReset: EventListener = (event) => {
     const detail =
       event instanceof CustomEvent
-        ? (event.detail as {
-            workflowId?: string
-            actor?: string
-            seq?: number
-          })
+        ? (event.detail as { workflowId?: string; lineageSeq?: number })
         : undefined
     incrementOutcome('reset')
-    if (!isCurrentWorkflow(detail?.workflowId)) return
-    const context: RemoteMutationContext = {
-      source: 'agent-remote',
-      actor: detail.actor ?? 'agent-reset',
-      opId: `doc-reset:${detail.seq ?? 'unknown'}`
-    }
-    projection.clearForReset(detail.workflowId, context)
-    sender.abortAll()
+    if (typeof detail?.workflowId !== 'string') return
+    if (detail.workflowId !== subscribedWorkflowId.value) return
+    lifecycle.clearForNewDocument()
+    if (!isTargetActive.value) return
+    projection.replaceOnNextFrame(detail.workflowId)
+    reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
+    pendingRejected.delete(detail.workflowId)
+    senders.get(detail.workflowId)?.abortAll()
+    unprovenHeldOps.delete(detail.workflowId)
+    if (heldSenders.has(detail.workflowId))
+      heldSenders.set(detail.workflowId, detail.lineageSeq ?? null)
+    workflowsWithUnsyncedOps.delete(detail.workflowId)
+    recordUnsynced()
     events.onReset?.(detail.workflowId)
     connected.value = false
+    markCanvasStale('doc_reset')
     updatesApplied.value = 0
     lastFrameType.value = event.type
     lifecycle.clearStaleProbe()
-    knownDocNodeIds = new Set()
     pendingLiveNodeIds.clear()
-    confirmedDeletes.clear()
     recordDevEvent(
       'doc_reset',
       event instanceof CustomEvent ? (event.detail ?? null) : null
@@ -516,35 +1418,58 @@ function startAgentCrdtFollower(
       workflowId === subscribedWorkflowId.value
     ) {
       updatesApplied.value = 0
-      confirmedDeletes.clear()
-      projection.clearForReset(workflowId, {
-        source: 'agent-remote',
-        actor: 'agent-lineage',
-        opId: `follower-replaced:${workflowId}`
-      })
+      projection.discardPending(workflowId)
+      reportPendingFrames(workflowId, 'discarded', NOTHING_APPLIED)
       projection.bind(workflowId, bridge.follower)
     }
   }
+  const staleClientNotified = new Set<string>()
   const onSchemaError: EventListener = (event) => {
-    // KA-11 fail-closed: the bridge refused to propagate an unreadable doc, so
-    // nothing was projected. Surface it as its own status rather than as a
-    // generic "disconnected", which is indistinguishable from "never connected".
     connected.value = false
+    markCanvasStale('schema_error')
+    terminal.value = 'schema_error'
     lastFrameType.value = event.type
     lifecycle.clearStaleProbe()
     const detail =
       event instanceof CustomEvent
-        ? (event.detail as { workflowId?: string } | null)
+        ? (event.detail as { workflowId?: string; found?: unknown } | null)
         : null
-    if (detail?.workflowId !== undefined)
+    if (detail?.workflowId !== undefined) {
       projection.discardPending(detail.workflowId)
+      reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
+    }
     outcomes.value = { ...outcomes.value, errored: outcomes.value.errored + 1 }
     recordDevEvent(
       'schema_error',
       event instanceof CustomEvent ? (event.detail ?? null) : null
     )
+    notifyStaleClient(detail)
+  }
+  function notifyStaleClient(
+    detail: { workflowId?: string; found?: unknown } | null
+  ): void {
+    const found = detail?.found
+    const skew = docSchemaSkew(found)
+    const workflowId = detail?.workflowId
+    if (skew === null || workflowId === undefined) return
+    const notificationKey = `${workflowId}:${skew}`
+    if (staleClientNotified.has(notificationKey)) return
+    staleClientNotified.add(notificationKey)
+    if (skew === 'newer') {
+      events.onSyncError?.(
+        `document schema v${found} is newer than this page reads (v${SCHEMA_VERSION})`,
+        'stale_client_schema'
+      )
+      return
+    }
+    events.onSyncError?.(
+      `document schema v${found} is older than this page reads (v${SCHEMA_VERSION})`,
+      'stale_host_schema'
+    )
   }
   const onGap: EventListener = (event) => {
+    connected.value = false
+    markCanvasStale('doc_gap')
     outcomes.value = { ...outcomes.value, gap: outcomes.value.gap + 1 }
     recordDevEvent(
       'doc_gap',
@@ -564,101 +1489,77 @@ function startAgentCrdtFollower(
     if (typeof detail?.workflowId !== 'string') return
     lifecycle.onSubscribeSent(detail.workflowId)
   }
-  const onReconnected: EventListener = () => {
+  function onSocketStatus(live: boolean): void {
+    if (!live) {
+      if (connected.value) markCanvasStale('socket_closed')
+      connected.value = false
+      lifecycle.onSocketClosed()
+      return
+    }
     connected.value = false
+    terminal.value = null
     lifecycle.onReconnected()
     recordDevEvent('reconnected', null)
-    bridge.resubscribe()
-  }
-  /**
-   * Re-drive subscription intent whenever the socket may have become usable.
-   *
-   * `reconnected` fires only on a RE-connect (`api.ts` guards the dispatch with
-   * `isReconnect`), so it can never repair a follower that mounted while the
-   * first socket was still being opened — `createSocket` awaits an auth token
-   * before `new WebSocket(...)`, and a panel mounted inside that window used to
-   * stay inert forever. The ComfyUI server sends a `status` frame immediately
-   * on every accepted connection, first one included, so it is the earliest
-   * signal available that the socket can now carry a frame. `reconcile()` is a
-   * no-op once intent and reality agree, so the extra `status` traffic costs
-   * nothing unless a refused subscribe has a scheduled retry. In that case,
-   * the retry timer owns the next attempt and its backoff.
-   */
-  const onSocketActivity: EventListener = () => {
-    if (lifecycle.shouldDeferSubscribe()) return
-    bridge.reconcile()
-    resumeHeldOpsIfSubscribed()
+    bridge.reconnect()
   }
 
   bridge.addEventListener('doc_subscribed', onSubscribed)
   bridge.addEventListener('doc_update', onUpdate)
   bridge.addEventListener('doc_ops_result', onOpsResult)
+  bridge.addEventListener('doc_ops_result', routeSenderResult)
   bridge.addEventListener('doc_reset', onDocReset)
   bridge.addEventListener('follower_replaced', onFollowerReplaced)
   bridge.addEventListener('schema_error', onSchemaError)
   bridge.addEventListener('doc_gap', onGap)
   bridge.addEventListener('doc_stale', onStale)
   bridge.addEventListener('doc_subscribe_sent', onSubscribeSent)
-  api.addEventListener('reconnected', onReconnected)
-  api.addEventListener('status', onSocketActivity)
+  bridge.addEventListener('doc_reseed_result', onReseedResult)
+  const stopTransportStatus = transport.onSocketStatus(onSocketStatus)
 
   // FE-1902 (poc-3): distinguish the mount-time null (in-memory doc id died
   // with the previous mount — rebind from sessionStorage) from a later null
   // (a REAL detach, e.g. new chat — drop the persisted id too).
   let initialBind = true
-  let boundWorkflowId: string | null = null
   // Readiness only. The other ordering -- graph ready first, target activated
   // second -- cannot be caught here: `getGraph` does not change when activity
   // flips, and even if this watcher also took `isTargetActive` as a source it
   // was created before the binding watcher below, so it would run first and
-  // still see `boundWorkflowId === null`. Activation is therefore reconciled at
-  // the bind site instead, once the binding actually exists.
+  // still see no subscribed workflow. Activation therefore applies what was
+  // collected at the bind site instead, once the binding actually exists.
   watch(getGraph, (graph) => {
-    if (graph && boundWorkflowId !== null && isTargetActive.value) {
-      reconcileAndReportPending(boundWorkflowId)
+    const bound = subscribedWorkflowId.value
+    if (graph && bound !== null && isTargetActive.value) {
+      applyCollected(bound)
+      drainRejectedOps(bound)
     }
   })
-  // The bound workflow whose tab went inactive while the sender still held
-  // batches for it. A tab switch pauses the subscription without rebinding
-  // the session, so those batches are held rather than aborted (see
-  // ADR-CRDT-WRITE-0035); anything else that moves the binding releases
-  // them into the normal abort path.
-  let heldForWorkflowId: string | null = null
-  const releaseHeldOps = (): void => {
-    heldForWorkflowId = null
-    sender.resume()
-  }
-  const resumeHeldOpsIfSubscribed = (): void => {
-    if (
-      heldForWorkflowId !== null &&
-      bridge.subscribedWorkflowId === heldForWorkflowId
-    ) {
-      releaseHeldOps()
+  const rebindProjection = (next: string | null): void => {
+    const current = subscribedWorkflowId.value
+    if (current === next) return
+    clearCanvasStaleness()
+    if (current !== null) {
+      projection.unbind(current)
+      reportPendingFrames(current, 'discarded', NOTHING_APPLIED)
     }
+    if (next !== null) projection.bind(next, bridge.follower)
+    subscribedWorkflowId.value = next
   }
-  const holdOpsForInactiveTab = (workflowId: string): void => {
-    heldForWorkflowId = workflowId
-    sender.suspend()
-    bridge.unsubscribe()
-  }
-  // Flush first: an edit admitted this tick is pinned to the doc still bound
-  // here, and the coalescer's deferred flush would otherwise find it unbound.
-  // Then drive the bridge's intent and give the sender the same eager signal
-  // the refusal branch gets: `reconcile()` clears send reality synchronously
-  // when the desired doc changes, and a batch minted for the old doc would
-  // otherwise wait out the 10 s result-silence window before noticing. The
-  // one exception is the workflow whose ops are held: its subscribe may not
-  // have left a closed socket yet, so the abort waits for the ack instead.
   const retarget = (next: string | null): void => {
-    sender.flush()
     if (next === null) bridge.unsubscribe()
-    else bridge.subscribe(next)
-    if (next !== null && next === heldForWorkflowId) {
-      resumeHeldOpsIfSubscribed()
-      return
+    else {
+      const knownLineage = heldSenders.get(next) ?? knownLineageFor(next)
+      if (knownLineage === null) bridge.subscribe(next)
+      else bridge.subscribe(next, knownLineage)
     }
-    releaseHeldOps()
-    sender.abortIfUnbound()
+  }
+
+  const pausePreviousSender = (next: string | null): void => {
+    const previous = subscribedWorkflowId.value
+    if (previous === null) return
+    const sender = senders.get(previous)
+    sender?.flush()
+    if (previous !== next && sender && sender.pending() > 0)
+      holdSender(previous)
   }
 
   const deactivateTarget = (
@@ -666,68 +1567,79 @@ function startAgentCrdtFollower(
     previousWorkflowId: string | null
   ): void => {
     if (next !== null) initialBind = false
-    if (boundWorkflowId !== null) {
-      projection.unbind(boundWorkflowId)
-      boundWorkflowId = null
+    const current = subscribedWorkflowId.value
+    pausePreviousSender(null)
+    if (
+      current !== null &&
+      ((next === previousWorkflowId && next === current) ||
+        (next === null && heldSenders.has(current)))
+    ) {
+      if (connected.value || canvasMayBeStale.value)
+        markCanvasStale('tab_inactive')
+    } else {
+      rebindProjection(null)
     }
-    subscribedWorkflowId.value = null
-    if (next !== null && next === previousWorkflowId)
-      holdOpsForInactiveTab(next)
-    else retarget(null)
+    connected.value = false
+    retarget(null)
   }
 
   const restorePersistedTarget = (justActivated: boolean): void => {
     const persisted = initialBind ? lifecycle.readPersistedDocId() : null
     initialBind = false
+    pausePreviousSender(persisted)
     if (persisted === null) {
       lifecycle.clearPersistedDocId()
-      if (boundWorkflowId !== null) projection.unbind(boundWorkflowId)
-      boundWorkflowId = null
-      subscribedWorkflowId.value = null
+      rebindProjection(null)
       retarget(null)
       return
     }
     recordDevEvent('rebind', { workflowId: persisted })
-    if (boundWorkflowId !== persisted) {
-      if (boundWorkflowId !== null) projection.unbind(boundWorkflowId)
-      projection.bind(persisted, bridge.follower)
-      boundWorkflowId = persisted
-    }
-    subscribedWorkflowId.value = persisted
+    boundHeldSendersOtherThan(persisted)
+    rebindProjection(persisted)
     retarget(persisted)
-    if (justActivated) reconcileAndReportPending(persisted)
+    if (justActivated) applyCollected(persisted)
   }
+
+  type TargetSnapshot = [string | null | undefined, boolean | undefined]
+  const isActivationEdge = (
+    active: boolean,
+    previous: TargetSnapshot | undefined
+  ): boolean => active && previous?.[1] === false
+  const acknowledgesFollowedDoc = (
+    next: string | null,
+    active: boolean,
+    justActivated: boolean
+  ): boolean =>
+    active &&
+    !justActivated &&
+    next !== null &&
+    next === subscribedWorkflowId.value
 
   const activateTarget = (next: string, justActivated: boolean): void => {
     initialBind = false
-    if (boundWorkflowId !== next) {
-      if (boundWorkflowId !== null) projection.unbind(boundWorkflowId)
-      projection.bind(next, bridge.follower)
-      boundWorkflowId = next
-    }
-    subscribedWorkflowId.value = next
+    pausePreviousSender(next)
+    boundHeldSendersOtherThan(next)
+    rebindProjection(next)
     retarget(next)
-    if (justActivated) reconcileAndReportPending(next)
+    drainRejectedOps(next)
+    if (justActivated) applyCollected(next)
   }
 
   watch(
     [workflowId, isTargetActive],
-    (
-      [next, active],
-      previous: [string | null | undefined, boolean | undefined] | undefined
-    ) => {
-      // Only the inactive->active edge, and never the `immediate` first run
-      // (`previous` is undefined there), so a plain mount or retarget keeps its
-      // existing "reconcile on frame or on graph readiness" behaviour.
-      const justActivated = active && previous?.[1] === false
-      lifecycle.clearForRetarget()
-      connected.value = false
-      knownDocNodeIds = new Set()
+    ([next, active], previous: TargetSnapshot | undefined) => {
+      const justActivated = isActivationEdge(active, previous)
+      if (acknowledgesFollowedDoc(next, active, justActivated)) return
+      if (next !== null && next === subscribedWorkflowId.value)
+        lifecycle.resetForActivityChange()
+      else lifecycle.clearForRetarget()
+      terminal.value = null
       pendingLiveNodeIds.clear()
       if (!active) {
         deactivateTarget(next, previous?.[0] ?? null)
         return
       }
+      connected.value = false
       if (next === null) {
         restorePersistedTarget(justActivated)
         return
@@ -742,29 +1654,43 @@ function startAgentCrdtFollower(
     // update twice after a remount.
     runFollowerTeardown([
       () => lifecycle.destroy(),
-      () => api.removeEventListener('reconnected', onReconnected),
-      () => api.removeEventListener('status', onSocketActivity),
+      () => stopTransportStatus(),
       () => bridge.removeEventListener('doc_subscribed', onSubscribed),
       () => bridge.removeEventListener('doc_update', onUpdate),
       () => bridge.removeEventListener('doc_ops_result', onOpsResult),
+      () => bridge.removeEventListener('doc_ops_result', routeSenderResult),
       () => bridge.removeEventListener('doc_reset', onDocReset),
       () => bridge.removeEventListener('follower_replaced', onFollowerReplaced),
       () => bridge.removeEventListener('schema_error', onSchemaError),
       () => bridge.removeEventListener('doc_gap', onGap),
       () => bridge.removeEventListener('doc_stale', onStale),
       () => bridge.removeEventListener('doc_subscribe_sent', onSubscribeSent),
-      () => sender.detach(),
+      () => bridge.removeEventListener('doc_reseed_result', onReseedResult),
+      () => {
+        for (const timer of heldExpiries.values()) clearTimeout(timer)
+        heldExpiries.clear()
+      },
+      ...[...senders.values()].map((sender) => () => sender.detach()),
+      () => pendingRejected.clear(),
       () => coalescer.detach(),
-      () => projection.destroy(),
+      () => {
+        for (const workflowId of pendingProjectionFrames.keys())
+          reportPendingFrames(workflowId, 'discarded', NOTHING_APPLIED)
+        projection.destroy()
+      },
       () => bridge.destroy(),
       () => client.destroy()
     ])
+    releaseUnsyncedHumanOpsRecorder(tabId)
   })
 
   const status = computed<AgentCrdtStatus>(() => ({
     enabled: true,
     connected: connected.value,
+    canvasMayBeStale: canvasMayBeStale.value,
+    canvasStaleCause: canvasStaleCause.value,
     workflowId: subscribedWorkflowId.value,
+    terminal: terminal.value,
     updatesApplied: updatesApplied.value,
     lastFrameType: lastFrameType.value,
     outcomes: outcomes.value
@@ -781,7 +1707,55 @@ function startAgentCrdtFollower(
   return {
     status: readonly(status),
     debugSnapshot,
-    enqueueHumanOperations: (operations: GraphOperation[]) =>
+    retrySubscription: () => {
+      if (!lifecycle.retry()) return
+      credentialReconnectSpent = false
+      connected.value = false
+      terminal.value = null
+    },
+    refreshSubscription: () => lifecycle.refresh(),
+    enqueueHumanOperations: (operations: GraphOperation[]) => {
+      const sentAdds = sentAddsToCurrentDoc()
+      for (const operation of operations)
+        if (operation.op === 'add_node') sentAdds.add(String(operation.node_id))
+      const target = bridge.subscribedWorkflowId
+      if (target !== null) projection.noteLocalWrites(operations, target)
       coalescer.enqueue(operations)
+    },
+    noteUnboundLocalIntent: (target = workflowId.value) => {
+      if (target === null) return
+      workflowsWithUnsyncedOps.add(target)
+      recordUnsynced()
+    },
+    docInputNames: (nodeId: NodeId) =>
+      readDocSlotNames(bridge.follower.doc, String(nodeId), 'inputs'),
+    docWidgetValue: (nodeId: NodeId, widgetName: string) =>
+      readDocWidgetValue(bridge.follower.doc, String(nodeId), widgetName),
+    docPromotedWidgets: (nodeId: NodeId) =>
+      readDocPromotedWidgets(bridge.follower.doc, String(nodeId)),
+    mayWritePromotedHost: (nodeId: NodeId) =>
+      bridge.isSubscribeBaselineIntegrated ||
+      (sentAddsToCurrentDoc().has(String(nodeId)) &&
+        readDocPromotedWidgets(bridge.follower.doc, String(nodeId)) === null),
+    isPreMintBinding: () => bridge.isPreMintBaseline,
+    docHasSubgraphDefinition: (definitionId: string) =>
+      readSubgraphDefinitionIds(bridge.follower.doc).includes(definitionId),
+    notifyWidgetWriteRefused: (nodeId: string | number, widgetName: string) =>
+      rejectedOpNotifier.notifyWidgetWriteRefused(nodeId, widgetName),
+    subscriptionSent: () =>
+      bridge.subscribedWorkflowId !== null &&
+      bridge.subscribedWorkflowId === subscribedWorkflowId.value,
+    holdsWorkflow: (workflowId: string) => heldSenders.has(workflowId),
+    canResumeHeldWorkflow: (workflowId: string) =>
+      heldSenders.has(workflowId) &&
+      !hasBlockingUnsyncedHumanOps(workflowId, tabId)
   }
+}
+
+function docSchemaSkew(found: unknown): 'newer' | 'older' | null {
+  if (typeof found !== 'number' || !Number.isInteger(found) || found <= 0)
+    return null
+  if (found > SCHEMA_VERSION) return 'newer'
+  if (found < SCHEMA_VERSION) return 'older'
+  return null
 }

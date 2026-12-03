@@ -16,6 +16,7 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
+  LLink,
   Positionable,
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
@@ -23,13 +24,13 @@ import {
   createTestNode,
   createTestWidgetNode
 } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import type { reportError } from '@/platform/telemetry/reportError'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 import {
   createTestRootGraph,
@@ -41,7 +42,7 @@ import {
 } from './__fixtures__/subgraphHelpers'
 
 const mockReportError = vi.hoisted(() => vi.fn<typeof reportError>())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
 }))
 
@@ -57,11 +58,32 @@ function expectUnpackRejected(graph: LGraph, subgraphNode: SubgraphNode): void {
   const afterChange = vi.spyOn(graph, 'afterChange')
 
   expect(graph.unpackSubgraph(subgraphNode)).toBe(false)
-  expect(graph.getNodeById(subgraphNode.id)).toBeDefined()
+  expect(graph.getNodeById(subgraphNode.id)).toBe(subgraphNode)
   expect(graph.nodes.length).toBe(nodeCount)
   expect(JSON.stringify(graph.serialize())).toBe(before)
   expect(beforeChange).not.toHaveBeenCalled()
   expect(afterChange).not.toHaveBeenCalled()
+}
+
+function expectUnresolvableLinkReported(
+  subgraphNode: SubgraphNode,
+  malformedLink: LLink
+) {
+  expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
+    new Error('Cannot unpack subgraph: unresolvable inner link'),
+    {
+      surface: 'graph',
+      errorType: 'error_unpacking_subgraph_link',
+      context: {
+        subgraphNodeId: subgraphNode.id,
+        linkId: malformedLink.id,
+        originId: malformedLink.origin_id,
+        originSlot: malformedLink.origin_slot,
+        targetId: malformedLink.target_id,
+        targetSlot: malformedLink.target_slot
+      }
+    }
+  )
 }
 
 describe('SubgraphConversion', () => {
@@ -181,7 +203,7 @@ describe('SubgraphConversion', () => {
     it('keeps a shared definition link registered while copying it to the parent', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
       graph.add(createTestSubgraphNode(subgraph))
 
@@ -545,6 +567,38 @@ describe('SubgraphConversion', () => {
         )
       ).toBeNull()
     })
+    it('reconnects each nested widget input to its own subgraph input after unpacking', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const seed = createTestNode(graph)
+      const { subgraph: outer } = graph.convertToSubgraph(
+        new Set<Positionable>([seed])
+      )
+      const plainTarget = createTestNode(outer, ['number'])
+      outer
+        .addInput('plain', 'number')
+        .connect(plainTarget.inputs[0], plainTarget)
+      const widgetNodes = ['first', 'second'].map((name) => {
+        const node = createTestWidgetNode(outer)
+        node.title = name
+        node.inputs[0].widget = { name: 'text_widget' }
+        outer.addInput(name, 'number').connect(node.inputs[0], node)
+        return node
+      })
+      const { node: nestedNode } = outer.convertToSubgraph(
+        new Set<Positionable>(widgetNodes)
+      )
+
+      outer.unpackSubgraph(nestedNode)
+
+      expect(
+        ['first', 'second'].map((title) => {
+          const node = outer.nodes.find((n) => n.title === title)
+          const link = node?.getInputLink(0)
+          return link && outer.inputs[link.origin_slot]?.name
+        })
+      ).toEqual(['first', 'second'])
+    })
     it('preserves output-boundary targets when earlier links shift inputs', () => {
       const graph = createTestRootGraph()
       onTestFinished(enableSubgraphNodeCreation(graph))
@@ -584,7 +638,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const innerNode1 = createTestNode(subgraph, [], ['number'])
@@ -607,7 +661,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])
@@ -633,7 +687,7 @@ describe('SubgraphConversion', () => {
     it('Should leave the graph untouched when a subgraph link is malformed', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const innerNode1 = createTestNode(subgraph, [], ['number'])
@@ -643,11 +697,12 @@ describe('SubgraphConversion', () => {
 
       innerLink.target_id = toNodeId(9999)
       expectUnpackRejected(graph, subgraphNode)
+      expectUnresolvableLinkReported(subgraphNode, innerLink)
     })
     it('Should leave the graph untouched when a subgraph link has an invalid origin slot', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const innerNode1 = createTestNode(subgraph, [], ['number'])
@@ -657,13 +712,14 @@ describe('SubgraphConversion', () => {
 
       innerLink.origin_slot = 9999
       expectUnpackRejected(graph, subgraphNode)
+      expectUnresolvableLinkReported(subgraphNode, innerLink)
     })
     it.for([9999, 0.5])(
       'Should leave the graph untouched when a subgraph link has invalid target slot %s',
       (invalidSlot) => {
         const subgraph = createTestSubgraph()
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         const innerNode1 = createTestNode(subgraph, [], ['number'])
@@ -673,6 +729,7 @@ describe('SubgraphConversion', () => {
 
         innerLink.target_slot = invalidSlot
         expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
       }
     )
     it.for([9999, 0.5])(
@@ -682,7 +739,7 @@ describe('SubgraphConversion', () => {
           inputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         const innerNode = createTestNode(subgraph, ['number'])
@@ -693,6 +750,7 @@ describe('SubgraphConversion', () => {
         assert(innerLink)
         innerLink.origin_slot = invalidSlot
         expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
       }
     )
     it.for([9999, 0.5])(
@@ -702,7 +760,7 @@ describe('SubgraphConversion', () => {
           outputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         const innerNode = createTestNode(subgraph, [], ['number'])
@@ -713,21 +771,35 @@ describe('SubgraphConversion', () => {
         assert(innerLink)
         innerLink.target_slot = invalidSlot
         expectUnpackRejected(graph, subgraphNode)
+        expectUnresolvableLinkReported(subgraphNode, innerLink)
       }
     )
     it('Should report success when unpacking an intact subgraph', () => {
       const subgraph = createTestSubgraph()
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
-      const innerNode1 = createTestNode(subgraph, [], ['number'])
-      const innerNode2 = createTestNode(subgraph, ['number'], [])
+      const innerNode1 = createTestNode(subgraph, [], ['number'], 'source')
+      const innerNode2 = createTestNode(subgraph, ['number'], [], 'target')
       assert(innerNode1.connect(0, innerNode2, 0))
 
       expect(graph.unpackSubgraph(subgraphNode)).toBe(true)
       expect(graph.getNodeById(subgraphNode.id)).toBeNull()
-      expect(graph.nodes.length).toBe(2)
+      expect(graph.nodes.map((node) => node.title)).toEqual([
+        'source',
+        'target'
+      ])
+      expect(
+        [...graph.links.values()].map((link) => ({
+          origin: graph.getNodeById(link.origin_id)?.title,
+          originSlot: link.origin_slot,
+          target: graph.getNodeById(link.target_id)?.title,
+          targetSlot: link.target_slot
+        }))
+      ).toEqual([
+        { origin: 'source', originSlot: 0, target: 'target', targetSlot: 0 }
+      ])
     })
     it('Should map reroutes onto split outputs', () => {
       const subgraph = createTestSubgraph({
@@ -737,7 +809,7 @@ describe('SubgraphConversion', () => {
         ]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number', 'number'])
@@ -779,7 +851,7 @@ describe('SubgraphConversion', () => {
         ]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner1 = createTestNode(subgraph, ['number', 'number'])
@@ -823,7 +895,7 @@ describe('SubgraphConversion', () => {
           inputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         for (let i = 0; i < interiorNodeCount; i++) {
@@ -867,6 +939,7 @@ describe('SubgraphConversion', () => {
             message: 'Missing host input when unpacking subgraph'
           }),
           {
+            surface: 'graph',
             errorType: 'subgraph_unpack_missing_host_input',
             context: {
               linkId: link.id,
@@ -884,8 +957,9 @@ describe('SubgraphConversion', () => {
             { name: 'second', type: 'number' }
           ]
         })
+        const slots = [...subgraph.inputNode.slots]
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         for (let slot = 0; slot < 2; slot++) {
@@ -894,7 +968,7 @@ describe('SubgraphConversion', () => {
           const widget = inner.getWidgetFromSlot(inner.inputs[0])
           assert(widget)
           widget.value = `interior ${slot}`
-          subgraph.inputNode.slots[slot].connect(inner.inputs[0], inner)
+          slots[slot].connect(inner.inputs[0], inner)
         }
 
         const secondWidgetId = subgraphNode.inputs[1].widgetId
@@ -949,7 +1023,7 @@ describe('SubgraphConversion', () => {
           inputs: [{ name: 'value', type: 'number' }]
         })
         const subgraphNode = createTestSubgraphNode(subgraph)
-        const graph = subgraphNode.graph!
+        const graph = subgraph.rootGraph
         graph.add(subgraphNode)
 
         const inner = createTestNode(subgraph, ['number'])
@@ -967,7 +1041,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])
@@ -999,7 +1073,7 @@ describe('SubgraphConversion', () => {
         outputs: [{ name: 'value', type: 'number' }]
       })
       const subgraphNode = createTestSubgraphNode(subgraph)
-      const graph = subgraphNode.graph!
+      const graph = subgraph.rootGraph
       graph.add(subgraphNode)
 
       const inner = createTestNode(subgraph, [], ['number'])

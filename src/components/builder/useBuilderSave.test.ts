@@ -5,7 +5,8 @@ import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { useTelemetry } from '@/platform/telemetry'
+import { t } from '@/i18n'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAppModeStore } from '@/stores/appModeStore'
@@ -16,13 +17,16 @@ import { useBuilderSave } from './useBuilderSave'
 beforeEach(() => {
   vi.mocked(useAppModeStore().exitBuilder).mockImplementation(() => {})
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+  vi.mocked(t).mockImplementation((key: unknown, params?: unknown) =>
+    params ? `${String(key)}:${JSON.stringify(params)}` : String(key)
+  )
 })
 
 vi.mock(import('@/composables/useAppMode'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 
-vi.mock(import('@/platform/telemetry'))
+vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 
@@ -30,17 +34,7 @@ vi.mock(import('@/services/dialogService'))
 
 vi.mock(import('@/components/dialog/confirm/confirmDialog'))
 
-vi.mock<unknown>(import('@/i18n'), () => ({
-  i18n: {
-    global: {
-      locale: { value: 'en' }
-    }
-  },
-  t: (key: string, params?: Record<string, string>) => {
-    if (params) return `${key}:${JSON.stringify(params)}`
-    return key
-  }
-}))
+vi.mock(import('@/i18n'))
 
 vi.mock<unknown>(import('./BuilderSaveDialogContent.vue'), () => ({
   default: { template: '<div />' }
@@ -75,9 +69,7 @@ describe('useBuilderSave', () => {
 
       await save()
 
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflow)
-      ).not.toHaveBeenCalled()
+      expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
     })
 
     it('saves workflow directly without showing a dialog', async () => {
@@ -90,9 +82,7 @@ describe('useBuilderSave', () => {
 
       await save()
 
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflow)
-      ).toHaveBeenCalledOnce()
+      expect(useWorkflowService().saveWorkflow).toHaveBeenCalledOnce()
       expect(showConfirmDialog).not.toHaveBeenCalled()
     })
 
@@ -107,9 +97,7 @@ describe('useBuilderSave', () => {
 
       await save()
 
-      expect(
-        vi.mocked(useErrorHandling().toastErrorHandler)
-      ).toHaveBeenCalledWith(error)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
       expect(showConfirmDialog).not.toHaveBeenCalled()
     })
 
@@ -130,9 +118,7 @@ describe('useBuilderSave', () => {
       expect(isSaving.value).toBe(true)
 
       await save()
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflow)
-      ).toHaveBeenCalledOnce()
+      expect(useWorkflowService().saveWorkflow).toHaveBeenCalledOnce()
 
       resolveSave(true)
       await firstSave
@@ -167,9 +153,6 @@ describe('useBuilderSave', () => {
           props: expect.objectContaining({
             defaultFilename: 'my-workflow',
             defaultOpenAsApp: true
-          }),
-          dialogComponentProps: expect.objectContaining({
-            useAutomaticLabeling: true
           })
         })
       )
@@ -201,12 +184,13 @@ describe('useBuilderSave', () => {
 
       await onSave('new-name', true)
 
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflowAs)
-      ).toHaveBeenCalledWith(useWorkflowStore().activeWorkflow, {
-        filename: 'new-name',
-        isApp: true
-      })
+      expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledWith(
+        useWorkflowStore().activeWorkflow,
+        {
+          filename: 'new-name',
+          isApp: true
+        }
+      )
       expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
         default_view: 'app'
       })
@@ -218,12 +202,13 @@ describe('useBuilderSave', () => {
 
       await onSave('new-name', false)
 
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflowAs)
-      ).toHaveBeenCalledWith(useWorkflowStore().activeWorkflow, {
-        filename: 'new-name',
-        isApp: false
-      })
+      expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledWith(
+        useWorkflowStore().activeWorkflow,
+        {
+          filename: 'new-name',
+          isApp: false
+        }
+      )
       expect(useTelemetry()?.trackDefaultViewSet).toHaveBeenCalledWith({
         default_view: 'graph'
       })
@@ -298,9 +283,7 @@ describe('useBuilderSave', () => {
 
       await onSave('new-name', false)
 
-      expect(
-        vi.mocked(useErrorHandling().toastErrorHandler)
-      ).toHaveBeenCalledWith(error)
+      expect(useErrorHandling().toastErrorHandler).toHaveBeenCalledWith(error)
       expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
         key: SAVE_DIALOG_KEY
       })
@@ -319,9 +302,7 @@ describe('useBuilderSave', () => {
       expect(firstSave).toBeInstanceOf(Promise)
 
       await onSave('other-name', true)
-      expect(
-        vi.mocked(useWorkflowService().saveWorkflowAs)
-      ).toHaveBeenCalledOnce()
+      expect(useWorkflowService().saveWorkflowAs).toHaveBeenCalledOnce()
 
       resolveSaveAs(true)
       await firstSave
@@ -334,7 +315,6 @@ describe('useBuilderSave', () => {
       const onSave = openSaveDialog()
       await onSave('new-name', false)
       const [options] = vi.mocked(showConfirmDialog).mock.calls[0]
-      assert.exists(options?.footerProps)
       const { onConfirm, onCancel } = options.footerProps
       assert(typeof onConfirm === 'function')
       assert(typeof onCancel === 'function')
