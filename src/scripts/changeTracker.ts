@@ -136,26 +136,41 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   observeRerouteId(state, issued.lastRerouteId)
 }
 
+function higherIssuedId(saved: unknown, issued: unknown): number | undefined {
+  const savedId = Number(saved)
+  const issuedId = Number(issued)
+  return Number.isFinite(savedId) &&
+    Number.isFinite(issuedId) &&
+    issuedId > savedId
+    ? issuedId
+    : undefined
+}
+
 function withIssuedIds(
   saved: ComfyWorkflowJSON,
   { lastNodeId, lastLinkId }: LGraphState
 ): ComfyWorkflowJSON {
   if ('last_node_id' in saved) {
-    const node = Math.max(Number(saved.last_node_id), lastNodeId)
-    const link = Math.max(Number(saved.last_link_id), lastLinkId)
-    return node === Number(saved.last_node_id) &&
-      link === Number(saved.last_link_id)
-      ? saved
-      : { ...saved, last_node_id: node, last_link_id: link }
+    const node = higherIssuedId(saved.last_node_id, lastNodeId)
+    const link = higherIssuedId(saved.last_link_id, lastLinkId)
+    if (node === undefined && link === undefined) return saved
+    return {
+      ...saved,
+      ...(node !== undefined && { last_node_id: node }),
+      ...(link !== undefined && { last_link_id: link })
+    }
   }
-  const node = Math.max(saved.state.lastNodeId, lastNodeId)
-  const link = Math.max(saved.state.lastLinkId, lastLinkId)
-  return node === saved.state.lastNodeId && link === saved.state.lastLinkId
-    ? saved
-    : {
-        ...saved,
-        state: { ...saved.state, lastNodeId: node, lastLinkId: link }
-      }
+  const node = higherIssuedId(saved.state.lastNodeId, lastNodeId)
+  const link = higherIssuedId(saved.state.lastLinkId, lastLinkId)
+  if (node === undefined && link === undefined) return saved
+  return {
+    ...saved,
+    state: {
+      ...saved.state,
+      ...(node !== undefined && { lastNodeId: node }),
+      ...(link !== undefined && { lastLinkId: link })
+    }
+  }
 }
 
 function withoutSubgraphIdCounters(
@@ -760,12 +775,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
             source.push(prevState)
           }
           if (restored) {
-            keepIssuedIds(this.workflow.graph, issuedIds)
-            if (this.workflow.graph)
-              this.activeState = withIssuedIds(
-                this.activeState,
-                this.workflow.graph.state
-              )
+            this.keepIssuedIds(issuedIds)
             this.finishRestore(previousState)
           }
         }
@@ -776,6 +786,13 @@ export class ChangeTracker implements WorkflowChangeTracker {
       restore
     )
     return this.restoreChain
+  }
+
+  private keepIssuedIds(issued: LGraphState | null) {
+    const { graph } = this.workflow
+    if (!graph || !issued) return
+    keepIssuedIds(graph, issued)
+    this.activeState = withIssuedIds(this.activeState, graph.state)
   }
 
   private finishRestore(previousState: ComfyWorkflowJSON) {
