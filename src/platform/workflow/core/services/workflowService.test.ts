@@ -905,7 +905,7 @@ describe('useWorkflowService', () => {
         exit: 'the refetch fails',
         status: 404,
         currentAfterFetch: true,
-        expected: 'Error: Failed to load file: 404 Not Found'
+        expected: false
       },
       {
         exit: 'the refetch is superseded',
@@ -1053,15 +1053,12 @@ describe('useWorkflowService', () => {
   })
 
   describe('openWorkflow ordering', () => {
-    it.fails('does not transform the graph when the workflow cannot be loaded', async () => {
+    it('does not transform the graph when the workflow cannot be loaded', async () => {
       const workflow = createModeTestWorkflow({
         path: 'workflows/unavailable.json',
         loaded: false
       })
-      Object.defineProperty(workflow, 'load', {
-        configurable: true,
-        value: vi.fn().mockResolvedValue(undefined)
-      })
+      vi.spyOn(workflow, 'load').mockResolvedValue(undefined)
 
       await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
         false
@@ -1073,9 +1070,9 @@ describe('useWorkflowService', () => {
       ).toHaveBeenCalledWith(1)
       expect(reportErrorMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: "Failed to load workflow 'workflows/unavailable.json'"
+          message: 'Failed to load workflow'
         }),
-        { errorType: 'workflow_load_failure' }
+        { surface: 'graph', errorType: 'workflow_load_failure' }
       )
     })
 
@@ -3437,7 +3434,7 @@ describe('useWorkflowService', () => {
     ])('$name', async ({ silent, expectedPaths }) => {
       const { byName, activated } = openThreeTabs()
       Object.defineProperty(byName('first'), 'delete', {
-        value: vi.fn(async () => {})
+        value: vi.fn(async () => true)
       })
 
       await expect(
@@ -3812,8 +3809,8 @@ describe('useWorkflowService', () => {
         })
       )
 
-      await expect(useWorkflowService().openWorkflow(workflow)).rejects.toThrow(
-        '500 Internal Server Error'
+      await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
+        false
       )
 
       expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
@@ -4383,16 +4380,13 @@ describe('useWorkflowService', () => {
   })
 
   describe('duplicateWorkflow', () => {
-    it.fails('does not duplicate a workflow that fails to load', async () => {
+    it('does not duplicate a workflow that fails to load', async () => {
       const workflowStore = useWorkflowStore()
       const source = createModeTestWorkflow({
         path: 'workflows/source.json',
         loaded: false
       })
-      Object.defineProperty(source, 'load', {
-        configurable: true,
-        value: vi.fn().mockResolvedValue(undefined)
-      })
+      vi.spyOn(source, 'load').mockResolvedValue(undefined)
 
       await useWorkflowService().duplicateWorkflow(source)
 
@@ -5506,12 +5500,9 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
-    it.fails('shows an error and does not save when renaming fails', async () => {
+    it('shows an error and does not save when renaming fails', async () => {
       const workflow = createTemporaryWorkflow()
-      Object.defineProperty(workflowStore, 'renameWorkflow', {
-        configurable: true,
-        value: vi.fn().mockResolvedValue(false)
-      })
+      vi.mocked(workflowStore.renameWorkflow).mockResolvedValueOnce(false)
       const addToastSpy = vi.spyOn(useToast(), 'error')
 
       await expect(
@@ -6033,13 +6024,10 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
-    it.fails('does not save and shows an error when an extension rename fails', async () => {
+    it('does not save and shows an error when an extension rename fails', async () => {
       const workflow = createSaveableWorkflow('workflows/test.json')
       workflow.initialMode = 'app'
-      Object.defineProperty(workflowStore, 'renameWorkflow', {
-        configurable: true,
-        value: vi.fn().mockResolvedValue(false)
-      })
+      vi.mocked(workflowStore.renameWorkflow).mockResolvedValueOnce(false)
       const addSpy = vi.spyOn(useToast(), 'error')
 
       await expect(service.saveWorkflow(workflow)).resolves.toBe(false)
@@ -6140,14 +6128,11 @@ describe('useWorkflowService', () => {
   })
 
   describe('deleteWorkflow', () => {
-    it.fails('does not report success when persistence fails', async () => {
+    it('does not report success when persistence fails', async () => {
       const workflowStore = useWorkflowStore()
       const workflow = createModeTestWorkflow()
       vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
-      Object.defineProperty(workflowStore, 'deleteWorkflow', {
-        configurable: true,
-        value: vi.fn().mockResolvedValue(false)
-      })
+      vi.spyOn(workflowStore, 'deleteWorkflow').mockResolvedValue(false)
       const addSpy = vi.spyOn(useToast(), 'success')
 
       await expect(useWorkflowService().deleteWorkflow(workflow)).resolves.toBe(

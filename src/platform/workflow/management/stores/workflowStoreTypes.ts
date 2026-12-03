@@ -13,6 +13,7 @@ import type {
 } from './comfyWorkflow'
 
 export type WorkflowRenameResult = boolean | 'bookmarks-not-updated'
+export type WorkflowDeleteResult = boolean | 'bookmarks-not-updated'
 
 export interface WorkflowStore {
   provideChangeTracker: (tracker: ChangeTrackerConstructor) => void
@@ -22,7 +23,9 @@ export interface WorkflowStore {
   openWorkflows: ComfyWorkflow[]
   openedWorkflowIndexShift: (shift: number) => ComfyWorkflow | null
   getMostRecentWorkflow: () => ComfyWorkflow | null
-  openWorkflow: (workflow: ComfyWorkflow) => Promise<LoadedComfyWorkflow>
+  openWorkflow: (
+    workflow: ComfyWorkflow
+  ) => Promise<LoadedComfyWorkflow | undefined>
   openWorkflowsInBackground: (paths: {
     left?: string[]
     right?: string[]
@@ -42,7 +45,7 @@ export interface WorkflowStore {
     workflow: ComfyWorkflow,
     newPath: string
   ) => Promise<WorkflowRenameResult>
-  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<boolean>
+  deleteWorkflow: (workflow: ComfyWorkflow) => Promise<WorkflowDeleteResult>
   saveAs: (existingWorkflow: ComfyWorkflow, path: string) => ComfyWorkflow
   saveWorkflow: (
     workflow: ComfyWorkflow,

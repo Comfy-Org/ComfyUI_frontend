@@ -4096,9 +4096,10 @@ describe('useAgentConversationStore', () => {
     function openTab(path: string): LoadedComfyWorkflow {
       const tab = fromPartial<LoadedComfyWorkflow>({ path, instanceId: path })
       tab.unload = vi.fn()
-      tab.rename = vi.fn(async (newPath: string) =>
+      tab.rename = vi.fn(async (newPath: string) => {
         Object.assign(tab, { path: newPath })
-      )
+        return true
+      })
       const workflowStore = useWorkflowStore()
       workflowStore.attachWorkflow(tab, workflowStore.openWorkflows.length)
       return tab
@@ -5531,9 +5532,10 @@ describe('useAgentConversationStore', () => {
         path: 'workflows/a.json'
       })
       tabA.unload = vi.fn()
-      tabA.rename = vi.fn(async (newPath: string) =>
+      tabA.rename = vi.fn(async (newPath: string) => {
         Object.assign(tabA, { path: newPath })
-      )
+        return true
+      })
       workflowStore.attachWorkflow(tabA, 0)
 
       const store = useAgentConversationStore()
@@ -5603,9 +5605,10 @@ describe('useAgentConversationStore', () => {
         path: 'workflows/original.json'
       })
       tabA.unload = vi.fn()
-      tabA.rename = vi.fn(async (newPath: string) =>
+      tabA.rename = vi.fn(async (newPath: string) => {
         Object.assign(tabA, { path: newPath })
-      )
+        return true
+      })
       workflowStore.attachWorkflow(tabA, 0)
 
       const store = useAgentConversationStore()
