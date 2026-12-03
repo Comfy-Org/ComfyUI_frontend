@@ -136,6 +136,28 @@ function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
   observeRerouteId(state, issued.lastRerouteId)
 }
 
+function withIssuedIds(
+  saved: ComfyWorkflowJSON,
+  { lastNodeId, lastLinkId }: LGraphState
+): ComfyWorkflowJSON {
+  if ('last_node_id' in saved) {
+    const node = Math.max(Number(saved.last_node_id), lastNodeId)
+    const link = Math.max(Number(saved.last_link_id), lastLinkId)
+    return node === Number(saved.last_node_id) &&
+      link === Number(saved.last_link_id)
+      ? saved
+      : { ...saved, last_node_id: node, last_link_id: link }
+  }
+  const node = Math.max(saved.state.lastNodeId, lastNodeId)
+  const link = Math.max(saved.state.lastLinkId, lastLinkId)
+  return node === saved.state.lastNodeId && link === saved.state.lastLinkId
+    ? saved
+    : {
+        ...saved,
+        state: { ...saved.state, lastNodeId: node, lastLinkId: link }
+      }
+}
+
 function withoutSubgraphIdCounters(
   definitions:
     | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
@@ -739,6 +761,11 @@ export class ChangeTracker implements WorkflowChangeTracker {
           }
           if (restored) {
             keepIssuedIds(this.workflow.graph, issuedIds)
+            if (this.workflow.graph)
+              this.activeState = withIssuedIds(
+                this.activeState,
+                this.workflow.graph.state
+              )
             this.finishRestore(previousState)
           }
         }

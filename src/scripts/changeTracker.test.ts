@@ -2771,6 +2771,7 @@ describe('ChangeTracker', () => {
           widgets_values_named: { ...values }
         }
       ]
+      state.last_node_id = nodeId
       return state
     }
 
