@@ -58,18 +58,15 @@ export const useQueueStore = defineStore('queue', () => {
     updateState.dirty = false
     isLoading.value = true
     try {
+      const includeHeld = flags.workspaceBudgetsHardCapsEnabled
       const [queueResult, historyResult] = await Promise.allSettled([
-        api.getQueue({
-          throwOnError: true,
-          includeHeld: flags.workspaceBudgetsHardCapsEnabled
-        }),
+        api.getQueue({ throwOnError: true, includeHeld }),
         api.getHistory(maxHistoryItems.value, { throwOnError: true })
       ])
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
         runningTasks.value = queue.Running.map((job) => new TaskItemImpl(job))
         pendingTasks.value = queue.Pending.map((job) => new TaskItemImpl(job))
-        heldTasks.value = (queue.Held ?? []).map((job) => new TaskItemImpl(job))
         const appearedTasks = [...pendingTasks.value, ...runningTasks.value]
         const executionStore = useExecutionStore()
         appearedTasks.forEach((task) => {
@@ -83,6 +80,11 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Running.map((j) => j.id),
           ...queue.Pending.map((j) => j.id)
         ])
+        heldTasks.value = queue.Held
+          ? queue.Held.map((job) => new TaskItemImpl(job))
+          : includeHeld
+            ? heldTasks.value.filter((task) => !activeJobIds.has(task.jobId))
+            : []
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)

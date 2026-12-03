@@ -208,6 +208,29 @@ describe('useQueueStore', () => {
       }
     )
 
+    it('keeps the previous held list, minus resumed jobs, when a refresh returns no held read', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      vi.mocked(api.getQueue).mockResolvedValueOnce({
+        Running: [],
+        Pending: [],
+        Held: [
+          createJob('resumed', 'held_budget'),
+          createJob('still-held', 'held_budget')
+        ]
+      })
+      await store.update()
+      vi.mocked(api.getQueue).mockResolvedValueOnce({
+        Running: [],
+        Pending: [createJob('resumed', 'pending')]
+      })
+
+      await store.update()
+
+      expect(store.pendingTasks.map((task) => task.jobId)).toEqual(['resumed'])
+      expect(store.heldTasks.map((task) => task.jobId)).toEqual(['still-held'])
+    })
+
     it('should clear loading state even if the queue fetch fails', async () => {
       vi.mocked(api.getQueue).mockRejectedValue(new Error('API error'))
       vi.mocked(api.getHistory).mockResolvedValue([])

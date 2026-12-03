@@ -494,6 +494,68 @@ describe('fetchJobs', () => {
       )
     })
 
+    function fetchByUrl(responses: Map<string, RawJobListItem[] | Error>) {
+      return vi.fn((url: string) => {
+        const response = responses.get(url) ?? []
+        return response instanceof Error
+          ? Promise.reject(response)
+          : Promise.resolve(
+              new Response(JSON.stringify(createMockResponse(response)))
+            )
+      })
+    }
+
+    it('keeps the live queue and omits held jobs when only the held read fails', async () => {
+      const mockFetch = fetchByUrl(
+        new Map<string, RawJobListItem[] | Error>([
+          [
+            '/jobs?status=in_progress,pending&limit=200&offset=0',
+            [
+              createMockJob('running1', 'in_progress'),
+              createMockJob('pending1', 'pending')
+            ]
+          ],
+          [
+            '/jobs?status=held_budget&limit=200&offset=0',
+            new Error('held down')
+          ]
+        ])
+      )
+
+      const result = await fetchQueue(mockFetch, {
+        throwOnError: true,
+        includeHeld: true
+      })
+
+      expect(result.Running.map((job) => job.id)).toEqual(['running1'])
+      expect(result.Pending.map((job) => job.id)).toEqual(['pending1'])
+      expect(result).not.toHaveProperty('Held')
+      expect(console.error).toHaveBeenCalledOnce()
+    })
+
+    it('lists a job resumed between the two reads only in the live queue', async () => {
+      const mockFetch = fetchByUrl(
+        new Map([
+          [
+            '/jobs?status=in_progress,pending&limit=200&offset=0',
+            [createMockJob('resumed', 'pending')]
+          ],
+          [
+            '/jobs?status=held_budget&limit=200&offset=0',
+            [
+              createMockJob('resumed', 'held_budget'),
+              createMockJob('still-held', 'held_budget')
+            ]
+          ]
+        ])
+      )
+
+      const result = await fetchQueue(mockFetch, { includeHeld: true })
+
+      expect(result.Pending.map((job) => job.id)).toEqual(['resumed'])
+      expect(result.Held?.map((job) => job.id)).toEqual(['still-held'])
+    })
+
     it('returns empty arrays on error', async () => {
       const mockFetch = vi.fn().mockRejectedValue(new Error('Network error'))
 

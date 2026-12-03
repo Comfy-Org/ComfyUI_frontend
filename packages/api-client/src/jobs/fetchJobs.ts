@@ -44,7 +44,7 @@ export interface FetchQueueOptions extends FetchJobsOptions {
   includeHeld?: boolean
 }
 
-/** Live queue jobs; `Held` is present only when `includeHeld` was requested. */
+/** Live queue jobs; `Held` is present only when `includeHeld` was requested and the held read succeeded. */
 export interface QueueJobs {
   Running: JobListItem[]
   Pending: JobListItem[]
@@ -160,13 +160,12 @@ export async function fetchQueue(
 ): Promise<QueueJobs> {
   const [{ jobs }, held] = await Promise.all([
     fetchJobsRaw(fetchApi, ['in_progress', 'pending'], 200, 0, options),
-    options?.includeHeld
-      ? fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, options)
-      : undefined
+    options?.includeHeld ? fetchHeldJobs(fetchApi) : undefined
   ])
 
   const running = jobs.filter((j) => j.status === 'in_progress')
   const pending = jobs.filter((j) => j.status === 'pending')
+  const liveJobIds = new Set(jobs.map((j) => j.id))
 
   return {
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
@@ -174,7 +173,26 @@ export async function fetchQueue(
       pending,
       QUEUE_PRIORITY_BASE + running.length + pending.length
     ),
-    ...(held && { Held: assignPriority(held.jobs, QUEUE_PRIORITY_BASE) })
+    ...(held && {
+      Held: assignPriority(
+        held.filter((j) => !liveJobIds.has(j.id)),
+        QUEUE_PRIORITY_BASE
+      )
+    })
+  }
+}
+
+async function fetchHeldJobs(
+  fetchApi: (url: string) => Promise<Response>
+): Promise<RawJobListItem[] | undefined> {
+  try {
+    const { jobs } = await fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, {
+      throwOnError: true
+    })
+    return jobs
+  } catch (error) {
+    console.error('[Jobs API] Error fetching held jobs:', error)
+    return undefined
   }
 }
 
