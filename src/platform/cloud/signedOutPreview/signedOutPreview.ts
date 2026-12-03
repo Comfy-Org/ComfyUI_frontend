@@ -15,6 +15,7 @@ import { api } from '@/scripts/api'
 const PREVIEW_MARKER = 'preview'
 const ADMISSION_TIMEOUT_MS = 10_000
 const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
+const SIGNED_IN_RETURN_KEY = 'Comfy.SignedOutPreview.ReturnShareId'
 
 type ProbeOutcome = 'listed' | 'unlisted' | 'failed'
 
@@ -128,25 +129,36 @@ export function signUpPath(shareId: string): string {
 
 export function opensAsAppForGuest(
   workflow: ComfyWorkflowJSON,
-  { narrowScreen }: { narrowScreen: boolean }
+  {
+    narrowScreen,
+    returningGuest = false
+  }: { narrowScreen: boolean; returningGuest?: boolean }
 ): boolean {
-  if (!isSignedOutPreview() || !narrowScreen) return false
+  if (!(isSignedOutPreview() || returningGuest) || !narrowScreen) return false
   return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
 }
 
-export function leaveForSignUp(): boolean {
+function leaveGuestViewFor(path: (shareId: string) => string): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
   safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-  window.location.assign(signUpPath(shareId))
+  safeSessionStorage.setItem(SIGNED_IN_RETURN_KEY, shareId)
+  window.location.assign(path(shareId))
   return true
 }
 
+export function leaveForSignUp(): boolean {
+  return leaveGuestViewFor(signUpPath)
+}
+
 export function leaveForSignedInShare(): boolean {
-  const shareId = admittedShareId.value
-  if (!shareId) return false
-  safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-  window.location.assign(sharePath(shareId))
+  return leaveGuestViewFor(sharePath)
+}
+
+export function takeGuestReturn(shareId: string): boolean {
+  if (isSignedOutPreview()) return false
+  if (safeSessionStorage.getItem(SIGNED_IN_RETURN_KEY) !== shareId) return false
+  safeSessionStorage.removeItem(SIGNED_IN_RETURN_KEY)
   return true
 }
 

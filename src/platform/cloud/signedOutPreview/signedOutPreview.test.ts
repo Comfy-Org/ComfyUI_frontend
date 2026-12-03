@@ -448,15 +448,74 @@ describe('opensAsAppForGuest', () => {
       narrow: true,
       workflow: app,
       want: false
+    },
+    {
+      case: 'a guest back signed in on a phone',
+      guest: false,
+      returning: true,
+      narrow: true,
+      workflow: app,
+      want: true
+    },
+    {
+      case: 'a guest back signed in on a wide screen',
+      guest: false,
+      returning: true,
+      narrow: false,
+      workflow: app,
+      want: false
     }
-  ])('is $want for $case', async ({ guest, narrow, workflow, want }) => {
-    const preview = await load()
-    if (guest)
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+  ])(
+    'is $want for $case',
+    async ({ guest, returning = false, narrow, workflow, want }) => {
+      const preview = await load()
+      if (guest)
+        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
 
-    expect(preview.opensAsAppForGuest(workflow, { narrowScreen: narrow })).toBe(
-      want
-    )
+      expect(
+        preview.opensAsAppForGuest(workflow, {
+          narrowScreen: narrow,
+          returningGuest: returning
+        })
+      ).toBe(want)
+    }
+  )
+})
+
+describe('takeGuestReturn', () => {
+  async function leaveGuestView(
+    leave: 'leaveForSignUp' | 'leaveForSignedInShare'
+  ) {
+    vi.stubGlobal('location', { assign: vi.fn() })
+    const guest = await load()
+    await guest.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    guest[leave]()
+    vi.unstubAllGlobals()
+  }
+
+  it.for(['leaveForSignUp', 'leaveForSignedInShare'] as const)(
+    'knows the share once when the visitor comes back signed in after %s',
+    async (leave) => {
+      await leaveGuestView(leave)
+      const signedIn = await load()
+
+      expect(signedIn.takeGuestReturn('abc')).toBe(true)
+      expect(signedIn.takeGuestReturn('abc')).toBe(false)
+    }
+  )
+
+  it('does not stand in for a different share', async () => {
+    await leaveGuestView('leaveForSignUp')
+    const signedIn = await load()
+
+    expect(signedIn.takeGuestReturn('other')).toBe(false)
+    expect(signedIn.takeGuestReturn('abc')).toBe(true)
+  })
+
+  it('is false for a visitor who never was a guest', async () => {
+    const preview = await load()
+
+    expect(preview.takeGuestReturn('abc')).toBe(false)
   })
 })
 
