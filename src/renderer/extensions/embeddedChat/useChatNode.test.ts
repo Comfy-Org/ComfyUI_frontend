@@ -193,7 +193,6 @@ describe('embedded Chat lifecycle', () => {
     })
     const { session, wrapper, filename } = setup()
     filename.value = 'other'
-    void session.loadHistory(true)
     await flushPromises()
     resolveOld?.(
       Response.json([

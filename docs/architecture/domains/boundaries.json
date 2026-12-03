@@ -74,7 +74,7 @@
       {
         "name": "embedded-chat/public",
         "patterns": [
-          "src/renderer/extensions/embeddedChat/extension.ts",
+          "src/renderer/extensions/embeddedChat/chatExtension.ts",
           "src/renderer/extensions/embeddedChat/ChatWidget.vue"
         ]
       },

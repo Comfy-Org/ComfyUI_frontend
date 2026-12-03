@@ -8,7 +8,7 @@
     }
   ],
   "publicEntryPoints": [
-    "src/renderer/extensions/embeddedChat/extension.ts",
+    "src/renderer/extensions/embeddedChat/chatExtension.ts",
     "src/renderer/extensions/embeddedChat/ChatWidget.vue"
   ],
   "characterizationScenarios": [
@@ -16,12 +16,15 @@
       "name": "The core extension registers Chat and connects it to the workflow's generator and input nodes",
       "checks": [
         "src/extensions/core/index.test.ts",
-        "src/renderer/extensions/embeddedChat/chatUtil.test.ts"
+        "src/renderer/extensions/embeddedChat/chatGraph.test.ts"
       ]
     },
     {
       "name": "Chat submits and resumes turns, reconciles streamed replies with final output, and restores conversation history",
-      "checks": ["src/renderer/extensions/embeddedChat/useChatNode.test.ts"]
+      "checks": [
+        "src/renderer/extensions/embeddedChat/useChatNode.test.ts",
+        "src/renderer/extensions/embeddedChat/chatTranscript.test.ts"
+      ]
     }
   ],
   "adrs": [],

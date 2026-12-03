@@ -4,21 +4,25 @@ import {
   onScopeDispose,
   shallowReactive,
   shallowRef,
-  toRefs
+  toRefs,
+  watch
 } from 'vue'
 import { z } from 'zod'
 
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { graphScopeOf, toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
+import { useLinkStore } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   getExecutionIdByNode,
   getNodeByExecutionId,
@@ -147,6 +151,9 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   const rootId = toRootGraphId(root.id)
   const store = useChatSessionStore()
   const nodes = useNodeDataStore()
+  const links = useLinkStore()
+  const widgets = useWidgetValueStore()
+  const filenameId = widgetId(rootId, nodeId, 'filename')
   const session = store.attach(rootId, nodeId)
   const { messages, error, run } = toRefs(session)
   let draftRevision = 0
@@ -193,9 +200,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   }
 
   function filename() {
-    const value = liveNode()?.widgets?.find(
-      ({ name }) => name === 'filename'
-    )?.value
+    const value = widgets.getWidget(filenameId)?.value
     return typeof value === 'string' ? value : ''
   }
 
@@ -644,6 +649,18 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     options
   )
   api.addEventListener(
+    'executed',
+    ({ detail }) => {
+      const current = turnFor(detail.prompt_id)
+      if (current?.nodeId !== String(detail.display_node || detail.node)) return
+      const result = z
+        .object({ chat: z.array(zChatMessage) })
+        .safeParse(detail.output)
+      if (result.success) result.data.chat.forEach((message) => output(message))
+    },
+    options
+  )
+  api.addEventListener(
     'execution_start',
     ({ detail }) => {
       executingPromptId = detail.prompt_id
@@ -704,10 +721,24 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   function seedDraft(value: string) {
     if (!draft.value) draft.value = value
   }
-  function receiveOutput(value: unknown) {
-    const result = z.object({ chat: z.array(zChatMessage) }).safeParse(value)
-    if (result.success) result.data.chat.forEach((message) => output(message))
-  }
+  watch(filename, () => {
+    if (!app.configuringGraph) void loadHistory(true)
+  })
+  watch(
+    () => {
+      const node = liveNode()
+      if (node?.graph)
+        return links.getInputSlotLink(
+          graphScopeOf(node.graph),
+          nodeId,
+          node.findInputSlot('text')
+        )
+    },
+    () => {
+      const node = liveNode()
+      if (node?.graph && !app.configuringGraph) seedDraft(connectChat(node))
+    }
+  )
   onScopeDispose(() => {
     detached = true
     store.detach(rootId, nodeId, session)
@@ -729,8 +760,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     stop,
     reset,
     loadHistory,
-    seedDraft,
-    receiveOutput
+    seedDraft
   }
   store.bind(session, controller)
   if (!app.configuringGraph) void loadHistory()
