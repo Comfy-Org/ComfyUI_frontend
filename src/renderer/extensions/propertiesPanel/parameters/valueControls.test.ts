@@ -91,6 +91,28 @@ describe('activeValueControls', () => {
     ])
   })
 
+  it.for([
+    ['before the node joins a graph', true],
+    ['after the node joins a graph', false]
+  ] as const)(
+    'omits a control its node removed from its widgets %s',
+    ([, removeBeforeAdd]) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('PackSeed')
+      const seed = node.addWidget('number', 'seed', 0, () => {})
+      const control = addValueControlWidget(node, seed, 'randomize')
+      seed.linkedWidgets = [control]
+      function removeControl() {
+        node.widgets?.splice(node.widgets.indexOf(control), 1)
+      }
+      if (removeBeforeAdd) removeControl()
+      graph.add(node)
+      if (!removeBeforeAdd) removeControl()
+
+      expect(activeValueControls(graph.id)).toEqual([])
+    }
+  )
+
   it('lists nothing for a graph without controls', () => {
     const graph = new LGraph()
     const node = new LGraphNode('EmptyLatentImage')
