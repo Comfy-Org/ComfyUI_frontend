@@ -79,3 +79,36 @@ export const agentErrorReportTest = mergeTests(
     })
   }
 })
+
+export const delayedStatsTest = agentErrorReportTest.extend<{
+  delayedStats: { requested: Promise<void>; release: () => void }
+}>({
+  delayedStats: [
+    async ({ page }, use) => {
+      let markRequested = () => {}
+      const requested = new Promise<void>((resolve) => {
+        markRequested = resolve
+      })
+      let release = () => {}
+      const released = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let bootRequest = true
+      await page.route('**/api/system_stats', async (route) => {
+        if (bootRequest) {
+          bootRequest = false
+          return route.fulfill({ status: 503, body: '' })
+        }
+        markRequested()
+        await released
+        return route.fallback()
+      })
+      try {
+        await use({ requested, release })
+      } finally {
+        release()
+      }
+    },
+    { auto: true }
+  ]
+})

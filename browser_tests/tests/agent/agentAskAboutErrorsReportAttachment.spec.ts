@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   agentErrorReportTest as test,
+  delayedStatsTest,
   OVERSIZED_MESSAGE,
   REPORT_UNAVAILABLE,
   SYNTHETIC_LOG_LINE,
@@ -171,39 +172,6 @@ test.describe(
     })
   }
 )
-
-const delayedStatsTest = test.extend<{
-  delayedStats: { requested: Promise<void>; release: () => void }
-}>({
-  delayedStats: [
-    async ({ page }, use) => {
-      let markRequested = () => {}
-      const requested = new Promise<void>((resolve) => {
-        markRequested = resolve
-      })
-      let release = () => {}
-      const released = new Promise<void>((resolve) => {
-        release = resolve
-      })
-      let bootRequest = true
-      await page.route('**/api/system_stats', async (route) => {
-        if (bootRequest) {
-          bootRequest = false
-          return route.fulfill({ status: 503, body: '' })
-        }
-        markRequested()
-        await released
-        return route.fallback()
-      })
-      try {
-        await use({ requested, release })
-      } finally {
-        release()
-      }
-    },
-    { auto: true }
-  ]
-})
 
 delayedStatsTest.describe(
   'Ask agent about errors: report still being built',
