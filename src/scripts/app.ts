@@ -1040,7 +1040,8 @@ export class ComfyApp implements IComfyApp {
   /**
    * Set up the app on the page
    */
-  async setup(canvasEl: HTMLCanvasElement) {
+  async setup(canvasEl: HTMLCanvasElement, signal?: AbortSignal) {
+    const setupCancelled = () => signal?.aborted === true
     this.bodyTop = document.getElementById('comfyui-body-top')!
     this.bodyLeft = document.getElementById('comfyui-body-left')!
     this.bodyRight = document.getElementById('comfyui-body-right')!
@@ -1054,6 +1055,7 @@ export class ComfyApp implements IComfyApp {
     await bootstrapTracer.settle('bootstrap/sync-workflows', () =>
       useWorkspaceStore().workflow.syncWorkflows()
     )
+    if (setupCancelled()) return
 
     this.addProcessKeyHandler()
     this.addConfigureHandler()
@@ -1062,7 +1064,15 @@ export class ComfyApp implements IComfyApp {
     const graph = this.createRootGraph()
     this.rootGraphInternal = graph
     const interactionMode = createCanvasInteractionMode()
-    this.canvas = new LGraphCanvas(canvasEl, graph, { interactionMode })
+    const canvas = new LGraphCanvas(canvasEl, graph, { interactionMode })
+    if (setupCancelled()) {
+      canvas.stopRendering()
+      return
+    }
+    this.canvas = canvas
+    signal?.addEventListener('abort', () => canvas.stopRendering(), {
+      once: true
+    })
     useCommandStore().setInteractionMode(interactionMode)
     this.canvas.state = reactive(this.canvas.state)
 
