@@ -16,7 +16,8 @@ import { useAppMode } from '@/composables/useAppMode'
 import {
   isSignedOutPreview,
   opensAsAppForGuest,
-  rememberGuestShareFiles
+  rememberGuestShareFiles,
+  takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
@@ -589,6 +590,48 @@ describe('useSharedWorkflowUrlLoader', () => {
       'Open shared workflow',
       { openSource: 'shared_url', shareId: 'share-id-1', initiator: 'user' }
     )
+  })
+
+  describe('for a guest back signed in from the guest view', () => {
+    beforeEach(() => {
+      vi.mocked(takeGuestReturn).mockReturnValue(true)
+      setRouteQuery({ share: 'share-id-1' })
+    })
+
+    it('copies the share and opens it with no dialog', async () => {
+      vi.mocked(opensAsAppForGuest).mockReturnValue(true)
+      mockLoadGraphData.mockResolvedValue(true)
+      const payload = makePayload({
+        assets: [
+          {
+            id: 'a1',
+            name: 'img.png',
+            preview_url: '',
+            storage_url: '',
+            model: false,
+            public: false,
+            in_library: false
+          }
+        ]
+      })
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        payload
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      const loaded = await loadSharedWorkflowFromUrl()
+
+      expect(loaded).toBe('loaded')
+      expect(mockShowLayoutDialog).not.toHaveBeenCalled()
+      expect(
+        useWorkflowShareService().importPublishedAssets
+      ).toHaveBeenCalledWith(['a1'], 'share-id-1')
+      expect(opensAsAppForGuest).toHaveBeenCalledWith(payload.workflowJson, {
+        narrowScreen: expect.any(Boolean),
+        returningGuest: true
+      })
+      expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual([['app']])
+    })
   })
 
   describe('for a signed-out preview guest', () => {

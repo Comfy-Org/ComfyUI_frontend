@@ -21,7 +21,8 @@ import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttri
 import {
   isSignedOutPreview,
   opensAsAppForGuest,
-  rememberGuestShareFiles
+  rememberGuestShareFiles,
+  takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
@@ -119,13 +120,14 @@ export function useSharedWorkflowUrlLoader() {
     })
   }
 
-  async function openForSignedOutVisitor(
-    shareId: string
+  async function openWithoutDialog(
+    shareId: string,
+    action: OpeningAction
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
-      rememberGuestShareFiles(payload.assets)
-      return { action: 'open-only', payload }
+      if (isSignedOutPreview()) rememberGuestShareFiles(payload.assets)
+      return { action, payload }
     } catch (error) {
       reportError(error, {
         surface: 'platform',
@@ -135,6 +137,15 @@ export function useSharedWorkflowUrlLoader() {
       toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
       return { action: 'cancel' }
     }
+  }
+
+  function chooseOpening(
+    shareId: string,
+    returningGuest: boolean
+  ): Promise<DialogResult> {
+    if (isSignedOutPreview()) return openWithoutDialog(shareId, 'open-only')
+    if (returningGuest) return openWithoutDialog(shareId, 'copy-and-open')
+    return showOpenSharedWorkflowDialog(shareId)
   }
 
   async function loadSharedWorkflowFromUrl(): Promise<SharedWorkflowUrlLoadStatus> {
@@ -166,9 +177,8 @@ export function useSharedWorkflowUrlLoader() {
       is_app_mode: isAppMode.value
     })
 
-    const result = isSignedOutPreview()
-      ? await openForSignedOutVisitor(shareParam)
-      : await showOpenSharedWorkflowDialog(shareParam)
+    const returningGuest = takeGuestReturn(shareParam)
+    const result = await chooseOpening(shareParam, returningGuest)
 
     if (result.action === 'cancel') {
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)
@@ -217,7 +227,8 @@ export function useSharedWorkflowUrlLoader() {
         if (
           loaded !== false &&
           opensAsAppForGuest(payload.workflowJson, {
-            narrowScreen: narrowScreen.value
+            narrowScreen: narrowScreen.value,
+            returningGuest
           })
         )
           setMode('app')
