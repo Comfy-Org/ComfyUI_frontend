@@ -4,7 +4,11 @@ import { computed, hasInjectionContext, inject, toRaw, toValue } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
 import { buildPromotedSourceExecutionId } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
-import { normalizeControlOption } from '@/core/graph/widgets/controlWidget'
+import {
+  CONTROL_OPTIONS,
+  isValueControlMode,
+  normalizeControlOption
+} from '@/core/graph/widgets/controlWidget'
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LinkedUpstreamInfo } from '@/composables/useUpstreamValue'
@@ -94,11 +98,8 @@ function inputSlotIndex(state: NodeState): ReadonlyMap<string, number> {
 }
 
 function liveRootGraph(id: WidgetId): LGraph | undefined {
-  const app = useApp()
-  if (!app.isGraphReady) return undefined
-  return app.rootGraph.id === parseWidgetId(id).graphId
-    ? app.rootGraph
-    : undefined
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph?.id === parseWidgetId(id).graphId ? rootGraph : undefined
 }
 
 function findLiveWidget(node: LGraphNode, id: WidgetId) {
@@ -235,8 +236,12 @@ export function widgetControl(id: WidgetId): SafeControlWidget | undefined {
     (sourceWidgetId && store.getWidgetRenderState(sourceWidgetId)?.control)
   const control = controlId && store.getWidget(controlId)
   if (!controlId || !control) return undefined
+  const values = control.options.values
   return {
     value: normalizeControlOption(control.value),
+    modes: Array.isArray(values)
+      ? values.filter(isValueControlMode)
+      : [...CONTROL_OPTIONS],
     update: (value) => store.setValue(controlId, normalizeControlOption(value))
   }
 }

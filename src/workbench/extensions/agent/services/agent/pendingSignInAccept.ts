@@ -1,4 +1,5 @@
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
 import type {
   AgentErrorContext,
   AgentErrorProblem
@@ -41,8 +42,11 @@ const ERROR_CATEGORIES: readonly unknown[] = [
   'missing_media',
   'missing_node',
   'validation',
-  'execution_failure'
+  'execution_failure',
+  'search_no_results',
+  'download_failure'
 ]
+const ENTRY_POINTS: readonly unknown[] = AGENT_ENTRY_POINTS
 const MISSING_PACK_REASONS: readonly unknown[] = [
   'manager_unavailable',
   'not_in_registry'
@@ -74,17 +78,22 @@ const PROBLEM_FIELDS: FieldChecks<AgentErrorProblem> = {
 }
 
 const CONTEXT_FIELDS: FieldChecks<AgentErrorContext> = {
-  scope: (value) => ERROR_SCOPES.includes(value),
+  scope: (value) => value === undefined || ERROR_SCOPES.includes(value),
   count: (value) => typeof value === 'number' && Number.isFinite(value),
   problems: (value) =>
     Array.isArray(value) &&
     value.every((problem) => hasFields(problem, PROBLEM_FIELDS)),
   label: isString,
-  severity: (value) => value === 'error' || value === 'warning',
+  severity: (value) =>
+    value === undefined || value === 'error' || value === 'warning',
   workflowName: isOptionalString,
   workflowPath: isOptionalString,
   packId: (value) => value === null || isOptionalString(value),
-  reason: (value) => value === undefined || MISSING_PACK_REASONS.includes(value)
+  reason: (value) =>
+    value === undefined || MISSING_PACK_REASONS.includes(value),
+  entryPoint: (value) => value === undefined || ENTRY_POINTS.includes(value),
+  prefersAlternative: (value) =>
+    value === undefined || typeof value === 'boolean'
 }
 
 function isErrorContext(value: unknown): value is AgentErrorContext {

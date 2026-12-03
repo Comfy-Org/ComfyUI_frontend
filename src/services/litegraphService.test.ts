@@ -9,9 +9,9 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { convertContextMenuToOptions } from '@/composables/graph/contextMenuConverter'
 import { app } from '@/scripts/app'
 import { useLitegraphService } from '@/services/litegraphService'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useWidgetStore } from '@/stores/widgetStore'
 import {
   createMockCanvasRenderingContext2D,
@@ -87,6 +87,43 @@ describe('useLitegraphService().getCanvasCenter', () => {
       expect(useLitegraphService().getCanvasCenter()).toEqual(center)
     }
   )
+})
+
+describe('useLitegraphService().addNodeOnGraph', () => {
+  const nodeName = 'TestAddNodeOnGraph'
+  const nodeDef = createNodeDefV1({
+    name: nodeName,
+    display_name: 'Test Add Node On Graph'
+  })
+
+  let announced: string[]
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(nodeName, nodeDef)
+    announced = []
+    useExtensionStore().registerExtension({
+      name: 'Test.AddNodeOnGraph',
+      nodeCreated: (node) => void announced.push(node.title)
+    })
+  })
+
+  it('adds the node to the root graph and announces it', () => {
+    const rootGraph = app.rootGraph
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
+  })
+
+  it('does not construct or announce a node when there is no destination graph', () => {
+    Reflect.set(app, 'rootGraphOrUndefined', undefined)
+    const createNode = vi.spyOn(LiteGraph, 'createNode')
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(createNode).not.toHaveBeenCalled()
+    expect(announced).toEqual([])
+  })
 })
 
 describe('useLitegraphService().registerNodeDef slot text', () => {
@@ -302,7 +339,7 @@ describe('canvas image context menu', () => {
       )
     }
   )
-  it('tags the preview display choices with their menu ids', async () => {
+  it('offers the preview display choices in the canvas menu', async () => {
     const nodeName = 'TestPreviewDisplayMenu'
     await useLitegraphService().registerNodeDef(
       nodeName,
@@ -323,10 +360,10 @@ describe('canvas image context menu', () => {
     node.getExtraMenuOptions?.(app.canvas, options)
 
     expect(
-      convertContextMenuToOptions(options)
-        .map(({ id }) => id)
-        .filter((id) => id?.startsWith('preview'))
-    ).toEqual(['previewShown', 'previewHidden'])
+      options
+        .map((option) => option?.content)
+        .filter((content) => content?.includes('Preview'))
+    ).toEqual(['Show Preview Zone', 'Hide Preview'])
   })
 })
 

@@ -15,8 +15,12 @@ import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { isVideoOutput } from '@/utils/litegraphUtil'
 import { createLeafNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { AugmentedResultItem } from '@/utils/resultItem'
-import { isAudioResult, isImageResult, isVideoResult } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import {
+  isAudioResult,
+  isImageResult,
+  isVideoResult
+} from '@comfyorg/api-client/results/resultItem'
 
 interface MediaContext {
   readonly prefersVideo: boolean
