@@ -67,6 +67,7 @@ import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 const { buildDocsUrl } = useExternalLink()
 const releaseStore = useReleaseStore()
 const { t } = useI18n()
+const { isVisible = true } = defineProps<{ isVisible?: boolean }>()
 
 // Define emits
 const emit = defineEmits<{
@@ -83,7 +84,15 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 
 // Show popup when on latest version and not dismissed
 const shouldShow = computed(
-  () => releaseStore.shouldShowPopup && !isDismissed.value
+  () => releaseStore.shouldShowPopup && !isDismissed.value && isVisible
+)
+
+watch(
+  () => (shouldShow.value ? latestRelease.value?.version : undefined),
+  (version) => {
+    if (version) releaseStore.reportSurfaceShown('whats_new_popup', version)
+  },
+  { immediate: true }
 )
 
 // A different note (for example after an account switch on Cloud) gets its
@@ -97,7 +106,10 @@ watch(
 
 // Generate changelog URL with version anchor (language-aware)
 const changelogUrl = computed(() => {
-  const changelogBaseUrl = buildDocsUrl('/changelog', { includeLocale: true })
+  const changelogBaseUrl = buildDocsUrl('/changelog', {
+    campaign: 'whats_new_popup',
+    includeLocale: true
+  })
   if (latestRelease.value?.version) {
     const versionAnchor = formatVersionAnchor(latestRelease.value.version)
     return `${changelogBaseUrl}#${versionAnchor}`
