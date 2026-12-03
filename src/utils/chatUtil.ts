@@ -13,11 +13,14 @@ export type TranscriptMessage = ChatHistoryMessage & {
 const generators = new Set(['TextGenerate', 'TextGenerateV2'])
 const automaticLinks = new WeakSet<LLink>()
 
+function isOutputSlot(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+}
+
 function linkSource(value: unknown, slot?: number) {
   if (!Array.isArray(value) || value.length !== 2) return
   const [id, index]: unknown[] = value
-  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) return
-  if (slot !== undefined && index !== slot) return
+  if (!isOutputSlot(index) || index !== (slot ?? index)) return
   if (typeof id === 'number' || typeof id === 'string') return String(id)
 }
 
@@ -78,56 +81,67 @@ function wireChatInput(
   const slot = target.findInputSlot(inputName)
   if (slot < 0) return
   const current = target.getInputLink(slot)
-  if (current) {
-    if (!automaticLinks.has(current) || current.parentId != null) return
-    if (current.origin_id === source?.id && current.origin_slot === outputSlot)
-      return
-  } else if (target.isInputConnected(slot)) {
+  if (
+    current
+      ? !canRewire(current, source?.id, outputSlot)
+      : target.isInputConnected(slot)
+  )
     return
-  }
   const link = source?.connect(outputSlot, target, slot)
   if (link) automaticLinks.add(link)
   else if (current && target.getInputLink(slot) === current)
     target.disconnectInput(slot)
 }
 
+function canRewire(
+  link: LLink,
+  id: LGraphNode['id'] | undefined,
+  slot: number
+) {
+  return (
+    automaticLinks.has(link) &&
+    link.parentId == null &&
+    (link.origin_id !== id || link.origin_slot !== slot)
+  )
+}
+
+function connectedOutputZero(node: LGraphNode, slot: number) {
+  return node.getInputLink(slot)?.origin_slot === 0
+    ? node.getInputNode(slot)
+    : null
+}
+
+function createChatInput(generator: LGraphNode, promptSlot: number) {
+  const graph = generator.graph
+  if (!graph || promptSlot < 0 || generator.isInputConnected(promptSlot)) return
+  const input = LiteGraph.createNode('ChatInput')
+  if (!input) return
+  input.pos = [generator.pos[0] - 300, generator.pos[1]]
+  graph.add(input)
+  if (input.connect(0, generator, promptSlot)) return input
+  graph.remove(input)
+}
+
 export function connectChat(node: LGraphNode) {
-  const graph = node.graph
-  if (!graph) return ''
-  const textSlot = node.findInputSlot('text')
-  const source = node.getInputNode(textSlot)
-  const generator =
-    source &&
-    generators.has(source.type) &&
-    node.getInputLink(textSlot)?.origin_slot === 0
-      ? source
-      : null
-  const promptSlot = generator?.findInputSlot('prompt') ?? -1
-  const promptLink = generator?.getInputLink(promptSlot)
-  let input =
-    promptLink?.origin_slot === 0 ? generator?.getInputNode(promptSlot) : null
-  let draft = ''
-  if (generator && promptSlot >= 0 && !generator.isInputConnected(promptSlot)) {
-    const value = generator.widgets?.find(
-      ({ name }) => name === 'prompt'
-    )?.value
-    const candidate = LiteGraph.createNode('ChatInput')
-    if (candidate) {
-      candidate.pos = [generator.pos[0] - 300, generator.pos[1]]
-      graph.add(candidate)
-      if (candidate.connect(0, generator, promptSlot)) {
-        input = candidate
-        draft = typeof value === 'string' ? value : ''
-      } else {
-        graph.remove(candidate)
-      }
-    }
-  }
-  const chatInput = input?.type === 'ChatInput' ? input : null
-  if (generator) wireChatInput(generator, 'model_state', chatInput, 1)
+  const source = connectedOutputZero(node, node.findInputSlot('text'))
+  const generator = source && generators.has(source.type) ? source : null
+  const { chatInput, draft } = generator
+    ? resolveChatInput(generator)
+    : { chatInput: null, draft: '' }
   wireChatInput(node, 'model_state', chatInput ? generator : null, 2)
   wireChatInput(node, 'user_message', chatInput, 0)
   return draft
+}
+
+function resolveChatInput(generator: LGraphNode) {
+  const slot = generator.findInputSlot('prompt')
+  const created = createChatInput(generator, slot)
+  const input = created ?? connectedOutputZero(generator, slot)
+  const chatInput = input?.type === 'ChatInput' ? input : null
+  wireChatInput(generator, 'model_state', chatInput, 1)
+  const value =
+    created && generator.widgets?.find(({ name }) => name === 'prompt')?.value
+  return { chatInput, draft: typeof value === 'string' ? value : '' }
 }
 
 export function restoreMessages(

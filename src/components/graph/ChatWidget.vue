@@ -6,12 +6,10 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import ChatTranscriptMessage from '@/components/graph/ChatTranscriptMessage.vue'
 import type { useChatNode } from '@/composables/node/useChatNode'
-import type { ChatMedia } from '@/schemas/chatSchema'
-import { api } from '@/scripts/api'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComponentWidget } from '@/types/domWidget'
-import { messageParts } from '@/utils/chatUtil'
 
 const { session, widget } = defineProps<{
   session: ReturnType<typeof useChatNode>
@@ -70,12 +68,6 @@ function confirmReset() {
   })
 }
 
-function mediaURL({ filename, subfolder, type }: ChatMedia) {
-  return api.apiURL(
-    '/view?' + new URLSearchParams({ filename, subfolder, type })
-  )
-}
-
 watch(messages, async () => {
   await nextTick()
   scrollToBottom()
@@ -100,47 +92,12 @@ useResizeObserver(content, scrollToBottom)
       @scroll.passive="onScroll"
     >
       <div ref="content">
-        <article
+        <ChatTranscriptMessage
           v-for="message in messages"
           :key="message.message_id"
-          class="chat-entry mb-4 border-l-2 border-(--color-border-default) pl-3"
-        >
-          <div class="text-xs text-muted-foreground">
-            {{ message.kind === 'user' ? t('chat.you') : t('chat.assistant') }}
-          </div>
-          <div class="wrap-anywhere whitespace-pre-wrap">
-            <template v-for="part in messageParts(message)" :key="part.key">
-              <template v-if="'text' in part">{{ part.text }}</template>
-              <div v-else class="chat-media">
-                <template v-for="(item, index) in part.items" :key="index">
-                  <img
-                    v-if="item.kind === 'image'"
-                    :src="mediaURL(item)"
-                    :alt="t('chat.generatedImage')"
-                    class="my-2 block max-w-full"
-                    @load="scrollToBottom"
-                  />
-                  <audio
-                    v-else-if="item.kind === 'audio'"
-                    :src="mediaURL(item)"
-                    class="my-2 block w-full"
-                    controls
-                    preload="metadata"
-                    @loadedmetadata="scrollToBottom"
-                  />
-                  <video
-                    v-else
-                    :src="mediaURL(item)"
-                    class="my-2 block max-w-full"
-                    controls
-                    preload="metadata"
-                    @loadedmetadata="scrollToBottom"
-                  />
-                </template>
-              </div>
-            </template>
-          </div>
-        </article>
+          :message="message"
+          @media-loaded="scrollToBottom"
+        />
       </div>
     </div>
     <p

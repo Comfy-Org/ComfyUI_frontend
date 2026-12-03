@@ -54,6 +54,32 @@ type ChatRun =
       answering: boolean
     }
 
+async function chatRequest<T>(
+  path: string,
+  read: (response: Response) => Promise<T>,
+  options?: RequestInit
+) {
+  try {
+    const response = await api.fetchApi(path, options)
+    if (!response.ok)
+      return {
+        ok: false,
+        error: new Error(`${path.split('?')[0]}: ${response.status}`)
+      } as const
+    return { ok: true, data: await read(response) } as const
+  } catch (error) {
+    return { ok: false, error } as const
+  }
+}
+
+function postChat(path: string, body: object) {
+  return chatRequest(path, async () => undefined, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
+}
+
 export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   const app = useApp()
   const messages = shallowRef<TranscriptMessage[]>([])
@@ -70,6 +96,10 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   }
   function isQueueing(promptId: string) {
     return run.value.phase === 'queueing' && run.value.promptId === promptId
+  }
+  function turnFor(promptId: string) {
+    const current = activeTurn()
+    return current?.promptId === promptId ? current : undefined
   }
   const listeners = new AbortController()
   let historyFilename: string | null = null
@@ -117,42 +147,42 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     }
   })
 
-  async function loadHistory(force = false) {
-    if (
-      !node.graph ||
-      (run.value.phase !== 'idle' && run.value.phase !== 'loading')
+  function canLoadHistory() {
+    return (
+      !!node.graph &&
+      (run.value.phase === 'idle' || run.value.phase === 'loading')
     )
-      return
+  }
+
+  async function loadHistory(force = false) {
+    if (!canLoadHistory()) return
     const name = filename()
     if (!force && historyFilename === name) return
     const request = ++historyRequest
     run.value = { phase: 'loading' }
-    try {
-      const response = await api.fetchApi(
-        `/chat/history?filename=${encodeURIComponent(name)}`
-      )
-      if (!response.ok) {
-        if (request === historyRequest)
-          reportFailure(
-            new Error(`Chat history: ${response.status}`),
-            t('chat.historyFailed')
-          )
-        return
-      }
-      const history = z.array(zChatHistoryMessage).parse(await response.json())
-      if (request !== historyRequest || name !== filename()) return
-      messages.value = restoreMessages(
-        history,
-        historyFilename === name ? messages.value : []
-      )
-      historyFilename = name
-    } catch (problem) {
-      if (request === historyRequest)
-        reportFailure(problem, t('chat.historyFailed'))
-    } finally {
-      if (request === historyRequest && run.value.phase === 'loading')
-        run.value = { phase: 'idle' }
+    const result = await chatRequest(
+      `/chat/history?filename=${encodeURIComponent(name)}`,
+      async (response) =>
+        z.array(zChatHistoryMessage).parse(await response.json())
+    )
+    if (request !== historyRequest) return
+    run.value = { phase: 'idle' }
+    if (!result.ok) {
+      reportFailure(result.error, t('chat.historyFailed'))
+      return
     }
+    if (name === filename()) restoreHistory(name, result.data)
+  }
+
+  function restoreHistory(
+    name: string,
+    history: Parameters<typeof restoreMessages>[0]
+  ) {
+    messages.value = restoreMessages(
+      history,
+      historyFilename === name ? messages.value : []
+    )
+    historyFilename = name
   }
 
   function output(message: ChatMessage) {
@@ -177,40 +207,27 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     if (!current?.waiter || current.answering || current.stopping) return
     const waiter = current.waiter
     run.value = { ...current, initial: null, answering: true }
-    try {
-      const response = await api.fetchApi('/chat/input', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt_id: waiter.prompt_id,
-          request_id: waiter.request_id,
-          client_id: api.clientId,
-          text
-        })
-      })
-      const updated = activeTurn()
-      if (updated?.promptId !== current.promptId) return
-      if (!response.ok) {
-        reportFailure(
-          new Error(`Chat input: ${response.status}`),
-          t('chat.sendFailed')
-        )
-        return
-      }
-      if (draft.value === text) draft.value = ''
-      if (updated.waiter?.request_id === waiter.request_id)
-        run.value = { ...updated, waiter: null }
-    } catch (problem) {
-      if (activeTurn()?.promptId === current.promptId)
-        reportFailure(problem, t('chat.sendFailed'))
-    } finally {
-      const updated = activeTurn()
-      if (updated?.promptId === current.promptId) {
-        run.value = { ...updated, answering: false }
-        if (updated.initial !== null && updated.waiter)
-          void submitWaiting(updated.initial)
-      }
-    }
+    const result = await postChat('/chat/input', {
+      prompt_id: waiter.prompt_id,
+      request_id: waiter.request_id,
+      client_id: api.clientId,
+      text
+    })
+    const updated = activeTurn()
+    if (updated?.promptId !== current.promptId) return
+    run.value = { ...updated, answering: false }
+    if (result.ok) acceptAnswer(updated, waiter, text)
+    else reportFailure(result.error, t('chat.sendFailed'))
+  }
+
+  function acceptAnswer(
+    current: Extract<ChatRun, { phase: 'turn' }>,
+    waiter: ChatWaiter,
+    text: string
+  ) {
+    if (draft.value === text) draft.value = ''
+    if (current.waiter?.request_id === waiter.request_id)
+      run.value = { ...current, answering: false, waiter: null }
   }
 
   async function send() {
@@ -275,18 +292,22 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
           })
           .catch(reject)
       })
-      if (listeners.signal.aborted) return
-      const current = activeTurn()
-      if (current?.promptId === promptId && accepted) {
-        run.value = { ...current, accepted: true }
-      } else if (isQueueing(promptId) || current?.promptId === promptId) {
-        error.value ||= t('chat.queueFailed')
-        run.value = { phase: 'idle' }
-        void loadHistory()
-      }
+      settleSubmission(promptId, accepted)
     } catch (problem) {
       reportFailure(problem, t('chat.queueFailed'))
       run.value = { phase: 'idle' }
+    }
+  }
+
+  function settleSubmission(promptId: string, accepted: boolean) {
+    if (listeners.signal.aborted) return
+    const current = activeTurn()
+    if (current?.promptId === promptId && accepted) {
+      run.value = { ...current, accepted: true }
+    } else if (isQueueing(promptId) || current?.promptId === promptId) {
+      error.value ||= t('chat.queueFailed')
+      run.value = { phase: 'idle' }
+      void loadHistory()
     }
   }
 
@@ -301,11 +322,7 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     )
       return
     historyRequest++
-    messages.value = restoreMessages(
-      waiter.history,
-      historyFilename === waiter.filename ? messages.value : []
-    )
-    historyFilename = waiter.filename
+    restoreHistory(waiter.filename, waiter.history)
     run.value = {
       ...current,
       accepted: true,
@@ -318,35 +335,33 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   async function resume() {
     const current = activeTurn()
     if (!current || !api.clientId) return
+    const result = await chatRequest(
+      `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
+      async (response) => z.array(zChatWaiter).parse(await response.json())
+    )
+    if (activeTurn() !== current) return
+    if (!result.ok) {
+      reportFailure(result.error, t('chat.resumeFailed'))
+      return
+    }
+    const waiter = result.data.find(
+      (item) =>
+        item.prompt_id === current.promptId && item.node_id === current.nodeId
+    )
+    if (waiter) waiting(waiter)
+    else await reconcileJob(current)
+  }
+
+  async function reconcileJob(current: Extract<ChatRun, { phase: 'turn' }>) {
     try {
-      const response = await api.fetchApi(
-        `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`
-      )
-      if (!response.ok) {
-        if (activeTurn() === current)
-          reportFailure(
-            new Error(`Chat waiting: ${response.status}`),
-            t('chat.resumeFailed')
-          )
-        return
-      }
-      const waiters = z.array(zChatWaiter).parse(await response.json())
-      const waiter = waiters.find(
-        (item) =>
-          item.prompt_id === current.promptId && item.node_id === current.nodeId
-      )
+      const job = await api.getJobDetail(current.promptId)
       if (activeTurn() !== current) return
-      if (waiter) waiting(waiter)
-      else {
-        const job = await api.getJobDetail(current.promptId)
-        if (activeTurn() !== current) return
-        if (job && ['completed', 'cancelled', 'failed'].includes(job.status)) {
-          finish(
-            current.promptId,
-            job.status === 'failed' ? t('chat.executionFailed') : ''
-          )
-          await loadHistory(true)
-        }
+      if (job && ['completed', 'cancelled', 'failed'].includes(job.status)) {
+        finish(
+          current.promptId,
+          job.status === 'failed' ? t('chat.executionFailed') : ''
+        )
+        await loadHistory(true)
       }
     } catch (problem) {
       if (activeTurn() === current)
@@ -360,28 +375,32 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     run.value = { ...current, stopping: true }
     try {
       const result = await api.cancelJob(current.promptId)
-      if (activeTurn()?.promptId !== current.promptId) return
-      if (!result) {
-        reportFailure(
-          new Error('Chat cancellation failed'),
-          t('chat.stopFailed')
-        )
-        return
-      }
-      if (
-        result.cancelled &&
-        executingPromptId !== current.promptId &&
-        !current.seen.size
-      )
-        finish(current.promptId)
-      else await resume()
+      await settleCancellation(current.promptId, result?.cancelled)
     } catch (problem) {
-      if (activeTurn()?.promptId === current.promptId)
+      if (turnFor(current.promptId))
         reportFailure(problem, t('chat.stopFailed'))
     } finally {
-      const updated = activeTurn()
-      if (updated?.promptId === current.promptId)
-        run.value = { ...updated, stopping: false }
+      const updated = turnFor(current.promptId)
+      if (updated) run.value = { ...updated, stopping: false }
+    }
+  }
+
+  async function settleCancellation(
+    promptId: string,
+    cancelled: boolean | undefined
+  ) {
+    const current = activeTurn()
+    if (current?.promptId !== promptId) return
+    if (cancelled === undefined) {
+      reportFailure(new Error('Chat cancellation failed'), t('chat.stopFailed'))
+    } else if (
+      cancelled &&
+      executingPromptId !== promptId &&
+      !current.seen.size
+    ) {
+      finish(promptId)
+    } else {
+      await reconcileJob(current)
     }
   }
 
@@ -390,31 +409,17 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     const name = filename()
     run.value = { phase: 'resetting' }
     error.value = ''
-    try {
-      const response = await api.fetchApi('/chat/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: name })
-      })
-      if (listeners.signal.aborted) return
-      if (!response.ok) {
-        reportFailure(
-          new Error(`Chat reset: ${response.status}`),
-          t('chat.resetFailed')
-        )
-        return
-      }
-      messages.value = []
+    const result = await postChat('/chat/reset', { filename: name })
+    if (listeners.signal.aborted) return
+    if (result.ok) {
+      restoreHistory(name, [])
       draft.value = ''
-      historyFilename = name
       historyRequest++
-    } catch (problem) {
-      if (!listeners.signal.aborted)
-        reportFailure(problem, t('chat.resetFailed'))
-    } finally {
-      run.value = { phase: 'idle' }
-      if (name !== filename()) void loadHistory()
+    } else {
+      reportFailure(result.error, t('chat.resetFailed'))
     }
+    run.value = { phase: 'idle' }
+    if (name !== filename()) void loadHistory()
   }
 
   const options = { signal: listeners.signal }
