@@ -5737,6 +5737,11 @@
     "askAgentAboutAll": "Ask agent about {count} issue | Ask agent about all {count} issues",
     "resetToDefault": "Reset to default",
     "resetAllParameters": "Reset all parameters",
+    "valueControls": {
+      "title": "VALUE CONTROLS",
+      "setAllFixed": "Set all to fixed",
+      "modeFor": "Control mode for {item}"
+    },
     "missingNodePacks": {
       "title": "Missing Node Packs",
       "unsupportedTitle": "Unsupported Node Packs",

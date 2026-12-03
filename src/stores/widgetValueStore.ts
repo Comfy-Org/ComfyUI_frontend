@@ -61,6 +61,11 @@ export interface WidgetRenderState {
   tooltip?: string
 }
 
+export interface WidgetControlLink {
+  targetId: WidgetId
+  controlId: WidgetId
+}
+
 interface WidgetRestorationState {
   positional: readonly WidgetValue[]
   named?: Readonly<Record<string, WidgetValue>>
@@ -371,6 +376,16 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     const { graphId } = parseWidgetId(widgetId)
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
+
+  /** Every widget in a root graph that a control widget drives, with that control. */
+  function getWidgetControls(graphId: UUID): WidgetControlLink[] {
+    const widgets = graphWidgets.value.get(graphId)
+    if (!widgets) return []
+    return [...widgets].flatMap(([targetId, { render }]) =>
+      render.control ? [{ targetId, controlId: render.control }] : []
+    )
+  }
+
   /** Writes the given render facts for a widget, skipping the write when none changed. */
   function setWidgetRenderFacts(
     widgetId: WidgetId,
@@ -645,6 +660,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     getRestoredWidgetValue,
     getWidget: pureRead(getWidget),
     getWidgetRenderState: pureRead(getWidgetRenderState),
+    getWidgetControls: pureRead(getWidgetControls),
     setWidgetRenderFacts,
     getWidgetVisibility: pureRead(getWidgetVisibility),
     setValue,

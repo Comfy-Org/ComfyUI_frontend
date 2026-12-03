@@ -2,18 +2,22 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useFavoritedWidgetsStore } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 import type { ValidFavoritedWidget } from '@/renderer/extensions/propertiesPanel/favoritedWidgetsStore'
 
 import { searchWidgets } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
+import SectionValueControls from './SectionValueControls.vue'
 import SectionWidgets from './SectionWidgets.vue'
 
+const canvasStore = useCanvasStore()
 const favoritedWidgetsStore = useFavoritedWidgetsStore()
 const searchQuery = ref('')
+const searchedQuery = ref('')
 const { t } = useI18n()
 
-const isSearching = ref(false)
+const isSearching = computed(() => searchedQuery.value.trim().length > 0)
 
 const favoritedWidgets = computed(
   () => favoritedWidgetsStore.validFavoritedWidgets
@@ -30,7 +34,7 @@ const searchedFavoritedWidgets = shallowRef<ValidFavoritedWidget[]>(
 )
 
 async function searcher(query: string) {
-  isSearching.value = query.trim().length > 0
+  searchedQuery.value = query
   searchedFavoritedWidgets.value = searchWidgets(favoritedWidgets.value, query)
 }
 
@@ -94,4 +98,10 @@ function handleReorder({
       </div>
     </template>
   </SectionWidgets>
+  <SectionValueControls
+    v-if="canvasStore.rootGraphId"
+    :graph-id="canvasStore.rootGraphId"
+    :query="searchedQuery"
+    class="border-b"
+  />
 </template>
