@@ -956,7 +956,8 @@ export const useAgentConversationStore = defineStore(
     function commitAsk(
       askId: string,
       owner: string,
-      committed: AskUserResolution
+      committed: AskUserResolution,
+      onResolutionExpired?: () => void
     ): void {
       if (!activeTurnOwnsAsk(askId) || owner !== threadKey()) {
         retireAsk(askId, committed, owner)
@@ -965,10 +966,10 @@ export const useAgentConversationStore = defineStore(
       clearAskResolutionWatchdog(askId)
       askResolutionWatchdogs.set(
         askId,
-        setTimeout(
-          () => retireAsk(askId, committed, owner),
-          ASK_RESOLUTION_GRACE_MS
-        )
+        setTimeout(() => {
+          onResolutionExpired?.()
+          retireAsk(askId, committed, owner)
+        }, ASK_RESOLUTION_GRACE_MS)
       )
     }
 

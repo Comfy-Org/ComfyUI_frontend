@@ -3527,22 +3527,40 @@ describe('useAgentSession (v1 composition root)', () => {
     // commitAsk arms a grace timer when the turn is still attached, because
     // the resolution frame is the normal release and can be lost. Nothing else
     // would ever re-enable the card.
-    it('retires a committed answer whose resolution frame never arrives', async () => {
-      vi.useFakeTimers()
-      try {
-        const { session } = await parkedOnApproval()
-        await session.answerAsk('turn-1:call-1', { selected: ['run'] })
-        expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
-        expect(cardOnScreen()).toBe(true)
+    it.for([true, false])(
+      'expires an answer without a resolution frame with canonical receipt %s',
+      async (canonical) => {
+        vi.useFakeTimers()
+        try {
+          const { session, answerAsk } = await parkedOnApproval()
+          if (!canonical)
+            answerAsk.mockResolvedValueOnce({
+              status: 'answered',
+              selected: []
+            })
+          await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+          expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
+          expect(cardOnScreen()).toBe(true)
 
-        await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
+          await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
 
-        expect(cardOnScreen()).toBe(false)
-        expect(session.answeringAskIds.value.size).toBe(0)
-      } finally {
-        vi.useRealTimers()
+          expect(cardOnScreen()).toBe(false)
+          expect(session.answeringAskIds.value.size).toBe(0)
+          expect(session.notices.value).toEqual(
+            canonical
+              ? []
+              : [
+                  {
+                    level: 'error',
+                    text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
+                  }
+                ]
+          )
+        } finally {
+          vi.useRealTimers()
+        }
       }
-    })
+    )
 
     // The server commits the FIRST answer and takes later ones with 202 while
     // replaying the stored selection, so another tab can decide this card. The
@@ -4976,49 +4994,62 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toEqual([])
   })
 
-  it('ignores an approval replay while its answer is still submitting after settlement', async () => {
-    const askId = 'turn-1:call-1'
-    let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
-    const rest = fakeRest({
-      answerAsk: vi.fn(
-        () =>
-          new Promise<AgentAnswerReceipt>((resolve) => {
-            finishAnswer = resolve
-          })
-      ),
-      getMessages: vi.fn(
-        async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go'),
-          historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
-        ]
-      )
-    })
-    const { source, emit, status } = fakeEvents()
-    const session = useAgentSession({ rest, events: source })
-    session.start({ restore: false })
-    status(true)
-    await session.sendMessage('go')
-    emit(runApproval('msg-1'))
-    const answering = session.answerAsk(askId, { selected: ['run'] })
-
-    status(false)
-    status(true)
-    await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
-    const store = useAgentConversationStore()
-    expect(store.submittedAskAnswer(askId)).toBeUndefined()
-    expect(store.isAskAnswerRequestInFlight(askId)).toBe(true)
-
-    emit(runApproval('msg-1'))
-    expect(reportError).not.toHaveBeenCalledWith(
-      expect.any(Error),
-      expect.objectContaining({
-        errorType: 'failure_delivering_agent_approval_ask'
+  it.for(['run', 'cancel'] as const)(
+    'ignores a replay while a late answer is still submitting and the receipt commits %s',
+    async (selected) => {
+      const askId = 'turn-1:call-1'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
+          ]
+        )
       })
-    )
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      const answering = session.answerAsk(askId, { selected: ['run'] })
 
-    finishAnswer({ status: 'answered', selected: ['run'] })
-    await expect(answering).resolves.toBe(true)
-  })
+      status(false)
+      status(true)
+      await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
+      const store = useAgentConversationStore()
+      expect(store.submittedAskAnswer(askId)).toBeUndefined()
+      expect(store.isAskAnswerRequestInFlight(askId)).toBe(true)
+
+      emit(runApproval('msg-1'))
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'failure_delivering_agent_approval_ask'
+        })
+      )
+
+      finishAnswer({ status: 'answered', selected: [selected] })
+      await expect(answering).resolves.toBe(selected === 'run')
+      expect(session.notices.value).toEqual(
+        selected === 'run'
+          ? []
+          : [
+              {
+                level: 'error',
+                text: enMessages.agent.runApproval.answerSuperseded
+              }
+            ]
+      )
+    }
+  )
 
   it('(g5a) recovery preserves every persisted assistant row in a turn', async () => {
     const rest = fakeRest({

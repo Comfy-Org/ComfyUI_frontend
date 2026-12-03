@@ -390,6 +390,8 @@ function isRetryableAnswerFailure(error: unknown): boolean {
 }
 
 type CommittedAnswerSource = Parameters<typeof toAskResolution>[0]
+type SubmissionKind = 'runApproval' | 'askUser' | 'deleteApproval' | 'unknown'
+
 type AnswerReceiptSource =
   | AgentAnswerReceipt
   | ZodInfer<typeof zAgentAskConflict>
@@ -1884,7 +1886,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       }
       conversationStore.takeSubmittedAskAnswer(askId)
     }
-    const runApprovalAnswer = conversationStore.askKind(askId) === 'runApproval'
+    const askKind = conversationStore.askKind(askId) ?? 'unknown'
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
     conversationStore.setAskAnswering(askId, true)
     const answerChannelEpoch = resolutionChannelEpoch
@@ -1902,7 +1904,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         answer,
         currentThreadId,
         receipt,
-        runApprovalAnswer,
+        askKind,
         resolutionChannelDropped
       })
     } catch (error) {
@@ -1911,7 +1913,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           error,
           askId,
           currentThreadId,
-          runApprovalAnswer,
+          askKind === 'runApproval',
           resolutionChannelWasLost()
         )
       return false
@@ -1925,17 +1927,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     answer,
     currentThreadId,
     receipt,
-    runApprovalAnswer,
+    askKind,
     resolutionChannelDropped
   }: {
     askId: string
     answer: AgentAnswerRequest
     currentThreadId: string
     receipt: AgentAnswerReceipt
-    runApprovalAnswer: boolean
+    askKind: SubmissionKind
     resolutionChannelDropped: () => boolean
   }): boolean {
-    if (!receiptNamesCommittedAnswer(receipt, runApprovalAnswer))
+    if (!receiptNamesCommittedAnswer(receipt, askKind === 'runApproval'))
       return commitStatusOnlyAskReceipt({
         askId,
         answer,
@@ -1947,7 +1949,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const superseded =
       committed.status === 'answered' &&
       isSupersededAnswer(answer, committed, Array.isArray(receipt.selected))
-    reportSupersededAnswer(askId, receipt)
+    reportSupersededAnswer(askId, receipt, { answer, kind: askKind })
     conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     conversationStore.commitAsk(askId, currentThreadId, committed)
@@ -1984,8 +1986,16 @@ export function useAgentSession(deps: AgentSessionDeps) {
       reportAcceptedRecoveredAnswer(askId, channelDropped)
     conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
-    conversationStore.commitAsk(askId, currentThreadId, { status: 'retired' })
-    if (resolutionStillPending && !channelDropped) {
+    const awaitResolution = resolutionStillPending && !channelDropped
+    conversationStore.commitAsk(
+      askId,
+      currentThreadId,
+      { status: 'retired' },
+      awaitResolution
+        ? () => reportAcceptedRecoveredAnswer(askId, true)
+        : undefined
+    )
+    if (awaitResolution) {
       conversationStore.recordAskAnswer(askId, answer, currentThreadId)
       conversationStore.markAskAwaitingResolution(askId, 'accepted')
     }
@@ -2151,12 +2161,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function reportSupersededAnswer(
     askId: string,
-    source: CommittedAnswerSource
+    source: CommittedAnswerSource,
+    submittedFallback?: { answer: AgentAnswerRequest; kind: SubmissionKind }
   ): void {
     if (!namesCommittedAnswer(source)) return
     const committed = toAskResolution(source)
     if (committed.status !== 'answered') return
-    const submitted = conversationStore.takeSubmittedAskAnswer(askId)
+    const submitted =
+      conversationStore.takeSubmittedAskAnswer(askId) ?? submittedFallback
     if (submitted === undefined) return
     const selectionKnown = Array.isArray(source.selected)
     const changes = diffAnswers(submitted.answer, committed, selectionKnown)
@@ -2410,7 +2422,6 @@ export function useAgentSession(deps: AgentSessionDeps) {
       event.data.thread_id
     )
     recordDeliveredAsk(event.data.ask_id)
-    conversationStore.clearSocketAskDelivery(event.data.ask_id)
     onAskResolved?.(event.data.ask_id)
   }
 
