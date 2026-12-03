@@ -627,8 +627,8 @@ const openTutorial = (template: TemplateInfo) => {
   }
 }
 
-// The colon keeps placeholder ids apart from catalog category ids
-const PLACEHOLDER_ID_PREFIX = 'placeholder:'
+// Matches skeleton nav ids only: generated category ids always contain a hyphen
+const PLACEHOLDER_ID = /^placeholder:(all|basics|[123])$/
 
 // Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
@@ -636,12 +636,12 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   if (isLoading.value) {
     return [
       {
-        id: `${PLACEHOLDER_ID_PREFIX}all`,
+        id: 'placeholder:all',
         label: 'All Templates',
         icon: 'icon-[lucide--layout-grid]'
       },
       {
-        id: `${PLACEHOLDER_ID_PREFIX}basics`,
+        id: 'placeholder:basics',
         label: 'Basics',
         icon: 'icon-[lucide--graduation-cap]'
       },
@@ -649,12 +649,12 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
         title: 'Generation Type',
         items: [
           {
-            id: `${PLACEHOLDER_ID_PREFIX}1`,
+            id: 'placeholder:1',
             label: '...',
             icon: 'icon-[lucide--loader-2]'
           },
           {
-            id: `${PLACEHOLDER_ID_PREFIX}2`,
+            id: 'placeholder:2',
             label: '...',
             icon: 'icon-[lucide--loader-2]'
           }
@@ -664,7 +664,7 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
         title: 'Closed Source Models',
         items: [
           {
-            id: `${PLACEHOLDER_ID_PREFIX}3`,
+            id: 'placeholder:3',
             label: '...',
             icon: 'icon-[lucide--loader-2]'
           }
@@ -1638,7 +1638,7 @@ const activeDetailCloudUrl = computed(() => {
 // Maps a loading placeholder picked in the sidebar to its loaded category
 function categoryForPlaceholder(placeholderId: string) {
   const basics =
-    placeholderId === `${PLACEHOLDER_ID_PREFIX}basics`
+    placeholderId === 'placeholder:basics'
       ? workflowTemplatesStore.navGroupedTemplates.find(
           (item) => 'id' in item && item.id.startsWith('basics-')
         )
@@ -1653,9 +1653,10 @@ const { isLoading } = useAsyncState(
       loadTemplates(),
       workflowTemplatesStore.loadWorkflowTemplates()
     ])
-    if (selectedNavItem.value?.startsWith(PLACEHOLDER_ID_PREFIX)) {
-      selectedNavItem.value = categoryForPlaceholder(selectedNavItem.value)
-    } else if (selectedNavItem.value === initialCategory) {
+    const selected = selectedNavItem.value
+    if (selected && PLACEHOLDER_ID.test(selected)) {
+      selectedNavItem.value = categoryForPlaceholder(selected)
+    } else if (selected === initialCategory) {
       selectedNavItem.value =
         workflowTemplatesStore.resolveCategoryId(initialCategory)
     }
