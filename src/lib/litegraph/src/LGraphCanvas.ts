@@ -67,6 +67,7 @@ import {
   applyLogicalCanvasStyle,
   applyViewport,
   measureViewport,
+  measureViewportFromElement,
   readBrowserDpr
 } from '@/renderer/core/canvas/canvasViewport'
 import { useLinkStore } from '@/stores/linkStore'
@@ -108,7 +109,12 @@ import { LGraphNode } from './LGraphNode'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
-import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
+import {
+  inputHasLink,
+  nodeLinkIds,
+  outputLinks,
+  slotLinkIds
+} from './node/slotLinks'
 import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
@@ -132,6 +138,7 @@ import { layoutGraphLinkBadges } from './canvas/linkBadgeRenderer'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
+  getSlotLinksToHide,
   getVisibleRerouteLink,
   hideLink,
   hideLinks,
@@ -5034,6 +5041,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   draw(force_canvas?: boolean, force_bgcanvas?: boolean): void {
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
+    if (readBrowserDpr() !== this.dpr) {
+      const vp = measureViewportFromElement(this.canvas)
+      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
+        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
+        applyViewport(vp, this.canvas, this.bgcanvas, this)
+        force_canvas = force_bgcanvas = true
+      }
+    }
+
     const now = LiteGraph.getTime()
     this.render_time = (now - this.last_draw_time) * 0.001
     this.last_draw_time = now
@@ -5120,7 +5136,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     clearTextMeasureCache()
     this.dirty_canvas = false
 
-    const { ctx, canvas } = this
+    const { ctx, canvas, dpr } = this
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     if (
       'start2D' in ctx &&
@@ -5161,7 +5178,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         : undefined
       this.drawBackCanvas(false, nodesInFrameOrder, nodesGraph)
     } else {
-      const { dpr } = this
       ctx.drawImage(
         this.bgcanvas,
         0,
@@ -8640,6 +8656,28 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             : node.isInputConnected(slot.slot)
           if (slotConnected) {
             menu_info.push({ content: 'Disconnect Links', slot })
+          }
+
+          const { graph } = node
+          if (graph) {
+            const scope = graphScopeOf(graph)
+            const direction = slot.output ? 'output' : 'input'
+            const linksToHide = () =>
+              getSlotLinksToHide(
+                scope,
+                direction,
+                slotLinkIds(graph, node.id, direction, slot.slot)
+              )
+            const toHide = linksToHide()
+            if (toHide) {
+              menu_info.push({
+                content: toHide.label,
+                callback: () => {
+                  const current = linksToHide()
+                  if (current) hideLinks(this, scope, current.linkIds)
+                }
+              })
+            }
           }
 
           const _slot = slot.input || slot.output
