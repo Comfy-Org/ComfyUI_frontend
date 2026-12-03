@@ -12,7 +12,7 @@
     "tsConfig": { "fileName": "tsconfig.json" },
     "tsPreCompilationDeps": true,
     "includeOnly": {
-      "path": "^(src|e2e|node_modules|\\.\\.)/|^[^/]+\\.ts$"
+      "path": "^(src|e2e|node_modules|\\.\\.)/|^[^/]+\\.[cm]?[jt]s$"
     },
     "doNotFollow": { "path": "node_modules" },
     "enhancedResolveOptions": {

@@ -4,6 +4,9 @@ import { escapeRegExp } from 'es-toolkit'
 import jobQueue from './docs/architecture/domains/records/job-queue.domain.json' with { type: 'json' }
 
 const testFile = '\\.(test|spec|stories)\\.ts$|/__tests?__/|/test/'
+const sourceRoots =
+  'src|__mocks__|packages|scripts|tools|browser_tests|build|\\.storybook|node_modules'
+const rootSourceFile = '[^/]+\\.[cm]?[jt]s$'
 
 export default {
   forbidden: [
@@ -74,10 +77,11 @@ export default {
     tsPreCompilationDeps: true,
     doNotFollow: { path: 'node_modules' },
     includeOnly: {
-      path: '^(src|__mocks__|packages|scripts|tools|browser_tests|build|\\.storybook|\\.github/scripts|node_modules)/|^[^/]+\\.m?ts$'
+      path: `^(${sourceRoots}|\\.github/scripts)/|^${rootSourceFile}`
     },
     exclude: {
       path: [
+        `^(?!(${sourceRoots}|\\.github)(/|$)|${rootSourceFile})`,
         '^src/__ecs_matrix__/',
         '^packages/[^/]+/(dist|dist-types)/',
         '^(apps|packages|tools)/[^/]+/node_modules/'
