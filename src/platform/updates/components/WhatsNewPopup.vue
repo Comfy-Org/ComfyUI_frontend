@@ -98,7 +98,7 @@ watch(
 // A different note (for example after an account switch on Cloud) gets its
 // own chance to show; the store's "seen" rules still decide whether it does.
 watch(
-  () => latestRelease.value?.id,
+  () => latestRelease.value?.document_id ?? latestRelease.value?.id,
   () => {
     isDismissed.value = false
   }

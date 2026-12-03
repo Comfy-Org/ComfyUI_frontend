@@ -209,15 +209,33 @@ export const useReleaseStore = defineStore('release', () => {
     return !hasSeenWhatsNew(recentRelease.value)
   })
 
-  // A targeted note can share its version with the general note, so "seen"
-  // is tracked by note ID. Users who dismissed a note before the ID was
-  // recorded (NoteId 0) fall back to the version check.
+  // Dismissed notes are remembered by their CMS document ID, which every
+  // locale of a note shares and a republish keeps. A targeted note can share
+  // its version with the general note, so it never inherits the general
+  // note's dismissal through the version check below. That check remains for
+  // untargeted notes, which covers dismissals recorded before document IDs
+  // were stored and APIs that do not send them yet.
   function hasSeenWhatsNew(release: ReleaseNote): boolean {
-    if (releaseStatus.value !== "what's new seen") return false
-    const seenNoteId = settingStore.get('Comfy.Release.NoteId')
-    return seenNoteId
-      ? seenNoteId === release.id
-      : releaseVersion.value === release.version
+    const seenNoteIds = settingStore.get('Comfy.Release.SeenNoteIds') ?? []
+    if (release.document_id && seenNoteIds.includes(release.document_id)) {
+      return true
+    }
+    if (release.targeted) return false
+    return (
+      releaseStatus.value === "what's new seen" &&
+      releaseVersion.value === release.version
+    )
+  }
+
+  // Bounded so the setting cannot grow without limit; the oldest entries are
+  // dropped first, and only notes still being served can matter.
+  const MAX_SEEN_NOTE_IDS = 20
+
+  function rememberSeenNote(documentId: string): string[] {
+    const seenNoteIds = settingStore.get('Comfy.Release.SeenNoteIds') ?? []
+    return [...seenNoteIds.filter((id) => id !== documentId), documentId].slice(
+      -MAX_SEEN_NOTE_IDS
+    )
   }
 
   const shownSurfaces = new Set<string>()
@@ -306,11 +324,14 @@ export const useReleaseStore = defineStore('release', () => {
       return
     }
 
+    const documentId = release.document_id
     await settingStore.setMany({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': "what's new seen",
       'Comfy.Release.Timestamp': Date.now(),
-      'Comfy.Release.NoteId': release.id
+      ...(documentId
+        ? { 'Comfy.Release.SeenNoteIds': rememberSeenNote(documentId) }
+        : {})
     })
     reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen')
   }

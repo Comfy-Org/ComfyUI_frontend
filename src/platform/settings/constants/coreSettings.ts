@@ -1225,10 +1225,10 @@ export const CORE_SETTINGS: SettingParams[] = [
     defaultValue: 0
   },
   {
-    id: 'Comfy.Release.NoteId',
-    name: "Last seen What's New note ID",
+    id: 'Comfy.Release.SeenNoteIds',
+    name: "Dismissed What's New note document IDs",
     type: 'hidden',
-    defaultValue: 0
+    defaultValue: []
   },
 
   /**

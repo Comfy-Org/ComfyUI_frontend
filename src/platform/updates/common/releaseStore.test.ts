@@ -587,18 +587,56 @@ describe('useReleaseStore', () => {
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': "what's new seen",
-        'Comfy.Release.Timestamp': expect.any(Number),
-        'Comfy.Release.NoteId': 1
+        'Comfy.Release.Timestamp': expect.any(Number)
       })
+    })
+
+    it('remembers the closed note by document ID, newest last and bounded', async () => {
+      const settingStore = useSettingStore()
+      const earlier = Array.from({ length: 20 }, (_, i) => `doc-${i}`)
+      vi.mocked(settingStore.get).mockImplementation((key: string) => {
+        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
+        if (key === 'Comfy.Release.SeenNoteIds') return earlier
+        return null
+      })
+      const store = useReleaseStore()
+      store.releases = [{ ...mockRelease, document_id: 'doc-3' }]
+
+      await store.handleWhatsNewSeen('1.2.0')
+
+      const saved = vi.mocked(settingStore.setMany).mock.calls[0][0]
+      expect(saved['Comfy.Release.SeenNoteIds']).toEqual([
+        ...earlier.filter((id) => id !== 'doc-3'),
+        'doc-3'
+      ])
     })
   })
 
   describe("What's New seen tracking", () => {
-    function seen(settings: Record<string, string | number>) {
+    const general = {
+      ...mockRelease,
+      id: 3760,
+      document_id: 'doc-general',
+      targeted: false
+    }
+    const targeted = {
+      ...mockRelease,
+      id: 3761,
+      document_id: 'doc-targeted',
+      targeted: true
+    }
+
+    function seen(settings: {
+      version?: string
+      status?: string
+      noteIds?: string[]
+    }) {
       vi.mocked(useSettingStore().get).mockImplementation((key: string) => {
         if (key === 'Comfy.Notification.ShowVersionUpdates') return true
-        if (key === 'Comfy.Release.Status') return "what's new seen"
-        return settings[key] ?? null
+        if (key === 'Comfy.Release.Version') return settings.version ?? null
+        if (key === 'Comfy.Release.Status') return settings.status ?? null
+        if (key === 'Comfy.Release.SeenNoteIds') return settings.noteIds ?? []
+        return null
       })
     }
 
@@ -607,26 +645,54 @@ describe('useReleaseStore', () => {
       vi.mocked(compare).mockReturnValue(0)
     })
 
-    it('hides the note the user already closed', () => {
-      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 1 })
+    it('hides a note the user already closed', () => {
+      seen({ noteIds: ['doc-general'] })
       const store = useReleaseStore()
-      store.releases = [mockRelease]
+      store.releases = [general]
 
       expect(store.shouldShowPopup).toBe(false)
     })
 
-    it('shows a different note that shares the closed note version', () => {
-      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 1 })
+    it('keeps a closed note hidden in another language (new id, same document)', () => {
+      seen({ noteIds: ['doc-general'] })
       const store = useReleaseStore()
-      store.releases = [{ ...mockRelease, id: 2, content: 'Targeted note' }]
+      store.releases = [{ ...general, id: 3763 }]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('shows a targeted note to someone who closed that version before IDs were stored', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
+      const store = useReleaseStore()
+      store.releases = [targeted, general]
 
       expect(store.shouldShowPopup).toBe(true)
     })
 
-    it('falls back to the version for notes closed before IDs were stored', () => {
-      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 0 })
+    it('still hides an untargeted note closed before IDs were stored', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
       const store = useReleaseStore()
-      store.releases = [{ ...mockRelease, id: 2 }]
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('does not re-show the general note after a closed targeted note goes away', () => {
+      seen({
+        version: '1.2.0',
+        status: "what's new seen",
+        noteIds: ['doc-general', 'doc-targeted']
+      })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('falls back to the version when the API sends no document ID', () => {
+      seen({ version: '1.2.0', status: "what's new seen" })
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
 
       expect(store.shouldShowPopup).toBe(false)
     })
