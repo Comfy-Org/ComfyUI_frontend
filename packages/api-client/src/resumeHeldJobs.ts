@@ -17,7 +17,7 @@ export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
   | ({
       ok: false
-      reason: 'rejected' | 'malformed'
+      reason: 'rejected' | 'malformed' | 'unreachable'
       status: number
     } & HeldJobsResumed)
 
@@ -31,7 +31,8 @@ async function postResume(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
-  })
+  }).catch(() => undefined)
+  if (!res) return { ok: false, reason: 'unreachable', status: 0 } as const
   if (!res.ok) {
     return { ok: false, reason: 'rejected', status: res.status } as const
   }
