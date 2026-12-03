@@ -321,7 +321,7 @@ import {
   VUE_NODE_BODY
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
-import { writeWidgetRowTops } from '@/renderer/extensions/vueNodes/layout/widgetRowTops'
+import { useLegacyWidgetRowGeometry } from '@/renderer/extensions/vueNodes/widgets/composables/useLegacyWidgetRowGeometry'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
@@ -1076,11 +1076,11 @@ watch(
   { immediate: true }
 )
 watch(bodyLayout, () => canvasStore.canvas?.setDirty(true, true))
-watch(
-  [lgraphNode, bodyLayout, gridRows, bodyTop],
-  ([node, layout, rows, top]) => {
-    if (node && layout) writeWidgetRowTops(node, rows, layout.rows, top)
-  },
-  { immediate: true }
-)
+useLegacyWidgetRowGeometry({
+  nodeId: () => nodeData.id,
+  nodeLocatorId,
+  items: gridRows,
+  rows: () => bodyLayout.value?.rows,
+  bodyTop
+})
 </script>

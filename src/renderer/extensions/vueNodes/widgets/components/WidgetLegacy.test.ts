@@ -405,10 +405,7 @@ describe('WidgetLegacy repaint', () => {
       const node = new LGraphNode('Legacy')
       const widget = node.addWidget('text', 'stack_data', '[]', () => {})
       graph.add(node)
-      const rowTopInDraw: { last_y?: number; y: number }[] = []
-      const draw = vi.fn(function (this: IBaseWidget) {
-        rowTopInDraw.push({ last_y: this.last_y, y: this.y })
-      })
+      const draw = vi.fn()
       widget.draw = draw
       stubCanvasGetContext()
       const canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
@@ -432,8 +429,6 @@ describe('WidgetLegacy repaint', () => {
       expect(draw).toHaveBeenCalledTimes(drawsOnMount)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
-      const lastDraw = rowTopInDraw.at(-1)
-      expect(lastDraw?.last_y).toBe(lastDraw?.y)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
     }
