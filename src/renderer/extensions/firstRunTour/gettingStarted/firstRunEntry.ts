@@ -19,7 +19,8 @@ import type { StartupOutcome } from '@/platform/workflow/persistence/base/draftT
 import type { SharedWorkflowUrlLoadStatus } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import { useNewUserService } from '@/services/useNewUserService'
 import { useAuthStore } from '@/stores/authStore'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 import { useFirstRunTourController } from '@/renderer/extensions/firstRunTour/tour/useFirstRunTourController'
 
@@ -168,7 +169,9 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
 
     if (decision === 'complete') await markTutorialCompleted()
-    await useCommandStore().execute('Comfy.BrowseTemplates')
+    // The new-tab start screen, with popular templates, is the first-run
+    // entry point outside Getting Started.
+    useNewTabStartStore().offer(useWorkflowStore().activeWorkflow)
   }
 
   async function handleUrlWorkflow(

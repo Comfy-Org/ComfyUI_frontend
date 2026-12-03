@@ -39,6 +39,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -127,7 +128,10 @@ export function useCoreCommands(): ComfyCommand[] {
       category: 'essentials' as const,
       function: async () => {
         const previousWorkflowHadNodes = useApp().rootGraph._nodes.length > 0
-        await workflowService.loadBlankWorkflow({ initiator: 'user' })
+        const loaded = await workflowService.loadBlankWorkflow({
+          initiator: 'user'
+        })
+        if (typeof loaded === 'object') useNewTabStartStore().offer(loaded)
         telemetry?.trackWorkflowCreated({
           workflow_type: 'blank',
           previous_workflow_had_nodes: previousWorkflowHadNodes
