@@ -49,15 +49,14 @@ import { useI18n } from 'vue-i18n'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
 
-const { retryAfterSeconds, onTryAgain, onClose } = defineProps<{
-  retryAfterSeconds: number
+const { availableAt, onTryAgain, onClose } = defineProps<{
+  availableAt: number
   onTryAgain: () => void
   onClose: () => void
 }>()
 
 const { t } = useI18n()
 
-const availableAt = Date.now() + retryAfterSeconds * 1000
 const now = useNow({ interval: 1000 })
 const waitSeconds = computed(() =>
   Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000))

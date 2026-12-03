@@ -6,14 +6,18 @@ import { i18n } from '@/i18n'
 
 import BudgetCheckUnavailableDialog from './BudgetCheckUnavailableDialog.vue'
 
+function deadlineIn(seconds: number) {
+  return Date.now() + seconds * 1000
+}
+
 function renderDialog(retryAfterSeconds: number) {
   const onTryAgain = vi.fn()
   const onClose = vi.fn()
-  render(BudgetCheckUnavailableDialog, {
-    props: { retryAfterSeconds, onTryAgain, onClose },
+  const { rerender } = render(BudgetCheckUnavailableDialog, {
+    props: { availableAt: deadlineIn(retryAfterSeconds), onTryAgain, onClose },
     global: { plugins: [i18n] }
   })
-  return { onTryAgain, onClose }
+  return { onTryAgain, onClose, rerender }
 }
 
 describe('BudgetCheckUnavailableDialog', () => {
@@ -49,6 +53,18 @@ describe('BudgetCheckUnavailableDialog', () => {
 
     await vi.advanceTimersByTimeAsync(1000)
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+  })
+
+  it('restarts the countdown when a later outage replaces the open one', async () => {
+    const { rerender } = renderDialog(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+
+    await rerender({ availableAt: deadlineIn(3) })
+
+    expect(
+      screen.getByRole('button', { name: 'Try again in 3s' })
+    ).toBeDisabled()
   })
 
   it('never resubmits on its own', async () => {

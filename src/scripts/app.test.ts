@@ -4911,8 +4911,13 @@ describe('ComfyApp', () => {
         response: Record<string, unknown>,
         {
           onCloud,
-          hardCapsEnabled
-        }: { onCloud: boolean; hardCapsEnabled: boolean },
+          hardCapsEnabled,
+          newUxEnabled = true
+        }: {
+          onCloud: boolean
+          hardCapsEnabled: boolean
+          newUxEnabled?: boolean
+        },
         status = 402
       ) {
         distribution.isCloud = onCloud
@@ -4922,7 +4927,7 @@ describe('ComfyApp', () => {
         })
         useRemoteConfigStore().acceptConfig(
           {
-            billing_new_ux_enabled: true,
+            billing_new_ux_enabled: newUxEnabled,
             workspace_budgets_hard_caps_enabled: hardCapsEnabled
           },
           false
@@ -5120,25 +5125,70 @@ describe('ComfyApp', () => {
         onTryAgain()
       }
 
-      it('retries the remaining batch of the refused workflow on Try again', async () => {
+      it('retries only the runs the outage refused, with the original intent, on Try again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        vi.mocked(api.queuePrompt).mockResolvedValueOnce({
+          prompt_id: 'accepted-run',
+          node_errors: {}
+        })
+        const intent = { trigger_source: 'keybinding' } as const
+        await app.queuePrompt(0, 3, { queueNodeIds, intent })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
+
+        clickTryAgain()
+
+        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 2, {
+          queueNodeIds,
+          intent
+        })
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+        )
+      })
+
+      it('does not retry on Try again after the signed-in identity changed', async () => {
         refuseRun(
           budgetCheckOutage,
           { onCloud: true, hardCapsEnabled: true },
           503
         )
         await app.queuePrompt(0, 3, { queueNodeIds })
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1
+        })
         const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
-        const trackBillingEvent = recordBillingEvents()
 
         clickTryAgain()
 
-        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 3, {
-          queueNodeIds,
-          intent: undefined
-        })
-        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+        expect(retry).not.toHaveBeenCalled()
+      })
+
+      it('shows a failed retry once without reporting it again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
         )
+        await app.queuePrompt(0)
+        vi.mocked(reportError).mockClear()
+        vi.spyOn(app, 'queuePrompt').mockRejectedValue(
+          new Error('Prompt build failed')
+        )
+
+        clickTryAgain()
+
+        await vi.waitFor(() =>
+          expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
+            expect.any(String),
+            { description: 'Prompt build failed' }
+          )
+        )
+        expect(reportError).not.toHaveBeenCalled()
       })
 
       it('does not run another workflow on Try again after switching away while the refused request was pending', async () => {
@@ -5184,7 +5234,11 @@ describe('ComfyApp', () => {
           'with the hard-caps flag off',
           { onCloud: true, hardCapsEnabled: false }
         ],
-        ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
+        [
+          'with the new billing UX off',
+          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false }
+        ]
       ] as const)(
         'keeps a budget check outage in the run error %s',
         async ([, gate]) => {

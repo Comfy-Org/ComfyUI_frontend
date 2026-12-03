@@ -55,7 +55,7 @@ export function showBudgetCheckUnavailableDialog({
   onTryAgain: () => 'resubmitted' | 'workflow_changed'
 }) {
   showLatestBudgetRefusal(BudgetCheckUnavailableDialog, {
-    retryAfterSeconds,
+    availableAt: Date.now() + retryAfterSeconds * 1000,
     onTryAgain: () => {
       const result = onTryAgain()
       useTelemetry()?.trackBillingEvent({
