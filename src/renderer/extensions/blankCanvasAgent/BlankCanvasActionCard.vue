@@ -8,7 +8,8 @@
     :aria-label="title"
     :class="
       cn(
-        'min-w-0 gap-2 hover:bg-accent/60 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
+        // Hover muted/50 was picked for light-mode contrast; accent/60 barely shows there.
+        'min-w-0 gap-2 hover:bg-muted/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
         highlighted && 'bg-secondary'
       )
     "

@@ -8,9 +8,10 @@
         resultRowClass,
         'group/row',
         // In the results menu the highlight follows the pointer, so there is
-        // one state; elsewhere rows show the same fill on hover.
-        followsPointer ? 'hover:bg-transparent' : 'hover:bg-accent/60',
-        active && 'bg-accent/60 hover:bg-accent/60',
+        // one state; elsewhere rows show a lighter fill on hover.
+        // muted/50 and muted were picked for light-mode contrast; accent/60 barely shows there.
+        followsPointer ? 'hover:bg-transparent' : 'hover:bg-muted/50',
+        active && 'bg-muted hover:bg-muted',
         busy && 'pointer-events-none opacity-60'
       )
     "
