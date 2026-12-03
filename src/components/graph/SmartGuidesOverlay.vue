@@ -45,7 +45,7 @@ function present(canvas: LGraphCanvas) {
   if (resized || !drawn.length) {
     const style = getComputedStyle(el)
     ctx.strokeStyle = ctx.fillStyle = style.color
-    ctx.font = style.font
+    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
   }
   drawn = guides
 

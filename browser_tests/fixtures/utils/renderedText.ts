@@ -15,9 +15,18 @@ export async function expectRenderedTextUnclipped(
       natural.textContent = element.textContent
       natural.style.cssText =
         'position:fixed;visibility:hidden;width:max-content;max-width:none;white-space:pre'
-      natural.style.font = style.font
-      natural.style.letterSpacing = style.letterSpacing
-      natural.style.textTransform = style.textTransform
+      for (const property of [
+        'font-family',
+        'font-size',
+        'font-style',
+        'font-weight',
+        'font-stretch',
+        'font-variant',
+        'font-feature-settings',
+        'letter-spacing',
+        'text-transform'
+      ])
+        natural.style.setProperty(property, style.getPropertyValue(property))
       document.body.append(natural)
       range.selectNodeContents(natural)
       const naturalWidth = range.getBoundingClientRect().width
