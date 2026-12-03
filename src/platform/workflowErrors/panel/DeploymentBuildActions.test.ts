@@ -245,16 +245,25 @@ describe('DeploymentBuildActions', () => {
       )
     })
 
-    it('shows the progress of this deployment while its build waits behind another one', () => {
+    it('links a build waiting behind another one to its version page, without the stage or time left it had when it stopped being followed', () => {
       Object.assign(usePlatformFrameStore(), {
         build: { ...building, deploymentId: 'dep-2', releaseId: 'rel-9' },
-        parkedBuilds: [building]
+        parkedBuilds: [
+          {
+            ...building,
+            stage: 'deploying',
+            startedAt: Date.now() - 10 * 60_000,
+            progress: { step: 3, of: 6, at: Date.now() - 2 * 60_000 }
+          }
+        ]
       })
       renderActions()
 
-      expect(
-        screen.getByRole('link', { name: 'Building v4' })
-      ).toBeInTheDocument()
+      const link = screen.getByRole('link', { name: 'Building v4' })
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toMatch(
+        /\/releases\//
+      )
+      expect(screen.queryByText(/min left/)).not.toBeInTheDocument()
     })
 
     it('shows the step and time left of a build part way through', () => {

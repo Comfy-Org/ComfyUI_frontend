@@ -172,8 +172,12 @@ const runningBuild = computed(() => {
     ) ?? null
   )
 })
+const isRunningFollowed = computed(
+  () =>
+    runningBuild.value !== null && runningBuild.value === platformFrames.build
+)
 const runningProgress = computed(() =>
-  runningBuild.value
+  runningBuild.value && isRunningFollowed.value
     ? buildRowProgress(runningBuild.value, now.value)
     : { percent: 0, minutesLeft: null, deploying: false }
 )
@@ -196,7 +200,7 @@ const runningBuildUrl = computed(() => {
   const build = runningBuild.value
   if (!build) return undefined
   const path: `/${string}` =
-    build.stage !== 'building'
+    isRunningFollowed.value && build.stage !== 'building'
       ? `/profile/deployments/${encodeURIComponent(build.deploymentId)}`
       : `/profile/builds/${encodeURIComponent(build.buildId)}/releases/${encodeURIComponent(build.releaseId)}`
   return platformSurfaceLink(path, 'deployment-build-actions')

@@ -351,6 +351,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!isAvailable() || origin === null) return false
     const asked = parked.find(
       (waiting) =>
+        !isStale(waiting.build) &&
         isForBuild(request, waiting.build) &&
         isOwnedBy(waiting.build, currentOwner())
     )
@@ -360,7 +361,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     }
     if (!isInFlight(build.value)) takeParked()
     const current = build.value
-    if (current && isInFlight(current) && isOwnedBy(current, currentOwner())) {
+    if (
+      current &&
+      isInFlight(current) &&
+      !isStale(current) &&
+      isOwnedBy(current, currentOwner())
+    ) {
       if (isForBuild(request, current)) showBuild(current, origin)
       else openBesideBuild(request, origin, entry)
       return true
