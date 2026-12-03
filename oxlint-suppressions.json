@@ -171,7 +171,7 @@
   },
   "src/core/graph/widgets/dynamicWidgets.ts": {
     "comfy/no-new-error-throw": {
-      "count": 7
+      "count": 4
     }
   },
   "src/core/selection/selectionStore.ts": {
@@ -323,11 +323,6 @@
   "src/lib/litegraph/src/canvas/ToOutputRenderLink.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
-    }
-  },
-  "src/lib/litegraph/src/connectivitySystem.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 1
     }
   },
   "src/lib/litegraph/src/litegraph.ts": {
@@ -917,11 +912,6 @@
   "src/services/dialogService.ts": {
     "comfy/no-reexports": {
       "count": 1
-    }
-  },
-  "src/services/litegraphService.ts": {
-    "comfy/no-new-error-throw": {
-      "count": 2
     }
   },
   "src/services/nodeOrganizationService.ts": {
