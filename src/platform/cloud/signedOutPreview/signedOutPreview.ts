@@ -1,0 +1,115 @@
+import { ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { api } from '@/scripts/api'
+
+const PREVIEW_MARKER = 'preview'
+
+const admittedShareId = ref<string | null>(null)
+const probes = new Map<string, Promise<boolean>>()
+let blockedHandler: () => void = () => {}
+
+export function signedOutPreviewShareId(): string | null {
+  return admittedShareId.value
+}
+
+export function isSignedOutPreview(): boolean {
+  return admittedShareId.value !== null
+}
+
+export function onSignedOutPreviewBlocked(handler: () => void) {
+  blockedHandler = handler
+}
+
+export function previewShareIdFromQuery(query: LocationQuery): string | null {
+  const share = query.share
+  if (typeof share !== 'string' || share === '') return null
+  if (query[PREVIEW_MARKER] !== '1') return null
+  return share
+}
+
+function probeShare(shareId: string): Promise<boolean> {
+  let probe = probes.get(shareId)
+  if (!probe) {
+    probe = fetch(
+      api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
+      { credentials: 'omit' }
+    )
+      .then((response) => response.ok)
+      .catch(() => false)
+    probes.set(shareId, probe)
+  }
+  return probe
+}
+
+export async function admitSignedOutPreview(
+  query: LocationQuery
+): Promise<boolean> {
+  if (!useFeatureFlags().flags.signedOutSharePreviewEnabled) return false
+  const shareId = previewShareIdFromQuery(query)
+  if (!shareId) return false
+  if (admittedShareId.value === shareId) return true
+  if (!(await probeShare(shareId))) return false
+  installGuestApi()
+  admittedShareId.value = shareId
+  return true
+}
+
+export function signUpPath(shareId: string): string {
+  const back = `/?share=${encodeURIComponent(shareId)}`
+  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(back))}`
+}
+
+const GUEST_SETTINGS = {
+  'Comfy.InstalledVersion': __COMFYUI_FRONTEND_VERSION__,
+  'Comfy.TutorialCompleted': true,
+  'Comfy.OnboardingCoachmarks.Seen': ['appMode', 'firstRun'],
+  'Comfy.Notification.ShowVersionUpdates': false,
+  'Comfy.Workflow.Persist': false
+}
+
+const GUEST_STUBS: Record<string, unknown> = {
+  '/users': {},
+  '/settings': GUEST_SETTINGS,
+  '/i18n': {},
+  '/userdata': []
+}
+
+export function guestRoute(route: string, shareId: string): string {
+  const path = route.split('?')[0]
+  if (path === '/object_info')
+    return `/signed_out/object_info?share_id=${encodeURIComponent(shareId)}`
+  const share = /^\/workflows\/published\/([^/]+)$/.exec(path)
+  if (share) return `/signed_out/shares/${share[1]}`
+  return route
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
+export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
+  const method = (options?.method ?? 'GET').toUpperCase()
+  if (method !== 'GET') {
+    blockedHandler()
+    return jsonResponse(
+      { code: 'SIGN_UP_REQUIRED', message: 'Sign up to continue' },
+      401
+    )
+  }
+  const path = route.split('?')[0]
+  if (path in GUEST_STUBS) return jsonResponse(GUEST_STUBS[path])
+  return fetch(api.apiURL(guestRoute(route, admittedShareId.value ?? '')), {
+    credentials: 'omit',
+    signal: options?.signal
+  })
+}
+
+function installGuestApi() {
+  api.fetchApi = guestFetchApi
+  api.init = async () => {}
+}

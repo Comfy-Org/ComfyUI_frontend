@@ -11,6 +11,7 @@ import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { api } from '@/scripts/api'
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { uploadTimeoutMs } from '@/utils/uploadTimeout'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 const BYTES_PER_MB = 1024 * 1024
 
@@ -174,5 +175,11 @@ export const useNodeImageUpload = (
     onSelect: handleUploadBatch
   })
 
-  return { openFileSelection, handleUpload }
+  return {
+    openFileSelection: () => {
+      if (blockForSignUp()) return
+      openFileSelection()
+    },
+    handleUpload
+  }
 }

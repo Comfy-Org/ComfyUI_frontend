@@ -7258,5 +7258,12 @@
       "findAndDownload": "Ask agent to find and download it",
       "findSimilar": "Ask agent to find a similar model"
     }
+  },
+  "signedOutPreview": {
+    "dialogTitle": "Sign up to continue",
+    "heading": "Run this workflow on Comfy Cloud",
+    "body": "Make a free account to run this workflow, upload your own files, download results and share. You come back to this same workflow after you sign up.",
+    "keepExploring": "Keep exploring",
+    "signUp": "Sign up"
   }
 }

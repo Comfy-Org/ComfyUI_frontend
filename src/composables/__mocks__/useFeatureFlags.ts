@@ -38,6 +38,7 @@ const defaultFlags: FeatureFlags = {
   hostedBillingWebEnabled: false,
   showSignInButton: undefined,
   ssoEnabled: false,
+  signedOutSharePreviewEnabled: false,
   webSessionLapseRecoveryEnabled: false,
   localWebSsoEnabled: false,
   localMcpConnectEnabled: false,
