@@ -76,4 +76,6 @@ The selection toolbox record no longer claims the menus. A new menu action
 belongs in the home and registers its identity in `nodeMenu.ts`. An unknown
 node mode chosen from the native menu logs one warning instead of one per node.
 Extensions that patch `getCanvasMenuOptions` see untranslated item labels,
-because translation now runs only when a native menu renders.
+because translation now runs only when a native menu renders. Each item object
+is translated once, so an extension that reuses an item and rewrites its label
+between opens shows the new label untranslated.
