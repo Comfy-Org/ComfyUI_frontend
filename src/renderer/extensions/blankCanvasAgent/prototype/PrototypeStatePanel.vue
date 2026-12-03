@@ -90,7 +90,8 @@ const {
   sidePanel,
   thumbnailEdge,
   version,
-  actions
+  actions,
+  emptyRow
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -151,9 +152,13 @@ const actionsOptions = [
   { value: 'chips', label: label('actionsChips') },
   { value: 'startList', label: label('actionsStartList') }
 ] as const
+const emptyRowOptions = [
+  { value: 'below', label: label('emptyRowBelow') },
+  { value: 'above', label: label('emptyRowAbove') }
+] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions'])
+const VERSION_B_ONLY = new Set(['actions', 'emptyRow'])
 
 const allRows = computed(() => [
   {
@@ -169,6 +174,13 @@ const allRows = computed(() => [
     value: actions.value,
     options: actionsOptions,
     pick: picker(actionsOptions, (next) => (actions.value = next))
+  },
+  {
+    key: 'emptyRow',
+    label: label('emptyRow'),
+    value: emptyRow.value,
+    options: emptyRowOptions,
+    pick: picker(emptyRowOptions, (next) => (emptyRow.value = next))
   },
   {
     key: 'user',
@@ -234,6 +246,8 @@ const allRows = computed(() => [
 const rows = computed(() =>
   allRows.value.filter((row) => {
     if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
+    // The empty workflow row is only in the Chips layout.
+    if (row.key === 'emptyRow') return actions.value === 'chips'
     return !VERSION_A_ONLY.has(row.key)
   })
 )

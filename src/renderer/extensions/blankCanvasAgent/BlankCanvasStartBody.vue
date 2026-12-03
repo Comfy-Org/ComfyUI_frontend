@@ -15,7 +15,7 @@
             : large
               ? 'px-2'
               : 'px-6',
-          // B: even 24px above the first row and above Recent.
+          // B: even 24px between the search bar and each section.
           versionB && 'gap-6 pt-6'
         )
       "
@@ -31,6 +31,7 @@
       />
       <BlankCanvasResultRow
         v-if="versionB && !startList"
+        :class="emptyRowBelow && 'order-last'"
         leading-class="border border-dashed border-border bg-transparent"
         data-testid="blank-canvas-start-from-scratch"
         @select="emit('startBlank')"
@@ -47,7 +48,7 @@
       </BlankCanvasResultRow>
       <BlankCanvasRecentList
         v-if="versionB"
-        :limit="startList ? START_LIST_RECENT_ROWS : undefined"
+        :limit="VERSION_B_RECENT_ROWS"
         :loading-template-id="loadingTemplateId"
         @open-saved="emit('openSaved', $event)"
         @open-template="emit('openTemplate', $event)"
@@ -73,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -83,10 +85,13 @@ import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import BlankCanvasStartActions from './BlankCanvasStartActions.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
+import { usePrototypeStates } from './prototype/prototypeStates'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
-const START_LIST_RECENT_ROWS = 5
+// Five rows keep the empty workflow row or the Start list on screen in a
+// 1080-tall window; See all covers the rest.
+const VERSION_B_RECENT_ROWS = 5
 
 /** The scrolling part of the start screen: version A's templates and Recents, or version B's Recent list. */
 const {
@@ -122,4 +127,6 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { emptyRow } = usePrototypeStates()
+const emptyRowBelow = computed(() => emptyRow.value === 'below')
 </script>

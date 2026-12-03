@@ -6549,7 +6549,10 @@
       "versionB": "B · Recents first",
       "actions": "Actions",
       "actionsStartList": "Start list",
-      "actionsChips": "Chips"
+      "actionsChips": "Chips",
+      "emptyRow": "Empty workflow row",
+      "emptyRowAbove": "Above list",
+      "emptyRowBelow": "Below list"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
