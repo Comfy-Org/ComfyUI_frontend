@@ -743,9 +743,6 @@ importers:
       '@xterm/xterm':
         specifier: ^5.5.0
         version: 5.5.0
-      ag-psd:
-        specifier: 'catalog:'
-        version: 31.0.2
       algoliasearch:
         specifier: 'catalog:'
         version: 5.56.0
@@ -930,6 +927,9 @@ importers:
       '@webgpu/types':
         specifier: 'catalog:'
         version: 0.1.74
+      ag-psd:
+        specifier: 'catalog:'
+        version: 31.0.2
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
