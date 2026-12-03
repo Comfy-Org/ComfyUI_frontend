@@ -63,6 +63,8 @@ export type MissingErrorMessageSource =
        * absent on Comfy Cloud and outside Cloud.
        */
       deploymentLabel?: string
+      /** The Build that deployment runs, named in its place when it has a name. */
+      buildLabel?: string
     }
   | {
       kind: 'swap_nodes'
@@ -80,6 +82,8 @@ export type MissingErrorMessageSource =
        * absent on Comfy Cloud and outside Cloud.
        */
       deploymentLabel?: string
+      /** The Build that deployment runs, named in its place when it has a name. */
+      buildLabel?: string
     }
   | {
       kind: 'missing_media'

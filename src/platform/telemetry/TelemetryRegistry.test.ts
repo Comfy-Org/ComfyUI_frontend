@@ -713,6 +713,22 @@ describe('TelemetryRegistry', () => {
           })
       },
       {
+        method: 'trackAgentRunApprovalRecoverySkipped',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          reason: 'retired'
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoverySkipped({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            reason: 'retired'
+          })
+      },
+      {
         method: 'trackAgentRunModeChanged',
         expected: { from: 'ask_approval', to: 'auto' },
         invoke: (registry) =>

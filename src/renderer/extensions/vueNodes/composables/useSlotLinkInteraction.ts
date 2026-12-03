@@ -46,6 +46,7 @@ import {
   slotHasLinks
 } from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
 import { useApp } from '@/scripts/appInstance'
+import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -711,10 +712,12 @@ export function useSlotLinkInteraction({
     if (event.button !== 0) return
     if (!nodeId) return
     if (pointerSession.isActive()) return
+    const canvas = useApp().canvas
+    if (!allowsNodeInteraction(canvas, canvas.graph?.getNodeById(nodeId)))
+      return
     event.preventDefault()
     event.stopPropagation()
 
-    const canvas = useApp().canvas
     const graph = canvas.graph
     if (!graph) return
 
