@@ -19,7 +19,6 @@ import {
   getGraphLoadGeneration,
   isGraphLoading
 } from '@/core/graph/graphLoadState'
-import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { t } from '@/i18n'
 import { isDesktopHostSignedIn } from '@/platform/auth/desktopHost/desktopHostSession'
@@ -64,7 +63,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
+import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
 function hasQueueingGraphReloadedInPlace(
@@ -304,13 +303,10 @@ export class QueueSubmission {
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          const queuedNodes = [...new Set(collectAllNodes(queueingGraph))]
 
-          forEachNode(queueingGraph, (node) => {
-            for (const widget of node.widgets ?? []) {
-              widget.beforeQueued?.({ isPartialExecution })
-            }
-            applyPromotedWidgetControl(node, 'beforeQueued')
+          executeWidgetsCallback(queuedNodes, 'beforeQueued', {
+            isPartialExecution
           })
 
           const queuedWorkflow = useWorkspaceStore().workflow
@@ -591,9 +587,6 @@ export class QueueSubmission {
           executeWidgetsCallback(queuedNodes, 'afterQueued', {
             isPartialExecution
           })
-          for (const node of queuedNodes) {
-            applyPromotedWidgetControl(node, 'afterQueued')
-          }
           useFreeTierQuota().trackRun()
         }
 

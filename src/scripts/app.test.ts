@@ -3435,6 +3435,25 @@ describe('ComfyApp', () => {
       expect(other.seed.value).toBe(0)
     })
 
+    it('runs the queue hooks of a widget once per prompt when its subgraph has several hosts', async () => {
+      prepareEmptyPromptQueue()
+      vi.mocked(executeWidgetsCallback).mockReset()
+      const subgraph = createTestSubgraph({ rootGraph: app.rootGraph })
+      app.rootGraph.add(createTestSubgraphNode(subgraph))
+      app.rootGraph.add(createTestSubgraphNode(subgraph))
+      const interior = new LGraphNode('Interior')
+      subgraph.add(interior)
+      const widget = interior.addWidget('number', 'count', 0, () => {})
+      widget.beforeQueued = vi.fn()
+      widget.afterQueued = vi.fn()
+      vi.spyOn(api, 'queuePrompt').mockResolvedValue({ prompt_id: 'job-1' })
+
+      await expect(app.queuePrompt(0, 1)).resolves.toBe(true)
+
+      expect(widget.beforeQueued).toHaveBeenCalledOnce()
+      expect(widget.afterQueued).toHaveBeenCalledOnce()
+    })
+
     it('pins a queued batch to the workflow active when it was queued, not the one active once authentication resolves', async () => {
       prepareEmptyPromptQueue()
       let serialised = 0

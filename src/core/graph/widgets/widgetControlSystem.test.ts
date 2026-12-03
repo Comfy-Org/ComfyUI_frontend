@@ -1,0 +1,221 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
+import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+function addSeedNode(graph: LGraph | Subgraph, mode = 'increment') {
+  const node = new LGraphNode('KSampler')
+  graph.add(node)
+  const input = node.addInput('seed', 'INT')
+  const onSeedChange = vi.fn()
+  const seed = node.addWidget('number', 'seed', 10, onSeedChange, {
+    min: 0,
+    max: 1_000_000,
+    step2: 1
+  })
+  input.widget = { name: seed.name }
+  const control = addValueControlWidget(node, seed, mode)
+  seed.linkedWidgets = [control]
+  return { node, seed, control, onSeedChange }
+}
+
+function queueOnce(...controls: { beforeQueued?(): unknown }[]) {
+  for (const control of controls) control.beforeQueued?.()
+}
+
+function runAfterQueue(...controls: { afterQueued?(): unknown }[]) {
+  for (const control of controls) control.afterQueued?.()
+}
+
+function useControlModeSetting(mode: 'before' | 'after') {
+  useSettingStore().settingValues['Comfy.WidgetControlMode'] = mode
+}
+
+function promote(host: SubgraphNode, node: LGraphNode, name = 'seed') {
+  const widget = node.widgets?.find((candidate) => candidate.name === name)
+  if (!widget) throw new Error(`${name} is not a widget of the source node`)
+  const result = promoteValueWidgetViaSubgraphInput(host, node, widget)
+  if (!result.ok) throw new Error(`promotion failed: ${result.reason}`)
+}
+
+function promotedSeed(host: SubgraphNode): unknown {
+  const input = host.inputs.find(({ name }) => name === 'seed')
+  if (!input?.widgetId) throw new Error('seed was not promoted')
+  return useWidgetValueStore().getWidget(input.widgetId)?.value
+}
+
+describe('value control queue hooks', () => {
+  it('advances the controlled widget after queueing and reports the new value', () => {
+    const { seed, control, onSeedChange } = addSeedNode(new LGraph())
+
+    queueOnce(control)
+    expect(seed.value).toBe(10)
+    runAfterQueue(control)
+
+    expect(seed.value).toBe(11)
+    expect(onSeedChange).toHaveBeenCalledExactlyOnceWith(11)
+  })
+
+  it('advances before queueing from the second run on in before mode', () => {
+    useControlModeSetting('before')
+    const { seed, control } = addSeedNode(new LGraph())
+
+    queueOnce(control)
+    runAfterQueue(control)
+    expect(seed.value).toBe(10)
+
+    queueOnce(control)
+    runAfterQueue(control)
+    expect(seed.value).toBe(11)
+  })
+
+  it('advances on the first before-mode run of a control that already ran in after mode', () => {
+    const { seed, control } = addSeedNode(new LGraph())
+    queueOnce(control)
+    runAfterQueue(control)
+    useControlModeSetting('before')
+
+    queueOnce(control)
+
+    expect(seed.value).toBe(12)
+  })
+
+  it('leaves a widget that takes its value from a link', () => {
+    const graph = new LGraph()
+    const { node, seed, control } = addSeedNode(graph)
+    const source = new LGraphNode('Int')
+    graph.add(source)
+    source.addOutput('INT', 'INT')
+    source.connect(0, node, 0)
+
+    runAfterQueue(control)
+
+    expect(seed.value).toBe(10)
+  })
+
+  it('leaves a widget whose link to the control was removed', () => {
+    const { seed, control } = addSeedNode(new LGraph())
+    seed.linkedWidgets = undefined
+
+    runAfterQueue(control)
+
+    expect(seed.value).toBe(10)
+  })
+
+  it('advances the host value of a promoted widget, not the interior one', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, seed, control } = addSeedNode(subgraph)
+    promote(host, node)
+
+    runAfterQueue(control)
+
+    expect(promotedSeed(host)).toBe(11)
+    expect(seed.value).toBe(10)
+  })
+
+  it('advances each host of a subgraph once', () => {
+    const subgraph = createTestSubgraph()
+    const first = createTestSubgraphNode(subgraph)
+    const second = createTestSubgraphNode(subgraph)
+    first.rootGraph.add(first)
+    second.rootGraph.add(second)
+    const { node, control } = addSeedNode(subgraph)
+    promote(first, node)
+
+    runAfterQueue(control)
+
+    expect([promotedSeed(first), promotedSeed(second)]).toEqual([11, 11])
+  })
+
+  it('advances only the outermost host through nested promotion', () => {
+    const rootGraph = createTestRootGraph()
+    const inner = createTestSubgraph({ rootGraph })
+    const outer = createTestSubgraph({ rootGraph })
+    const outerHost = createTestSubgraphNode(outer, { parentGraph: rootGraph })
+    rootGraph.add(outerHost)
+    const innerHost = createTestSubgraphNode(inner, { parentGraph: outer })
+    outer.add(innerHost)
+    const { node, control } = addSeedNode(inner)
+    promote(innerHost, node)
+    promote(outerHost, innerHost)
+
+    runAfterQueue(control)
+
+    expect([promotedSeed(outerHost), promotedSeed(innerHost)]).toEqual([11, 10])
+  })
+
+  it('leaves a promoted widget whose host input is linked', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, control } = addSeedNode(subgraph)
+    promote(host, node)
+    const source = new LGraphNode('Int')
+    host.rootGraph.add(source)
+    source.addOutput('INT', 'INT')
+    source.connect(
+      0,
+      host,
+      host.inputs.findIndex(({ name }) => name === 'seed')
+    )
+
+    runAfterQueue(control)
+
+    expect(promotedSeed(host)).toBe(10)
+  })
+
+  it('reads the control mode for each host after looking up that host widget', () => {
+    const subgraph = createTestSubgraph()
+    const held = createTestSubgraphNode(subgraph)
+    const free = createTestSubgraphNode(subgraph)
+    held.rootGraph.add(held)
+    free.rootGraph.add(free)
+    const { node, control } = addSeedNode(subgraph)
+    promote(held, node)
+    function setModeOnLookup(host: SubgraphNode, mode: string) {
+      const lookUp = host.getWidgetFromSlot
+      host.getWidgetFromSlot = function (slot) {
+        control.value = mode
+        return lookUp.call(this, slot)
+      }
+    }
+    setModeOnLookup(held, 'fixed')
+    setModeOnLookup(free, 'increment')
+
+    runAfterQueue(control)
+
+    expect([promotedSeed(held), promotedSeed(free)]).toEqual([10, 11])
+  })
+
+  it('lets a replaced queue hook withhold a promoted value', () => {
+    const subgraph = createTestSubgraph()
+    const host = createTestSubgraphNode(subgraph)
+    host.rootGraph.add(host)
+    const { node, control } = addSeedNode(subgraph)
+    promote(host, node)
+    const advance = control.afterQueued
+    const isHeld = { value: true }
+    control.afterQueued = function (options) {
+      return isHeld.value ? undefined : advance?.call(this, options)
+    }
+
+    runAfterQueue(control)
+    expect(promotedSeed(host)).toBe(10)
+
+    isHeld.value = false
+    runAfterQueue(control)
+    expect(promotedSeed(host)).toBe(11)
+  })
+})

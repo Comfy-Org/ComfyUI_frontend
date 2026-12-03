@@ -5,30 +5,6 @@ import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
 
-export function nextValueForLinkedTarget(params: {
-  target: IBaseWidget
-  linkedWidgets: IBaseWidget[] | undefined
-  nodeId: unknown
-}): IBaseWidget['value'] | undefined {
-  const linked = params.linkedWidgets
-  if (!linked) return undefined
-
-  const controlWidget = linked.find(isValueControlWidget)
-  if (!controlWidget) return undefined
-
-  const comboFilter = linked.find(
-    (w) => w !== controlWidget && w.type === 'string'
-  )
-  const filterValue =
-    typeof comboFilter?.value === 'string' ? comboFilter.value : undefined
-
-  const mode = controlWidget.value as ValueControlMode
-  return computeNextControlledValue(params.target, mode, {
-    comboFilter: filterValue,
-    nodeId: params.nodeId
-  })
-}
-
 const SAFE_INTEGER_MAX = 1125899906842624
 const SAFE_INTEGER_MIN = -1125899906842624
 
