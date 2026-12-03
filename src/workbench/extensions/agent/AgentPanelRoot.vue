@@ -266,6 +266,8 @@ const errorReportToAttach = shallowRef<{
   context: AgentErrorContext
   run: number
 } | null>(null)
+/** A runtime error's full report could not be attached; only the inline summary goes. */
+const errorReportUnavailable = ref(false)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -2498,6 +2500,7 @@ async function attachErrorContext(
     return
   }
   let run = ++errorAttachRun
+  errorReportUnavailable.value = false
   if (workflow) {
     const opened = await openChatForErroredWorkflow(workflow, run)
     if (opened === null) return
@@ -3670,6 +3673,9 @@ watch(
   async (pending) => {
     if (!pending) return
     errorReportToAttach.value = null
+    const markUnavailable = () => {
+      if (pending.run === errorAttachRun) errorReportUnavailable.value = true
+    }
     try {
       const outcome = await produceErrorReport(pending.produce)
       if (outcome.status === 'timed_out') {
@@ -3678,17 +3684,24 @@ watch(
           errorType: 'agent_error_report_timeout',
           level: 'warning'
         })
+        markUnavailable()
         return
       }
       const { report } = outcome
-      if (!report || pending.run !== errorAttachRun) return
-      const file = buildErrorReportFile(report, pending.context)
+      if (pending.run !== errorAttachRun || report.status === 'not_needed')
+        return
+      if (report.status === 'unavailable') {
+        markUnavailable()
+        return
+      }
+      const file = buildErrorReportFile(report.text, pending.context)
       if (!file) {
         reportError('Error report too large or empty to attach', {
           surface: 'agent',
           errorType: 'agent_error_report_unattachable',
           level: 'warning'
         })
+        markUnavailable()
         return
       }
       await attachment.addFiles([file])
@@ -3697,9 +3710,17 @@ watch(
         surface: 'agent',
         errorType: 'agent_error_report_attachment_failure'
       })
+      markUnavailable()
     }
   },
   { immediate: true }
+)
+
+watch(
+  () => composerStore.errorContext,
+  (context) => {
+    if (!context) errorReportUnavailable.value = false
+  }
 )
 
 watch(
@@ -4050,6 +4071,18 @@ watch(
         />
       </template>
       <template #composerNotice>
+        <p
+          v-if="errorReportUnavailable && composerStore.errorContext"
+          role="status"
+          data-testid="agent-error-report-unavailable"
+          class="my-0 flex items-start gap-2 text-sm text-muted-foreground"
+        >
+          <i
+            aria-hidden="true"
+            class="mt-0.5 icon-[lucide--file-x] text-warning"
+          />
+          {{ t('agent.errorContext.reportUnavailable') }}
+        </p>
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"

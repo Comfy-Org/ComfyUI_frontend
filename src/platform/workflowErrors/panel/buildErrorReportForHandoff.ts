@@ -4,6 +4,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import { collectReportInputs } from './useErrorReport'
 
+import type { AgentErrorReport } from '@/platform/workflowErrors/askAgentPort'
 import type { ErrorCardData, ErrorItem } from './types'
 
 const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
@@ -13,19 +14,21 @@ const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
  * produced by the same `generateErrorReport` the error panel displays, so the agent and the
  * user are reading the same text (ADR-AGENT-ERRORS-0059).
  *
- * Returns undefined when there is no runtime error, because a missing model or uninstalled
+ * `not_needed` when there is no runtime error, because a missing model or uninstalled
  * pack is fully described by the inline summary: it has no traceback, so attaching
  * a file there would cost an upload and a chip for nothing the agent did not already have.
+ * `unavailable` when every section failed: a file of failure markers tells the agent nothing,
+ * so the summary goes alone and the panel tells the user the report is missing.
  */
 export async function buildErrorReportForHandoff(
   cards: readonly ErrorCardData[]
-): Promise<string | undefined> {
+): Promise<AgentErrorReport> {
   const runtime = cards.flatMap((card) =>
     card.errors
       .filter((error: ErrorItem) => error.isRuntimeError)
       .map((error) => ({ card, error }))
   )
-  if (runtime.length === 0) return undefined
+  if (runtime.length === 0) return { status: 'not_needed' }
 
   const inputs = await collectReportInputs()
 
@@ -63,7 +66,11 @@ export async function buildErrorReportForHandoff(
       context: { failed, total: sections.length }
     })
   }
-  return sections.map((section) => section.text).join('\n\n---\n\n')
+  if (failed === sections.length) return { status: 'unavailable' }
+  return {
+    status: 'ready',
+    text: sections.map((section) => section.text).join('\n\n---\n\n')
+  }
 }
 
 function unavailableSection(card: ErrorCardData, cause: unknown): string {

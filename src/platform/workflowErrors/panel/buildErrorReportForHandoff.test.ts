@@ -69,7 +69,7 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'boom', isRuntimeError: true, details: 'trace' }])
     ])
 
-    expect(report).toBe('REPORT(boom)')
+    expect(report).toEqual({ status: 'ready', text: 'REPORT(boom)' })
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
         exceptionMessage: 'boom',
@@ -99,7 +99,7 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'Missing model "x.safetensors"' }])
     ])
 
-    expect(report).toBeUndefined()
+    expect(report).toEqual({ status: 'not_needed' })
     expect(mocks.collectReportInputs).not.toHaveBeenCalled()
   })
 
@@ -111,7 +111,10 @@ describe('buildErrorReportForHandoff', () => {
       ])
     ])
 
-    expect(report).toBe('REPORT(first)\n\n---\n\nREPORT(second)')
+    expect(report).toEqual({
+      status: 'ready',
+      text: 'REPORT(first)\n\n---\n\nREPORT(second)'
+    })
   })
 
   it('still reports when the inputs are only partial', async () => {
@@ -127,7 +130,7 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'boom', isRuntimeError: true }])
     ])
 
-    expect(report).toBe('REPORT(boom)')
+    expect(report).toEqual({ status: 'ready', text: 'REPORT(boom)' })
   })
 
   it('marks a section that throws instead of dropping it silently', async () => {
@@ -147,10 +150,12 @@ describe('buildErrorReportForHandoff', () => {
       }
     ])
 
-    expect(report).toBe(
-      '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
+    expect(report).toEqual({
+      status: 'ready',
+      text:
+        '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
         '\n\n---\n\nREPORT(second)'
-    )
+    })
     expect(mocks.reportError).toHaveBeenCalledWith(
       new Error('Error report sections unavailable'),
       expect.objectContaining({
@@ -160,7 +165,7 @@ describe('buildErrorReportForHandoff', () => {
     )
   })
 
-  it('reports, without its contents, a report whose every section throws', async () => {
+  it('marks a report whose every section throws as unavailable, not as not needed', async () => {
     mocks.generateErrorReport.mockImplementation(() => {
       throw new Error('bad workflow synthetic-section-secret')
     })
@@ -169,9 +174,8 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'synthetic-message-secret', isRuntimeError: true }])
     ])
 
-    expect(report).toBe(
-      '## Report unavailable\n\nThe report for KSampler could not be generated: Error.'
-    )
+    // A file of failure markers tells the agent nothing; the panel says the report is missing.
+    expect(report).toEqual({ status: 'unavailable' })
     expect(mocks.reportError).toHaveBeenCalledOnce()
     expect(mocks.reportError).toHaveBeenCalledWith(
       new Error('Error report sections unavailable'),

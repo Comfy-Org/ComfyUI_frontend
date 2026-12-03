@@ -62,8 +62,14 @@ describe('buildErrorReportFile', () => {
 describe('produceErrorReport', () => {
   it('returns the report the producer resolves', async () => {
     await expect(
-      produceErrorReport(async () => '# Report', 1000)
-    ).resolves.toEqual({ status: 'ready', report: '# Report' })
+      produceErrorReport(
+        async () => ({ status: 'ready', text: '# Report' }),
+        1000
+      )
+    ).resolves.toEqual({
+      status: 'ready',
+      report: { status: 'ready', text: '# Report' }
+    })
   })
 
   it('gives up when the producer never settles, so the caller can report it', async () => {

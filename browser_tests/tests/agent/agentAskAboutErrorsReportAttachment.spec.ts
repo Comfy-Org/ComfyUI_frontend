@@ -16,8 +16,11 @@ import { agentTest, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
  * BE-27149, https://github.com/Comfy-Org/ComfyUI_frontend/pull/24768
  *
  * Ask Agent on a runtime error stages the full diagnostic report as a readable `.md`
- * attachment beside the inline error summary; a summary-only error stages none. Diagnostics
- * are synthetic and carry a fake secret so the report's redaction is observable.
+ * attachment beside the inline error summary; a summary-only error stages none. When a
+ * runtime error's report cannot be attached, the summary still goes and the panel says the
+ * report is missing, so that case does not look like the summary-only one
+ * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/24768#discussion_r4785733697).
+ * Diagnostics are synthetic and carry a fake secret so the report's redaction is observable.
  */
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -47,9 +50,16 @@ async function serveServerLogs(page: Page): Promise<void> {
   )
 }
 
+const REPORT_UNAVAILABLE =
+  'The full error report could not be attached. The agent will get the error summary only.'
+
+/** Larger than the 2 MB attachment guard, so the report is built but cannot be attached. */
+const OVERSIZED_MESSAGE = `Synthetic sampler failure ${'x'.repeat(2_200_000)}`
+
 async function failKSampler(
   comfyPage: ComfyPage,
-  getWebSocket: () => Promise<WebSocketRoute>
+  getWebSocket: () => Promise<WebSocketRoute>,
+  message = SYNTHETIC_MESSAGE
 ) {
   const ws = await getWebSocket()
   const jobId = await new ExecutionHelper(comfyPage, ws).run()
@@ -63,8 +73,8 @@ async function failKSampler(
         node_type: 'KSampler',
         executed: [],
         exception_type: 'RuntimeError',
-        exception_message: SYNTHETIC_MESSAGE,
-        traceback: [`RuntimeError: ${SYNTHETIC_MESSAGE}`],
+        exception_message: message,
+        traceback: [`RuntimeError: ${message}`],
         current_inputs: {},
         current_outputs: {}
       }
@@ -121,6 +131,7 @@ test.describe(
       expect(body).toContain('Synthetic sampler failure')
       expect(body).not.toContain(SYNTHETIC_SECRET)
       expect(body).not.toContain(SYNTHETIC_LOG_LINE)
+      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
 
       await page.keyboard.type('why did this fail?')
       await agentPanel.sendButton.click()
@@ -151,6 +162,34 @@ test.describe(
       expect(turn.content).toContain('Ref: ')
       await expect(agentPanel.attachmentChips).toHaveCount(0)
       expect(uploads).toHaveLength(0)
+      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+    })
+
+    test('a runtime error whose report cannot be attached says so and keeps the summary', async ({
+      comfyPage,
+      agentPanel,
+      getWebSocket,
+      postedMessages
+    }) => {
+      const page = comfyPage.page
+      const uploads = await recordUploads(page)
+
+      await failKSampler(comfyPage, getWebSocket, OVERSIZED_MESSAGE)
+      await askAgentFromErrorsTab(page, agentPanel)
+
+      await expect(
+        page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
+      ).toBeVisible()
+      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
+
+      await page.keyboard.type('why did this fail?')
+      await agentPanel.sendButton.click()
+      await expect.poll(() => postedMessages.length).toBe(1)
+      const turn = sentTurn(postedMessages)
+      expect(turn.attachments ?? []).toEqual([])
+      expect(turn.content).toContain('Ref: ')
+      expect(uploads).toHaveLength(0)
+      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
     })
   }
 )

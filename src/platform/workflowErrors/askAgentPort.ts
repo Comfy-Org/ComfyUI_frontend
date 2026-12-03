@@ -4,8 +4,17 @@ import type { InjectionKey, Ref } from 'vue'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 
 /**
- * Produces the full diagnostic report for a handoff, or undefined when there is nothing
- * beyond the inline summary to send.
+ * What a handoff's full diagnostic report turned out to be. `not_needed` means the inline
+ * summary already says everything (no runtime error); `unavailable` means a report was needed
+ * but could not be generated, so the panel must say so rather than look like `not_needed`.
+ */
+export type AgentErrorReport =
+  | { status: 'not_needed' }
+  | { status: 'ready'; text: string }
+  | { status: 'unavailable' }
+
+/**
+ * Produces the full diagnostic report for a handoff.
  *
  * This is a function rather than a string because the report must not travel inside
  * `AgentErrorContext`: `setErrorContext` stores that context in the composer prompt, and the
@@ -13,7 +22,7 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
  * state on every handoff. The port is a provide/inject seam and is never serialized, so a
  * producer is safe here and the text only ever exists while the attachment is being built.
  */
-export type AgentErrorReportProducer = () => Promise<string | undefined>
+export type AgentErrorReportProducer = () => Promise<AgentErrorReport>
 
 export interface AskAgentOptions {
   beforeAttach?: () => Promise<boolean>

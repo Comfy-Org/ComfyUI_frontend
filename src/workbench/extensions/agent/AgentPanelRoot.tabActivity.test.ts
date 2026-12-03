@@ -43,6 +43,7 @@ import type { AgentIdentityState } from './services/agent/agentIdentity'
 import { registerWorkflowTabActivityTracker } from './services/agent/workflowTabActivityTracker'
 import { useAgentChatHistoryStore } from './stores/agent/agentChatHistoryStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReport } from '@/platform/workflowErrors/askAgentPort'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAgentConsentStore } from './stores/agent/agentConsentStore'
@@ -509,8 +510,10 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(useAgentPanelStore().selectedWorkflow?.path).toBe(runningTab)
 
     const otherErrorContext = { ...errorContext, workflowPath: otherTab }
-    useAgentPanelStore().pendingErrorReport = async () =>
-      '# ComfyUI Error Report'
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
     useAgentPanelStore().pendingErrorContext = otherErrorContext
 
     await vi.waitFor(() =>
@@ -525,12 +528,51 @@ describe('AgentPanelRoot Ask agent about errors', () => {
   })
 
   function deferredReport() {
-    let resolve: (report: string) => void = () => {}
-    const promise = new Promise<string>((settle) => {
-      resolve = settle
+    let settle: (report: AgentErrorReport) => void = () => {}
+    const promise = new Promise<AgentErrorReport>((done) => {
+      settle = done
     })
+    const resolve = (text: string) => settle({ status: 'ready', text })
     return { promise, resolve }
   }
+
+  const unavailableNotice = () =>
+    screen.queryByText(
+      'The full error report could not be attached. The agent will get the error summary only.'
+    )
+
+  it('tells the user when a needed report could not be attached, and keeps the summary', async () => {
+    respondWithChats([])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+    expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    expect(
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await vi.waitFor(() => expect(unavailableNotice()).not.toBeInTheDocument())
+  })
+
+  it('says nothing when the summary is all the agent needs', async () => {
+    respondWithChats([])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'not_needed'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
 
   it('attaches a delayed report to the chat that asked for it, not one started later', async () => {
     respondWithChats([])
