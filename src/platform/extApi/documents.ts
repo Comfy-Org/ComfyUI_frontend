@@ -1,4 +1,5 @@
 import type { ComponentsRegistry } from './components'
+import { createEdit } from './edits'
 import type { ExtApiHost, HostDocumentBackend } from './host'
 import type { ExtensionRegistries } from './registries'
 import { buildSlotRecords, resolveSlotRef } from './slotRef'
@@ -507,6 +508,13 @@ function createDocumentReader(
     centerOn: (nodeId) => backend.centerOn(nodeId),
     snapshot: () => backend.snapshot(),
 
+    edit(build) {
+      const edit = createEdit(build, (cause) =>
+        host.reportFailure(packId, 'documents.edit', cause)
+      )
+      return edit.ok ? reader.dispatch(edit.ops) : edit
+    },
+
     dispatch(ops: readonly GraphOp[]): DispatchResult {
       if (!backend.isOpen()) {
         return fail(0, 'document_closed', 'Document is closed')
@@ -594,6 +602,10 @@ export function createDocumentsService(
       : undefined
 
   return {
+    createEdit: (build) =>
+      createEdit(build, (cause) =>
+        host.reportFailure(packId, 'documents.createEdit', cause)
+      ),
     active: () => wrap(host.documents.active()),
     get: (uid) => wrap(host.documents.get(uid)),
     all: () => host.documents.all(),

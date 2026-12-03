@@ -84,6 +84,7 @@ export interface DocumentInfo {
 }
 
 export interface DocumentsService {
+  createEdit(build: (tx: EditBuilder) => void): GraphEditResult
   active(): DocumentReader | undefined
   get(uid: DocumentUid): DocumentReader | undefined
   all(): readonly DocumentInfo[]
@@ -187,10 +188,39 @@ export interface DocumentReader {
   centerOn(nodeId: NodeId): boolean
   snapshot(): Readonly<Record<string, JsonValue>>
 
+  edit(build: (tx: EditBuilder) => void): DispatchResult
   /** Preflight-validated batch executed as one ChangeTracker undo step. */
   dispatch(ops: readonly GraphOp[]): DispatchResult
   /** Post-commit stream running after commit. */
   onCommit(listener: (event: CommitEvent) => void): Unsubscribe
+}
+
+export interface NodeDraft {
+  title(value: string): NodeDraft
+  mode(value: NodeMode): NodeDraft
+  collapsed(value: boolean): NodeDraft
+  pinned(value: boolean): NodeDraft
+  color(value: string | null): NodeDraft
+  bgColor(value: string | null): NodeDraft
+  move(position: Point): NodeDraft
+  resize(size: Size): NodeDraft
+  widgets(values: Readonly<Record<string, JsonValue>>): NodeDraft
+  set<T extends JsonValue>(
+    ref: ComponentRef<T>,
+    value: T | undefined
+  ): NodeDraft
+  remove(): void
+}
+
+export interface EditBuilder {
+  node(id: NodeId): NodeDraft
+  connect(
+    source: { readonly nodeId: NodeId; readonly slot: SlotRef },
+    target: { readonly nodeId: NodeId; readonly slot: SlotRef }
+  ): EditBuilder
+  disconnect(
+    target: Omit<Extract<GraphOp, { op: 'disconnect' }>, 'op'>
+  ): EditBuilder
 }
 
 export type GraphOp =
@@ -271,6 +301,7 @@ export type GraphOp =
     }
 
 export type DispatchFailureReason =
+  | 'invalid_edit'
   | 'document_closed'
   | 'unknown_node_type'
   | 'entity_not_found'
@@ -291,6 +322,10 @@ export type DispatchResult =
       readonly reason: DispatchFailureReason
       readonly message: string
     }
+
+export type GraphEditResult =
+  | { readonly ok: true; readonly ops: readonly GraphOp[] }
+  | Extract<DispatchResult, { ok: false }>
 
 export interface CommitEvent {
   readonly documentUid: DocumentUid
