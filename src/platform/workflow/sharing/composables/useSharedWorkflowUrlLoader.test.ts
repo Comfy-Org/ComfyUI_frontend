@@ -15,7 +15,8 @@ import { i18n } from '@/i18n'
 import { useAppMode } from '@/composables/useAppMode'
 import {
   isSignedOutPreview,
-  opensAsAppForGuest
+  opensAsAppForGuest,
+  rememberGuestShareFiles
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
@@ -630,6 +631,21 @@ describe('useSharedWorkflowUrlLoader', () => {
         expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual(modes)
       }
     )
+
+    it("hands the share's files to the guest before the graph loads", async () => {
+      const payload = makePayload()
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        payload
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      await loadSharedWorkflowFromUrl()
+
+      expect(rememberGuestShareFiles).toHaveBeenCalledWith(payload.assets)
+      expect(
+        vi.mocked(rememberGuestShareFiles).mock.invocationCallOrder[0]
+      ).toBeLessThan(mockLoadGraphData.mock.invocationCallOrder[0])
+    })
 
     it('reports a failed workflow read once', async () => {
       const error = new Error('share read failed')

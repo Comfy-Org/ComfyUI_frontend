@@ -2,6 +2,7 @@ import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeo
 import { zJobsListResponse } from '@comfyorg/api-client/jobs/jobTypes'
 import { assetResponseSchema } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import type { AssetInfo } from '@comfyorg/ingest-types'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
@@ -456,5 +457,34 @@ describe('opensAsAppForGuest', () => {
     expect(preview.opensAsAppForGuest(workflow, { narrowScreen: narrow })).toBe(
       want
     )
+  })
+})
+
+describe('guestShareFileUrl', () => {
+  const signed =
+    'https://storage.example.com/input/7a83ffab8.png?X-Goog-Signature=abc'
+  const assets = [
+    fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed }),
+    fromPartial<AssetInfo>({ name: 'clip.mp4', preview_url: '' })
+  ]
+
+  it.for([
+    { case: 'the display name', filename: 'mouse.png', want: signed },
+    { case: 'the stored file name', filename: '7a83ffab8.png', want: signed },
+    { case: 'a file with no preview', filename: 'clip.mp4', want: undefined },
+    { case: 'a file the share lacks', filename: 'other.png', want: undefined }
+  ])('gives a guest $case', async ({ filename, want }) => {
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    preview.rememberGuestShareFiles(assets)
+
+    expect(preview.guestShareFileUrl(filename)).toBe(want)
+  })
+
+  it('gives a visitor who is not a guest nothing', async () => {
+    const preview = await load()
+    preview.rememberGuestShareFiles(assets)
+
+    expect(preview.guestShareFileUrl('mouse.png')).toBeUndefined()
   })
 })

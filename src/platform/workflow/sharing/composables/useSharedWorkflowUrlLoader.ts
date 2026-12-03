@@ -20,7 +20,8 @@ import { useWorkflowShareService } from '@/platform/workflow/sharing/services/wo
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import {
   isSignedOutPreview,
-  opensAsAppForGuest
+  opensAsAppForGuest,
+  rememberGuestShareFiles
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
@@ -123,6 +124,7 @@ export function useSharedWorkflowUrlLoader() {
   ): Promise<DialogResult> {
     try {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
+      rememberGuestShareFiles(payload.assets)
       return { action: 'open-only', payload }
     } catch (error) {
       reportError(error, {
