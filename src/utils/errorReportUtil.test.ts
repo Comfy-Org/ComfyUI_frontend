@@ -63,6 +63,26 @@ describe('generateErrorReport', () => {
 })
 
 describe('report source safety', () => {
+  it('keeps the resolved runtime explanation when diagnostic sources are missing', () => {
+    const report = generateErrorReport({
+      ...buildError(''),
+      displayMessage:
+        'The run exceeded the maximum runtime for your plan. token=private-value',
+      systemStats: null,
+      workflow: null,
+      traceback: 'RuntimeError: stopped'
+    })
+
+    expect(report).toContain(
+      `**Explanation:** The run exceeded the maximum runtime for your plan. token=${REDACTED}`
+    )
+    expect(report).not.toContain('private-value')
+    expect(report).toContain('RuntimeError: stopped')
+    expect(report).toContain('## System Information\n_Source unavailable._')
+    expect(report).toContain('## Devices\n_Source unavailable._')
+    expect(report).toContain('_Source unavailable._\n\n## Additional Context')
+  })
+
   it('redacts credentials from structured logs, workflow and arguments', () => {
     const report = generateErrorReport({
       ...buildError({
