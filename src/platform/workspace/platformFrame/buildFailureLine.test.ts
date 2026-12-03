@@ -51,15 +51,38 @@ describe(buildFailureLine, () => {
       'assemble: sandbox build-x: build exceeded its active deadline',
       'The build took too long and was stopped.'
     ],
+    [
+      'the innermost stage when stages are nested',
+      'assemble: the dependencies could not be installed: apply pin set: the package index was temporarily unavailable',
+      'The Python package index was down. Try again in a few minutes.'
+    ],
+    [
+      'a stage phrase that wraps the pin',
+      `assemble: a custom node's GitHub repository is missing or private: freeze v1: pin node "X" "": resolve "https://github.com/a/x" "": git ls-remote: exit status 128`,
+      "A custom node's GitHub repository is missing or private."
+    ],
+    [
+      'the last pin in a chain',
+      'pin node "PackA" "v1": pin node "PackB" "v2": resolve "https://github.com/a/b" "v2": ref not found in remote advertisement',
+      'PackB has no version v2.'
+    ],
+    [
+      'a version with an escaped quote',
+      'pin node "Pack" "release\\"1": resolve "https://github.com/a/pack" "x": ref not found in remote advertisement',
+      'Pack has no version release"1.'
+    ],
     ['a stopped build', 'stopped', 'The build was stopped.']
   ] as const)('explains %s', ([, reason, line]) => {
     expect(buildFailureLine(reason)).toBe(line)
   })
 
-  it.for(['', 'failed', 'assemble: boom', 'not-found'])(
-    'says nothing for %j',
-    (reason) => {
-      expect(buildFailureLine(reason)).toBeUndefined()
-    }
-  )
+  it.for([
+    '',
+    'failed',
+    'assemble: boom',
+    'not-found',
+    'freeze: pin node "" "main": resolve "git@github.com:a/b" "main": git ls-remote: exit status 128'
+  ])('says nothing for %j', (reason) => {
+    expect(buildFailureLine(reason)).toBeUndefined()
+  })
 })

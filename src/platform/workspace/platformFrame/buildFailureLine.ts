@@ -1,7 +1,8 @@
 import { t } from '@/i18n'
 import { parseUrl } from '@/utils/urlSafety'
 
-const PINNED_NODE = /pin node "([^"]*)" "([^"]*)": (.*)$/s
+const QUOTED = String.raw`"((?:[^"\\]|\\.)*)"`
+const PINNED_NODE = new RegExp(`pin node ${QUOTED} ${QUOTED}: `, 'g')
 const RESOLVED_REPOSITORY = /resolve "(https?:\/\/[^"]+)"/
 
 const MISSING_REPOSITORY = 'repository not found or not accessible'
@@ -42,14 +43,27 @@ function shownRepository(address: string): string | undefined {
 }
 
 function stageLine(reason: string): string | undefined {
-  const stage = STAGES.find(([said]) => reason.includes(said))
-  return stage ? t(stage[1]) : undefined
+  const found = STAGES.map(
+    ([said, key]) => [reason.lastIndexOf(said), key] as const
+  ).filter(([at]) => at >= 0)
+  if (found.length === 0) return undefined
+  const [, key] = found.reduce((latest, next) =>
+    next[0] > latest[0] ? next : latest
+  )
+  return t(key)
+}
+
+function unquoted(value: string): string {
+  return value.replace(/\\(.)/g, '$1')
 }
 
 function pinnedNodeLine(reason: string): string | undefined {
-  const pinned = PINNED_NODE.exec(reason)
-  if (!pinned) return undefined
-  const [, pack, version, cause] = pinned
+  const pinned = [...reason.matchAll(PINNED_NODE)].at(-1)
+  if (!pinned || pinned.index === undefined) return undefined
+  const pack = unquoted(pinned[1])
+  const version = unquoted(pinned[2])
+  if (!pack) return undefined
+  const cause = reason.slice(pinned.index + pinned[0].length)
   const address = RESOLVED_REPOSITORY.exec(cause)?.[1]
   const params = {
     pack,
@@ -65,7 +79,7 @@ function pinnedNodeLine(reason: string): string | undefined {
       escapeParameter: false
     })
   return (
-    stageLine(cause) ??
+    stageLine(reason) ??
     t('platformFrame.buildFailure.packUnavailable', params, {
       escapeParameter: false
     })
