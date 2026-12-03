@@ -118,6 +118,7 @@ import {
 import { useFreeUsePlacement } from './experiments/freeUsePlacement'
 import AgentPanel from './components/agent/AgentPanel.vue'
 import AgentCreditTransitionNotice from './components/agent/AgentCreditTransitionNotice.vue'
+import AgentErrorReportUnavailableNotice from './components/agent/AgentErrorReportUnavailableNotice.vue'
 import AgentHostFenceNotice from './components/agent/AgentHostFenceNotice.vue'
 import {
   agentBoundWorkflowActiveKey,
@@ -2500,7 +2501,6 @@ async function attachErrorContext(
     return
   }
   let run = ++errorAttachRun
-  errorReportUnavailable.value = false
   if (workflow) {
     const opened = await openChatForErroredWorkflow(workflow, run)
     if (opened === null) return
@@ -2529,6 +2529,7 @@ watch(
     const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
     agentPanelStore.pendingErrorReport = null
+    errorReportUnavailable.value = false
     void attachErrorContext(context, report)
   },
   { immediate: true }
@@ -3723,6 +3724,10 @@ watch(
   }
 )
 
+const showErrorReportUnavailable = computed(
+  () => errorReportUnavailable.value && composerStore.errorContext !== null
+)
+
 watch(
   () => workspaceStore.activeWorkspaceId,
   (nextWorkspaceId) => {
@@ -4071,18 +4076,9 @@ watch(
         />
       </template>
       <template #composerNotice>
-        <p
-          v-if="errorReportUnavailable && composerStore.errorContext"
-          role="status"
-          data-testid="agent-error-report-unavailable"
-          class="my-0 flex items-start gap-2 text-sm text-muted-foreground"
-        >
-          <i
-            aria-hidden="true"
-            class="mt-0.5 icon-[lucide--file-x] text-warning"
-          />
-          {{ t('agent.errorContext.reportUnavailable') }}
-        </p>
+        <AgentErrorReportUnavailableNotice
+          :visible="showErrorReportUnavailable"
+        />
         <AgentCreditTransitionNotice
           v-if="showCreditTransitionNotice"
           data-testid="agent-credit-transition-notice"
