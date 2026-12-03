@@ -7,9 +7,8 @@
  * a replacement one.
  *
  * The transition consumes the generated `BillingOpStatusResponse`. It reads
- * the coded `decline_reason` and `recovery_action` and never `error_message`,
- * so no server or payment-provider text can reach a consumer through this
- * state.
+ * the coded `decline_reason` and `recovery_action`. It maps the known
+ * carried-balance code to the original purchase amount and never exposes provider text.
  */
 import {
   zAcceptedAutoTopUpSettings,
@@ -166,6 +165,7 @@ export type PendingBillingOperation = BillingOperationIdentity & {
 
 export type FailedBillingOperation = BillingOperationIdentity & {
   readonly phase: 'failed'
+  readonly carriedBalancePurchaseCents?: number
   readonly declineReason: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
   readonly retryable: boolean
@@ -312,22 +312,34 @@ function nextChallenge(
   return { clientSecret: secret, status: 'required' }
 }
 
+function failedOperation(
+  state: PendingBillingOperation,
+  status: BillingOpStatus
+): FailedBillingOperation {
+  return {
+    ...identityOf(state),
+    phase: 'failed',
+    ...(state.kind === 'topup' &&
+    status.error_message === 'topup_carried_invoice_balance' &&
+    status.topup_purchase_amount !== undefined
+      ? {
+          carriedBalancePurchaseCents: status.topup_purchase_amount.amount_cents
+        }
+      : {}),
+    declineReason: status.decline_reason ?? 'generic',
+    ...(status.recovery_action === undefined
+      ? {}
+      : { recoveryAction: status.recovery_action }),
+    retryable: status.retryable === true
+  }
+}
+
 function terminalFromStatus(
   state: PendingBillingOperation,
   status: BillingOpStatus
 ): BillingOperationState | undefined {
   if (status.status === 'succeeded') return succeeded(state, status)
-  if (status.status === 'failed') {
-    return {
-      ...identityOf(state),
-      phase: 'failed',
-      declineReason: status.decline_reason ?? 'generic',
-      ...(status.recovery_action === undefined
-        ? {}
-        : { recoveryAction: status.recovery_action }),
-      retryable: status.retryable === true
-    }
-  }
+  if (status.status === 'failed') return failedOperation(state, status)
   if (
     status.status === 'reconciliation_needed' ||
     status.authentication_state === 'reconciliation_needed'
