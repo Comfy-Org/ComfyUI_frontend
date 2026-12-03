@@ -1861,6 +1861,14 @@ export const useAgentConversationStore = defineStore(
       }
     }
 
+    function reapplySubmittedAskState(messages: AssistantMessage[]): void {
+      const owner = threadKey()
+      for (const message of messages)
+        for (const askId of pendingAskIdsOf(message))
+          if (submittedAskAnswer(askId, owner) !== undefined)
+            setAskAnswering(askId, true)
+    }
+
     function hydrate(history: AgentMessages): void {
       const replacedSlot = activeSlot.value
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn')
@@ -1869,11 +1877,7 @@ export const useAgentConversationStore = defineStore(
       clearActive()
       const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
-      const owner = threadKey()
-      for (const message of transcript.messages)
-        for (const askId of pendingAskIdsOf(message))
-          if (submittedAskAnswer(askId, owner) !== undefined)
-            setAskAnswering(askId, true)
+      reapplySubmittedAskState(transcript.messages)
       messages.value = transcript.messages
       resolvedPaywallIds.value = new Set()
       userTexts.value = transcript.userTexts
