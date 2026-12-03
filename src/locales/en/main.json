@@ -6552,10 +6552,7 @@
       "emptyRowBelow": "Below list",
       "rowStates": "Row states",
       "rowStatesTint": "Foreground tint",
-      "rowStatesMuted": "Muted",
-      "rowHover": "Row hover",
-      "rowHoverEight": "/8",
-      "rowHoverFive": "/5"
+      "rowStatesMuted": "Muted"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
