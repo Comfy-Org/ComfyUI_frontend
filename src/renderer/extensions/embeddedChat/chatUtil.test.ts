@@ -21,10 +21,6 @@ import {
 } from './chatUtil'
 import { chatExtension } from './extension'
 
-vi.mock(import('./useChatNode'), () => ({
-  useChatNode: vi.fn()
-}))
-
 function message(text: string): TranscriptMessage {
   return { message_id: 'reply', kind: 'assistant', text, replacements: [] }
 }

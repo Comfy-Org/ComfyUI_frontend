@@ -1,13 +1,12 @@
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, shallowReactive } from 'vue'
+import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import type { QueuePromptOptions } from '@/types/comfy'
 
-import type { ChatNodeLifecycle } from './useChatNode'
 import { useChatNode } from './useChatNode'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -74,8 +73,15 @@ beforeEach(() => {
         },
         '99': { class_type: 'SaveImage', inputs: {} }
       })
-      if (output) await mocks.queuePrompt(submission.promptId, output)
-      submission.settle(!!output)
+      if (output) {
+        try {
+          await mocks.queuePrompt(submission.promptId, output)
+        } catch {
+          submission.settle('unknown')
+          return false
+        }
+      }
+      submission.settle(output ? 'accepted' : 'rejected')
       return !!output
     }
   )
@@ -108,16 +114,11 @@ function setup() {
   generator.connect(0, chat, 0)
   generator.connect(2, chat, 1)
   source.connect(0, chat, 2)
-  const lifecycle = shallowReactive<ChatNodeLifecycle>({
-    revision: 0,
-    draft: '',
-    output: null
-  })
   let session: ReturnType<typeof useChatNode> | undefined
   const wrapper = render(
     defineComponent({
       setup() {
-        session = useChatNode(chat, lifecycle)
+        session = useChatNode(graph, chat.id)
         return {}
       },
       template: '<div />'
@@ -131,10 +132,48 @@ function setup() {
     }
   )
   if (!session) throw new Error('Chat did not mount')
-  return { session, wrapper, filename, lifecycle, chat, generator, source }
+  return { session, wrapper, filename, chat, generator, source }
 }
 
 describe('embedded Chat lifecycle', () => {
+  it.for(['background workflow', 'lost acknowledgment'] as const)(
+    'answers and completes the original turn after %s',
+    async (scenario) => {
+      const { session, chat, source, generator } = setup()
+      await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+      if (scenario === 'lost acknowledgment')
+        mocks.queuePrompt.mockRejectedValueOnce(new Error('Connection lost'))
+      session.draft.value = 'original message'
+      await session.send()
+      if (scenario === 'background workflow') mocks.state.graph = new LGraph()
+      const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+      emit('chat.waiting', {
+        prompt_id: promptId,
+        request_id: 'first-request',
+        node_id: String(chat.id),
+        input_node_id: String(source.id),
+        generator_node_id: String(generator.id),
+        filename: 'chat',
+        history: []
+      })
+      await vi.waitFor(() => expect(session.draft.value).toBe(''))
+      expect(mocks.fetchApi).toHaveBeenCalledWith(
+        '/chat/input',
+        expect.objectContaining({
+          body: JSON.stringify({
+            prompt_id: promptId,
+            request_id: 'first-request',
+            client_id: 'rattus',
+            text: 'original message'
+          })
+        })
+      )
+      emit('execution_success', { prompt_id: promptId })
+      await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+      expect(mocks.queuePrompt).toHaveBeenCalledOnce()
+    }
+  )
+
   it('ignores a late history response after changing files and clears history and draft on Reset', async () => {
     let resolveOld: ((value: Response) => void) | undefined
     mocks.fetchApi.mockImplementation((url: string) => {
@@ -150,9 +189,9 @@ describe('embedded Chat lifecycle', () => {
         )
       return Promise.resolve(Response.json({ filename: 'other' }))
     })
-    const { session, wrapper, filename, lifecycle } = setup()
+    const { session, wrapper, filename } = setup()
     filename.value = 'other'
-    lifecycle.revision++
+    void session.loadHistory(true)
     await flushPromises()
     resolveOld?.(
       Response.json([
@@ -292,7 +331,7 @@ describe('embedded Chat lifecycle', () => {
   })
 
   it('ignores a reconnect snapshot that arrives after the waiter has closed', async () => {
-    const { session, chat, generator, source, filename, lifecycle } = setup()
+    const { session, chat, generator, source, filename } = setup()
     await flushPromises()
     let respond: ((response: Response) => void) | undefined
     mocks.fetchApi.mockImplementation((url: string) => {
@@ -316,7 +355,7 @@ describe('embedded Chat lifecycle', () => {
       history: []
     }
     filename.value = 'next-conversation'
-    lifecycle.revision++
+    void session.loadHistory(true)
     emit('reconnected', null)
     emit('chat.waiting', waiter)
     await flushPromises()

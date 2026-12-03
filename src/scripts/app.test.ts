@@ -3302,6 +3302,73 @@ describe('ComfyApp', () => {
       return workflow
     }
 
+    it('only runs independent outputs when the workflow also contains Chat', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'SaveImage',
+          display_name: 'Save Image',
+          category: 'test',
+          python_module: 'test',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          '1': { class_type: 'ChatInput', inputs: {} },
+          '2': { class_type: 'TextGenerateV2', inputs: { prompt: ['1', 0] } },
+          '3': { class_type: 'Chat', inputs: { text: ['2', 0] } },
+          '4': { class_type: 'SaveImage', inputs: { images: ['2', 0] } },
+          '5': { class_type: 'SaveImage', inputs: {} }
+        }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.anything(),
+        expect.objectContaining({ partialExecutionTargets: ['5'] })
+      )
+
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [createNodeExecutionId([toNodeId(4)])]
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('reports an unacknowledged Chat POST once without retrying', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockRejectedValue(new TypeError('Connection lost'))
+      const settle = vi.fn()
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'chat-job',
+          prepare: (output) => output,
+          settle
+        }
+      })
+
+      expect(settle).toHaveBeenCalledExactlyOnceWith('unknown')
+      expect(post).toHaveBeenCalledOnce()
+    })
+
     it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
       prepareEmptyPromptQueue()
       let resolveFirst!: (value: { prompt_id: string }) => void

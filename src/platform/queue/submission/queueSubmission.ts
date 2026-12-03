@@ -1,6 +1,8 @@
 import { PromptExecutionError } from '@comfyorg/api-client/ComfyApi'
 import type { PromptError } from '@comfyorg/api-client/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { isNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { getWorkflowMode } from '@comfyorg/graph-model/appMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -61,11 +63,49 @@ import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
+
+function ordinaryChatTargets(
+  output: ComfyApiWorkflow,
+  requested: NodeExecutionId[] | undefined
+) {
+  const blocked = new Set(
+    Object.keys(output).filter((id) =>
+      ['Chat', 'ChatInput'].includes(output[id].class_type)
+    )
+  )
+  if (!blocked.size) return undefined
+  const consumers = new Map<string, string[]>()
+  for (const [id, { inputs }] of Object.entries(output)) {
+    for (const value of Object.values(inputs)) {
+      if (
+        !Array.isArray(value) ||
+        value.length !== 2 ||
+        !Number.isInteger(value[1])
+      )
+        continue
+      const source = String(value[0])
+      const destinations = consumers.get(source)
+      if (destinations) destinations.push(id)
+      else consumers.set(source, [id])
+    }
+  }
+  for (const id of blocked)
+    for (const consumer of consumers.get(id) ?? []) blocked.add(consumer)
+  const definitions = useNodeDefStore().nodeDefsByName
+  return (
+    requested?.length
+      ? requested
+      : Object.keys(output)
+          .filter(isNodeExecutionId)
+          .filter((id) => definitions[output[id].class_type]?.output_node)
+  ).filter((id) => !blocked.has(id))
+}
 
 function hasQueueingGraphReloadedInPlace(
   graph: LGraph,
@@ -170,6 +210,11 @@ export class QueueSubmission {
       ? { queueNodeIds: optionsOrQueueNodeIds }
       : optionsOrQueueNodeIds
     const { queueNodeIds, intent } = options
+    const submission = options.submission
+    if (submission && (batchCount !== 1 || !api.clientId)) {
+      submission.settle('rejected')
+      return false
+    }
     if (
       intent?.trigger_source === 'auto_queue' &&
       partnerRunGateBlocksAutoQueue()
@@ -221,7 +266,7 @@ export class QueueSubmission {
           reportType: 'promptExecutionError'
         })
         for (const item of this.queueItems.splice(0))
-          item.submission?.settle(false)
+          item.submission?.settle('rejected')
         this.processingQueue = false
         return false
       }
@@ -264,7 +309,7 @@ export class QueueSubmission {
           }
         )
         for (const item of this.queueItems.splice(0))
-          item.submission?.settle(false)
+          item.submission?.settle('rejected')
         this.processingQueue = false
         return false
       }
@@ -379,6 +424,15 @@ export class QueueSubmission {
           }
           const output = submission ? submission.prepare(p.output) : p.output
           if (!output) break
+          const targets = submission
+            ? undefined
+            : ordinaryChatTargets(output, queueNodeIds)
+          if (targets?.length === 0) {
+            useToast().warning(t('chat.useSend'))
+            queueResultOverride = false
+            break
+          }
+          if (submission && !api.clientId) break
           try {
             api.authToken = comfyOrgAuthToken
             api.apiKey = comfyOrgApiKey ?? undefined
@@ -388,7 +442,7 @@ export class QueueSubmission {
               number,
               { ...p, output },
               {
-                partialExecutionTargets: queueNodeIds,
+                partialExecutionTargets: targets ?? queueNodeIds,
                 previewMethod,
                 promptId: submission?.promptId
               }
@@ -398,7 +452,10 @@ export class QueueSubmission {
             delete api.apiKey
             delete api.loadedReleaseId
             submissionAccepted = Boolean(res.prompt_id)
-            submission?.settle(res.prompt_id === submission.promptId)
+            activeSubmission?.settle(
+              res.prompt_id === submission?.promptId ? 'accepted' : 'unknown'
+            )
+            activeSubmission = undefined
             if (!res.prompt_id) {
               telemetry?.trackExecutionOutcome({
                 startTime,
@@ -442,6 +499,14 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
+            activeSubmission?.settle(
+              error instanceof PromptExecutionError &&
+                error.status !== undefined &&
+                error.status < 500
+                ? 'rejected'
+                : 'unknown'
+            )
+            activeSubmission = undefined
             telemetry?.trackExecutionOutcome({
               startTime,
               endTime: performance.now(),
@@ -475,6 +540,7 @@ export class QueueSubmission {
                       executionWorkspaceGeneration
                   )
                     return 'workflow_changed'
+                  if (submission) return 'workflow_changed'
                   this.app
                     .queuePrompt(number, remainingBatchCount, {
                       queueNodeIds,
@@ -613,7 +679,7 @@ export class QueueSubmission {
           useFreeTierQuota().trackRun()
         }
 
-        if (!acceptedCount) submission?.settle(false)
+        activeSubmission?.settle('rejected')
         activeSubmission = undefined
         if (stoppedOnWorkflowChange) {
           useToast().warning(
@@ -640,10 +706,10 @@ export class QueueSubmission {
         }
       }
     } finally {
-      activeSubmission?.settle(false)
+      activeSubmission?.settle('rejected')
       this.queueItems = this.queueItems.filter((item) => {
         if (!item.submission) return true
-        item.submission.settle(false)
+        item.submission.settle('rejected')
         return false
       })
       this.processingQueue = false

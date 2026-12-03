@@ -82,7 +82,7 @@ export interface QueuePromptOptions {
   submission?: {
     promptId: string
     prepare: (output: ComfyApiWorkflow) => ComfyApiWorkflow | undefined
-    settle: (accepted: boolean) => void
+    settle: (outcome: 'accepted' | 'rejected' | 'unknown') => void
   }
 }
 

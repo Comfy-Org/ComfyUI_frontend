@@ -21,6 +21,7 @@
     "connectGenerator": "Connect Generate Text.text to Chat.text.",
     "connectInput": "Connect Chat Input.text to Generate Text.prompt.",
     "queueFailed": "The server did not accept the workflow.",
+    "useSend": "Use Send in the Chat node to run this conversation.",
     "historyFailed": "Could not load the conversation history.",
     "sendFailed": "Could not send your message. Try again.",
     "resumeFailed": "Could not reconnect to the conversation.",
