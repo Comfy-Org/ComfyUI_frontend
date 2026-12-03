@@ -26,7 +26,7 @@
         :show-ask
         @templates="emit('browseTemplates')"
         @open-file="emit('openFile', $event)"
-        @blank="emit('startBlank')"
+        @add-node="emit('addNode')"
         @ask="emit('ask')"
       />
       <BlankCanvasRecentList
@@ -96,6 +96,7 @@ const emit = defineEmits<{
   openTemplate: [template: TemplateInfo]
   browseTemplates: []
   startBlank: []
+  addNode: []
   openFile: [file: File]
   recentsShown: [shown: boolean]
   ask: []

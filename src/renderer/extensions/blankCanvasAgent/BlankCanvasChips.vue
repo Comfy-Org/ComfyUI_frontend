@@ -28,12 +28,12 @@
       variant="secondary"
       size="md"
       :class="chipTextClass"
-      :tooltip="t('blankCanvasAgent.doubleClickHint')"
-      data-testid="blank-canvas-chip-blank"
-      @click="emit('blank')"
+      :tooltip="t('blankCanvasAgent.addNodeChipHint')"
+      data-testid="blank-canvas-chip-add-node"
+      @click="emit('addNode')"
     >
-      <i class="icon-[lucide--square-dashed]" />
-      {{ t('blankCanvasAgent.startFromScratch') }}
+      <i class="icon-[comfy--node]" />
+      {{ t('blankCanvasAgent.addNode') }}
     </Button>
     <Button
       v-if="showAsk"
@@ -75,7 +75,7 @@ const { composing = false, showAsk = true } = defineProps<{
 const emit = defineEmits<{
   ask: []
   templates: []
-  blank: []
+  addNode: []
   openFile: [file: File]
 }>()
 

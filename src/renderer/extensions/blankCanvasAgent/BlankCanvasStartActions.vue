@@ -4,17 +4,14 @@
     data-testid="blank-canvas-agent-start-actions"
   >
     <div class="flex flex-col">
-      <!-- A small version of version A's Blank canvas tile, so starting from
-           scratch stands apart from the other actions. -->
       <BlankCanvasResultRow
-        leading-class="border border-dashed border-border bg-transparent"
-        data-testid="blank-canvas-start-blank"
-        @select="emit('blank')"
+        data-testid="blank-canvas-start-add-node"
+        @select="emit('addNode')"
       >
         <template #leading>
-          <i class="icon-[lucide--plus]" />
+          <i class="icon-[comfy--node]" />
         </template>
-        <template #title>{{ t('blankCanvasAgent.startFromScratch') }}</template>
+        <template #title>{{ t('blankCanvasAgent.addNode') }}</template>
         <template #subtitle>
           {{ t('blankCanvasAgent.doubleClickHint') }}
         </template>
@@ -73,7 +70,7 @@ const { composing = false, showAsk = true } = defineProps<{
 const emit = defineEmits<{
   templates: []
   openFile: [file: File]
-  blank: []
+  addNode: []
   ask: []
 }>()
 

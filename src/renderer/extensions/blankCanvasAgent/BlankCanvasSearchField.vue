@@ -27,7 +27,7 @@
       @keydown.enter.prevent="emit('enter')"
       @keydown.down.prevent="emit('move', 1)"
       @keydown.up.prevent="emit('move', -1)"
-      @keydown.escape.prevent="query = ''"
+      @keydown.escape="clearOnEscape"
     />
     <InputGroupAddon
       v-if="!query && shortcutHint"
@@ -81,6 +81,13 @@ const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
 
 function focus(): void {
   inputRef.value?.$el?.focus()
+}
+
+/** Esc clears a query; with none, it is left for the start screen. */
+function clearOnEscape(event: KeyboardEvent): void {
+  if (!query.value) return
+  event.preventDefault()
+  query.value = ''
 }
 
 function clear(): void {

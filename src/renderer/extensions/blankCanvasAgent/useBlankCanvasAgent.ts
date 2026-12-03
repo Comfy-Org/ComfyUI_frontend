@@ -18,6 +18,7 @@ import { extractTemplateModelRequirementDetails } from '@/platform/workflow/temp
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
+import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -140,6 +141,13 @@ export function useBlankCanvasAgent() {
   function dismiss(): void {
     if (workflowStore.activeWorkflow)
       dismissals.dismiss(workflowStore.activeWorkflow)
+  }
+
+  /** Leaves the start screen and opens node search on the blank canvas. */
+  function addNode(): void {
+    dismiss()
+    const searchBox = useSearchBoxStore()
+    if (!searchBox.visible) searchBox.toggleVisible()
   }
 
   async function askAgent(query: string): Promise<boolean> {
@@ -322,6 +330,7 @@ export function useBlankCanvasAgent() {
     askAgent,
     draftToAgent,
     startBlank: dismiss,
+    addNode,
     openTemplate,
     openFile,
     openSaved,

@@ -3,6 +3,7 @@
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"
+      ref="startScreenRef"
       class="pointer-events-none fixed z-2 flex flex-col"
       :style="startScreenArea"
       data-testid="blank-canvas-agent"
@@ -30,7 +31,7 @@
           :show-ask="!isAgentPanelOpen"
           @ask="toggleComposer"
           @templates="browseAllTemplates()"
-          @blank="startBlank"
+          @add-node="addNode"
           @open-file="openFile($event, 'file_button')"
         />
 
@@ -102,6 +103,7 @@
         @open-template="openTemplate"
         @browse-templates="browseAllTemplates()"
         @start-blank="startBlank"
+        @add-node="addNode"
         @open-file="openFile($event, 'file_button')"
         @recents-shown="recentsShown = $event"
       />
@@ -151,6 +153,7 @@ import { useSavedWorkflows } from './useSavedWorkflows'
 import { useStartScreenArea } from './prototype/startScreenArea'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import { HIGHLIGHT_TARGET } from './resultHighlight'
+import { startScreenEscape } from './startScreenEscape'
 import { startScreenExitClasses } from './startScreenExit'
 import {
   onStartScreenSearchFocusRequest,
@@ -172,6 +175,7 @@ const {
   askAgent,
   draftToAgent,
   startBlank,
+  addNode,
   openTemplate,
   openFile,
   openSaved,
@@ -190,6 +194,7 @@ watch(activePath, () => (query.value = ''))
 
 const isListOpen = ref(false)
 const searchRef = useTemplateRef<HTMLElement>('searchRef')
+const startScreenRef = useTemplateRef<HTMLElement>('startScreenRef')
 // The prototype states panel is a tool for comparing options, so using it
 // leaves the results menu open.
 const PROTOTYPE_PANEL =
@@ -240,6 +245,42 @@ const spacerClass = computed(() =>
 const visibleShortcutHint = computed(() =>
   searchFocused.value ? undefined : shortcutHint.value
 )
+// Version B: Esc closes the results menu, then leaves the start screen for
+// the blank canvas. The composer and a typed query use Esc first. It listens
+// in the capture phase, since the app's keybindings claim Esc on the window.
+function contains(el: HTMLElement | null, target: EventTarget | null) {
+  return target instanceof Node && !!el?.contains(target)
+}
+
+function onStartScreenEscape(event: KeyboardEvent): void {
+  const { target } = event
+  const action = startScreenEscape({
+    handled:
+      contains(searchRef.value, target) &&
+      (composing.value || query.value !== ''),
+    fromStartScreen:
+      target === document.body ||
+      target instanceof HTMLCanvasElement ||
+      contains(startScreenRef.value, target),
+    menuOpen: showResults.value
+  })
+  if (action === 'ignore') return
+  event.preventDefault()
+  event.stopPropagation()
+  if (action === 'closeMenu') isListOpen.value = false
+  else startBlank()
+}
+
+useEventListener(
+  window,
+  'keydown',
+  (event) => {
+    if (event.key === 'Escape' && visible.value && isVersionB.value)
+      onStartScreenEscape(event)
+  },
+  { capture: true }
+)
+
 // Version B: double-clicking the empty canvas opens node search there and
 // skips the start screen.
 useEventListener(window, 'dblclick', (event) => {
