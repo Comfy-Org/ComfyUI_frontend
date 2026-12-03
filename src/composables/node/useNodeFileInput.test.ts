@@ -1,23 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeFileInput } from './useNodeFileInput'
-
-function createNode(overrides: Record<string, unknown> = {}): LGraphNode {
-  return {
-    ...overrides
-  } as unknown as LGraphNode
-}
 
 function createFile(name: string, type = 'image/png'): File {
   return new File(['data'], name, { type })
 }
 
 function setInputFiles(input: HTMLInputElement, files: File[]) {
-  Object.defineProperty(input, 'files', {
-    configurable: true,
-    value: files
+  const fileList: FileList = Object.assign(files, {
+    item: (index: number) => files[index] ?? null
   })
+  vi.spyOn(input, 'files', 'get').mockReturnValue(fileList)
 }
 
 function setInputValue(input: HTMLInputElement, value: string) {
@@ -35,7 +29,7 @@ describe('useNodeFileInput', () => {
       .spyOn(document, 'createElement')
       .mockReturnValue(fileInput)
 
-    const node = createNode()
+    const node = new LGraphNode('test')
     useNodeFileInput(node, { onSelect: vi.fn() })
 
     expect(createElementSpy).toHaveBeenCalledWith('input')
@@ -48,7 +42,7 @@ describe('useNodeFileInput', () => {
     const fileInput = document.createElement('input')
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
-    const node = createNode()
+    const node = new LGraphNode('test')
     useNodeFileInput(node, {
       onSelect: vi.fn(),
       accept: 'image/*',
@@ -64,7 +58,7 @@ describe('useNodeFileInput', () => {
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
     const onSelect = vi.fn()
-    const node = createNode()
+    const node = new LGraphNode('test')
     const keep = createFile('keep.png')
     const skip = createFile('skip.jpg', 'image/jpeg')
 
@@ -87,7 +81,7 @@ describe('useNodeFileInput', () => {
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
     const onSelect = vi.fn()
-    const node = createNode()
+    const node = new LGraphNode('test')
 
     useNodeFileInput(node, { onSelect })
 
@@ -103,7 +97,7 @@ describe('useNodeFileInput', () => {
     const fileInput = document.createElement('input')
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
-    const node = createNode()
+    const node = new LGraphNode('test')
     const onSelect = vi.fn(() => {
       throw new Error('boom')
     })
@@ -122,7 +116,7 @@ describe('useNodeFileInput', () => {
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
     const onSelect = vi.fn()
-    const node = createNode()
+    const node = new LGraphNode('test')
 
     useNodeFileInput(node, {
       onSelect,
@@ -141,7 +135,7 @@ describe('useNodeFileInput', () => {
     const onReject = vi.fn()
     const file = createFile('extensionless', 'video/mp4')
 
-    useNodeFileInput(createNode(), {
+    useNodeFileInput(new LGraphNode('test'), {
       onSelect: vi.fn(),
       fileFilter: () => false,
       onReject
@@ -158,7 +152,7 @@ describe('useNodeFileInput', () => {
     const clickSpy = vi.spyOn(fileInput, 'click')
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
-    const node = createNode()
+    const node = new LGraphNode('test')
     const { openFileSelection } = useNodeFileInput(node, { onSelect: vi.fn() })
 
     openFileSelection()
@@ -172,12 +166,13 @@ describe('useNodeFileInput', () => {
     vi.spyOn(document, 'createElement').mockReturnValue(fileInput)
 
     const previousOnRemoved = vi.fn()
-    const node = createNode({ onRemoved: previousOnRemoved })
+    const node = new LGraphNode('test')
+    node.onRemoved = previousOnRemoved
     const { openFileSelection } = useNodeFileInput(node, { onSelect: vi.fn() })
 
     expect(fileInput.onchange).toBeTypeOf('function')
 
-    node.onRemoved?.call(node)
+    node.onRemoved()
 
     expect(previousOnRemoved).toHaveBeenCalledTimes(1)
     expect(fileInput.onchange).toBeNull()
