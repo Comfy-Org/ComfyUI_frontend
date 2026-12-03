@@ -40,7 +40,6 @@ const INPUTS = {
     },
     devices: []
   },
-  serverLogs: 'Listening on http://127.0.0.1:8188\nruntime limit exceeded',
   workflow: {
     id: '00000000-0000-4000-8000-000000000000',
     revision: 0,
@@ -81,22 +80,16 @@ describe('buildErrorReportForHandoff', () => {
     expect(mocks.reportError).not.toHaveBeenCalled()
   })
 
-  it('redacts plain-text server logs before they leave in the report', async () => {
-    mocks.collectReportInputs.mockResolvedValue({
-      ...INPUTS,
-      serverLogs:
-        'loading model\nrequest failed token=synthetic-log-secret\nretrying'
-    })
-
+  it('never puts server logs in the uploaded report', async () => {
     await buildErrorReportForHandoff([
       card([{ message: 'boom', isRuntimeError: true }])
     ])
 
-    const [{ serverLogs }] = mocks.generateErrorReport.mock.calls[0]
-    expect(serverLogs).not.toContain('synthetic-log-secret')
-    expect(serverLogs).toContain('token=[redacted by the debug report]')
-    expect(serverLogs).toContain('loading model')
-    expect(serverLogs).toContain('retrying')
+    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serverLogs: 'Server logs are not shared automatically.'
+      })
+    )
   })
 
   it('attaches nothing when no error is a runtime error', async () => {
@@ -123,11 +116,10 @@ describe('buildErrorReportForHandoff', () => {
 
   it('still reports when the inputs are only partial', async () => {
     // generateErrorReport accepts a null workflow and null system stats, and a degraded report
-    // still carries the logs and traceback the inline summary drops. Suppressing it here would
+    // still carries the traceback the inline summary drops. Suppressing it here would
     // send less than the tolerant panel path does.
     mocks.collectReportInputs.mockResolvedValue({
       systemStats: null,
-      serverLogs: 'runtime limit exceeded',
       workflow: null
     })
 
@@ -169,8 +161,6 @@ describe('buildErrorReportForHandoff', () => {
   })
 
   it('reports, without its contents, a report whose every section throws', async () => {
-    // The inline summary is still attached, so the handoff proceeds without a file; the
-    // failure is reported so it is distinguishable from an error that needed no report.
     mocks.generateErrorReport.mockImplementation(() => {
       throw new Error('bad workflow synthetic-section-secret')
     })
@@ -179,7 +169,9 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'synthetic-message-secret', isRuntimeError: true }])
     ])
 
-    expect(report).toBeUndefined()
+    expect(report).toBe(
+      '## Report unavailable\n\nThe report for KSampler could not be generated: Error.'
+    )
     expect(mocks.reportError).toHaveBeenCalledOnce()
     expect(mocks.reportError).toHaveBeenCalledWith(
       new Error('Error report sections unavailable'),

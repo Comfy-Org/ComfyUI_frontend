@@ -1,4 +1,3 @@
-import { sanitizeDiagnosticText } from '@/platform/telemetry/redact'
 import { generateErrorReport } from '@/utils/errorReportUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -7,13 +6,15 @@ import { collectReportInputs } from './useErrorReport'
 
 import type { ErrorCardData, ErrorItem } from './types'
 
+const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
+
 /**
  * Builds the markdown the agent receives as a file. One section per runtime error, each
  * produced by the same `generateErrorReport` the error panel displays, so the agent and the
  * user are reading the same text (ADR-AGENT-ERRORS-0059).
  *
  * Returns undefined when there is no runtime error, because a missing model or uninstalled
- * pack is fully described by the inline summary: it has no logs and no traceback, so attaching
+ * pack is fully described by the inline summary: it has no traceback, so attaching
  * a file there would cost an upload and a chip for nothing the agent did not already have.
  */
 export async function buildErrorReportForHandoff(
@@ -26,12 +27,7 @@ export async function buildErrorReportForHandoff(
   )
   if (runtime.length === 0) return undefined
 
-  // Never bails on partial inputs: `generateErrorReport` accepts a null workflow and null
-  // system stats, and a degraded report still carries the logs and traceback the summary drops.
   const inputs = await collectReportInputs()
-  // The panel shows plain-text logs as-is, but this report leaves the browser, so the logs get
-  // the same redaction as the report's other free text.
-  const serverLogs = sanitizeDiagnosticText(inputs.serverLogs)
 
   const sections = runtime.map(({ card, error }) => {
     try {
@@ -45,7 +41,7 @@ export async function buildErrorReportForHandoff(
           nodeId: card.nodeId,
           nodeType: card.title,
           systemStats: inputs.systemStats,
-          serverLogs,
+          serverLogs: SERVER_LOGS_NOT_SHARED,
           workflow: inputs.workflow
         })
       }
@@ -67,7 +63,6 @@ export async function buildErrorReportForHandoff(
       context: { failed, total: sections.length }
     })
   }
-  if (failed === sections.length) return undefined
   return sections.map((section) => section.text).join('\n\n---\n\n')
 }
 

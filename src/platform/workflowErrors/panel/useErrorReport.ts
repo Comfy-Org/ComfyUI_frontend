@@ -18,28 +18,19 @@ import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'
 
 /**
- * Inputs a diagnostic report needs beyond the error itself. Every field is nullable because the
- * report is deliberately tolerant: a missing system-stats fetch or an unserializable graph
- * degrades the report rather than suppressing it, which is why `ErrorReportData` accepts null
- * for both.
+ * Inputs a diagnostic report needs beyond the error itself. Both are nullable because the
+ * report tolerates a missing system-stats fetch or an unserializable graph.
  */
 export interface SharedReportInputs {
   systemStats: SystemStats | null
-  serverLogs: string
   workflow: ISerialisedGraph | null
 }
 
 /**
- * Gathers the system stats, server logs and serialized workflow a report needs, returning
- * whatever could be collected. Never fails: a partial report is more useful than none, and the
- * caller cannot tell the difference anyway because `generateErrorReport` handles the nulls.
- *
- * The workflow is serialized before the first await, so a workflow switch while logs or stats
- * load cannot pair another workflow's graph with this error. Each missing input is reported
- * once with a fixed message, never with the collected contents.
- *
- * Exported so the agent's attached report is built from the same inputs the panel displays,
- * rather than a second assembly that drifts from this one (ADR-AGENT-ERRORS-0059).
+ * Gathers the system stats and serialized workflow a report needs, returning whatever could be
+ * collected. The workflow is serialized before the first await so it matches the workflow that
+ * was active when the errors were read. Server logs are deliberately not included: they are
+ * opt-in for anything uploaded (ADR-AGENT-ERRORS-0059).
  */
 export async function collectReportInputs(): Promise<SharedReportInputs> {
   const workflow = (() => {
@@ -64,12 +55,7 @@ export async function collectReportInputs(): Promise<SharedReportInputs> {
     }
   }
 
-  const serverLogs = await api.getLogs().catch(() => {
-    reportMissingInput('server_logs')
-    return 'Failed to retrieve server logs'
-  })
-
-  return { systemStats: systemStatsStore.systemStats, serverLogs, workflow }
+  return { systemStats: systemStatsStore.systemStats, workflow }
 }
 
 type ReportInput = 'workflow' | 'system_stats' | 'server_logs'
@@ -80,6 +66,13 @@ function reportMissingInput(input: ReportInput): void {
     errorType: `error_report_${input}_unavailable`,
     level: 'warning',
     sentryMode: 'once_per_page'
+  })
+}
+
+function fetchServerLogs(): Promise<string> {
+  return api.getLogs().catch(() => {
+    reportMissingInput('server_logs')
+    return 'Failed to retrieve server logs'
   })
 }
 
@@ -112,11 +105,8 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       if (runtimeErrors.length === 0) return
 
-      const {
-        systemStats,
-        serverLogs: logs,
-        workflow
-      } = await collectReportInputs()
+      const { systemStats, workflow } = await collectReportInputs()
+      const logs = await fetchServerLogs()
       if (isCancelled()) return
 
       for (const { error, idx } of runtimeErrors) {

@@ -1,4 +1,4 @@
-import type { Page, Request, Route, WebSocketRoute } from '@playwright/test'
+import type { Page, Request, WebSocketRoute } from '@playwright/test'
 import { expect, mergeTests } from '@playwright/test'
 
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
@@ -40,30 +40,11 @@ async function recordUploads(page: Page): Promise<Request[]> {
 }
 
 const SYNTHETIC_LOG_LINE = 'synthetic-server-log-24768'
-const SYNTHETIC_LOG_SECRET = 'e2e-synthetic-log-secret-24768'
 
-async function serveLogsWithSecret(page: Page): Promise<void> {
+async function serveServerLogs(page: Page): Promise<void> {
   await page.route('**/api/logs', (route) =>
-    route.fulfill({
-      contentType: 'text/plain',
-      body: `${SYNTHETIC_LOG_LINE}\nupstream request failed token=${SYNTHETIC_LOG_SECRET}\n`
-    })
-  )
-}
-
-async function holdServerLogs(page: Page): Promise<() => Promise<void>> {
-  const held: Route[] = []
-  let released = false
-  const fulfill = (route: Route) =>
     route.fulfill({ contentType: 'text/plain', body: SYNTHETIC_LOG_LINE })
-  await page.route('**/api/logs', (route) =>
-    released ? fulfill(route) : held.push(route)
   )
-  return async () => {
-    await expect.poll(() => held.length).toBeGreaterThan(0)
-    released = true
-    await Promise.all(held.splice(0).map(fulfill))
-  }
 }
 
 async function failKSampler(
@@ -124,6 +105,7 @@ test.describe(
     }) => {
       const page = comfyPage.page
       const uploads = await recordUploads(page)
+      await serveServerLogs(page)
 
       await failKSampler(comfyPage, getWebSocket)
       await askAgentFromErrorsTab(page, agentPanel)
@@ -138,6 +120,7 @@ test.describe(
       expect(body).toContain('# ComfyUI Error Report')
       expect(body).toContain('Synthetic sampler failure')
       expect(body).not.toContain(SYNTHETIC_SECRET)
+      expect(body).not.toContain(SYNTHETIC_LOG_LINE)
 
       await page.keyboard.type('why did this fail?')
       await agentPanel.sendButton.click()
@@ -145,50 +128,6 @@ test.describe(
       const turn = sentTurn(postedMessages)
       expect(turn.attachments).toEqual([UPLOADED_REPORT])
       expect(turn.content).toContain('Ref: ')
-    })
-
-    test('plain-text server logs are redacted in the attached report', async ({
-      comfyPage,
-      agentPanel,
-      getWebSocket
-    }) => {
-      const page = comfyPage.page
-      const uploads = await recordUploads(page)
-      await serveLogsWithSecret(page)
-
-      await failKSampler(comfyPage, getWebSocket)
-      await askAgentFromErrorsTab(page, agentPanel)
-
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(1)
-      await expect.poll(() => uploads.length).toBe(1)
-      const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
-      expect(body).toContain(SYNTHETIC_LOG_LINE)
-      expect(body).toContain('upstream request failed token=')
-      expect(body).not.toContain(SYNTHETIC_LOG_SECRET)
-    })
-
-    test('the report keeps the errored workflow when the user switches tabs while it builds', async ({
-      comfyPage,
-      agentPanel,
-      getWebSocket
-    }) => {
-      const page = comfyPage.page
-      const uploads = await recordUploads(page)
-      const releaseLogs = await holdServerLogs(page)
-
-      await failKSampler(comfyPage, getWebSocket)
-      await askAgentFromErrorsTab(page, agentPanel)
-      await expect
-        .poll(() => comfyPage.workflow.getGraphNodeIds())
-        .not.toEqual([])
-
-      await comfyPage.workflow.newBlankWorkflow()
-      await releaseLogs()
-
-      await expect.poll(() => uploads.length).toBe(1)
-      const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
-      expect(body).toContain('Synthetic sampler failure')
-      expect(body).toContain('"type":"KSampler"')
     })
 
     test('a summary-only error leaves the composer without a report attachment', async ({
@@ -212,50 +151,6 @@ test.describe(
       expect(turn.content).toContain('Ref: ')
       await expect(agentPanel.attachmentChips).toHaveCount(0)
       expect(uploads).toHaveLength(0)
-    })
-
-    test('a delayed report still attaches to the chat that asked for it', async ({
-      comfyPage,
-      agentPanel,
-      getWebSocket
-    }) => {
-      const page = comfyPage.page
-      const uploads = await recordUploads(page)
-      const releaseLogs = await holdServerLogs(page)
-
-      await failKSampler(comfyPage, getWebSocket)
-      await askAgentFromErrorsTab(page, agentPanel)
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
-
-      await releaseLogs()
-
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(1)
-      await expect.poll(() => uploads.length).toBe(1)
-      const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
-      expect(body).toContain(SYNTHETIC_LOG_LINE)
-      expect(body).not.toContain(SYNTHETIC_SECRET)
-    })
-
-    test('a report that finishes after the user starts a new chat stays out of it', async ({
-      comfyPage,
-      agentPanel,
-      getWebSocket
-    }) => {
-      const page = comfyPage.page
-      const uploads = await recordUploads(page)
-      const releaseLogs = await holdServerLogs(page)
-
-      await failKSampler(comfyPage, getWebSocket)
-      await askAgentFromErrorsTab(page, agentPanel)
-      await agentPanel.newChatButton.click()
-      await expect(page.getByTestId('error-reference-chip')).toHaveCount(0)
-
-      await releaseLogs()
-      await askAgentFromErrorsTab(page, agentPanel)
-
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(1)
-      await expect(agentPanel.attachmentChips).toHaveCount(1)
-      expect(uploads).toHaveLength(1)
     })
   }
 )
