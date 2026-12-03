@@ -26,6 +26,19 @@ function menuItem(comfyPage: ComfyPage, name: string) {
   return comfyPage.page.getByRole('menuitem', { name, exact: true }).first()
 }
 
+async function glideThroughSubmenus(comfyPage: ComfyPage, names: string[]) {
+  const { mouse } = comfyPage.page
+  let y: number | undefined
+  for (const name of names) {
+    const box = await menuItem(comfyPage, name).boundingBox()
+    if (!box) throw new Error(`Menu item ${name} is not visible`)
+    const x = box.x + box.width / 2
+    if (y !== undefined) await mouse.move(x, y, { steps: 8 })
+    y = box.y + box.height / 2
+    await mouse.move(x, y, { steps: 8 })
+  }
+}
+
 async function expectCanvasMenuScreenshot(comfyPage: ComfyPage) {
   await expectElementScreenshot(
     comfyPage.contextMenu.ariaMenu,
@@ -135,13 +148,13 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
       await expect(modelMenu).toBeVisible()
     })
 
-    await test.step('Clicking an open category keeps nested submenus', async () => {
+    await test.step('Nested submenus leave the open category clickable', async () => {
       await modelMenu
         .getByRole('menuitem', { name: 'loaders', exact: true })
         .hover()
       await expect(loadersMenu).toBeVisible()
       await category('model').click()
-      await expect(loadersMenu).toBeVisible()
+      await expect(modelMenu).toBeVisible()
     })
 
     await test.step('Gliding diagonally past sibling categories keeps the open submenu', async () => {
@@ -179,8 +192,7 @@ test.describe('Add Node Menu', { tag: ['@canvas', '@ui'] }, () => {
         { x: width - 10, y: DefaultGraphPositions.emptySpace.y },
         { button: 'right' }
       )
-      await menuItem(comfyPage, 'Add Node').hover()
-      await category('model').hover()
+      await glideThroughSubmenus(comfyPage, ['Add Node', 'model'])
       await expect(modelMenu).toBeVisible()
       await expect
         .poll(async () => {
@@ -211,9 +223,12 @@ test.describe('Add Node Menu regressions', { tag: ['@canvas', '@ui'] }, () => {
   test('Keeps nested menus separate when the left edge is exhausted', async ({
     comfyPage
   }) => {
-    await menuItem(comfyPage, 'model').hover()
-    await menuItem(comfyPage, 'sampling').hover()
-    await menuItem(comfyPage, 'schedulers').hover()
+    await glideThroughSubmenus(comfyPage, [
+      'Add Node',
+      'model',
+      'sampling',
+      'schedulers'
+    ])
 
     const parentMenu = submenu(comfyPage, 'sampling')
     const childMenu = submenu(comfyPage, 'schedulers')

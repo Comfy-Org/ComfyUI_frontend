@@ -3,12 +3,15 @@ import type {
   DropdownMenuSubContentEmits,
   DropdownMenuSubContentProps
 } from 'reka-ui'
+import { useElementSize } from '@vueuse/core'
 import { DropdownMenuSubContent, useForwardPropsEmits } from 'reka-ui'
+import { computed, useTemplateRef } from 'vue'
 import type { HTMLAttributes } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { menuContentClass } from './menuStyles'
+import { chooseSubmenuSide } from './submenuSide'
 
 const {
   class: className,
@@ -24,11 +27,73 @@ const {
 >()
 const emits = defineEmits<DropdownMenuSubContentEmits>()
 const forwarded = useForwardPropsEmits(restProps, emits)
+
+const probe = useTemplateRef('probe')
+const contentElement = computed(
+  () => probe.value?.closest<HTMLElement>('[role="menu"]') ?? undefined
+)
+const { width: contentWidth } = useElementSize(contentElement, undefined, {
+  box: 'border-box'
+})
+
+function triggerOf(menu: Element): HTMLElement | undefined {
+  const triggerId = menu.getAttribute('aria-labelledby')
+  return (triggerId && document.getElementById(triggerId)) || undefined
+}
+
+function parentMenuOf(menu: Element): HTMLElement | undefined {
+  return triggerOf(menu)?.closest<HTMLElement>('[role="menu"]') ?? undefined
+}
+
+function menuSpan(menu: Element) {
+  const { left, right } = menu.getBoundingClientRect()
+  return { left, right }
+}
+
+const placement = computed(() => {
+  const element = contentElement.value
+  const trigger = element && triggerOf(element)
+  const parent = element && parentMenuOf(element)
+  if (!trigger || !parent || !contentWidth.value)
+    return { prioritizePosition: false, collisionPadding: 0 }
+  const ancestors: HTMLElement[] = []
+  for (let menu = parentMenuOf(parent); menu; menu = parentMenuOf(menu))
+    ancestors.push(menu)
+  const parentSpan = menuSpan(parent)
+  const side = chooseSubmenuSide({
+    parent: parentSpan,
+    ancestors: ancestors.map(menuSpan),
+    parentSide: parent.dataset.side === 'left' ? 'left' : 'right',
+    width: contentWidth.value,
+    gap: restProps.sideOffset ?? 0,
+    viewportWidth: window.innerWidth
+  })
+  const gap = restProps.sideOffset ?? 0
+  const triggerSpan = menuSpan(trigger)
+  const [inset, room] =
+    side === 'right'
+      ? [
+          parentSpan.right - triggerSpan.right,
+          window.innerWidth - parentSpan.right - contentWidth.value
+        ]
+      : [
+          triggerSpan.left - parentSpan.left,
+          parentSpan.left - contentWidth.value
+        ]
+  return {
+    prioritizePosition: true,
+    sideOffset: inset + Math.min(gap, Math.max(0, room)),
+    collisionPadding:
+      side === 'right'
+        ? { left: Math.max(0, parentSpan.left) }
+        : { right: Math.max(0, window.innerWidth - parentSpan.left) }
+  }
+})
 </script>
 
 <template>
   <DropdownMenuSubContent
-    v-bind="forwarded"
+    v-bind="{ ...forwarded, ...placement }"
     :class="
       cn(
         menuContentClass,
@@ -41,6 +106,7 @@ const forwarded = useForwardPropsEmits(restProps, emits)
     "
     @pointermove.stop
   >
+    <span ref="probe" hidden />
     <slot />
   </DropdownMenuSubContent>
 </template>
