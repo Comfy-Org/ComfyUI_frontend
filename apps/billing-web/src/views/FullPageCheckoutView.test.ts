@@ -3219,7 +3219,7 @@ describe('FullPageCheckoutView promo codes', () => {
       )
       expect(
         JSON.stringify(vi.mocked(datadogRum.addError).mock.calls)
-      ).not.toMatch(/blackfriday26/i)
+      ).not.toMatch(/spring27/i)
     })
 
     it('does not report a failed manual Apply as the automatic one when the promotion answers late', async () => {
