@@ -961,15 +961,20 @@ export const useAgentConversationStore = defineStore(
       answeringAskIds.value = next
     }
 
+    /**
+     * Returns whether the grace watchdog was armed. When the active turn no
+     * longer owns the card the ask retires at once and there is no watchdog,
+     * so callers must not leave state waiting on one.
+     */
     function commitAsk(
       askId: string,
       owner: string,
       committed: AskUserResolution,
       onResolutionExpired?: () => void
-    ): void {
+    ): boolean {
       if (!activeTurnOwnsAsk(askId) || owner !== threadKey()) {
         retireAsk(askId, committed, owner)
-        return
+        return false
       }
       clearAskResolutionWatchdog(askId)
       askResolutionWatchdogs.set(
@@ -979,6 +984,7 @@ export const useAgentConversationStore = defineStore(
           retireAsk(askId, committed, owner)
         }, ASK_RESOLUTION_GRACE_MS)
       )
+      return true
     }
 
     function startTurn(turnId: TurnId): void {

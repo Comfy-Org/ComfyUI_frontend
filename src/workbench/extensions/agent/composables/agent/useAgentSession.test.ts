@@ -2822,6 +2822,47 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
     })
 
+    // The superseded report is taken once from the store. A remounted panel
+    // that reports it from the resolution frame must not be followed by a
+    // second report when the stopped panel's POST settles late.
+    // PR #24733 review r4781334158.
+    it('reports another winner once across a panel remount', async () => {
+      const answerAsk = vi.fn<AgentRestClient['answerAsk']>()
+      let accept: (receipt: AgentAnswerReceipt) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            accept = resolve
+          })
+      )
+      const rest = fakeRest({ answerAsk })
+      const { source, emit } = fakeEvents()
+      const first = useAgentSession({ rest, events: source })
+      first.start()
+      await first.sendMessage('pick for me')
+      emit(askUser('msg-1'))
+      const answering = first.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+
+      first.stop()
+      const second = useAgentSession({ rest, events: source })
+      second.start()
+      emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
+      accept({ status: 'answered', selected: ['flux'] })
+      await answering
+
+      const supersededReports = vi
+        .mocked(reportError)
+        .mock.calls.filter(
+          ([, context]) =>
+            (context as { errorType?: string } | undefined)?.errorType ===
+            'agent_ask_answer_superseded'
+        )
+      expect(supersededReports).toHaveLength(1)
+      expect(first.notices.value).toEqual([])
+    })
+
     it('shows the answer a 409 reports as already committed', async () => {
       const { session, answerAsk } = await parkedOnQuestion()
       answerAsk.mockRejectedValue(
@@ -3561,6 +3602,40 @@ describe('useAgentSession (v1 composition root)', () => {
         }
       }
     )
+
+    // A status-only receipt that lands after the card left the active turn
+    // retires the ask at once and arms no watchdog, so nothing may stay
+    // awaiting a resolution that no timer will ever expire.
+    // PR #24733 review r4781334152.
+    it('leaves nothing awaiting after a status-only receipt retires a stashed card', async () => {
+      const askId = 'turn-1:call-1'
+      const { session, answerAsk, status } = await parkedOnApproval()
+      let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+      const answering = session.answerAsk(askId, { selected: ['run'] })
+
+      session.newChat()
+      accept({ status: 'answered', selected: [] })
+      await answering
+
+      const store = useAgentConversationStore()
+      expect(store.isAskCompletionPending(askId)).toBe(false)
+      expect(store.asksAwaitingResolution()).toEqual([])
+
+      status(false)
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_ask_answer_winner_unconfirmed'
+        })
+      )
+      expect(session.notices.value).toEqual([])
+    })
 
     // The watchdog lives in the store and outlives the session and thread
     // that armed it. PR #24733 review r4781334141.

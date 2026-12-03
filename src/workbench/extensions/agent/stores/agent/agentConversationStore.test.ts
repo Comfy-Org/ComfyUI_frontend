@@ -1271,8 +1271,12 @@ describe('useAgentConversationStore', () => {
         store.hydrate(parkedApprovalTranscript('th-A'))
         expect(store.activeTurnId).toBe('assistant-message-1')
 
+        // Only the on-screen owner arms the grace watchdog; a commit after
+        // the switch retires at once (PR #24733 review r4781334152).
         if (timing === 'watchdog')
-          store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+          expect(
+            store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+          ).toBe(true)
 
         // The user leaves A for B while the answer is still settling.
         store.stashActiveTurn()
@@ -1280,7 +1284,10 @@ describe('useAgentConversationStore', () => {
         store.hydrate([])
 
         if (timing === 'watchdog') vi.advanceTimersByTime(60_000)
-        else store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+        else
+          expect(
+            store.commitAsk('turn-1:call-1', 'th-A', { status: 'retired' })
+          ).toBe(false)
 
         // Back to A: the stashed turn is handed back to the screen.
         store.setThreadId('th-A')

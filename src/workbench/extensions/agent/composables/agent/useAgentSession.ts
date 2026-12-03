@@ -2005,7 +2005,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     const awaitResolution = resolutionStillPending && !channelDropped
-    conversationStore.commitAsk(
+    const watchdogArmed = conversationStore.commitAsk(
       askId,
       currentThreadId,
       { status: 'retired' },
@@ -2013,7 +2013,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         ? () => reportExpiredResolution(askId, currentThreadId)
         : undefined
     )
-    if (awaitResolution) {
+    if (awaitResolution && watchdogArmed) {
       conversationStore.recordAskAnswer(askId, answer, currentThreadId)
       conversationStore.markAskAwaitingResolution(askId, 'accepted')
     }
