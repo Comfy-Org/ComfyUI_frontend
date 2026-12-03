@@ -1,7 +1,6 @@
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -209,17 +208,16 @@ describe('useWorkflowTemplateSelectorDialog', () => {
       )
     })
 
-    it('falls back from a stale explicit category to "popular"', () => {
+    it('uses explicit initialCategory when provided', () => {
       mockNewUserService.isNewUser.mockReturnValue(true)
-      useWorkflowTemplatesStore().isLoaded = true
 
       const dialog = useWorkflowTemplateSelectorDialog()
-      dialog.show('command', { initialCategory: 'removed-category' })
+      dialog.show('command', { initialCategory: 'custom-category' })
 
       expect(useDialogService().showLayoutDialog).toHaveBeenCalledWith(
         expect.objectContaining({
           props: expect.objectContaining({
-            initialCategory: 'popular'
+            initialCategory: 'custom-category'
           })
         })
       )

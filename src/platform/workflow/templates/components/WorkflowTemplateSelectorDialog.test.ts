@@ -86,19 +86,25 @@ beforeEach(() => {
 })
 
 describe('template picker close lifecycle', () => {
-  it('falls back after loading when the requested category was removed', async () => {
-    const store = useWorkflowTemplatesStore()
-    store.isLoaded = false
-    vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
-      store.isLoaded = true
-    })
+  it.for([
+    { state: 'cold', isLoaded: false },
+    { state: 'warm', isLoaded: true }
+  ])(
+    'falls back when the requested category was removed ($state store)',
+    async ({ isLoaded }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = isLoaded
+      vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
+        store.isLoaded = true
+      })
 
-    renderPicker(undefined, 'removed-category')
+      renderPicker(undefined, 'removed-category')
 
-    expect(
-      await screen.findByRole('heading', { name: 'Popular' })
-    ).toBeVisible()
-  })
+      expect(
+        await screen.findByRole('heading', { name: 'Popular' })
+      ).toBeVisible()
+    }
+  )
 
   it.for([
     {
