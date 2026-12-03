@@ -31,6 +31,9 @@ import type {
   AgentPanelClosedMetadata,
   AgentPanelOpenedMetadata,
   AgentPanelRenderStalledMetadata,
+  AgentRunApprovalAnswerFailedMetadata,
+  AgentRunApprovalRecoveryAttemptedMetadata,
+  AgentRunApprovalRecoveryOutcomeMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
   AgentRunModeChangedMetadata,
@@ -100,6 +103,9 @@ import type {
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
   WidgetFavoriteToggledMetadata,
+  PromptEditorClosedMetadata,
+  PromptEditorExposureMetadata,
+  PromptEditorOpenedMetadata,
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowLinkOpenedMetadata,
@@ -588,6 +594,30 @@ export class TelemetryRegistry implements TelemetryDispatcher {
     )
   }
 
+  trackAgentRunApprovalAnswerFailed(
+    metadata: AgentRunApprovalAnswerFailedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunApprovalAnswerFailed?.(metadata)
+    )
+  }
+
+  trackAgentRunApprovalRecoveryAttempted(
+    metadata: AgentRunApprovalRecoveryAttemptedMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunApprovalRecoveryAttempted?.(metadata)
+    )
+  }
+
+  trackAgentRunApprovalRecoveryOutcome(
+    metadata: AgentRunApprovalRecoveryOutcomeMetadata
+  ): void {
+    this.dispatch((provider) =>
+      provider.trackAgentRunApprovalRecoveryOutcome?.(metadata)
+    )
+  }
+
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
     this.dispatch((provider) => provider.trackAgentRunModeChanged?.(metadata))
   }
@@ -624,6 +654,18 @@ export class TelemetryRegistry implements TelemetryDispatcher {
 
   trackWidgetFavoriteToggled(metadata: WidgetFavoriteToggledMetadata): void {
     this.dispatch((provider) => provider.trackWidgetFavoriteToggled?.(metadata))
+  }
+
+  trackPromptEditorExposure(metadata: PromptEditorExposureMetadata): void {
+    this.dispatch((provider) => provider.trackPromptEditorExposure?.(metadata))
+  }
+
+  trackPromptEditorOpened(metadata: PromptEditorOpenedMetadata): void {
+    this.dispatch((provider) => provider.trackPromptEditorOpened?.(metadata))
+  }
+
+  trackPromptEditorClosed(metadata: PromptEditorClosedMetadata): void {
+    this.dispatch((provider) => provider.trackPromptEditorClosed?.(metadata))
   }
 
   trackNamedValuesShadowDiffMismatch(

@@ -335,6 +335,47 @@ describe('TelemetryRegistry', () => {
     )
   })
 
+  it('dispatches prompt editor experiment events to every registered provider', () => {
+    const providers = [0, 1].map((): TelemetryProvider => ({
+      trackPromptEditorExposure: vi.fn(),
+      trackPromptEditorOpened: vi.fn(),
+      trackPromptEditorClosed: vi.fn()
+    }))
+    const registry = new TelemetryRegistry()
+    providers.forEach((provider) => registry.registerProvider(provider))
+    const exposure = {
+      variant: 'panel' as const,
+      '$feature/prompt-editor-surface': 'panel' as const
+    }
+    const opened = {
+      surface: 'panel' as const,
+      trigger: 'expand_button' as const,
+      '$feature/prompt-editor-surface': 'panel' as const
+    }
+    const closed = {
+      ...opened,
+      end_reason: 'close' as const,
+      duration_ms: 1200,
+      input_count: 4,
+      node_switch_count: 2
+    }
+
+    registry.trackPromptEditorExposure(exposure)
+    registry.trackPromptEditorOpened(opened)
+    registry.trackPromptEditorClosed(closed)
+
+    expect(
+      providers.map((provider) => ({
+        exposure: vi.mocked(provider.trackPromptEditorExposure!).mock.calls,
+        opened: vi.mocked(provider.trackPromptEditorOpened!).mock.calls,
+        closed: vi.mocked(provider.trackPromptEditorClosed!).mock.calls
+      }))
+    ).toEqual([
+      { exposure: [[exposure]], opened: [[opened]], closed: [[closed]] },
+      { exposure: [[exposure]], opened: [[opened]], closed: [[closed]] }
+    ])
+  })
+
   describe('agent telemetry dispatch', () => {
     const feedbackMetadata = {
       message_id: 'm1',
@@ -387,7 +428,8 @@ describe('TelemetryRegistry', () => {
       action: 'next'
     } satisfies AgentOnboardingStepMetadata
     const nodeTaggedMetadata = {
-      source: 'mention_picker'
+      source: 'mention_picker',
+      node_count: 1
     } satisfies AgentNodeTaggedMetadata
     const skillSelectedMetadata = {
       source: 'slash_picker'
@@ -611,20 +653,63 @@ describe('TelemetryRegistry', () => {
       },
       {
         method: 'trackAgentRunApprovalShown',
-        expected: { turn_id: 't1', workflow_id: 'w1' },
+        expected: { ask_id: 'a1', turn_id: 't1', workflow_id: 'w1' },
         invoke: (registry) =>
           registry.trackAgentRunApprovalShown({
+            ask_id: 'a1',
             turn_id: 't1',
             workflow_id: 'w1'
           })
       },
       {
         method: 'trackAgentRunApprovalResolved',
-        expected: { decision: 'run', time_to_decide_ms: 120 },
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          decision: 'run',
+          time_to_decide_ms: 120
+        },
         invoke: (registry) =>
           registry.trackAgentRunApprovalResolved({
+            ask_id: 'a1',
+            turn_id: 't1',
             decision: 'run',
             time_to_decide_ms: 120
+          })
+      },
+      {
+        method: 'trackAgentRunApprovalAnswerFailed',
+        expected: { ask_id: 'a1', turn_id: 't1' },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalAnswerFailed({
+            ask_id: 'a1',
+            turn_id: 't1'
+          })
+      },
+      {
+        method: 'trackAgentRunApprovalRecoveryAttempted',
+        expected: { ask_id: 'a1', turn_id: 't1', cause: 'reconnect' },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoveryAttempted({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect'
+          })
+      },
+      {
+        method: 'trackAgentRunApprovalRecoveryOutcome',
+        expected: {
+          ask_id: 'a1',
+          turn_id: 't1',
+          cause: 'reconnect',
+          outcome: 'restored'
+        },
+        invoke: (registry) =>
+          registry.trackAgentRunApprovalRecoveryOutcome({
+            ask_id: 'a1',
+            turn_id: 't1',
+            cause: 'reconnect',
+            outcome: 'restored'
           })
       },
       {

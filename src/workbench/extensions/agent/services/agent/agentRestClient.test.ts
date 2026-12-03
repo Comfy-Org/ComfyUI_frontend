@@ -228,6 +228,185 @@ describe('agentRestClient route + method', () => {
     await expect(createAgentRestClient().getRunMode()).rejects.toThrow()
   })
 
+  it('gets model features with optional thread_id and puts model preferences and thread selections', async () => {
+    const features = {
+      schema: 1,
+      max_age_s: 300,
+      enabled: true,
+      default_selection: 'default',
+      selected: { selection: 'fast', source: 'thread' },
+      selections: [
+        {
+          id: 'default',
+          kind: 'option',
+          label: 'Default',
+          send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+        },
+        {
+          id: 'fast',
+          kind: 'option',
+          label: 'Fast',
+          send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+        }
+      ],
+      unknown_server_field: true
+    }
+    const client = createAgentRestClient()
+
+    respond(jsonResponse(200, features))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: true,
+      value: {
+        enabled: true,
+        default_selection: 'default'
+      }
+    })
+    expect(lastCall()).toMatchObject({
+      route: '/agent/features',
+      init: { method: 'GET' }
+    })
+
+    respond(jsonResponse(200, features))
+    await client.getModelFeatures({ threadId: 't1/x' })
+    expect(lastCall()).toMatchObject({
+      route: '/agent/features?thread_id=t1%2Fx',
+      init: { method: 'GET' }
+    })
+
+    const sendPayload = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    respond(jsonResponse(200, { selection: 'fast' }))
+    await expect(client.putModelPreference(sendPayload)).resolves.toEqual({
+      ok: true,
+      value: { selection: 'fast' }
+    })
+    expect(lastCall().route).toBe('/agent/model-preference')
+    expect(lastCall().init.method).toBe('PUT')
+    expect(JSON.parse(String(lastCall().init.body))).toEqual(sendPayload)
+
+    respond(jsonResponse(200, { selection: 'fast' }))
+    await expect(
+      client.putThreadModelSelection('t1/x', sendPayload)
+    ).resolves.toEqual({ ok: true, value: { selection: 'fast' } })
+    expect(lastCall().route).toBe('/agent/threads/t1%2Fx/model-selection')
+    expect(lastCall().init.method).toBe('PUT')
+    expect(JSON.parse(String(lastCall().init.body))).toEqual(sendPayload)
+
+    respond(jsonResponse(503, { error: 'unavailable' }))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 503 })
+    })
+
+    const broken503 = new Response(null, {
+      status: 503,
+      headers: { 'Retry-After': '12' }
+    })
+    vi.spyOn(broken503, 'text').mockRejectedValueOnce(
+      new TypeError('stream interrupted')
+    )
+    respond(broken503)
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 503, retryAfterSeconds: 12 })
+    })
+
+    respond(
+      jsonResponse(422, {
+        code: 'model_unavailable',
+        error: 'model not available'
+      })
+    )
+    await expect(client.putModelPreference(sendPayload)).resolves.toMatchObject(
+      {
+        ok: false,
+        cause: expect.objectContaining({ status: 422 })
+      }
+    )
+
+    respond(jsonResponse(404, { error: 'not found' }))
+    await expect(
+      client.putThreadModelSelection('t1', sendPayload)
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ status: 404 })
+    })
+
+    const callsBeforeInvalid = vi.mocked(api.fetchApi).mock.calls.length
+    await expect(
+      client.putModelPreference({ model_id: '' })
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ name: 'ZodError' })
+    })
+    await expect(
+      client.putThreadModelSelection('t1', {
+        model_id: ''
+      })
+    ).resolves.toMatchObject({
+      ok: false,
+      cause: expect.objectContaining({ name: 'ZodError' })
+    })
+    expect(vi.mocked(api.fetchApi).mock.calls.length).toBe(callsBeforeInvalid)
+  })
+
+  it('accepts lenient OpenAPI model features with missing optional fields and unknown keys', async () => {
+    const client = createAgentRestClient()
+
+    respond(jsonResponse(200, { enabled: false, future_flag: 'v2' }))
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: true,
+      value: { enabled: false }
+    })
+
+    respond(
+      jsonResponse(200, {
+        enabled: true,
+        groups: [{ id: 'recommended', label: 'Recommended', extra_group: 1 }],
+        selected: {
+          selection: 'default',
+          source: 'workspace_default',
+          extra_selected: true
+        },
+        selections: [
+          {
+            id: 'default',
+            label: 'Default',
+            cost_tier: 4,
+            extra_selection: 'ignored',
+            send: { model_id: 'opus-5-5-v1' }
+          }
+        ],
+        unknown_root: { nested: true }
+      })
+    )
+    await expect(client.getModelFeatures()).resolves.toMatchObject({
+      ok: true,
+      value: {
+        enabled: true,
+        selected: { selection: 'default', source: 'workspace_default' },
+        selections: [
+          {
+            id: 'default',
+            label: 'Default',
+            cost_tier: 4,
+            send: { model_id: 'opus-5-5-v1' }
+          }
+        ]
+      }
+    })
+
+    respond(jsonResponse(200, { selection: 'default' }))
+    await expect(
+      client.putModelPreference({ model_id: 'opus-5-5-v1' })
+    ).resolves.toEqual({
+      ok: true,
+      value: { selection: 'default' }
+    })
+  })
+
   it('cancelMessage POSTs the cancel path with an empty JSON body', async () => {
     respond(jsonResponse(202, { status: 'cancelling' }))
     await makeClient().cancelMessage('t7/x', 'm3/y')
@@ -816,6 +995,29 @@ describe('postMessage wire body', () => {
     ).not.toContain('client_message_id')
   })
 
+  it('sends model_selection when provided and omits it when absent', async () => {
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', {
+      content: 'build it',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(JSON.parse(String(lastCall().init.body))).toMatchObject({
+      model_selection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    respond(jsonResponse(202, turnAccepted))
+    await makeClient().postMessage('t1', { content: 'build it' })
+    expect(
+      Object.keys(JSON.parse(String(lastCall().init.body)) as object)
+    ).not.toContain('model_selection')
+  })
+
   // ComfyUI delivers a prompt's execution events only to the socket that
   // submitted it, so a local run the agent starts on our behalf has to be
   // submitted as THIS tab or the canvas shows no node highlights, no progress
@@ -919,6 +1121,45 @@ describe('success response parsing', () => {
     expect(result.message_id).toBe('m1')
     expect(result.thread_id).toBe('t1')
     expect((result as Record<string, unknown>).workflow_id).toBe('w1')
+  })
+
+  it('parses a postMessage 202 model_selection receipt loosely across unknown strategies, contracts, sources, and wires', async () => {
+    respond(
+      jsonResponse(202, {
+        ...turnAccepted,
+        model_selection: {
+          contract: 'v2',
+          model_id: 'gpt-6.1-sol-v1',
+          source: 'thread_selection',
+          strategy: 'openai',
+          wire: 'future_wire'
+        }
+      })
+    )
+
+    const result = await makeClient().postMessage('t1', { content: 'hi' })
+
+    expect(result.model_selection).toMatchObject({
+      contract: 'v2',
+      model_id: 'gpt-6.1-sol-v1',
+      source: 'thread_selection',
+      strategy: 'openai',
+      wire: 'future_wire'
+    })
+  })
+
+  it('degrades a non-object postMessage 202 model_selection receipt without rejecting the accepted turn', async () => {
+    respond(
+      jsonResponse(202, {
+        ...turnAccepted,
+        model_selection: 'unexpected-receipt-shape'
+      })
+    )
+
+    const result = await makeClient().postMessage('t1', { content: 'hi' })
+
+    expect(result.message_id).toBe('m1')
+    expect(result.model_selection).toBeUndefined()
   })
 
   it.for([
@@ -2076,4 +2317,51 @@ describe('postMessage request timeout', () => {
       vi.useRealTimers()
     }
   })
+})
+
+describe('deleteThread', () => {
+  it('sends DELETE to the encoded thread endpoint and accepts 204 No Content', async () => {
+    respond(new Response(null, { status: 204 }))
+
+    await expect(makeClient().deleteThread('t7/x')).resolves.toBeUndefined()
+
+    const { route, init } = lastCall()
+    expect(route).toBe('/agent/threads/t7%2Fx')
+    expect(init.method).toBe('DELETE')
+    expect(init.body).toBeUndefined()
+  })
+
+  it('parses Retry-After into AgentApiError on 503', async () => {
+    respond(
+      jsonResponse(
+        503,
+        {
+          error: 'cancellation was not confirmed; retry delete',
+          code: 'cancel_not_requested',
+          retryable: true
+        },
+        { 'Retry-After': '2' }
+      )
+    )
+
+    await expect(makeClient().deleteThread('t7')).rejects.toMatchObject({
+      name: 'AgentApiError',
+      status: 503,
+      retryAfterSeconds: 2,
+      operation: 'delete_thread'
+    })
+  })
+
+  it.for([404, 405, 500])(
+    'throws AgentApiError with status %i on failure',
+    async (status) => {
+      respond(jsonResponse(status, { error: 'failed' }))
+
+      await expect(makeClient().deleteThread('t7')).rejects.toMatchObject({
+        name: 'AgentApiError',
+        status,
+        operation: 'delete_thread'
+      })
+    }
+  )
 })
