@@ -1,3 +1,4 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
@@ -59,6 +60,21 @@ export async function admitSignedOutPreview(
 export function signUpPath(shareId: string): string {
   const back = `/?share=${encodeURIComponent(shareId)}`
   return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(back))}`
+}
+
+export function opensAsAppForGuest(
+  workflow: ComfyWorkflowJSON,
+  { narrowScreen }: { narrowScreen: boolean }
+): boolean {
+  if (!isSignedOutPreview() || !narrowScreen) return false
+  return (workflow.extra?.linearData?.outputs?.length ?? 0) > 0
+}
+
+export function leaveForSignUp(): boolean {
+  const shareId = admittedShareId.value
+  if (!shareId) return false
+  window.location.assign(signUpPath(shareId))
+  return true
 }
 
 const GUEST_SETTINGS = {

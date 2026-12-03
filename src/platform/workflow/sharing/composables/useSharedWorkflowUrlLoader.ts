@@ -1,4 +1,5 @@
 import { useToast } from '@/components/ui/toast/toastStore'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -16,7 +17,10 @@ import {
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import {
+  isSignedOutPreview,
+  opensAsAppForGuest
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -47,7 +51,8 @@ export function useSharedWorkflowUrlLoader() {
   const dialogStore = useDialogStore()
   const templateSelectorDialog = useWorkflowTemplateSelectorDialog()
   const { isLoggedIn } = useCurrentUser()
-  const { mode, isAppMode } = useAppMode()
+  const { mode, isAppMode, setMode } = useAppMode()
+  const narrowScreen = useBreakpoints(breakpointsTailwind).smaller('md')
   const SHARE_NAMESPACE = PRESERVED_QUERY_NAMESPACES.SHARE
 
   async function ensureShareQueryFromIntent() {
@@ -202,6 +207,12 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user'
           }
         )
+        if (
+          opensAsAppForGuest(payload.workflowJson, {
+            narrowScreen: narrowScreen.value
+          })
+        )
+          setMode('app')
       } catch (error) {
         console.error(
           '[useSharedWorkflowUrlLoader] Failed to load workflow graph:',
