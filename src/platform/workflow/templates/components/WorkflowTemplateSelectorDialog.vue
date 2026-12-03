@@ -461,6 +461,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  provide,
   ref,
   watch
 } from 'vue'
@@ -498,6 +499,12 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import {
+  TemplateDownloadAgentKey,
+  templateDownloadAgentContext,
+  withModelSources
+} from '@/platform/workflow/templates/utils/templateDownloadAgent'
+import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import {
   downloadModel,
   isModelDownloadable,
@@ -844,6 +851,27 @@ type ActiveTemplateModelSetup = {
 
 const modalLayout = ref<InstanceType<typeof BaseModalLayout> | null>(null)
 const detailView = ref<InstanceType<typeof WorkflowTemplateDetail> | null>(null)
+
+provide(TemplateDownloadAgentKey, {
+  canAsk: askAgentPort.canAskAgent,
+  ask(failures: readonly FailedTemplateDownload[]) {
+    const models = activeDetail.value?.modelSetup.result.rows ?? []
+    const context = templateDownloadAgentContext(
+      activeDetailTitle.value,
+      t('templateWorkflows.detail.modelDownloads'),
+      withModelSources(
+        failures,
+        models.map(({ model }) => ({
+          id: `model:${getModelFileKey(model)}`,
+          url: model.url,
+          directory: model.directory
+        }))
+      )
+    )
+    handleClose()
+    void askAgentPort.askAgentAboutIssues(context)
+  }
+})
 const activeDetail = ref<{
   template: TemplateInfo
   prepared: PreparedWorkflowTemplate

@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI ajanı başlatıyor: {reason}",
     "errorContext": {
       "allLabel": "Tüm sorunlar",
-      "draftBlocked": "Önce mevcut mesajınızı gönderin veya temizleyin, ardından ajana bu hataları sorun.",
       "noOriginWorkflow": "Bu hatalar açık iş akışından kaynaklanmadığı için hiçbir şey eklenmedi.",
       "problemCount": "{count} sorun | {count} sorun",
       "remove": "Eklenen sorunu kaldır",

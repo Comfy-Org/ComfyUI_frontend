@@ -91,7 +91,9 @@ const CONTEXT_FIELDS: FieldChecks<AgentErrorContext> = {
   packId: (value) => value === null || isOptionalString(value),
   reason: (value) =>
     value === undefined || MISSING_PACK_REASONS.includes(value),
-  entryPoint: (value) => value === undefined || ENTRY_POINTS.includes(value)
+  entryPoint: (value) => value === undefined || ENTRY_POINTS.includes(value),
+  prefersAlternative: (value) =>
+    value === undefined || typeof value === 'boolean'
 }
 
 function isErrorContext(value: unknown): value is AgentErrorContext {
