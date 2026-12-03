@@ -19,6 +19,7 @@ import {
 } from '@/utils/widgetPropFilter'
 
 import WidgetLayoutFieldLabel from './layout/WidgetLayoutFieldLabel.vue'
+import { measureLabelTruncation } from './layout/labelTruncationTooltip'
 
 const { locale } = useI18n()
 const inputId = useId()
@@ -131,6 +132,7 @@ const inputAttrs = computed(() => ({
     :parse-value
     :input-attrs
     :class="cn('cursor-ew-resize touch-pan-y', borderStyle, rootClass)"
+    @pointerenter="measureLabelTruncation"
     @pointerdown.stop
     @pointermove.stop
     @pointerup.stop
