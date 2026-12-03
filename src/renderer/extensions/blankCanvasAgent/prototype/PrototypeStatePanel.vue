@@ -91,7 +91,8 @@ const {
   version,
   actions,
   emptyRow,
-  rowStates
+  rowStates,
+  rowHover
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -156,9 +157,13 @@ const rowStatesOptions = [
   { value: 'tint', label: label('rowStatesTint') },
   { value: 'muted', label: label('rowStatesMuted') }
 ] as const
+const rowHoverOptions = [
+  { value: 'eight', label: label('rowHoverEight') },
+  { value: 'five', label: label('rowHoverFive') }
+] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates'])
+const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates', 'rowHover'])
 
 const allRows = computed(() => [
   {
@@ -188,6 +193,13 @@ const allRows = computed(() => [
     value: rowStates.value,
     options: rowStatesOptions,
     pick: picker(rowStatesOptions, (next) => (rowStates.value = next))
+  },
+  {
+    key: 'rowHover',
+    label: label('rowHover'),
+    value: rowHover.value,
+    options: rowHoverOptions,
+    pick: picker(rowHoverOptions, (next) => (rowHover.value = next))
   },
   {
     key: 'user',
@@ -248,6 +260,8 @@ const rows = computed(() =>
     if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
     // The empty workflow row is only in the Chips layout.
     if (row.key === 'emptyRow') return actions.value === 'chips'
+    // Row hover only changes the foreground tint.
+    if (row.key === 'rowHover') return rowStates.value === 'tint'
     return !VERSION_A_ONLY.has(row.key)
   })
 )
