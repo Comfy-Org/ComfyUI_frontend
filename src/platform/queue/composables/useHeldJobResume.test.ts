@@ -1,0 +1,220 @@
+import { render } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MockInstance } from 'vitest'
+import { defineComponent } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
+import { useToast } from '@/components/ui/toast/toastStore'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { api } from '@/scripts/api'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+
+import { useHeldJobResume } from './useHeldJobResume'
+
+function setupComposable() {
+  let result!: ReturnType<typeof useHeldJobResume>
+  const Host = defineComponent({
+    setup() {
+      result = useHeldJobResume()
+      return () => null
+    }
+  })
+  render(Host, {
+    global: {
+      plugins: [
+        createI18n({
+          legacy: false,
+          locale: 'en',
+          messages: { en: enMessages }
+        })
+      ]
+    }
+  })
+  return result
+}
+
+describe('useHeldJobResume', () => {
+  let resumeHeldJobs: ReturnType<
+    typeof vi.fn<(jobIds?: string[]) => Promise<HeldJobsResumeOutcome>>
+  >
+  let cancelJobsSpy: MockInstance<typeof api.cancelJobs>
+  let updateQueue: MockInstance<ReturnType<typeof useQueueStore>['update']>
+
+  beforeEach(() => {
+    resumeHeldJobs = vi.fn()
+    vi.spyOn(api, 'resumeHeldJobs').mockImplementation(resumeHeldJobs)
+    cancelJobsSpy = vi.spyOn(api, 'cancelJobs').mockResolvedValue()
+    updateQueue = vi.spyOn(useQueueStore(), 'update').mockResolvedValue()
+  })
+
+  it('resumes the given jobs and refreshes the queue without a toast when all moved', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: ['held-1'],
+      not_resumed: []
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'])
+
+    expect(resumeHeldJobs).toHaveBeenCalledWith(['held-1'])
+    expect(updateQueue).toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('shows the budget refusal sentence when a cap still holds the job', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-1',
+          reason: 'budget_exceeded',
+          denied_reason: 'workspace_cap_exceeded',
+          budget: { scope_kind: 'workspace', resets_at: '2027-01-01T12:00:00Z' }
+        }
+      ]
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'])
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'warning',
+        title: 'Jobs are still on hold',
+        description:
+          'This workspace has used its budget for this month. You can run again on Jan 1, or contact a workspace owner to raise it.'
+      })
+    ])
+  })
+
+  it('uses the sentence without a date when the budget names no reset', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: [],
+      not_resumed: [
+        {
+          job_id: 'held-1',
+          reason: 'budget_exceeded',
+          denied_reason: 'user_cap_exceeded'
+        }
+      ]
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'])
+
+    expect(useToast().toasts[0]?.description).toBe(
+      "You've used your budget in this workspace for this month. Contact a workspace owner to raise it."
+    )
+  })
+
+  it('asks to try again when budgets could not be checked', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: true,
+      resumed: [],
+      not_resumed: [{ job_id: 'held-1', reason: 'budget_check_unavailable' }]
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'])
+
+    expect(useToast().toasts[0]?.description).toBe(
+      "Budgets couldn't be checked. Try again in a moment."
+    )
+  })
+
+  it.for([
+    {
+      reason: 'spend_denied',
+      description:
+        "This workspace can't spend credits right now. Check its credits and billing, then resume again."
+    },
+    {
+      reason: 'no_free_slot',
+      description:
+        'Too many jobs are running at once. Resume again when a running job finishes.'
+    },
+    {
+      reason: 'failed',
+      description: "Some jobs couldn't be resumed. Try again in a moment."
+    }
+  ] as const)(
+    'explains a $reason refusal that leaves the job on hold',
+    async ({ reason, description }) => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: true,
+        resumed: [],
+        not_resumed: [{ job_id: 'held-1', reason }]
+      })
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs(['held-1'])
+
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title: 'Jobs are still on hold',
+          description
+        })
+      ])
+    }
+  )
+
+  it('tells the user when the server refuses the resume', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: false,
+      reason: 'rejected',
+      status: 500
+    })
+    const { resumeJobs } = setupComposable()
+
+    await resumeJobs(['held-1'])
+
+    expect(updateQueue).toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        title: "Couldn't resume jobs. Try again in a moment."
+      })
+    ])
+  })
+
+  it('cancels the given jobs and refreshes the queue', async () => {
+    const { cancelJobs } = setupComposable()
+
+    const cancelled = await cancelJobs(['held-1', 'held-2'])
+
+    expect(cancelJobsSpy).toHaveBeenCalledWith(['held-1', 'held-2'])
+    expect(cancelled).toEqual(['held-1', 'held-2'])
+    expect(updateQueue).toHaveBeenCalled()
+  })
+
+  it('cancels more than 100 jobs in requests of at most 100 ids', async () => {
+    const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
+    const { cancelJobs } = setupComposable()
+
+    const cancelled = await cancelJobs(jobIds)
+
+    expect(cancelJobsSpy.mock.calls).toEqual([
+      [jobIds.slice(0, 100)],
+      [jobIds.slice(100)]
+    ])
+    expect(cancelled).toEqual(jobIds)
+  })
+
+  it('reports only the batches the server accepted as cancelled', async () => {
+    const jobIds = Array.from({ length: 101 }, (_, i) => `held-${i}`)
+    cancelJobsSpy
+      .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
+      .mockResolvedValueOnce()
+    const { cancelJobs } = setupComposable()
+
+    const cancelled = await cancelJobs(jobIds)
+
+    expect(cancelled).toEqual(['held-100'])
+    expect(updateQueue).toHaveBeenCalled()
+  })
+})

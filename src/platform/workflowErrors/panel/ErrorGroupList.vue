@@ -75,6 +75,20 @@
               {{ t('rightSidePanel.askAgent') }}
             </Button>
           </div>
+          <div
+            v-if="offersCustomDeployment"
+            data-testid="errors-summary-custom-deployment"
+            class="px-2 pb-2"
+          >
+            <Button
+              variant="inverted"
+              size="md"
+              class="w-full"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
+          </div>
           <DeploymentBuildActions
             v-if="buildDeployment"
             :deployment="buildDeployment"
@@ -454,8 +468,12 @@ import CloudErrorAction from '@/platform/openOnCloud/components/CloudErrorAction
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import DeploymentBuildActions from './DeploymentBuildActions.vue'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
 import {
   buildAllErrorContext,
   buildGroupErrorContext
@@ -641,6 +659,7 @@ const { bootDeployment, changeSinceBoot } = storeToRefs(
   useDeploymentPickStore()
 )
 const bootDeploymentLabel = useBootDeploymentLabel()
+const bootBuildName = useBootBuildName()
 const runsOnDeployment = computed(() => isCloud && !!bootDeployment.value)
 const buildDeployment = computed(() => {
   if (!runsOnDeployment.value || !bootDeployment.value) return undefined
@@ -656,6 +675,21 @@ const buildFixesAllSetup = computed(
     filteredGroups.value.every(
       (group) =>
         group.severity !== 'missing' || BUILD_FIXABLE_TYPES.has(group.type)
+    )
+)
+
+const customDeploymentSetup = isCloud ? useCustomDeploymentSetup() : null
+const offersCustomDeployment = computed(
+  () =>
+    (customDeploymentSetup?.offered.value ?? false) &&
+    filteredGroups.value.some((group) => group.type === 'missing_node')
+)
+const customDeploymentFixesAllSetup = computed(
+  () =>
+    offersCustomDeployment.value &&
+    (customDeploymentSetup?.coversEveryMissingNode.value ?? false) &&
+    allErrorGroups.value.every(
+      (group) => group.severity !== 'missing' || group.type === 'missing_node'
     )
 )
 
@@ -776,6 +810,24 @@ watch(selectionEmphasisSignature, () => {
   if (selectionHasHiddenSeverity) severityFilter.value = null
 })
 
+function setupDescription(): string {
+  if (buildFixesAllSetup.value && bootBuildName.value)
+    return t(
+      'rightSidePanel.addToBuild',
+      { build: bootBuildName.value },
+      { escapeParameter: false }
+    )
+  if (buildFixesAllSetup.value)
+    return t(
+      'rightSidePanel.addToDeploymentBuild',
+      { deployment: bootDeploymentLabel.value },
+      { escapeParameter: false }
+    )
+  if (customDeploymentFixesAllSetup.value)
+    return t('rightSidePanel.cloudLacksCustomNodes')
+  return t('rightSidePanel.finishSetupBeforeRun')
+}
+
 const hero = computed(() => {
   if (hasMixedSeverity.value) {
     const total = errorCount.value + missingCount.value
@@ -791,13 +843,7 @@ const hero = computed(() => {
       count: missingCount.value,
       countClass: 'text-warning',
       title: t('rightSidePanel.setupRequired'),
-      description: buildFixesAllSetup.value
-        ? t(
-            'rightSidePanel.addToDeploymentBuild',
-            { deployment: bootDeploymentLabel.value },
-            { escapeParameter: false }
-          )
-        : t('rightSidePanel.finishSetupBeforeRun')
+      description: setupDescription()
     }
   }
   return {

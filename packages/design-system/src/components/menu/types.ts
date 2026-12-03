@@ -1,4 +1,4 @@
-import type { OverlayIconProps } from '@comfyorg/design-system/common/OverlayIcon'
+import type { OverlayIconProps } from '@comfyorg/design-system/common/OverlayIcon.vue'
 
 export interface MenuItemCommandEvent {
   originalEvent: Event
@@ -7,6 +7,7 @@ export interface MenuItemCommandEvent {
 
 interface MenuItemMetadata {
   label?: string | (() => string)
+  ariaLabel?: string | (() => string)
   description?: string | (() => string)
   icon?: string
   disabled?: boolean | (() => boolean)

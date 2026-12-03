@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Anima un primer fotograma o pasa de un primer fotograma a un último fotograma en un video de 1080p de 4 a 30 segundos con audio nativo.",
+    "display_name": "MAGI-2 de imagen a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "relación_de_aspecto",
+        "tooltip": "auto selecciona la relación más cercana al primer fotograma. MAGI-2 estira los fotogramas a la relación elegida."
+      },
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "duration": {
+        "name": "duración"
+      },
+      "first_frame": {
+        "name": "primer_fotograma"
+      },
+      "generate_audio": {
+        "name": "generar_audio"
+      },
+      "last_frame": {
+        "name": "último_fotograma"
+      },
+      "prompt": {
+        "name": "indicación"
+      },
+      "resolution": {
+        "name": "resolución"
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "Cambiar la semilla vuelve a ejecutar el nodo; los resultados de MAGI-2 varían incluso con la misma semilla."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Genera un video de 1080p de 4 a 30 segundos con audio nativo, guiado por imágenes, videos y audio de referencia para mantener la coherencia de personajes, ubicaciones, movimientos de cámara o voces.",
+    "display_name": "MAGI-2 de referencia a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "relación_de_aspecto"
+      },
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "duration": {
+        "name": "duración"
+      },
+      "generate_audio": {
+        "name": "generar_audio"
+      },
+      "prompt": {
+        "name": "indicación",
+        "tooltip": "Haz referencia a los recursos como @Image1, @Video1, @Audio1 (numerados por tipo, en orden de entrada; cada imagen de un lote cuenta)."
+      },
+      "reference_audios": {
+        "name": "audios_de_referencia",
+        "tooltip": "Los clips de más de 30 s se recortan a sus primeros 30 s, y cada tipo se recorta a un total de 30 s. El audio de menos de 2 s se rellena con silencio; el video debe durar al menos 2 s."
+      },
+      "reference_images": {
+        "name": "imágenes_de_referencia",
+        "tooltip": "Hasta 10 imágenes en total."
+      },
+      "reference_videos": {
+        "name": "videos_de_referencia",
+        "tooltip": "Los clips de más de 30 s se recortan a sus primeros 30 s, y cada tipo se recorta a un total de 30 s. El audio de menos de 2 s se rellena con silencio; el video debe durar al menos 2 s."
+      },
+      "resolution": {
+        "name": "resolución"
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "Cambiar la semilla vuelve a ejecutar el nodo; los resultados de MAGI-2 varían incluso con la misma semilla."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Genera un video de 1080p de 4 a 30 segundos con audio nativo a partir de una indicación de texto.",
+    "display_name": "MAGI-2 de texto a video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "relación_de_aspecto"
+      },
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "duration": {
+        "name": "duración"
+      },
+      "generate_audio": {
+        "name": "generar_audio"
+      },
+      "prompt": {
+        "name": "indicación"
+      },
+      "resolution": {
+        "name": "resolución"
+      },
+      "seed": {
+        "name": "semilla",
+        "tooltip": "Cambiar la semilla vuelve a ejecutar el nodo; los resultados de MAGI-2 varían incluso con la misma semilla."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Ilumina una imagen con ajustes de luz y transferencia de luz basada en referencia opcional.",
     "display_name": "Magnific relight de imagen",
@@ -20027,6 +20146,39 @@
       }
     }
   },
+  "OpenAIChatNodeV2": {
+    "description": "Genera respuestas de texto con los modelos GPT de OpenAI. Proporciona una indicación de texto y, opcionalmente, imágenes o archivos como contexto.",
+    "display_name": "OpenAI ChatGPT",
+    "inputs": {
+      "control_after_generate": {
+        "name": "control después de generar"
+      },
+      "model": {
+        "name": "model",
+        "tooltip": "El modelo utilizado para generar la respuesta."
+      },
+      "model_max_output_tokens": {
+        "name": "max_output_tokens"
+      },
+      "model_prompt": {
+        "name": "prompt"
+      },
+      "model_reasoning_effort": {
+        "name": "reasoning_effort"
+      },
+      "model_seed": {
+        "name": "seed"
+      },
+      "model_system_prompt": {
+        "name": "system_prompt"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "OpenAIGPTImage1": {
     "description": "Genera imágenes de forma síncrona a través del endpoint GPT Image 2 de OpenAI.",
     "display_name": "OpenAI GPT Image 2",
@@ -22118,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Frecuencia de fotogramas de salida. 'source' conserva la frecuencia del vídeo, hasta 60. Se interpola una frecuencia mayor. La salida por encima de 30 fps cuesta el doble."
+        "tooltip": "Frecuencia de fotogramas de salida. «source» mantiene la frecuencia del vídeo, hasta 60. Una frecuencia superior se interpola. La salida por encima de 30 fps cuesta el doble, excepto con turbo."
       },
       "target": {
         "name": "objetivo",
@@ -22126,7 +22278,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Aumento de resolución más rápido con detalles más suaves, al mismo precio."
+        "tooltip": "Reescalado más rápido con detalles más suaves, a un precio menor."
       },
       "video": {
         "name": "vídeo",
@@ -23093,7 +23245,7 @@
       },
       "model": {
         "name": "modelo",
-        "tooltip": "El modelo que se utilizará para la generación. Los modelos recraftv4_styles están diseñados para generar resultados coherentes en estilo y siempre requieren un style_id o style_references; recraftv4_1_flash es el modelo más rápido y económico, y no admite estilos en absoluto."
+        "tooltip": "El modelo que se utilizará para la generación. Los modelos recraftv4_styles están diseñados para una generación con un estilo coherente y siempre requieren un style_id o style_references; recraftv4_1_flash ejecuta Recraft V4.1 Flash V2, el modelo más rápido y económico, y no admite estilos de ningún tipo."
       },
       "model_size": {
         "name": "tamaño"
@@ -23204,6 +23356,14 @@
     "inputs": {
       "image": {
         "name": "imagen"
+      },
+      "shape_stacking": {
+        "name": "shape_stacking",
+        "tooltip": "hierarchical superpone formas en capas; cut_out crea formas que nunca se superponen, para plotters, cortadoras de vinilo y serigrafía."
+      },
+      "version": {
+        "name": "version",
+        "tooltip": "v1_pro (Vectorizer Pro) ofrece SVG más limpios, con curvas suaves, líneas rectas y esquinas nítidas; es ideal para letras y formas intrincadas."
       }
     },
     "outputs": {
@@ -29256,7 +29416,7 @@
       },
       "face_limit": {
         "name": "límite_de_caras",
-        "tooltip": "Número máximo de caras. -1 permite que Tripo elija adaptativamente (aproximadamente 1,4 M de caras en el estándar v3.x, 2 M en detailed). Tripo limita silenciosamente: v2.5 a 500.000 y las mallas quad a 150.000."
+        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en el modo estándar v3.x, 2M en el detallado). Tripo limita silenciosamente las mallas de cuadriláteros a 150,000."
       },
       "geometry_quality": {
         "name": "calidad_de_geometría"
@@ -29333,7 +29493,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (unas 1.4M caras en v3.x standard, 2M en detailed). Tripo limita silenciosamente: v2.5 a 500,000 y las mallas quad a 150,000."
+        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en el modo estándar v3.x, 2M en el detallado). Tripo limita silenciosamente las mallas de cuadriláteros a 150,000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29476,7 +29636,7 @@
       },
       "face_limit": {
         "name": "límite_de_caras",
-        "tooltip": "Número máximo de caras. -1 permite que Tripo elija adaptativamente (aproximadamente 1,4 M de caras en el estándar v3.x, 2 M en detailed). Tripo limita silenciosamente: v2.5 a 500.000 y las mallas quad a 150.000."
+        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en el modo estándar v3.x, 2M en el detallado). Tripo limita silenciosamente las mallas de cuadriláteros a 150,000."
       },
       "geometry_quality": {
         "name": "calidad_de_geometría"
@@ -30248,7 +30408,7 @@
       },
       "face_limit": {
         "name": "límite_de_caras",
-        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en v3.x estándar, 2M en detailed). Tripo limita silenciosamente: v2.5 a 500,000, mallas de cuadriláteros a 150,000."
+        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en el modo estándar v3.x, 2M en el detallado). Tripo limita silenciosamente las mallas de cuadriláteros a 150,000."
       },
       "geometry_quality": {
         "name": "calidad_de_geometría"
@@ -30325,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1,4 M de caras en v3.x estándar, 2 M en detailed). Tripo limita silenciosamente: v2.5 a 500.000, mallas quad a 150.000."
+        "tooltip": "Número máximo de caras. -1 permite que Tripo elija de forma adaptativa (aproximadamente 1.4M caras en el modo estándar v3.x, 2M en el detallado). Tripo limita silenciosamente las mallas de cuadriláteros a 150,000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30392,8 +30552,7 @@
         "name": "id_de_tarea_del_modelo"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de textura: v3.0 para mallas generadas con v3.x, v2.5 para mallas generadas con v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30456,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de texturas: v3.0 para mallas generadas con v3.x, v2.5 para mallas generadas con v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
