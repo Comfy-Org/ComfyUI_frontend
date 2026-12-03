@@ -88,7 +88,7 @@ export default {
       ]
     },
     enhancedResolveOptions: {
-      extensions: ['.ts', '.mts', '.js', '.vue', '.json'],
+      extensions: ['.ts', '.mts', '.js', '.mjs', '.vue', '.json'],
       mainFields: ['module', 'main', 'types'],
       exportsFields: ['exports'],
       conditionNames: ['import', 'default']

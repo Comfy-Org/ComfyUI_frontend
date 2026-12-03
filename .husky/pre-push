@@ -25,18 +25,19 @@ for ref in $(git for-each-ref --format='%(refname)' refs/remotes/origin/core ref
   fi
 done
 changed_sources() {
-  git diff --name-only --diff-filter=d "$@" "$base"...HEAD -- \
-    '*.ts' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' '*.vue'
+  options="$1"
+  shift
+  git diff $options --diff-filter=d "$base"...HEAD -- \
+    '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.vue' "$@"
 }
 if git diff --quiet "$base"...HEAD -- '*.dependency-cruiser.*' docs/architecture/domains/records/job-queue.domain.json; then
-  root_sources="$(changed_sources | grep -v '^apps/billing-web/' || true)"
-  if [ -n "$root_sources" ]; then
-    echo "$root_sources" | xargs pnpm exec depcruise -- 1>&2
+  if ! changed_sources --quiet ':!apps/billing-web/'; then
+    changed_sources '--name-only -z' ':!apps/billing-web/' |
+      xargs -0 pnpm exec depcruise -- 1>&2
   fi
-  billing_web_sources="$(changed_sources --relative=apps/billing-web)"
-  if [ -n "$billing_web_sources" ]; then
-    echo "$billing_web_sources" |
-      xargs pnpm --filter @comfyorg/billing-web exec depcruise -- 1>&2
+  if ! changed_sources '--quiet --relative=apps/billing-web'; then
+    changed_sources '--name-only -z --relative=apps/billing-web' |
+      xargs -0 pnpm --filter @comfyorg/billing-web exec depcruise -- 1>&2
   fi
 else
   pnpm deps:audit 1>&2
