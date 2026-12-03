@@ -334,3 +334,45 @@ export const extensionConfigureView = <T extends object>(
     structuredClone(payloads.get(owner)?.namespaced),
     structuredClone(payloads.get(owner)?.legacy)
   )
+
+/** Reads a cloned value from an entity's opaque namespaced `extensions` map. */
+export const getNamespacedExtensionEntry = (
+  owner: object,
+  key: string
+): JsonValue | undefined => {
+  if (!isSafeExtensionKey(key)) return undefined
+  const entry = payloads.get(owner)?.namespaced[key]
+  return entry === undefined ? undefined : structuredClone(entry)
+}
+
+/** Writes or removes a JSON value in an entity's namespaced `extensions` map. */
+export const setNamespacedExtensionEntry = (
+  owner: object,
+  key: string,
+  value: JsonValue | undefined
+): boolean => {
+  if (!isSafeExtensionKey(key)) return false
+  let state = payloads.get(owner)
+  if (!state) {
+    if (value === undefined) return true
+    state = { legacy: {}, namespaced: {} }
+    payloads.set(owner, state)
+  }
+  if (value === undefined) {
+    delete state.namespaced[key]
+    return true
+  }
+  const cloned = safeCloneExtensionValue(value)
+  if (cloned === undefined) return false
+  state.namespaced[key] = cloned
+  return true
+}
+
+/** Returns a read-only snapshot of an entity's legacy top-level extension fields. */
+export const getLegacyExtensionSnapshot = (
+  owner: object
+): Readonly<Record<string, unknown>> | undefined => {
+  const legacy = payloads.get(owner)?.legacy
+  if (!legacy || Object.keys(legacy).length === 0) return undefined
+  return structuredClone(legacy)
+}

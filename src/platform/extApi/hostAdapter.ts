@@ -1,0 +1,1110 @@
+import { defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue'
+
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { parseLinkId } from '@comfyorg/graph-model/linkId'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId as createWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
+import { useKeybindingStore } from '@comfyorg/keybindings/keybindingStore'
+import type { SettingParams, Settings } from '@comfyorg/settings-core/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { isRootGraphDocBound } from '@/lib/litegraph/src/docBoundGraphs'
+import {
+  getLegacyExtensionSnapshot,
+  getNamespacedExtensionEntry,
+  setNamespacedExtensionEntry
+} from '@/lib/litegraph/src/extensionPersistence'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import {
+  LGraphEventMode,
+  LGraphGroup,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+import { useDialogService } from '@/services/dialogService'
+import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useQueuePendingTaskCountStore } from '@/stores/queueStore'
+import { useTopbarBadgeStore } from '@/stores/topbarBadgeStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
+import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
+
+import type { ExtApiHost, HostDocumentBackend } from './host'
+import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
+import type {
+  Bounds,
+  CommitEvent,
+  ComponentTarget,
+  DocumentInfo,
+  DocumentUid,
+  GraphOp,
+  GraphScopeId,
+  GroupRecord,
+  JsonValue,
+  LinkId,
+  LinkRecord,
+  NodeDefInfo,
+  NodeId,
+  NodeMode,
+  NodeRecord,
+  SlotRecord,
+  WidgetId,
+  WidgetRecord
+} from './types'
+
+const documentUidMap = new WeakMap<object, DocumentUid>()
+let nextDocumentSeq = 1
+
+function getOrCreateDocumentUid(graph: LGraph): DocumentUid {
+  const existing = documentUidMap.get(graph)
+  if (existing) return existing
+  const uid = `doc:${graph.id || nextDocumentSeq++}` as DocumentUid
+  documentUidMap.set(graph, uid)
+  return uid
+}
+
+function toNodeMode(mode: LGraphEventMode | undefined): NodeMode {
+  if (mode === LGraphEventMode.NEVER) return 'never'
+  if (mode === LGraphEventMode.BYPASS) return 'bypass'
+  return 'always'
+}
+
+function fromNodeMode(mode: NodeMode): LGraphEventMode {
+  if (mode === 'never') return LGraphEventMode.NEVER
+  if (mode === 'bypass') return LGraphEventMode.BYPASS
+  return LGraphEventMode.ALWAYS
+}
+
+function toSafeJson(value: unknown): JsonValue {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
+    return value
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  try {
+    return JSON.parse(JSON.stringify(value)) as JsonValue
+  } catch {
+    return null
+  }
+}
+
+function toNodeDefInfo(def: ComfyNodeDefImpl): NodeDefInfo {
+  return {
+    type: def.name,
+    title: def.display_name,
+    category: def.category,
+    description: def.description,
+    isOutputNode: def.output_node,
+    inputs: Object.values(def.inputs).map((spec) => ({
+      name: spec.name,
+      type: spec.type,
+      options: {}
+    })),
+    outputs: def.outputs.map((out) => ({
+      name: out.name,
+      type: out.type
+    }))
+  }
+}
+
+function allGraphsInRoot(rootGraph: LGraph): LGraph[] {
+  const graphs: LGraph[] = [rootGraph]
+  for (const subgraph of rootGraph.subgraphs.values()) {
+    graphs.push(subgraph)
+  }
+  return graphs
+}
+
+function findGraphByScope(
+  rootGraph: LGraph,
+  scopeId: GraphScopeId | undefined
+): LGraph | undefined {
+  if (!scopeId || scopeId === (rootGraph.id as GraphScopeId)) return rootGraph
+  for (const subgraph of rootGraph.subgraphs.values()) {
+    if ((subgraph.id as GraphScopeId) === scopeId) return subgraph
+  }
+  return undefined
+}
+
+function findNodeInRoot(
+  rootGraph: LGraph,
+  nodeId: NodeId
+): { readonly graph: LGraph; readonly node: LGraphNode } | undefined {
+  for (const graph of allGraphsInRoot(rootGraph)) {
+    for (const node of graph.nodes) {
+      if (String(node.id) === nodeId) {
+        return { graph, node }
+      }
+    }
+  }
+  return undefined
+}
+
+function buildNodeRecord(graph: LGraph, node: LGraphNode): NodeRecord {
+  const inputs = buildSlotRecords(
+    node.inputs.map((input) => ({
+      name: input.name,
+      label: input.label ?? input.name,
+      type: String(input.type),
+      isWidgetInput: Boolean(input.widget),
+      isConnected: input.link != null
+    }))
+  )
+  const outputs = buildSlotRecords(
+    node.outputs.map((output) => ({
+      name: output.name,
+      label: output.label ?? output.name,
+      type: String(output.type),
+      isWidgetInput: false,
+      isConnected: Boolean(output.links && output.links.length > 0)
+    }))
+  )
+  const widgets: WidgetRecord[] = (node.widgets ?? []).map((widget) => ({
+    id: `${graph.id}:${node.id}:${widget.name}` as WidgetId,
+    name: widget.name,
+    type: widget.type,
+    label: widget.label,
+    value: toSafeJson(widget.value),
+    disabled: Boolean(widget.disabled),
+    hidden: Boolean(widget.hidden)
+  }))
+
+  return {
+    id: String(node.id) as NodeId,
+    graphId: graph.id as GraphScopeId,
+    type: node.type,
+    title: node.title,
+    mode: toNodeMode(node.mode),
+    collapsed: Boolean(node.flags.collapsed),
+    pinned: Boolean(node.flags.pinned),
+    color: node.color || undefined,
+    bgColor: node.bgcolor || undefined,
+    position: { x: node.pos[0], y: node.pos[1] },
+    size: { width: node.size[0], height: node.size[1] },
+    inputs,
+    outputs,
+    widgets
+  }
+}
+
+function buildSlotRecordList(
+  raw: readonly {
+    readonly name: string
+    readonly label?: string
+    readonly type: unknown
+  }[]
+): readonly SlotRecord[] {
+  return buildSlotRecords(
+    raw.map((entry) => ({
+      name: entry.name,
+      label: entry.label ?? entry.name,
+      type: String(entry.type),
+      isWidgetInput: false,
+      isConnected: false
+    }))
+  )
+}
+
+interface ApplyOpContext {
+  readonly rootGraph: LGraph
+  readonly widgetValueStore: ReturnType<typeof useWidgetValueStore>
+  readonly resolvedNodes: ReadonlyMap<string, NodeId>
+}
+
+type OpApplierMap = {
+  [K in GraphOp['op']]: (
+    ctx: ApplyOpContext,
+    op: Extract<GraphOp, { readonly op: K }>
+  ) => { readonly createdNodeId?: NodeId }
+}
+
+function resolveOpNodeId(ctx: ApplyOpContext, id: string): NodeId {
+  return ctx.resolvedNodes.get(id) ?? (id as NodeId)
+}
+
+function findGroupInRoot(
+  rootGraph: LGraph,
+  groupId: string
+): { readonly graph: LGraph; readonly group: LGraphGroup } | undefined {
+  for (const graph of allGraphsInRoot(rootGraph)) {
+    const group = graph.groups.find((g) => String(g.id) === groupId)
+    if (group) return { graph, group }
+  }
+  return undefined
+}
+
+const HOST_OP_APPLIERS: OpApplierMap = {
+  addNode(ctx, op) {
+    const targetGraph =
+      findGraphByScope(ctx.rootGraph, op.graphId) ?? ctx.rootGraph
+    const created = LiteGraph.createNode(op.type, op.title)
+    if (!created) return {}
+    if (op.position) created.pos = [op.position.x, op.position.y]
+    targetGraph.add(created)
+    return { createdNodeId: String(created.id) as NodeId }
+  },
+  removeNode(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (found) found.graph.remove(found.node)
+    return {}
+  },
+  setNodeFields(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return {}
+    const { node } = found
+    if (op.title !== undefined) node.title = op.title
+    if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
+    if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
+    if (op.pinned !== undefined) node.flags.pinned = op.pinned
+    if (op.color !== undefined) node.color = op.color ?? ''
+    if (op.bgColor !== undefined) node.bgcolor = op.bgColor ?? ''
+    return {}
+  },
+  moveNodes(ctx, op) {
+    for (const move of op.moves) {
+      const found = findNodeInRoot(
+        ctx.rootGraph,
+        resolveOpNodeId(ctx, move.nodeId)
+      )
+      if (found) found.node.pos = [move.position.x, move.position.y]
+    }
+    return {}
+  },
+  resizeNodes(ctx, op) {
+    for (const resize of op.resizes) {
+      const found = findNodeInRoot(
+        ctx.rootGraph,
+        resolveOpNodeId(ctx, resize.nodeId)
+      )
+      if (found) found.node.setSize([resize.size.width, resize.size.height])
+    }
+    return {}
+  },
+  setWidgetValues(ctx, op) {
+    const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
+    if (!found) return {}
+    for (const [name, value] of Object.entries(op.values)) {
+      const widgetId = createWidgetId(found.graph.id, found.node.id, name)
+      if (ctx.widgetValueStore.setValue(widgetId, value)) continue
+      const widget = found.node.widgets?.find((w) => w.name === name)
+      if (widget) {
+        widget.value = value
+        widget.callback?.(widget.value)
+      }
+    }
+    return {}
+  },
+  connect(ctx, op) {
+    const src = findNodeInRoot(
+      ctx.rootGraph,
+      resolveOpNodeId(ctx, op.source.nodeId)
+    )
+    const dst = findNodeInRoot(
+      ctx.rootGraph,
+      resolveOpNodeId(ctx, op.target.nodeId)
+    )
+    if (!src || !dst) return {}
+    const srcSlot = resolveSlotRef(
+      buildSlotRecordList(src.node.outputs),
+      op.source.slot
+    )
+    const dstSlot = resolveSlotRef(
+      buildSlotRecordList(dst.node.inputs),
+      op.target.slot
+    )
+    if (srcSlot.ok && dstSlot.ok) {
+      src.node.connect(srcSlot.slot.index, dst.node, dstSlot.slot.index)
+    }
+    return {}
+  },
+  disconnect(ctx, op) {
+    if (op.linkId !== undefined) {
+      const parsedLinkId = parseLinkId(op.linkId)
+      if (parsedLinkId === undefined) return {}
+      for (const graph of allGraphsInRoot(ctx.rootGraph)) {
+        if (graph.links.has(parsedLinkId)) {
+          graph.removeLink(parsedLinkId)
+          break
+        }
+      }
+      return {}
+    }
+    if (!op.target) return {}
+    const dst = findNodeInRoot(
+      ctx.rootGraph,
+      resolveOpNodeId(ctx, op.target.nodeId)
+    )
+    if (!dst) return {}
+    const dstSlot = resolveSlotRef(
+      buildSlotRecordList(dst.node.inputs),
+      op.target.slot
+    )
+    if (dstSlot.ok) dst.node.disconnectInput(dstSlot.slot.index)
+    return {}
+  },
+  addGroup(ctx, op) {
+    const targetGraph =
+      findGraphByScope(ctx.rootGraph, op.graphId) ?? ctx.rootGraph
+    const group = new LGraphGroup(op.title)
+    group.pos = [op.bounds.x, op.bounds.y]
+    group.size = [op.bounds.width, op.bounds.height]
+    if (op.color) group.color = op.color
+    targetGraph.add(group)
+    return {}
+  },
+  removeGroup(ctx, op) {
+    const found = findGroupInRoot(ctx.rootGraph, op.groupId)
+    if (found) found.graph.remove(found.group)
+    return {}
+  },
+  setGroupBounds(ctx, op) {
+    const found = findGroupInRoot(ctx.rootGraph, op.groupId)
+    if (!found) return {}
+    found.group.pos = [op.bounds.x, op.bounds.y]
+    found.group.size = [op.bounds.width, op.bounds.height]
+    if (op.title !== undefined) found.group.title = op.title
+    if (op.color !== undefined) found.group.color = op.color ?? ''
+    return {}
+  },
+  setComponent: () => ({})
+}
+
+function applyHostGraphOp(
+  ctx: ApplyOpContext,
+  op: GraphOp
+): { readonly createdNodeId?: NodeId } {
+  const applier = HOST_OP_APPLIERS[op.op] as (
+    context: ApplyOpContext,
+    operation: GraphOp
+  ) => { readonly createdNodeId?: NodeId }
+  return applier(ctx, op)
+}
+
+function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
+  const workflowStore = useWorkflowStore()
+  const widgetValueStore = useWidgetValueStore()
+  const uid = getOrCreateDocumentUid(rootGraph)
+
+  const info: DocumentInfo = {
+    uid,
+    name: workflowStore.activeWorkflow?.filename,
+    path: workflowStore.activeWorkflow?.path,
+    rootGraphId: rootGraph.id as GraphScopeId
+  }
+
+  function resolveOwner(
+    target: ComponentTarget,
+    targetId: NodeId | WidgetId | DocumentUid
+  ): object | undefined {
+    if (target === 'document') {
+      return targetId === uid ? rootGraph : undefined
+    }
+    if (target === 'node') {
+      return findNodeInRoot(rootGraph, targetId as NodeId)?.node
+    }
+    const parts = targetId.split(':')
+    if (parts.length < 3) return undefined
+    const nodeId = parts[1] as NodeId
+    const widgetName = parts.slice(2).join(':')
+    const found = findNodeInRoot(rootGraph, nodeId)
+    return found?.node.widgets?.find((w) => w.name === widgetName)
+  }
+
+  return {
+    info,
+    isOpen: () => useApp().rootGraphOrUndefined === rootGraph,
+    isSharedDoc: () => isRootGraphDocBound(rootGraph.id),
+    activeGraphId: () =>
+      (useApp().canvasOrUndefined?.graph?.id ?? rootGraph.id) as GraphScopeId,
+    subgraphs: () =>
+      [...rootGraph.subgraphs.values()].map((sg) => ({
+        id: sg.id as GraphScopeId,
+        name: sg.name
+      })),
+
+    getNode(nodeId) {
+      const found = findNodeInRoot(rootGraph, nodeId)
+      return found ? buildNodeRecord(found.graph, found.node) : undefined
+    },
+
+    getAllNodes() {
+      const result: NodeRecord[] = []
+      for (const graph of allGraphsInRoot(rootGraph)) {
+        for (const node of graph.nodes) {
+          result.push(buildNodeRecord(graph, node))
+        }
+      }
+      return result
+    },
+
+    getScreenRect(nodeId): Bounds | undefined {
+      const found = findNodeInRoot(rootGraph, nodeId)
+      const canvas = useApp().canvasOrUndefined
+      if (!found || !canvas) return undefined
+      const { node } = found
+      const ds = canvas.ds
+      const canvasRect = canvas.canvas.getBoundingClientRect()
+      const x = canvasRect.left + (node.pos[0] + ds.offset[0]) * ds.scale
+      const y = canvasRect.top + (node.pos[1] + ds.offset[1]) * ds.scale
+      return {
+        x,
+        y,
+        width: node.size[0] * ds.scale,
+        height: node.size[1] * ds.scale
+      }
+    },
+
+    getLinks() {
+      const records: LinkRecord[] = []
+      for (const graph of allGraphsInRoot(rootGraph)) {
+        for (const link of graph.links.values()) {
+          const originNode = graph.getNodeById(link.origin_id)
+          const targetNode = graph.getNodeById(link.target_id)
+          const originSlots = buildSlotRecordList(originNode?.outputs ?? [])
+          const targetSlots = buildSlotRecordList(targetNode?.inputs ?? [])
+          const originSlot = originSlots.at(link.origin_slot)
+          const targetSlot = targetSlots.at(link.target_slot)
+          records.push({
+            id: String(link.id) as LinkId,
+            graphId: graph.id as GraphScopeId,
+            source: {
+              nodeId: String(link.origin_id) as NodeId,
+              slot: originSlot
+                ? slotRefFromSlot(originSlots, originSlot)
+                : { index: link.origin_slot }
+            },
+            target: {
+              nodeId: String(link.target_id) as NodeId,
+              slot: targetSlot
+                ? slotRefFromSlot(targetSlots, targetSlot)
+                : { index: link.target_slot }
+            },
+            type: String(link.type),
+            isFloating: false
+          })
+        }
+      }
+      return records
+    },
+
+    getGroups(graphId) {
+      const graphs = graphId
+        ? [findGraphByScope(rootGraph, graphId)].filter(
+            (g): g is LGraph => g !== undefined
+          )
+        : allGraphsInRoot(rootGraph)
+      const result: GroupRecord[] = []
+      for (const graph of graphs) {
+        for (const group of graph.groups) {
+          result.push({
+            id: String(group.id),
+            graphId: graph.id as GraphScopeId,
+            title: group.title,
+            color: group.color || undefined,
+            bounds: {
+              x: group.pos[0],
+              y: group.pos[1],
+              width: group.size[0],
+              height: group.size[1]
+            },
+            nodeIds: [...group.children]
+              .filter((child): child is LGraphNode => 'type' in child)
+              .map((child) => String(child.id) as NodeId)
+          })
+        }
+      }
+      return result
+    },
+
+    getSelection() {
+      const selected = useApp().canvasOrUndefined?.selected_nodes
+      if (!selected) return []
+      return Object.keys(selected).map((id) => id as NodeId)
+    },
+
+    getWidgetValue(nodeId, widgetName) {
+      const found = findNodeInRoot(rootGraph, nodeId)
+      if (!found) return undefined
+      const widget = found.node.widgets?.find((w) => w.name === widgetName)
+      return widget ? toSafeJson(widget.value) : undefined
+    },
+
+    select(nodeIds) {
+      const canvas = useApp().canvasOrUndefined
+      if (!canvas) return false
+      const nodes: LGraphNode[] = []
+      for (const id of nodeIds) {
+        const found = findNodeInRoot(rootGraph, id)
+        if (found) nodes.push(found.node)
+      }
+      canvas.selectNodes(nodes)
+      return true
+    },
+
+    centerOn(nodeId) {
+      const canvas = useApp().canvasOrUndefined
+      const found = findNodeInRoot(rootGraph, nodeId)
+      if (!canvas || !found) return false
+      canvas.centerOnNode(found.node)
+      return true
+    },
+
+    snapshot() {
+      return toSafeJson(rootGraph.serialize()) as Readonly<
+        Record<string, JsonValue>
+      >
+    },
+
+    readPersistedComponent(target, targetId, key) {
+      const owner = resolveOwner(target, targetId)
+      if (!owner) return undefined
+      return getNamespacedExtensionEntry(owner, key)
+    },
+
+    writePersistedComponent(target, targetId, key, value) {
+      const owner = resolveOwner(target, targetId)
+      if (!owner) return false
+      return setNamespacedExtensionEntry(
+        owner,
+        key,
+        value as Parameters<typeof setNamespacedExtensionEntry>[2]
+      )
+    },
+
+    readLegacyFields(target, targetId) {
+      const owner = resolveOwner(target, targetId)
+      if (!owner) return undefined
+      const legacy = getLegacyExtensionSnapshot(owner)
+      if (target === 'node' && 'properties' in owner) {
+        const props = (owner as LGraphNode).properties
+        return { ...props, ...legacy }
+      }
+      return legacy
+    },
+
+    runUndoStep<T>(fn: () => T): T {
+      const tracker = workflowStore.activeWorkflow?.changeTracker
+      if (!tracker) return fn()
+      tracker.beforeChange()
+      try {
+        return fn()
+      } finally {
+        tracker.afterChange()
+      }
+    },
+
+    applyOp(op: GraphOp, resolvedNodes: ReadonlyMap<string, NodeId>) {
+      return applyHostGraphOp(
+        { rootGraph, widgetValueStore, resolvedNodes },
+        op
+      )
+    },
+
+    onCommit(listener: (event: CommitEvent) => void) {
+      return onGraphIntent((intent) => {
+        const matchesDoc =
+          'graph' in intent
+            ? intent.graph.rootGraph === rootGraph
+            : intent.graphId === rootGraph.id
+        if (!matchesDoc) return
+        const source =
+          intent.source === 'agent-remote'
+            ? 'remote'
+            : intent.source === 'load'
+              ? 'load'
+              : 'local'
+        listener({
+          documentUid: uid,
+          source,
+          ops: [],
+          reloaded: source === 'load' ? true : undefined
+        })
+      })
+    }
+  }
+}
+
+function createMountedElementComponent(
+  render: (el: HTMLElement, signal: AbortSignal) => void
+) {
+  return defineComponent({
+    setup() {
+      const container = ref<HTMLElement | null>(null)
+      const controller = new AbortController()
+      onMounted(() => {
+        if (container.value) {
+          render(container.value, controller.signal)
+        }
+      })
+      onBeforeUnmount(() => {
+        controller.abort()
+      })
+      return () => h('div', { ref: container, class: 'w-full h-full' })
+    }
+  })
+}
+
+/** Creates the live ComfyUI_frontend `ExtApiHost` backed by Pinia stores and LiteGraph. */
+export function createComfyExtApiHost(): ExtApiHost {
+  const defRefreshListeners = new Set<() => void>()
+
+  function getActiveRootGraph(): LGraph | undefined {
+    try {
+      return useApp().rootGraphOrUndefined
+    } catch {
+      return undefined
+    }
+  }
+
+  return {
+    documents: {
+      active() {
+        const root = getActiveRootGraph()
+        return root ? createHostDocumentBackend(root) : undefined
+      },
+      get(uid) {
+        const root = getActiveRootGraph()
+        if (!root) return undefined
+        const backend = createHostDocumentBackend(root)
+        return backend.info.uid === uid ? backend : undefined
+      },
+      all() {
+        const root = getActiveRootGraph()
+        return root ? [createHostDocumentBackend(root).info] : []
+      },
+      async open(workflow) {
+        try {
+          await useApp().loadGraphData(
+            workflow as unknown as ComfyWorkflowJSON,
+            true
+          )
+          const root = getActiveRootGraph()
+          return root ? getOrCreateDocumentUid(root) : undefined
+        } catch (error) {
+          reportError(error, {
+            errorType: 'ext_api_document_open_failed',
+            surface: 'platform'
+          })
+          return undefined
+        }
+      },
+      onLifecycle() {
+        return () => {}
+      }
+    },
+
+    defs: {
+      get(type) {
+        const def = useNodeDefStore().getNodeDefByName(type)
+        return def ? toNodeDefInfo(def) : undefined
+      },
+      has(type) {
+        return useNodeDefStore().getNodeDefByName(type) !== undefined
+      },
+      all() {
+        return useNodeDefStore().nodeDefs.map(toNodeDefInfo)
+      },
+      isTypeCompatible(outputType, inputType) {
+        return LiteGraph.isValidConnection(outputType, inputType)
+      },
+      async refresh() {
+        try {
+          const defs = await api.getNodeDefs()
+          useNodeDefStore().updateNodeDefs(Object.values(defs))
+          for (const listener of defRefreshListeners) {
+            listener()
+          }
+          return true
+        } catch (error) {
+          reportError(error, {
+            errorType: 'ext_api_defs_refresh_failed',
+            surface: 'platform'
+          })
+          return false
+        }
+      },
+      onRefreshed(listener) {
+        defRefreshListeners.add(listener)
+        return () => defRefreshListeners.delete(listener)
+      }
+    },
+
+    queue: {
+      async run(_docUid, options) {
+        try {
+          const queueNodeIds = options?.targetNodeIds
+            ?.map((id) => tryNormalizeNodeExecutionId(id))
+            .filter((id): id is NodeExecutionId => id !== null)
+          await useApp().queuePrompt(
+            0,
+            1,
+            queueNodeIds && queueNodeIds.length > 0 ? { queueNodeIds } : {}
+          )
+          return true
+        } catch (error) {
+          reportError(error, {
+            errorType: 'ext_api_queue_run_failed',
+            surface: 'platform'
+          })
+          return false
+        }
+      },
+      async interrupt() {
+        await api.interrupt(null)
+      },
+      pending: () => useQueuePendingTaskCountStore().count,
+      onBeforeRun() {
+        return () => {}
+      },
+      onAfterRun() {
+        return () => {}
+      },
+      onRejected() {
+        return () => {}
+      },
+      onPendingChanged(listener) {
+        const handler = (
+          event: CustomEvent<{
+            exec_info?: { queue_remaining?: number }
+          } | null>
+        ) => {
+          const remaining = event.detail?.exec_info?.queue_remaining
+          if (typeof remaining === 'number') listener(remaining)
+        }
+        api.addEventListener('status', handler)
+        return () => api.removeEventListener('status', handler)
+      },
+      onNodeExecuted(listener) {
+        const handler = (event: CustomEvent<ExecutedWsMessage>) => {
+          const root = getActiveRootGraph()
+          const node = event.detail.node
+          if (!root || !node) return
+          listener({
+            docUid: getOrCreateDocumentUid(root),
+            nodeId: node as NodeId,
+            output: toSafeJson(event.detail.output) as Readonly<
+              Record<string, JsonValue>
+            >
+          })
+        }
+        api.addEventListener('executed', handler)
+        return () => api.removeEventListener('executed', handler)
+      },
+      onNodePreview(listener) {
+        const handler = (
+          event: CustomEvent<{ blob?: Blob; nodeId?: string } | null>
+        ) => {
+          const root = getActiveRootGraph()
+          const detail = event.detail
+          if (!root || !detail?.blob || !detail.nodeId) return
+          listener({
+            docUid: getOrCreateDocumentUid(root),
+            nodeId: detail.nodeId as NodeId,
+            blob: detail.blob
+          })
+        }
+        api.addEventListener('b_preview_with_metadata', handler)
+        return () => api.removeEventListener('b_preview_with_metadata', handler)
+      }
+    },
+
+    ui: {
+      addSidebarTab(packId, tab) {
+        const store = useSidebarTabStore()
+        const fullId = `${packId}.${tab.id}`
+        let mountController: AbortController | null = null
+        store.registerSidebarTab(
+          {
+            id: fullId,
+            title: tab.title,
+            icon: tab.icon,
+            type: 'custom',
+            render: (el) => {
+              mountController?.abort()
+              mountController = new AbortController()
+              tab.render(el, mountController.signal)
+            },
+            destroy: () => {
+              mountController?.abort()
+              mountController = null
+            }
+          },
+          undefined,
+          packId
+        )
+        return () => {
+          mountController?.abort()
+          mountController = null
+          store.unregisterSidebarTab(fullId)
+        }
+      },
+
+      addBottomPanel(packId, panel) {
+        const fullId = `${packId}.${panel.id}`
+        let mountController: AbortController | null = null
+        useBottomPanelStore().registerBottomPanelTab({
+          id: fullId,
+          title: panel.title,
+          type: 'custom',
+          render: (el) => {
+            mountController?.abort()
+            mountController = new AbortController()
+            panel.render(el, mountController.signal)
+          },
+          destroy: () => {
+            mountController?.abort()
+            mountController = null
+          }
+        })
+        return () => {
+          mountController?.abort()
+          mountController = null
+          useBottomPanelStore().unregisterBottomPanelTab(fullId)
+        }
+      },
+
+      addTopBarBadge(packId, badge) {
+        const fullId = `${packId}.${badge.id}`
+        useTopbarBadgeStore().registerDynamicBadge(fullId, {
+          text: badge.text,
+          label: badge.label,
+          variant: badge.variant,
+          tooltip: badge.tooltip
+        })
+        return {
+          update: (patch) =>
+            useTopbarBadgeStore().updateDynamicBadge(fullId, patch),
+          remove: () => useTopbarBadgeStore().unregisterDynamicBadge(fullId)
+        }
+      },
+
+      addActionBarButton(packId, button) {
+        const fullId = `${packId}.${button.id}`
+        useActionBarButtonStore().registerDynamicButton(fullId, {
+          icon: button.icon,
+          label: button.label,
+          tooltip: button.tooltip,
+          onClick: () => button.run()
+        })
+        return {
+          remove: () =>
+            useActionBarButtonStore().unregisterDynamicButton(fullId)
+        }
+      },
+
+      openDialog(packId, dialog) {
+        const dialogService = useDialogService()
+        const { closeDialog } = dialogService.showExtensionDialog({
+          key: `${packId}.${dialog.key}`,
+          title: dialog.title,
+          component: createMountedElementComponent(dialog.render)
+        })
+        return { close: closeDialog }
+      },
+
+      async prompt(opts) {
+        const result = await useDialogService().prompt({
+          title: opts.label,
+          message: opts.label,
+          defaultValue: opts.value,
+          placeholder: opts.placeholder
+        })
+        return result ?? undefined
+      },
+
+      notify(opts) {
+        const toast = useToast()
+        const options = {
+          description: opts.detail,
+          duration: opts.life
+        }
+        switch (opts.severity) {
+          case 'success':
+            toast.success(opts.summary, options)
+            break
+          case 'warn':
+            toast.warning(opts.summary, options)
+            break
+          case 'error':
+            toast.error(opts.summary, options)
+            break
+          default:
+            toast.info(opts.summary, options)
+            break
+        }
+      }
+    },
+
+    commands: {
+      register(packId, cmd) {
+        const commandStore = useCommandStore()
+        commandStore.registerCommand({
+          id: cmd.id,
+          label: cmd.label,
+          source: packId,
+          function: () => cmd.run()
+        })
+        if (cmd.keybinding) {
+          const parts = cmd.keybinding.split('+').map((part) => part.trim())
+          const key = parts.at(-1) ?? ''
+          const mods = new Set(parts.slice(0, -1).map((m) => m.toLowerCase()))
+          useKeybindingStore().addDefaultKeybinding(
+            new KeybindingImpl({
+              commandId: cmd.id,
+              targetElementId:
+                cmd.scope === 'canvas' ? 'graph-canvas' : undefined,
+              combo: {
+                key,
+                ctrl: mods.has('ctrl') || mods.has('control'),
+                alt: mods.has('alt'),
+                shift: mods.has('shift'),
+                meta: mods.has('meta') || mods.has('cmd')
+              }
+            })
+          )
+        }
+        return () => {
+          commandStore.unregisterCommand(cmd.id)
+        }
+      },
+      async run(id) {
+        const commandStore = useCommandStore()
+        if (!commandStore.isRegistered(id)) return false
+        await commandStore.execute(id)
+        return true
+      }
+    },
+
+    settings: {
+      declare(_packId, def) {
+        const setting: SettingParams = {
+          id: def.id as keyof Settings,
+          name: def.name,
+          type: def.type,
+          defaultValue: def.defaultValue,
+          tooltip: def.tooltip,
+          category: def.category ? [...def.category] : undefined,
+          options: def.options
+            ? def.options.map((opt) =>
+                typeof opt === 'string'
+                  ? opt
+                  : { text: opt.label, value: opt.value }
+              )
+            : undefined,
+          attrs: def.attrs
+        }
+        useSettingStore().addExtensionSetting(setting)
+      },
+      get(id) {
+        const value = useSettingStore().get(id as keyof Settings)
+        return value === undefined ? undefined : toSafeJson(value)
+      },
+      async set(id, value) {
+        await useSettingStore().set(id as keyof Settings, value as never)
+      },
+      onChange(id, listener) {
+        const { off } = useSettingStore().onSettingChanged((change) => {
+          if (change.id !== id) return
+          listener(
+            change.value === undefined ? undefined : toSafeJson(change.value),
+            change.oldValue === undefined
+              ? undefined
+              : toSafeJson(change.oldValue)
+          )
+        })
+        return off
+      }
+    },
+
+    storage: {
+      async get(scopedPath) {
+        try {
+          const response = await api.getUserData(scopedPath)
+          if (!response.ok) return undefined
+          return await response.text()
+        } catch {
+          return undefined
+        }
+      },
+      async set(scopedPath, text) {
+        try {
+          const response = await api.storeUserData(scopedPath, text, {
+            overwrite: true,
+            stringify: false,
+            throwOnError: false
+          })
+          return response.ok
+        } catch {
+          return false
+        }
+      },
+      async remove(scopedPath) {
+        try {
+          const response = await api.deleteUserData(scopedPath)
+          return response.ok
+        } catch {
+          return false
+        }
+      },
+      async list(scopedFolder) {
+        try {
+          const items = await api.listUserDataFullInfo(scopedFolder)
+          return items.map((item) => item.path)
+        } catch {
+          return undefined
+        }
+      }
+    },
+
+    backend: {
+      url: (route) => api.apiURL(route),
+      assetUrl: (route) => api.fileURL(route),
+      fetch: (route, init) => api.fetchApi(route, init),
+      on(event, listener) {
+        const target: EventTarget = api
+        const handler: EventListener = (ev) => {
+          const detail =
+            'detail' in ev ? (ev as CustomEvent<unknown>).detail : null
+          listener(toSafeJson(detail))
+        }
+        target.addEventListener(event, handler)
+        return () => target.removeEventListener(event, handler)
+      }
+    },
+
+    models: {
+      async list(folder) {
+        try {
+          const files = await api.getModels(folder)
+          return files.map((file) => file.name)
+        } catch {
+          return undefined
+        }
+      }
+    },
+
+    reportFailure(packId, area, error, context) {
+      reportError(error, {
+        errorType: 'ext_api_pack_failure',
+        surface: 'platform',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { pack_id: packId, area },
+        context
+      })
+    }
+  }
+}

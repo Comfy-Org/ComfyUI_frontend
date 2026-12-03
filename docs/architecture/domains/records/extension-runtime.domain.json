@@ -58,6 +58,9 @@
       "path": "src/platform/extensions/stores/extensionStore.ts"
     },
     {
+      "path": "src/platform/extApi/**"
+    },
+    {
       "path": "src/types/comfy.ts"
     },
     {

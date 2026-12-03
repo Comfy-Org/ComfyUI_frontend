@@ -1,0 +1,146 @@
+import { createComponentsRegistry } from './components'
+import type { ComponentsRegistry } from './components'
+import { createDocumentsService } from './documents'
+import type { ExtApiHost } from './host'
+import { createExtensionRegistries } from './registries'
+import type { ExtensionRegistries } from './registries'
+import {
+  createBackendService,
+  createCommandsService,
+  createDefinitionsService,
+  createModelsService,
+  createQueueService,
+  createSettingsService,
+  createStorageService,
+  createUiService
+} from './services'
+import { API_VERSION, STABLE } from './types'
+import type { ComfyExtensionContext, ExtensionActivate, PackId } from './types'
+
+export type PackActivationResult =
+  | { readonly ok: true; readonly packId: PackId; readonly dispose: () => void }
+  | { readonly ok: false; readonly packId: PackId; readonly cause: unknown }
+
+export interface ExtensionRuntime {
+  readonly stable: typeof STABLE
+  readonly apiVersion: typeof API_VERSION
+  readonly components: ComponentsRegistry
+  readonly registries: ExtensionRegistries
+  activatePack(
+    packId: string,
+    activate: ExtensionActivate,
+    options?: { readonly version?: string; readonly signal?: AbortSignal }
+  ): Promise<PackActivationResult>
+  deactivatePack(packId: string): boolean
+  activePacks(): readonly PackId[]
+  dispose(): void
+}
+
+/** Creates an isolated, loader-bound extension runtime over an `ExtApiHost`. */
+export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
+  const reportFailure = (
+    packId: PackId,
+    area: string,
+    error: unknown
+  ): void => {
+    host.reportFailure(packId, area, error)
+  }
+
+  const components = createComponentsRegistry(reportFailure)
+  const registries = createExtensionRegistries(reportFailure)
+  const activeControllers = new Map<PackId, AbortController>()
+
+  function deactivatePack(packId: string): boolean {
+    const branded = packId as PackId
+    const controller = activeControllers.get(branded)
+    if (!controller) return false
+    activeControllers.delete(branded)
+    controller.abort()
+    return true
+  }
+
+  async function activatePack(
+    packId: string,
+    activate: ExtensionActivate,
+    options?: { readonly version?: string; readonly signal?: AbortSignal }
+  ): Promise<PackActivationResult> {
+    const branded = packId as PackId
+    deactivatePack(branded)
+
+    const controller = new AbortController()
+    activeControllers.set(branded, controller)
+
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        deactivatePack(branded)
+        return {
+          ok: true,
+          packId: branded,
+          dispose: () => deactivatePack(branded)
+        }
+      }
+      options.signal.addEventListener('abort', () => deactivatePack(branded), {
+        once: true
+      })
+    }
+
+    const { signal } = controller
+    const ctx: ComfyExtensionContext = {
+      apiVersion: API_VERSION,
+      pack: { id: branded, version: options?.version },
+      signal,
+      documents: createDocumentsService(
+        host,
+        components,
+        registries,
+        branded,
+        signal
+      ),
+      defs: createDefinitionsService(host, branded, signal),
+      components: components.createPackService(branded, signal),
+      widgets: registries.createWidgetsService(branded, signal),
+      editors: registries.createEditorsService(branded, signal),
+      assets: registries.createAssetsService(branded, signal),
+      menus: registries.createMenusService(branded, signal),
+      rules: registries.createRulesService(branded, signal),
+      nodes: registries.createOverlayService(branded, signal),
+      queue: createQueueService(host, branded, signal),
+      ui: createUiService(host, branded, signal),
+      commands: createCommandsService(host, branded, signal),
+      settings: createSettingsService(host, branded, signal),
+      storage: createStorageService(host, branded),
+      backend: createBackendService(host, branded, signal),
+      models: createModelsService(host)
+    }
+
+    try {
+      await activate(ctx)
+      return {
+        ok: true,
+        packId: branded,
+        dispose: () => deactivatePack(branded)
+      }
+    } catch (cause) {
+      deactivatePack(branded)
+      host.reportFailure(branded, 'runtime.activate', cause)
+      return { ok: false, packId: branded, cause }
+    }
+  }
+
+  function dispose(): void {
+    for (const packId of activeControllers.keys()) {
+      deactivatePack(packId)
+    }
+  }
+
+  return {
+    stable: STABLE,
+    apiVersion: API_VERSION,
+    components,
+    registries,
+    activatePack,
+    deactivatePack,
+    activePacks: () => [...activeControllers.keys()],
+    dispose
+  }
+}
