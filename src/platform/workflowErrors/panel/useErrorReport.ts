@@ -13,10 +13,8 @@ import { generateErrorReport } from '@/utils/errorReportUtil'
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
 
+import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'
-
-/** Fallback exception type for error reports when the backend does not provide one. Not i18n'd: used in diagnostic reports only. */
-const FALLBACK_EXCEPTION_TYPE = 'Runtime Error'
 
 /**
  * Inputs a diagnostic report needs beyond the error itself. Every field is nullable because the

@@ -1090,17 +1090,12 @@ watch(
   { immediate: true }
 )
 
-/**
- * Cards the handoff covers, so the attached report describes exactly the errors the user asked
- * about rather than everything on the canvas.
- */
 function cardsOf(groups: readonly ErrorGroup[]) {
   return groups.flatMap((group) =>
     group.type === 'execution' ? group.cards : []
   )
 }
 
-/** Produces the attached report lazily: nothing is fetched unless the handoff goes ahead. */
 function reportFor(groups: readonly ErrorGroup[]) {
   return { report: () => buildErrorReportForHandoff(cardsOf(groups)) }
 }

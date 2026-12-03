@@ -3683,7 +3683,15 @@ watch(
       const { report } = outcome
       if (!report || pending.run !== errorAttachRun) return
       const file = buildErrorReportFile(report, pending.context)
-      if (file) await attachment.addFiles([file])
+      if (!file) {
+        reportError('Error report too large or empty to attach', {
+          surface: 'agent',
+          errorType: 'agent_error_report_unattachable',
+          level: 'warning'
+        })
+        return
+      }
+      await attachment.addFiles([file])
     } catch (error) {
       reportError(error, {
         surface: 'agent',

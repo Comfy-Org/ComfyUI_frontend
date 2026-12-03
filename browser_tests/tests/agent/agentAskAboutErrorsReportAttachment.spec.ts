@@ -197,11 +197,11 @@ test.describe(
       await expect(page.getByTestId('error-reference-chip')).toHaveCount(0)
 
       await releaseLogs()
+      await askAgentFromErrorsTab(page, agentPanel)
 
-      await expect(agentPanel.composer).toBeVisible()
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
-      await expect(agentPanel.attachmentChips).toHaveCount(0)
-      expect(uploads).toHaveLength(0)
+      await expect(reportChipOf(page, agentPanel)).toHaveCount(1)
+      await expect(agentPanel.attachmentChips).toHaveCount(1)
+      expect(uploads).toHaveLength(1)
     })
   }
 )

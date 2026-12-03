@@ -1,11 +1,9 @@
 import { generateErrorReport } from '@/utils/errorReportUtil'
 
+import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import { collectReportInputs } from './useErrorReport'
 
 import type { ErrorCardData, ErrorItem } from './types'
-
-/** Matches `useErrorReport`: the backend does not always supply an exception type. */
-const FALLBACK_EXCEPTION_TYPE = 'Runtime Error'
 
 /**
  * Builds the markdown the agent receives as a file. One section per runtime error, each

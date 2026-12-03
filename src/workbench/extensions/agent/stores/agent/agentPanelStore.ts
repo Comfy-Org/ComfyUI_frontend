@@ -129,12 +129,6 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   })
   const pendingCloudHandoff = ref<string | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
-  /**
-   * Produces the full diagnostic report for the pending handoff. Deliberately separate from
-   * `pendingErrorContext` because that context is stored in the composer prompt, whose draft is
-   * persisted: a report belongs in an attachment, never in session state. Held as a producer so
-   * the text is only materialized while the attachment is built, and cleared when consumed.
-   */
   const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const pendingNodeAsk = shallowRef<AgentNodeAsk | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
