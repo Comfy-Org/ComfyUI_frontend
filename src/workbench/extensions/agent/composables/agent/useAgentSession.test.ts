@@ -6555,7 +6555,12 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it.for(['idle', 'answer rejected'] as const)(
+  it.for([
+    'idle',
+    'replay during answer',
+    'replay before answer',
+    'remount during answer'
+  ] as const)(
     'keeps a socket replay visible through a stale recovery poll with %s',
     async (mode) => {
       vi.useFakeTimers()
@@ -6585,7 +6590,8 @@ describe('useAgentSession (v1 composition root)', () => {
             )
         })
         const { source, emit, status } = fakeEvents()
-        const session = useAgentSession({ rest, events: source })
+        let receiveSocketFrame = emit
+        let session = useAgentSession({ rest, events: source })
         session.start({ restore: false })
         status(true)
         await session.sendMessage('go')
@@ -6596,12 +6602,24 @@ describe('useAgentSession (v1 composition root)', () => {
           oldAskId
         ])
 
-        const answering =
-          mode === 'answer rejected'
+        let answering =
+          mode === 'replay during answer' || mode === 'remount during answer'
             ? session.answerAsk(oldAskId, { selected: ['run'] })
             : undefined
+        if (mode === 'remount during answer') {
+          session.stop()
+          const remounted = fakeEvents()
+          session = useAgentSession({ rest, events: remounted.source })
+          receiveSocketFrame = remounted.emit
+          session.start({ restore: false })
+          remounted.status(true)
+          remounted.status(false)
+          remounted.status(true)
+        }
         await vi.advanceTimersByTimeAsync(1_000)
-        emit(runApproval('msg-1'))
+        receiveSocketFrame(runApproval('msg-1'))
+        if (mode === 'replay before answer')
+          answering = session.answerAsk(oldAskId, { selected: ['run'] })
         if (answering) {
           rejectAnswer(
             new AgentApiError('selection is invalid', 422, undefined)
