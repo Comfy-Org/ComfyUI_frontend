@@ -18,6 +18,7 @@
     :component="WidgetSelectDefault"
     :widget-id
     :display-label
+    :node-type
     :filename-summary
   />
   <WidgetSelectDefault
@@ -25,6 +26,7 @@
     v-model="modelValue"
     :widget-id
     :display-label
+    :node-type
     :filename-summary
   />
 </template>

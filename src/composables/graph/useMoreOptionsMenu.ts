@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
+import { collectExtMenuActionsForActiveDoc } from '@/platform/extApi/registryAccess'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   shouldHideLinkedCoreMediaInputActions,
@@ -80,6 +81,34 @@ export function registerNodeOptionsInstance(
   instance: null | NodeOptionsInstance
 ) {
   nodeOptionsInstance = instance
+}
+
+function buildExtMenuOptions(
+  groupContext: LGraphGroup | null,
+  selectedNodes: readonly LGraphNode[],
+  node: LGraphNode | undefined
+): MenuOption[] {
+  const target = groupContext
+    ? 'group'
+    : selectedNodes.length > 1
+      ? 'selection'
+      : node
+        ? 'node'
+        : undefined
+  if (!target) return []
+  return collectExtMenuActionsForActiveDoc(target, {
+    nodeId: node ? String(node.id) : undefined,
+    selectedNodeIds: selectedNodes.map((n) => String(n.id)),
+    groupId: groupContext ? String(groupContext.id) : undefined
+  }).map((action) => ({
+    label: action.label,
+    action: action.run ? () => void action.run?.() : undefined,
+    hasSubmenu: Boolean(action.children && action.children.length > 0),
+    submenu: action.children?.map((child) => ({
+      label: child.label,
+      action: child.run
+    }))
+  }))
 }
 
 export function useMoreOptionsMenu() {
@@ -256,6 +285,10 @@ export function useMoreOptionsMenu() {
           (node) => node.removable === false || node.block_delete
         )
       )
+    )
+
+    options.push(
+      ...buildExtMenuOptions(groupContext, selectedNodes.value, node)
     )
 
     return buildStructuredMenu(

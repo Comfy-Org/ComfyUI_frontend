@@ -135,8 +135,8 @@
         </div>
 
         <NodeProgressBar
-          v-if="isCollapsed && executing && progress !== undefined"
-          :progress
+          v-if="isCollapsed && effectiveProgress !== undefined"
+          :progress="effectiveProgress"
           collapsed
         />
 
@@ -145,8 +145,8 @@
         </template>
 
         <template v-else-if="!isCollapsed">
-          <div v-if="executing && progress !== undefined" class="relative">
-            <NodeProgressBar :progress />
+          <div v-if="effectiveProgress !== undefined" class="relative">
+            <NodeProgressBar :progress="effectiveProgress" />
           </div>
 
           <div
@@ -276,6 +276,7 @@ import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { getExtNodeOverlay } from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
 import { themePx } from '@comfyorg/theme-core/themePresetSchema'
@@ -393,6 +394,16 @@ const nodeLocatorId = computed(
   () => locatorIdFromState(nodeData, canvasStore.rootGraphId) ?? undefined
 )
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
+const overlayProgress = computed(() => {
+  const rootGraphId = canvasStore.rootGraphId
+  if (!rootGraphId) return undefined
+  return (
+    getExtNodeOverlay(rootGraphId, String(nodeData.id))?.progress ?? undefined
+  )
+})
+const effectiveProgress = computed(
+  () => overlayProgress.value ?? (executing.value ? progress.value : undefined)
+)
 const errorSeverity = computed(() =>
   getNodeErrorSeverity(nodeData, canvasStore.rootGraphId, lgraphNode.value)
 )

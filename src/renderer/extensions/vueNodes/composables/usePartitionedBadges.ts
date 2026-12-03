@@ -18,6 +18,43 @@ export interface NodeBadgeGroup {
 
 const COMFY_CLOUD_PYTHON_MODULE = 'comfy_api_nodes.nodes_comfy_cloud'
 
+const STATUS_OVERLAY_ICONS: Record<'info' | 'warning' | 'error', string> = {
+  info: 'icon-[lucide--info] order-first',
+  warning: 'icon-[lucide--alert-triangle] order-first',
+  error: 'icon-[lucide--alert-circle] order-first'
+}
+
+function partitionBadgeRows(
+  rows: ReturnType<typeof nodeBadges>,
+  isCoreNode: boolean,
+  core: NodeBadgeProps[],
+  extension: NodeBadgeProps[],
+  credits: NodeBadgeProps[]
+): void {
+  for (const row of rows) {
+    if (row.kind === 'credits') {
+      credits.push({
+        text: row.text,
+        cssIcon: 'icon-[lucide--coins] order-first bg-credit'
+      })
+      continue
+    }
+    if (row.kind === 'status') {
+      extension.push({
+        text: row.text,
+        cssIcon: STATUS_OVERLAY_ICONS[row.level],
+        fgColor: row.fgColor,
+        bgColor: row.bgColor
+      })
+      continue
+    }
+    if (isCoreNode && row.part === 'source') continue
+    core.push({
+      text: row.part === 'lifecycle' ? trim(row.text, ['[', ']']) : row.text
+    })
+  }
+}
+
 export function usePartitionedBadges(nodeData: NodeState) {
   const settingStore = useSettingStore()
   const canvasStore = useCanvasStore()
@@ -35,23 +72,19 @@ export function usePartitionedBadges(nodeData: NodeState) {
       nodeDef?.python_module === COMFY_CLOUD_PYTHON_MODULE
 
     const core: NodeBadgeProps[] = []
-    const extension = (node?.badges ?? [])
+    const extension: NodeBadgeProps[] = (node?.badges ?? [])
       .map(toValue)
       .filter((badge) => badge.text)
     const credits: NodeBadgeProps[] = []
 
-    for (const row of node ? nodeBadges(node) : []) {
-      if (row.kind === 'credits') {
-        credits.push({
-          text: row.text,
-          cssIcon: 'icon-[lucide--coins] order-first bg-credit'
-        })
-        continue
-      }
-      if (nodeDef?.isCoreNode && row.part === 'source') continue
-      core.push({
-        text: row.part === 'lifecycle' ? trim(row.text, ['[', ']']) : row.text
-      })
+    if (node) {
+      partitionBadgeRows(
+        nodeBadges(node),
+        nodeDef?.isCoreNode === true,
+        core,
+        extension,
+        credits
+      )
     }
 
     const source: NodeBadgeProps[] =

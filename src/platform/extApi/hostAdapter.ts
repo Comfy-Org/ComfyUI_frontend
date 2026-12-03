@@ -40,6 +40,7 @@ import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 import type { ExtApiHost, HostDocumentBackend } from './host'
+import { documentUidForGraphId } from './registryAccess'
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
 import type {
   Bounds,
@@ -68,7 +69,7 @@ let nextDocumentSeq = 1
 function getOrCreateDocumentUid(graph: LGraph): DocumentUid {
   const existing = documentUidMap.get(graph)
   if (existing) return existing
-  const uid = `doc:${graph.id || nextDocumentSeq++}` as DocumentUid
+  const uid = documentUidForGraphId(graph.id || String(nextDocumentSeq++))
   documentUidMap.set(graph, uid)
   return uid
 }
@@ -246,6 +247,24 @@ function findGroupInRoot(
   return undefined
 }
 
+function applyNodeFields(
+  node: LGraphNode,
+  op: Extract<GraphOp, { op: 'setNodeFields' }>
+): void {
+  if (op.title !== undefined) node.title = op.title
+  if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
+  if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
+  if (op.pinned !== undefined) node.flags.pinned = op.pinned
+}
+
+function applyNodeColors(
+  node: LGraphNode,
+  op: Extract<GraphOp, { op: 'setNodeFields' }>
+): void {
+  if (op.color !== undefined) node.color = op.color ?? ''
+  if (op.bgColor !== undefined) node.bgcolor = op.bgColor ?? ''
+}
+
 const HOST_OP_APPLIERS: OpApplierMap = {
   addNode(ctx, op) {
     const targetGraph =
@@ -264,13 +283,8 @@ const HOST_OP_APPLIERS: OpApplierMap = {
   setNodeFields(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (!found) return {}
-    const { node } = found
-    if (op.title !== undefined) node.title = op.title
-    if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
-    if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
-    if (op.pinned !== undefined) node.flags.pinned = op.pinned
-    if (op.color !== undefined) node.color = op.color ?? ''
-    if (op.bgColor !== undefined) node.bgcolor = op.bgColor ?? ''
+    applyNodeFields(found.node, op)
+    applyNodeColors(found.node, op)
     return {}
   },
   moveNodes(ctx, op) {
