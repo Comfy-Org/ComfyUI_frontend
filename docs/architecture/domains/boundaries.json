@@ -73,7 +73,10 @@
       },
       {
         "name": "embedded-chat/public",
-        "patterns": ["src/renderer/extensions/embeddedChat/extension.ts"]
+        "patterns": [
+          "src/renderer/extensions/embeddedChat/extension.ts",
+          "src/renderer/extensions/embeddedChat/ChatWidget.vue"
+        ]
       },
       {
         "name": "graph-clipboard/public",

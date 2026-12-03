@@ -70,7 +70,7 @@ import { normalizePromptError } from '@/utils/executionErrorUtil'
 import { collectAllNodes, forEachNode } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
-function ordinaryChatTargets(
+function ordinaryRunWithoutChat(
   output: ComfyApiWorkflow,
   requested: NodeExecutionId[] | undefined
 ) {
@@ -98,13 +98,19 @@ function ordinaryChatTargets(
   for (const id of blocked)
     for (const consumer of consumers.get(id) ?? []) blocked.add(consumer)
   const definitions = useNodeDefStore().nodeDefsByName
-  return (
+  const targets = (
     requested?.length
       ? requested
       : Object.keys(output)
           .filter(isNodeExecutionId)
           .filter((id) => definitions[output[id].class_type]?.output_node)
   ).filter((id) => !blocked.has(id))
+  return {
+    targets,
+    output: Object.fromEntries(
+      Object.entries(output).filter(([id]) => !blocked.has(id))
+    )
+  }
 }
 
 function hasQueueingGraphReloadedInPlace(
@@ -422,11 +428,14 @@ export class QueueSubmission {
             queueResultOverride = false
             break
           }
-          const output = submission ? submission.prepare(p.output) : p.output
-          if (!output) break
-          const targets = submission
+          const ordinaryRun = submission
             ? undefined
-            : ordinaryChatTargets(output, queueNodeIds)
+            : ordinaryRunWithoutChat(p.output, queueNodeIds)
+          const output = submission
+            ? submission.prepare(p.output)
+            : (ordinaryRun?.output ?? p.output)
+          if (!output) break
+          const targets = ordinaryRun?.targets
           if (targets?.length === 0) {
             useToast().warning(t('chat.useSend'))
             queueResultOverride = false
@@ -476,8 +485,8 @@ export class QueueSubmission {
               if (res.prompt_id) {
                 executionStore.storeJob({
                   id: res.prompt_id,
-                  nodes: Object.keys(p.output),
-                  promptOutput: p.output,
+                  nodes: Object.keys(output),
+                  promptOutput: output,
                   startTime,
                   submissionAcceptedAt: responseReceivedAt,
                   workflow: queuedWorkflow,
@@ -499,13 +508,15 @@ export class QueueSubmission {
               this.app.canvas.draw(true, true)
             }
           } catch (error: unknown) {
-            activeSubmission?.settle(
-              error instanceof PromptExecutionError &&
+            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            const outcome =
+              outageRetryAfterSeconds !== undefined ||
+              (error instanceof PromptExecutionError &&
                 error.status !== undefined &&
-                error.status < 500
+                error.status < 500)
                 ? 'rejected'
                 : 'unknown'
-            )
+            activeSubmission?.settle(outcome)
             activeSubmission = undefined
             telemetry?.trackExecutionOutcome({
               startTime,
@@ -525,31 +536,34 @@ export class QueueSubmission {
               queueResultOverride = false
               break
             }
-            const outageRetryAfterSeconds = servedBudgetCheckOutage(error)
+            if (submission && outcome === 'unknown') {
+              queueResultOverride = false
+              break
+            }
             if (outageRetryAfterSeconds !== undefined) {
               const remainingBatchCount = batchCount - i
-              showBudgetCheckUnavailableDialog({
-                retryAfterSeconds: outageRetryAfterSeconds,
-                onTryAgain: () => {
-                  if (
-                    hasQueueingScopeChanged(
-                      this.app.rootGraph,
-                      queueingScope
-                    ) ||
-                    teamWorkspaceStore.workspaceTransitionGeneration !==
-                      executionWorkspaceGeneration
-                  )
-                    return 'workflow_changed'
-                  if (submission) return 'workflow_changed'
-                  this.app
-                    .queuePrompt(number, remainingBatchCount, {
-                      queueNodeIds,
-                      intent: workflowQueueIntent
-                    })
-                    .catch(useErrorHandling().toastErrorHandler)
-                  return 'resubmitted'
-                }
-              })
+              if (!submission)
+                showBudgetCheckUnavailableDialog({
+                  retryAfterSeconds: outageRetryAfterSeconds,
+                  onTryAgain: () => {
+                    if (
+                      hasQueueingScopeChanged(
+                        this.app.rootGraph,
+                        queueingScope
+                      ) ||
+                      teamWorkspaceStore.workspaceTransitionGeneration !==
+                        executionWorkspaceGeneration
+                    )
+                      return 'workflow_changed'
+                    this.app
+                      .queuePrompt(number, remainingBatchCount, {
+                        queueNodeIds,
+                        intent: workflowQueueIntent
+                      })
+                      .catch(useErrorHandling().toastErrorHandler)
+                    return 'resubmitted'
+                  }
+                })
               reportError(error, {
                 surface: 'billing',
                 errorType: 'error_checking_workspace_budget'

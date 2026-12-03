@@ -139,6 +139,7 @@ useResizeObserver(content, scrollToBottom)
           v-if="run.phase === 'turn'"
           type="button"
           variant="secondary"
+          :disabled="run.submission === 'pending' || run.stopping"
           @click="stop"
         >
           {{ t('chat.stop') }}

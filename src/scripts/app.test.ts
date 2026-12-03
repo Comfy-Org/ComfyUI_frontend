@@ -3333,7 +3333,10 @@ describe('ComfyApp', () => {
       await expect(app.queuePrompt(0)).resolves.toBe(true)
       expect(post).toHaveBeenCalledExactlyOnceWith(
         0,
-        expect.anything(),
+        expect.objectContaining({
+          workflow: expect.anything(),
+          output: { '5': { class_type: 'SaveImage', inputs: {} } }
+        }),
         expect.objectContaining({ partialExecutionTargets: ['5'] })
       )
 
@@ -3367,6 +3370,50 @@ describe('ComfyApp', () => {
 
       expect(settle).toHaveBeenCalledExactlyOnceWith('unknown')
       expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('submits a targeted Chat run after the current Run finishes posting', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      let resolveFirst!: (response: { prompt_id: string }) => void
+      const first = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce({ prompt_id: 'chat-job' })
+      const ordinary = app.queuePrompt(0)
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce())
+      const target = createNodeExecutionId([toNodeId(3)])
+      const settle = vi.fn()
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [target],
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+      resolveFirst({ prompt_id: 'ordinary-job' })
+      await ordinary
+      expect(post).toHaveBeenCalledTimes(2)
+      expect(post).toHaveBeenLastCalledWith(
+        0,
+        expect.anything(),
+        expect.objectContaining({
+          promptId: 'chat-job',
+          partialExecutionTargets: [target]
+        })
+      )
+      expect(settle).toHaveBeenCalledExactlyOnceWith('accepted')
     })
 
     it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
@@ -5070,6 +5117,28 @@ describe('ComfyApp', () => {
         },
         node_errors: {}
       }
+
+      it('rejects a Chat run when Cloud could not check the budget', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const settle = vi.fn()
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+        expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      })
 
       it('opens the budget check outage dialog on Cloud with the hard-caps flag on', async () => {
         refuseRun(

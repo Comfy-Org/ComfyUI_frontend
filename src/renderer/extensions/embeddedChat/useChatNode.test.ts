@@ -19,7 +19,8 @@ const mocks = vi.hoisted(() => {
     fetchApi: vi.fn(),
     queuePrompt: vi.fn(),
     enqueue: vi.fn(),
-    cancelJob: vi.fn()
+    cancelJob: vi.fn(),
+    getJobDetail: vi.fn()
   }
 })
 vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
@@ -40,7 +41,8 @@ vi.mock<unknown>(import('@/scripts/api'), () => {
       dispatchCustomEvent: (name: string, detail: unknown) =>
         bus.dispatchEvent(new CustomEvent(name, { detail })),
       fetchApi: mocks.fetchApi,
-      cancelJob: mocks.cancelJob
+      cancelJob: mocks.cancelJob,
+      getJobDetail: mocks.getJobDetail
     }
   }
 })
@@ -330,6 +332,82 @@ describe('embedded Chat lifecycle', () => {
     expect(session.canSend.value).toBe(true)
   })
 
+  it.for(['unchanged', 'edited back'] as const)(
+    'settles accepted input after the turn finishes with an %s draft',
+    async (draftState) => {
+      const { session, chat, source, generator } = setup()
+      await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+      let respond!: (response: Response) => void
+      const input = new Promise<Response>((resolve) => {
+        respond = resolve
+      })
+      mocks.fetchApi.mockImplementation(async (url: string) =>
+        url === '/chat/input' ? input : Response.json([])
+      )
+      session.draft.value = 'hello'
+      await session.send()
+      const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+      emit('chat.waiting', {
+        prompt_id: promptId,
+        request_id: 'first-request',
+        node_id: String(chat.id),
+        input_node_id: String(source.id),
+        generator_node_id: String(generator.id),
+        filename: 'chat',
+        history: []
+      })
+      if (draftState === 'edited back') {
+        session.draft.value = 'temporary edit'
+        session.draft.value = 'hello'
+      }
+      emit('execution_interrupted', { prompt_id: promptId })
+      expect(session.canSend.value).toBe(false)
+      respond(Response.json({ request_id: 'first-request' }))
+      await vi.waitFor(() =>
+        expect(session.draft.value).toBe(
+          draftState === 'unchanged' ? '' : 'hello'
+        )
+      )
+      if (draftState === 'edited back')
+        await vi.waitFor(() => expect(session.canSend.value).toBe(true))
+    }
+  )
+
+  it('unlocks an unreceived submission on Stop and cancels a late waiter without answering it', async () => {
+    const { session, chat, source, generator } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    mocks.queuePrompt.mockRejectedValueOnce(new Error('Connection lost'))
+    mocks.cancelJob
+      .mockResolvedValueOnce({ cancelled: false })
+      .mockResolvedValueOnce({ cancelled: true })
+    mocks.fetchApi.mockImplementation(async (url: string) =>
+      url.startsWith('/jobs/')
+        ? new Response(null, { status: 404 })
+        : Response.json([])
+    )
+    session.draft.value = 'keep this draft'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    expect(session.canSend.value).toBe(false)
+    await session.stop()
+    expect(session.canSend.value).toBe(true)
+    expect(session.draft.value).toBe('keep this draft')
+    emit('chat.waiting', {
+      prompt_id: promptId,
+      request_id: 'late-request',
+      node_id: String(chat.id),
+      input_node_id: String(source.id),
+      generator_node_id: String(generator.id),
+      filename: 'chat',
+      history: []
+    })
+    expect(mocks.cancelJob.mock.calls).toEqual([[promptId], [promptId]])
+    expect(
+      mocks.fetchApi.mock.calls.some(([url]) => url === '/chat/input')
+    ).toBe(false)
+    expect(mocks.queuePrompt).toHaveBeenCalledOnce()
+  })
+
   it('ignores a reconnect snapshot that arrives after the waiter has closed', async () => {
     const { session, chat, generator, source, filename } = setup()
     await flushPromises()
@@ -371,5 +449,38 @@ describe('embedded Chat lifecycle', () => {
     expect(
       mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
     ).toHaveLength(1)
+  })
+
+  it('retires a missed waiter on reconnect and picks up completion on the next queue update', async () => {
+    const { session, chat, generator, source } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    mocks.fetchApi.mockImplementation(async (url: string) =>
+      url === '/chat/input'
+        ? new Response(null, { status: 404 })
+        : Response.json([])
+    )
+    session.draft.value = 'first'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    emit('chat.waiting', {
+      prompt_id: promptId,
+      request_id: 'lost-close',
+      node_id: String(chat.id),
+      input_node_id: String(source.id),
+      generator_node_id: String(generator.id),
+      filename: 'chat',
+      history: []
+    })
+    await vi.waitFor(() => expect(session.canSend.value).toBe(true))
+    session.draft.value = 'next turn'
+    mocks.getJobDetail
+      .mockResolvedValueOnce({ status: 'in_progress' })
+      .mockResolvedValueOnce({ status: 'completed' })
+    emit('reconnected', null)
+    await vi.waitFor(() => expect(mocks.getJobDetail).toHaveBeenCalledOnce())
+    expect(session.canSend.value).toBe(false)
+    emit('status', { status: { exec_info: { queue_remaining: 0 } } })
+    await vi.waitFor(() => expect(session.canSend.value).toBe(true))
+    expect(session.draft.value).toBe('next turn')
   })
 })

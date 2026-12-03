@@ -91,5 +91,92 @@ test.describe(
         await expect(message).toHaveValue('')
       })
     })
+
+    test('keeps the draft retryable when the server never received Send', async ({
+      comfyPage
+    }) => {
+      const { page } = comfyPage
+      await page.route('**/api/prompt', (route) => route.abort('failed'), {
+        times: 1
+      })
+      await page.route('**/api/chat/waiting?**', (route) =>
+        route.fulfill({ json: [] })
+      )
+      await page.route(/\/api\/jobs\/[^/?]+$/, (route) =>
+        route.fulfill({ status: 404 })
+      )
+      await page.route(/\/api\/jobs\/[^/?]+\/cancel$/, (route) =>
+        route.fulfill({ json: { cancelled: false } })
+      )
+      const chat = page.getByRole('region', { name: 'Chat', exact: true })
+      const message = chat.getByRole('textbox', {
+        name: 'Message',
+        exact: true
+      })
+      const send = chat.getByRole('button', { name: 'Send', exact: true })
+      const stop = chat.getByRole('button', { name: 'Stop', exact: true })
+      const status = chat.getByRole('status')
+
+      await test.step('Show the uncertain outcome without replaying Send', async () => {
+        await message.fill('Keep this draft')
+        await send.click()
+        await expect(status).toContainText('Could not confirm the run')
+        await expect(send).toBeDisabled()
+      })
+
+      await test.step('Use Stop to check and recover the draft', async () => {
+        await message.hover()
+        await stop.hover()
+        await stop.click()
+        await expect(send).toBeEnabled()
+        await expect(message).toHaveValue('Keep this draft')
+        await expect(chat.getByRole('log')).toBeEmpty()
+        await send.hover()
+      })
+    })
+
+    test('keeps the draft and live reply across workflow tabs', async ({
+      comfyPage,
+      chatServer
+    }) => {
+      const { workflow, page } = comfyPage
+      const chatTab = await comfyPage.menu.topbar.getActiveTabName()
+      const chat = page.getByRole('region', { name: 'Chat', exact: true })
+      const message = chat.getByRole('textbox', {
+        name: 'Message',
+        exact: true
+      })
+      const status = chat.getByRole('status')
+
+      const blankTab =
+        await test.step('Leave and return with an unsent draft', async () => {
+          await expect(status).toHaveText('One run = one turn')
+          await message.fill('What happens while I am away?')
+          await workflow.newBlankWorkflow()
+          const blankTab = await comfyPage.menu.topbar.getActiveTabName()
+          await expect(chat).toHaveCount(0)
+          await workflow.switchToTab(chatTab)
+          await expect(message).toHaveValue('What happens while I am away?')
+          return blankTab
+        })
+
+      await test.step('Receive a partial reply while the Chat tab is unmounted', async () => {
+        await chat.getByRole('button', { name: 'Send', exact: true }).click()
+        await expect(chat.getByRole('log')).toContainText(
+          'What happens while I am away?'
+        )
+        await workflow.switchToTab(blankTab)
+        await expect(chat).toHaveCount(0)
+        chatServer.stream('I kept working')
+        await workflow.switchToTab(chatTab)
+        await expect(chat.getByRole('log')).toContainText('I kept working')
+        await expect(status).toHaveText('Running…')
+        chatServer.finish(() => 'I kept working while you were away.')
+        await expect(chat.getByRole('log')).toContainText(
+          'I kept working while you were away.'
+        )
+        await expect(status).toHaveText('One run = one turn')
+      })
+    })
   }
 )

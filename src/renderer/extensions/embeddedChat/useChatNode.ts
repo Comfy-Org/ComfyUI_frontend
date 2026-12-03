@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed, onScopeDispose, shallowReactive, toRefs } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  shallowReactive,
+  shallowRef,
+  toRefs
+} from 'vue'
 import { z } from 'zod'
 
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -40,6 +46,7 @@ import {
 type SubmissionOutcome = Parameters<
   NonNullable<QueuePromptOptions['submission']>['settle']
 >[0]
+type DraftRevision = { text: string; revision: number }
 type ChatRun =
   | { phase: 'idle' | 'loading' | 'resetting' }
   | { phase: 'queueing'; promptId: string }
@@ -50,12 +57,11 @@ type ChatRun =
       filename: string
       generatorId: string
       thinking: boolean
-      accepted: boolean
+      submission: 'pending' | 'unknown' | 'accepted'
       stopping: boolean
       waiter: ChatWaiter | null
       seen: ReadonlySet<string>
-      initial: string | null
-      answering: boolean
+      initial: DraftRevision | null
       receivedReply: boolean
     }
 
@@ -143,7 +149,22 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   const store = useChatSessionStore()
   const nodes = useNodeDataStore()
   const session = store.attach(rootId, nodeId)
-  const { messages, draft, error, run } = toRefs(session)
+  const { messages, error, run } = toRefs(session)
+  let draftRevision = 0
+  const draft = computed({
+    get: () => session.draft,
+    set: (text: string) => {
+      if (text === session.draft) return
+      draftRevision++
+      session.draft = text
+    }
+  })
+  const pendingAnswer = shallowRef<{
+    draft: DraftRevision
+    waiter: ChatWaiter
+  }>()
+  const abandonedPrompts = new Set<string>()
+  const cancellingAbandoned = new Set<string>()
   let detached = false
   function activeTurn() {
     const current = run.value
@@ -158,10 +179,12 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     const current = activeTurn()
     return current?.promptId === promptId ? current : undefined
   }
+  type Turn = NonNullable<ReturnType<typeof activeTurn>>
   const listeners = new AbortController()
   let historyFilename: string | null = null
   let historyRequest = 0
   let executingPromptId: string | undefined
+  let reconcilingPromptId: string | undefined
 
   function reportFailure(problem: unknown, message: string) {
     error.value = message
@@ -189,10 +212,10 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   const canSend = computed(
     () =>
       !!draft.value.trim() &&
+      !pendingAnswer.value &&
       (run.value.phase === 'idle' ||
         (run.value.phase === 'turn' &&
           !!run.value.waiter &&
-          !run.value.answering &&
           !run.value.stopping))
   )
   const status = computed(() => {
@@ -205,6 +228,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       case 'queueing':
         return t('chat.running')
       case 'turn':
+        if (run.value.submission === 'unknown') return t('chat.queueUnknown')
         return run.value.waiter ? t('chat.yourTurn') : t('chat.running')
       default:
         return t('chat.oneTurn')
@@ -263,13 +287,25 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       message.prompt_id !== current.promptId
     )
       return
+    confirmUserEcho(message)
     messages.value = upsertMessage(messages.value, message)
     if (!isPreview && message.kind === 'assistant' && !current.receivedReply)
-      run.value = { ...current, receivedReply: true }
+      run.value = { ...current, submission: 'accepted', receivedReply: true }
+  }
+
+  function confirmUserEcho(message: ChatMessage) {
+    const answer = pendingAnswer.value
+    if (
+      answer?.waiter.prompt_id === message.prompt_id &&
+      message.kind === 'user' &&
+      message.text === answer.draft.text
+    )
+      acceptAnswer(answer)
   }
 
   function finish(promptId: string, message = '', refreshHistory = false) {
     if (activeTurn()?.promptId !== promptId) return
+    reconcilingPromptId = undefined
     if (detached) {
       listeners.abort()
       return
@@ -279,39 +315,40 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     return loadHistory(refreshHistory)
   }
 
-  async function submitWaiting(text: string) {
+  async function submitWaiting(submittedDraft: DraftRevision) {
     const current = activeTurn()
-    if (!current?.waiter || current.answering || current.stopping) return
+    if (!current?.waiter || pendingAnswer.value || current.stopping) return
     const waiter = current.waiter
-    run.value = { ...current, initial: null, answering: true }
+    const answer = { draft: submittedDraft, waiter }
+    pendingAnswer.value = answer
+    run.value = { ...current, initial: null }
     const result = await postChat('/chat/input', {
       prompt_id: waiter.prompt_id,
       request_id: waiter.request_id,
       client_id: api.clientId,
-      text
+      text: submittedDraft.text
     })
-    const updated = activeTurn()
-    if (updated?.promptId !== current.promptId) return
-    run.value = { ...updated, answering: false }
-    if (result.ok) acceptAnswer(updated, waiter, text)
-    else reportFailure(result.error, t('chat.sendFailed'))
+    if (pendingAnswer.value !== answer) return
+    if (result.ok) acceptAnswer(answer)
+    else {
+      pendingAnswer.value = undefined
+      if (!detached) reportFailure(result.error, t('chat.sendFailed'))
+    }
   }
 
-  function acceptAnswer(
-    current: Extract<ChatRun, { phase: 'turn' }>,
-    waiter: ChatWaiter,
-    text: string
-  ) {
-    if (draft.value === text) draft.value = ''
-    if (current.waiter?.request_id === waiter.request_id)
-      run.value = { ...current, answering: false, waiter: null }
+  function acceptAnswer(answer: NonNullable<typeof pendingAnswer.value>) {
+    pendingAnswer.value = undefined
+    if (draftRevision === answer.draft.revision) draft.value = ''
+    const current = turnFor(answer.waiter.prompt_id)
+    if (current?.waiter?.request_id === answer.waiter.request_id)
+      run.value = { ...current, waiter: null }
   }
 
   async function send() {
     if (detached || !canSend.value) return
-    const text = draft.value
+    const submittedDraft = { text: draft.value, revision: draftRevision }
     error.value = ''
-    if (run.value.phase === 'turn') return submitWaiting(text)
+    if (run.value.phase === 'turn') return submitWaiting(submittedDraft)
     const node = liveNode()
     if (!node) return
     const graph = root
@@ -356,12 +393,11 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
                     filename: name,
                     generatorId: turn.generatorId,
                     thinking: thinking(turn.generatorId),
-                    accepted: false,
+                    submission: 'pending',
                     stopping: false,
                     waiter: null,
                     seen: new Set(),
-                    initial: text,
-                    answering: false,
+                    initial: submittedDraft,
                     receivedReply: false
                   }
                   return turn.output
@@ -383,7 +419,10 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     if (listeners.signal.aborted) return
     const current = activeTurn()
     if (current?.promptId === promptId && outcome !== 'rejected') {
-      run.value = { ...current, accepted: true }
+      run.value = {
+        ...current,
+        submission: current.submission === 'accepted' ? 'accepted' : outcome
+      }
       if (detached) void stop()
       else if (outcome === 'unknown') void resume()
     } else if (isQueueing(promptId) || current?.promptId === promptId) {
@@ -398,25 +437,30 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
   }
 
   function waiting(waiter: ChatWaiter) {
+    if (abandonedPrompts.has(waiter.prompt_id)) {
+      void cancelAbandoned(waiter.prompt_id)
+      return
+    }
     const current = activeTurn()
     if (
       current?.promptId !== waiter.prompt_id ||
       current.nodeId !== waiter.node_id ||
       current.filename !== waiter.filename ||
-      current.generatorId !== waiter.generator_node_id ||
-      current.seen.has(waiter.request_id)
+      current.generatorId !== waiter.generator_node_id
     )
       return
     if (detached) {
-      run.value = { ...current, accepted: true }
+      run.value = { ...current, submission: 'accepted' }
       void stop()
       return
     }
+    if (current.seen.has(waiter.request_id)) return
+    reconcilingPromptId = undefined
     historyRequest++
     restoreHistory(waiter.filename, waiter.history)
     run.value = {
       ...current,
-      accepted: true,
+      submission: 'accepted',
       waiter,
       seen: new Set([...current.seen, waiter.request_id])
     }
@@ -425,25 +469,54 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
 
   async function resume() {
     const current = activeTurn()
-    if (!current || !api.clientId) return
+    if ((!current && !abandonedPrompts.size) || !api.clientId) return
     const result = await chatRequest(
       `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
       async (response) => z.array(zChatWaiter).parse(await response.json())
     )
-    if (!turnFor(current.promptId)) return
     if (!result.ok) {
-      reportFailure(result.error, t('chat.resumeFailed'))
+      if (current && turnFor(current.promptId) && !detached)
+        reportFailure(result.error, t('chat.resumeFailed'))
       return
     }
-    const waiter = result.data.find(
+    for (const waiter of result.data) {
+      if (abandonedPrompts.has(waiter.prompt_id)) waiting(waiter)
+    }
+    if (current) await reconcileWaiterSnapshot(current, result.data)
+  }
+
+  async function reconcileWaiterSnapshot(
+    current: Turn,
+    snapshot: ChatWaiter[]
+  ) {
+    const updated = turnFor(current.promptId)
+    if (!updated) return
+    const waiter = snapshot.find(
       (item) =>
         item.prompt_id === current.promptId && item.node_id === current.nodeId
     )
-    if (waiter) waiting(waiter)
-    else await reconcileJob(current)
+    if (waiter) return waiting(waiter)
+    if (current.waiter && updated.waiter === current.waiter)
+      run.value = { ...updated, waiter: null }
+    if (detached) return stop()
+    reconcilingPromptId = updated.promptId
+    await reconcileJob(updated)
   }
 
-  async function reconcileJob(current: Extract<ChatRun, { phase: 'turn' }>) {
+  async function cancelAbandoned(promptId: string) {
+    if (cancellingAbandoned.has(promptId)) return
+    cancellingAbandoned.add(promptId)
+    try {
+      if ((await api.cancelJob(promptId))?.cancelled)
+        abandonedPrompts.delete(promptId)
+    } catch (problem) {
+      reportError(problem, { surface: 'graph', errorType: 'chat_stop_failed' })
+    } finally {
+      cancellingAbandoned.delete(promptId)
+    }
+  }
+
+  async function reconcileJob(current: Turn) {
     try {
       const job = await api.getJobDetail(current.promptId)
       if (!turnFor(current.promptId)) return
@@ -462,7 +535,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
 
   async function stop() {
     const current = activeTurn()
-    if (!current?.accepted || current.stopping) return
+    if (!current || current.submission === 'pending' || current.stopping) return
     run.value = { ...current, stopping: true }
     try {
       const result = await api.cancelJob(current.promptId)
@@ -490,9 +563,21 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       !current.seen.size
     ) {
       await finish(promptId)
+    } else if (!cancelled && current.submission === 'unknown' && !detached) {
+      await settleUnconfirmedStop(promptId)
     } else {
       await reconcileJob(current)
     }
+  }
+
+  async function settleUnconfirmedStop(promptId: string) {
+    const job = await api.fetchApi(`/jobs/${encodeURIComponent(promptId)}`)
+    const current = turnFor(promptId)
+    if (!current) return
+    if (job.status !== 404 || current.submission !== 'unknown' || detached)
+      return reconcileJob(current)
+    abandonedPrompts.add(promptId)
+    await finish(promptId)
   }
 
   async function reset() {
@@ -589,6 +674,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     api.addEventListener(
       type,
       ({ detail }) => {
+        abandonedPrompts.delete(detail.prompt_id)
         if (executingPromptId === detail.prompt_id)
           executingPromptId = undefined
         void finish(
@@ -600,6 +686,15 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       options
     )
   api.addEventListener('reconnected', () => void resume(), options)
+  api.addEventListener(
+    'status',
+    () => {
+      const current = activeTurn()
+      if (current && current.promptId === reconcilingPromptId)
+        void reconcileJob(current)
+    },
+    options
+  )
   function seedDraft(value: string) {
     if (!draft.value) draft.value = value
   }
@@ -613,7 +708,7 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     historyRequest++
     const current = activeTurn()
     if (!current) listeners.abort()
-    else if (current.accepted) void stop()
+    else if (current.submission !== 'pending') void stop()
   })
   const controller = {
     identity: Symbol(),
