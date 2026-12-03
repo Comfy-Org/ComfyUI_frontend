@@ -216,8 +216,7 @@ export const useReleaseStore = defineStore('release', () => {
   // untargeted notes, which covers dismissals recorded before document IDs
   // were stored and APIs that do not send them yet.
   function hasSeenWhatsNew(release: ReleaseNote): boolean {
-    const seenNoteIds = settingStore.get('Comfy.Release.SeenNoteIds') ?? []
-    if (release.document_id && seenNoteIds.includes(release.document_id)) {
+    if (release.document_id && seenNoteIds().includes(release.document_id)) {
       return true
     }
     if (release.targeted) return false
@@ -231,11 +230,19 @@ export const useReleaseStore = defineStore('release', () => {
   // dropped first, and only notes still being served can matter.
   const MAX_SEEN_NOTE_IDS = 20
 
+  function seenNoteIds(): string[] {
+    const stored: unknown = settingStore.get('Comfy.Release.SeenNoteIds')
+    // A stored value can predate this setting or come back malformed.
+    return Array.isArray(stored)
+      ? stored.filter((id): id is string => typeof id === 'string')
+      : []
+  }
+
   function rememberSeenNote(documentId: string): string[] {
-    const seenNoteIds = settingStore.get('Comfy.Release.SeenNoteIds') ?? []
-    return [...seenNoteIds.filter((id) => id !== documentId), documentId].slice(
-      -MAX_SEEN_NOTE_IDS
-    )
+    return [
+      ...seenNoteIds().filter((id) => id !== documentId),
+      documentId
+    ].slice(-MAX_SEEN_NOTE_IDS)
   }
 
   const shownSurfaces = new Set<string>()
