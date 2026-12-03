@@ -27,6 +27,7 @@ import {
 import { createUuidv4 } from '@/utils/uuid'
 import type { QueuePromptOptions } from '@/types/comfy'
 
+import { chatTurn, connectChat } from './chatGraph'
 import type { ChatMessage, ChatWaiter } from './chatSchema'
 import {
   zChatHistoryMessage,
@@ -34,14 +35,12 @@ import {
   zChatMessage,
   zChatWaiter
 } from './chatSchema'
-import type { TranscriptMessage } from './chatUtil'
+import type { TranscriptMessage } from './chatTranscript'
 import {
   assistantPreview,
-  chatTurn,
-  connectChat,
   restoreMessages,
   upsertMessage
-} from './chatUtil'
+} from './chatTranscript'
 
 type SubmissionOutcome = Parameters<
   NonNullable<QueuePromptOptions['submission']>['settle']
@@ -171,9 +170,6 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     return !listeners.signal.aborted && current.phase === 'turn'
       ? current
       : undefined
-  }
-  function isQueueing(promptId: string) {
-    return run.value.phase === 'queueing' && run.value.promptId === promptId
   }
   function turnFor(promptId: string) {
     const current = activeTurn()
@@ -417,23 +413,35 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
 
   function settleSubmission(promptId: string, outcome: SubmissionOutcome) {
     if (listeners.signal.aborted) return
-    const current = activeTurn()
-    if (current?.promptId === promptId && outcome !== 'rejected') {
+    const current = run.value
+    if (!('promptId' in current) || current.promptId !== promptId) return
+    if (current.phase === 'queueing' || outcome === 'rejected') {
+      rejectSubmission()
+    } else {
       run.value = {
         ...current,
         submission: current.submission === 'accepted' ? 'accepted' : outcome
       }
       if (detached) void stop()
       else if (outcome === 'unknown') void resume()
-    } else if (isQueueing(promptId) || current?.promptId === promptId) {
-      if (detached) {
-        listeners.abort()
-        return
-      }
-      error.value ||= t('chat.queueFailed')
-      run.value = { phase: 'idle' }
-      void loadHistory()
     }
+  }
+
+  function rejectSubmission() {
+    if (detached) return listeners.abort()
+    error.value ||= t('chat.queueFailed')
+    run.value = { phase: 'idle' }
+    void loadHistory()
+  }
+
+  function turnForWaiter(waiter: ChatWaiter) {
+    const current = turnFor(waiter.prompt_id)
+    if (
+      current?.nodeId === waiter.node_id &&
+      current.filename === waiter.filename &&
+      current.generatorId === waiter.generator_node_id
+    )
+      return current
   }
 
   function waiting(waiter: ChatWaiter) {
@@ -441,14 +449,8 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       void cancelAbandoned(waiter.prompt_id)
       return
     }
-    const current = activeTurn()
-    if (
-      current?.promptId !== waiter.prompt_id ||
-      current.nodeId !== waiter.node_id ||
-      current.filename !== waiter.filename ||
-      current.generatorId !== waiter.generator_node_id
-    )
-      return
+    const current = turnForWaiter(waiter)
+    if (!current) return
     if (detached) {
       run.value = { ...current, submission: 'accepted' }
       void stop()
@@ -474,21 +476,23 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
       `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
       async (response) => z.array(zChatWaiter).parse(await response.json())
     )
-    if (!result.ok) {
+    if (result.ok) {
+      await reconcileWaiterSnapshot(current, result.data)
+    } else {
       if (current && turnFor(current.promptId) && !detached)
         reportFailure(result.error, t('chat.resumeFailed'))
-      return
     }
-    for (const waiter of result.data) {
-      if (abandonedPrompts.has(waiter.prompt_id)) waiting(waiter)
-    }
-    if (current) await reconcileWaiterSnapshot(current, result.data)
   }
 
   async function reconcileWaiterSnapshot(
-    current: Turn,
+    current: Turn | undefined,
     snapshot: ChatWaiter[]
   ) {
+    for (const waiter of snapshot) {
+      if (abandonedPrompts.has(waiter.prompt_id))
+        void cancelAbandoned(waiter.prompt_id)
+    }
+    if (!current) return
     const updated = turnFor(current.promptId)
     if (!updated) return
     const waiter = snapshot.find(
@@ -553,28 +557,30 @@ export function useChatNode(root: LGraph, nodeId: NodeId) {
     promptId: string,
     cancelled: boolean | undefined
   ) {
-    const current = activeTurn()
-    if (current?.promptId !== promptId) return
-    if (cancelled === undefined) {
-      reportFailure(new Error('Chat cancellation failed'), t('chat.stopFailed'))
-    } else if (
-      cancelled &&
-      executingPromptId !== promptId &&
-      !current.seen.size
-    ) {
-      await finish(promptId)
-    } else if (!cancelled && current.submission === 'unknown' && !detached) {
-      await settleUnconfirmedStop(promptId)
-    } else {
-      await reconcileJob(current)
-    }
+    const current = turnFor(promptId)
+    if (!current) return
+    if (cancelled === undefined)
+      return reportFailure(
+        new Error('Chat cancellation failed'),
+        t('chat.stopFailed')
+      )
+    if (!cancelled) return settleUnconfirmedStop(current)
+    if (executingPromptId !== promptId && !current.seen.size)
+      return finish(promptId)
+    return reconcileJob(current)
   }
 
-  async function settleUnconfirmedStop(promptId: string) {
+  function canAbandonUnconfirmedTurn(turn: Turn) {
+    return turn.submission === 'unknown' && !detached
+  }
+
+  async function settleUnconfirmedStop(turn: Turn) {
+    if (!canAbandonUnconfirmedTurn(turn)) return reconcileJob(turn)
+    const { promptId } = turn
     const job = await api.fetchApi(`/jobs/${encodeURIComponent(promptId)}`)
     const current = turnFor(promptId)
     if (!current) return
-    if (job.status !== 404 || current.submission !== 'unknown' || detached)
+    if (job.status !== 404 || !canAbandonUnconfirmedTurn(current))
       return reconcileJob(current)
     abandonedPrompts.add(promptId)
     await finish(promptId)

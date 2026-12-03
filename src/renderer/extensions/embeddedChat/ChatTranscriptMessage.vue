@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/scripts/api'
 
 import type { ChatMedia } from './chatSchema'
-import type { TranscriptMessage } from './chatUtil'
-import { messageParts } from './chatUtil'
+import type { TranscriptMessage } from './chatTranscript'
+import { messageParts } from './chatTranscript'
 
 const { message } = defineProps<{ message: TranscriptMessage }>()
 const emit = defineEmits<{ mediaLoaded: [] }>()

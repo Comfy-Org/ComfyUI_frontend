@@ -7,7 +7,7 @@ import type { ComfyExtension } from '@/types/comfy'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
 import ChatWidget from './ChatWidget.vue'
-import { connectChat } from './chatUtil'
+import { connectChat } from './chatGraph'
 import { useChatNode, useChatSessionStore } from './useChatNode'
 
 export const chatExtension: ComfyExtension = {
