@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
+import { clipRectToBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import {
-  clipRectToBounds,
   computeUnionBounds,
   denormalize,
   gcd,

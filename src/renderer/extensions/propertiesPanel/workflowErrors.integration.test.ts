@@ -450,7 +450,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         within(hero).queryByText(
-          "Add these to production's build on Platform, then deploy a new release."
+          'Add these to video-minimax-h3 copy, then deploy a new version.'
         ) !== null
       ).toBe(sendsToBuild)
       expect(
@@ -460,8 +460,8 @@ describe('ErrorGroupList selection emphasis', () => {
       expect(
         within(hero).queryByRole('button', {
           name: /Build with your agent/
-        }) !== null
-      ).toBe(sendsToBuild)
+        })
+      ).not.toBeInTheDocument()
     }
   )
 
@@ -500,15 +500,29 @@ describe('ErrorGroupList selection emphasis', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('names the deployment in the summary as its owner wrote it', () => {
+  it('names the Build in the summary as its owner wrote it', () => {
     const hero = showMissingModelOn({
       ...production,
+      build_name: "R&D's studio"
+    })
+
+    expect(
+      within(hero).getByText(
+        "Add these to R&D's studio, then deploy a new version."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('names the deployment in the summary when its Build has no name', () => {
+    const hero = showMissingModelOn({
+      ...production,
+      build_name: '  ',
       deployment_name: "R&D's studio"
     })
 
     expect(
       within(hero).getByText(
-        "Add these to R&D's studio's build on Platform, then deploy a new release."
+        "Add these to R&D's studio's build on Platform, then deploy a new version."
       )
     ).toBeInTheDocument()
   })

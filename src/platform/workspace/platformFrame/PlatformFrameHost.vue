@@ -14,11 +14,32 @@
         :class="
           cn(
             'overflow-hidden',
-            isPreinstall
-              ? 'max-h-130 max-w-180'
-              : 'inset-6 m-auto size-auto max-h-256 max-w-280 translate-none'
+            isLimitShown
+              ? [
+                  // fallow-ignore-next-line css-token-drift
+                  'max-h-[min(64rem,calc(100dvh-3rem))]',
+                  // fallow-ignore-next-line css-token-drift
+                  'min-h-[min(12rem,calc(100dvh-3rem))]',
+                  'max-w-180'
+                ]
+              : isPreinstall
+                ? [
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(32.5rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]',
+                    'max-w-180'
+                  ]
+                : [
+                    'inset-6 m-auto size-auto max-w-280 translate-none',
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(64rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]'
+                  ]
           )
         "
+        :style="fittedHeight"
         data-testid="platform-frame-host"
         @pointer-down-outside="keepOpenOnOutsidePointer"
       >
@@ -100,12 +121,35 @@ import {
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
-const { session, isUnanswered, isHidden } = storeToRefs(store)
+const {
+  session,
+  contentHeight,
+  isLimitShown,
+  isSignedOut,
+  isUnanswered,
+  isHidden,
+  followsBuild
+} = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
-  () => session.value?.request.step === 'preinstall'
+  () => session.value?.request.step === 'preinstall' && !session.value.shownStep
 )
+const fitsContentHeight = computed(
+  () =>
+    isLimitShown.value ||
+    isPreinstall.value ||
+    (session.value?.request.step === 'update' && !followsBuild.value)
+)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  const opensSmall =
+    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+  return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
@@ -145,8 +189,13 @@ function keepOpenOnOutsidePointer(event: Event) {
   event.preventDefault()
 }
 
+const handsOverToNewBuild = computed(() => {
+  const request = session.value?.request
+  return !!request?.handsOverWorkflow && !request.deploymentId
+})
+
 function openOnPlatform(event: MouseEvent) {
-  if (session.value?.request.handsOverWorkflow)
+  if (handsOverToNewBuild.value)
     handOverWorkflowOnClick(event, 'custom-deployment-card')
   store.dismiss()
 }

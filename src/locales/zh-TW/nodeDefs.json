@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "將首幀製作成動畫，或從首幀轉場至尾幀，生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 圖像轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例",
+        "tooltip": "自動會選擇最接近首幀的比例。MAGI-2 會將影格拉伸至所選比例。"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "first_frame": {
+        "name": "首幀"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "last_frame": {
+        "name": "尾幀"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "根據參考圖像、影片和音訊生成長度為 4 至 30 秒、具原生音訊的 1080p 影片，以保持角色、地點、鏡頭運動或聲音的一致性。",
+    "display_name": "MAGI-2 參考資料轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "prompt": {
+        "name": "提示詞",
+        "tooltip": "請以 @Image1、@Video1、@Audio1 指涉參考資料（各類型分別編號，依輸入順序；批次中的每張圖像均會計入）。"
+      },
+      "reference_audios": {
+        "name": "參考音訊",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型合計會裁切至 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "reference_images": {
+        "name": "參考圖像",
+        "tooltip": "總計最多 10 張圖像。"
+      },
+      "reference_videos": {
+        "name": "參考影片",
+        "tooltip": "超過 30 秒的片段會裁切為前 30 秒，且每種類型合計會裁切至 30 秒。短於 2 秒的音訊會以靜音補足；影片至少須為 2 秒。"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "根據文字提示詞生成長度為 4 至 30 秒、具原生音訊的 1080p 影片。",
+    "display_name": "MAGI-2 文字轉影片",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "畫面比例"
+      },
+      "control_after_generate": {
+        "name": "生成後控制"
+      },
+      "duration": {
+        "name": "時長"
+      },
+      "generate_audio": {
+        "name": "生成音訊"
+      },
+      "prompt": {
+        "name": "提示詞"
+      },
+      "resolution": {
+        "name": "解析度"
+      },
+      "seed": {
+        "name": "種子",
+        "tooltip": "變更種子會重新執行節點；即使使用相同種子，MAGI-2 的結果仍可能不同。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "透過光線調整與可選的參考光線轉移，重新打光圖像。",
     "display_name": "Magnific 圖像重光",
@@ -22151,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "輸出影格率。「source」會保留影片的影格率，最高為 60。較高的影格率會以插幀產生。輸出超過 30 fps 的費用為兩倍。"
+        "tooltip": "輸出影格率。'source' 會保留影片的影格率，最高為 60。較高的影格率會經由插補產生。除 turbo 外，輸出超過 30 fps 的費用會加倍。"
       },
       "target": {
         "name": "目標",
@@ -22159,7 +22278,7 @@
       },
       "turbo": {
         "name": "高速",
-        "tooltip": "以相同價格更快地升頻，但細節較柔和。"
+        "tooltip": "以較低價格更快速地放大，但細節會較柔和。"
       },
       "video": {
         "name": "影片",
@@ -29297,7 +29416,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29374,7 +29493,7 @@
       },
       "face_limit": {
         "name": "面數上限",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會自動限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -29517,7 +29636,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 約 200 萬面）。Tripo 會在背景限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -30289,7 +30408,7 @@
       },
       "face_limit": {
         "name": "面數限制",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約為 140 萬面，detailed 為 200 萬面）。Tripo 會靜默限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "幾何品質"
@@ -30366,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "最大面數。-1 讓 Tripo 自動選擇（v3.x standard 約 140 萬面，detailed 為 200 萬面）。Tripo 會無提示地限制：v2.5 為 500,000，四邊形網格為 150,000。"
+        "tooltip": "最大面數。-1 讓 Tripo 自動調整選擇（v3.x 標準版約 140 萬面，詳細版約 200 萬面）。Tripo 會在不提示的情況下將四邊形網格限制為 150,000 面。"
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30433,8 +30552,7 @@
         "name": "模型任務ID"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "貼圖模型：v3.0 用於以 v3.x 產生的網格，v2.5 用於以 v2.5 產生的網格。"
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "模型版本",
-        "tooltip": "紋理模型：v3.0 適用於以 v3.x 產生的網格，v2.5 適用於以 v2.5 產生的網格。"
+        "name": "模型版本"
       },
       "part_names": {
         "name": "零件名稱",

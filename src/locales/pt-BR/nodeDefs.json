@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Anime um primeiro quadro ou faça a transição de um primeiro quadro para um último quadro em um vídeo 1080p de 4 a 30 segundos com áudio nativo.",
+    "display_name": "MAGI-2 Imagem para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "auto seleciona a proporção mais próxima do primeiro quadro. O MAGI-2 estica os quadros para a proporção escolhida."
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Gere um vídeo 1080p de 4 a 30 segundos com áudio nativo, orientado por imagens, vídeos e áudios de referência para manter personagens, locais, movimentos de câmera ou vozes consistentes.",
+    "display_name": "MAGI-2 Referência para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Faça referência às referências como @Image1, @Video1, @Audio1 (numeradas por tipo, na ordem de entrada; cada imagem de um lote é contabilizada)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "Clipes com mais de 30 s são cortados para os primeiros 30 s, e cada tipo é limitado a 30 s no total. Áudios com menos de 2 s são preenchidos com silêncio; o vídeo deve ter pelo menos 2 s."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Até 10 imagens no total."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "Clipes com mais de 30 s são cortados para os primeiros 30 s, e cada tipo é limitado a 30 s no total. Áudios com menos de 2 s são preenchidos com silêncio; o vídeo deve ter pelo menos 2 s."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Gere um vídeo 1080p de 4 a 30 segundos com áudio nativo a partir de um prompt de texto.",
+    "display_name": "MAGI-2 Texto para Vídeo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "controle após gerar"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Alterar a seed executa o nó novamente; os resultados do MAGI-2 variam mesmo com a mesma seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Reilumine uma imagem com ajustes de iluminação e transferência de luz baseada em referência opcional.",
     "display_name": "Magnific Reiluminar Imagem",
@@ -22151,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Taxa de quadros da saída. 'source' mantém a taxa do vídeo, até 60. Uma taxa mais alta é interpolada. Saída acima de 30 fps custa o dobro."
+        "tooltip": "Taxa de quadros de saída. 'source' mantém a taxa do vídeo, até 60. Uma taxa mais alta é interpolada. A saída acima de 30 fps custa o dobro, exceto com turbo."
       },
       "target": {
         "name": "destino",
@@ -22159,7 +22278,7 @@
       },
       "turbo": {
         "name": "turbo",
-        "tooltip": "Ampliação mais rápida com detalhes mais suaves, pelo mesmo preço."
+        "tooltip": "Upscale mais rápido, com detalhes mais suaves, por um preço menor."
       },
       "video": {
         "name": "vídeo",
@@ -29297,7 +29416,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas de quads a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -29374,7 +29493,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 em 500.000, malhas quad em 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29517,7 +29636,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas de quads a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -30289,7 +30408,7 @@
       },
       "face_limit": {
         "name": "limite_de_faces",
-        "tooltip": "Número máximo de faces. -1 permite que a Tripo escolha adaptativamente (cerca de 1,4 M de faces no padrão v3.x, 2 M em detailed). A Tripo limita silenciosamente: v2.5 a 500.000, malhas quad a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
       },
       "geometry_quality": {
         "name": "qualidade_da_geometria"
@@ -30366,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha adaptativamente (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detailed). O Tripo limita silenciosamente: v2.5 a 500.000, malhas quad a 150.000."
+        "tooltip": "Contagem máxima de faces. -1 permite que o Tripo escolha de forma adaptativa (cerca de 1,4 milhão de faces no padrão v3.x, 2 milhões no detalhado). O Tripo limita silenciosamente malhas de quadriláteros a 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30433,8 +30552,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de textura: v3.0 para malhas geradas com v3.x, v2.5 para malhas geradas com v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Modelo de textura: v3.0 para malhas geradas com v3.x, v2.5 para malhas geradas com v2.5."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",

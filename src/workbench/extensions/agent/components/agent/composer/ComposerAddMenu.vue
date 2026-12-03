@@ -12,7 +12,10 @@ import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import type { SkillCatalogStatus } from '@/platform/skills/composables/useSkillCatalogStatus'
+import type {
+  BuiltinSkillCatalogStatus,
+  SkillCatalogStatus
+} from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerSkillsSubmenu from './ComposerSkillsSubmenu.vue'
 import type { WorkflowReferenceOption } from '@/workbench/extensions/agent/types/workflowReference'
@@ -26,7 +29,11 @@ const {
   selectWorkflow,
   skillsEnabled,
   skills,
-  skillsStatus
+  skillsStatus,
+  skillsStatusMessage,
+  comfySkills = [],
+  comfySkillsStatus,
+  comfySkillsStatusMessage
 } = defineProps<{
   canAttach: boolean
   canOpenAssets: boolean
@@ -37,6 +44,10 @@ const {
   skillsEnabled: boolean
   skills: SkillReferenceMetadata[]
   skillsStatus?: SkillCatalogStatus
+  skillsStatusMessage?: string
+  comfySkills?: SkillReferenceMetadata[]
+  comfySkillsStatus?: BuiltinSkillCatalogStatus
+  comfySkillsStatusMessage?: string
 }>()
 const emit = defineEmits<{
   selectNodes: [event: Event]
@@ -45,6 +56,7 @@ const emit = defineEmits<{
   requestWorkflowReferences: []
   requestSkills: []
   retrySkills: []
+  retryComfySkills: []
   selectSkill: [skill: SkillReferenceMetadata]
   manageSkills: []
   focusPrompt: []
@@ -163,9 +175,14 @@ function onCloseAutoFocus(event: Event): void {
         v-if="skillsEnabled"
         :skills
         :status="skillsStatus"
+        :status-message="skillsStatusMessage"
+        :comfy-skills
+        :comfy-status="comfySkillsStatus"
+        :comfy-status-message="comfySkillsStatusMessage"
         @opened="emit('requestSkills')"
         @pick="pickSkill"
         @retry="emit('retrySkills')"
+        @retry-comfy="emit('retryComfySkills')"
         @manage="emit('manageSkills')"
       />
       <MenuSeparator v-if="canAttach" class="mb-px" />

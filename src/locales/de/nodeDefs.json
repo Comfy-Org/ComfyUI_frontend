@@ -14769,6 +14769,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Erstellen Sie aus einem ersten Bild oder aus einem ersten und einem letzten Bild ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden.",
+    "display_name": "MAGI-2 Bild zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis",
+        "tooltip": "auto wählt das Seitenverhältnis, das dem ersten Bild am nächsten kommt. MAGI-2 streckt die Frames auf das gewählte Seitenverhältnis."
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "first_frame": {
+        "name": "erstes Bild"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "last_frame": {
+        "name": "letztes Bild"
+      },
+      "prompt": {
+        "name": "Prompt"
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Erstellen Sie ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden, das von Referenzbildern, -videos und -audio angeleitet wird, um Charaktere, Orte, Kamerabewegungen oder Stimmen konsistent zu halten.",
+    "display_name": "MAGI-2 Referenz zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "prompt": {
+        "name": "Prompt",
+        "tooltip": "Verweisen Sie auf Referenzen als @Image1, @Video1, @Audio1 (nach Typ nummeriert, in Eingabereihenfolge; jedes Bild eines Batch zählt)."
+      },
+      "reference_audios": {
+        "name": "Referenzaudio",
+        "tooltip": "Clips, die länger als 30 s sind, werden auf ihre ersten 30 s gekürzt; jeder Typ wird insgesamt auf 30 s gekürzt. Audio, das kürzer als 2 s ist, wird mit Stille aufgefüllt; Video muss mindestens 2 s lang sein."
+      },
+      "reference_images": {
+        "name": "Referenzbilder",
+        "tooltip": "Insgesamt bis zu 10 Bilder."
+      },
+      "reference_videos": {
+        "name": "Referenzvideos",
+        "tooltip": "Clips, die länger als 30 s sind, werden auf ihre ersten 30 s gekürzt; jeder Typ wird insgesamt auf 30 s gekürzt. Audio, das kürzer als 2 s ist, wird mit Stille aufgefüllt; Video muss mindestens 2 s lang sein."
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Erstellen Sie aus einem Text-Prompt ein 1080p-Video mit nativem Audio von 4 bis 30 Sekunden.",
+    "display_name": "MAGI-2 Text zu Video",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "Seitenverhältnis"
+      },
+      "control_after_generate": {
+        "name": "Steuerung nach Generierung"
+      },
+      "duration": {
+        "name": "Dauer"
+      },
+      "generate_audio": {
+        "name": "Audio generieren"
+      },
+      "prompt": {
+        "name": "Prompt"
+      },
+      "resolution": {
+        "name": "Auflösung"
+      },
+      "seed": {
+        "name": "Seed",
+        "tooltip": "Das Ändern des Seed führt den Node erneut aus; die Ergebnisse von MAGI-2 variieren selbst bei gleichem Seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Beleuchtet ein Bild mit Lichtanpassungen und optionaler referenzbasierter Lichtübertragung neu.",
     "display_name": "Magnific Bild-Neubeleuchtung",
@@ -22151,7 +22270,7 @@
     "inputs": {
       "fps": {
         "name": "fps",
-        "tooltip": "Ausgabe-Framerate. „source“ behält die Framerate des Videos bei, bis zu 60. Eine höhere Framerate wird interpoliert. Ausgabe über 30 fps kostet doppelt so viel."
+        "tooltip": "Ausgabe-Bildrate. „source“ behält die Bildrate des Videos bei, bis zu 60. Eine höhere Rate wird interpoliert. Ausgabe über 30 fps kostet doppelt so viel, außer mit Turbo."
       },
       "target": {
         "name": "Ziel",
@@ -22159,7 +22278,7 @@
       },
       "turbo": {
         "name": "Turbo",
-        "tooltip": "Schnelleres Upscaling mit weicheren Details zum gleichen Preis."
+        "tooltip": "Schnelleres Upscaling mit weicheren Details zu einem niedrigeren Preis."
       },
       "video": {
         "name": "Video",
@@ -29297,7 +29416,7 @@
       },
       "face_limit": {
         "name": "Flächenlimit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "Geometriequalität"
@@ -29374,7 +29493,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Anzahl an Flächen. -1 lässt Tripo adaptiv wählen (etwa 1.4M Flächen bei v3.x standard, 2M bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500,000, Quad-Meshes auf 150,000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29517,7 +29636,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30289,7 +30408,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Flächenanzahl. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30366,7 +30485,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Maximale Anzahl an Flächen. -1 lässt Tripo adaptiv wählen (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt stillschweigend: v2.5 auf 500.000, Quad-Meshes auf 150.000."
+        "tooltip": "Maximale Anzahl von Flächen. Mit -1 wählt Tripo die Anzahl adaptiv aus (etwa 1,4 Mio. Flächen bei v3.x standard, 2 Mio. bei detailed). Tripo begrenzt Quad-Meshes stillschweigend auf 150.000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30433,8 +30552,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texturmodell: v3.0 für mit v3.x generierte Meshes, v2.5 für mit v2.5 generierte Meshes."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
@@ -30497,8 +30615,7 @@
         "name": "model_task_id"
       },
       "model_version": {
-        "name": "model_version",
-        "tooltip": "Texturmodell: v3.0 für mit v3.x generierte Meshes, v2.5 für mit v2.5 generierte Meshes."
+        "name": "model_version"
       },
       "part_names": {
         "name": "part_names",
