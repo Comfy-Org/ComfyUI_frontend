@@ -6723,6 +6723,265 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it.for([
+    'idle',
+    'replay during answer',
+    'replay before answer',
+    'remount during answer',
+    'replay during confirmed poll'
+  ] as const)(
+    'keeps a socket replay visible through a stale recovery poll with %s',
+    async (mode) => {
+      vi.useFakeTimers()
+      try {
+        const timing = {
+          idle: { replay: 1_000, nextPoll: 2_001 },
+          'replay during answer': { replay: 1_000, nextPoll: 4_000 },
+          'replay before answer': { replay: 1_000, nextPoll: 2_001 },
+          'remount during answer': { replay: 1_000, nextPoll: 2_001 },
+          'replay during confirmed poll': { replay: 3_000, nextPoll: 4_000 }
+        }[mode]
+        const oldAskId = 'turn-1:call-1'
+        const newer = {
+          ...parkedRow(),
+          pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
+        }
+        let finishRead: (history: AgentMessages) => void = () => {}
+        let rejectAnswer: (error: Error) => void = () => {}
+        const getMessages = vi
+          .fn(async (): Promise<AgentMessages> => [newer])
+          .mockResolvedValueOnce([parkedRow()])
+        if (mode === 'replay during confirmed poll')
+          getMessages.mockResolvedValueOnce([newer])
+        getMessages.mockImplementationOnce(
+          () =>
+            new Promise<AgentMessages>((resolve) => {
+              finishRead = resolve
+            })
+        )
+        const rest = fakeRest({
+          answerAsk: vi.fn(
+            () =>
+              new Promise<AgentAnswerReceipt>((_, reject) => {
+                rejectAnswer = reject
+              })
+          ),
+          getMessages
+        })
+        const { source, emit, status } = fakeEvents()
+        let receiveSocketFrame = emit
+        let session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+
+        let answering =
+          mode === 'replay during answer' || mode === 'remount during answer'
+            ? session.answerAsk(oldAskId, { selected: ['run'] })
+            : undefined
+        if (mode === 'remount during answer') {
+          session.stop()
+          const remounted = fakeEvents()
+          session = useAgentSession({ rest, events: remounted.source })
+          receiveSocketFrame = remounted.emit
+          session.start({ restore: false })
+          remounted.status(true)
+          remounted.status(false)
+          remounted.status(true)
+        }
+        await vi.advanceTimersByTimeAsync(timing.replay)
+        receiveSocketFrame(runApproval('msg-1'))
+        if (mode === 'replay before answer')
+          answering = session.answerAsk(oldAskId, { selected: ['run'] })
+        finishRead([newer])
+        const slowRejection = mode === 'replay during answer'
+        if (slowRejection) await vi.advanceTimersByTimeAsync(2_001)
+        if (answering) {
+          rejectAnswer(
+            new AgentApiError('selection is invalid', 422, undefined)
+          )
+          await expect(answering).resolves.toBe(false)
+        }
+        await vi.advanceTimersByTimeAsync(timing.nextPoll)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('protects a socket replay newer than the snapshot that names it', async () => {
+    vi.useFakeTimers()
+    try {
+      const newer = {
+        ...parkedRow(),
+        pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
+      }
+      let finishRead: (history: AgentMessages) => void = () => {}
+      const rest = fakeRest({
+        getMessages: vi
+          .fn(async (): Promise<AgentMessages> => [newer])
+          .mockResolvedValueOnce([parkedRow()])
+          .mockImplementationOnce(
+            () =>
+              new Promise<AgentMessages>((resolve) => {
+                finishRead = resolve
+              })
+          )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(1_000)
+      emit(runApproval('msg-1'))
+      finishRead([parkedRow()])
+      await vi.advanceTimersByTimeAsync(6_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        PARKED_ASK.ask_id
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.for(['hydrate', 'socket'] as const)(
+    'does not treat an answer receipt as a new delivery after %s',
+    async (delivery) => {
+      vi.useFakeTimers()
+      try {
+        const newAskId = 'turn-1:call-2'
+        const rest = fakeRest({
+          getMessages: vi.fn(
+            async (): Promise<AgentMessages> => [
+              historyRow(1, 'user', 'msg-1', 'go'),
+              {
+                ...parkedRow(),
+                pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+              }
+            ]
+          )
+        })
+        const { source, status, emit } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (delivery === 'socket') emit(runApproval('msg-1'))
+        else useAgentConversationStore().hydrate([parkedRow()])
+
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          'turn-1:call-1'
+        ])
+        await expect(
+          session.answerAsk('turn-1:call-1', { selected: ['run'] })
+        ).resolves.toBe(true)
+        if (delivery === 'socket') emit(runApproval('msg-1'))
+        await vi.advanceTimersByTimeAsync(1_001)
+
+        expect(approvalParts(session).map((part) => part.askId)).toContain(
+          newAskId
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it('lets the user answer when a submitted record has no request or watchdog', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['cancel'] }, 'th-1')
+    store.hydrate([parkedRow()])
+
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+    expect(rest.answerAsk).toHaveBeenCalledWith('th-1', askId, {
+      selected: ['run']
+    })
+  })
+
+  it('does not set an answering indicator for a request with no submitted record', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.hydrate([parkedRow()])
+    store.setAskAnswerRequestInFlight(askId, true)
+
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    expect(rest.answerAsk).not.toHaveBeenCalled()
+  })
+
+  it('keeps a live socket delivery through churn and clears it on retirement', async () => {
+    const rest = fakeRest()
+    const { source, status, emit } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const askId = PARKED_ASK.ask_id
+    const store = useAgentConversationStore()
+    const deliveries = store.socketAskDeliveryRevisions()
+    const revision = deliveries.get(askId)
+    expect(revision).toBeDefined()
+
+    emit(runApproval('msg-1'))
+    expect(deliveries.get(askId)).toBe(revision)
+
+    for (let index = 0; index < 129; index++)
+      store.recordSocketAskDelivery(`inactive-${index}`)
+
+    expect(deliveries.get(askId)).toBe(revision)
+    store.retireAsk(askId, { status: 'retired' })
+    expect(deliveries.has(askId)).toBe(false)
+  })
+
+  it('disables a hydrated card while its submitted answer awaits resolution', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['run'] }, 'th-1')
+    store.markAskAwaitingResolution(askId, 'accepted')
+
+    store.hydrate([parkedRow()])
+
+    expect(approvalParts(session).map((part) => part.askId)).toContain(askId)
+    expect(store.answeringAskIds.has(askId)).toBe(true)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(rest.answerAsk).not.toHaveBeenCalled()
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
