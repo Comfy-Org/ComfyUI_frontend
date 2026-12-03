@@ -570,7 +570,6 @@ const {
 } = defineProps<{
   onClose: () => void
   initialCategory?: string
-  /** Opens straight to this template, as if it had been picked from the list. */
   initialTemplate?: string
 }>()
 

@@ -11,10 +11,6 @@ import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/a
 import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
 
-/**
- * Tracks whether the active tab's root graph is empty, and reports a tab
- * once its own graph gains nodes (pasted, dropped, or added by the agent).
- */
 function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   const isEmpty = ref(false)
   const workflowStore = useWorkflowStore()
@@ -64,11 +60,7 @@ function useRootGraphEmpty(onTabInUse: (tab: object) => void) {
   return isEmpty
 }
 
-/**
- * Whether the new-tab start screen shows on the active tab: the tab was
- * offered it, its graph is still empty, and the canvas is in its normal
- * editing view (not a subgraph, app mode or the app builder).
- */
+/** Whether the start screen shows on the active tab: offered, still empty, and in the normal graph view. */
 export function useStartScreenVisibility() {
   const workflowStore = useWorkflowStore()
   const startStore = useNewTabStartStore()

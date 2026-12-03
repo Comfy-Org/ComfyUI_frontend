@@ -156,8 +156,6 @@ const popular = computed(() =>
 const { results, isPending, isShown, activeTarget, move, highlight } =
   useStartScreenSearch(query, { recentRows, canAskAgent })
 
-// The results menu opens on the first keystroke and closes when focus or a
-// click leaves the search.
 const isListOpen = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('rootRef')
 const searchRef = useTemplateRef<HTMLElement>('searchRef')
@@ -183,8 +181,6 @@ const screenId = Symbol('new tab start screen')
 watch(visible, (shown) => markStartScreen(screenId, shown), { immediate: true })
 onUnmounted(() => markStartScreen(screenId, false))
 
-// Switching to a tab that is already open leaves this one, so the exit
-// animation, which is for staying here, is skipped.
 const switchingTab = ref(false)
 const exitClasses = computed(() =>
   startScreenExitClasses(switchingTab.value ? 'instant' : 'animated')
@@ -216,15 +212,12 @@ function toggleComposer(): void {
   else composing.value = true
 }
 
-/** Back to search, keeping the text; the search bar is one line. */
 function exitComposer(): void {
   query.value = query.value.replace(/\s*\n\s*/g, ' ')
   composing.value = false
   void nextTick(() => searchBoxRef.value?.focus())
 }
 
-// Set while the composer itself opens the panel, so the watcher below does
-// not copy the same text into the panel a second time.
 let handingOff = false
 async function sendToAgent(text: string): Promise<void> {
   handingOff = true
@@ -235,8 +228,6 @@ async function sendToAgent(text: string): Promise<void> {
   }
 }
 
-// There is only ever one agent composer: when the panel opens mid-compose,
-// the text moves to the panel's draft.
 watch(isAgentPanelOpen, (open) => {
   if (!open || !composing.value || handingOff) return
   moveToAgentDraft(query.value)
@@ -248,9 +239,6 @@ function within(el: HTMLElement | null, target: EventTarget | null): boolean {
   return target instanceof Node && !!el?.contains(target)
 }
 
-// Esc closes the results menu, then leaves the start screen. The composer
-// and a typed query use Esc first. Listens in the capture phase, since the
-// app's keybindings claim Esc on the window.
 useEventListener(
   window,
   'keydown',
@@ -276,8 +264,6 @@ useEventListener(
   { capture: true }
 )
 
-// A double-click on the empty canvas opens node search there, as always,
-// and leaves the start screen.
 useEventListener(window, 'dblclick', (event: MouseEvent) => {
   if (visible.value && event.target instanceof HTMLCanvasElement) dismiss()
 })

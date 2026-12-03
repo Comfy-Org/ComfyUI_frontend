@@ -39,7 +39,6 @@
         </StartScreenResultRow>
       </li>
     </ul>
-    <!-- First-time users: popular templates in place of Recent. -->
     <div v-else class="flex flex-col">
       <StartScreenTemplateResult
         v-for="template in popular"
@@ -68,7 +67,6 @@ import { SECTION_LABEL } from './startScreenStyles'
 
 const RECENT_ROWS = 10
 
-/** The start screen's body: Recent, or popular templates for a first-time user. */
 const {
   recent,
   popular,

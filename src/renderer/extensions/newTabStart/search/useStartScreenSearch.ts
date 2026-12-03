@@ -26,11 +26,7 @@ import { useSteadyLoading } from './useSteadyLoading'
 const LOADING_DELAY_MS = 150
 const LOADING_MIN_VISIBLE_MS = 200
 
-/**
- * One query over the existing search services: the templates library's
- * index and the Workflows sidebar's path match. Results are grouped into
- * Recent and Templates, with one highlighted row that Enter acts on.
- */
+/** One query over the templates index and the Workflows sidebar's path match, grouped. */
 export function useStartScreenSearch(
   query: Readonly<Ref<string>>,
   {
@@ -54,7 +50,6 @@ export function useStartScreenSearch(
     delayMs: LOADING_DELAY_MS,
     minVisibleMs: LOADING_MIN_VISIBLE_MS
   })
-  /** Results appear on the first keystroke; an empty query shows nothing. */
   const isShown = computed(
     () => trimmed.value !== '' && (isPending.value || !isCatalogLoading.value)
   )
@@ -64,7 +59,6 @@ export function useStartScreenSearch(
       () => systemStatsStore.systemStats?.system.os
     )
     return createTemplateSearchIndex(
-      // Apps cannot open as a tab, so they are left out.
       templatesStore.enhancedTemplates.filter(
         (template) =>
           !template.isApp &&
@@ -100,7 +94,6 @@ export function useStartScreenSearch(
     activeIndex.value = (activeIndex.value + step + count) % count
   }
 
-  /** Moves the one highlight to a row, so hover and the keyboard agree. */
   function highlight(target: StartScreenTarget): void {
     const index = results.value.targets.findIndex((t) => sameTarget(target, t))
     if (index >= 0) activeIndex.value = index

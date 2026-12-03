@@ -19,10 +19,7 @@ export const FALLBACK_TEMPLATE_IDS = [
   'video_ltx2_i2v_distilled'
 ] as const
 
-/**
- * The curated templates, then the fallbacks, then the rest of the catalog, so a
- * template-package skew cannot empty a grid.
- */
+/** Curated templates, then fallbacks, then the rest of the catalog. */
 export function resolveCuratedTemplates<T extends TemplateInfo>(
   store: {
     getTemplateByName: (name: string) => T | undefined

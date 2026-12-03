@@ -42,11 +42,7 @@ export function resolvePreparedInputAssets(
     : Promise.resolve([])
 }
 
-/**
- * Whether a template opens on the templates dialog's detail view first: a
- * model or input asset is missing, or it has sample inputs to fetch. Only
- * applies where {@link offersTemplateAssetChoice} is true.
- */
+/** Whether the templates dialog opens this template on its detail view first. */
 export function needsTemplateAssetSetup(
   prepared: PreparedWorkflowTemplate,
   availability: readonly Pick<ResolvedTemplateModelAvailability, 'status'>[],

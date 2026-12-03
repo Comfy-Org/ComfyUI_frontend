@@ -13,13 +13,11 @@ import { isModelDownloadable } from '@/platform/workflowErrors/missingModel/miss
 import { api } from '@/scripts/api'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
 
-/** Nothing is downloading from the start screen, so every row is idle. */
 const IDLE_DOWNLOADS = {
   stateFor: () => ({ status: 'idle' }),
   canResume: () => false
 }
 
-/** Bytes still to download per template; null when it is not fully known. */
 const remainingByTemplate = new Map<string, Promise<number | null>>()
 
 async function resolveRemainingBytes(name: string): Promise<number | null> {
@@ -46,7 +44,6 @@ function remainingBytes(name: string): Promise<number | null> {
   if (!pending) {
     pending = resolveRemainingBytes(name).catch(() => null)
     remainingByTemplate.set(name, pending)
-    // Only a known total is kept; an unknown one is asked again next time.
     void pending.then((bytes) => {
       if (bytes === null) remainingByTemplate.delete(name)
     })
@@ -54,12 +51,7 @@ function remainingBytes(name: string): Promise<number | null> {
   return pending
 }
 
-/**
- * What a template still needs to download, the same total the templates
- * dialog shows: models not yet installed only. Undefined on Cloud, when all
- * is installed, or until the total is fully known. Resolved only for the
- * results on screen, and cached per template.
- */
+/** Bytes a template still needs to download, as the templates dialog counts them; local only. */
 export function useRemainingDownload(
   template: () => TemplateInfo
 ): Ref<number | undefined> {

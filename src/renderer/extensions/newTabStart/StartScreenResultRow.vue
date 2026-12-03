@@ -61,11 +61,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 
-/**
- * One row of the start screen: a 36px tile, a title, and an optional
- * second line. In the results menu `active` is the one highlight, which
- * follows the pointer and the arrow keys and shows the Enter badge.
- */
 const {
   active = false,
   busy = false,
@@ -75,7 +70,6 @@ const {
 } = defineProps<{
   active?: boolean
   busy?: boolean
-  /** A bare 24px icon instead of a tile, for the agent footer. */
   plain?: boolean
   showEnter?: boolean
   leadingClass?: string

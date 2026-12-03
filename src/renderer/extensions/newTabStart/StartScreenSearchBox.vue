@@ -1,6 +1,4 @@
 <template>
-  <!-- One box for search and the agent composer, styled like the agent
-       panel's composer, so switching reads as the same box growing. -->
   <div
     class="rounded-lg border border-border bg-background transition-colors focus-within:border-muted-foreground"
     data-testid="new-tab-start-search-box"

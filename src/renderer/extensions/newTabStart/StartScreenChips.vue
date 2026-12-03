@@ -62,11 +62,8 @@ import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
 import { START_SCREEN_COLUMN } from './startScreenStyles'
 
-/** The start actions above the search bar. */
 const { composing = false, showAsk = true } = defineProps<{
-  /** The search bar is the agent composer; Ask agent shows as on. */
   composing?: boolean
-  /** False while the agent panel is open, so there is one agent composer. */
   showAsk?: boolean
 }>()
 

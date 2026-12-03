@@ -20,11 +20,6 @@
 <script setup lang="ts">
 import { useStartScreenArea } from './useStartScreenArea'
 
-/**
- * Dims the whole canvas area, side panel space included, while the start
- * screen shows. It fades in while the side panel slides out, and out while
- * the panel slides back.
- */
 const { shown } = defineProps<{ shown: boolean }>()
 const area = useStartScreenArea()
 </script>

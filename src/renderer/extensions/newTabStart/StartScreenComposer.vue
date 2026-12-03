@@ -1,6 +1,4 @@
 <template>
-  <!-- The agent composer's input and send control. The box around it is
-       the search bar's, so switching reads as the same box growing. -->
   <div class="flex flex-col" data-testid="new-tab-start-composer">
     <textarea
       ref="textareaRef"
@@ -43,7 +41,6 @@ function send(): void {
   if (text.value.trim()) emit('send', text.value)
 }
 
-/** Enter sends; Shift+Enter falls through and adds a new line. */
 function onEnter(event: KeyboardEvent): void {
   if (event.isComposing) return
   event.preventDefault()

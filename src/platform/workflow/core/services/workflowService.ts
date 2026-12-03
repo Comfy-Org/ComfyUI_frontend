@@ -1030,8 +1030,6 @@ export const useWorkflowService = () => {
       }
     }
 
-    // Closing the last tab leaves a new, blank tab on the start screen
-    // rather than the default workflow.
     const loadBlankAsReplacement = async (): Promise<boolean> => {
       if ((await loadBlankWorkflow()) === false) return false
       const opened = workflowStore.activeWorkflow

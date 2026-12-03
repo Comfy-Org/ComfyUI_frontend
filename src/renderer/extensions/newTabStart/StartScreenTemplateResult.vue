@@ -13,7 +13,6 @@
         class="size-full object-cover"
         loading="lazy"
       />
-      <!-- An inset edge, so light thumbnails still read on the scrim. -->
       <span class="absolute inset-0 rounded-md ring-1 ring-border ring-inset" />
     </template>
     <template #title>{{ title }}</template>

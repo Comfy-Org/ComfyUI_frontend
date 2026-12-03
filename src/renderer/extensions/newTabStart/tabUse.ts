@@ -1,6 +1,6 @@
 import { toRaw } from 'vue'
 
-/** True once a tab's own graph has nodes; ignores the moment a tab switch still shows the previous graph. */
+/** True once the tab's own graph, not one still shown from a previous tab, has nodes. */
 export function isTabInUse({
   tabGraph,
   canvasGraph,

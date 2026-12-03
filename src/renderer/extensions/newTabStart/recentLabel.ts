@@ -12,10 +12,7 @@ function editedLabel(editedAt: number): string {
   return t('newTabStart.editedAgo', { time })
 }
 
-/**
- * The status of a recent workflow: "Edited 12m ago"; for one open in
- * another tab "Open · Edited 12m ago", or just "Open" when never saved.
- */
+/** "Edited 12m ago", "Open · Edited 12m ago", or "Open" for an unsaved open tab. */
 export function recentLabel(row: RecentWorkflowRow): string {
   if (!row.open) return editedLabel(row.editedAt)
   if (row.unsaved) return t('newTabStart.openInTab')

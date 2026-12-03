@@ -278,8 +278,6 @@ const { activeSidebarTabId, activeSidebarTab } = storeToRefs(sidebarTabStore)
 const { bottomPanelVisible } = storeToRefs(useBottomPanelStore())
 const { isOpen: propertiesPanelVisible } = storeToRefs(propertiesPanelStore)
 const { isVisible: agentPanelOpen } = storeToRefs(agentPanelStore)
-// The new-tab start screen hides the properties panel while it shows,
-// without changing the saved preference.
 const { hidden: startScreenHidesPanel } = useStartScreenSidePanel({
   panelOpen: propertiesPanelVisible,
   panelElementId: () =>

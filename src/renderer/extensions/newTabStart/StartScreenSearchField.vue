@@ -1,6 +1,4 @@
 <template>
-  <!-- The box around it draws the one outline and the focus state, so the
-       input's own focus ring is off. -->
   <InputGroup
     class="h-12 rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0"
   >
@@ -57,7 +55,6 @@ import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
-/** The start screen's search bar. The shortcut hint shows while it is empty. */
 const { shortcutHint } = defineProps<{ shortcutHint?: string }>()
 const query = defineModel<string>({ required: true })
 const emit = defineEmits<{ enter: []; move: [step: 1 | -1] }>()
@@ -69,7 +66,6 @@ function focus(): void {
   inputRef.value?.$el?.focus()
 }
 
-/** Esc clears a query; with none, it is left for the start screen. */
 function clearOnEscape(event: KeyboardEvent): void {
   if (!query.value) return
   event.preventDefault()

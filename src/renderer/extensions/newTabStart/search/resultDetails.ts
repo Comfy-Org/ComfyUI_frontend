@@ -13,10 +13,6 @@ const GENERATION_BY_MEDIA: Record<string, DetailKey> = {
   '3d': 'threeDGeneration'
 }
 
-/**
- * Catalog fields that say what a template makes. `mediaType` is the
- * thumbnail's type, so it is not used.
- */
 type OutputHints = {
   io?: { outputs?: { mediaType?: string }[] }
   categoryType?: string
@@ -38,10 +34,7 @@ export function formatDownloadSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / MEGABYTE))} MB`
 }
 
-/**
- * The second line of a template search result: what it makes, what is
- * still to download, and Partner. Anything not known is left out.
- */
+/** A template result's second line: what it makes, what is left to download, Partner. */
 export function templateResultDetails(
   template: TemplateInfo,
   {

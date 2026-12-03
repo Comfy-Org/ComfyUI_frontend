@@ -28,11 +28,7 @@ import {
   holdSidePanelWhileLoading
 } from './useStartScreenSidePanel'
 
-/**
- * What the start screen's actions do. Anything that opens a workflow opens
- * it in its own tab, then closes the start screen's tab if it is still
- * empty, so the result is the same as opening it in place.
- */
+/** What the start screen's actions do. */
 export function useStartScreenActions() {
   const workflowStore = useWorkflowStore()
   const startStore = useNewTabStartStore()
@@ -49,12 +45,10 @@ export function useStartScreenActions() {
   } = useTemplateWorkflows()
   const { resolveAvailability } = useTemplateModelAvailability()
 
-  /** Leaves the start screen for the blank canvas. */
   function dismiss(): void {
     startStore.dismiss(workflowStore.activeWorkflow)
   }
 
-  /** Closes the start screen's tab once another tab took its place, if nothing was added to it. */
   async function closeIfReplaced(
     startTab: ComfyWorkflow | null
   ): Promise<void> {
@@ -66,14 +60,12 @@ export function useStartScreenActions() {
     })
   }
 
-  /** Leaves the start screen and opens node search on the blank canvas. */
   function addNode(): void {
     dismiss()
     const searchBox = useSearchBoxStore()
     if (!searchBox.visible) searchBox.toggleVisible()
   }
 
-  /** Sends the prompt to the agent panel as its first message. */
   async function askAgent(text: string): Promise<boolean> {
     const prompt = text.trim()
     if (!prompt) return false
@@ -82,7 +74,6 @@ export function useStartScreenActions() {
     return opened
   }
 
-  /** Adds text to the open agent panel's draft, without sending it. */
   function moveToAgentDraft(text: string): void {
     const draft = text.trim()
     if (draft) agentPanelStore.pendingCloudHandoff = draft
@@ -116,42 +107,37 @@ export function useStartScreenActions() {
     () => loadingTemplateId.value ?? checkingTemplateId.value
   )
 
-  /** Whether the templates dialog would open this template on its detail view. */
+  async function needsSetup(
+    prepared: PreparedWorkflowTemplate
+  ): Promise<boolean> {
+    const models = extractTemplateModelRequirementDetails(
+      prepared.data.json
+    ).map(({ model }) => model)
+    const [availability, inputAssets] = await Promise.all([
+      resolveAvailability(models),
+      resolvePreparedInputAssets(prepared)
+    ])
+    return needsTemplateAssetSetup(prepared, availability, inputAssets)
+  }
+
   async function prepareUnlessSetupNeeded(
     template: TemplateInfo
   ): Promise<PreparedWorkflowTemplate | 'setup' | null> {
     checkingTemplateId.value = template.name
-    let prepared: PreparedWorkflowTemplate | null = null
     try {
-      prepared = await prepareWorkflowTemplate(
+      const prepared = await prepareWorkflowTemplate(
         template.name,
         template.sourceModule ?? 'default'
       )
       if (!prepared) return null
-      const models = extractTemplateModelRequirementDetails(
-        prepared.data.json
-      ).map(({ model }) => model)
-      const [availability, inputAssets] = await Promise.all([
-        resolveAvailability(models),
-        resolvePreparedInputAssets(prepared)
-      ])
-      if (!needsTemplateAssetSetup(prepared, availability, inputAssets))
-        return prepared
-    } catch {
-      // The dialog checks again and reports what went wrong.
+      if (!(await needsSetup(prepared).catch(() => true))) return prepared
+      discardPreparedWorkflowTemplate(prepared)
+      return 'setup'
     } finally {
       checkingTemplateId.value = null
     }
-    discardPreparedWorkflowTemplate(prepared)
-    return 'setup'
   }
 
-  /**
-   * Opens a template under the templates dialog's own rule: on its detail
-   * view where assets can be chosen and a model, an input asset or sample
-   * inputs are missing; otherwise straight onto the canvas. The start
-   * screen stays behind the dialog until a choice is made.
-   */
   async function openTemplate(template: TemplateInfo): Promise<void> {
     if (busyTemplateId.value) return
     const startTab = workflowStore.activeWorkflow
@@ -168,7 +154,6 @@ export function useStartScreenActions() {
       return
     }
     if (!prepared) return
-    // Like the dialog, a direct open here leaves asset downloads to the user.
     const result = await holdSidePanelWhileLoading(() =>
       openPreparedWorkflowTemplate(prepared, { downloadAssets: false })
     )

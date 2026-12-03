@@ -8,11 +8,7 @@ import type { RecentWorkflowRow } from './recentWorkflows'
 
 export type RecentRow = RecentWorkflowRow<ComfyWorkflow>
 
-/**
- * The user's workflows, newest edit first: saved ones from the same
- * /userdata sync as the Workflows sidebar, plus unsaved ones open in other
- * tabs. The tab the start screen is on is left out.
- */
+/** Saved workflows and unsaved open tabs, newest edit first, without the active tab. */
 export function useRecentWorkflows() {
   const workflowStore = useWorkflowStore()
 

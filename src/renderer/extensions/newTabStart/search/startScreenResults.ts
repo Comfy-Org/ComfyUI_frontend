@@ -2,8 +2,7 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import type { RecentRow } from './useRecentWorkflows'
 
-/** Rows in the results menu, Recent and Templates together. */
-export const RESULT_ROWS = 5
+const RESULT_ROWS = 5
 /** Recent never takes more than this many of the rows. */
 export const RECENT_RESULT_ROWS = 2
 
@@ -16,7 +15,6 @@ export type StartScreenTarget =
 export interface StartScreenResults {
   recent: RecentRow[]
   templates: TemplateInfo[]
-  /** Every row in menu order, the agent footer last. */
   targets: StartScreenTarget[]
 }
 

@@ -3,12 +3,7 @@ import { computed, shallowReactive, toRaw, watch } from 'vue'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
-/**
- * The tabs that open on the new-tab start screen. A tab is offered the start
- * screen when the user opens a new tab (or a first-time user lands on one),
- * and keeps it until any start action dismisses it or the tab closes. Loading,
- * clearing or templating a workflow never offers it.
- */
+/** The tabs that open on the new-tab start screen. */
 export const useNewTabStartStore = defineStore('newTabStart', () => {
   const workflowStore = useWorkflowStore()
   const offered = shallowReactive(new Set<object>())

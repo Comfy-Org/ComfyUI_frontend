@@ -22,10 +22,7 @@ function isTypingElsewhere(): boolean {
   )
 }
 
-/**
- * The command behind the start screen's search shortcut. It does nothing
- * when the start screen is not showing, or while the user types elsewhere.
- */
+/** The command behind the start screen's search shortcut. */
 export function focusStartScreenSearch(): void {
   if (!useStartScreenShown().startScreenShown.value) return
   if (isTypingElsewhere()) return
@@ -40,10 +37,7 @@ function isMac(): boolean {
   return /Mac|iPhone|iPad/.test(navigator.userAgent)
 }
 
-/**
- * The bound keys as one hint, such as "⌘ /" on Mac or "Ctrl /" elsewhere.
- * Read from the registered keybinding, so it follows a rebind.
- */
+/** The bound keys as one hint, such as "⌘ /" on Mac or "Ctrl /" elsewhere. */
 export function useStartScreenSearchHint() {
   const keybindingStore = useKeybindingStore()
   return computed(() => {

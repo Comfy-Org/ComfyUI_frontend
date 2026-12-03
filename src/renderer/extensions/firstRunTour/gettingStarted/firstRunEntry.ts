@@ -145,16 +145,20 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
   }
 
-  async function showFirstRunScreen(outcome: StartupOutcome) {
-    const decision = decideFirstRun()
-
+  function skipsFirstRun(
+    outcome: StartupOutcome,
+    decision: FirstRunDecision
+  ): boolean {
     const isReplay =
       isFirstRunReplayRequested(authStore.userId) &&
       decision === 'getting-started'
-    if (!isReplay) {
-      if (outcome === 'restored') return
-      if (settingStore.get('Comfy.TutorialCompleted')) return
-    }
+    if (isReplay) return false
+    return outcome === 'restored' || settingStore.get('Comfy.TutorialCompleted')
+  }
+
+  async function showFirstRunScreen(outcome: StartupOutcome) {
+    const decision = decideFirstRun()
+    if (skipsFirstRun(outcome, decision)) return
     if (!isCloud) localFirstRun.value = true
 
     if (outcome === 'url-intent') {
@@ -169,8 +173,6 @@ export const useFirstRunEntry = createSharedComposable(() => {
     }
 
     if (decision === 'complete') await markTutorialCompleted()
-    // The new-tab start screen, with popular templates, is the first-run
-    // entry point outside Getting Started.
     useNewTabStartStore().offer(useWorkflowStore().activeWorkflow)
   }
 

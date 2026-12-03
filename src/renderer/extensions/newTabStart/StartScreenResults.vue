@@ -28,32 +28,17 @@
         <h2 :class="cn(SECTION_LABEL, 'px-2 pt-2 pb-1')">
           {{ t('newTabStart.recent') }}
         </h2>
-        <StartScreenResultRow
+        <StartScreenRecentResult
           v-for="row in results.recent"
           :key="row.key"
+          :row
           :active="isActive({ kind: 'recent', row })"
-          :data-testid="`new-tab-start-recent-${row.name}`"
-          leading-class="bg-foreground/10"
           @hover="emit('highlight', { kind: 'recent', row })"
           @select="emit('pick', { kind: 'recent', row })"
-        >
-          <template #leading>
-            <i class="icon-[comfy--workflow]" />
-          </template>
-          <template #title>{{ row.name }}</template>
-          <template #subtitle>{{ recentLabel(row) }}</template>
-        </StartScreenResultRow>
+        />
       </section>
       <section v-if="results.templates.length" class="flex flex-col">
-        <h2
-          :class="
-            cn(
-              SECTION_LABEL,
-              'px-2 pb-1',
-              results.recent.length ? 'pt-5' : 'pt-2'
-            )
-          "
-        >
+        <h2 :class="cn(SECTION_LABEL, 'px-2 pb-1', templatesLabelGap)">
           {{ t('newTabStart.templates') }}
         </h2>
         <StartScreenTemplateResult
@@ -70,26 +55,13 @@
 
     <template v-if="!isPending && canAskAgent">
       <div class="my-1 h-px shrink-0 bg-border" aria-hidden="true" />
-      <StartScreenResultRow
-        plain
+      <StartScreenAgentRow
+        :query
         :active="isActive({ kind: 'agent' })"
         :busy="isOpeningAgent"
-        data-testid="new-tab-start-ask-agent-row"
         @hover="emit('highlight', { kind: 'agent' })"
         @select="emit('pick', { kind: 'agent' })"
-      >
-        <template #leading>
-          <i class="icon-[lucide--astroid]" />
-        </template>
-        <template #title>
-          <span
-            class="text-muted-foreground group-data-active/row:text-foreground"
-          >
-            {{ t('newTabStart.askTheAgent') }}
-          </span>
-          “{{ query }}”
-        </template>
-      </StartScreenResultRow>
+      />
     </template>
   </div>
 </template>
@@ -100,9 +72,9 @@ import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import StartScreenResultRow from './StartScreenResultRow.vue'
+import StartScreenAgentRow from './StartScreenAgentRow.vue'
+import StartScreenRecentResult from './StartScreenRecentResult.vue'
 import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
-import { recentLabel } from './recentLabel'
 import { SECTION_LABEL } from './startScreenStyles'
 import type {
   StartScreenResults,
@@ -110,7 +82,6 @@ import type {
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
 
-/** The grouped results under the search bar: Recent, Templates, then the agent. */
 const {
   query,
   results,
@@ -138,6 +109,10 @@ const { t } = useI18n()
 
 const hasRows = computed(
   () => results.recent.length > 0 || results.templates.length > 0
+)
+
+const templatesLabelGap = computed(() =>
+  results.recent.length ? 'pt-5' : 'pt-2'
 )
 
 function isActive(target: StartScreenTarget): boolean {

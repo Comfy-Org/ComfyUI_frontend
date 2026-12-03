@@ -12,11 +12,7 @@ const EXIT_EASING = 'ease-out'
 const loadHolds = ref(0)
 let fitOnReturn = false
 
-/**
- * Keeps the side panel hidden while a template or file loads from the start
- * screen, then fits the graph to the view once the panel is back, so the
- * nodes land centred beside it instead of sliding over.
- */
+/** Keeps the side panel hidden while a start-screen load runs, then fits the graph once it is back. */
 export async function holdSidePanelWhileLoading<T>(
   load: () => Promise<T>
 ): Promise<T> {
@@ -29,10 +25,7 @@ export async function holdSidePanelWhileLoading<T>(
   }
 }
 
-/**
- * Fits the graph once the side panel is back, for a load that happens
- * outside the start screen, such as from the templates dialog.
- */
+/** Fits the graph once the side panel is back, for a load outside the start screen. */
 export function fitWhenSidePanelReturns(fit: boolean): void {
   fitOnReturn = fit
 }
@@ -41,11 +34,6 @@ function afterLayout(run: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-/**
- * The panel and the splitter gutter that forms its inner edge, so the two
- * move as one object. Off-screen is right for the last panel, left for the
- * first.
- */
 function panelParts(panelId: string) {
   const panel = document.getElementById(panelId)
   if (!panel) return undefined
@@ -64,11 +52,7 @@ function panelParts(panelId: string) {
   return { parts, offscreen: `translateX(${isLast ? width : -width}px)` }
 }
 
-/**
- * Hides the properties panel while the start screen shows, without touching
- * the saved preference. The panel slides out when the start screen appears
- * and back in when it leaves, with its gutter, in step with the exit.
- */
+/** Hides the properties panel while the start screen shows, without touching the saved preference. */
 export function useStartScreenSidePanel({
   panelOpen,
   panelElementId
@@ -82,7 +66,6 @@ export function useStartScreenSidePanel({
   const wantsHidden = computed(
     () => startScreenShown.value || loadHolds.value > 0
   )
-  /** Lags `wantsHidden` while the panel slides out. */
   const hidden = ref(wantsHidden.value)
   let generation = 0
 
@@ -116,12 +99,9 @@ export function useStartScreenSidePanel({
     await nextTick()
     const found = panelParts(panelElementId())
     if (!found || run !== generation) return
-    // Drop a slide-out that was interrupted, so its end state does not stick.
     for (const el of found.parts) {
       for (const animation of el.getAnimations()) animation.cancel()
     }
-    // Keep the panel and gutter invisible until they and any new nodes
-    // have their real size, fit the graph beside them, then slide in.
     for (const el of found.parts) el.style.visibility = 'hidden'
     afterLayout(() => {
       if (run !== generation) return

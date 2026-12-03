@@ -13,10 +13,6 @@
 import { useResizeObserver } from '@vueuse/core'
 import { ref, useTemplateRef } from 'vue'
 
-/**
- * Animates its height to fit its content, so the search bar grows into the
- * composer and shrinks back instead of jumping.
- */
 const contentRef = useTemplateRef<HTMLElement>('contentRef')
 const height = ref<number>()
 useResizeObserver(contentRef, ([entry]) => {

@@ -56,7 +56,6 @@ export const useWorkflowTemplateSelectorDialog = () => {
     source: TemplateLibraryMetadata['source'] = 'command',
     options?: {
       initialCategory?: string
-      /** Opens straight to this template, on its detail view when it has one. */
       initialTemplate?: string
       afterClose?: () => void
     }

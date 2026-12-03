@@ -9,9 +9,7 @@ export interface RecentWorkflowRow<W = unknown> {
   name: string
   path: string
   editedAt: number
-  /** Already open in another tab; picking it switches there. */
   open: boolean
-  /** Open but never saved, so it has no edit time worth showing. */
   unsaved: boolean
   workflow: W
 }
@@ -23,10 +21,7 @@ export function byLastEdit<T extends { editedAt: number }>(
   return [...rows].sort((a, b) => b.editedAt - a.editedAt)
 }
 
-/**
- * Rows whose path contains every word of the query, newest edit first.
- * The same path match as the Workflows sidebar, per word.
- */
+/** Rows whose path contains every word of the query, newest edit first. */
 export function matchRecentWorkflows<
   T extends { path: string; editedAt: number }
 >(rows: readonly T[], query: string, limit: number): T[] {
