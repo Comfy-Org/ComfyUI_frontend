@@ -142,6 +142,56 @@ test.describe(
           }
         })
 
+        await test.step('moves keyboard Tab focus through properties, agent, and workspace in visual order', async () => {
+          const regionOrder =
+            sidebarLocation === 'right'
+              ? ['properties', 'agent', 'workspace']
+              : ['workspace', 'agent', 'properties']
+
+          const startControl =
+            sidebarLocation === 'right'
+              ? properties.getByRole('button', {
+                  name: enMessages.rightSidePanel.togglePanel
+                })
+              : actionBar.locator('button:not([disabled])').first()
+
+          await startControl.focus()
+          await expect(startControl).toBeFocused()
+
+          const getActiveRegion = () =>
+            page.evaluate(
+              ({ propertiesTestId }) => {
+                const active = document.activeElement
+                if (!active) return null
+                if (active.closest(`[data-testid="${propertiesTestId}"]`))
+                  return 'properties'
+                if (active.closest('[data-testid="docked-agent-panel"]'))
+                  return 'agent'
+                if (
+                  active.closest('[data-testid="action-bar-card"]') ||
+                  active.closest('#graph-canvas-panel')
+                )
+                  return 'workspace'
+                return null
+              },
+              { propertiesTestId: TestIds.propertiesPanel.root }
+            )
+
+          const visited: string[] = []
+          const initial = await getActiveRegion()
+          if (initial) visited.push(initial)
+
+          for (let step = 0; step < 80 && visited.length < 3; step++) {
+            await page.keyboard.press('Tab')
+            const region = await getActiveRegion()
+            if (region && !visited.includes(region)) {
+              visited.push(region)
+            }
+          }
+
+          expect(visited).toEqual(regionOrder)
+        })
+
         await test.step('keeps properties and resize handle accessible when dragging agent wide with both side panels open', async () => {
           const initialAgentBox = await requireBox(agentPanel.dockedPanel)
           const handleBox = await requireBox(agentPanel.resizeHandle)

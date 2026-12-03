@@ -88,71 +88,75 @@
             :order="2"
             :min-size="centerMinSize"
             :default-size="centerPanelDefaultSize"
-            :class="
-              cn('flex', sidebarLocation === 'right' && 'flex-row-reverse')
-            "
+            class="flex"
           >
-            <div class="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <template v-for="section in mainPanelSections" :key="section">
               <div
-                :class="
-                  cn(
-                    !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
-                    !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
-                  )
-                "
+                v-if="section === 'workspace'"
+                class="flex min-w-0 flex-1 flex-col overflow-hidden"
               >
-                <slot name="topmenu" :sidebar-panel-visible />
-              </div>
-
-              <SplitterGroup
-                data-testid="graph-canvas-gutter"
-                :class="
-                  cn(
-                    'pointer-events-none mb-(--comfy-canvas-gutter) h-auto flex-1 border-none bg-transparent',
-                    !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
-                    !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
-                  )
-                "
-                direction="vertical"
-                style="width: auto"
-                @layout="saveBottomPanelLayout"
-              >
-                <SplitterPanel
-                  id="graph-canvas-panel"
-                  :order="1"
-                  :default-size="bottomPanelDefaultSizes[0]"
-                  class="graph-canvas-panel relative overflow-visible [anchor-name:--graph-canvas-panel]"
-                >
-                  <slot name="graph-canvas-panel" />
-                </SplitterPanel>
-                <SplitterResizeHandle
-                  :disabled="!bottomPanelRendered"
-                  :tabindex="bottomPanelRendered ? 0 : -1"
+                <div
                   :class="
                     cn(
-                      'pointer-events-auto translate-y-1 rounded-t-lg',
-                      !bottomPanelRendered && 'hidden'
+                      !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
+                      !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
                     )
                   "
-                  @dragging="!$event && flushLayouts()"
-                />
-                <SplitterPanel
-                  v-show="bottomPanelRendered"
-                  id="bottom-panel"
-                  :order="2"
-                  :default-size="bottomPanelDefaultSizes[1]"
-                  class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
                 >
-                  <slot name="bottom-panel" />
-                </SplitterPanel>
-              </SplitterGroup>
-            </div>
+                  <slot name="topmenu" :sidebar-panel-visible />
+                </div>
 
-            <slot
-              name="agent-panel"
-              :has-opaque-neighbor="false"
-              :dock-side="agentDockSide"
-            />
+                <SplitterGroup
+                  data-testid="graph-canvas-gutter"
+                  :class="
+                    cn(
+                      'pointer-events-none mb-(--comfy-canvas-gutter) h-auto flex-1 border-none bg-transparent',
+                      !graphMeetsAgentOnLeft && 'ml-(--comfy-canvas-gutter)',
+                      !graphMeetsAgentOnRight && 'mr-(--comfy-canvas-gutter)'
+                    )
+                  "
+                  direction="vertical"
+                  style="width: auto"
+                  @layout="saveBottomPanelLayout"
+                >
+                  <SplitterPanel
+                    id="graph-canvas-panel"
+                    :order="1"
+                    :default-size="bottomPanelDefaultSizes[0]"
+                    class="graph-canvas-panel relative overflow-visible [anchor-name:--graph-canvas-panel]"
+                  >
+                    <slot name="graph-canvas-panel" />
+                  </SplitterPanel>
+                  <SplitterResizeHandle
+                    :disabled="!bottomPanelRendered"
+                    :tabindex="bottomPanelRendered ? 0 : -1"
+                    :class="
+                      cn(
+                        'pointer-events-auto translate-y-1 rounded-t-lg',
+                        !bottomPanelRendered && 'hidden'
+                      )
+                    "
+                    @dragging="!$event && flushLayouts()"
+                  />
+                  <SplitterPanel
+                    v-show="bottomPanelRendered"
+                    id="bottom-panel"
+                    :order="2"
+                    :default-size="bottomPanelDefaultSizes[1]"
+                    class="bottom-panel pointer-events-auto max-w-full overflow-x-auto rounded-lg border bg-background focus-visible:outline-hidden"
+                  >
+                    <slot name="bottom-panel" />
+                  </SplitterPanel>
+                </SplitterGroup>
+              </div>
+
+              <slot
+                v-else
+                name="agent-panel"
+                :has-opaque-neighbor="false"
+                :dock-side="agentDockSide"
+              />
+            </template>
           </SplitterPanel>
 
           <SplitterResizeHandle
@@ -288,6 +292,12 @@ const oppositeSidePanelVisible = computed(
 
 const agentDockSide = computed<'left' | 'right'>(() =>
   sidebarLocation.value === 'right' ? 'left' : 'right'
+)
+
+const mainPanelSections = computed(() =>
+  sidebarLocation.value === 'right'
+    ? (['agent', 'workspace'] as const)
+    : (['workspace', 'agent'] as const)
 )
 
 const agentPanelDocked = computed(

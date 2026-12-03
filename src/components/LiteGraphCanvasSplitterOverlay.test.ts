@@ -337,7 +337,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(agentPanelStore.width).toBe(widthWithoutProperties)
   })
 
-  it('flips agent dock side when sidebar moves to the right', async () => {
+  it('flips agent dock side and DOM order without remounting when sidebar moves to the right', async () => {
     const settingStore = useSettingStore()
     settingStore.$patch({
       settingValues: {
@@ -355,13 +355,18 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     render(LiteGraphCanvasSplitterOverlay, {
       slots: {
+        topmenu: '<button type="button">Run</button>',
         'agent-panel': `
           <template #agent-panel="{ dockSide, hasOpaqueNeighbor }">
-            <div
-              data-testid="agent-slot-props"
-              :data-dock-side="dockSide"
-              :data-opaque="String(hasOpaqueNeighbor)"
-            />
+            <Teleport to="body" :disabled="true">
+              <div
+                data-testid="agent-slot-props"
+                :data-dock-side="dockSide"
+                :data-opaque="String(hasOpaqueNeighbor)"
+              >
+                <input aria-label="Agent draft" />
+              </div>
+            </Teleport>
           </template>
         `,
         'right-side-panel': '<div data-testid="properties-probe" />'
@@ -372,17 +377,123 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     })
 
     const probe = screen.getByTestId('agent-slot-props')
+    const runButton = screen.getByRole('button', { name: 'Run' })
+    const agentDraft = screen.getByRole('textbox', { name: 'Agent draft' })
+    await fireEvent.update(agentDraft, 'keep me')
+
     expect(probe).toHaveAttribute('data-dock-side', 'right')
     expect(probe).toHaveAttribute('data-opaque', 'false')
+    expect(
+      runButton.compareDocumentPosition(probe) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
 
     settingStore.$patch({
       settingValues: { 'Comfy.Sidebar.Location': 'right' }
     })
     await nextTick()
 
+    expect(screen.getByTestId('agent-slot-props')).toBe(probe)
     expect(probe).toHaveAttribute('data-dock-side', 'left')
     expect(probe).toHaveAttribute('data-opaque', 'false')
+    expect(agentDraft).toHaveValue('keep me')
+    expect(
+      runButton.compareDocumentPosition(probe) &
+        Node.DOCUMENT_POSITION_PRECEDING
+    ).toBeTruthy()
+
+    settingStore.$patch({
+      settingValues: { 'Comfy.Sidebar.Location': 'left' }
+    })
+    await nextTick()
+
+    expect(screen.getByTestId('agent-slot-props')).toBe(probe)
+    expect(probe).toHaveAttribute('data-dock-side', 'right')
+    expect(agentDraft).toHaveValue('keep me')
+    expect(
+      runButton.compareDocumentPosition(probe) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
+
+  it.for([
+    {
+      sidebarLocation: 'right' as const,
+      expectedOrder: [
+        'Properties control',
+        'Agent control',
+        'Run control',
+        'Canvas control',
+        'Sidebar control'
+      ]
+    },
+    {
+      sidebarLocation: 'left' as const,
+      expectedOrder: [
+        'Sidebar control',
+        'Run control',
+        'Canvas control',
+        'Agent control',
+        'Properties control'
+      ]
+    }
+  ])(
+    'moves keyboard Tab focus in visual panel order when sidebar is on the $sidebarLocation',
+    async ({ sidebarLocation, expectedOrder }) => {
+      const settingStore = useSettingStore()
+      settingStore.$patch({
+        settingValues: {
+          'Comfy.Sidebar.Location': sidebarLocation,
+          'Comfy.UseNewMenu': 'Top',
+          'Comfy.RightSidePanel.IsOpen': true
+        }
+      })
+
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        { id: 'probe', title: 'Probe', type: 'custom', render: () => {} }
+      ]
+      sidebarTabStore.activeSidebarTabId = 'probe'
+
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      })
+
+      render(LiteGraphCanvasSplitterOverlay, {
+        slots: {
+          'side-bar-panel': '<button type="button">Sidebar control</button>',
+          topmenu: '<button type="button">Run control</button>',
+          'graph-canvas-panel': '<button type="button">Canvas control</button>',
+          'agent-panel': '<button type="button">Agent control</button>',
+          'right-side-panel':
+            '<button type="button">Properties control</button>'
+        },
+        global: {
+          plugins: [getActivePinia()!, i18n]
+        }
+      })
+
+      const user = userEvent.setup()
+      const visited: string[] = []
+      const expectedSet = new Set(expectedOrder)
+
+      for (
+        let step = 0;
+        step < 20 && visited.length < expectedOrder.length;
+        step++
+      ) {
+        await user.tab()
+        const label = document.activeElement?.textContent.trim()
+        if (label && expectedSet.has(label) && !visited.includes(label)) {
+          visited.push(label)
+        }
+      }
+
+      expect(visited).toEqual(expectedOrder)
+    }
+  )
 
   it('scales side panel minimums proportionally to protect the center panel across sidebar sides and select mode', async () => {
     const resizeCallbacks = new Map<Element, ResizeObserverCallback>()

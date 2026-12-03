@@ -66,16 +66,23 @@ describe('the graph-side agent panel mount', () => {
       const properties = screen.getByTestId('properties-content')
 
       expect(dock).toHaveAttribute('data-dock-side', expectedDockSide)
-      expect(
-        workspace.compareDocumentPosition(dock) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy()
 
-      const relation = properties.compareDocumentPosition(dock)
+      const workspaceRelation = workspace.compareDocumentPosition(dock)
+      const propertiesRelation = properties.compareDocumentPosition(dock)
       if (sidebarLocation === 'left') {
-        expect(relation & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+        expect(
+          workspaceRelation & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+        expect(
+          propertiesRelation & Node.DOCUMENT_POSITION_PRECEDING
+        ).toBeTruthy()
       } else {
-        expect(relation & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(
+          workspaceRelation & Node.DOCUMENT_POSITION_PRECEDING
+        ).toBeTruthy()
+        expect(
+          propertiesRelation & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
       }
     }
   )
