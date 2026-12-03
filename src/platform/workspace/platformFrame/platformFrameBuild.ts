@@ -2,6 +2,7 @@ import type { zWorkspaceDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 type BuildStarted = Extract<FrameMessage, { type: 'build-started' }>
@@ -81,7 +82,10 @@ export function startFollowing(
 export function listedBuildStage(
   deployment: ListedDeployment
 ): BuildStage | null {
-  return LISTED_BUILD_STAGES[deployment.status] ?? null
+  return pendingServerFact(
+    'BE-28271',
+    LISTED_BUILD_STAGES[deployment.status] ?? null
+  )
 }
 
 export function listedCreatedAt(deployment: ListedDeployment): number {
@@ -95,8 +99,7 @@ export function followingListed(
   now = Date.now()
 ): FollowedBuild | null {
   const { build_id: buildId, release_version: version } = deployment
-  if (deployment.status !== 'queued' || !buildId || !version) return null
-  if (isStale({ startedAt: listedCreatedAt(deployment) }, now)) return null
+  if (!buildId || !version || !isListedNewBuild(deployment, now)) return null
   return {
     ...owner,
     kind: 'new',
@@ -118,8 +121,20 @@ export function followingListed(
   }
 }
 
+function isListedNewBuild(deployment: ListedDeployment, now: number): boolean {
+  return pendingServerFact(
+    'BE-28271',
+    deployment.status === 'queued' &&
+      !isStale({ startedAt: listedCreatedAt(deployment) }, now)
+  )
+}
+
 export function isListedInFlight(deployment: ListedDeployment): boolean {
-  return deployment.status in LISTED_BUILD_STAGES
+  return listedBuildStage(deployment) !== null
+}
+
+export function listedReleaseKey(deployment: ListedDeployment): string {
+  return `${deployment.deployment_id}:${deployment.release_id}`
 }
 
 export function buildingName(build: FollowedBuild): string {

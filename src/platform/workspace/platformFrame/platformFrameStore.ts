@@ -34,6 +34,7 @@ import {
   keepBuild,
   keepParked,
   listedBuildStage,
+  listedReleaseKey,
   listedCreatedAt,
   keepStartedHere,
   keepTold,
@@ -125,6 +126,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   let parked: ParkedBuild[] = []
   const toldReleases = new Set<string>(readTold())
   const startedHere = new Set<string>(readStartedHere())
+  const settledReleases = new Set<string>()
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -633,6 +635,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const now = Date.now()
     return [...pickStore.deployments]
       .filter((deployment) => !startedHere.has(deployment.deployment_id))
+      .filter(
+        (deployment) => !settledReleases.has(listedReleaseKey(deployment))
+      )
       .sort((a, b) => listedCreatedAt(a) - listedCreatedAt(b))
       .map((deployment) => followingListed(deployment, owner, now))
       .filter(
@@ -656,6 +661,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
       }
     }
     if (changed) keepStartedHere(startedHere)
+  }
+
+  function noteSettled(deployments: readonly WorkspaceDeployment[]) {
+    for (const deployment of deployments)
+      if (!isListedInFlight(deployment))
+        settledReleases.add(listedReleaseKey(deployment))
   }
 
   function isFrameFree(): boolean {
@@ -682,7 +693,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function followListed(): boolean {
-    noteStartedHere(useDeploymentPickStore().deployments)
+    const { deployments } = useDeploymentPickStore()
+    noteStartedHere(deployments)
+    noteSettled(deployments)
     if (resume()) return true
     const origin = platformFrameOrigin()
     if (!isResumable() || origin === null) return false

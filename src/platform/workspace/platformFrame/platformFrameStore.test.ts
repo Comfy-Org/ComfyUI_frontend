@@ -2477,6 +2477,28 @@ describe('following a build another editor started', () => {
     expect(store.session).toBeNull()
   })
 
+  it('does not read a restart of a deployment this tab saw stopped as a new build', () => {
+    const { pickStore } = listedOnLoad([{ ...BUILDING, status: 'stopped' }])
+    const store = usePlatformFrameStore()
+    expect(store.followListed()).toBe(false)
+
+    pickStore.state = listing([BUILDING])
+
+    expect(store.followListed()).toBe(false)
+    expect(store.build).toBeNull()
+  })
+
+  it('follows a new release of a deployment this tab saw stopped on an earlier one', () => {
+    const { pickStore } = listedOnLoad([{ ...BUILDING, status: 'stopped' }])
+    const store = usePlatformFrameStore()
+    store.followListed()
+
+    pickStore.state = listing([{ ...BUILDING, release_id: 'r-8' }])
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-8' })
+  })
+
   it('tells the build this tab started once, before its deployment is known', async () => {
     const { pickStore, load } = listedOnLoad([])
     const store = usePlatformFrameStore()
