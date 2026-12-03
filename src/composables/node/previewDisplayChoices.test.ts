@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  createTestRootGraph,
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { app } from '@/scripts/app'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
@@ -80,6 +84,30 @@ describe(previewFitChoice, () => {
       choice?.choose()
 
       expect(previewFitsMedia(node)).toBe(fitsAfterChoosing ?? fits)
+    }
+  )
+
+  it('is not offered on a SaveVideo node outside Vue node mode', () => {
+    addSaveVideoDef()
+    const rootGraph = createTestRootGraph()
+    const node = new LGraphNode('SaveVideo', 'SaveVideo')
+    rootGraph.add(node)
+    Object.assign(app, { rootGraph })
+
+    expect(previewFitChoice(node)).toBeUndefined()
+  })
+
+  it.for<PreviewDisplay>(['auto', 'shown'])(
+    'does not offer to start fitting a subgraph node showing %s, whose exposed previews it cannot fit',
+    (display) => {
+      LiteGraph.vueNodesMode = true
+      const subgraph = createTestSubgraph()
+      const host = createTestSubgraphNode(subgraph)
+      subgraph.rootGraph.add(host)
+      Object.assign(app, { rootGraph: subgraph.rootGraph })
+      setPreviewDisplay(host, display)
+
+      expect(previewFitChoice(host)).toBeUndefined()
     }
   )
 })

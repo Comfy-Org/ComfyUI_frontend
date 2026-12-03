@@ -68,7 +68,7 @@ export function previewDisplayChoices(node: LGraphNode): Array<{
   )
 }
 
-/** The choice to start or stop sizing `node` to its preview media while it is resized, offered only in Vue node mode. */
+/** The choice to start or stop sizing `node` to its preview media while it is resized, offered only in Vue node mode and never started on a subgraph node. */
 export function previewFitChoice(node: LGraphNode):
   | {
       id: NodeMenuItemId
@@ -88,11 +88,9 @@ export function previewFitChoice(node: LGraphNode):
         useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
       }
     }
+  if (node.isSubgraphNode()) return undefined
   const display = chosenPreviewDisplay(node)
-  if (
-    display === 'hidden' ||
-    (display === 'auto' && !node.isSubgraphNode() && !canHavePreview(node))
-  )
+  if (display === 'hidden' || (display === 'auto' && !canHavePreview(node)))
     return undefined
   return {
     id: 'previewFit',
