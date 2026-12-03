@@ -514,7 +514,7 @@ export const useLitegraphService = () => {
             registered,
             title,
             type,
-            graph = useApp().rootGraph
+            graph = useApp().rootGraphOrUndefined ?? subgraph.rootGraph
           }) => {
             const ownedSubgraph = graph.rootGraph.subgraphs.get(subgraphId)
             if (!ownedSubgraph) {
@@ -578,12 +578,7 @@ export const useLitegraphService = () => {
             ? titleOrInput
             : constructionContext?.input
         const targetGraph =
-          input?.graph ??
-          useApp().rootGraphOrUndefined ??
-          input?.subgraph.rootGraph
-        if (!targetGraph) {
-          throw new TypeError('Subgraph node requires a target graph')
-        }
+          input?.graph ?? useApp().rootGraphOrUndefined ?? subgraph.rootGraph
         const ownedSubgraph =
           input?.subgraph ?? targetGraph.rootGraph.subgraphs.get(subgraphId)
         if (!ownedSubgraph) {

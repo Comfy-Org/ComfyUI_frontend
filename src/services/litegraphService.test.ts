@@ -547,6 +547,44 @@ describe('useLitegraphService().registerSubgraphNodeDef ownership', () => {
   })
 })
 
+describe('useLitegraphService() subgraph construction before app startup', () => {
+  it.for([
+    {
+      path: 'title-only constructor',
+      subgraphId: '00000000-0000-4000-8000-000000000140',
+      construct: (type: string) => {
+        const NodeType = LiteGraph.registered_node_types[type]
+        assert.exists(NodeType)
+        return new NodeType('Startup')
+      }
+    },
+    {
+      path: 'createNode',
+      subgraphId: '00000000-0000-4000-8000-000000000141',
+      construct: (type: string) => LiteGraph.createNode(type)
+    }
+  ])(
+    'binds to the registration owner via $path',
+    ({ subgraphId, construct }) => {
+      const subgraph = createTestRootGraph().createSubgraph(
+        createTestSubgraphData({ id: subgraphId })
+      )
+      useLitegraphService().registerSubgraphNodeDef(
+        createNodeDefV1({ name: subgraphId }),
+        subgraph,
+        subgraphInstanceData(subgraphId)
+      )
+      Reflect.set(app, 'rootGraph', undefined)
+      Reflect.set(app, 'rootGraphOrUndefined', undefined)
+
+      const node = construct(subgraphId)
+
+      assert.instanceOf(node, SubgraphNode)
+      expect(node.subgraph).toBe(subgraph)
+    }
+  )
+})
+
 describe('useLitegraphService().getCanvasCenter', () => {
   it('returns origin when canvas is not yet initialised', () => {
     app.canvas.ds.visible_area.set([10, 20, 200, 100])
