@@ -6734,6 +6734,13 @@ describe('useAgentSession (v1 composition root)', () => {
     async (mode) => {
       vi.useFakeTimers()
       try {
+        const timing = {
+          idle: { replay: 1_000, nextPoll: 2_001 },
+          'replay during answer': { replay: 1_000, nextPoll: 4_000 },
+          'replay before answer': { replay: 1_000, nextPoll: 2_001 },
+          'remount during answer': { replay: 1_000, nextPoll: 2_001 },
+          'replay during confirmed poll': { replay: 3_000, nextPoll: 4_000 }
+        }[mode]
         const oldAskId = 'turn-1:call-1'
         const newer = {
           ...parkedRow(),
@@ -6788,9 +6795,7 @@ describe('useAgentSession (v1 composition root)', () => {
           remounted.status(false)
           remounted.status(true)
         }
-        await vi.advanceTimersByTimeAsync(
-          mode === 'replay during confirmed poll' ? 3_000 : 1_000
-        )
+        await vi.advanceTimersByTimeAsync(timing.replay)
         receiveSocketFrame(runApproval('msg-1'))
         if (mode === 'replay before answer')
           answering = session.answerAsk(oldAskId, { selected: ['run'] })
@@ -6803,11 +6808,7 @@ describe('useAgentSession (v1 composition root)', () => {
           )
           await expect(answering).resolves.toBe(false)
         }
-        await vi.advanceTimersByTimeAsync(
-          slowRejection || mode === 'replay during confirmed poll'
-            ? 4_000
-            : 2_001
-        )
+        await vi.advanceTimersByTimeAsync(timing.nextPoll)
         expect(approvalParts(session).map((part) => part.askId)).toEqual([
           oldAskId
         ])
