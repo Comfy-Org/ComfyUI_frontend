@@ -215,6 +215,23 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
       await openFollowedChat(latest, operation, workflowId)
   }
 
+  async function openChatForWorkflow(
+    workflowId: string,
+    operation: FollowOperation
+  ): Promise<void> {
+    const boundId = deps.nonStaleBoundCloudIdFor?.(operation.workflow)
+    if (
+      latestChatFor(workflowId) === undefined &&
+      boundId !== undefined &&
+      boundId !== workflowId
+    ) {
+      if ((await refreshForFollow(boundId, operation)) && isCurrent(operation))
+        await openLatestChat(boundId, operation)
+      return
+    }
+    await openLatestChat(workflowId, operation)
+  }
+
   async function followTab(workflow: ComfyWorkflow): Promise<void> {
     dispatch({ type: 'requested', workflow, heldBack: heldBack(workflow) })
     const operation = state.value
@@ -227,18 +244,7 @@ export function useAgentWorkflowChatFollow(deps: FollowDeps) {
         !isCurrent(operation)
       )
         return
-      const boundId = deps.nonStaleBoundCloudIdFor?.(workflow)
-      if (
-        latestChatFor(workflowId) === undefined &&
-        boundId !== undefined &&
-        boundId !== workflowId &&
-        (await refreshForFollow(boundId, operation)) &&
-        isCurrent(operation)
-      ) {
-        await openLatestChat(boundId, operation)
-        return
-      }
-      await openLatestChat(workflowId, operation)
+      await openChatForWorkflow(workflowId, operation)
     } finally {
       dispatch({ type: 'finished', generation: operation.generation })
     }

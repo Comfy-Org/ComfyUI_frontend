@@ -74,7 +74,10 @@ import Menu from '@/components/ui/menu/Menu.vue'
 import type { MenuItemAction } from '@/components/ui/menu/types'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import {
+  ComfyWorkflow,
+  useWorkflowStore
+} from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
 import { useCommandStore } from '@/stores/commandStore'
@@ -127,9 +130,11 @@ const rename = async (
     } else if (workflowStore.activeWorkflow) {
       try {
         const suffix = getWorkflowSuffix(workflowStore.activeWorkflow.suffix)
+        const directory = workflowStore.activeWorkflow.directory
+        const prefix = directory ? `${directory}/` : ComfyWorkflow.basePath
         await workflowService.renameWorkflow(
           workflowStore.activeWorkflow,
-          `${workflowStore.activeWorkflow.directory}/${ensureWorkflowSuffix(newName, suffix)}`
+          prefix + ensureWorkflowSuffix(newName, suffix)
         )
       } catch (error) {
         console.error(error)
