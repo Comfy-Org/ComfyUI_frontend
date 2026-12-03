@@ -25,6 +25,9 @@ function renderHost(delayDuration?: number) {
           <div data-node-tooltip="">empty</div>
           <div data-node-tooltip="" data-node-tooltip-title="">empty title</div>
           <div data-node-tooltip="" data-node-tooltip-title="Full title">titled</div>
+          <div data-node-tooltip="Row tip">
+            <span data-node-tooltip-title="Full label">label</span>
+          </div>
           <SharedNodeTooltip v-if="mounted" :delay-duration />
         </TooltipProvider>
       </div>
@@ -106,6 +109,15 @@ describe('SharedNodeTooltip', () => {
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Full title')
+  })
+
+  it('shows a titled element with the text of the element around it', async () => {
+    const { user } = renderHost()
+
+    await user.hover(screen.getByText('label'))
+    await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Full label Row tip')
   })
 
   it('shows the new text when the hovered element changes it', async () => {

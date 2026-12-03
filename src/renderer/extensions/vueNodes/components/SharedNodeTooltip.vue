@@ -42,7 +42,9 @@ const target = shallowRef<HTMLElement | null>(null)
 
 function readTarget() {
   const dataset = target.value?.dataset
-  text.value = dataset?.nodeTooltip ?? ''
+  text.value =
+    target.value?.closest<HTMLElement>('[data-node-tooltip]')?.dataset
+      .nodeTooltip ?? ''
   title.value = dataset?.nodeTooltipTitle ?? ''
   const requested = dataset?.nodeTooltipSide
   side.value = isSide(requested) ? requested : 'top'
