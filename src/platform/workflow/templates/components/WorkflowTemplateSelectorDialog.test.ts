@@ -29,14 +29,19 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker(askAgentPort?: AskAgentPort, initialCategory?: string) {
+function renderPicker(
+  askAgentPort?: AskAgentPort,
+  initialCategory?: string,
+  { initialTemplate }: { initialTemplate?: string } = {}
+) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
   const afterClose = vi.fn()
   useWorkflowTemplateSelectorDialog().show('appbuilder', {
     afterClose,
-    initialCategory
+    initialCategory,
+    initialTemplate
   })
   render(
     defineComponent({
@@ -204,6 +209,16 @@ describe('template picker close lifecycle', () => {
     ).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ template_selected: row.loaded })
     )
+  })
+
+  it('opens the initial template as if it had been picked', async () => {
+    vi.mocked(app.loadGraphData).mockResolvedValue(true)
+    const { afterClose } = renderPicker(undefined, undefined, {
+      initialTemplate: 'example'
+    })
+
+    await waitFor(() => expect(afterClose).toHaveBeenCalledOnce())
+    expect(app.loadGraphData).toHaveBeenCalledOnce()
   })
 
   it('keeps the picker open after a fetch failure', async () => {

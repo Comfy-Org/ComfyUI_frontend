@@ -54,7 +54,12 @@ export const useWorkflowTemplateSelectorDialog = () => {
 
   function show(
     source: TemplateLibraryMetadata['source'] = 'command',
-    options?: { initialCategory?: string; afterClose?: () => void }
+    options?: {
+      initialCategory?: string
+      /** Opens straight to this template, on its detail view when it has one. */
+      initialTemplate?: string
+      afterClose?: () => void
+    }
   ) {
     useTelemetry()?.trackTemplateLibraryOpened({ source })
 
@@ -79,7 +84,8 @@ export const useWorkflowTemplateSelectorDialog = () => {
           hide()
           options?.afterClose?.()
         },
-        initialCategory
+        initialCategory,
+        initialTemplate: options?.initialTemplate
       }
     })
   }
