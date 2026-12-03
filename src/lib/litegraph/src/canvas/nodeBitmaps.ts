@@ -39,6 +39,7 @@ interface NodeBitmap {
   surface: HTMLCanvasElement
   bounds: [number, number, number, number]
   zoom: number
+  dpr: number
   look: number
   pixels: number
 }
@@ -84,7 +85,7 @@ class NodeBitmapCache {
 
     const look = nodeLook(lgCanvas, node)
     const bitmap = this.bitmaps.get(node)
-    const current = bitmap?.look === look
+    const current = bitmap?.look === look && bitmap.dpr === lgCanvas.dpr
     if (!current || bitmap.zoom !== zoom) {
       this.queue.add(node)
       this.slices.request()
@@ -115,7 +116,6 @@ class NodeBitmapCache {
       if (node.graph !== lgCanvas.graph || drawsLive(lgCanvas, node)) continue
       this.store(node, this.render(node))
     }
-    if (this.queue.size === 0) lgCanvas.setDirty(true, false)
     return this.queue.size > 0
   }
 
@@ -140,6 +140,7 @@ class NodeBitmapCache {
       surface,
       bounds,
       zoom,
+      dpr: lgCanvas.dpr,
       look,
       pixels: width * height
     }

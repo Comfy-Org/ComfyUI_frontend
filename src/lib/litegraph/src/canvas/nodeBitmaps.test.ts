@@ -137,6 +137,27 @@ describe('drawNodeBitmap', () => {
     expect(drawLive).toHaveBeenCalledTimes(2)
   })
 
+  it('draws live after the screen pixel ratio changes, until a new picture is made', () => {
+    drawNodeBitmap(canvas, node, ctx)
+    settle()
+    canvas.dpr = 2
+
+    pan()
+    expect(drawNodeBitmap(canvas, node, ctx)).toBe(false)
+    settle()
+    pan()
+    expect(drawNodeBitmap(canvas, node, ctx)).toBe(true)
+  })
+
+  it('does not ask for a redraw when it finishes pictures, so a still view stays idle', () => {
+    const setDirty = vi.spyOn(canvas, 'setDirty')
+    node.size = [5000, 5000]
+    drawNodeBitmap(canvas, node, ctx)
+    settle()
+
+    expect(setDirty).not.toHaveBeenCalled()
+  })
+
   it('draws a node live while its upload spinner turns', () => {
     node.isUploading = true
     drawNodeBitmap(canvas, node, ctx)
