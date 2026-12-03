@@ -28,7 +28,12 @@ export function useRowStates() {
         : { hover: 'hover:bg-muted/50', active: 'bg-muted hover:bg-muted' }
     return {
       ...fills,
-      tile: isB ? 'bg-secondary' : undefined
+      // In dark, a hovered row is about the charcoal of bg-secondary, so
+      // the tile tints the foreground while its row is hovered or active,
+      // stacking on the row's own tint to stay a step apart.
+      tile: isB
+        ? 'bg-secondary group-hover/row:bg-foreground/10 group-data-active/row:bg-foreground/10'
+        : undefined
     }
   })
 }
