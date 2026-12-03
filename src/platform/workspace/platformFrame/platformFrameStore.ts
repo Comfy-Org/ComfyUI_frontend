@@ -113,6 +113,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   )
   let buildNotice: ToastId | undefined
   let parked: ParkedBuild[] = []
+  const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -196,11 +197,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     build.value = null
     buildSessionId.value = null
     parked = []
+    parkedBuilds.value = []
     isHidden.value = false
   }
 
   function setParked(next: ParkedBuild[]) {
     parked = next
+    parkedBuilds.value = next.map((entry) => entry.build)
     keepParked(next.map((entry) => entry.build))
   }
 
@@ -348,6 +351,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!isAvailable() || origin === null) return false
     const asked = parked.find(
       (waiting) =>
+        !isStale(waiting.build) &&
         isForBuild(request, waiting.build) &&
         isOwnedBy(waiting.build, currentOwner())
     )
@@ -358,7 +362,8 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (!isInFlight(build.value)) takeParked()
     const current = build.value
     if (current && isInFlight(current) && isOwnedBy(current, currentOwner())) {
-      if (isForBuild(request, current)) showBuild(current, origin)
+      if (isForBuild(request, current) && !isStale(current))
+        showBuild(current, origin)
       else openBesideBuild(request, origin, entry)
       return true
     }
@@ -389,6 +394,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     ownedNotices.clear()
     buildNotice = undefined
     parked = []
+    parkedBuilds.value = []
     forgetBuildModels()
     if (!session.value) return
     forgetBuild()
@@ -833,6 +839,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isSignedOut,
     isUnanswered,
     build,
+    parkedBuilds,
     followsBuild,
     isHidden,
     isAvailable,

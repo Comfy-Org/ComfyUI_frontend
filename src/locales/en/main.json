@@ -5732,6 +5732,8 @@
     "addToDeploymentBuild": "Add these to {deployment}'s build on Platform, then deploy a new version.",
     "editBuildOnPlatform": "Edit build on Platform",
     "addMissingItems": "Add missing items to Build",
+    "buildingVersion": "Building v{version}",
+    "deployingVersion": "Deploying v{version}",
     "openBuildsOnPlatform": "Open Builds on Platform",
     "addMissingModelsToBuild": "Add the missing models to the build",
     "severityCountsStatus": "{errors} blocking, {setup} setup required",

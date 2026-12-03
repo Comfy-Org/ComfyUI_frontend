@@ -1733,6 +1733,40 @@ describe('following a build after the dialog closes', () => {
     expect(toastTitles()).toHaveLength(1)
   })
 
+  it('starts the asked update instead of showing a build that has run past the age limit', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { store } = startBuild()
+    store.dismiss()
+    vi.setSystemTime(Date.now() + KEPT_BUILD_MAX_AGE_MS + 60_000)
+
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+    expect(store.followsBuild).toBe(false)
+  })
+
+  it('keeps a recent parked build when a build past the age limit is set aside for another deployment', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const startedAt = Date.now()
+    const first = startBuild()
+    vi.setSystemTime(startedAt + 90 * 60_000)
+    first.store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const { frame } = framedWindow()
+    first.store.attach(frame)
+    receive(SECOND, frame)
+    const { store } = first
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+    store.dismiss()
+    vi.setSystemTime(startedAt + KEPT_BUILD_MAX_AGE_MS + 60_000)
+
+    store.open({ step: 'update', deploymentId: 'dep-3' }, 'errors_panel')
+
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-7' })
+    ])
+  })
+
   it('clears the ready notice of a parked build resumed after a reload once another account takes over', async () => {
     vi.useFakeTimers()
     const { store, load } = startSecondBuildBeside()
