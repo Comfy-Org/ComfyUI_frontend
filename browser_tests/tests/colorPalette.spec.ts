@@ -388,7 +388,7 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
         comfyPage.vueNodes.getInputNumberControls(
           comfyPage.vueNodes.getWidgetRowByLabel('Save Animated WEBP', 'fps')
         )
-      await expect(input).toHaveValue('6')
+      await expect(input).toHaveValue('6.00')
 
       const { height } = (await decrementButton.boundingBox())!
       await decrementButton.click({ position: { x: 1, y: height / 2 } })

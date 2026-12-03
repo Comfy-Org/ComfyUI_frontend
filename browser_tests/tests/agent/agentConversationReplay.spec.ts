@@ -186,7 +186,7 @@ test.describe(
           agentConversation.vueNodes
             .getNodeByTitle('KSampler')
             .getByRole('spinbutton', { name: 'cfg', exact: true })
-        ).toHaveValue('5')
+        ).toHaveValue('5.0')
 
         const sampler = agentConversation.vueNodes
           .getNodeLocator('3')
