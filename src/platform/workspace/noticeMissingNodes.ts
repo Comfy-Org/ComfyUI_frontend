@@ -100,12 +100,7 @@ async function offerCustomDeployment(
   }
 }
 
-/**
- * Shows the error overlay for the open workflow's missing nodes and, once per
- * page, the deployment dialog over it when it has an offer to create or switch
- * to a Custom Build. A reopened workflow gets the dialog only to switch to a build that runs
- * it; otherwise the error overlay alone makes the offer.
- */
+/** Shows the error overlay for missing nodes and, once per page, the Custom Build dialog when it has an offer. */
 export async function noticeMissingNodes(
   nodeTypes: readonly MissingNodeType[],
   markFor: MarkFor,
