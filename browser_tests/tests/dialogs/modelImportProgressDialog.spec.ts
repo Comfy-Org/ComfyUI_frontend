@@ -273,16 +273,11 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
   test('a cancelled download whose task row is purged can still be dismissed', async ({
     comfyPage
   }) => {
-    // The store waits a real 10s before its first reconciliation, and this
-    // case has to observe that reconciliation rather than fake the clock: the
-    // toast does not render at all under an installed clock.
     test.setTimeout(60_000)
 
     const { page } = comfyPage
     const taskId = '1396cc07-bab2-4f12-9b54-741f83f9224d'
     const assetName = 'purged-model.safetensors'
-    // The backend accepts the cancellation, then purges the task row, so no
-    // terminal WS message and no successful poll will ever arrive.
     await page.route(`**/tasks/${taskId}`, async (route) => {
       if (route.request().method() === 'DELETE') {
         await route.fulfill({ status: 204 })
