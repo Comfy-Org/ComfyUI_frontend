@@ -157,14 +157,11 @@ test.describe('Node library sidebar V2', () => {
       const node = tab.getNode('KSampler (Advanced)')
       await expect(node).toBeVisible()
 
-      // Hover required: bookmark button uses opacity-0 → group-hover:opacity-100
       await node.hover()
 
       const bookmarkButton = node.getByRole('button', { name: 'Bookmark' })
       await expect(bookmarkButton).toBeVisible()
 
-      // clientWidth excludes the scrollbar, so checking against it proves the
-      // button sits inside the usable content area, not under the scrollbar.
       const scrollContainer = node.locator(
         'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " scrollbar-gutter-stable ")]'
       )
