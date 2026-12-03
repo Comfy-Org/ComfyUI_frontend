@@ -69,7 +69,7 @@ function createDeliveryAttempt(
       } catch (error) {
         reportError(error, {
           surface: 'platform',
-          errorType: 'message_delivery_timeout_outcome_failed'
+          errorType: 'error_recording_message_delivery_timeout_outcome'
         })
       }
     })
@@ -183,7 +183,7 @@ export async function prepareMessageDelivery(
   } catch (error) {
     reportError(error, {
       surface: 'platform',
-      errorType: 'message_delivery_slot_claim_failed'
+      errorType: 'error_claiming_message_delivery_slot'
     })
     const reason = 'slot_error'
     return {

@@ -519,7 +519,7 @@ describe('prepareMessageDelivery', () => {
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'deferred'])
     expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
       surface: 'platform',
-      errorType: 'message_delivery_slot_claim_failed'
+      errorType: 'error_claiming_message_delivery_slot'
     })
   })
 
@@ -547,5 +547,21 @@ describe('prepareMessageDelivery', () => {
       { kind: 'eligible', reason: undefined },
       { kind: 'deferred', reason: 'render_timeout' }
     ])
+  })
+
+  it('reports a throwing timeout emitter without reopening the attempt', async () => {
+    const failure = new Error('timeout telemetry failed')
+    const { attempt } = await readyWithSubscriber((event) => {
+      if (event.kind === 'deferred') throw failure
+    })
+
+    await vi.runAllTimersAsync()
+
+    await expect(attempt.released).resolves.toBe('render_timeout')
+    expect(attempt.confirmShown(NOW + 10_000)).toBe(false)
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
+      surface: 'platform',
+      errorType: 'error_recording_message_delivery_timeout_outcome'
+    })
   })
 })

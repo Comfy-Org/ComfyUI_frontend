@@ -68,6 +68,17 @@ describe('createAttemptTracker', () => {
     expect(t.canRecord(eligible.attemptId, 'completed')).toBe(false)
   })
 
+  it('drops the attempt when the eligible event cannot be emitted', () => {
+    let attemptId = ''
+    const t = createAttemptTracker({ installId: 'install-1' }, (event) => {
+      attemptId = event.attemptId
+      if (event.kind === 'eligible') throw new Error('emit failed')
+    })
+
+    expect(() => t.begin(MESSAGE, NOW)).toThrow('emit failed')
+    expect(t.record(attemptId, 'shown', NOW + 1)).toBeNull()
+  })
+
   it('never emits a render outcome without a shown event', () => {
     const { t } = tracker()
     const { attemptId } = t.begin(MESSAGE, NOW)
