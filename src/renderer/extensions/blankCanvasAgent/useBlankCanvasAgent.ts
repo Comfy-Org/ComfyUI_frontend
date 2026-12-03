@@ -228,9 +228,21 @@ export function useBlankCanvasAgent() {
 
   async function openSaved(row: SavedWorkflowRow): Promise<void> {
     if (!row.workflow) return
+    const leaving = workflowStore.activeWorkflow
+    // A tab left untouched (nothing on it) is closed when switching to one
+    // that is already open, so empty new tabs don't pile up.
+    const untouched =
+      row.open && leaving?.isTemporary === true && isRootGraphEmpty.value
+        ? leaving
+        : undefined
     await useWorkflowService().openWorkflow(row.workflow, {
       initiator: 'user'
     })
+    if (untouched && untouched !== row.workflow) {
+      await useWorkflowService().closeWorkflow(untouched, {
+        warnIfUnsaved: false
+      })
+    }
   }
 
   function browseAllTemplates(query = ''): void {

@@ -149,8 +149,9 @@ const versionOptions = [
   { value: 'b', label: label('versionB') }
 ] as const
 const chipSizeOptions = [
-  { value: 'lg', label: label('chipSizeLarge') },
-  { value: 'md', label: label('chipSizeMedium') }
+  { value: 'sm', label: label('chipSizeSmall') },
+  { value: 'md', label: label('chipSizeMedium') },
+  { value: 'lg', label: label('chipSizeLarge') }
 ] as const
 const chipTextOptions = [
   { value: 'default', label: label('chipTextDefault') },

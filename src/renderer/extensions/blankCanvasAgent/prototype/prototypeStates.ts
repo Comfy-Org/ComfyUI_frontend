@@ -13,7 +13,7 @@ type PrototypeLabels = 'sentence' | 'uppercase'
 type PrototypeSidePanel = 'hide' | 'show'
 type PrototypeThumbnailEdge = 'outline' | 'none'
 type PrototypeVersion = 'a' | 'b'
-type PrototypeChipSize = 'lg' | 'md'
+type PrototypeChipSize = 'lg' | 'md' | 'sm'
 type PrototypeChipText = 'default' | 'muted'
 
 const prototypeUser = ref<PrototypeUser>('real')
@@ -24,7 +24,7 @@ const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('a')
-const prototypeChipSize = ref<PrototypeChipSize>('lg')
+const prototypeChipSize = ref<PrototypeChipSize>('sm')
 const prototypeChipText = ref<PrototypeChipText>('default')
 
 // The app swaps the address for a workflow hash after loading, so the flag

@@ -35,7 +35,7 @@
           <template v-if="workflowFolder(row.path)" #subtitle>
             {{ workflowFolder(row.path) }}
           </template>
-          <template #trailing>{{ editedLabel(row.editedAt) }}</template>
+          <template #trailing>{{ recentLabel(row) }}</template>
         </BlankCanvasResultRow>
       </li>
     </ul>
@@ -64,7 +64,8 @@ import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gett
 
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import BlankCanvasTemplateResult from './BlankCanvasTemplateResult.vue'
-import { formatEditedAgo, workflowFolder } from './recentWorkflows'
+import { recentLabel } from './recentLabel'
+import { workflowFolder } from './recentWorkflows'
 import { useSectionLabelClass } from './sectionLabel'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
@@ -82,7 +83,8 @@ const emit = defineEmits<{
   browseTemplates: []
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+
 const sectionLabelClass = useSectionLabelClass()
 const { saved } = useSavedWorkflows()
 const rows = computed(() => saved.value.slice(0, LIST_ROWS))
@@ -91,15 +93,6 @@ const popular = computed(() =>
   resolveCuratedTemplates(templatesStore, POPULAR_ROWS)
 )
 const commandStore = useCommandStore()
-
-function editedLabel(editedAt: number): string {
-  const time = formatEditedAgo(editedAt, {
-    now: Date.now(),
-    justNow: t('blankCanvasAgent.justNow'),
-    locale: locale.value
-  })
-  return t('blankCanvasAgent.editedAgo', { time })
-}
 
 async function seeAllWorkflows(): Promise<void> {
   await commandStore.execute('Workspace.ToggleSidebarTab.workflows')

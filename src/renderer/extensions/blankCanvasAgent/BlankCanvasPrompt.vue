@@ -35,7 +35,7 @@
 
         <div
           ref="searchRef"
-          class="relative w-full max-w-xl"
+          :class="cn('relative w-full', START_SCREEN_COLUMN)"
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >
@@ -79,7 +79,7 @@
             @mousedown.prevent
             @ask="act({ kind: 'agent' })"
             @open="openTemplate"
-            @open-saved="openSaved"
+            @open-saved="openSavedRow"
             @browse-all="browseAllTemplates(query)"
           />
         </div>
@@ -91,7 +91,7 @@
         :loading-template-id="loadingTemplateId"
         :file-dragging="isDraggingFile"
         :file-button-in-header="fileButtonInTemplates"
-        @open-saved="openSaved"
+        @open-saved="openSavedRow"
         @open-template="openTemplate"
         @browse-templates="browseAllTemplates()"
         @start-blank="startBlank"
@@ -135,10 +135,14 @@ import BlankCanvasResults from './BlankCanvasResults.vue'
 import BlankCanvasSearchField from './BlankCanvasSearchField.vue'
 import BlankCanvasStartBody from './BlankCanvasStartBody.vue'
 import { useBlankCanvasAgent } from './useBlankCanvasAgent'
-import type { BlankCanvasTarget } from './useBlankCanvasSearch'
+import type {
+  BlankCanvasTarget,
+  SavedWorkflowRow
+} from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
 import { useSavedWorkflows } from './useSavedWorkflows'
 import { useStartScreenArea } from './prototype/startScreenArea'
+import { START_SCREEN_COLUMN } from './startScreenColumn'
 import { HIGHLIGHT_TARGET } from './resultHighlight'
 import { startScreenExitClasses } from './startScreenExit'
 import {
@@ -258,9 +262,24 @@ const recentsShown = ref(false)
 const fileButtonInTemplates = computed(
   () => prototypeStates.openFile.value === 'button' && !recentsShown.value
 )
+// Switching to another open tab leaves this one; the exit animation is
+// only for staying here, so it is skipped for that switch.
+const switchingTab = ref(false)
 const exitClasses = computed(() =>
-  startScreenExitClasses(prototypeStates.exit.value)
+  startScreenExitClasses(
+    switchingTab.value ? 'instant' : prototypeStates.exit.value
+  )
 )
+
+async function openSavedRow(row: SavedWorkflowRow): Promise<void> {
+  switchingTab.value = row.open === true
+  try {
+    await openSaved(row)
+  } finally {
+    await nextTick()
+    switchingTab.value = false
+  }
+}
 const { markStartScreen } = useShellTreatment()
 const screenId = Symbol('start screen')
 watch(visible, (shown) => markStartScreen(screenId, shown), { immediate: true })
@@ -274,7 +293,7 @@ async function act(target: BlankCanvasTarget | null): Promise<void> {
   if (!target || !isListShown.value) return
   if (target.kind === 'agent') await askAgent(query.value)
   else if (target.kind === 'seeAll') browseAllTemplates(query.value)
-  else if (target.kind === 'saved') await openSaved(target.row)
+  else if (target.kind === 'saved') await openSavedRow(target.row)
   else await openTemplate(target.template)
 }
 </script>

@@ -6550,7 +6550,8 @@
       "chipSizeMedium": "Medium",
       "chipText": "Chip text",
       "chipTextDefault": "Default",
-      "chipTextMuted": "Muted"
+      "chipTextMuted": "Muted",
+      "chipSizeSmall": "Small"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
@@ -6564,7 +6565,8 @@
     "composerPlaceholder": "Describe what you want to make",
     "composerLabel": "Message to the agent",
     "send": "Send",
-    "popularTemplates": "Popular templates"
+    "popularTemplates": "Popular templates",
+    "openInTab": "Open"
   },
   "agent": {
     "previewAsset": "Preview {name}",

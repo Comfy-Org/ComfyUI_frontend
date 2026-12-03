@@ -26,6 +26,8 @@ export interface SavedWorkflowRow {
   editedAt: number
   path?: string
   workflow: ComfyWorkflow | null
+  /** Already open in another tab; picking it switches there. */
+  open?: boolean
 }
 
 /** Something Enter or a click can act on: a row in the results list. */

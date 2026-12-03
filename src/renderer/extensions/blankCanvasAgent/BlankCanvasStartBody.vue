@@ -8,7 +8,13 @@
         cn(
           'pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
           // Large is 32px wider than Compact, from less side padding.
-          large && !versionB ? 'px-2' : 'px-6'
+          // B's column matches the search bar's max-w-xl; content-box keeps
+          // the side padding outside it so the edges line up.
+          versionB
+            ? cn('box-content w-auto px-6', START_SCREEN_COLUMN)
+            : large
+              ? 'px-2'
+              : 'px-6'
         )
       "
     >
@@ -45,6 +51,7 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import BlankCanvasRecentList from './BlankCanvasRecentList.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
+import { START_SCREEN_COLUMN } from './startScreenColumn'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
 /** The scrolling part of the start screen: version A's templates and Recents, or version B's Recent list. */

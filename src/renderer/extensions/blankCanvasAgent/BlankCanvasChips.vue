@@ -1,6 +1,11 @@
 <template>
   <div
-    class="flex flex-wrap items-center justify-center gap-2"
+    :class="
+      cn(
+        'flex w-full flex-wrap items-center justify-center gap-2',
+        START_SCREEN_COLUMN
+      )
+    "
     data-testid="blank-canvas-agent-chips"
   >
     <Button
@@ -21,7 +26,12 @@
       data-testid="blank-canvas-chip-ask"
       @click="emit('ask')"
     >
-      <i class="icon-[lucide--sparkles]" />
+      <!-- The same icon as the top bar's Agent button, filled while active. -->
+      <i
+        :class="
+          composing ? 'icon-[comfy--astroid-filled]' : 'icon-[lucide--astroid]'
+        "
+      />
       {{ t('blankCanvasAgent.askAgentChip') }}
     </Button>
     <Button
@@ -49,7 +59,10 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
+import { cn } from '@comfyorg/tailwind-utils'
+
 import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
+import { START_SCREEN_COLUMN } from './startScreenColumn'
 import { usePrototypeStates } from './prototype/prototypeStates'
 
 const { composing = false } = defineProps<{ composing?: boolean }>()

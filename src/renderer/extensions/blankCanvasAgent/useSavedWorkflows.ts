@@ -12,7 +12,7 @@ const RECENTS_LIMIT = 5
 /** The user's saved workflows, newest edit first, from the same /userdata sync as the Workflows sidebar. */
 export function useSavedWorkflows() {
   const workflowStore = useWorkflowStore()
-  const { user } = usePrototypeStates()
+  const { user, version } = usePrototypeStates()
 
   onMounted(() => void workflowStore.loadWorkflows())
 
@@ -28,15 +28,27 @@ export function useSavedWorkflows() {
         workflow: null
       }))
     }
-    const all = workflowStore.persistedWorkflows
+    // Version B also lists workflows open in other tabs, unsaved ones too,
+    // so picking one switches to its tab.
+    const active = workflowStore.activeWorkflow
+    const open =
+      version.value === 'b'
+        ? workflowStore.openWorkflows.filter((w) => w !== active)
+        : []
+    const openPaths = new Set(open.map((w) => w.path))
+    const all = [
+      ...workflowStore.persistedWorkflows,
+      ...open.filter((w) => w.isTemporary)
+    ]
     return pickRecentWorkflows(all, {
       limit: all.length,
-      excludePath: workflowStore.activeWorkflow?.path
+      excludePath: active?.path
     }).map((workflow) => ({
       key: workflow.path,
       name: workflow.filename,
       path: workflow.path,
       editedAt: workflow.lastModified,
+      open: openPaths.has(workflow.path),
       workflow
     }))
   })

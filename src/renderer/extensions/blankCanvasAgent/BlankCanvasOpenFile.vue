@@ -57,7 +57,7 @@ const {
 } = defineProps<{
   as?: 'card' | 'button' | 'chip'
   highlighted?: boolean
-  chipSize?: 'lg' | 'md'
+  chipSize?: 'lg' | 'md' | 'sm'
   chipClass?: string
 }>()
 
