@@ -1,4 +1,5 @@
 export const NODE_MENU_SECTIONS = {
+  slot: ['hideSlotLinks'],
   media: [
     'openImage',
     'maskEditor',

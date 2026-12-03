@@ -93,7 +93,7 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
       graph.add(host)
     })
     assert.exists(source)
-    expect(host.inputs.map((input) => input.name)).toEqual(['steps', 'extra'])
+    expect(host.inputs.map((input) => input.name)).toEqual(['extra', 'steps'])
 
     const saved = JSON.parse(JSON.stringify(graph.serialize())) as WorkflowJSON
     const workflow: WorkflowJSON = {
@@ -157,8 +157,8 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
   }
 
   it.for([
-    { input: 'steps', slot: 0, widget: { widget: 'steps' } },
-    { input: 'extra', slot: 1, widget: {} }
+    { input: 'steps', slot: 1, widget: { widget: 'steps' } },
+    { input: 'extra', slot: 0, widget: {} }
   ])(
     'grows the declared $input input by name instead of dropping the link',
     async ({ input, slot, widget }) => {
@@ -203,11 +203,11 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
 
   it('addresses a later disconnect by the grown name', async () => {
     const { host, source, unsent, echo, docHostInputs } = bench()
-    source.connect(0, host, 1)
+    source.connect(0, host, 0)
     await afterFlush()
     expect(unsent).toHaveLength(1)
 
-    host.disconnectInput(1)
+    host.disconnectInput(0)
     await afterFlush()
     expect(unsent).toHaveLength(1)
 
