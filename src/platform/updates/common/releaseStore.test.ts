@@ -689,6 +689,26 @@ describe('useReleaseStore', () => {
       expect(store.shouldShowPopup).toBe(false)
     })
 
+    it('closing a targeted note records only its ID, not the version', async () => {
+      seen({})
+      const store = useReleaseStore()
+      store.releases = [targeted, general]
+
+      await store.handleWhatsNewSeen('1.2.0')
+
+      expect(useSettingStore().setMany).toHaveBeenCalledWith({
+        'Comfy.Release.SeenNoteIds': ['doc-targeted']
+      })
+    })
+
+    it('shows the unseen general note after a closed targeted note goes away', () => {
+      seen({ noteIds: ['doc-targeted'] })
+      const store = useReleaseStore()
+      store.releases = [general]
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
     it('falls back to the version when the API sends no document ID', () => {
       seen({ version: '1.2.0', status: "what's new seen" })
       const store = useReleaseStore()

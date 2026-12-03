@@ -332,10 +332,18 @@ export const useReleaseStore = defineStore('release', () => {
     }
 
     const documentId = release.document_id
+    // Closing a targeted note records only its ID. Writing the version as
+    // seen would also hide the general note of that version, which the
+    // person has not seen.
+    const markVersionSeen = !(release.targeted && documentId)
     await settingStore.setMany({
-      'Comfy.Release.Version': version,
-      'Comfy.Release.Status': "what's new seen",
-      'Comfy.Release.Timestamp': Date.now(),
+      ...(markVersionSeen
+        ? {
+            'Comfy.Release.Version': version,
+            'Comfy.Release.Status': "what's new seen",
+            'Comfy.Release.Timestamp': Date.now()
+          }
+        : {}),
       ...(documentId
         ? { 'Comfy.Release.SeenNoteIds': rememberSeenNote(documentId) }
         : {})
