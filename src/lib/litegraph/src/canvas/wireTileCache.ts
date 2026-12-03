@@ -23,10 +23,17 @@ import type {
   Tile,
   WireIndex
 } from '@/lib/litegraph/src/canvas/wireIndex'
-import { Layer } from '@/lib/litegraph/src/canvas/wireTileLayer'
+import {
+  Layer,
+  TILES_PER_LAYER
+} from '@/lib/litegraph/src/canvas/wireTileLayer'
 import type { TilePicture } from '@/lib/litegraph/src/canvas/wireTileLayer'
 
 const LIVE_WIRE_TARGETS = 48
+const LAYERS_KEPT = 2
+const BACKDROP_SMALLEST = 0.5
+const BACKDROP_LARGEST = 16
+const BACKDROP_DRAWS = 16
 
 export class WireTileCache {
   private readonly layers = new Map<number, Layer>()
@@ -68,8 +75,12 @@ export class WireTileCache {
     if (!isViewMoving(lgCanvas)) return false
 
     const missing = visible.filter((tile) => !layer.tiles.has(tile.key))
-    const shown: TilePicture[] = []
-    if (missing.length) shown.push(this.drawLive(ctx, graph, layer, missing))
+    const backdrop = missing.length
+      ? this.backdrop(ctx, layer, missing)
+      : { uncovered: [], pictures: [] }
+    const shown: TilePicture[] = [...backdrop.pictures]
+    if (backdrop.uncovered.length)
+      shown.push(this.drawLive(ctx, graph, layer, backdrop.uncovered))
 
     for (const tile of visible) {
       const picture = layer.tiles.get(tile.key)
@@ -91,7 +102,14 @@ export class WireTileCache {
   }
 
   private queueStale(layer: Layer, visible: Tile[]): void {
-    this.queue = visible
+    const [x, y, width, height] = this.lgCanvas.visible_area
+    const size = layer.worldSize
+    const ring = tilesCovering(
+      [x - size, y - size, width + 2 * size, height + 2 * size],
+      size
+    ).filter((tile) => !visible.some(({ key }) => key === tile.key))
+    const room = Math.max(0, TILES_PER_LAYER - visible.length)
+    this.queue = [...visible, ...ring.slice(0, room)]
       .filter((tile) => !layer.fresh.has(tile.key))
       .map((tile) => ({ layer, tile }))
     if (this.queue.length) this.slices.request()
@@ -114,12 +132,92 @@ export class WireTileCache {
 
   private layer(zoom: number, worldSize: number): Layer {
     const existing = this.layers.get(zoom)
-    if (existing?.worldSize === worldSize) return existing
-    for (const other of this.layers.values()) other.clear()
-    this.layers.clear()
-    const layer = new Layer(zoom, worldSize)
+    const layer =
+      existing?.worldSize === worldSize ? existing : new Layer(zoom, worldSize)
+    if (existing && existing !== layer) existing.clear()
+    this.layers.delete(zoom)
+    const { dpr } = this.lgCanvas
+    for (const [key, other] of this.layers) {
+      const sameScreen = other.worldSize === tileWorldSize(other.zoom, dpr)
+      if (other.fresh.size > 0 && sameScreen) continue
+      other.clear()
+      this.layers.delete(key)
+    }
     this.layers.set(zoom, layer)
+    for (const [oldest, dropped] of this.layers) {
+      if (this.layers.size <= LAYERS_KEPT) break
+      dropped.clear()
+      this.layers.delete(oldest)
+    }
     return layer
+  }
+
+  private backdrop(
+    ctx: CanvasRenderingContext2D,
+    layer: Layer,
+    missing: Tile[]
+  ): { uncovered: Tile[]; pictures: TilePicture[] } {
+    const distance = (other: Layer) =>
+      Math.abs(Math.log(other.worldSize / layer.worldSize))
+    const nearest = [...this.layers.values()]
+      .filter(
+        (other) =>
+          other !== layer &&
+          other.scene === layer.scene &&
+          other.fresh.size > 0 &&
+          other.worldSize >= layer.worldSize * BACKDROP_SMALLEST &&
+          other.worldSize <= layer.worldSize * BACKDROP_LARGEST
+      )
+      .sort((a, b) => distance(a) - distance(b))
+      .at(0)
+    if (!nearest) return { uncovered: missing, pictures: [] }
+
+    const under = new Map<string, { tile: Tile; picture: TilePicture }>()
+    const covered: Tile[] = []
+    const uncovered: Tile[] = []
+    for (const tile of missing) {
+      const area: Rect = [tile.x, tile.y, layer.worldSize, layer.worldSize]
+      const covers = tilesCovering(area, nearest.worldSize)
+      const fits = covers.every((cover) => {
+        const picture = nearest.tiles.get(cover.key)
+        if (!picture || !nearest.fresh.has(cover.key)) return false
+        return (
+          !picture.surface ||
+          under.has(cover.key) ||
+          under.size < BACKDROP_DRAWS
+        )
+      })
+      if (!fits) {
+        uncovered.push(tile)
+        continue
+      }
+      covered.push(tile)
+      for (const cover of covers) {
+        const picture = nearest.tiles.get(cover.key)
+        if (picture) under.set(cover.key, { tile: cover, picture })
+      }
+    }
+
+    ctx.save()
+    ctx.beginPath()
+    for (const tile of covered)
+      ctx.rect(tile.x, tile.y, layer.worldSize, layer.worldSize)
+    ctx.clip()
+    for (const { tile, picture } of under.values()) {
+      if (!picture.surface) continue
+      ctx.drawImage(
+        picture.surface,
+        tile.x,
+        tile.y,
+        nearest.worldSize,
+        nearest.worldSize
+      )
+    }
+    ctx.restore()
+    return {
+      uncovered,
+      pictures: [...under.values()].map(({ picture }) => picture)
+    }
   }
 
   private drawLive(

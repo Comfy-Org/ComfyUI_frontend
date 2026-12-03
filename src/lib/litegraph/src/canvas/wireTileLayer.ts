@@ -2,7 +2,7 @@ import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
 
 import type { Reroute } from '@/lib/litegraph/src/Reroute'
 
-const TILES_PER_LAYER = 24
+export const TILES_PER_LAYER = 24
 
 export interface TilePicture {
   surface: HTMLCanvasElement | undefined

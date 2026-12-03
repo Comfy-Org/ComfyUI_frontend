@@ -105,6 +105,48 @@ describe('WireTileCache', () => {
     expect([...canvas.renderedPaths]).toContain(segment)
   })
 
+  it('shows the last zoom tiles, scaled, while the view keeps zooming', () => {
+    frame()
+    settle()
+    drawLive.mockClear()
+    vi.mocked(ctx.drawImage).mockClear()
+
+    for (const scale of [1.1, 1.2, 1.3, 1.4, 1.5]) {
+      canvas.ds.scale = scale
+      frame()
+    }
+    vi.mocked(ctx.drawImage).mockClear()
+    canvas.ds.scale = 1.6
+    frame()
+
+    expect(drawLive).not.toHaveBeenCalled()
+    expect(ctx.drawImage).toHaveBeenCalled()
+  })
+
+  it('has the tiles around the view ready for a short pan', () => {
+    frame()
+    settle()
+    drawLive.mockClear()
+
+    canvas.ds.offset[0] -= 700
+    frame()
+
+    expect(drawLive).not.toHaveBeenCalled()
+  })
+
+  it('keeps the wires clickable while only scaled tiles of another level cover the view', () => {
+    frame()
+    settle()
+    canvas.renderedPaths.clear()
+    drawLive.mockClear()
+
+    canvas.ds.scale = 1.2
+    frame()
+
+    expect(drawLive).not.toHaveBeenCalled()
+    expect([...canvas.renderedPaths]).toContain(segment)
+  })
+
   it('keeps the wires clickable from the tiles it shows', () => {
     frame()
     settle()
