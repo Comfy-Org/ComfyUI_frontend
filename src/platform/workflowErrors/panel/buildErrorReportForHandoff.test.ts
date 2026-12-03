@@ -3,9 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { ErrorCardData } from './types'
+import type { collectReportInputs } from './useErrorReport'
 
 const mocks = vi.hoisted(() => ({
-  collectReportInputs: vi.fn(),
+  collectReportInputs: vi.fn<typeof collectReportInputs>(),
   generateErrorReport: vi.fn()
 }))
 
@@ -21,10 +22,31 @@ vi.mock<unknown>(import('@/utils/errorReportUtil'), () => ({
 import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
 
 const INPUTS = {
-  systemStats: { system: {}, devices: [] },
+  systemStats: {
+    system: {
+      os: 'linux',
+      comfyui_version: '1.0.0',
+      python_version: '3.11',
+      pytorch_version: '2.0',
+      embedded_python: false,
+      argv: ['main.py'],
+      ram_total: 0,
+      ram_free: 0
+    },
+    devices: []
+  },
   serverLogs: 'Listening on http://127.0.0.1:8188\nruntime limit exceeded',
-  workflow: { nodes: [], links: [] }
-}
+  workflow: {
+    id: '00000000-0000-4000-8000-000000000000',
+    revision: 0,
+    last_node_id: 0,
+    last_link_id: 0,
+    nodes: [],
+    links: [],
+    groups: [],
+    version: 0.4
+  }
+} satisfies Awaited<ReturnType<typeof collectReportInputs>>
 
 function card(errors: ErrorCardData['errors']): ErrorCardData {
   return { id: 'c1', title: 'KSampler', errors }
