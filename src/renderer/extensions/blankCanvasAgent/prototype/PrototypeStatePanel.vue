@@ -90,7 +90,6 @@ const {
   sidePanel,
   thumbnailEdge,
   version,
-  chipText,
   actions
 } = usePrototypeStates()
 const open = ref(true)
@@ -152,13 +151,9 @@ const actionsOptions = [
   { value: 'chips', label: label('actionsChips') },
   { value: 'startList', label: label('actionsStartList') }
 ] as const
-const chipTextOptions = [
-  { value: 'default', label: label('chipTextDefault') },
-  { value: 'muted', label: label('chipTextMuted') }
-] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions', 'chipText'])
+const VERSION_B_ONLY = new Set(['actions'])
 
 const allRows = computed(() => [
   {
@@ -174,13 +169,6 @@ const allRows = computed(() => [
     value: actions.value,
     options: actionsOptions,
     pick: picker(actionsOptions, (next) => (actions.value = next))
-  },
-  {
-    key: 'chipText',
-    label: label('chipText'),
-    value: chipText.value,
-    options: chipTextOptions,
-    pick: picker(chipTextOptions, (next) => (chipText.value = next))
   },
   {
     key: 'user',
@@ -246,9 +234,7 @@ const allRows = computed(() => [
 const rows = computed(() =>
   allRows.value.filter((row) => {
     if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
-    if (VERSION_A_ONLY.has(row.key)) return false
-    // Chip text only applies to the chip layouts.
-    return row.key !== 'chipText' || actions.value === 'chips'
+    return !VERSION_A_ONLY.has(row.key)
   })
 )
 </script>

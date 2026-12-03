@@ -6547,9 +6547,6 @@
       "version": "Version",
       "versionA": "A · Current",
       "versionB": "B · Recents first",
-      "chipText": "Chip text",
-      "chipTextDefault": "Default",
-      "chipTextMuted": "Muted",
       "actions": "Actions",
       "actionsStartList": "Start list",
       "actionsChips": "Chips"

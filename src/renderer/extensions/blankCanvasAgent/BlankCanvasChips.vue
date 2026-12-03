@@ -11,7 +11,6 @@
     <Button
       variant="secondary"
       size="md"
-      :class="chipTextClass"
       data-testid="blank-canvas-chip-templates"
       @click="emit('templates')"
     >
@@ -21,13 +20,11 @@
     <BlankCanvasOpenFile
       as="chip"
       chip-size="md"
-      :chip-class="chipTextClass"
       @open="emit('openFile', $event)"
     />
     <Button
       variant="secondary"
       size="md"
-      :class="chipTextClass"
       :tooltip="t('blankCanvasAgent.addNodeChipHint')"
       data-testid="blank-canvas-chip-add-node"
       @click="emit('addNode')"
@@ -39,7 +36,6 @@
       v-if="showAsk"
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
-      :class="composing ? undefined : chipTextClass"
       :aria-pressed="composing"
       data-testid="blank-canvas-chip-ask"
       @click="emit('ask')"
@@ -55,7 +51,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -64,7 +59,6 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
-import { usePrototypeStates } from './prototype/prototypeStates'
 
 const { composing = false, showAsk = true } = defineProps<{
   composing?: boolean
@@ -80,12 +74,4 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { chipText } = usePrototypeStates()
-// The DS has no filled button with muted text, so Muted overrides the
-// secondary variant's text colour.
-const chipTextClass = computed(() =>
-  chipText.value === 'muted'
-    ? 'text-muted-foreground hover:text-foreground'
-    : undefined
-)
 </script>

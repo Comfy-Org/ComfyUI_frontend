@@ -13,7 +13,6 @@ type PrototypeLabels = 'sentence' | 'uppercase'
 type PrototypeSidePanel = 'hide' | 'show'
 type PrototypeThumbnailEdge = 'outline' | 'none'
 type PrototypeVersion = 'a' | 'b'
-type PrototypeChipText = 'default' | 'muted'
 type PrototypeActions = 'startList' | 'chips'
 
 const prototypeUser = ref<PrototypeUser>('real')
@@ -24,7 +23,6 @@ const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('a')
-const prototypeChipText = ref<PrototypeChipText>('default')
 const prototypeActions = ref<PrototypeActions>('chips')
 
 // The app swaps the address for a workflow hash after loading, so the flag
@@ -51,7 +49,6 @@ export function usePrototypeStates() {
     sidePanel: prototypeSidePanel,
     thumbnailEdge: prototypeThumbnailEdge,
     version: prototypeVersion,
-    chipText: prototypeChipText,
     actions: prototypeActions
   }
 }

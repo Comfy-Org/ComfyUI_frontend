@@ -3,7 +3,6 @@
     v-if="as === 'chip'"
     variant="secondary"
     :size="chipSize"
-    :class="chipClass"
     data-testid="blank-canvas-agent-open-file"
     @click="pickFile"
   >
@@ -64,13 +63,11 @@ import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 const {
   as = 'card',
   highlighted = false,
-  chipSize = 'md',
-  chipClass
+  chipSize = 'md'
 } = defineProps<{
   as?: 'card' | 'button' | 'chip' | 'row'
   highlighted?: boolean
   chipSize?: 'md' | 'sm'
-  chipClass?: string
 }>()
 
 const emit = defineEmits<{ open: [file: File] }>()
