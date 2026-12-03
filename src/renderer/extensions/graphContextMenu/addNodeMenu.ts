@@ -27,15 +27,18 @@ function addNodeAt(
   const { graph } = LGraphCanvas.active_canvas
   if (!graph) return
   graph.beforeChange()
-  const node = LiteGraph.createNode(type)
-  if (node) {
-    node.pos = [event.canvasX, event.canvasY]
-    graph.add(node)
-    onCreated?.(node)
-  } else {
-    console.warn('Failed to create node of type:', type)
+  try {
+    const node = LiteGraph.createNode(type)
+    if (node) {
+      node.pos = [event.canvasX, event.canvasY]
+      graph.add(node)
+      onCreated?.(node)
+    } else {
+      console.warn('Failed to create node of type:', type)
+    }
+  } finally {
+    graph.afterChange()
   }
-  graph.afterChange()
 }
 
 function toEntries(
