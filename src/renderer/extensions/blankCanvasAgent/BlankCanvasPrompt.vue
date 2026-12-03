@@ -10,8 +10,15 @@
       data-testid="blank-canvas-agent"
     >
       <div :class="spacerClass" aria-hidden="true" />
+      <!-- Version B lets double-clicks on the empty space beside the chips and
+           search reach the canvas: the chips and search take the pointer. -->
       <div
-        class="pointer-events-auto relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
+        :class="
+          cn(
+            'relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6',
+            isVersionB ? 'pointer-events-none' : 'pointer-events-auto'
+          )
+        "
         data-testid="blank-canvas-agent-header"
       >
         <!-- Version B leads with the chips; the heading stays for screen readers. -->
@@ -37,7 +44,9 @@
 
         <div
           ref="searchRef"
-          :class="cn('relative w-full', START_SCREEN_COLUMN)"
+          :class="
+            cn('pointer-events-auto relative w-full', START_SCREEN_COLUMN)
+          "
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >

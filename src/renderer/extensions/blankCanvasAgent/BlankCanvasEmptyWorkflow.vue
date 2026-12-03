@@ -1,11 +1,10 @@
 <template>
   <section
-    class="flex w-full flex-col gap-1"
+    class="flex w-full flex-col"
     data-testid="blank-canvas-empty-workflow"
   >
-    <!-- Section: a header like Recent's, without See all. Its min height
-         matches Recent's header, which holds the See all button. -->
-    <div v-if="asSection" class="flex min-h-9 items-center px-2 pb-1">
+    <!-- Section: a header like Recent's, without See all. -->
+    <div v-if="asSection" class="flex items-center pr-2 pl-1.5">
       <h2 :class="sectionLabelClass">
         {{ t('blankCanvasAgent.emptyWorkflowSection') }}
       </h2>

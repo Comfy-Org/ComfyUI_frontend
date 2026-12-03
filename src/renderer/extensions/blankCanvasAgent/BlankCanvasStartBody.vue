@@ -6,7 +6,12 @@
     <div
       :class="
         cn(
-          'pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
+          'mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
+          // B passes double-clicks on the padding and gaps through to the
+          // canvas; only its sections take the pointer.
+          versionB
+            ? 'pointer-events-none *:pointer-events-auto'
+            : 'pointer-events-auto',
           // Large is 32px wider than Compact, from less side padding.
           // B's column matches the search bar's max-w-xl; content-box keeps
           // the side padding outside it so the edges line up.

@@ -2,7 +2,9 @@
   <div
     :class="
       cn(
-        'flex w-full flex-wrap items-center justify-center gap-2',
+        // The row spans the column; only the chips take the pointer, so a
+        // double-click beside them reaches the canvas.
+        'pointer-events-none flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto',
         START_SCREEN_COLUMN
       )
     "

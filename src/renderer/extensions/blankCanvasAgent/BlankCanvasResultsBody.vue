@@ -52,6 +52,7 @@ import type {
   BlankCanvasTarget,
   SavedWorkflowRow
 } from './useBlankCanvasSearch'
+import { usePrototypeStates } from './prototype/prototypeStates'
 import { useSectionLabelClass } from './sectionLabel'
 import { sameTarget } from './useBlankCanvasSearch'
 
@@ -74,9 +75,18 @@ const { t } = useI18n()
 const highlight = inject(HIGHLIGHT_TARGET, () => {})
 
 const labelClass = useSectionLabelClass()
-/** The first header sits at the menu's top inset; later ones get a section gap. */
+const { version } = usePrototypeStates()
+/**
+ * The first header sits at the menu's top inset; later ones get a section gap.
+ * Version B starts the label on the thumbnails' left edge (the rows' pl-1.5).
+ */
 function sectionLabelClass(first: boolean): string {
-  return cn(labelClass.value, 'px-2 pb-1', first ? 'pt-2' : 'pt-5')
+  return cn(
+    labelClass.value,
+    'pb-1',
+    version.value === 'b' ? 'pr-2 pl-1.5' : 'px-2',
+    first ? 'pt-2' : 'pt-5'
+  )
 }
 
 const hasRows = computed(() =>

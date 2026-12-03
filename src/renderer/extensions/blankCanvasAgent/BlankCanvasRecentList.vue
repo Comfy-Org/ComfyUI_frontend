@@ -1,9 +1,11 @@
 <template>
   <section
-    class="flex w-full flex-col gap-1"
+    class="flex w-full flex-col"
     data-testid="blank-canvas-agent-recent-list"
   >
-    <div class="flex items-center justify-between px-2 pb-1">
+    <!-- The label starts on the thumbnails' left edge (the rows' pl-1.5) and
+         sits about 8px above them; See all overlaps the line so it doesn't grow it. -->
+    <div class="flex items-center justify-between pr-2 pl-1.5">
       <h2 :class="sectionLabelClass">
         {{
           rows.length
@@ -14,7 +16,7 @@
       <Button
         variant="muted-textonly"
         size="md"
-        class="-mr-2 gap-1"
+        class="-my-1.5 -mr-2 gap-1"
         data-testid="blank-canvas-agent-recent-list-see-all"
         @click="rows.length ? seeAllWorkflows() : emit('browseTemplates')"
       >
