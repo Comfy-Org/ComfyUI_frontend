@@ -6,7 +6,15 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import {
+  needsTemplateAssetSetup,
+  offersTemplateAssetChoice,
+  resolvePreparedInputAssets
+} from '@/platform/workflow/templates/utils/templateAssetSetup'
+import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
@@ -20,7 +28,6 @@ import {
   fitWhenSidePanelReturns,
   holdSidePanelWhileLoading
 } from './prototype/startScreenSidePanel'
-import { remainingDownload } from './remainingDownload'
 import { createTabDismissals } from './tabDismissals'
 import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
@@ -93,7 +100,15 @@ export function useBlankCanvasAgent() {
   const agentPanel = useOpenAgentPanel('blank_canvas')
   const dismissals = useTabDismissals(() => workflowStore.openWorkflows)
   const isRootGraphEmpty = useRootGraphEmpty((tab) => dismissals.dismiss(tab))
-  const { loadWorkflowTemplate, loadingTemplateId } = useTemplateWorkflows()
+  const {
+    loadWorkflowTemplate,
+    prepareWorkflowTemplate,
+    openPreparedWorkflowTemplate,
+    discardPreparedWorkflowTemplate,
+    loadingTemplateId
+  } = useTemplateWorkflows()
+  const { resolveAvailability: resolveModelAvailability } =
+    useTemplateModelAvailability()
   const templateDialog = useWorkflowTemplateSelectorDialog()
 
   const enabled = computed(() =>
@@ -159,22 +174,46 @@ export function useBlankCanvasAgent() {
     () => loadingTemplateId.value ?? checkingTemplateId.value
   )
 
-  /** A template with models still to download opens on its detail first. */
+  /**
+   * Opens a template the way the templates dialog does: on its detail view
+   * when the dialog would show it (missing models or input assets, or sample
+   * inputs, where assets can be chosen), otherwise straight onto the canvas.
+   */
   async function openTemplate(template: TemplateInfo): Promise<void> {
     if (busyTemplateId.value) return
+    if (!offersTemplateAssetChoice()) {
+      await openTemplateDirectly(template)
+      return
+    }
     checkingTemplateId.value = template.name
-    let bytes: number | null | undefined
+    let prepared: PreparedWorkflowTemplate | null = null
+    let needsSetup: boolean
     try {
-      bytes = await remainingDownload(template)
+      prepared = await prepareWorkflowTemplate(
+        template.name,
+        template.sourceModule ?? 'default'
+      )
+      if (!prepared) return
+      const models = extractTemplateModelRequirementDetails(
+        prepared.data.json
+      ).map(({ model }) => model)
+      const [availability, inputAssets] = await Promise.all([
+        resolveModelAvailability(models),
+        resolvePreparedInputAssets(prepared)
+      ])
+      needsSetup = needsTemplateAssetSetup(prepared, availability, inputAssets)
+    } catch {
+      // The dialog checks again and reports what went wrong.
+      needsSetup = true
     } finally {
       checkingTemplateId.value = null
     }
-    // Unknown (null) also goes to the dialog, which resolves it itself.
-    if (bytes === null || (bytes ?? 0) > 0) {
+    if (needsSetup) {
+      discardPreparedWorkflowTemplate(prepared)
       openTemplateDetail(template)
       return
     }
-    await openTemplateDirectly(template)
+    if (prepared) await openTemplateDirectly(template, prepared)
   }
 
   function openTemplateDetail(template: TemplateInfo): void {
@@ -199,14 +238,25 @@ export function useBlankCanvasAgent() {
     })
   }
 
-  async function openTemplateDirectly(template: TemplateInfo): Promise<void> {
+  async function openTemplateDirectly(
+    template: TemplateInfo,
+    prepared?: PreparedWorkflowTemplate
+  ): Promise<void> {
     const into = startScreenLoadTarget(workflowStore.activeWorkflow, {
       isEmpty: isRootGraphEmpty.value
     })
+    // Like the dialog, a direct open here leaves asset downloads to the user.
     const result = await holdSidePanelWhileLoading(() =>
-      loadWorkflowTemplate(template.name, template.sourceModule ?? 'default', {
-        into
-      })
+      prepared
+        ? openPreparedWorkflowTemplate(prepared, {
+            downloadAssets: false,
+            into
+          })
+        : loadWorkflowTemplate(
+            template.name,
+            template.sourceModule ?? 'default',
+            { into }
+          )
     )
     if (result !== 'loaded' || !into) return
     const path = templateTabPath(

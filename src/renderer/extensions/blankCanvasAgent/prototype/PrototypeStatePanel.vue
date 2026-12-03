@@ -149,8 +149,8 @@ const versionOptions = [
   { value: 'b', label: label('versionB') }
 ] as const
 const actionsOptions = [
-  { value: 'startList', label: label('actionsStartList') },
-  { value: 'chips', label: label('actionsChips') }
+  { value: 'chips', label: label('actionsChips') },
+  { value: 'startList', label: label('actionsStartList') }
 ] as const
 const chipTextOptions = [
   { value: 'default', label: label('chipTextDefault') },
