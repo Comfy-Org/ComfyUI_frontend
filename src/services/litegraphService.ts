@@ -868,15 +868,19 @@ export const useLitegraphService = () => {
       return node
     }
 
+    // Resolve the destination before construction: createNode runs the
+    // registered constructor and nodeCreated extension hooks, which must not
+    // fire for a node that is then discarded because no graph exists yet.
+    const graph =
+      useWorkflowStore().activeSubgraph ?? useApp().rootGraphOrUndefined
+    if (!graph) return null
+
     const node = LiteGraph.createNode(
       nodeDef.name,
       nodeDef.display_name,
       options
     )
-
-    const graph =
-      useWorkflowStore().activeSubgraph ?? useApp().rootGraphOrUndefined
-    if (!node || !graph) return null
+    if (!node) return null
 
     graph.add(node, addOptions)
     return node
