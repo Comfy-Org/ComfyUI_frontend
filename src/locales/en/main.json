@@ -6502,6 +6502,8 @@
     "blankCanvas": "Blank canvas",
     "startFromScratch": "Start from scratch",
     "startEmptyWorkflow": "Start with an empty workflow",
+    "emptyWorkflowSection": "Start from scratch",
+    "emptyWorkflow": "Empty workflow",
     "addNode": "Add a node",
     "imageGeneration": "Image generation",
     "videoGeneration": "Video generation",
@@ -6552,7 +6554,10 @@
       "emptyRowBelow": "Below list",
       "rowStates": "Row states",
       "rowStatesTint": "Foreground tint",
-      "rowStatesMuted": "Muted"
+      "rowStatesMuted": "Muted",
+      "emptyWorkflow": "Empty workflow",
+      "emptyWorkflowSection": "Section",
+      "emptyWorkflowRow": "Row"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",

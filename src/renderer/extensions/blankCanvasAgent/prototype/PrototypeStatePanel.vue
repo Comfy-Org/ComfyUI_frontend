@@ -91,6 +91,7 @@ const {
   version,
   actions,
   emptyRow,
+  emptyWorkflow,
   rowStates
 } = usePrototypeStates()
 const open = ref(true)
@@ -156,9 +157,18 @@ const rowStatesOptions = [
   { value: 'tint', label: label('rowStatesTint') },
   { value: 'muted', label: label('rowStatesMuted') }
 ] as const
+const emptyWorkflowOptions = [
+  { value: 'section', label: label('emptyWorkflowSection') },
+  { value: 'row', label: label('emptyWorkflowRow') }
+] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['actions', 'emptyRow', 'rowStates'])
+const VERSION_B_ONLY = new Set([
+  'actions',
+  'emptyWorkflow',
+  'emptyRow',
+  'rowStates'
+])
 
 const allRows = computed(() => [
   {
@@ -174,6 +184,13 @@ const allRows = computed(() => [
     value: actions.value,
     options: actionsOptions,
     pick: picker(actionsOptions, (next) => (actions.value = next))
+  },
+  {
+    key: 'emptyWorkflow',
+    label: label('emptyWorkflow'),
+    value: emptyWorkflow.value,
+    options: emptyWorkflowOptions,
+    pick: picker(emptyWorkflowOptions, (next) => (emptyWorkflow.value = next))
   },
   {
     key: 'emptyRow',
@@ -247,7 +264,8 @@ const rows = computed(() =>
   allRows.value.filter((row) => {
     if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
     // The empty workflow row is only in the Chips layout.
-    if (row.key === 'emptyRow') return actions.value === 'chips'
+    if (row.key === 'emptyRow' || row.key === 'emptyWorkflow')
+      return actions.value === 'chips'
     return !VERSION_A_ONLY.has(row.key)
   })
 )

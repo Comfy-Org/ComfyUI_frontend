@@ -29,23 +29,11 @@
         @add-node="emit('addNode')"
         @ask="emit('ask')"
       />
-      <BlankCanvasResultRow
+      <BlankCanvasEmptyWorkflow
         v-if="versionB && !startList"
         :class="emptyRowBelow && 'order-last'"
-        leading-class="border border-dashed border-border bg-transparent"
-        data-testid="blank-canvas-start-from-scratch"
         @select="emit('startBlank')"
-      >
-        <template #leading>
-          <i class="icon-[lucide--plus]" />
-        </template>
-        <template #title>{{
-          t('blankCanvasAgent.startEmptyWorkflow')
-        }}</template>
-        <template #subtitle>
-          {{ t('blankCanvasAgent.doubleClickHint') }}
-        </template>
-      </BlankCanvasResultRow>
+      />
       <BlankCanvasRecentList
         v-if="versionB"
         :limit="VERSION_B_RECENT_ROWS"
@@ -75,13 +63,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
+import BlankCanvasEmptyWorkflow from './BlankCanvasEmptyWorkflow.vue'
 import BlankCanvasRecentList from './BlankCanvasRecentList.vue'
-import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
 import BlankCanvasStartActions from './BlankCanvasStartActions.vue'
 import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
@@ -126,7 +113,6 @@ const emit = defineEmits<{
   ask: []
 }>()
 
-const { t } = useI18n()
 const { emptyRow } = usePrototypeStates()
 const emptyRowBelow = computed(() => emptyRow.value === 'below')
 </script>

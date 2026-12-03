@@ -14,6 +14,7 @@ type PrototypeThumbnailEdge = 'outline' | 'none'
 type PrototypeVersion = 'a' | 'b'
 type PrototypeActions = 'startList' | 'chips'
 type PrototypeEmptyRow = 'above' | 'below'
+type PrototypeEmptyWorkflow = 'section' | 'row'
 type PrototypeRowStates = 'tint' | 'muted'
 
 const prototypeUser = ref<PrototypeUser>('real')
@@ -25,6 +26,7 @@ const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('b')
 const prototypeActions = ref<PrototypeActions>('chips')
 const prototypeEmptyRow = ref<PrototypeEmptyRow>('below')
+const prototypeEmptyWorkflow = ref<PrototypeEmptyWorkflow>('section')
 const prototypeRowStates = ref<PrototypeRowStates>('tint')
 
 // The app swaps the address for a workflow hash after loading, so the flag
@@ -52,6 +54,7 @@ export function usePrototypeStates() {
     version: prototypeVersion,
     actions: prototypeActions,
     emptyRow: prototypeEmptyRow,
+    emptyWorkflow: prototypeEmptyWorkflow,
     rowStates: prototypeRowStates
   }
 }
