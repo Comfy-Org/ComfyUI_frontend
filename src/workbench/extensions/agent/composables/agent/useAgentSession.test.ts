@@ -6818,6 +6818,46 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   )
 
+  it('protects a socket replay newer than the snapshot that names it', async () => {
+    vi.useFakeTimers()
+    try {
+      const newer = {
+        ...parkedRow(),
+        pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
+      }
+      let finishRead: (history: AgentMessages) => void = () => {}
+      const rest = fakeRest({
+        getMessages: vi
+          .fn(async (): Promise<AgentMessages> => [newer])
+          .mockResolvedValueOnce([parkedRow()])
+          .mockImplementationOnce(
+            () =>
+              new Promise<AgentMessages>((resolve) => {
+                finishRead = resolve
+              })
+          )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(1_000)
+      emit(runApproval('msg-1'))
+      finishRead([parkedRow()])
+      await vi.advanceTimersByTimeAsync(6_001)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        PARKED_ASK.ask_id
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it.for(['hydrate', 'socket'] as const)(
     'does not treat an answer receipt as a new delivery after %s',
     async (delivery) => {

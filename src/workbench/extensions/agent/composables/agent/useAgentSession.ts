@@ -2895,7 +2895,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const pendingAskConfirmed =
       state.previousObservation !== undefined &&
       state.previousObservation.pendingAskId === pendingAskId
-    trackDeliveredAsksAwaitingSnapshot(state, pendingAskId)
+    trackDeliveredAsksAwaitingSnapshot(
+      state,
+      pendingAskId,
+      deliveredBeforeFetch
+    )
     const deferred = reconcileStreamingApproval(
       turn,
       outcome,
@@ -2920,10 +2924,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function trackDeliveredAsksAwaitingSnapshot(
     state: RecoveryObservationState,
-    pendingAskId: string | undefined
+    pendingAskId: string | undefined,
+    deliveredBeforeFetch: ReadonlyMap<string, symbol>
   ): void {
     if (pendingAskId !== undefined) {
-      const revision = socketDeliveredAsks.get(pendingAskId)
+      const revision = deliveredBeforeFetch.get(pendingAskId)
       if (revision !== undefined)
         state.snapshotNamedDeliveredAsks.set(pendingAskId, revision)
       state.deliveredAsksAwaitingSnapshot.delete(pendingAskId)
