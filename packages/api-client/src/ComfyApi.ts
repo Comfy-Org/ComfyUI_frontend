@@ -2,6 +2,8 @@ import type {
   GetEmbeddingsResponse,
   GetExtensionsResponse,
   GetI18nResponse,
+  JobCancelResponse,
+  JobsCancelResponse,
   ModelDownloadData,
   ModelFile,
   PostAssetsFromWorkflowResponse,
@@ -10,6 +12,8 @@ import type {
 import {
   zGetEmbeddingsResponse,
   zGetExtensionsResponse,
+  zJobCancelResponse,
+  zJobsCancelResponse,
   zPostAssetsFromWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
@@ -1781,8 +1785,9 @@ export class ComfyApi extends EventTarget {
    * runtime exposes this endpoint yet; do not merge callers before parity lands.
    *
    * @param {string} jobId The id of the job to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJob(jobId: string) {
+  async cancelJob(jobId: string): Promise<JobCancelResponse | undefined> {
     const res = await this.fetchApi(
       `/jobs/${encodeURIComponent(jobId)}/cancel`,
       {
@@ -1795,6 +1800,10 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel job ${jobId}: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
   }
 
   /**
@@ -1803,9 +1812,10 @@ export class ComfyApi extends EventTarget {
    * parity requirement as {@link cancelJob}.
    *
    * @param {string[]} jobIds The ids of the jobs to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJobs(jobIds: string[]) {
-    if (!jobIds.length) return
+  async cancelJobs(jobIds: string[]): Promise<JobsCancelResponse | undefined> {
+    if (!jobIds.length) return { cancelled: [] }
     const res = await this.fetchApi('/jobs/cancel', {
       method: 'POST',
       headers: {
@@ -1819,6 +1829,10 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel jobs: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobsCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
   }
 
   /**

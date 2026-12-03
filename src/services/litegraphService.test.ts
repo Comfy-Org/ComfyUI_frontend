@@ -424,6 +424,39 @@ describe('canvas Copy Image action', () => {
   })
 })
 
+describe('automatic value control opt-out for custom nodes', () => {
+  it('keeps the seed and other widget values when a workflow reloads', async () => {
+    const nodeName = 'TestCustomNodeWithoutValueControl'
+    await useLitegraphService().registerNodeDef(
+      nodeName,
+      createNodeDefV1({
+        name: nodeName,
+        python_module: 'custom_nodes.test',
+        input: {
+          required: {
+            seed: ['INT', { default: 0, control_after_generate: false }],
+            steps: ['INT', { default: 20 }]
+          }
+        }
+      })
+    )
+    const node = LiteGraph.createNode(nodeName)!
+    expect(node.widgets?.map(({ name }) => name)).toEqual(['seed', 'steps'])
+    node.widgets![0].value = 12345
+    node.widgets![1].value = 30
+
+    const saved = node.serialize()
+    expect(saved.widgets_values).toEqual([12345, 30])
+
+    const reloaded = LiteGraph.createNode(nodeName)!
+    reloaded.configure(saved)
+    expect(reloaded.widgets?.map(({ name, value }) => [name, value])).toEqual([
+      ['seed', 12345],
+      ['steps', 30]
+    ])
+  })
+})
+
 describe('addInputs ordering with forceInput', () => {
   it('preserves declaration order when forceInput is in the middle', async () => {
     const nodeDef = createNodeDefV1({
