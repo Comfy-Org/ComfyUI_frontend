@@ -3,7 +3,7 @@
     class="flex w-full flex-col gap-1"
     data-testid="new-tab-start-recent-list"
   >
-    <div class="flex items-center justify-between px-2 pb-1">
+    <div class="flex items-center justify-between pr-2 pb-1 pl-1.5">
       <h2 :class="SECTION_LABEL">
         {{
           rows.length

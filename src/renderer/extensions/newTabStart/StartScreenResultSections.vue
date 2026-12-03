@@ -3,12 +3,12 @@
     <p
       v-if="!hasRows"
       role="status"
-      :class="cn(SECTION_LABEL, 'px-2 pt-2 pb-1')"
+      :class="cn(SECTION_LABEL, 'pt-2 pr-2 pb-1 pl-1.5')"
     >
       {{ t('newTabStart.noMatches') }}
     </p>
     <section v-if="results.recent.length" class="flex flex-col">
-      <h2 :class="cn(SECTION_LABEL, 'px-2 pt-2 pb-1')">
+      <h2 :class="cn(SECTION_LABEL, 'pt-2 pr-2 pb-1 pl-1.5')">
         {{ t('newTabStart.recent') }}
       </h2>
       <StartScreenRecentResult
@@ -21,7 +21,7 @@
       />
     </section>
     <section v-if="results.templates.length" class="flex flex-col">
-      <h2 :class="cn(SECTION_LABEL, 'px-2 pb-1', templatesLabelGap)">
+      <h2 :class="cn(SECTION_LABEL, 'pr-2 pb-1 pl-1.5', templatesLabelGap)">
         {{ t('newTabStart.templates') }}
       </h2>
       <StartScreenTemplateResult
