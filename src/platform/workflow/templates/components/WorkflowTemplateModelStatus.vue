@@ -21,6 +21,7 @@ const emit = defineEmits<{ download: [] }>()
   <WorkflowTemplateDownloadStatus
     v-else-if="row.status?.kind === 'downloadable'"
     :status="row.status"
+    :row-id="row.id"
     :row-name="row.name"
     @download="emit('download')"
   />

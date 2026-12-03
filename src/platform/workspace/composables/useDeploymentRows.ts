@@ -10,6 +10,7 @@ import { useDeploymentCompatibility } from '@/platform/workspace/composables/use
 import type { DeploymentRowLabels } from '@/platform/workspace/composables/useDeploymentLabels'
 import {
   COMFY_CLOUD_ROW,
+  deploymentStatusTone,
   useDeploymentLabels
 } from '@/platform/workspace/composables/useDeploymentLabels'
 import type {
@@ -22,6 +23,9 @@ import {
   deploymentRowAction,
   deploymentRowReason
 } from '@/platform/workspace/deploymentStartState'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { isInFlight } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { recommendedDeploymentId } from '@/platform/workspace/recommendedDeployment'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
@@ -47,6 +51,7 @@ export interface DeploymentRow extends DeploymentRowLabels, MarkedRow {
   actionIcon: string | null
   ariaLabel: string | undefined
   problem: DeploymentStartProblem | null
+  updatable: boolean
 }
 
 interface DeploymentSection<Row> {
@@ -137,6 +142,7 @@ export function useDeploymentRows() {
   const { starts } = storeToRefs(useDeploymentStartStore())
   const { deploymentRowLabels, deploymentFullLabel } = useDeploymentLabels()
   const { markFor } = useDeploymentCompatibility()
+  const frames = usePlatformFrameStore()
 
   function text(key: string, label: string): string {
     return t(key, { deployment: label }, { escapeParameter: false })
@@ -255,7 +261,8 @@ export function useDeploymentRows() {
       note: note(mark, label, null),
       ...actionFor('pick', label),
       ...switchOffer(COMFY_CLOUD_ROW),
-      problem: null
+      problem: null,
+      updatable: false
     }
   }
 
@@ -268,16 +275,22 @@ export function useDeploymentRows() {
       startOffered: flags.deploymentStartEnabled
     })
     const isStarting = start?.phase === 'requested'
+    const followedBuild = start ? null : followedBuildOf(deployment)
     const reason =
       deployment.deployment_id === pickedDeploymentId.value
         ? null
-        : deploymentRowReason(deployment, action, start)
+        : followedBuild
+          ? 'notReady'
+          : deploymentRowReason(deployment, action, start)
     return {
       ...labels,
-      detail: isStarting
-        ? t('deploymentSwitcher.status.starting')
-        : labels.detail,
-      tone: isStarting ? 'pending' : labels.tone,
+      ...(followedBuild ? buildLabels(label, followedBuild) : {}),
+      ...(isStarting
+        ? {
+            detail: t('deploymentSwitcher.status.starting'),
+            tone: 'pending' as const
+          }
+        : {}),
       mark,
       note: note(
         mark,
@@ -286,13 +299,103 @@ export function useDeploymentRows() {
       ),
       ...actionFor(action, label),
       ...(action === 'pick' ? switchOffer(labels.value) : {}),
-      problem: problemFor(label, start)
+      problem: problemFor(label, start),
+      updatable: true
     }
   }
 
+  function buildStage(build: FollowedBuild): string {
+    return t(
+      build.stage === 'building'
+        ? 'deploymentSwitcher.status.building'
+        : 'deploymentSwitcher.status.deploying'
+    )
+  }
+
+  function followedBuildOf(
+    deployment: WorkspaceDeployment
+  ): FollowedBuild | null {
+    const build = frames.build
+    if (
+      !build ||
+      !isInFlight(build) ||
+      deploymentStatusTone(deployment.status) !== 'pending'
+    ) {
+      return null
+    }
+    return deployment.deployment_id === buildingValue.value ? build : null
+  }
+
+  function buildLabels(
+    label: string,
+    build: FollowedBuild
+  ): Pick<DeploymentRow, 'detail' | 'tooltip' | 'tone'> {
+    const detail = buildStage(build)
+    return {
+      detail,
+      tooltip: t(
+        'deploymentSwitcher.labelWithDetail',
+        { label, detail },
+        { escapeParameter: false }
+      ),
+      tone: 'pending'
+    }
+  }
+
+  function listedBuildDeploymentId(build: FollowedBuild): string | undefined {
+    if (!build.deploymentName) return undefined
+    return deployments.value.find(
+      (d) =>
+        d.release_id === build.releaseId &&
+        d.deployment_name === build.deploymentName
+    )?.deployment_id
+  }
+
+  const buildingValue = computed(() => {
+    const build = frames.build
+    if (!build || !isInFlight(build)) return undefined
+    return build.deploymentId || listedBuildDeploymentId(build) || build.buildId
+  })
+
+  function unlistedBuildRow(
+    build: FollowedBuild,
+    value: string
+  ): DeploymentRow {
+    const label =
+      build.deploymentName || t('deploymentSwitcher.newDeploymentName')
+    return {
+      value,
+      deploymentId: value,
+      title: label,
+      name: null,
+      detail: buildStage(build),
+      tooltip: text(
+        build.stage === 'building'
+          ? 'platformFrame.building'
+          : 'platformFrame.deploying',
+        label
+      ),
+      tone: 'pending',
+      mark: null,
+      note: text(REASON_KEYS.notReady, label),
+      ...actionFor('none', label),
+      problem: null,
+      updatable: Boolean(build.deploymentId)
+    }
+  }
+
+  const unlistedBuildRows = computed(() => {
+    const value = buildingValue.value
+    const build = frames.build
+    if (value === undefined || !build) return []
+    if (deployments.value.some((d) => d.deployment_id === value)) return []
+    return [unlistedBuildRow(build, value)]
+  })
+
   const rows = computed(() => [
     cloudRow(),
-    ...deployments.value.map(deploymentRow)
+    ...deployments.value.map(deploymentRow),
+    ...unlistedBuildRows.value
   ])
 
   const pickedValue = computed(
@@ -313,5 +416,14 @@ export function useDeploymentRows() {
     rows.value.some((row) => row.tone === 'pending')
   )
 
-  return { sections, pickedValue, pickedRow, isAnyStarting }
+  const listsDeployments = computed(() => rows.value.length > 1)
+
+  return {
+    sections,
+    pickedValue,
+    pickedRow,
+    isAnyStarting,
+    buildingValue,
+    listsDeployments
+  }
 }

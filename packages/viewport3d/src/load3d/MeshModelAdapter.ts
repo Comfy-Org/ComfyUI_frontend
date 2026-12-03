@@ -21,6 +21,7 @@ import type {
   ModelLoadContext,
   ModelLoadResult
 } from './ModelAdapter'
+import { previewTexturesPlugin } from './previewTextures'
 import { registerFaceSizes } from './quadWireframe/faceSizesRegistry'
 
 export class MeshModelAdapter implements ModelAdapter {
@@ -36,7 +37,7 @@ export class MeshModelAdapter implements ModelAdapter {
     fitTargetSize: 5
   }
 
-  private readonly gltfLoader = new GLTFLoader()
+  private readonly gltfLoader = new GLTFLoader().register(previewTexturesPlugin)
   private readonly mtlLoader = new MTLLoader()
   private readonly fbxLoader = new FBXLoader()
   private readonly stlLoader = new STLLoader()

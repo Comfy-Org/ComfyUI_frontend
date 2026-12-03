@@ -40,7 +40,7 @@ import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { attachDocOpMinter } from './docOpMinter'
@@ -55,6 +55,7 @@ import type {
   RemoteApplyContext
 } from './liveGraphApplier'
 import { changesForRejectedOps } from './rejectedOpChanges'
+import { mintWireOps } from './opEnvelope'
 
 class TestSource extends LGraphNode {
   constructor() {
@@ -99,6 +100,7 @@ class TestOverflowWidgets extends LGraphNode {
     this.addWidget('number', 'known', 10, () => {})
     const transient = this.addWidget('number', 'transient', 20, () => {})
     transient.serialize = false
+    transient.options.serialize = false
     this.addWidget('number', 'overflow', 30, () => {})
     this.serialize_widgets = true
   }
@@ -109,6 +111,17 @@ class TestPlainWidgets extends LGraphNode {
     super('Test Plain Widgets')
     this.addWidget('number', 'known', 10, () => {})
     this.addWidget('number', 'addedAfterCatalog', 20, () => {})
+    this.serialize_widgets = true
+  }
+}
+
+class TestPromptOnlyWidgets extends LGraphNode {
+  constructor() {
+    super('Test Prompt Only Widgets')
+    const prompt = this.addWidget('number', 'prompt', 7, () => {})
+    prompt.serialize = false
+    prompt.options.serialize = true
+    this.addWidget('number', 'saved', 11, () => {})
     this.serialize_widgets = true
   }
 }
@@ -159,6 +172,31 @@ class TestGrowingWidgets extends LGraphNode {
         }
       }
     })
+    this.serialize_widgets = true
+  }
+}
+
+class TestPromptOnlyGrowingWidgets extends LGraphNode {
+  constructor() {
+    super('Test Prompt-only Growing Widgets')
+    const mode = this.addWidget('combo', 'mode', 'first', () => {}, {
+      values: ['first', 'second'],
+      serialize: true
+    })
+    mode.serialize = false
+    let selected: unknown = 'first'
+    Object.defineProperty(mode, 'value', {
+      configurable: true,
+      get: () => selected,
+      set: (next: unknown) => {
+        selected = next
+        this.widgets = this.widgets?.filter(
+          ({ name }) => name !== 'mode.detail'
+        )
+        this.addWidget('number', 'mode.detail', 80, () => {})
+      }
+    })
+    this.addWidget('number', 'mode.detail', 80, () => {})
     this.serialize_widgets = true
   }
 }
@@ -375,6 +413,13 @@ class TestDefinedSource extends LGraphNode {
   }
 }
 
+class TestConstructorThrows extends LGraphNode {
+  constructor() {
+    super('Test Constructor Throws')
+    throw new Error('constructor boom')
+  }
+}
+
 const TEST_OVERFLOW_LONG_TYPE =
   'TestOverflowWidgetsWithAVeryLongButValidClassNameForDynamicInputsUsedInDiagnostics'
 
@@ -382,11 +427,16 @@ const CATALOG: WidgetCatalog = {
   types: {
     TestSource: { widget_order: ['steps'] },
     TestDefinedSource: { widget_order: [] },
+    TestConstructorThrows: { widget_order: ['control_after_generate'] },
     TestOverflowWidgets: { widget_order: ['known'] },
     [TEST_OVERFLOW_LONG_TYPE]: { widget_order: ['known'] },
     TestPlainWidgets: { widget_order: ['known'] },
+    TestPromptOnlyWidgets: { widget_order: ['prompt', 'saved'] },
     TestRecordRestore: { widget_order: ['known'] },
     TestGrowingWidgets: { widget_order: ['mode'] },
+    TestPromptOnlyGrowingWidgets: {
+      widget_order: ['mode', 'mode.detail']
+    },
     // The catalog names `mode.a` but not `mode.b`, so the host stores the last
     // value under the positional alias `_extra_2`.
     TestTwoGrowing: { widget_order: ['mode', 'mode.a'] },
@@ -455,12 +505,18 @@ function setup(
 
 beforeEach(() => {
   LiteGraph.registerNodeType('TestSource', TestSource)
+  LiteGraph.registerNodeType('TestConstructorThrows', TestConstructorThrows)
   LiteGraph.registerNodeType('TestDefinedSource', TestDefinedSource)
   LiteGraph.registerNodeType('TestOverflowWidgets', TestOverflowWidgets)
   LiteGraph.registerNodeType(TEST_OVERFLOW_LONG_TYPE, TestOverflowWidgets)
   LiteGraph.registerNodeType('TestPlainWidgets', TestPlainWidgets)
+  LiteGraph.registerNodeType('TestPromptOnlyWidgets', TestPromptOnlyWidgets)
   LiteGraph.registerNodeType('TestRecordRestore', TestRecordRestore)
   LiteGraph.registerNodeType('TestGrowingWidgets', TestGrowingWidgets)
+  LiteGraph.registerNodeType(
+    'TestPromptOnlyGrowingWidgets',
+    TestPromptOnlyGrowingWidgets
+  )
   LiteGraph.registerNodeType('TestTwoGrowing', TestTwoGrowing)
   LiteGraph.registerNodeType('TestNestedGrowing', TestNestedGrowing)
   LiteGraph.registerNodeType('TestSelectionCombo', TestSelectionCombo)
@@ -489,6 +545,7 @@ beforeEach(() => {
   for (const nodeType of [
     TestOverflowWidgets,
     TestGrowingWidgets,
+    TestPromptOnlyGrowingWidgets,
     TestTwoGrowing,
     TestNestedGrowing,
     TestPrototypeNamedWidget
@@ -684,6 +741,49 @@ describe('LiveGraphApplier', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('applies widgets on a node whose definition has no inputs', () => {
+    TestPlainWidgets.nodeData = fromPartial<
+      NonNullable<LGraphNode['constructor']['nodeData']>
+    >({ name: 'TestPlainWidgets' })
+    onTestFinished(() => {
+      TestPlainWidgets.nodeData = undefined
+    })
+    const { graph, doc, applyCollected, applyEdit } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestPlainWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 20]
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+    applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('known', 12)
+      widgets.set('not_on_node', 'auto')
+    })
+
+    expect(
+      graph.getNodeById(toNodeId(1))?.widgets?.map((widget) => widget.value)
+    ).toEqual([12, 20])
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.any(TypeError),
+      expect.anything()
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "Node 1 (TestPlainWidgets) has no widget 'not_on_node'"
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+    )
+  })
+
   it('does not report a widget the node definition does not declare (catalog skew)', () => {
     TestPlainWidgets.nodeData = fromPartial<
       NonNullable<LGraphNode['constructor']['nodeData']>
@@ -724,6 +824,47 @@ describe('LiveGraphApplier', () => {
     ).toEqual([12, 20])
     expect(reportError).not.toHaveBeenCalled()
     expect(result.failureCount).toBe(1)
+  })
+
+  it('still reports a missing value control on a node whose definition has no inputs', () => {
+    TestPlainWidgets.nodeData = fromPartial<
+      NonNullable<LGraphNode['constructor']['nodeData']>
+    >({ name: 'TestPlainWidgets' })
+    onTestFinished(() => {
+      TestPlainWidgets.nodeData = undefined
+    })
+    const { doc, applyCollected, applyEdit } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestPlainWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [11, 20]
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+    const result = applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('control_after_generate', 'increment')
+    })
+
+    expect(result.failureCount).toBe(1)
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.any(TypeError),
+      expect.anything()
+    )
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          "Node 1 (TestPlainWidgets) has no widget 'control_after_generate'"
+      }),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+    )
   })
 
   it('still reports a missing widget the node definition declares', () => {
@@ -814,18 +955,23 @@ describe('LiveGraphApplier', () => {
   })
 
   it.for([
-    { option: 'control_filter_list', missing: 'selection_pattern' },
-    { option: 'control_after_generate', missing: 'seed_mode' }
+    { option: 'control_filter_list', missing: 'selection_pattern', spec: {} },
+    {
+      option: 'control_after_generate',
+      missing: 'seed_mode',
+      spec: { forceInput: true }
+    }
   ])(
     'still reports a value control named by $option: $missing',
-    ({ option, missing }) => {
+    ({ option, missing, spec }) => {
       TestPlainWidgets.nodeData = fromPartial<
         NonNullable<LGraphNode['constructor']['nodeData']>
       >({
         inputs: {
-          known: transformInputSpecV1ToV2(['INT', { [option]: missing }], {
-            name: 'known'
-          })
+          known: transformInputSpecV1ToV2(
+            ['INT', { ...spec, [option]: missing }],
+            { name: 'known' }
+          )
         }
       })
       onTestFinished(() => {
@@ -919,6 +1065,64 @@ describe('LiveGraphApplier', () => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       assert(widgets instanceof Y.Map)
       widgets.set('cfg', 8)
+    })
+
+    expect(result.failureCount).toBe(1)
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+    )
+  })
+
+  it('still counts a control_after_generate edit to a placeholder as failed', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestNotInstalledNamed',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [20, 7]
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+    expect(graph.getNodeById(toNodeId(1))?.has_errors).toBe(true)
+    const result = applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('control_after_generate', 'randomize')
+    })
+
+    expect(result.failureCount).toBe(1)
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ errorType: 'agent_graph_widget_missing' })
+    )
+  })
+
+  it('still counts a control_after_generate edit to a constructor-failure shell as failed', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestConstructorThrows',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: []
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+    expect(graph.getNodeById(toNodeId(1))?.has_errors).toBe(true)
+    const result = applyEdit(() => {
+      const widgets = nodesMap(doc).get('1')?.get('widgets')
+      assert(widgets instanceof Y.Map)
+      widgets.set('control_after_generate', 'randomize')
     })
 
     expect(result.failureCount).toBe(1)
@@ -1140,6 +1344,33 @@ describe('LiveGraphApplier', () => {
       { name: 'known', value: 11 },
       { name: 'transient', value: 20 },
       { name: 'overflow', value: 42 }
+    ])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('restores a prompt-only value by name after positional configure', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestPromptOnlyWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: [17, 19]
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+
+    expect(
+      graph
+        .getNodeById(toNodeId(1))
+        ?.widgets?.map(({ name, value }) => ({ name, value }))
+    ).toEqual([
+      { name: 'prompt', value: 17 },
+      { name: 'saved', value: 19 }
     ])
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -1460,6 +1691,33 @@ describe('LiveGraphApplier', () => {
     ).toEqual([
       { name: 'mode', value: 'faithful' },
       { name: 'mode.detail', value: 90 }
+    ])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('restores dependents after a prompt-only controller rebuilds them', () => {
+    const { graph, applyCollected } = setup({
+      nodes: [
+        {
+          id: 1,
+          type: 'TestPromptOnlyGrowingWidgets',
+          pos: [0, 0],
+          size: [210, 100],
+          widgets_values: ['second', 19]
+        }
+      ],
+      links: []
+    })
+
+    applyCollected()
+
+    expect(
+      graph
+        .getNodeById(toNodeId(1))
+        ?.widgets?.map(({ name, value }) => ({ name, value }))
+    ).toEqual([
+      { name: 'mode', value: 'second' },
+      { name: 'mode.detail', value: 19 }
     ])
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -2496,13 +2754,53 @@ describe('LiveGraphApplier', () => {
       expect.objectContaining({
         errorType: 'agent_graph_apply_failed',
         context: {
-          actor: 'agent:test',
+          actor: 'agent',
           opIds: ['op-1'],
           omittedOpIdCount: 0
         }
       })
     )
   })
+
+  it.for([
+    ['human:private-user:private-tab', 'human'],
+    ['human:private:user:private-tab', 'human'],
+    ['human:private-user', 'human'],
+    ['agent:private-thread:private-turn:extra', 'agent'],
+    ['private-user@example.com', 'unknown'],
+    ['system:private-user', 'unknown'],
+    ['agent-remote', 'agent-remote'],
+    ['agent-collected', 'agent-collected'],
+    ['system:client-seed', 'system:client-seed'],
+    ['system:mint', 'system:mint']
+  ] as const)(
+    'reports only the actor kind of %s when an operation throws',
+    ([actor, kind]) => {
+      const { graph, doc, applyCollected } = setup({
+        nodes: [sourceNode(1)],
+        links: []
+      })
+      applyCollected()
+      const doomed = graph.getNodeById(toNodeId(1))
+      assert.exists(doomed)
+      doomed.onRemoved = () => {
+        throw new Error('extension hook exploded')
+      }
+      doc.transact(() => nodesMap(doc).delete('1'))
+      applyCollected({ actor, opIds: ['op-1'] })
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'extension hook exploded' }),
+        expect.objectContaining({
+          errorType: 'agent_graph_apply_failed',
+          context: { actor: kind, opIds: ['op-1'], omittedOpIdCount: 0 }
+        })
+      )
+      expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
+        'private'
+      )
+    }
+  )
 
   it('counts each frame against its own depth when an extension hook re-enters the applier', () => {
     const { graph, doc, applier, applyCollected, applyEdit } = setup({
@@ -3041,6 +3339,125 @@ describe('LiveGraphApplier', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'first callback exploded' }),
       expect.objectContaining({ errorType: 'agent_graph_apply_failed' })
+    )
+  })
+
+  it.for([
+    {
+      name: 'unwrapped connection',
+      wrap: (_node: LGraphNode) => {}
+    },
+    {
+      name: 'fixed-arity connect wrapper',
+      wrap: (node: LGraphNode) => {
+        const original = node.connect
+        node.connect = (slot, target, input, reroute) =>
+          original.call(node, slot, target, input, reroute)
+      }
+    },
+    {
+      name: 'fixed-arity connectSlots wrapper',
+      wrap: (node: LGraphNode) => {
+        const original = node.connectSlots
+        node.connectSlots = (output, target, input, reroute) =>
+          original.call(node, output, target, input, reroute)
+      }
+    }
+  ])(
+    'preserves an unrelated document link after local deletion with $name',
+    async ({ wrap }) => {
+      const { graph, doc, applyCollected, applyEdit } = setup({
+        nodes: [sourceNode(1), sinkNode(2), sourceNode(3), sinkNode(4)],
+        links: []
+      })
+      applyCollected()
+      const origin = graph.getNodeById(toNodeId(1))
+      assert.exists(origin)
+      wrap(origin)
+      applyEdit(() => linksMap(doc).set('5', [5, 1, 0, 2, 0, 'IMAGE']))
+      const materializedIds = [...graph.links.keys()]
+      linksMap(doc).set('1', [1, 3, 0, 4, 0, 'IMAGE'])
+      const minted: GraphOperation[] = []
+      const minterDeps = {
+        isEnabled: () => true,
+        isDocBound: () => true,
+        isBoundWorkflow: () => true,
+        getGraph: () => graph,
+        boundRootGraphId: () => toRootGraphId(graph.id),
+        docInputNames: () => ['image'],
+        docWidgetValue: () => undefined,
+        docPromotedWidgets: () => null,
+        mayWritePromotedHost: () => true,
+        docHasSubgraphDefinition: () => true,
+        onWidgetWriteRefused: () => {},
+        enqueue: (operations: GraphOperation[]) => minted.push(...operations)
+      }
+      const minter = attachDocOpMinter(minterDeps)
+      onTestFinished(() => minter.detach())
+
+      graph.remove(origin)
+      await new Promise<void>((resolve) => queueMicrotask(resolve))
+      const result = applyOps(
+        doc,
+        mintWireOps(minted, { actor: 'human:test:tab', baseVersion: 1 }),
+        CATALOG
+      )
+
+      expect(result.outcomes.map(({ outcome }) => outcome)).toEqual(['applied'])
+      expect(linksMap(doc).get('1')).toEqual([1, 3, 0, 4, 0, 'IMAGE'])
+      expect(nodesMap(doc).has('1')).toBe(false)
+      expect(linksMap(doc).has('5')).toBe(false)
+      expect(materializedIds.filter((id) => id !== toLinkId(5))).toEqual([])
+    }
+  )
+
+  it('repairs a matching connection whose live id differs from its document id', () => {
+    const { graph, doc, applyCollected, applyEdit } = setup({
+      nodes: [sourceNode(1), sinkNode(2)],
+      links: []
+    })
+    applyCollected()
+    const origin = graph.getNodeById(toNodeId(1))
+    const target = graph.getNodeById(toNodeId(2))
+    assert.exists(origin)
+    assert.exists(target)
+    expect(origin.connect(0, target, 0)?.id).toBe(toLinkId(1))
+
+    applyEdit(() => linksMap(doc).set('5', [5, 1, 0, 2, 0, 'IMAGE']))
+
+    expect([...graph.links.keys()]).toEqual([toLinkId(5)])
+    expect(target.getInputLink(0)?.id).toBe(toLinkId(5))
+  })
+
+  it('reports a link id collision with a subgraph once without replacing its link', () => {
+    const { graph, applyCollected, applyEdit, doc } = setup({
+      nodes: [sourceNode(1), sinkNode(2)],
+      links: [[1, 1, 0, 2, 0, 'IMAGE']]
+    })
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const interiorSource = new TestSource()
+    interiorSource.id = toNodeId(101)
+    const interiorSink = new TestSink()
+    interiorSink.id = toNodeId(102)
+    subgraph.add(interiorSource)
+    subgraph.add(interiorSink)
+    const existing = interiorSource.connect(0, interiorSink, 0)
+    expect(existing?.id).toBe(toLinkId(1))
+
+    applyCollected()
+    applyEdit(() => linksMap(doc).set('1', [1, 1, 0, 2, 0, 'IMAGE']))
+
+    expect(subgraph.links.get(toLinkId(1))).toBe(existing)
+    expect(graph.getNodeById(toNodeId(2))?.getInputLink(0)).toBeNull()
+    expect(graph.links.size).toBe(0)
+    expect(linksMap(doc).get('1')).toEqual([1, 1, 0, 2, 0, 'IMAGE'])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'agent_graph_link_refused',
+        context: { linkId: toLinkId(1) }
+      })
     )
   })
 

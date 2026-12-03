@@ -1,7 +1,6 @@
 import type * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader'
 
-import { MAX_MODEL_LOAD_BYTES } from './constants'
 import type { Load3dHost, MaterialMode } from './interfaces'
 
 export interface ModelLoadContext {
@@ -142,17 +141,18 @@ export interface ModelAdapter {
   defaultCameraPose?(): { size: THREE.Vector3; center: THREE.Vector3 }
 }
 
-/** Raised when a model response exceeds the inline preview limit. */
-export class ModelTooLargeError extends Error {
-  constructor(
-    readonly byteLength: number,
-    readonly maxBytes: number = MAX_MODEL_LOAD_BYTES
+export function isNotFoundError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  if (
+    'response' in error &&
+    typeof error.response === 'object' &&
+    error.response !== null &&
+    'status' in error.response &&
+    error.response.status === 404
   ) {
-    super(
-      `Model is ${byteLength} bytes, exceeding the ${maxBytes}-byte preview limit`
-    )
-    this.name = 'ModelTooLargeError'
+    return true
   }
+  return /\b404\b/.test(error.message)
 }
 
 export async function fetchModelData(
@@ -166,16 +166,5 @@ export async function fetchModelData(
   if (!response.ok) {
     throw new Error(`Failed to fetch model: ${response.status}`)
   }
-
-  const contentLength = Number(response.headers.get('content-length'))
-  if (contentLength > MAX_MODEL_LOAD_BYTES) {
-    await response.body?.cancel().catch(() => undefined)
-    throw new ModelTooLargeError(contentLength)
-  }
-
-  const buffer = await response.arrayBuffer()
-  if (buffer.byteLength > MAX_MODEL_LOAD_BYTES) {
-    throw new ModelTooLargeError(buffer.byteLength)
-  }
-  return buffer
+  return response.arrayBuffer()
 }

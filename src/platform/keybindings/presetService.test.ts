@@ -14,7 +14,9 @@ import { api } from '@/scripts/api'
 const mockDownloadBlob = vi.hoisted(() => vi.fn())
 const mockUploadFile = vi.hoisted(() => vi.fn())
 const mockSettingSet = vi.hoisted(() =>
-  vi.fn<ReturnType<typeof useSettingStore>['set']>(async () => undefined)
+  vi.fn<ReturnType<typeof useSettingStore>['set']>(async () => ({
+    status: 'saved'
+  }))
 )
 const mockPersistUserKeybindings = vi.hoisted(() =>
   vi.fn(async () => undefined)

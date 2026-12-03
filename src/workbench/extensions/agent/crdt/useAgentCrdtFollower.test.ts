@@ -103,9 +103,13 @@ const projectionState = vi.hoisted(() => {
   const applied = (
     createdNodeIds: NodeId[] = [],
     nodes: DocNodeDelta = NO_NODES,
-    failureCount = 0
+    failureCount = 0,
+    hadChanges = createdNodeIds.length > 0 ||
+      nodes.added.length > 0 ||
+      nodes.removed.length > 0
   ): Extract<FrameOutcome, { applied: true }> => ({
     applied: true,
+    hadChanges,
     nodes,
     createdNodeIds,
     failureCount
@@ -124,7 +128,8 @@ const projectionState = vi.hoisted(() => {
     ),
     hasPendingFailure: vi.fn((_workflowId: string) => false),
     revertRejected: vi.fn(
-      (_workflowId: string, _ops: readonly Op[]): FrameOutcome => applied()
+      (_workflowId: string, _ops: readonly Op[]): FrameOutcome =>
+        applied([], NO_NODES, 0, true)
     ),
     replaceOnNextFrame: vi.fn(),
     discardPending: vi.fn((_workflowId: string): DocNodeDelta => NO_NODES),
@@ -311,7 +316,9 @@ describe('useAgentCrdtFollower', () => {
       .mockReturnValue(projectionState.applied())
     projectionState.revertRejected
       .mockReset()
-      .mockReturnValue(projectionState.applied())
+      .mockReturnValue(
+        projectionState.applied([], projectionState.NO_NODES, 0, true)
+      )
     projectionState.noteLocalWrites.mockReset()
     projectionState.settleLocalWrites.mockReset()
   })
@@ -1247,6 +1254,33 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
+    it.for([
+      { code: 'overloaded', connected: true, retries: 0, terminal: null },
+      { code: 'resubscribe', connected: false, retries: 1, terminal: null },
+      { code: 'unsupported', connected: false, retries: 0, terminal: 'refused' }
+    ])(
+      'handles $code after a confirmed subscription',
+      ({ code, connected, retries, terminal }) => {
+        vi.useFakeTimers()
+        const { unmount, status } = mountFollower('wf-1')
+        dispatchFrame('doc_subscribed', { ok: true, workflow_id: 'wf-1' })
+        expect(status().connected).toBe(true)
+        bridge().resubscribe.mockClear()
+
+        dispatchFrame('doc_subscribed', {
+          ok: false,
+          workflow_id: 'wf-1',
+          code
+        })
+        vi.advanceTimersByTime(500)
+
+        expect(status().connected).toBe(connected)
+        expect(status().terminal).toBe(terminal)
+        expect(bridge().resubscribe).toHaveBeenCalledTimes(retries)
+        unmount()
+      }
+    )
+
     describe('a subscribe refused for the socket credential', () => {
       beforeEach(() => {
         vi.useFakeTimers()
@@ -1333,6 +1367,51 @@ describe('useAgentCrdtFollower', () => {
         unmount()
       })
 
+      it('keeps the credential refusal when the replacement socket stays silent', () => {
+        const { unmount, status } = mountFollower('wf-1')
+        agentSocket.open()
+        confirmSubscribe()
+        vi.advanceTimersByTime(1_000)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+
+        refuseCredential()
+        agentSocket.drop()
+        agentSocket.open()
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+
+        agentSocket.drop()
+        agentSocket.open()
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+
+        expect(status().terminal).toBe('timeout')
+        expect(telemetryState.reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(Error),
+          {
+            surface: 'agent',
+            errorType: 'failure_confirming_agent_doc_subscribe',
+            level: 'warning',
+            tags: {
+              feature_area: 'agent',
+              operation: 'sync',
+              outcome: 'gave_up',
+              refusal_code: 'unauthorized'
+            },
+            context: { since_confirm_s: expect.any(Number) }
+          }
+        )
+        unmount()
+      })
+
       it('falls back to the bounded retry when the fresh credential is refused too', () => {
         const { unmount, status } = mountFollower('wf-1')
         agentSocket.open()
@@ -1366,6 +1445,7 @@ describe('useAgentCrdtFollower', () => {
         agentSocket.drop()
         agentSocket.open()
         confirmSubscribe()
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
         refuseCredential()
 
         expect(agentSocket.reconnect).toHaveBeenCalledTimes(2)
@@ -2197,7 +2277,39 @@ describe('useAgentCrdtFollower', () => {
       unmount()
     })
 
-    it('reports an actorless remote frame without exposing actor identity', () => {
+    it('does not report an applied frame that changed nothing and did not fail', () => {
+      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:private-thread:private-turn',
+        opIds: ['op-join']
+      })
+
+      expect(useTelemetry()?.trackAgentGraphProjection).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('does not report an empty reconnect catch-up frame', () => {
+      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:private-thread:private-turn',
+        catchUp: true,
+        opIds: ['op-join']
+      })
+
+      expect(useTelemetry()?.trackAgentGraphProjection).not.toHaveBeenCalled()
+      unmount()
+    })
+
+    it('reports an actorless frame with a non-node graph change', () => {
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.applied([], { added: [], removed: [] }, 0, true)
+      )
       const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
 
       dispatchFrame('doc_update', {
@@ -2216,6 +2328,33 @@ describe('useAgentCrdtFollower', () => {
         added_count: 0,
         removed_count: 0,
         apply_failure_count: 0
+      })
+      unmount()
+    })
+
+    it('reports an apply failure even when no nodes changed', () => {
+      projectionState.applyFrame.mockReturnValueOnce(
+        projectionState.applied([], { added: [], removed: [] }, 1)
+      )
+      const { unmount } = mountFollower('wf-1', true, () => fakeGraph)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:private-thread:private-turn',
+        opIds: ['op-join']
+      })
+
+      expect(
+        useTelemetry()?.trackAgentGraphProjection
+      ).toHaveBeenCalledExactlyOnceWith({
+        op_id: 'op-join',
+        op_count: 1,
+        sequence: 9,
+        stage: 'applied',
+        added_count: 0,
+        removed_count: 0,
+        apply_failure_count: 1
       })
       unmount()
     })
@@ -2307,6 +2446,26 @@ describe('useAgentCrdtFollower', () => {
         removed_count: 0,
         apply_failure_count: 1
       })
+      unmount()
+    })
+
+    it('does not report a deferred batch that changed nothing and did not fail', async () => {
+      const graph = shallowRef<LGraph | null>(null)
+      const { unmount } = mountFollower('wf-1', true, () => graph.value)
+
+      dispatchFrame('doc_update', {
+        workflowId: 'wf-1',
+        seq: 9,
+        actor: 'agent:thread:turn',
+        opIds: ['op-a']
+      })
+      projectionState.applyCollected.mockReturnValue(projectionState.applied())
+      vi.mocked(useTelemetry()!.trackAgentGraphProjection).mockClear()
+
+      graph.value = fakeGraph
+      await nextTick()
+
+      expect(useTelemetry()?.trackAgentGraphProjection).not.toHaveBeenCalled()
       unmount()
     })
 
@@ -4282,52 +4441,110 @@ describe('useAgentCrdtFollower', () => {
     unmount()
   })
 
-  it('reports the follower disconnected once the silent-subscribe budget is spent', () => {
+  it('surfaces a new permanent refusal after the same target reactivates', async () => {
+    const onSyncError = vi.fn()
+    const { unmount, status, isTargetActive } = mountFollower(
+      'wf-1',
+      true,
+      () => null,
+      { onSyncError }
+    )
+    const refuse = () => {
+      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      dispatchFrame('doc_subscribed', {
+        ok: false,
+        code: 'schema_version_mismatch'
+      })
+    }
+
+    refuse()
+    expect(status().terminal).toBe('refused')
+    expect(onSyncError).toHaveBeenCalledTimes(1)
+    isTargetActive.value = false
+    await nextTick()
+    isTargetActive.value = true
+    await nextTick()
+
+    refuse()
+    expect(status().terminal).toBe('refused')
+    expect(onSyncError).toHaveBeenCalledTimes(2)
+    unmount()
+  })
+
+  it('ignores a retryable refusal after a newer subscribe confirmed', () => {
     vi.useFakeTimers()
     const { unmount, status } = mountFollower('wf-1')
     dispatchFrame('doc_subscribed', { ok: true })
-    vi.advanceTimersByTime(1000)
-    const spendSilentBudget = (): void => {
-      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
-      vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
-      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
-      vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
-      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
-    }
-    spendSilentBudget()
-    vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
-    expect(agentSocket.reconnect).toHaveBeenCalledOnce()
-    agentSocket.open()
-    bridge().reconnect.mockClear()
-    bridge().resubscribe.mockClear()
-    spendSilentBudget()
-    expect(status().connected).toBe(false)
-    expect(telemetryState.reportError).not.toHaveBeenCalled()
+    dispatchFrame('doc_subscribed', { ok: false, code: 'overloaded' })
 
-    vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
-
-    expect(status().connected).toBe(false)
-    expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
-    expect(telemetryState.reportError).toHaveBeenCalledExactlyOnceWith(
-      expect.any(Error),
-      {
-        surface: 'agent',
-        errorType: 'failure_confirming_agent_doc_subscribe',
-        level: 'warning',
-        tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
-      }
-    )
-    bridge().reconcile.mockClear()
-    dispatchFrame('doc_subscribed', { ok: false })
-    vi.advanceTimersByTime(30_000)
-    expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
-    agentSocket.open()
-    expect(bridge().reconnect).toHaveBeenCalledOnce()
-    dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
-    vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
-    expect(bridge().resubscribe).toHaveBeenCalledTimes(3)
+    expect(status().connected).toBe(true)
+    vi.advanceTimersByTime(500)
+    expect(bridge().resubscribe).not.toHaveBeenCalled()
     unmount()
   })
+
+  it.for([{ resetWhileInactive: false }, { resetWhileInactive: true }])(
+    'reports prior confirmation after reactivation only for the same lineage ($resetWhileInactive)',
+    async ({ resetWhileInactive }) => {
+      vi.useFakeTimers()
+      const { unmount, status, isTargetActive } = mountFollower('wf-1')
+      dispatchFrame('doc_subscribed', { ok: true })
+      vi.advanceTimersByTime(1000)
+      isTargetActive.value = false
+      await nextTick()
+      if (resetWhileInactive)
+        dispatchFrame('doc_reset', { workflowId: 'wf-1', seq: 43 })
+      isTargetActive.value = true
+      await nextTick()
+      const spendSilentBudget = (): void => {
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+        vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+        dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      }
+      spendSilentBudget()
+      vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+      expect(agentSocket.reconnect).toHaveBeenCalledOnce()
+      agentSocket.open()
+      bridge().reconnect.mockClear()
+      bridge().resubscribe.mockClear()
+      spendSilentBudget()
+      expect(status().connected).toBe(false)
+      expect(telemetryState.reportError).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+
+      expect(status().connected).toBe(false)
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
+      expect(telemetryState.reportError).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Error),
+        {
+          surface: 'agent',
+          errorType: 'failure_confirming_agent_doc_subscribe',
+          level: 'warning',
+          tags: {
+            feature_area: 'agent',
+            operation: 'sync',
+            outcome: 'gave_up'
+          },
+          ...(!resetWhileInactive && {
+            context: { since_confirm_s: expect.any(Number) }
+          })
+        }
+      )
+      bridge().reconcile.mockClear()
+      dispatchFrame('doc_subscribed', { ok: false })
+      vi.advanceTimersByTime(30_000)
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(2)
+      agentSocket.open()
+      expect(bridge().reconnect).toHaveBeenCalledOnce()
+      dispatchFrame('doc_subscribe_sent', { workflowId: 'wf-1' })
+      vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
+      expect(bridge().resubscribe).toHaveBeenCalledTimes(3)
+      unmount()
+    }
+  )
 
   function transportFailingToStop(
     failure: unknown
