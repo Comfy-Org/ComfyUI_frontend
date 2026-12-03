@@ -223,6 +223,7 @@ export function useJobList() {
   const allTasksSorted = computed<TaskItemImpl[]>(() => {
     const all = [
       ...queueStore.pendingTasks,
+      ...queueStore.heldTasks,
       ...queueStore.runningTasks,
       ...queueStore.historyTasks
     ]
