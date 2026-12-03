@@ -59,7 +59,7 @@ function unquoted(value: string): string {
 
 function pinnedNodeLine(reason: string): string | undefined {
   const pinned = [...reason.matchAll(PINNED_NODE)].at(-1)
-  if (!pinned || pinned.index === undefined) return undefined
+  if (!pinned) return undefined
   const pack = unquoted(pinned[1])
   const version = unquoted(pinned[2])
   if (!pack) return undefined
