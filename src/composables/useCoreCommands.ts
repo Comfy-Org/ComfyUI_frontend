@@ -40,6 +40,10 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
+import {
+  FOCUS_START_SCREEN_SEARCH,
+  focusStartScreenSearch
+} from '@/renderer/extensions/newTabStart/startScreenSearchShortcut'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import {
@@ -137,6 +141,12 @@ export function useCoreCommands(): ComfyCommand[] {
           previous_workflow_had_nodes: previousWorkflowHadNodes
         })
       }
+    },
+    {
+      id: FOCUS_START_SCREEN_SEARCH,
+      icon: 'icon-[lucide--search]',
+      label: 'Focus start screen search',
+      function: focusStartScreenSearch
     },
     {
       id: 'Comfy.OpenWorkflow',
