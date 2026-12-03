@@ -17,9 +17,9 @@
         <StartScreenChips
           :composing
           :show-ask="canAskAgent && !isAgentPanelOpen"
-          @templates="browseTemplates"
-          @open-file="openFile"
-          @add-node="addNode"
+          @templates="track('template', browseTemplates)"
+          @open-file="track('file', () => openFile($event))"
+          @add-node="track('node', addNode)"
           @ask="toggleComposer"
         />
         <div
@@ -65,10 +65,10 @@
             :recent="recentRows"
             :popular
             :busy-template-id
-            @open-recent="openRecentRow"
-            @open-template="openTemplate"
+            @open-recent="track('recent', () => openRecentRow($event))"
+            @open-template="track('template', () => openTemplate($event))"
             @see-all-workflows="seeAllWorkflows"
-            @browse-templates="browseTemplates"
+            @browse-templates="track('template', browseTemplates)"
           />
         </div>
       </div>
@@ -89,6 +89,8 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { NewTabActionMetadata } from '@comfyorg/telemetry/types'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -178,7 +180,26 @@ onStartScreenSearchFocusRequest(() => searchBoxRef.value?.focus())
 
 const { markStartScreen } = useStartScreenShown()
 const screenId = Symbol('new tab start screen')
-watch(visible, (shown) => markStartScreen(screenId, shown), { immediate: true })
+watch(
+  visible,
+  (shown) => {
+    markStartScreen(screenId, shown)
+    if (shown)
+      useTelemetry()?.trackNewTabScreenShown({
+        has_recent: recentRows.value.length > 0
+      })
+  },
+  { immediate: true }
+)
+
+function trackAction(action: NewTabActionMetadata['action']): void {
+  useTelemetry()?.trackNewTabAction({ action })
+}
+
+function track<T>(action: NewTabActionMetadata['action'], run: () => T): T {
+  trackAction(action)
+  return run()
+}
 onUnmounted(() => markStartScreen(screenId, false))
 
 const switchingTab = ref(false)
@@ -198,6 +219,7 @@ async function openRecentRow(row: RecentRow): Promise<void> {
 
 async function pick(target: StartScreenTarget | null): Promise<void> {
   if (!target || !showResults.value) return
+  trackAction(target.kind === 'agent' ? 'agent' : 'search')
   if (target.kind === 'agent') await askAgent(query.value)
   else if (target.kind === 'recent') await openRecentRow(target.row)
   else await openTemplate(target.template)
@@ -221,6 +243,7 @@ function exitComposer(): void {
 let handingOff = false
 async function sendToAgent(text: string): Promise<void> {
   handingOff = true
+  trackAction('agent')
   try {
     if (await askAgent(text)) composing.value = false
   } finally {
@@ -259,12 +282,13 @@ useEventListener(
     event.preventDefault()
     event.stopPropagation()
     if (action === 'closeMenu') isListOpen.value = false
-    else dismiss()
+    else track('close', dismiss)
   },
   { capture: true }
 )
 
 useEventListener(window, 'dblclick', (event: MouseEvent) => {
-  if (visible.value && event.target instanceof HTMLCanvasElement) dismiss()
+  if (visible.value && event.target instanceof HTMLCanvasElement)
+    track('node', dismiss)
 })
 </script>

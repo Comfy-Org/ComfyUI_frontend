@@ -874,6 +874,12 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
+export interface NewTabScreenShownMetadata extends Record<string, unknown> {
+  has_recent: boolean
+}
+export interface NewTabActionMetadata extends Record<string, unknown> {
+  action: 'recent' | 'template' | 'file' | 'node' | 'agent' | 'search' | 'close'
+}
 export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
   source:
     | 'restored'
@@ -2063,6 +2069,8 @@ export interface TelemetryProvider {
   // In-App Agent message rating (PM-98)
   trackAgentMessageFeedback?(metadata: AgentMessageFeedbackMetadata): void
   trackAgentPanelOpened?(metadata: AgentPanelOpenedMetadata): void
+  trackNewTabScreenShown?(metadata: NewTabScreenShownMetadata): void
+  trackNewTabAction?(metadata: NewTabActionMetadata): void
   trackAgentPanelClosed?(metadata: AgentPanelClosedMetadata): void
   trackAgentPanelRenderStalled?(metadata: AgentPanelRenderStalledMetadata): void
   trackAgentEntryButtonClicked?(metadata: AgentEntryButtonClickedMetadata): void
@@ -2280,6 +2288,8 @@ export const TelemetryEvents = {
   // In-App Agent
   AGENT_MESSAGE_FEEDBACK: 'app:agent_message_feedback',
   AGENT_PANEL_OPENED: 'app:agent_panel_opened',
+  NEW_TAB_SCREEN_SHOWN: 'app:new_tab_screen_shown',
+  NEW_TAB_ACTION: 'app:new_tab_action',
   AGENT_PANEL_CLOSED: 'app:agent_panel_closed',
   AGENT_PANEL_RENDER_STALLED: 'app:agent_panel_render_stalled',
   AGENT_ENTRY_BUTTON_CLICKED: 'app:agent_entry_button_clicked',
