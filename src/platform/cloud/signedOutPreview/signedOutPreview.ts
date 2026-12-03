@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
@@ -6,6 +7,7 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
+const ADMISSION_TIMEOUT_MS = 10_000
 
 const admittedShareId = ref<string | null>(null)
 const probes = new Map<string, Promise<boolean>>()
@@ -35,10 +37,13 @@ function probeShare(shareId: string): Promise<boolean> {
   if (!probe) {
     probe = fetch(
       api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
-      { credentials: 'omit' }
+      { credentials: 'omit', signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS) }
     )
       .then((response) => response.ok)
-      .catch(() => false)
+      .catch(() => {
+        probes.delete(shareId)
+        return false
+      })
     probes.set(shareId, probe)
   }
   return probe
@@ -57,9 +62,12 @@ export async function admitSignedOutPreview(
   return true
 }
 
+function sharePath(shareId: string): string {
+  return `/?share=${encodeURIComponent(shareId)}`
+}
+
 export function signUpPath(shareId: string): string {
-  const back = `/?share=${encodeURIComponent(shareId)}`
-  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(back))}`
+  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(sharePath(shareId)))}`
 }
 
 export function opensAsAppForGuest(
@@ -74,6 +82,13 @@ export function leaveForSignUp(): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
   window.location.assign(signUpPath(shareId))
+  return true
+}
+
+export function leaveForSignedInShare(): boolean {
+  const shareId = admittedShareId.value
+  if (!shareId) return false
+  window.location.assign(sharePath(shareId))
   return true
 }
 

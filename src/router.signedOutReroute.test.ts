@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import type { WebSession } from '@comfyorg/account-core/webSession'
 
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
+import { admitSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { invalidateRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -218,5 +219,31 @@ describe('a requiresAuth route whose account leaves the tab', () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.name).toBe('cloud-login')
     )
+  })
+})
+
+describe('a signed-out preview guest', () => {
+  it('reloads into the signed-in share when an account signs in from another tab', async () => {
+    vi.mocked(cloudSignIn).mockImplementation(async () =>
+      useAuthStore().isAuthenticated ? 'signed_in' : 'signed_out'
+    )
+    vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 200 }))
+    const remoteConfigStore = useRemoteConfigStore()
+    remoteConfigStore.acceptConfig(
+      { ...remoteConfigStore.config, signed_out_share_preview: true },
+      false
+    )
+    useAuthStore().isInitialized = true
+    expect(await admitSignedOutPreview({ share: 'abc', preview: '1' })).toBe(
+      true
+    )
+    const router = await createAppRouter()
+    await router.push('/cloud/login')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'user-a' })
+
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/?share=abc'))
   })
 })

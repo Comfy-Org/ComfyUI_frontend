@@ -7,6 +7,7 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useAppMode } from '@/composables/useAppMode'
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import OpenSharedWorkflowDialogContent from '@/platform/workflow/sharing/components/OpenSharedWorkflowDialogContent.vue'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 import {
@@ -124,7 +125,11 @@ export function useSharedWorkflowUrlLoader() {
       const payload = await workflowShareService.getSharedWorkflow(shareId)
       return { action: 'open-only', payload }
     } catch (error) {
-      console.error('[useSharedWorkflowUrlLoader] Failed to load share:', error)
+      reportError(error, {
+        surface: 'platform',
+        errorType: 'error_loading_signed_out_shared_workflow',
+        context: { shareId }
+      })
       toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
       return { action: 'cancel' }
     }
@@ -225,7 +230,7 @@ export function useSharedWorkflowUrlLoader() {
         return 'failed'
       }
 
-      clearShareIntent()
+      if (!isSignedOutPreview()) clearShareIntent()
       return importFailed ? 'loaded-without-assets' : 'loaded'
     } finally {
       dialogStore.closeDialog({ key: OPEN_SHARED_WORKFLOW_DIALOG_KEY })
