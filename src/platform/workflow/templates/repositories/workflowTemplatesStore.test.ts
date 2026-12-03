@@ -35,10 +35,7 @@ describe('workflowTemplatesStore', () => {
   )
 
   it('preserves a loaded extension category ID', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({}))
-    )
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}))
     vi.spyOn(api, 'getWorkflowTemplates').mockResolvedValue({
       'custom-module': ['example']
     })
