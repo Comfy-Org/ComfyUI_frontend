@@ -277,8 +277,8 @@
     },
     {
       "files": [
-        "src/**/*.{js,mjs,cjs,ts,mts,cts,vue}",
-        "packages/*/src/**/*.{js,mjs,cjs,ts,mts,cts,vue}"
+        "src/**/*.{js,mjs,cjs,ts,mts,cts,tsx,vue}",
+        "packages/*/src/**/*.{js,mjs,cjs,ts,mts,cts,tsx,vue}"
       ],
       "excludeFiles": [
         "src/**/*.test.{ts,tsx}",
