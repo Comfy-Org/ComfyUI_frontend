@@ -4437,6 +4437,9 @@
     "fullLabel": "{build} · {deployment}",
     "version": "v{version}",
     "labelWithDetail": "{label} · {detail}",
+    "minutesLeft": "~{count} min left",
+    "openBuildOnPlatform": "Open {deployment} on Platform",
+    "openShortcut": "Press O to open it on Platform.",
     "status": {
       "building": "Building",
       "deploying": "Deploying",
