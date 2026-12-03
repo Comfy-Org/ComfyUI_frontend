@@ -1,3 +1,5 @@
+import { zJobsListResponse } from '@comfyorg/api-client/jobs/jobTypes'
+import { assetResponseSchema } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -140,17 +142,35 @@ describe('guestFetchApi', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it.for(['/users', '/settings', '/i18n', '/userdata?dir=workflows'])(
-    'answers %s locally',
-    async (route) => {
-      const preview = await load()
+  it.for([
+    '/users',
+    '/settings',
+    '/i18n',
+    '/userdata?dir=workflows',
+    '/jobs?status=in_progress,pending&limit=200&offset=0',
+    '/assets?tags_any=input&limit=100'
+  ])('answers %s locally', async (route) => {
+    const preview = await load()
 
-      const response = await preview.guestFetchApi(route)
+    const response = await preview.guestFetchApi(route)
 
-      expect(response.status).toBe(200)
-      expect(fetchMock).not.toHaveBeenCalled()
-    }
-  )
+    expect(response.status).toBe(200)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('answers the job list and the asset list as empty lists', async () => {
+    const preview = await load()
+
+    const jobs = await (
+      await preview.guestFetchApi('/jobs?status=completed&limit=64&offset=0')
+    ).json()
+    const assets = await (
+      await preview.guestFetchApi('/assets?tags_any=output&limit=100')
+    ).json()
+
+    expect(zJobsListResponse.parse(jobs).jobs).toEqual([])
+    expect(assetResponseSchema.parse(assets).assets).toEqual([])
+  })
 
   it('keeps drafts off for a guest', async () => {
     const preview = await load()

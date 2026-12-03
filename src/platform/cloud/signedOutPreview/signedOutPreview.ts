@@ -89,7 +89,12 @@ const GUEST_STUBS: Record<string, unknown> = {
   '/users': {},
   '/settings': GUEST_SETTINGS,
   '/i18n': {},
-  '/userdata': []
+  '/userdata': [],
+  '/jobs': {
+    jobs: [],
+    pagination: { offset: 0, limit: 0, total: 0, has_more: false }
+  },
+  '/assets': { assets: [], total: 0, has_more: false }
 }
 
 export function guestRoute(route: string, shareId: string): string {
