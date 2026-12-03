@@ -281,7 +281,8 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
           { filename: 'example.png', subfolder: '', type: 'input' },
           { filename: 'decoy-d.png', subfolder: '', type: 'input' }
         ]
-        execution.executed('', '1', { images })
+        const jobId = await execution.run()
+        execution.executed(jobId, '1', { images })
         await expect(gridImages).toHaveCount(4)
       })
 
@@ -355,7 +356,8 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
           subfolder: '',
           type: 'input'
         }))
-        execution.executed('', '1', { images })
+        const jobId = await execution.run()
+        execution.executed(jobId, '1', { images })
         await expect(gridImages).toHaveCount(16)
       })
 
@@ -402,7 +404,8 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
       const lightbox = comfyPage.page.getByRole('dialog', { name: 'Gallery' })
 
       await test.step('Show a single preview image', async () => {
-        execution.executed('', '1', {
+        const jobId = await execution.run()
+        execution.executed(jobId, '1', {
           images: [{ filename: 'example.png', subfolder: '', type: 'input' }]
         })
         await expect(node.imagePreview.locator('img').first()).toBeVisible()
@@ -436,7 +439,8 @@ test.describe('Vue Nodes Batch Image Preview', { tag: '@vue-nodes' }, () => {
         const gridImages = node.imageGrid.locator('img')
 
         await test.step('Open the lightbox on a four-image grid', async () => {
-          execution.executed('', '1', {
+          const jobId = await execution.run()
+          execution.executed(jobId, '1', {
             images: Array.from({ length: 4 }, () => ({
               filename: 'example.png',
               subfolder: '',
