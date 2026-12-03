@@ -830,10 +830,15 @@ export const useAgentConversationStore = defineStore(
     }
 
     function recordSocketAskDelivery(askId: string): void {
-      socketDeliveredAsks.delete(askId)
+      if (socketDeliveredAsks.has(askId)) return
       socketDeliveredAsks.set(askId, Symbol())
       if (socketDeliveredAsks.size > MAX_SOCKET_ASK_DELIVERIES)
         pruneSocketAskDeliveries()
+    }
+
+    function refreshSocketAskDelivery(askId: string): void {
+      if (socketDeliveredAsks.has(askId))
+        socketDeliveredAsks.set(askId, Symbol())
     }
 
     function pruneSocketAskDeliveries(): void {
@@ -1988,6 +1993,7 @@ export const useAgentConversationStore = defineStore(
       socketAskDeliveryRevisions,
       clearSocketAskDelivery,
       recordSocketAskDelivery,
+      refreshSocketAskDelivery,
       setAskAnswerRequestInFlight,
       isAskAnswerRequestInFlight,
       takeSubmittedAskAnswer,

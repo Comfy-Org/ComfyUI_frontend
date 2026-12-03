@@ -6762,6 +6762,9 @@ describe('useAgentSession (v1 composition root)', () => {
     const revision = deliveries.get(askId)
     expect(revision).toBeDefined()
 
+    emit(runApproval('msg-1'))
+    expect(deliveries.get(askId)).toBe(revision)
+
     for (let index = 0; index < 129; index++)
       store.recordSocketAskDelivery(`inactive-${index}`)
 

@@ -2054,8 +2054,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     const settle: Record<AnswerFailure, () => void> = {
       rejected: () => {
-        if (socketDeliveredAsks.has(askId))
-          conversationStore.recordSocketAskDelivery(askId)
+        conversationStore.refreshSocketAskDelivery(askId)
         deliveredAsks.delete(askId)
         conversationStore.takeSubmittedAskAnswer(askId)
         conversationStore.setAskAnswering(askId, false)
@@ -2875,7 +2874,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const alreadyShown = conversationStore.isAskShown(turn, askId)
     const submittedOnDepartedTurn =
       !alreadyShown &&
-      conversationStore.submittedAskAnswer(askId) !== undefined &&
+      (conversationStore.submittedAskAnswer(askId) !== undefined ||
+        conversationStore.isAskCompletionPending(askId)) &&
       !isTurnLive(turn, ownedGeneration)
     withdrawLateAskReport(event.data.thread_id, askId)
     if (submittedOnDepartedTurn) return
