@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fromAny } from '@total-typescript/shoehorn'
 
@@ -11,7 +11,6 @@ import {
   createNodeLocatorId
 } from '@comfyorg/graph-model/nodeIdentification'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -389,95 +388,6 @@ describe('LGraphNode', () => {
     })
 
     expect(await screen.findByRole('textbox')).toHaveValue('A projected prompt')
-  })
-
-  describe('legacy widget row tops', () => {
-    const rowTopId = (name: string) =>
-      widgetId('graph-test', mockNodeData.id, name)
-
-    const rootGraph = {
-      id: 'graph-test',
-      nodes: [],
-      getNodeById: () => null,
-      subgraphs: new Map(),
-      events: new EventTarget()
-    } satisfies Record<string, unknown> & { events: EventTarget }
-    Object.assign(rootGraph, { rootGraph })
-
-    beforeEach(() => {
-      Object.assign(app, { rootGraphOrUndefined: rootGraph })
-      onTestFinished(() => {
-        Object.assign(app, { rootGraphOrUndefined: undefined })
-      })
-    })
-
-    function liveNodeWithTextWidgets() {
-      const widgets = ['first', 'second'].map((name) => ({
-        name,
-        type: 'customtext',
-        value: '',
-        options: {},
-        last_y: undefined as number | undefined
-      }))
-      mockData.mockLgraphNode = {
-        ...baseLgraphNodeMock,
-        id: mockNodeData.id,
-        graph: rootGraph,
-        widgets
-      }
-      const [first, second] = widgets
-      return { first, second }
-    }
-
-    async function renderWithWidgetGrid() {
-      useCanvasStore().currentGraph = fromAny(rootGraph)
-      for (const name of ['first', 'second'])
-        useWidgetValueStore().registerWidget(rowTopId(name), {
-          name,
-          type: 'customtext',
-          value: '',
-          options: {}
-        })
-      render(LGraphNode, {
-        props: { nodeData: { ...mockNodeData, graphId: 'graph-test' } },
-        global: {
-          plugins: [getActivePinia()!, i18n],
-          stubs: {
-            AsyncComponentWrapper: true,
-            NodeHeader: true,
-            NodeSlots: true,
-            NodeContent: true,
-            SlotConnectionDot: true
-          }
-        }
-      })
-      await nextTick()
-    }
-
-    it('gives each live widget its node-relative row top and follows it when a preceding row grows', async () => {
-      const { first, second } = liveNodeWithTextWidgets()
-      await renderWithWidgetGrid()
-
-      expect(first.last_y).toBe(2)
-      expect(second.last_y).toBe(47)
-
-      useWidgetHeightStore().set(rowTopId('first'), { height: 300 })
-      await nextTick()
-
-      expect(second.last_y).toBe(306)
-    })
-
-    it('gives the replacement widgets their row tops after the graph is configured under the same node id', async () => {
-      liveNodeWithTextWidgets()
-      await renderWithWidgetGrid()
-
-      const replacement = liveNodeWithTextWidgets()
-      rootGraph.events.dispatchEvent(new Event('configured'))
-      await nextTick()
-
-      expect(replacement.first.last_y).toBe(2)
-      expect(replacement.second.last_y).toBe(47)
-    })
   })
 
   it.for([
