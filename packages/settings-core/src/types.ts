@@ -176,6 +176,7 @@ export type Settings = {
   'Comfy.Release.Version': string
   'Comfy.Release.Status': 'skipped' | 'changelog seen' | "what's new seen"
   'Comfy.Release.Timestamp': number
+  'Comfy.Release.NoteId': number
   'Comfy.Templates.SelectedModels': Array<string>
   'Comfy.Templates.SelectedUseCases': Array<string>
   'Comfy.Templates.SelectedRunsOn': Array<string>

@@ -200,15 +200,19 @@ export const useReleaseStore = defineStore('release', () => {
       return false
     }
 
-    if (
-      releaseVersion.value === recentRelease.value.version &&
-      releaseStatus.value === "what's new seen"
-    ) {
-      return false
-    }
-
-    return true
+    return !hasSeenWhatsNew(recentRelease.value)
   })
+
+  // A targeted note can share its version with the general note, so "seen"
+  // is tracked by note ID. Users who dismissed a note before the ID was
+  // recorded (NoteId 0) fall back to the version check.
+  function hasSeenWhatsNew(release: ReleaseNote): boolean {
+    if (releaseStatus.value !== "what's new seen") return false
+    const seenNoteId = settingStore.get('Comfy.Release.NoteId')
+    return seenNoteId
+      ? seenNoteId === release.id
+      : releaseVersion.value === release.version
+  }
 
   async function handleSkipRelease(version: string): Promise<void> {
     if (
@@ -238,14 +242,16 @@ export const useReleaseStore = defineStore('release', () => {
   }
 
   async function handleWhatsNewSeen(version: string): Promise<void> {
-    if (version !== recentRelease.value?.version) {
+    const release = recentRelease.value
+    if (!release || version !== release.version) {
       return
     }
 
     await settingStore.setMany({
       'Comfy.Release.Version': version,
       'Comfy.Release.Status': "what's new seen",
-      'Comfy.Release.Timestamp': Date.now()
+      'Comfy.Release.Timestamp': Date.now(),
+      'Comfy.Release.NoteId': release.id
     })
   }
 

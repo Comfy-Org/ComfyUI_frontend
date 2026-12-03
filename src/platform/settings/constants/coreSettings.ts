@@ -1262,6 +1262,12 @@ export const CORE_SETTINGS: SettingParams[] = [
     type: 'hidden',
     defaultValue: 0
   },
+  {
+    id: 'Comfy.Release.NoteId',
+    name: "Last seen What's New note ID",
+    type: 'hidden',
+    defaultValue: 0
+  },
 
   /**
    * Template Library Filter Settings

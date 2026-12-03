@@ -569,8 +569,48 @@ describe('useReleaseStore', () => {
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': "what's new seen",
-        'Comfy.Release.Timestamp': expect.any(Number)
+        'Comfy.Release.Timestamp': expect.any(Number),
+        'Comfy.Release.NoteId': 1
       })
+    })
+  })
+
+  describe("What's New seen tracking", () => {
+    function seen(settings: Record<string, string | number>) {
+      vi.mocked(useSettingStore().get).mockImplementation((key: string) => {
+        if (key === 'Comfy.Notification.ShowVersionUpdates') return true
+        if (key === 'Comfy.Release.Status') return "what's new seen"
+        return settings[key] ?? null
+      })
+    }
+
+    beforeEach(() => {
+      useSystemStatsStore().systemStats!.system.comfyui_version = '1.2.0'
+      vi.mocked(compare).mockReturnValue(0)
+    })
+
+    it('hides the note the user already closed', () => {
+      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 1 })
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      expect(store.shouldShowPopup).toBe(false)
+    })
+
+    it('shows a different note that shares the closed note version', () => {
+      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 1 })
+      const store = useReleaseStore()
+      store.releases = [{ ...mockRelease, id: 2, content: 'Targeted note' }]
+
+      expect(store.shouldShowPopup).toBe(true)
+    })
+
+    it('falls back to the version for notes closed before IDs were stored', () => {
+      seen({ 'Comfy.Release.Version': '1.2.0', 'Comfy.Release.NoteId': 0 })
+      const store = useReleaseStore()
+      store.releases = [{ ...mockRelease, id: 2 }]
+
+      expect(store.shouldShowPopup).toBe(false)
     })
   })
 

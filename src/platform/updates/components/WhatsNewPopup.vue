@@ -52,7 +52,7 @@
 
 <script setup lang="ts">
 import { default as DOMPurify } from 'dompurify'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
@@ -84,6 +84,15 @@ const latestRelease = computed<ReleaseNote | null>(() => {
 // Show popup when on latest version and not dismissed
 const shouldShow = computed(
   () => releaseStore.shouldShowPopup && !isDismissed.value
+)
+
+// A different note (for example after an account switch on Cloud) gets its
+// own chance to show; the store's "seen" rules still decide whether it does.
+watch(
+  () => latestRelease.value?.id,
+  () => {
+    isDismissed.value = false
+  }
 )
 
 // Generate changelog URL with version anchor (language-aware)
