@@ -38,6 +38,12 @@ const samples = {
   { wireKey: string; wire: NodeProperty; component: object }
 >
 
+it('registers every widget component that has a wire sample', () => {
+  expect(
+    new Set(widgetComponentStores.map((useStore) => useStore.$id))
+  ).toEqual(new Set(Object.keys(samples)))
+})
+
 describe.for(
   widgetComponentStores.map((useStore) => ({ name: useStore.$id, useStore }))
 )('$name widget component contract', ({ name, useStore }) => {
