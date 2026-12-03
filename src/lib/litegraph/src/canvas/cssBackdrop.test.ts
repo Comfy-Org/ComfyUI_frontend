@@ -40,10 +40,10 @@ describe('cssBackdropStyle', () => {
       at: '10.00px -20.00px'
     },
     {
-      scale: 2,
+      scale: 1.25,
       offset: [10, -20],
-      size: '200.00px 100.00px',
-      at: '20.00px -40.00px'
+      size: '125.00px 62.50px',
+      at: '12.50px -25.00px'
     },
     {
       scale: 0.75,
@@ -78,6 +78,7 @@ describe('cssBackdropStyle', () => {
   })
 
   it('leaves the backdrop to the canvas when CSS cannot reproduce it', () => {
+    expect(cssBackdropStyle({ ...view, scale: 1.5 })).toBeUndefined()
     expect(cssBackdropStyle({ ...view, imageSize: undefined })).toBeUndefined()
     expect(
       cssBackdropStyle({ ...view, clearColour: 'transparent' })
@@ -113,6 +114,7 @@ describe('LGraphCanvas css backdrop', () => {
     canvas.drawBackCanvas()
 
     expect(canvas.canvas.style.backgroundImage).toContain(`url("${GRID}")`)
+    expect(canvas.canvas.style.backgroundRepeat).toBe('repeat')
     expect(canvas.canvas.style.backgroundColor).not.toBe('')
     expect(backCtx.fillRect).not.toHaveBeenCalled()
   })

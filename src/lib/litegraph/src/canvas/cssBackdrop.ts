@@ -4,6 +4,7 @@ import type { PointTuple } from '@comfyorg/shared-frontend-utils/geometry'
 import { backgroundImageOf } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 
 const GRID_MIN_SCALE = 0.5
+const CLEAR_COLOUR_MAX_SCALE = 1.5
 const ZOOM_FADE = 0.5
 
 const BACKDROP_PROPERTIES = [
@@ -11,6 +12,7 @@ const BACKDROP_PROPERTIES = [
   'backgroundImage',
   'backgroundSize',
   'backgroundPosition',
+  'backgroundRepeat',
   'imageRendering'
 ] as const
 
@@ -24,6 +26,7 @@ const CLEARED_BACKDROP: CssBackdropStyle = {
   backgroundImage: '',
   backgroundSize: '',
   backgroundPosition: '',
+  backgroundRepeat: '',
   imageRendering: ''
 }
 
@@ -55,8 +58,9 @@ function veilOver(colour: string, opacity: number): string {
  * The CSS background that paints the canvas backdrop (the clear colour and
  * the tiled grid image) the way {@link drawGraphBackground} fills it, so the
  * browser composites it instead of the canvas filling every pixel each frame.
- * Returns `undefined` when CSS cannot reproduce it: a faded grid over no
- * clear colour, or a grid image that has not loaded yet.
+ * Returns `undefined` when CSS cannot reproduce it: zoomed in past the scale
+ * where the canvas stops filling the clear colour, a faded grid over no clear
+ * colour, or a grid image that has not loaded yet.
  */
 export function cssBackdropStyle(
   view: BackdropView
@@ -64,6 +68,7 @@ export function cssBackdropStyle(
   const hasColour =
     Boolean(view.clearColour) && view.clearColour !== 'transparent'
   const backgroundColor = hasColour ? view.clearColour : ''
+  if (view.scale >= CLEAR_COLOUR_MAX_SCALE) return undefined
   if (!view.image || view.scale <= GRID_MIN_SCALE) {
     return { ...CLEARED_BACKDROP, backgroundColor }
   }
@@ -79,6 +84,7 @@ export function cssBackdropStyle(
     backgroundImage: `${veilOver(view.clearColour, 1 - alpha)}, url("${view.image}")`,
     backgroundSize: `auto, ${tile}`,
     backgroundPosition: `0 0, ${position}`,
+    backgroundRepeat: 'repeat',
     imageRendering: 'pixelated'
   }
 }
