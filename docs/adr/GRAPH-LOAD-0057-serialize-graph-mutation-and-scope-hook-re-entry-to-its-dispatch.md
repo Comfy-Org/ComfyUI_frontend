@@ -146,7 +146,9 @@ API JSON and A1111 imports use `beginChangeCaptureSuppression` during
 mutation without marking the graph as loading. The API JSON path still emits
 `node:added` events, which can reach telemetry while the graph is unmarked.
 Both run through
-`enqueueImport`, which restores the retained workflow if the import throws.
+`enqueueImport`. If either import throws, `enqueueImport` calls
+`restoreRetainedWorkflow`, which attempts recovery only if the active workflow
+still needs its canvas restored.
 
 ### Describe what hooks observe
 
