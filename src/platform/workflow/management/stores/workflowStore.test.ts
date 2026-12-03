@@ -754,6 +754,21 @@ describe('useWorkflowStore', () => {
         expect(workflow.isModified).toBe(false)
       })
 
+      it('reopens a workflow whose definitions carry no subgraph list over a matching draft', async () => {
+        const graphWithEmptyDefinitions = JSON.stringify({
+          ...defaultGraph,
+          definitions: {}
+        })
+
+        const workflow = await loadWithDraft(
+          graphWithEmptyDefinitions,
+          graphWithEmptyDefinitions
+        )
+
+        expect(workflow.isLoaded).toBe(true)
+        expect(workflow.isModified).toBe(false)
+      })
+
       it('keeps the draft viewport without marking it modified', async () => {
         const workflow = await loadWithDraft(
           draftWithExtra({ ds: { scale: 2.5, offset: [40, -80] } })

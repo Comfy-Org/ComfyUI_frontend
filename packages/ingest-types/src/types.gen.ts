@@ -100,6 +100,24 @@ export type AccessEventsPagination = {
 }
 
 /**
+ * The upload to add to the models of the deployment's Build.
+ */
+export type AddDeploymentBuildModelRequest = {
+  /**
+   * The blobId the model upload route answered.
+   */
+  blobId: string
+  /**
+   * The file name in that folder, a relative path with no `..`.
+   */
+  filename: string
+  /**
+   * The model folder, for example `loras` or `checkpoints`.
+   */
+  type: string
+}
+
+/**
  * The upload to add to the deployment, passed to comfy-deploy as written.
  */
 export type AddDeploymentModelRequest = {
@@ -124,15 +142,8 @@ export type AgentAdmissionError = {
   /**
    * All exhausted hard budgets, visible to workspace Owners.
    */
-  blocking_budgets?: Array<{
-    [key: string]: unknown
-  }>
-  /**
-   * Exhausted budget. Only Owners receive amounts.
-   */
-  budget?: {
-    [key: string]: unknown
-  }
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
   denied_reason?: string
   error: {
     /**
@@ -366,6 +377,27 @@ export type AgentAttachmentRejected = {
 }
 
 /**
+ * One on-demand skill the agent itself ships.
+ */
+export type AgentBuiltinSkill = {
+  /**
+   * What the model reads to decide when to load the skill. It is written for the model and can run to several sentences.
+   */
+  description: string
+  /**
+   * The skill's flat identifier and the load_skill argument.
+   */
+  name: string
+}
+
+/**
+ * The on-demand skills the agent itself ships, ordered by name.
+ */
+export type AgentBuiltinSkillListResponse = {
+  skills: Array<AgentBuiltinSkill>
+}
+
+/**
  * Acknowledgement that a turn cancellation was requested. Cancellation is asynchronous; the terminal message state (status=error with stop copy) arrives over the WebSocket.
  */
 export type AgentCancelAccepted = {
@@ -437,7 +469,7 @@ export type AgentDraftSnapshot = {
  */
 export type AgentError = {
   /**
-   * Stable discriminator authored only by the local agent host when its local-page security check refuses a request. The currently defined value is agent_loopback_only. Clients must accept unknown values so the host can add refusal reasons without breaking older readers. Absent on errors from the cloud agent service.
+   * Stable discriminator. The local agent host sets agent_loopback_only when its local-page security check refuses a request; the model selection refusals set model_unavailable and model_selection_disabled (AgentModelUnavailable, AgentModelSelectionDisabled). Clients must accept unknown values so new refusal reasons do not break older readers. Absent on other errors.
    */
   code?: string
   /**
@@ -483,6 +515,87 @@ export type AgentExtensionChangedFrame = {
 }
 
 /**
+ * One entry of the model control.
+ */
+export type AgentFeatureSelection = {
+  /**
+   * Optional relative cost cue, 1 to 3. Not a price.
+   */
+  cost_tier?: number
+  /**
+   * Optional secondary display text.
+   */
+  description?: string
+  /**
+   * Optional id of an entry in `groups`.
+   */
+  group?: string
+  /**
+   * Stable id of the entry.
+   */
+  id: string
+  /**
+   * Optional presentation hint: `option` (a semantic label such as Fast), `family` (a model name without a version) or `model` (an exact model). Rendered the same way; accept unknown values.
+   */
+  kind?: string
+  /**
+   * Display text. Do not rewrite.
+   */
+  label: string
+  /**
+   * Optional display name of the model the entry is bound to.
+   */
+  model_label?: string
+  send: AgentModelSelection
+  /**
+   * Optional; when true, show `model_label` under the label.
+   */
+  show_model?: boolean
+  [key: string]: unknown
+}
+
+/**
+ * The model selections a caller may be shown (GET /api/agent/features). Clients ignore keys they do not know; more are added over time. It never carries an internal model configuration name or a profile revision.
+ */
+export type AgentFeatures = {
+  /**
+   * The selection id a new chat shows when `selected` is absent. Present whenever `selections` is not empty.
+   */
+  default_selection?: string
+  /**
+   * Whether model selection is on for this caller. False: show no control and send messages as today.
+   */
+  enabled: boolean
+  /**
+   * Optional labelled groups that selections may name in `group`.
+   */
+  groups?: Array<{
+    id: string
+    label: string
+    [key: string]: unknown
+  }>
+  /**
+   * The entry to show as current: the thread's when `thread_id` was given, otherwise the saved preference. Absent when there is nothing valid to show; then show `default_selection`.
+   */
+  selected?: {
+    /**
+     * A selection id from `selections`.
+     */
+    selection: string
+    /**
+     * Where it came from (`thread` or `saved_default`). Informational; accept unknown values.
+     */
+    source?: string
+    [key: string]: unknown
+  }
+  /**
+   * The entries to show, in order. None: no control. One: its label, no menu. Two or more: a menu.
+   */
+  selections?: Array<AgentFeatureSelection>
+  [key: string]: unknown
+}
+
+/**
  * The (workspace, user) the agent service attributes the caller's requests to.
  */
 export type AgentIdentity = {
@@ -509,6 +622,26 @@ export type AgentLlmError = {
     type: string
   }
   type: 'error'
+}
+
+/**
+ * OpenAI-shaped error envelope on POST /api/agent/llm/v1/chat/completions and POST /api/agent/llm/v1/responses, written by the LLM proxy or passed through from the provider.
+ */
+export type AgentLlmOpenAiError = {
+  error: {
+    /**
+     * An optional machine-readable reason; often null.
+     */
+    code?: string | null
+    /**
+     * A human-readable explanation.
+     */
+    message: string
+    /**
+     * The error category, such as `permission_error` (not served on this target) or `rate_limit_error`. Clients must accept unknown values.
+     */
+    type: string
+  }
 }
 
 /**
@@ -571,7 +704,7 @@ export type AgentMessageDoneFrame = {
 }
 
 /**
- * The immutable model selection receipt for an accepted turn.
+ * The immutable model selection receipt for an accepted exact-id turn (a `model_selection` with no `option_id`); no other send gets one.
  */
 export type AgentModelReceipt = {
   contract: 'v1'
@@ -580,20 +713,16 @@ export type AgentModelReceipt = {
    */
   model_id: string
   /**
-   * Profile revision pinned for the turn (bootstrap for the configured default profile).
-   */
-  profile_revision: string
-  /**
-   * The supplied model_selection object, or null when omitted.
+   * The supplied model_selection object, verbatim. Servers before this contract revision sent null for an omitted selector.
    */
   requested: AgentModelSelection | null
   source: 'request' | 'deployment_default'
   strategy: 'anthropic'
-  wire: 'anthropic_messages' | 'openai_chat'
+  wire: 'anthropic_messages' | 'openai_chat' | 'openai_responses'
 }
 
 /**
- * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
+ * The model for this send. With `option_id` it is a selection's `send` object from GET /api/agent/features, posted verbatim; without it, an exact model id (an eval or a script). Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server. The role name `title` is refused with 422 `model_unavailable`.
  */
 export type AgentModelSelection = {
   /**
@@ -601,9 +730,23 @@ export type AgentModelSelection = {
    */
   model_id: string
   /**
-   * Reserved dial option ID. It is accepted and recorded in requested while the dial is off, but does not affect resolution.
+   * The id of one of the caller's selections from GET /api/agent/features. When present, the server uses its own binding for that selection and does not consult `model_id`, and the 202 carries no receipt. An `option_id` that is not one of the caller's current selections, including any `option_id` from a caller for whom selection is not enabled, is refused with 422 `model_unavailable`.
    */
   option_id?: string
+}
+
+export type AgentModelSelectionDisabled = AgentError & {
+  code: 'model_selection_disabled'
+}
+
+/**
+ * The selection a model-selection save committed.
+ */
+export type AgentModelSelectionSaved = {
+  /**
+   * The id of the committed selection (an entry of `selections` in GET /api/agent/features).
+   */
+  selection: string
 }
 
 export type AgentModelUnavailable = AgentError & {
@@ -982,27 +1125,6 @@ export type AgentSkillListResponse = {
 }
 
 /**
- * One on-demand skill the agent itself ships.
- */
-export type AgentBuiltinSkill = {
-  /**
-   * The skill's flat identifier and the load_skill argument.
-   */
-  name: string
-  /**
-   * What the model reads to decide when to load the skill. It is written for the model and can run to several sentences.
-   */
-  description: string
-}
-
-/**
- * The on-demand skills the agent itself ships, ordered by name.
- */
-export type AgentBuiltinSkillListResponse = {
-  skills: Array<AgentBuiltinSkill>
-}
-
-/**
  * A user-authored skill pack to create or replace. Plain JSON — a pack body is small enough that a signed-URL upload would be pure overhead.
  */
 export type AgentSkillPublishRequest = {
@@ -1160,7 +1282,7 @@ export type AgentToolCallFrame = {
 }
 
 /**
- * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. The model selection receipt is present when the backend supports its configured wire. A client that requested selection must treat a missing receipt as selection not applied.
+ * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. `model_selection`, the receipt, answers an exact-id request (a `model_selection` with no `option_id`, as an eval sends) and nothing else: the 202 for a send with no `model_selection`, or with an `option_id` (a selection from GET /api/agent/features), has no `model_selection` key. A client that sent an exact-id request must treat a missing receipt as selection not applied (a backend that predates the contract). The frontend needs no receipt: the next features read shows the thread's selection.
  */
 export type AgentTurnAccepted = {
   /**
@@ -2383,6 +2505,10 @@ export type BillingCapabilities = {
    */
   can_view_team_usage: boolean
   /**
+   * Whether to offer `project=unallocated` on GET /api/billing/usage/timeseries. True only where that route accepts it: a team workspace with Projects on, for an actor who may read the whole workspace's usage. This does not authorize a read.
+   */
+  can_view_unallocated_usage: boolean
+  /**
    * - Answers: should the client show the workspace's credit balance and its
    * workspace-wide usage totals, and request GET /api/billing/balance at
    * all?
@@ -2448,6 +2574,13 @@ export type BillingCapabilitiesResponse = {
    */
   billing_web_checkout_ui: 'embedded' | 'full_page'
   /**
+   * Whether billing-web may offer hosted methods for a one-off top-up.
+   * Evaluated for the authenticated actor; missing or failed evaluation
+   * is false. Does not grant payment permission or guarantee wallet availability.
+   *
+   */
+  billing_web_topup_hosted_methods?: boolean
+  /**
    * Whether a cancel requested now ends the plan today instead of at the
    * end of the billing period. True only when can_cancel is true, the
    * workspace payment state is payment_failed or paused, and the provider
@@ -2486,6 +2619,10 @@ export type BillingCapabilitiesResponse = {
    * Whether any workspace billing operation needs support reconciliation (paid_ungrantable or supersede_uncancelled), across all operation types including automatic top-ups, and independent of an active plan. Shown only when can_manage_billing is true; true requests the payment support banner, not proof of a charge. False means the local read found no parked operation. Omitted for non-managers, unavailable reads, older servers or disabled billing; omission means unknown, not a healthy payment state.
    */
   has_parked_billing_operation?: boolean
+  /**
+   * Whether POST /api/billing/budgets/held-jobs/resume with no job_ids would find at least one job held by a budget that this caller may resume: for a workspace owner, any member's held job in the workspace; for anyone else, only their own. Jobs in a named project count only where the caller may queue work in that project now. Answers whether to show the "Resume all" notice; it does not predict the outcome, since a resume asks the budget again and a job can stay held as budget_exceeded. It carries no count. False means the read found no such job, or that this credential cannot call the resume (a billing handoff session, or an OAuth grant without comfy-cloud:jobs:write where scopes are enforced). Omitted when the read failed, with billing disabled, or on older servers; omission means unknown, so show no notice. The response may be cached for up to 30 seconds, so refetch after a resume.
+   */
+  has_resumable_held_jobs?: boolean
   /**
    * Whether this actor may use payment management to recover an outstanding
    * subscription payment. True only when can_manage_billing is true, the
@@ -3778,6 +3915,10 @@ export type BillingOpStatusResponse = {
  */
 export type BillingPlansResponse = {
   /**
+   * What Cancel plan does to the workspace's projects once the subscription ends. Present only when the workspace has a subscription and Projects is on for it.
+   */
+  cancel_project_change?: PlanProjectChange
+  /**
    * Current plan slug if subscribed
    */
   current_plan_slug?: string
@@ -4196,6 +4337,78 @@ export type BudgetCreateRequest = {
   scope_kind: BudgetScopeKind
 }
 
+/**
+ * A selected job that stayed where it was, and why.
+ */
+export type BudgetHeldJobNotResumed = {
+  /**
+   * The budget that still refuses the job, present for `budget_exceeded` when billing named one. The same object a refused submit carries: an owner gets its amounts, anyone else gets only `scope_kind`, `resets_at` and `set_by`.
+   */
+  budget?: {
+    [key: string]: unknown
+  }
+  /**
+   * The billing policy's reason, present for `budget_exceeded`, `budget_check_unavailable` and `spend_denied`. For a budget it is `workspace_cap_exceeded`, `user_cap_exceeded` or `api_key_cap_exceeded`.
+   */
+  denied_reason?: string
+  job_id: string
+  /**
+   * Why the job did not move. One value per job, the first that applies:
+   * - `not_found`: no such job in this workspace, it is another member's and the caller is not an owner, or it is in a project the caller may not queue work in. They look the same on purpose.
+   * - `not_held`: the job is not in `held_budget`; it was already resumed, cancelled or finished.
+   * - `budget_exceeded`: a hard budget that applies to the job is still used up. `denied_reason` and `budget` say which.
+   * - `budget_check_unavailable`: the budget check could not be made, or billing answered without enforcing budgets. Nothing is wrong with the job; retry shortly.
+   * - `spend_denied`: the workspace may not spend for another reason, named in `denied_reason` (for example `no_funds`).
+   * - `no_free_slot`: the job's submitter or the workspace is at its concurrent-jobs limit, or the queue was busy. Retry when a running job ends.
+   * - `failed`: the server could not move the job. Retry.
+   *
+   */
+  reason:
+    | 'not_found'
+    | 'not_held'
+    | 'budget_exceeded'
+    | 'budget_check_unavailable'
+    | 'spend_denied'
+    | 'no_free_slot'
+    | 'failed'
+}
+
+/**
+ * Which held jobs to resume. An empty body resumes every held job the caller may resume.
+ */
+export type BudgetHeldJobsResumeRequest = {
+  /**
+   * `next_cursor` from the previous answer, to continue a resume of every held job where that call stopped. Ignored when `job_ids` is given. Opaque; send it back unchanged.
+   */
+  cursor?: string
+  /**
+   * The jobs to resume. Absent or empty means every held job the caller may resume: the whole workspace's for an owner, their own for any other member.
+   */
+  job_ids?: Array<string>
+}
+
+/**
+ * The outcome of one resume call. Every selected job is in exactly one of the two lists.
+ */
+export type BudgetHeldJobsResumeResult = {
+  /**
+   * Answers "are there held jobs this call did not look at?". True only for a call with no `job_ids` that stopped at its 100-job limit; call again with `cursor` set to `next_cursor` to continue. It does not say whether the jobs in `not_resumed` can be resumed later; read their `reason` for that.
+   */
+  more_held: boolean
+  /**
+   * Present exactly when `more_held` is true. Send it as `cursor` to look at the held jobs after the ones this call looked at. It moves past jobs that stayed held, so repeating the call without it looks at the same jobs again.
+   */
+  next_cursor?: string
+  /**
+   * Jobs that did not move, each with the reason. `[]`, never `null`.
+   */
+  not_resumed: Array<BudgetHeldJobNotResumed>
+  /**
+   * Jobs that left `held_budget` and are queued again. `[]`, never `null`.
+   */
+  resumed: Array<string>
+}
+
 export type BudgetHistory = {
   changes: Array<BudgetChange>
 }
@@ -4303,6 +4516,28 @@ export type BudgetWriteResult = {
    */
   auto_top_up_conflict: boolean
   budget: Budget
+  /**
+   * Answers one UI question after a budget is changed: how many jobs
+   * does this budget still hold that this caller may resume? A held job
+   * never resumes on its own, so raising a cap leaves them held.
+   * Counts the workspace's jobs in `held_budget` whose hold was made
+   * by this budget (a job held because the budget check was
+   * unavailable names no budget and is not counted), limited as POST
+   * /api/billing/budgets/held-jobs/resume limits a workspace owner:
+   * with Projects on, a job in a named project counts only where the
+   * caller may queue work in that project now, and every named-project
+   * job counts as none while Projects is off. Read in the same request,
+   * after the change.
+   * 0 means no such job, or that this credential cannot call the
+   * resume (an OAuth grant without comfy-cloud:jobs:write where scopes
+   * are enforced). Omitted when the read failed, on older servers, and
+   * on budget create; omission means unknown, so show no count.
+   * Served on PATCH /api/billing/budgets/{id} only. It does not
+   * predict a resume: the resume asks the budget again, and a job can
+   * stay held as budget_exceeded. Render it as received.
+   *
+   */
+  held_jobs_count?: number
 }
 
 /**
@@ -4789,7 +5024,7 @@ export type CccSiteTagUsageItem = {
 export type CccStaffApp = {
   description: string
   /**
-   * The Draft head's compatibility.desktop.draft_page, returned only where the catalog has draft links turned on (staging), and there present when it is an https address on a comfy-website-preview-pr-<n>.vercel.app preview deploy whose path starts with /apps/<slug>/, with no query or fragment. Absent in production, and when unset or anything else.
+   * The Draft head's compatibility.desktop.draft_page, returned only where catalog-api has draft links turned on (staging and production), and there present when it is an https address on a comfy-website-preview-pr-<n>.vercel.app preview deploy whose path starts with /apps/<slug>/, with no query or fragment. Absent when draft links are off, and when unset or anything else.
    */
   draft_page?: string
   /**
@@ -5647,6 +5882,16 @@ export type DeployToCloudError = {
    * Human-readable detail, present for invalid_body and builder_rejected.
    */
   message?: string
+}
+
+/**
+ * The version cut with the model added.
+ */
+export type DeploymentBuildModelRelease = {
+  /**
+   * comfy-builder's id of the new Release.
+   */
+  releaseId: string
 }
 
 /**
@@ -6978,6 +7223,43 @@ export type JobAssetsResponse = {
 }
 
 /**
+ * The facts the queue shows for a job held by a budget decision: why it is held, the budget that stopped it, and whether the caller may resume it. The client renders these as received and derives none of them from the caller's role.
+ */
+export type JobBudgetHold = {
+  /**
+   * The budget that stopped the job, as billing reported it when the job was held. Later changes to the budget or its spend are not reflected here; read `GET /api/billing/budgets` for the current figures. Absent when the hold names no budget, as with `budget_check_unavailable`.
+   */
+  budget?: JobHeldBudget
+  /**
+   * Answers one UI question: may this caller press Resume on this job.
+   *
+   * - True: the job is in the caller's current workspace, and the
+   * caller either submitted it or is an Owner of that workspace.
+   * For a job in a project other than the default, the project
+   * must also take new runs from the caller.
+   * - False: anyone else who can read the job, such as a project
+   * member reading another member's run, or staff reading a job in
+   * a workspace they are not signed in to. Also false for everyone
+   * while the job's project is read-only because the workspace's
+   * plan does not include Projects, and when the project's state
+   * could not be read.
+   *
+   * Not a promise that the resume goes through: resuming checks the
+   * budget again and the job stays held while the budget still
+   * refuses it. Not permission to change the budget (that is
+   * `can_set_budgets` on `GET /api/billing/capabilities`), to manage
+   * members, or to cancel the job. It is about this job only and says
+   * nothing about other held jobs in the workspace.
+   *
+   */
+  can_resume: boolean
+  /**
+   * Billing's reason for the hold, recorded when the job was held and not updated afterwards. A used-up hard budget is `workspace_cap_exceeded`, `user_cap_exceeded` or `api_key_cap_exceeded`, which names whose budget stopped the job. `budget_check_unavailable` is a hold made because the budget could not be checked; it does not mean a budget is used up. Treat any other value as a hold with no further explanation.
+   */
+  reason: string
+}
+
+/**
  * Response for POST /api/jobs/{job_id}/cancel. Returned on both fresh cancels and idempotent no-ops.
  */
 export type JobCancelResponse = {
@@ -7020,6 +7302,10 @@ export type JobDeployment = {
  * Full job details including workflow and outputs
  */
 export type JobDetailResponse = {
+  /**
+   * Why the job is held and whether the caller may resume it. Present only while `status` is `held_budget`; absent for every other status.
+   */
+  budget_hold?: JobBudgetHold
   /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
@@ -7194,6 +7480,10 @@ export type JobDetailResponse = {
  */
 export type JobEntry = {
   /**
+   * Why the job is held and whether the caller may resume it. Present only while `status` is `held_budget`; absent for every other status.
+   */
+  budget_hold?: JobBudgetHold
+  /**
    * Job creation timestamp (Unix timestamp in milliseconds)
    */
   create_time: number
@@ -7279,6 +7569,52 @@ export type JobExecutionMetaEntry = {
    */
   real_node_id?: string
   [key: string]: unknown
+}
+
+/**
+ * A budget as billing reported it when a job was held. Every caller who can read the job gets `scope_kind`, `resets_at` and `set_by`. The identifiers, the mode and the amounts are present only for an Owner of the job's workspace; their absence means the caller may not see them, never zero.
+ */
+export type JobHeldBudget = {
+  /**
+   * Budget ID. Owner only.
+   */
+  id?: string
+  /**
+   * The limit in credits. Owner only.
+   */
+  limit_credits?: number
+  /**
+   * The limit in millionths of a US dollar. Owner only.
+   */
+  limit_micro_usd?: number
+  /**
+   * The budget's mode when the job was held, `hard` for a budget that stops spend. Owner only.
+   */
+  mode?: string
+  /**
+   * When the budget's current period ends and its spend starts again from zero.
+   */
+  resets_at: string
+  /**
+   * The workspace ID, the member's user ID or the API key's prefix, by `scope_kind`. Owner only.
+   */
+  scope_id?: string
+  /**
+   * What the budget limits: `workspace`, `member` or `api_key`.
+   */
+  scope_kind: string
+  /**
+   * ID of the user who last set the budget.
+   */
+  set_by: string
+  /**
+   * Spend counted against the limit when the job was held, in credits. Owner only.
+   */
+  spent_credits?: number
+  /**
+   * Spend counted against the limit when the job was held, in millionths of a US dollar. Owner only.
+   */
+  spent_micro_usd?: number
 }
 
 /**
@@ -7518,10 +7854,27 @@ export type ListMembersResponse = {
 }
 
 /**
+ * The people the caller may add to a project.
+ */
+export type ListProjectMemberCandidatesResponse = {
+  /**
+   * Workspace members not in the project, in the order they joined the workspace. Someone left out cannot be added by this caller: a `PUT` for a person outside the workspace answers 422 `not_workspace_member`.
+   */
+  candidates: Array<ProjectMemberCandidate>
+}
+
+/**
  * The people in a project.
  */
 export type ListProjectMembersResponse = {
+  /**
+   * The people who hold a membership in the project, with their project role. It does not list everyone who can open the project: owners and Workspace admins reach it without a membership (`workspace_access`).
+   */
   members: Array<ProjectMember>
+  /**
+   * Everyone who reaches the project through their workspace role, the owners and Workspace admins, whether or not they also hold a membership (someone who does is in `members` too). They carry no project role and no member actions. Absent for the default project, which every workspace member is in.
+   */
+  workspace_access?: Array<ProjectWorkspaceAccessMember>
 }
 
 /**
@@ -8361,6 +8714,10 @@ export type Plan = {
    * Per-member price in cents (base + one seat)
    */
   price_cents: number
+  /**
+   * What moving the workspace to this plan does to its projects. For a per-credit Team plan it answers for the credit stop this plan's action targets (the current stop on the current plan, otherwise the slider's default); team_credit_stops carries the answer for every stop. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
   seat_summary: PlanSeatSummary
   /**
    * Plan identifier (e.g., "pro-monthly", "team-standard-annual")
@@ -8436,6 +8793,20 @@ export type PlanAvailabilityReason =
   | 'requires_team'
   | 'requires_personal'
 
+/**
+ * A project named by a plan change.
+ */
+export type PlanChangeProject = {
+  /**
+   * Project ID
+   */
+  id: string
+  /**
+   * Project name
+   */
+  name: string
+}
+
 export type PlanFeatureItem = {
   /**
    * Stable semantic display identifier; additions appear in generated client types.
@@ -8468,6 +8839,20 @@ export type PlanFeatureItem = {
    * English fallback for this display item; available items also appear in features.
    */
   text: string
+}
+
+/**
+ * What a plan change does to the workspace's projects, judged by the same rule that freezes them. It answers whether the downgrade confirmation must name projects that freeze, or say that nothing freezes and only new projects are blocked. The change applies when the plan change takes effect (effective_at on the preview, the end date for a cancellation). Both fields empty or false means the change does nothing to projects and needs no projects confirmation. It is not a permission: subscribe and cancel do not check it, and it does not say who may manage projects.
+ */
+export type PlanProjectChange = {
+  /**
+   * The projects the caller can view (as GET /api/projects lists them) that take changes now and would freeze on the target plan, oldest first. The workspace owner and Workspace admins see every one; a member sees only the projects they belong to, so the list can be shorter than what freezes. A frozen project stays readable and nothing in it is deleted. The default project never freezes. Empty when none the caller can view would, including projects that are frozen already.
+   */
+  freezes_projects: Array<PlanChangeProject>
+  /**
+   * True when, after this change, new projects are blocked and nothing freezes: the target plan includes Projects and the workspace has at least as many projects as it allows, where the current plan has room for another, as on a move to a lower Team level. Creating a project is refused while the workspace stays at or over the limit. False when creating is already refused on the current plan (at or over its limit, or Projects frozen), and whenever freezes_projects is not empty.
+   */
+  over_project_limit: boolean
 }
 
 /**
@@ -8673,6 +9058,10 @@ export type PreviewSubscribeResponse = {
    */
   payment_method_configuration_id?: string
   /**
+   * What this change does to the workspace's projects, for the plan and team_credit_stop_id previewed. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
+  /**
    * Normalized promotion code accepted by Stripe.
    */
   promotion_code?: string
@@ -8807,6 +9196,10 @@ export type Project = {
    */
   is_default: boolean
   /**
+   * How many people were added to the project as its members, the people `GET /api/projects/{id}/members` lists. It does not count workspace owners and Workspace admins, who reach every project through their workspace role, so do not read it as everyone who can open the project. Absent on the default project, which has no member list: every workspace member is in it.
+   */
+  member_count?: number
+  /**
    * The caller's project role. Absent when the caller's access comes from their workspace role (an owner or Workspace admin) or the project is the default one. Use `permissions`, not this, to decide what to show.
    */
   my_role?: ProjectRole
@@ -8836,9 +9229,17 @@ export type ProjectMember = {
    */
   added_by_user_id?: string
   /**
+   * What the caller may do to this member. Present on each row of `GET /api/projects/{id}/members`; absent from the `PUT` answer. Absent means unknown, not permission.
+   */
+  capabilities?: ProjectMemberCapabilities
+  /**
    * When they were added to the project
    */
   create_time: string
+  /**
+   * Why a capability of this row is false, keyed by the capability. Absent when every capability is true.
+   */
+  denied_reasons?: ProjectMemberDenials
   /**
    * The member's email address, or an empty string if none is on file.
    */
@@ -8849,6 +9250,56 @@ export type ProjectMember = {
   name: string
   role: ProjectRole
   user_id: string
+}
+
+/**
+ * A workspace member the caller may add to the project.
+ */
+export type ProjectMemberCandidate = {
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  /**
+   * The project roles the caller may give this person, least first. Offer only these.
+   */
+  roles: Array<ProjectRole>
+  user_id: string
+  /**
+   * Present when this person already reaches the project through their workspace role. Adding them is accepted and changes nothing they can do there while they hold that role. Absent for an ordinary member.
+   */
+  workspace_access?: ProjectWorkspaceAccess
+}
+
+/**
+ * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
+ */
+export type ProjectMemberCapabilities = {
+  /**
+   * Whether `PUT /api/projects/{id}/members/{userId}` would give this member another role. False in a frozen project. A Project admin may change their own role, the project's last Project admin included: owners and Workspace admins always reach the project. Not permission to remove them.
+   */
+  can_change_role: boolean
+  /**
+   * Whether `DELETE /api/projects/{id}/members/{userId}` would remove this member. Still true in a frozen project, which keeps accepting removals. True for the caller's own row and for the last Project admin when the caller manages members. Not permission to change their role.
+   */
+  can_remove: boolean
+}
+
+/**
+ * `permission_denied`: the caller does not manage the project's members (`project.members` write). `project_frozen`: the project is frozen and takes no role changes; it still takes removals. New values may be added.
+ */
+export type ProjectMemberDenialReason = 'permission_denied' | 'project_frozen'
+
+/**
+ * Why a capability is false, keyed by the capability. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectMemberDenials = {
+  can_change_role?: ProjectMemberDenialReason
+  can_remove?: ProjectMemberDenialReason
 }
 
 /**
@@ -8913,9 +9364,13 @@ export type ProjectQuota = {
    */
   active: number
   /**
-   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`.
+   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`. This, not `denied_reasons`, answers whether the caller may create.
    */
   can_create: boolean
+  /**
+   * Why `can_create` is false, keyed by the fact it explains. Present exactly when `can_create` is false.
+   */
+  denied_reasons?: ProjectQuotaDenials
   /**
    * The most projects the workspace's plan allows, not counting the default project.
    */
@@ -8923,9 +9378,45 @@ export type ProjectQuota = {
 }
 
 /**
+ * Why the caller may not create a project. `permission_denied`: the caller does not hold `workspace.projects` write (only owners and Workspace admins do), whatever the workspace's limit; hide "New project" rather than show a limit. A create answers 403 `permission_denied`. `limit_reached`: the caller may create projects but the workspace has as many as its plan allows; show the project limit and a way to change plans. A create answers 409 `project_limit_reached`. `frozen`: the caller may create projects but the workspace's plan no longer includes Projects, so its projects are read-only and none can be created until the plan includes Projects again. A create answers 403 `projects_not_available`. A caller without permission is answered `permission_denied` even when the workspace is also at its limit or frozen. Treat a value not listed here as "may not create".
+ */
+export type ProjectQuotaCreateDenialReason =
+  | 'permission_denied'
+  | 'limit_reached'
+  | 'frozen'
+
+/**
+ * Why a quota fact is false, keyed by the fact. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectQuotaDenials = {
+  can_create?: ProjectQuotaCreateDenialReason
+}
+
+/**
  * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
  */
 export type ProjectRole = 'runner' | 'builder' | 'project_admin'
+
+/**
+ * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
+ */
+export type ProjectWorkspaceAccess = 'workspace_owner' | 'workspace_admin'
+
+/**
+ * A person who reaches the project through their workspace role.
+ */
+export type ProjectWorkspaceAccessMember = {
+  access: ProjectWorkspaceAccess
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  user_id: string
+}
 
 /**
  * Error response for ComfyUI prompt execution.
@@ -9012,6 +9503,30 @@ export type PromptOutputsSkippedValidationError = {
   }
   message?: string
   type?: string
+}
+
+/**
+ * Payment or hard-budget refusal for ComfyUI prompt execution.
+ */
+export type PromptPaymentRequired = {
+  /**
+   * All exhausted hard budgets, visible to workspace Owners.
+   */
+  blocking_budgets?: Array<SpendBudgetDetail>
+  budget?: SpendBudgetDetail
+  /**
+   * The billing policy reason for a hard-budget refusal.
+   */
+  denied_reason?: string
+  /**
+   * The existing prompt error payload for this payment refusal.
+   */
+  error?: unknown
+  /**
+   * For a hard-budget refusal, this is `budget_exceeded`.
+   */
+  error_type?: string
+  [key: string]: unknown
 }
 
 /**
@@ -9620,6 +10135,22 @@ export type SetProjectMemberRequest = {
 }
 
 /**
+ * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
+ */
+export type SpendBudgetDetail = {
+  id?: string
+  limit_credits?: number
+  limit_micro_usd?: number
+  mode?: string
+  resets_at: string
+  scope_id?: string
+  scope_kind: string
+  set_by: string
+  spent_credits?: number
+  spent_micro_usd?: number
+}
+
+/**
  * The deployment a start was asked for, and its status after the ask.
  */
 export type StartWorkspaceDeploymentResult = {
@@ -10134,6 +10665,10 @@ export type TeamCreditStopPrice = {
    * Post-discount (bold) price in cents
    */
   price_cents: number
+  /**
+   * What moving the workspace to the per-credit Team plan at this stop and billing period does to its projects. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
 }
 
 /**
@@ -10486,6 +11021,10 @@ export type UsageBreakdownRow = {
 export type UsageBucket = {
   cost_micros: number
   group_key: string
+  /**
+   * True when the bucket ends within two hours before `as_of`, or after it: usage is still being reported for it, so its cost may grow. Set only in a team workspace where Projects is on; absent elsewhere and on a bucket that is complete.
+   */
+  pending?: boolean
   period_end: string
   period_start: string
 }
@@ -10504,7 +11043,7 @@ export type UsageGroupLabel = {
    */
   deployment_name?: string
   /**
-   * Human-readable name for the key: a person's name, a product line's label, a model's name (`Not specified` for `unspecified`: charges that name no model, such as Agent rounds, partner calls that send none, and Comfy Cloud GPU time), or the key's owner and prefix.
+   * Human-readable name for the key: a person's name, a product line's label, a model's name (`<partner> · Model not reported` for `unspecified/<api_name>`: a partner's calls that send no model; `Not specified` for `unspecified` and for an `unspecified/<api_name>` whose partner is unknown: charges that name no model or partner, such as Agent rounds and Comfy Cloud GPU time), or the key's owner and prefix.
    */
   display_name?: string
   /**
@@ -10548,7 +11087,7 @@ export type UsageGroupLabel = {
    */
   owner_user_id?: string
   /**
-   * Only for `model` on a ledger-served answer: the partner the model's charges came through, as the partner catalog's provider id (the id workspace provider policy uses). Absent for a model whose charges name no known partner, a deployment and `unspecified`.
+   * Only for `model` on a ledger-served answer: the partner the model's charges came through, as the partner catalog's provider id (the id workspace provider policy uses). Present on `unspecified/<api_name>` when the partner is known. Absent for a model whose charges name no known partner, a deployment and `unspecified`.
    */
   provider?: string
   /**
@@ -10561,7 +11100,11 @@ export type UsageGroupLabel = {
  * Present, with empty groups, buckets and breakdown, when the requested grouping is not served for this workspace. Render as unavailable, not as zero spend.
  */
 export type UsageNotAvailable = {
-  reason: 'no_attribution_source' | 'filter_needs_ledger'
+  reason:
+    | 'no_attribution_source'
+    | 'filter_needs_ledger'
+    | 'too_many_deployments'
+    | 'deployments_unavailable'
 }
 
 /**
@@ -11309,8 +11852,9 @@ export type MediaWorkspaceId = string
 /**
  * The project a request acts in. The operations that list it are the
  * ones that read it: they list workflows, runs or assets, create one,
- * export assets, clear the caller's queue or History, or pick the
- * deployment a browser runs on. Absent means
+ * export assets, clear the caller's queue or History, pick the
+ * deployment a browser runs on, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -11323,6 +11867,13 @@ export type MediaWorkspaceId = string
  * project that does not exist, or that the caller may not view, is 404
  * `not_found`; the two look the same. Where Projects is not enabled for
  * the workspace the header is ignored.
+ *
+ * A Cloud JWT that carries a `project_id` claim acts only in that
+ * project. Without the header such a request acts in the claimed
+ * project; a header naming any other project, the default project
+ * included, is 403 `permission_denied`, and so is any such request
+ * where Projects is not enabled for the workspace. The refusal says the
+ * token is bound to another project, not what the caller's role allows.
  *
  */
 export type ProjectId = string
@@ -11603,8 +12154,9 @@ export type AgentGetExecutionsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -11617,6 +12169,13 @@ export type AgentGetExecutionsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -11694,6 +12253,92 @@ export type AgentGetExecutionsResponses = {
 
 export type AgentGetExecutionsResponse =
   AgentGetExecutionsResponses[keyof AgentGetExecutionsResponses]
+
+export type AgentGetFeaturesData = {
+  body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path?: never
+  query?: {
+    /**
+     * The thread whose current selection is asked for. A canonical UUID.
+     */
+    thread_id?: string
+  }
+  url: '/api/agent/features'
+}
+
+export type AgentGetFeaturesErrors = {
+  /**
+   * `thread_id` is not a canonical UUID, or the session's workspace id is invalid.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * No model control. Ingest-raised (ErrorResponse): the caller is not enrolled in the agent-in-app-experience flag gating the whole /api/agent surface. Agent-raised: the agent service does not serve this route, or `thread_id` names no thread of the caller's in this project. Show no control and send messages as today.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The selections could not be read (retryable; keep the last list for this view, or show no control). Ingest also answers 503 when the agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentGetFeaturesError =
+  AgentGetFeaturesErrors[keyof AgentGetFeaturesErrors]
+
+export type AgentGetFeaturesResponses = {
+  /**
+   * The caller's selections.
+   */
+  200: AgentFeatures
+}
+
+export type AgentGetFeaturesResponse =
+  AgentGetFeaturesResponses[keyof AgentGetFeaturesResponses]
 
 export type AgentGetIdentityData = {
   body?: never
@@ -11819,6 +12464,115 @@ export type AgentLlmAdmitResponses = {
 export type AgentLlmAdmitResponse =
   AgentLlmAdmitResponses[keyof AgentLlmAdmitResponses]
 
+export type AgentLlmChatCompletionsData = {
+  /**
+   * Opaque OpenAI Chat Completions request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+   */
+  body: {
+    [key: string]: unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/chat/completions'
+}
+
+export type AgentLlmChatCompletionsErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * The pre-turn admission gate declined the turn for a payment reason: the workspace is out of credits or has been blocked. Not retryable as-is — resolve the account condition first.
+   */
+  402: AgentAdmissionError
+  /**
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   */
+  403: ErrorResponse | AgentLlmOpenAiError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream LLM proxy does not mount this route (the proxy embedded in comfy-agent, or llm-proxy where Responses is switched off).
+   */
+  404: ErrorResponse
+  /**
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   */
+  429: RateLimitExceededError | AgentLlmOpenAiError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmChatCompletionsError =
+  AgentLlmChatCompletionsErrors[keyof AgentLlmChatCompletionsErrors]
+
+export type AgentLlmChatCompletionsResponses = {
+  /**
+   * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+   */
+  200: string
+}
+
+export type AgentLlmChatCompletionsResponse =
+  AgentLlmChatCompletionsResponses[keyof AgentLlmChatCompletionsResponses]
+
+export type AgentLlmFeaturesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/features'
+}
+
+export type AgentLlmFeaturesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the LLM proxy does not serve this route. Either means "not enabled".
+   */
+  404: ErrorResponse
+  /**
+   * The LLM proxy is unavailable, or its answer exceeded 1 MiB. The binary keeps its cached answer.
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the proxy could not read the selections (retryable).
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmFeaturesError =
+  AgentLlmFeaturesErrors[keyof AgentLlmFeaturesErrors]
+
+export type AgentLlmFeaturesResponses = {
+  /**
+   * Opaque features document, passed through from the LLM proxy. Not modeled here — the proxy owns the contract.
+   */
+  200: {
+    [key: string]: unknown
+  }
+}
+
+export type AgentLlmFeaturesResponse =
+  AgentLlmFeaturesResponses[keyof AgentLlmFeaturesResponses]
+
 export type AgentLlmMessagesData = {
   /**
    * Opaque Anthropic Messages request body, passed through to the upstream. Not modeled here — the agent's LLM proxy owns the contract.
@@ -11878,6 +12632,66 @@ export type AgentLlmMessagesResponses = {
 
 export type AgentLlmMessagesResponse =
   AgentLlmMessagesResponses[keyof AgentLlmMessagesResponses]
+
+export type AgentLlmResponsesData = {
+  /**
+   * Opaque OpenAI Responses request body, passed through to the upstream. Not modeled here — the LLM proxy owns the contract.
+   */
+  body: {
+    [key: string]: unknown
+  }
+  path?: never
+  query?: never
+  url: '/api/agent/llm/v1/responses'
+}
+
+export type AgentLlmResponsesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * The pre-turn admission gate declined the turn for a payment reason: the workspace is out of credits or has been blocked. Not retryable as-is — resolve the account condition first.
+   */
+  402: AgentAdmissionError
+  /**
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   */
+  403: ErrorResponse | AgentLlmOpenAiError
+  /**
+   * The agent in-app experience is disabled for this caller (FlagAgentInAppExperience off; kept invisible, so 404 rather than 403), or the upstream LLM proxy does not mount this route (the proxy embedded in comfy-agent, or llm-proxy where Responses is switched off).
+   */
+  404: ErrorResponse
+  /**
+   * Too many requests, with one of two bodies. RateLimitExceededError (`error` is a string): ingest refused the request before it reached the agent, so nothing ran, and no Retry-After is sent. AgentLLMOpenAIError (`error` is an object): the agent's LLM proxy held the round for capacity past its wait (`error.type` `rate_limit_error`), an operator paused the Agent or the workspace (`error.type` `paused`), or the provider throttled the call.
+   */
+  429: RateLimitExceededError | AgentLlmOpenAiError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers. If a hard budget cannot be checked, the response carries `error_type: budget_check_unavailable`, `denied_reason`, and `Retry-After`.
+   */
+  503: ErrorResponse
+}
+
+export type AgentLlmResponsesError =
+  AgentLlmResponsesErrors[keyof AgentLlmResponsesErrors]
+
+export type AgentLlmResponsesResponses = {
+  /**
+   * The upstream response, streamed back chunk-by-chunk (Server-Sent Events for a streamed request).
+   */
+  200: string
+}
+
+export type AgentLlmResponsesResponse =
+  AgentLlmResponsesResponses[keyof AgentLlmResponsesResponses]
 
 export type AgentLlmTracesData = {
   /**
@@ -11940,6 +12754,65 @@ export type AgentLlmTracesResponses = {
 
 export type AgentLlmTracesResponse =
   AgentLlmTracesResponses[keyof AgentLlmTracesResponses]
+
+export type AgentPutModelPreferenceData = {
+  body: AgentModelSelection
+  path?: never
+  query?: never
+  url: '/api/agent/model-preference'
+}
+
+export type AgentPutModelPreferenceErrors = {
+  /**
+   * The body is not a selection's send object (not JSON, a missing or malformed model_id, or an unknown key). An ingest refusal is ErrorResponse; the agent service's is AgentError.
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No model control: the caller is not enrolled in the agent-in-app-experience flag (ErrorResponse), or the agent service does not serve this route. Keep the previous selection.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Request body over the route's 4 KiB cap.
+   */
+  413: ErrorResponse
+  /**
+   * Nothing was saved. `model_unavailable`: the selection is not one the caller may choose now (re-read the features and ask again). `model_selection_disabled`: selection is not enabled for the caller (re-read the features; the control disappears).
+   */
+  422: AgentModelUnavailable | AgentModelSelectionDisabled
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the selections could not be read (retryable).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentPutModelPreferenceError =
+  AgentPutModelPreferenceErrors[keyof AgentPutModelPreferenceErrors]
+
+export type AgentPutModelPreferenceResponses = {
+  /**
+   * The committed selection.
+   */
+  200: AgentModelSelectionSaved
+}
+
+export type AgentPutModelPreferenceResponse =
+  AgentPutModelPreferenceResponses[keyof AgentPutModelPreferenceResponses]
 
 export type AgentGetRunModeData = {
   body?: never
@@ -12161,57 +13034,6 @@ export type AgentPublishSkillResponses = {
 export type AgentPublishSkillResponse =
   AgentPublishSkillResponses[keyof AgentPublishSkillResponses]
 
-export type AgentListBuiltinSkillsData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/api/agent/skills/builtin'
-}
-
-export type AgentListBuiltinSkillsErrors = {
-  /**
-   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
-   */
-  400: ErrorResponse
-  /**
-   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
-   */
-  401: ErrorResponse | AgentError
-  /**
-   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
-   */
-  403: ForbiddenError
-  /**
-   * The caller is not enrolled in the cohort gate fronting the skill routes: the agent-skill-packs flag, or the agent-in-app-experience flag gating the whole /api/agent surface. Both default off and fail closed (a missing evaluation context resolves to false), and both answer 404 rather than 403 so the surface is invisible when off. Ingest-raised, so the body is the standard ErrorResponse shape.
-   */
-  404: ErrorResponse
-  /**
-   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
-   */
-  500: AgentError
-  /**
-   * Agent service unavailable
-   */
-  502: ErrorResponse
-  /**
-   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers.
-   */
-  503: ErrorResponse
-}
-
-export type AgentListBuiltinSkillsError =
-  AgentListBuiltinSkillsErrors[keyof AgentListBuiltinSkillsErrors]
-
-export type AgentListBuiltinSkillsResponses = {
-  /**
-   * The skills the agent itself ships.
-   */
-  200: AgentBuiltinSkillListResponse
-}
-
-export type AgentListBuiltinSkillsResponse =
-  AgentListBuiltinSkillsResponses[keyof AgentListBuiltinSkillsResponses]
-
 export type AgentDeleteSkillData = {
   body?: never
   path: {
@@ -12268,14 +13090,66 @@ export type AgentDeleteSkillResponses = {
 export type AgentDeleteSkillResponse =
   AgentDeleteSkillResponses[keyof AgentDeleteSkillResponses]
 
+export type AgentListBuiltinSkillsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/agent/skills/builtin'
+}
+
+export type AgentListBuiltinSkillsErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * The caller is not enrolled in the cohort gate fronting the skill routes: the agent-skill-packs flag, or the agent-in-app-experience flag gating the whole /api/agent surface. Both default off and fail closed (a missing evaluation context resolves to false), and both answer 404 rather than 403 so the surface is invisible when off. Ingest-raised, so the body is the standard ErrorResponse shape.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), so ingest refuses rather than sending unverifiable identity headers.
+   */
+  503: ErrorResponse
+}
+
+export type AgentListBuiltinSkillsError =
+  AgentListBuiltinSkillsErrors[keyof AgentListBuiltinSkillsErrors]
+
+export type AgentListBuiltinSkillsResponses = {
+  /**
+   * The skills the agent itself ships.
+   */
+  200: AgentBuiltinSkillListResponse
+}
+
+export type AgentListBuiltinSkillsResponse =
+  AgentListBuiltinSkillsResponses[keyof AgentListBuiltinSkillsResponses]
+
 export type AgentListThreadsData = {
   body?: never
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12288,6 +13162,13 @@ export type AgentListThreadsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12369,8 +13250,9 @@ export type AgentCreateThreadData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12383,6 +13265,13 @@ export type AgentCreateThreadData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12428,14 +13317,15 @@ export type AgentCreateThreadResponses = {
 export type AgentCreateThreadResponse =
   AgentCreateThreadResponses[keyof AgentCreateThreadResponses]
 
-export type AgentAnswerAskData = {
-  body: AgentAnswerRequest
+export type AgentDeleteThreadData = {
+  body?: never
   headers?: {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12448,6 +13338,99 @@ export type AgentAnswerAskData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID (canonical UUID).
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}'
+}
+
+export type AgentDeleteThreadErrors = {
+  /**
+   * The thread ID is not a canonical UUID.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The caller holds no thread with that ID in this workspace and project (including repeat deletes), or the caller is not enrolled in the agent-in-app-experience feature flag (ingest-raised 404 uses ErrorResponse; agent-raised 404 uses AgentError).
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * Either the active turn's cancellation request did not land or could not be confirmed (`AgentCancelUnconfirmed` with `Retry-After` — the thread was not deleted and retrying is safe), or the agent proxy is not configured to forward safely (`ErrorResponse`).
+   */
+  503: ErrorResponse | AgentCancelUnconfirmed
+}
+
+export type AgentDeleteThreadError =
+  AgentDeleteThreadErrors[keyof AgentDeleteThreadErrors]
+
+export type AgentDeleteThreadResponses = {
+  /**
+   * The thread was deleted.
+   */
+  204: void
+}
+
+export type AgentDeleteThreadResponse =
+  AgentDeleteThreadResponses[keyof AgentDeleteThreadResponses]
+
+export type AgentAnswerAskData = {
+  body: AgentAnswerRequest
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12531,8 +13514,9 @@ export type AgentGetMessagesData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12545,6 +13529,13 @@ export type AgentGetMessagesData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12605,8 +13596,9 @@ export type AgentPostMessageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12619,6 +13611,13 @@ export type AgentPostMessageData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12651,7 +13650,7 @@ export type AgentPostMessageErrors = {
    */
   403: ErrorResponse | AgentError
   /**
-   * The selected model is unavailable, or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
+   * The selected model is unavailable (including an `option_id` that is not one of the caller's selections, and the role name `title`), or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
    */
   422: AgentAttachmentError | AgentModelUnavailable
   /**
@@ -12667,9 +13666,9 @@ export type AgentPostMessageErrors = {
    */
   502: ErrorResponse
   /**
-   * The workspace's billing status could not be checked right now (a temporary outage, not a payment problem). Retry the request after the delay given in the Retry-After header.
+   * Temporarily unable to start the turn. A billing-status outage returns AgentAdmissionError with Retry-After. The agent returns AgentError when it is shutting down or cannot read a recorded thread's model configuration, including a missing features route. These agent refusals write no message and start no turn; retry without changing the recorded model.
    */
-  503: AgentAdmissionError
+  503: AgentAdmissionError | AgentError
 }
 
 export type AgentPostMessageError =
@@ -12691,8 +13690,9 @@ export type AgentCancelMessageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12705,6 +13705,13 @@ export type AgentCancelMessageData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -12775,6 +13782,100 @@ export type AgentCancelMessageResponses = {
 export type AgentCancelMessageResponse =
   AgentCancelMessageResponses[keyof AgentCancelMessageResponses]
 
+export type AgentPutThreadModelSelectionData = {
+  body: AgentModelSelection
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
+  path: {
+    /**
+     * Thread ID, a canonical UUID.
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/agent/threads/{id}/model-selection'
+}
+
+export type AgentPutThreadModelSelectionErrors = {
+  /**
+   * The thread id is not a canonical UUID, or the body is not a selection's send object. An ingest refusal is ErrorResponse; the agent service's is AgentError.
+   */
+  400: ErrorResponse | AgentError
+  /**
+   * Unauthorized. An ingest refusal, such as the web session's, is ErrorResponse; the agent service's identity-header rejection is AgentError and carries `kind`.
+   */
+  401: ErrorResponse | AgentError
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * No model control: the caller is not enrolled in the agent-in-app-experience flag (ErrorResponse), or the agent service does not serve this route; or no such thread of the caller's in this project.
+   */
+  404: ErrorResponse | AgentError
+  /**
+   * Request body over the route's 4 KiB cap.
+   */
+  413: ErrorResponse
+  /**
+   * Nothing was saved. `model_unavailable`: the selection is not one the caller may choose now (re-read the features and ask again). `model_selection_disabled`: selection is not enabled for the caller (re-read the features; the control disappears).
+   */
+  422: AgentModelUnavailable | AgentModelSelectionDisabled
+  /**
+   * Internal server error (ingest-raised failures use the standard ErrorResponse shape instead)
+   */
+  500: AgentError
+  /**
+   * Agent service unavailable
+   */
+  502: ErrorResponse
+  /**
+   * The agent proxy is not configured to forward safely (a non-local agent service URL with no shared machine-to-machine secret), or the selections could not be read (retryable).
+   */
+  503: ErrorResponse | AgentError
+}
+
+export type AgentPutThreadModelSelectionError =
+  AgentPutThreadModelSelectionErrors[keyof AgentPutThreadModelSelectionErrors]
+
+export type AgentPutThreadModelSelectionResponses = {
+  /**
+   * The committed selection.
+   */
+  200: AgentModelSelectionSaved
+}
+
+export type AgentPutThreadModelSelectionResponse =
+  AgentPutThreadModelSelectionResponses[keyof AgentPutThreadModelSelectionResponses]
+
 export type AgentGetUsageStatusData = {
   body?: never
   path?: never
@@ -12832,8 +13933,9 @@ export type ListAssetsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -12846,6 +13948,13 @@ export type ListAssetsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -13067,8 +14176,9 @@ export type CreateAssetData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -13081,6 +14191,13 @@ export type CreateAssetData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -13357,6 +14474,10 @@ export type GetAssetContentErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetAssetContentError =
@@ -13596,8 +14717,9 @@ export type CreateAssetExportData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -13610,6 +14732,13 @@ export type CreateAssetExportData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -13728,8 +14857,9 @@ export type CreateAssetFromHashData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -13742,6 +14872,13 @@ export type CreateAssetFromHashData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -15485,6 +16622,45 @@ export type GetBillingBudgetHistoryResponses = {
 export type GetBillingBudgetHistoryResponse =
   GetBillingBudgetHistoryResponses[keyof GetBillingBudgetHistoryResponses]
 
+export type ResumeHeldBudgetJobsData = {
+  body?: BudgetHeldJobsResumeRequest
+  path?: never
+  query?: never
+  url: '/api/billing/budgets/held-jobs/resume'
+}
+
+export type ResumeHeldBudgetJobsErrors = {
+  /**
+   * `INVALID_REQUEST`: the body is not valid, or `job_ids` holds more than 100 ids.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type ResumeHeldBudgetJobsError =
+  ResumeHeldBudgetJobsErrors[keyof ResumeHeldBudgetJobsErrors]
+
+export type ResumeHeldBudgetJobsResponses = {
+  /**
+   * What happened to each selected job.
+   */
+  200: BudgetHeldJobsResumeResult
+}
+
+export type ResumeHeldBudgetJobsResponse =
+  ResumeHeldBudgetJobsResponses[keyof ResumeHeldBudgetJobsResponses]
+
 export type GetBillingCapabilitiesData = {
   body?: never
   path?: never
@@ -16853,7 +18029,8 @@ export type GetBillingUsageTimeSeriesData = {
      * `not_available` set. For every workspace `product_line` and
      * `model` are read from the ledger when the range starts on or
      * after the environment's ledger start, and from the invoice otherwise; a model the
-     * ledger has no name for is `unspecified`. Under Serverless the model
+     * ledger has no name for is `unspecified/<api_name>` when its charges
+     * name their partner and `unspecified` otherwise. Under Serverless the model
      * level is the deployment: `<deployment id>` for its GPU time and
      * `<deployment id>/storage` for its storage, each with a
      * `group_labels` entry naming the deployment and the `cost_kind`. Group keys for
@@ -16886,7 +18063,7 @@ export type GetBillingUsageTimeSeriesData = {
      */
     filter_product_line?: string
     /**
-     * Keep only spend on this model (a key the `model` grouping returns, `unspecified` for none). See `filter_product_line`.
+     * Keep only spend on this model (a key the `model` grouping returns, `unspecified/<api_name>` or `unspecified` for none). See `filter_product_line`.
      */
     filter_model?: string
     /**
@@ -16897,6 +18074,35 @@ export type GetBillingUsageTimeSeriesData = {
      * Keep only spend from this source (a key the `source` grouping returns, or `unattributed`), or every source of one kind (`api_key` for every API key, `deployment` for every deployment). See `filter_product_line`.
      */
     filter_source?: string
+    /**
+     * Keep one project's usage: a project id (`p-<uuid>`), `default` for
+     * the workspace's default project (its own id reads as `default`), or
+     * `unallocated` for deployment spend that no project's deployments
+     * account for. Read only in a team workspace where Projects is on;
+     * elsewhere it is ignored and the answer is the workspace's.
+     *
+     * A project read is served from the usage ledger only, for the
+     * `product_line`, `model`, `person` and `source` groupings of a
+     * workspace enabled for usage attribution; any other read answers an
+     * empty series with `not_available` reason `filter_needs_ledger`.
+     * Deployment spend is placed by the project's deployments, which the
+     * server lists from the deployment service, deleted ones included.
+     * Where it cannot list them, or the list is over 1,000, the answer is
+     * an empty series with `not_available` reason
+     * `deployments_unavailable` or `too_many_deployments`, never a
+     * partial number.
+     *
+     * Owners and Workspace admins may read any project and
+     * `unallocated`. A Project admin reads their project whole. Anyone
+     * else reads only their own rows in the project. `unallocated` is
+     * refused (403 `permission_denied`) to anyone but an owner or
+     * Workspace admin; offer it only when GET /api/billing/capabilities
+     * answers `can_view_unallocated_usage` true. A project id that is malformed is 400
+     * `project_id_invalid`; one that is not in the workspace, or that the
+     * caller may not view, is 404 `not_found`.
+     *
+     */
+    project?: string
     granularity?: 'hour' | 'day' | 'month'
     starting_on?: string
     ending_before?: string
@@ -16907,7 +18113,7 @@ export type GetBillingUsageTimeSeriesData = {
 
 export type GetBillingUsageTimeSeriesErrors = {
   /**
-   * Invalid time range or filter value
+   * Invalid time range, filter value or project id
    */
   400: ErrorResponse
   /**
@@ -16918,6 +18124,10 @@ export type GetBillingUsageTimeSeriesErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `project` names is not in the workspace, or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Upstream or internal error
    */
@@ -17133,6 +18343,36 @@ export type GetEmbeddingsResponse =
 
 export type GetModelFoldersData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/experiment/models'
@@ -17147,6 +18387,10 @@ export type GetModelFoldersErrors = {
    * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
    */
   403: ErrorResponse
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
   /**
    * Internal server error
    */
@@ -17168,6 +18412,36 @@ export type GetModelFoldersResponse =
 
 export type GetModelsInFolderData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * The folder name to list models from
@@ -17188,7 +18462,7 @@ export type GetModelsInFolderErrors = {
    */
   403: ErrorResponse
   /**
-   * Folder not found or no models in folder
+   * Folder not found or no models in folder; or `code` `not_found` for a project `X-Comfy-Project-ID` names that does not exist or that the caller may not view
    */
   404: ErrorResponse
   /**
@@ -17311,6 +18585,36 @@ export type GetNodeByIdResponses = {
 
 export type GetExtensionsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/extensions'
@@ -17325,6 +18629,10 @@ export type GetExtensionsErrors = {
    * `code` is `workspace_access_denied`: the selected workspace is unknown, deleted, or the user is not a member; the three look the same. This route also serves anonymous callers, so the session's other refusals fall back to an anonymous request. See the `WebSessionAuth` scheme.
    */
   403: ErrorResponse
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetExtensionsError = GetExtensionsErrors[keyof GetExtensionsErrors]
@@ -17850,8 +19158,9 @@ export type ManageHistoryData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -17864,6 +19173,13 @@ export type ManageHistoryData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -18632,8 +19948,9 @@ export type InterruptJobData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -18646,6 +19963,13 @@ export type InterruptJobData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -18826,8 +20150,9 @@ export type ListJobsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -18840,6 +20165,13 @@ export type ListJobsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -19242,6 +20574,36 @@ export type GetNodeReplacementsResponse =
 
 export type GetNodeInfoData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: {
     /**
@@ -19272,6 +20634,10 @@ export type GetNodeInfoErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetNodeInfoError = GetNodeInfoErrors[keyof GetNodeInfoErrors]
@@ -19338,7 +20704,7 @@ export type ListProjectsError = ListProjectsErrors[keyof ListProjectsErrors]
 
 export type ListProjectsResponses = {
   /**
-   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0` and `can_create: false`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
+   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0`, `can_create: false` and, for a caller who could otherwise create, `denied_reasons: {can_create: frozen}`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
    */
   200: ListProjectsResponse
 }
@@ -19492,6 +20858,54 @@ export type UpdateProjectResponses = {
 
 export type UpdateProjectResponse =
   UpdateProjectResponses[keyof UpdateProjectResponses]
+
+export type ListProjectMemberCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Project ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/projects/{id}/member-candidates'
+}
+
+export type ListProjectMemberCandidatesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * `permission_denied`: the caller lacks `project.members` write; `details.permission` names it. `project_frozen`: the project is frozen and takes no new members. Or `projects_not_available`: the workspace's plan does not include Projects, or Projects is turned off
+   */
+  403: ErrorResponse
+  /**
+   * `not_found`: the project does not exist, or the caller may not view it. The two look the same.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type ListProjectMemberCandidatesError =
+  ListProjectMemberCandidatesErrors[keyof ListProjectMemberCandidatesErrors]
+
+export type ListProjectMemberCandidatesResponses = {
+  /**
+   * The people the caller may add
+   */
+  200: ListProjectMemberCandidatesResponse
+}
+
+export type ListProjectMemberCandidatesResponse2 =
+  ListProjectMemberCandidatesResponses[keyof ListProjectMemberCandidatesResponses]
 
 export type ListProjectMembersData = {
   body?: never
@@ -19693,8 +21107,9 @@ export type ExecutePromptData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -19707,6 +21122,13 @@ export type ExecutePromptData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -19730,9 +21152,9 @@ export type ExecutePromptErrors = {
    */
   401: ErrorResponse
   /**
-   * The account's plan does not allow this submission; nothing was queued and retrying without changing the plan never succeeds. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal. A hard cap responds with top-level `error_type: budget_exceeded`, `denied_reason` and `budget`. Only workspace Owners receive amounts and `blocking_budgets`.
+   * The account cannot run this submission; nothing was queued and retrying unchanged will not resolve the refusal. Disambiguated by the body's `error.type`, NOT by parsing `error.message`: `PAYMENT_REQUIRED` (no active subscription, no funds, blocked tier), `CLOUD_SUBSCRIPTION_REQUIRED`, `FREE_TIER_EXHAUSTED`, `PARTNER_NODE_PAYMENT_REQUIRED`, or `MODEL_PAYMENT_REQUIRED`. A `PAYMENT_REQUIRED` body may also carry `error.reason`, the billing policy's reason for the refusal, e.g. `subscription_inactive`, `no_funds` or `manual_block`; treat an absent or unknown reason as the generic refusal. When the free-tier master switch is enabled, `CLOUD_SUBSCRIPTION_REQUIRED` may carry `error.reason: google_sign_in_required` for the Google-session gate. This identifies the gate hit, not a promise of unused allowance or partner-node eligibility; later free-tier checks still apply. A hard cap responds with top-level `error_type: budget_exceeded`, `denied_reason` and `budget`. Only workspace Owners receive amounts and `blocking_budgets`.
    */
-  402: PromptErrorResponse
+  402: PromptPaymentRequired
   /**
    * Workspace governance policy blocks one or more partner providers (error.type PARTNER_NODE_DISABLED; error.class_types lists the offending nodes, error.providers the disabled providers), or a refused request with `code` and `message` (see SessionWriteForbidden).
    */
@@ -19896,8 +21318,9 @@ export type ManageQueueData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -19910,6 +21333,13 @@ export type ManageQueueData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -19956,6 +21386,36 @@ export type ManageQueueResponse =
 
 export type GetReleaseUnsupportedPacksData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/release/unsupported-packs'
@@ -19974,6 +21434,10 @@ export type GetReleaseUnsupportedPacksErrors = {
    * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
    */
   403: ForbiddenError
+  /**
+   * The project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
+   */
+  404: ErrorResponse
 }
 
 export type GetReleaseUnsupportedPacksError =
@@ -20739,8 +22203,9 @@ export type UploadImageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -20753,6 +22218,13 @@ export type UploadImageData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -20825,8 +22297,9 @@ export type UploadMaskData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -20839,6 +22312,13 @@ export type UploadMaskData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -21621,7 +23101,7 @@ export type ListCccWebsiteCardsErrors = {
    */
   409: unknown
   /**
-   * Catalog unavailable or card budget exceeded
+   * Catalog unavailable, card budget exceeded, or the pod busy. A page with a cursor waits at most 2 s for one of the few slots each pod keeps for cursor pages, then gets 503 with Retry-After: 1 and X-Comfy-Catalog-Busy: 1.
    */
   503: unknown
 }
@@ -23422,6 +24902,37 @@ export type GetCccWebsiteRootPresentationResponses = {
 export type GetCccWebsiteRootPresentationResponse =
   GetCccWebsiteRootPresentationResponses[keyof GetCccWebsiteRootPresentationResponses]
 
+export type GetCccWebsiteRootPublicUidsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/root-public-uids'
+}
+
+export type GetCccWebsiteRootPublicUidsErrors = {
+  /**
+   * Any query parameter
+   */
+  400: unknown
+  /**
+   * Catalog unavailable, or more than 200000 public records
+   */
+  503: unknown
+}
+
+export type GetCccWebsiteRootPublicUidsResponses = {
+  /**
+   * Current Live revision and the public uids
+   */
+  200: {
+    revision_id: number
+    uids: Array<string>
+  }
+}
+
+export type GetCccWebsiteRootPublicUidsResponse =
+  GetCccWebsiteRootPublicUidsResponses[keyof GetCccWebsiteRootPublicUidsResponses]
+
 export type GetCccTypeSchemaData = {
   body?: never
   path: {
@@ -23687,6 +25198,10 @@ export type GetVhsQueryVideoErrors = {
    * Internal server error, such as the auth policy failing to look up the workspace `workspace_id` names.
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsQueryVideoError =
@@ -23789,6 +25304,10 @@ export type GetVhsViewAudioErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewAudioError =
@@ -23869,6 +25388,10 @@ export type GetVhsViewVideoErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewVideoError =
@@ -23977,7 +25500,7 @@ export type ViewFileErrors = {
    */
   500: ErrorResponse
   /**
-   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`.
+   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`. Also answered, with `code` `SERVICE_UNAVAILABLE` and `message` `authentication service unavailable`, when a store read failed while checking the credential; nothing was done, so the request is safe to resend.
    */
   503: ErrorResponse
 }
@@ -24066,6 +25589,10 @@ export type GetApiViewVideoAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetApiViewVideoAliasError =
@@ -24106,8 +25633,9 @@ export type ListWorkflowsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24120,6 +25648,13 @@ export type ListWorkflowsData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -24185,8 +25720,9 @@ export type CreateWorkflowData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24199,6 +25735,13 @@ export type CreateWorkflowData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -24445,8 +25988,9 @@ export type ForkWorkflowData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24459,6 +26003,13 @@ export type ForkWorkflowData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -25953,8 +27504,9 @@ export type PickWorkspaceDeploymentData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, create one,
-     * export assets, clear the caller's queue or History, or pick the
-     * deployment a browser runs on. Absent means
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -25967,6 +27519,13 @@ export type PickWorkspaceDeploymentData = {
      * project that does not exist, or that the caller may not view, is 404
      * `not_found`; the two look the same. Where Projects is not enabled for
      * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
      *
      */
     'X-Comfy-Project-ID'?: string
@@ -26027,6 +27586,36 @@ export type PickWorkspaceDeploymentResponse =
 
 export type GetWorkspaceDeploymentCpuServerData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, create one,
+     * export assets, clear the caller's queue or History, pick the
+     * deployment a browser runs on, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Workspace ID (w-{uuid} format)
@@ -26051,7 +27640,7 @@ export type GetWorkspaceDeploymentCpuServerErrors = {
    */
   403: ForbiddenError
   /**
-   * Workspace not found, or the caller is not a member
+   * Workspace not found, or the caller is not a member; or `code` `not_found` for a project that does not exist or that the caller may not view
    */
   404: ErrorResponse
   /**
@@ -26133,6 +27722,74 @@ export type ListWorkspaceDeploymentsResponses = {
 
 export type ListWorkspaceDeploymentsResponse =
   ListWorkspaceDeploymentsResponses[keyof ListWorkspaceDeploymentsResponses]
+
+export type AddWorkspaceDeploymentBuildModelData = {
+  body: AddDeploymentBuildModelRequest
+  path: {
+    /**
+     * Workspace ID (w-{uuid} format)
+     */
+    id: string
+    /**
+     * One of the workspace's deployments (dep-{uuid} format)
+     */
+    deployment_id: string
+  }
+  query?: never
+  url: '/api/workspaces/{id}/deployments/{deployment_id}/build-models'
+}
+
+export type AddWorkspaceDeploymentBuildModelErrors = {
+  /**
+   * `code` `INVALID_REQUEST`: a field is empty or the filename is not a safe relative path; or comfy-builder's own refusal of the save or the cut, with its status and body unchanged; or `code` `workspace_id_invalid` (see SessionWorkspaceIDInvalid).
+   */
+  400: DeploymentModelsRefusalBody
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  402: PlatformPassthroughBody
+  /**
+   * An API key (these routes need a signed-in session), or the rollout flag is off for this account, as `code` and `message`; or the platform's own 403, unchanged. For a web session, `code` may also be one of the SessionWriteForbidden refusals. A credential these routes never take, such as `X-ComfyAPI-Secret`, and the session while `web_session_enabled` is off for the user, get ingest's authentication refusal instead, AuthTypeNotAllowedError with `accepted` and no `code`, before any other check. See DeploymentModelsForbiddenBody.
+   */
+  403: DeploymentModelsForbiddenBody
+  /**
+   * Workspace not found, the caller is not a member, the deployment id is not one, the deployment is deleted, or comfy-builder does not name the Build its Release was cut from: ingest's own refusal, `code` `NOT_FOUND`. Or the platform's own 404, its body unchanged and without `code`.
+   */
+  404: DeploymentModelsRefusalBody
+  /**
+   * `code` `MODEL_NAME_TAKEN`: the Build already lists a model on this path (type and filename joined by `/`, so a subfolder may sit in either) from another upload, the filename given or taken from that upload's name or link. `code` `MODEL_NAME_UNKNOWN`: the Build lists an upload of this type with no filename and comfy-builder's newest 100 model uploads do not name it; give that model a filename in the Build. `code` `BUILD_CHANGED`: twice, another save changed the Build between this save and the cut, and the new Release does not stage this upload on this path. Or comfy-builder's own 409, unchanged: the save found the Build changed twice, or the workspace has reached its release limit.
+   */
+  409: DeploymentModelsRefusalBody
+  /**
+   * comfy-deploy's or comfy-builder's own refusal, with its status and body unchanged: `{error, message}`, `error` its machine-readable code and `message` written for the person.
+   */
+  429: PlatformPassthroughBody
+  /**
+   * Ingest could not read the workspace or mint the caller's token (`code` `INTERNAL_ERROR` and `message`, before any platform call); or the platform's own 500, unchanged, which need not carry a `code`: comfy-builder answers a storage or database failure with only `message`.
+   */
+  500: PlatformPassthroughBody
+  /**
+   * comfy-deploy or comfy-builder could not be asked, refused the token ingest minted (its 401), or is not configured in this environment, as `code` and `message`; or the platform's own 503, unchanged, such as comfy-deploy's `{error, message}` for a request that ran past its deadline.
+   */
+  503: PlatformPassthroughBody
+}
+
+export type AddWorkspaceDeploymentBuildModelError =
+  AddWorkspaceDeploymentBuildModelErrors[keyof AddWorkspaceDeploymentBuildModelErrors]
+
+export type AddWorkspaceDeploymentBuildModelResponses = {
+  /**
+   * The new version was cut; poll it by its releaseId
+   */
+  200: DeploymentBuildModelRelease
+}
+
+export type AddWorkspaceDeploymentBuildModelResponse =
+  AddWorkspaceDeploymentBuildModelResponses[keyof AddWorkspaceDeploymentBuildModelResponses]
 
 export type CreateWorkspaceDeploymentModelUploadData = {
   body: DeploymentModelUploadRequest
@@ -27230,6 +28887,10 @@ export type GetViewCompatAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetViewCompatAliasError =
