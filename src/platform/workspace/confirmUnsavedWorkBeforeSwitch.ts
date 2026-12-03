@@ -1,3 +1,4 @@
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -40,10 +41,24 @@ export function confirmUnsavedWorkBeforeSwitch(
   prompt: UnsavedWorkPrompt = {}
 ): Promise<boolean> {
   if (askInFlight) return Promise.resolve(false)
-  askInFlight = askThenSave(deployment, prompt).finally(() => {
-    askInFlight = null
-  })
+  askInFlight = withToastsHeld(() => askThenSave(deployment, prompt)).finally(
+    () => {
+      askInFlight = null
+    }
+  )
   return askInFlight
+}
+
+async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
+  if (unsavedWorkflows().length === 0) return ask()
+  const toast = useToast()
+  const wasHeld = toast.held
+  toast.held = true
+  try {
+    return await ask()
+  } finally {
+    toast.held = wasHeld
+  }
 }
 
 async function askThenSave(

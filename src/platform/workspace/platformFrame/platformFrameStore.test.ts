@@ -669,7 +669,7 @@ describe('following a build after the dialog closes', () => {
       ])
     })
 
-    it('moves the rows through building, deploying and ready', () => {
+    it('moves the rows through building and deploying, then leaves ready to the ready toast', () => {
       const { frame } = startModelBuild()
 
       receive(
@@ -694,10 +694,7 @@ describe('following a build after the dialog closes', () => {
         { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
         frame
       )
-      expect(rows().map((row) => row.status)).toEqual([
-        'completed',
-        'completed'
-      ])
+      expect(rows()).toEqual([])
       expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
     })
 
@@ -720,7 +717,7 @@ describe('following a build after the dialog closes', () => {
       ])
     })
 
-    it('shows the rows ready when the release is ready after a failure', () => {
+    it('takes the failed rows away when the release is ready after a failure', () => {
       const { frame } = startModelBuild()
 
       receive(
@@ -739,10 +736,8 @@ describe('following a build after the dialog closes', () => {
         frame
       )
 
-      expect(rows().map((row) => row.status)).toEqual([
-        'completed',
-        'completed'
-      ])
+      expect(rows()).toEqual([])
+      expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
     })
 
     it('keeps the rows failed when progress arrives after a failure', () => {
@@ -1504,7 +1499,7 @@ describe('following a build after the dialog closes', () => {
     expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
   })
 
-  it('keeps the first build models in the import toast while a second build runs, then marks them done once the listing shows it ready', async () => {
+  it('keeps the first build models in the import toast while a second build runs, then leaves them to the ready toast once the listing shows it ready', async () => {
     vi.useFakeTimers()
     const pickStore = useDeploymentPickStore()
     pickStore.state = listing([RUNNING])
@@ -1528,10 +1523,11 @@ describe('following a build after the dialog closes', () => {
     })
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
-    expect(statuses()).toEqual(['completed'])
+    expect(statuses()).toEqual([])
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
   })
 
-  it('shows a parked build models in the import toast again after the editor reloads, and marks them done once the listing shows it ready', async () => {
+  it('shows a parked build models in the import toast again after the editor reloads, and leaves them to the ready toast once the listing shows it ready', async () => {
     vi.useFakeTimers()
     const pickStore = useDeploymentPickStore()
     pickStore.state = listing([RUNNING])
@@ -1564,9 +1560,8 @@ describe('following a build after the dialog closes', () => {
     })
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
-    expect(rows()).toEqual([
-      { name: 'juggernaut.safetensors', status: 'completed' }
-    ])
+    expect(rows()).toEqual([])
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
   })
 
   it('follows the first build again once the second one is ready', () => {
