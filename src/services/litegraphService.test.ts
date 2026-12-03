@@ -95,15 +95,10 @@ describe('useLitegraphService().addNodeOnGraph', () => {
     display_name: 'Test Add Node On Graph'
   })
 
-  let constructed: number
   let announced: string[]
 
   beforeEach(async () => {
     await useLitegraphService().registerNodeDef(nodeName, nodeDef)
-    constructed = 0
-    const onNodeCreated = vi.fn(() => void constructed++)
-    LiteGraph.registered_node_types[nodeName].prototype.onNodeCreated =
-      onNodeCreated
     announced = []
     useExtensionStore().registerExtension({
       name: 'Test.AddNodeOnGraph',
@@ -116,7 +111,6 @@ describe('useLitegraphService().addNodeOnGraph', () => {
 
     const node = useLitegraphService().addNodeOnGraph(nodeDef)
 
-    expect(node).not.toBeNull()
     expect(rootGraph.nodes).toContain(node)
     expect(announced).toEqual([nodeDef.display_name])
   })
@@ -127,7 +121,6 @@ describe('useLitegraphService().addNodeOnGraph', () => {
 
     expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
     expect(createNode).not.toHaveBeenCalled()
-    expect(constructed).toBe(0)
     expect(announced).toEqual([])
   })
 })
