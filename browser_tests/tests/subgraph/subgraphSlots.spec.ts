@@ -162,7 +162,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       const initialInputLabel = await comfyPage.subgraph.getSlotLabel('input')
 
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel!)
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -246,7 +246,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
       // Test that right-click still works for renaming
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel!)
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await comfyPage.page.locator(SELECTORS.promptDialog).waitFor({
@@ -340,7 +340,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       }
 
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel)
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -366,7 +366,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         .toBe(RENAMED_SLOT_NAME)
 
       await comfyPage.subgraph.rightClickInputSlot()
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -407,7 +407,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       }
 
       await comfyPage.subgraph.rightClickOutputSlot(initialOutputLabel)
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -423,7 +423,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.nextFrame()
 
       await comfyPage.subgraph.rightClickOutputSlot()
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -489,7 +489,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
           .not.toBeNull()
 
         await comfyPage.subgraph.rightClickInputSlot(seedSlotName!)
-        await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+        await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
         await comfyPage.nextFrame()
 
         await expect(
@@ -589,7 +589,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         throw new Error('Could not find STRING input in subgraph')
 
       await comfyPage.subgraph.rightClickInputSlot(initialLabel)
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Rename Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Rename Slot')
       await comfyPage.nextFrame()
 
       await expect(comfyPage.page.locator(SELECTORS.promptDialog)).toBeVisible()
@@ -774,7 +774,7 @@ test(
       const stepsIOSlot = await comfyPage.subgraph.getInputSlot('steps')
       const { x, y } = await stepsIOSlot.getPosition()
       await comfyPage.page.mouse.click(x, y, { button: 'right' })
-      await comfyPage.contextMenu.clickLitegraphMenuItem('Remove Slot')
+      await comfyPage.contextMenu.clickMenuEntry('Remove Slot')
 
       await expect(slotParent).toHaveCSS('opacity', '0')
 

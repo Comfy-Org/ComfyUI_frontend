@@ -33,7 +33,7 @@ export class NodeTemplatesHelper {
 
   private async openTemplateSubmenu(): Promise<void> {
     await this.openCanvasMenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Node Templates')
+    await this.comfyPage.contextMenu.clickMenuEntry('Node Templates')
   }
 
   async saveKSamplerAsTemplate(name: string): Promise<void> {
@@ -46,9 +46,7 @@ export class NodeTemplatesHelper {
 
   async saveSelectionAsTemplate(name: string): Promise<void> {
     await this.openCanvasMenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem(
-      'Save Selected as Template'
-    )
+    await this.comfyPage.contextMenu.clickMenuEntry('Save Selected as Template')
     const storeResponse = this.comfyPage.page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -61,13 +59,13 @@ export class NodeTemplatesHelper {
 
   async insertTemplate(name: string): Promise<void> {
     await this.openTemplateSubmenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem(name)
+    await this.comfyPage.contextMenu.clickMenuEntry(name)
     await this.comfyPage.contextMenu.waitForHidden()
   }
 
   async openManageDialog(): Promise<void> {
     await this.openTemplateSubmenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Manage')
+    await this.comfyPage.contextMenu.clickMenuEntry('Manage')
     await this.manageDialog.waitForVisible()
   }
 }
