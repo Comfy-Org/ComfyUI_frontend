@@ -97,11 +97,6 @@ export interface ExtApiHost {
     ): Promise<boolean>
     interrupt(): Promise<void>
     pending(): number
-    onBeforeRun(
-      listener: (
-        docUid: DocumentUid
-      ) => (() => void) | void | Promise<(() => void) | void>
-    ): Unsubscribe
     onAfterRun(
       listener: (event: {
         readonly docUid: DocumentUid

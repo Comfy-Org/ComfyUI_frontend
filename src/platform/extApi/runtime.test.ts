@@ -337,7 +337,6 @@ function createFakeHost(): FakeHostState {
       run: async () => true,
       interrupt: async () => {},
       pending: () => 0,
-      onBeforeRun: () => () => {},
       onAfterRun: () => () => {},
       onRejected: () => () => {},
       onPendingChanged: () => () => {},

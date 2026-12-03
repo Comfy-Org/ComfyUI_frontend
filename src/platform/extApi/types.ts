@@ -7,6 +7,7 @@ export const API_VERSION = [0, 1, 0] as const
 export type PackId = string & { readonly __brand: 'PackId' }
 export type DocumentUid = string & { readonly __brand: 'DocumentUid' }
 export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
+/** Opaque graph-scoped identity for one live node lifetime. Do not persist it. */
 export type NodeId = string & { readonly __brand: 'NodeId' }
 export type LinkId = string & { readonly __brand: 'LinkId' }
 export type WidgetId = string & { readonly __brand: 'WidgetId' }
@@ -530,11 +531,6 @@ export interface QueueService {
   ): Promise<boolean>
   interrupt(): Promise<void>
   pending(): number
-  onBeforeRun(
-    listener: (
-      docUid: DocumentUid
-    ) => (() => void) | void | Promise<(() => void) | void>
-  ): Unsubscribe
   onAfterRun(
     listener: (event: {
       readonly docUid: DocumentUid

@@ -95,17 +95,6 @@ export function createQueueService(
     run: (docUid, options) => host.queue.run(docUid, options),
     interrupt: () => host.queue.interrupt(),
     pending: () => host.queue.pending(),
-    onBeforeRun: (listener) =>
-      bindAutoDispose(signal, () =>
-        host.queue.onBeforeRun(async (docUid) => {
-          try {
-            return await listener(docUid)
-          } catch (error) {
-            host.reportFailure(packId, 'queue.onBeforeRun', error)
-            return undefined
-          }
-        })
-      ),
     onAfterRun: (listener) =>
       bindAutoDispose(signal, () =>
         host.queue.onAfterRun((event) => {
