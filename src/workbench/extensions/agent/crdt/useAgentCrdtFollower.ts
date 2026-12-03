@@ -1104,6 +1104,7 @@ function startAgentCrdtFollower(
     if (credentialReconnectSpent || code !== SOCKET_CREDENTIAL_REFUSED)
       return false
     credentialReconnectSpent = true
+    lifecycle.recordRetryableRefusal(code)
     lifecycle.awaitReconnect()
     recordDevEvent('subscribe_credential_reconnect', {
       workflowId: subscribedWorkflowId.value
@@ -1180,6 +1181,7 @@ function startAgentCrdtFollower(
       lineageSeq?: number
     } | null
     const ok = detail?.ok === true
+    if (!ok && lifecycle.isLateSubscribeRefusal(detail?.code)) return
     connected.value = ok
     lastFrameType.value = event.type
     recordDevEvent('doc_subscribed', event.detail ?? null)
@@ -1284,7 +1286,10 @@ function startAgentCrdtFollower(
         ? (event.detail as { workflowId?: string })
         : undefined
     incrementOutcome('reset')
-    if (!isCurrentWorkflow(detail?.workflowId)) return
+    if (typeof detail?.workflowId !== 'string') return
+    if (detail.workflowId !== subscribedWorkflowId.value) return
+    lifecycle.clearForNewDocument()
+    if (!isTargetActive.value) return
     projection.replaceOnNextFrame(detail.workflowId)
     reportPendingFrames(detail.workflowId, 'discarded', NOTHING_APPLIED)
     sender.abortAll()
@@ -1296,7 +1301,6 @@ function startAgentCrdtFollower(
     updatesApplied.value = 0
     lastFrameType.value = event.type
     lifecycle.clearStaleProbe()
-    lifecycle.resetNotifiedGiveUp()
     pendingLiveNodeIds.clear()
     recordDevEvent(
       'doc_reset',
@@ -1566,7 +1570,9 @@ function startAgentCrdtFollower(
     ([next, active], previous: TargetSnapshot | undefined) => {
       const justActivated = isActivationEdge(active, previous)
       if (acknowledgesFollowedDoc(next, active, justActivated)) return
-      lifecycle.clearForRetarget()
+      if (next !== null && next === subscribedWorkflowId.value)
+        lifecycle.resetForActivityChange()
+      else lifecycle.clearForRetarget()
       terminal.value = null
       pendingLiveNodeIds.clear()
       if (!active) {
