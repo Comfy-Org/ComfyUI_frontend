@@ -12,7 +12,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 
 import { i18n } from '@/i18n'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { useAppMode } from '@/composables/useAppMode'
+import {
+  isSignedOutPreview,
+  opensAsAppForGuest
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -35,6 +39,8 @@ vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
+
+vi.mock(import('@/composables/useAppMode'))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
   spy: true
@@ -605,6 +611,25 @@ describe('useSharedWorkflowUrlLoader', () => {
         'share'
       )
     })
+
+    it.for([
+      { loaded: true, modes: [['app']] },
+      { loaded: false, modes: [] }
+    ])(
+      'opens an app share as an app on a phone only when the graph loads ($loaded)',
+      async ({ loaded, modes }) => {
+        vi.mocked(opensAsAppForGuest).mockReturnValue(true)
+        mockLoadGraphData.mockResolvedValue(loaded)
+        vi.mocked(
+          useWorkflowShareService().getSharedWorkflow
+        ).mockResolvedValue(makePayload())
+
+        const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+        await loadSharedWorkflowFromUrl()
+
+        expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual(modes)
+      }
+    )
 
     it('reports a failed workflow read once', async () => {
       const error = new Error('share read failed')

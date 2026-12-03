@@ -15,8 +15,11 @@ const PREVIEW_MARKER = 'preview'
 const ADMISSION_TIMEOUT_MS = 10_000
 const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
 
+type ProbeOutcome = 'listed' | 'unlisted' | 'failed'
+
 const admittedShareId = ref<string | null>(null)
-const probes = new Map<string, Promise<boolean>>()
+const probes = new Map<string, Promise<ProbeOutcome>>()
+let latestAdmission = 0
 let blockedHandler: () => void = () => {}
 
 export function signedOutPreviewShareId(): string | null {
@@ -38,17 +41,22 @@ export function previewShareIdFromQuery(query: LocationQuery): string | null {
   return share
 }
 
-function probeShare(shareId: string): Promise<boolean> {
+function probeOutcome(response: Response): ProbeOutcome {
+  if (response.ok) return 'listed'
+  return response.status === 404 ? 'unlisted' : 'failed'
+}
+
+function probeShare(shareId: string): Promise<ProbeOutcome> {
   let probe = probes.get(shareId)
   if (!probe) {
     probe = fetch(
       api.apiURL(`/signed_out/shares/${encodeURIComponent(shareId)}`),
       { credentials: 'omit', signal: createTimeoutSignal(ADMISSION_TIMEOUT_MS) }
     )
-      .then((response) => response.ok)
-      .catch(() => {
-        probes.delete(shareId)
-        return false
+      .then(probeOutcome, (): ProbeOutcome => 'failed')
+      .then((outcome) => {
+        if (outcome === 'failed') probes.delete(shareId)
+        return outcome
       })
     probes.set(shareId, probe)
   }
@@ -63,14 +71,15 @@ function rememberedShareId(query: LocationQuery): string | null {
 export async function admitSignedOutPreview(
   query: LocationQuery
 ): Promise<boolean> {
+  const admission = ++latestAdmission
   if (!useFeatureFlags().flags.signedOutSharePreviewEnabled) return false
   const shareId = previewShareIdFromQuery(query) ?? rememberedShareId(query)
   if (!shareId) return false
   if (admittedShareId.value === shareId) return true
-  if (!(await probeShare(shareId))) {
-    safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-    return false
-  }
+  const outcome = await probeShare(shareId)
+  if (admission !== latestAdmission) return false
+  if (outcome === 'unlisted') safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
+  if (outcome !== 'listed') return false
   installGuestApi()
   admittedShareId.value = shareId
   safeSessionStorage.setItem(ADMITTED_SHARE_KEY, shareId)
