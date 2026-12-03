@@ -8700,6 +8700,160 @@ describe('useAgentSession (v1 composition root)', () => {
     })
   })
 
+  it('allows the same open tab instance to transition to a new workflow id discovered during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 't-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-new'
+    }))
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted,
+        prepare: async () => {
+          context = {
+            id: 'wf-new',
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'continue after rename',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-new-id'
+    )
+
+    expect(sent).toBe(true)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage.mock.calls[0][1]).toMatchObject({ workflowId: 'wf-new' })
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-new',
+      expect.objectContaining({
+        id: 'wf-new',
+        tabPath: 'workflows/renamed.json',
+        tabInstanceId: 'tab-1'
+      }),
+      null
+    )
+  })
+
+  it('still refuses when the same open tab instance loses its workflow id during prepare', async () => {
+    let context: WorkflowTurnContext = {
+      id: 'wf-old',
+      tabPath: 'workflows/renamed.json',
+      tabInstanceId: 'tab-1'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => context,
+        adopted: vi.fn(),
+        prepare: async () => {
+          context = {
+            tabPath: 'workflows/renamed.json',
+            tabInstanceId: 'tab-1'
+          }
+        }
+      }
+    })
+    session.start()
+
+    const sent = await session.sendMessage(
+      'lost id during prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-same-tab-lost-id'
+    )
+
+    expect(sent).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(session.entries.value.at(-1)).toMatchObject({
+      pending: {
+        status: 'failed',
+        failure: {
+          kind: 'target_unavailable',
+          message: 'This workflow target is no longer available.'
+        }
+      }
+    })
+  })
+
+  it('resolves the accepted background tab workflow id against the tab live path when renamed mid-post', async () => {
+    let livePath = 'workflows/Unsaved Workflow.json'
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const onBackgroundTurnAccepted = vi.fn()
+    const bindingStore = useAgentWorkflowTabBindingStore()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: vi.fn(
+          () =>
+            new Promise<AgentTurnAccepted>((resolve) => {
+              resolvePost = resolve
+            })
+        )
+      }),
+      events: fakeEvents().source,
+      onBackgroundTurnAccepted,
+      workflow: {
+        current: () => ({
+          tabPath: livePath,
+          tabInstanceId: 'tab-rename-mid-post',
+          canMint: true
+        }),
+        adopted: (workflowId) => {
+          bindingStore.bind(workflowId, livePath)
+        },
+        liveTabPath: () => livePath,
+        hasTab: () => true
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage('start on unsaved')
+    await vi.waitFor(() => expect(resolvePost).toBeTypeOf('function'))
+
+    session.newChat(undefined, 'blank-other')
+    livePath = 'workflows/Renamed Mid Post.json'
+    resolvePost({
+      thread_id: 'th-bg-rename',
+      message_id: 'msg-bg-rename',
+      workflow_id: 'wf-minted-bg'
+    })
+
+    await sending
+    expect(bindingStore.tabPathFor('wf-minted-bg')).toBe(
+      'workflows/Renamed Mid Post.json'
+    )
+    expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        thread_id: 'th-bg-rename',
+        workflow_id: 'wf-minted-bg'
+      }),
+      'start on unsaved',
+      'wf-minted-bg',
+      expect.any(String)
+    )
+  })
+
   it('(h10c) once the re-flagged mint is adopted, the next turn names it instead of minting again', async () => {
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab', 'wf-minted', 'wf-minted'],

@@ -3258,6 +3258,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (origin !== undefined && current === undefined && !tabStillOpen)
       return true
     if (origin?.id === undefined) return false
+    if (
+      origin.tabInstanceId !== undefined &&
+      current?.tabInstanceId === origin.tabInstanceId &&
+      current.id !== undefined
+    )
+      return false
     return current?.id !== origin.id
   }
 
