@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
@@ -81,6 +83,8 @@ describe('WireTileCache', () => {
       createMockCanvasRenderingContext2D()
     )
     addLinkedPairs(fewGraph, 3)
+    isViewMoving(fewCanvas)
+    fewCanvas.ds.offset[0] += 1
     fewCanvas.ds.computeVisibleArea(undefined)
 
     expect(new WireTileCache(fewCanvas).draw(ctx, fewGraph)).toBe(false)
@@ -110,15 +114,20 @@ describe('WireTileCache', () => {
     expect([...canvas.renderedPaths]).toContain(segment)
   })
 
-  it('redraws its tiles when a node moves', () => {
+  it('redraws its tiles when a node moves, and shows the new tiles', () => {
     frame()
     settle()
-    const drawn = drawLive.mock.calls.length
     source.pos = [0, 40]
     frame()
-    settle()
+    drawLive.mockClear()
+    vi.mocked(ctx.drawImage).mockClear()
 
-    expect(drawLive.mock.calls.length).toBeGreaterThan(drawn)
+    settle()
+    expect(drawLive).toHaveBeenCalled()
+    drawLive.mockClear()
+    frame()
+    expect(ctx.drawImage).toHaveBeenCalled()
+    expect(drawLive).not.toHaveBeenCalled()
   })
 
   it('draws wires live where a tile canvas could not be made, instead of caching it empty', () => {
@@ -144,7 +153,7 @@ describe('WireTileCache', () => {
 
     frame()
 
-    expect(console.error).toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledOnce()
     expect(drawLive).toHaveBeenCalled()
   })
 

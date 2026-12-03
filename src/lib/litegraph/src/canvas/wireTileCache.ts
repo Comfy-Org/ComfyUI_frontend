@@ -3,6 +3,7 @@ import type {
   LGraphNode
 } from '@comfyorg/graph-model/entityRegistry'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { idleSlices } from '@/lib/litegraph/src/canvas/idleSlices'
 import type { IdleSlices } from '@/lib/litegraph/src/canvas/idleSlices'
@@ -73,7 +74,7 @@ export class WireTileCache {
     for (const tile of visible) {
       const picture = layer.tiles.get(tile.key)
       if (!picture) continue
-      layer.touch(tile.key, picture)
+      layer.touch(tile.key)
       if (picture.surface)
         ctx.drawImage(
           picture.surface,
@@ -176,10 +177,7 @@ export class WireTileCache {
     try {
       return this.render(graph, layer, tile)
     } catch (error) {
-      console.error(
-        'Drawing a wire tile failed; its wires are drawn live',
-        error
-      )
+      reportTileFailure(error)
       return undefined
     }
   }
@@ -252,6 +250,14 @@ export class WireTileCache {
         lgCanvas._visibleReroutes.add(reroute)
     }
   }
+}
+
+let tileFailureReported = false
+
+function reportTileFailure(error: unknown): void {
+  if (tileFailureReported) return
+  tileFailureReported = true
+  reportError(error, { surface: 'graph', errorType: 'wire_tile_draw_failed' })
 }
 
 function restoreHitAreas(lgCanvas: LGraphCanvas, shown: TilePicture[]): void {
