@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import type { NodeId as GraphNodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId as GraphWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
+import {
+  documentUidForGraphId,
+  extRegistryVersion,
+  getExtWidgetType
+} from '@/platform/extApi/registryAccess'
+import type {
+  JsonValue,
+  NodeId as ExtNodeId,
+  ThemeTokens,
+  WidgetBinding,
+  WidgetId as ExtWidgetId
+} from '@/platform/extApi/types'
+import { useThemeStore } from '@/platform/theme/themeStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  widgetName,
+  widgetOptions,
+  widgetType
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+
+const { widgetId, nodeId } = defineProps<{
+  widgetId: GraphWidgetId
+  nodeId?: GraphNodeId
+}>()
+
+const modelValue = defineModel<WidgetValue>()
+const containerRef = ref<HTMLElement>()
+const canvasStore = useCanvasStore()
+const themeStore = useThemeStore()
+
+let mountController: AbortController | null = null
+
+function toSafeJson(value: unknown): JsonValue | undefined {
+  if (value === undefined) return undefined
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean'
+  ) {
+    return value
+  }
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0
+  try {
+    return JSON.parse(JSON.stringify(value)) as JsonValue
+  } catch {
+    return undefined
+  }
+}
+
+function pickToken(
+  tokens: Record<string, string | undefined>,
+  keys: readonly string[],
+  fallback: string
+): string {
+  for (const key of keys) {
+    const value = tokens[key]
+    if (value) return value
+  }
+  return fallback
+}
+
+function readThemeTokens(): ThemeTokens {
+  const tokens = themeStore.activeTheme.cssTokens as Record<
+    string,
+    string | undefined
+  >
+  return {
+    surface: pickToken(tokens, ['input', 'background'], '#1e1e1e'),
+    surfaceHover: pickToken(tokens, ['accent', 'muted'], '#2a2a2a'),
+    border: pickToken(tokens, ['border', 'node-border'], '#3f3f46'),
+    text: pickToken(tokens, ['foreground', 'node-foreground'], '#e4e4e7'),
+    textMuted: pickToken(tokens, ['muted-foreground'], '#a1a1aa'),
+    accent: pickToken(tokens, ['primary'], '#3b82f6')
+  }
+}
+
+function isJsonRecord(
+  value: JsonValue | undefined
+): value is Readonly<Record<string, JsonValue>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function createWidgetBinding(controller: AbortController): WidgetBinding {
+  const changeListeners = new Set<(next: JsonValue | undefined) => void>()
+  const themeListeners = new Set<(theme: ThemeTokens) => void>()
+
+  const stopValueWatch = watch(
+    () => modelValue.value,
+    (next) => {
+      const safe = toSafeJson(next)
+      for (const listener of changeListeners) listener(safe)
+    }
+  )
+
+  const stopThemeWatch = watch(
+    () => themeStore.activeTheme,
+    () => {
+      const nextTheme = readThemeTokens()
+      for (const listener of themeListeners) listener(nextTheme)
+    }
+  )
+
+  controller.signal.addEventListener(
+    'abort',
+    () => {
+      stopValueWatch()
+      stopThemeWatch()
+      changeListeners.clear()
+      themeListeners.clear()
+    },
+    { once: true }
+  )
+
+  const rawOptions = toSafeJson(widgetOptions(widgetId))
+  const optionsRecord: Readonly<Record<string, JsonValue>> = isJsonRecord(
+    rawOptions
+  )
+    ? rawOptions
+    : {}
+
+  const lgNode =
+    nodeId !== undefined
+      ? canvasStore.currentGraph?.getNodeById(nodeId)
+      : undefined
+  const extNodeId = lgNode?.graph
+    ? getExtensionNodeId(lgNode.graph, lgNode)
+    : (String(nodeId ?? '') as ExtNodeId)
+
+  return {
+    documentUid: documentUidForGraphId(canvasStore.rootGraphId ?? ''),
+    nodeId: extNodeId,
+    widgetId: String(widgetId) as ExtWidgetId,
+    name: widgetName(widgetId) ?? '',
+    options: optionsRecord,
+    theme: readThemeTokens(),
+    getValue: () => toSafeJson(modelValue.value),
+    setValue: (value) => {
+      if (controller.signal.aborted) return false
+      modelValue.value = value as WidgetValue
+      return true
+    },
+    onChange(listener) {
+      changeListeners.add(listener)
+      return () => changeListeners.delete(listener)
+    },
+    onThemeChange(listener) {
+      themeListeners.add(listener)
+      return () => themeListeners.delete(listener)
+    }
+  }
+}
+
+function unmountRenderer(): void {
+  mountController?.abort()
+  mountController = null
+  containerRef.value?.replaceChildren()
+}
+
+function mountRenderer(): void {
+  unmountRenderer()
+  const el = containerRef.value
+  const typeName = widgetType(widgetId)
+  if (!el || !typeName) return
+  const registered = getExtWidgetType(typeName)
+  if (!registered) return
+
+  const controller = new AbortController()
+  mountController = controller
+  const binding = createWidgetBinding(controller)
+
+  const defaultVal = registered.definition.defaultValue
+  if (modelValue.value === undefined && defaultVal !== undefined) {
+    modelValue.value = defaultVal as WidgetValue
+  }
+
+  registered.definition.render(el, binding, controller.signal)
+}
+
+onMounted(mountRenderer)
+onBeforeUnmount(unmountRenderer)
+watch([() => widgetId, () => extRegistryVersion.value], mountRenderer)
+</script>
+
+<template>
+  <div
+    ref="containerRef"
+    data-part="widget-ext-host"
+    class="flex size-full flex-col *:flex-1"
+    @pointerdown.stop
+    @pointermove.stop
+    @pointerup.stop
+  />
+</template>

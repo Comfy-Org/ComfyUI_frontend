@@ -47,6 +47,7 @@ import {
   getExtensionNodeId,
   resolveExtensionNode as findNodeInRoot
 } from './nodeIdentity'
+import { documentUidForGraphId } from './registryAccess'
 import { buildSlotRecords, resolveSlotRef, slotRefFromSlot } from './slotRef'
 import type {
   Bounds,
@@ -75,7 +76,7 @@ let nextDocumentSeq = 1
 function getOrCreateDocumentUid(graph: LGraph): DocumentUid {
   const existing = documentUidMap.get(graph)
   if (existing) return existing
-  const uid = `doc:${graph.id || nextDocumentSeq++}` as DocumentUid
+  const uid = documentUidForGraphId(graph.id || String(nextDocumentSeq++))
   documentUidMap.set(graph, uid)
   return uid
 }
@@ -254,30 +255,34 @@ function findGroupInRoot(
   return undefined
 }
 
-function setNodeColors(
+function applyNodeFields(
   node: LGraphNode,
-  { color, bgColor }: Extract<GraphOp, { op: 'setNodeFields' }>
-) {
-  if (color !== undefined) node.color = color ?? ''
-  if (bgColor !== undefined) node.bgcolor = bgColor ?? ''
+  op: Extract<GraphOp, { op: 'setNodeFields' }>
+): void {
+  if (op.title !== undefined) node.title = op.title
+  if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
+  if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
+  if (op.pinned !== undefined) node.flags.pinned = op.pinned
+}
+
+function applyNodeColors(
+  node: LGraphNode,
+  op: Extract<GraphOp, { op: 'setNodeFields' }>
+): void {
+  if (op.color !== undefined) node.color = op.color ?? ''
+  if (op.bgColor !== undefined) node.bgcolor = op.bgColor ?? ''
 }
 
 const HOST_OP_APPLIERS: OpApplierMap = {
   removeNode(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (found) found.graph.remove(found.node)
-    return {}
   },
   setNodeFields(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
-    if (!found) return {}
-    const { node } = found
-    if (op.title !== undefined) node.title = op.title
-    if (op.mode !== undefined) node.mode = fromNodeMode(op.mode)
-    if (op.collapsed !== undefined) node.flags.collapsed = op.collapsed
-    if (op.pinned !== undefined) node.flags.pinned = op.pinned
-    setNodeColors(node, op)
-    return {}
+    if (!found) return
+    applyNodeFields(found.node, op)
+    applyNodeColors(found.node, op)
   },
   moveNodes(ctx, op) {
     for (const move of op.moves) {

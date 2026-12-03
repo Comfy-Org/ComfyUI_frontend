@@ -182,23 +182,25 @@ export function isGraphCanonicalField(key: string): key is GraphCanonicalField {
   return GRAPH_CANONICAL_FIELDS.has(key)
 }
 
+const isPlainJsonContainer = (value: object): boolean => {
+  if (Array.isArray(value)) return true
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+const isJsonPrimitive = (value: unknown): boolean =>
+  value === null ||
+  typeof value === 'string' ||
+  typeof value === 'boolean' ||
+  (typeof value === 'number' && Number.isFinite(value))
+
 const isJsonValue = (
   value: unknown,
   ancestors = new WeakSet<object>()
 ): value is JsonValue => {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean')
-    return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value !== 'object') return false
-  if (ancestors.has(value)) return false
-
-  const prototype = Object.getPrototypeOf(value)
-  if (
-    !Array.isArray(value) &&
-    prototype !== Object.prototype &&
-    prototype !== null
-  )
-    return false
+  if (isJsonPrimitive(value)) return true
+  if (typeof value !== 'object' || value === null) return false
+  if (ancestors.has(value) || !isPlainJsonContainer(value)) return false
 
   ancestors.add(value)
   const isJson = Object.values(value).every((entry) =>

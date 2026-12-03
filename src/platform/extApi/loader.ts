@@ -1,4 +1,5 @@
 import { createComfyExtApiHost } from './hostAdapter'
+import { setActiveExtensionRuntime } from './registryAccess'
 import { createExtensionRuntime } from './runtime'
 import type { ExtensionRuntime, PackActivationResult } from './runtime'
 import type { ExtensionActivate } from './types'
@@ -8,6 +9,7 @@ let sharedRuntime: ExtensionRuntime | undefined
 function getSharedExtensionRuntime(): ExtensionRuntime {
   if (!sharedRuntime) {
     sharedRuntime = createExtensionRuntime(createComfyExtApiHost())
+    setActiveExtensionRuntime(sharedRuntime)
   }
   return sharedRuntime
 }

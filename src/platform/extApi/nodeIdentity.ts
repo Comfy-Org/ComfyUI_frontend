@@ -13,6 +13,17 @@ interface NodeIdentity {
 const idsByGraph = new WeakMap<LGraph, WeakMap<LGraphNode, NodeIdentity>>()
 let nextGeneration = 0
 
+export function peekExtensionNodeId(
+  graph: LGraph,
+  node: LGraphNode
+): NodeId | undefined {
+  const existing = idsByGraph.get(graph)?.get(node)
+  if (existing?.scope === graph.id && existing.localId === node.id) {
+    return existing.id
+  }
+  return undefined
+}
+
 export function getExtensionNodeId(graph: LGraph, node: LGraphNode): NodeId {
   let ids = idsByGraph.get(graph)
   if (!ids) {

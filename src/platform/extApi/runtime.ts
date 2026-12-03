@@ -15,7 +15,12 @@ import {
   createUiService
 } from './services'
 import { API_VERSION, STABLE } from './types'
-import type { ComfyExtensionContext, ExtensionActivate, PackId } from './types'
+import type {
+  ComfyExtensionContext,
+  DocumentReader,
+  ExtensionActivate,
+  PackId
+} from './types'
 
 export type PackActivationResult =
   | { readonly ok: true; readonly packId: PackId; readonly dispose: () => void }
@@ -26,6 +31,7 @@ export interface ExtensionRuntime {
   readonly apiVersion: typeof API_VERSION
   readonly components: ComponentsRegistry
   readonly registries: ExtensionRegistries
+  getActiveDocumentReader(): DocumentReader | undefined
   activatePack(
     packId: string,
     activate: ExtensionActivate,
@@ -49,6 +55,14 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
   const components = createComponentsRegistry(reportFailure)
   const registries = createExtensionRegistries(reportFailure)
   const activeControllers = new Map<PackId, AbortController>()
+  const hostReaderController = new AbortController()
+  const hostDocuments = createDocumentsService(
+    host,
+    components,
+    registries,
+    'host' as PackId,
+    hostReaderController.signal
+  )
 
   function deactivatePack(packId: string): boolean {
     const branded = packId as PackId
@@ -128,6 +142,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
   }
 
   function dispose(): void {
+    hostReaderController.abort()
     for (const packId of activeControllers.keys()) {
       deactivatePack(packId)
     }
@@ -138,6 +153,7 @@ export function createExtensionRuntime(host: ExtApiHost): ExtensionRuntime {
     apiVersion: API_VERSION,
     components,
     registries,
+    getActiveDocumentReader: () => hostDocuments.active(),
     activatePack,
     deactivatePack,
     activePacks: () => [...activeControllers.keys()],

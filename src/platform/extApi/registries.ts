@@ -25,13 +25,13 @@ import type {
   WorkflowImporter
 } from './types'
 
-interface RegisteredWidgetType {
+export interface RegisteredWidgetType {
   readonly packId: PackId
   readonly type: string
   readonly definition: WidgetTypeDefinition
 }
 
-interface ResolvedMenuAction {
+export interface ResolvedMenuAction {
   readonly packId: PackId
   readonly id: string
   readonly group: string | undefined
@@ -45,7 +45,7 @@ interface ResolvedMenuAction {
   }[]
 }
 
-interface NodeOverlaySnapshot {
+export interface NodeOverlaySnapshot {
   readonly status: NodeStatusOverlay | null
   readonly progress: number | null
 }
@@ -124,6 +124,9 @@ export interface ExtensionRegistries {
 
   getWidgetType(type: string): RegisteredWidgetType | undefined
   listWidgetTypes(): readonly RegisteredWidgetType[]
+  hasCompletionProviders(): boolean
+  hasAssetMetadataProviders(): boolean
+  onRegistryChange(listener: () => void): Unsubscribe
   queryCompletions(
     query: CompletionQuery,
     options?: { readonly inputType?: string; readonly signal?: AbortSignal }
@@ -186,10 +189,24 @@ export function createExtensionRegistries(
       readonly overlay: NodeOverlaySnapshot | undefined
     }) => void
   >()
+  const registryListeners = new Set<() => void>()
+
+  function notifyRegistryChange(): void {
+    for (const listener of registryListeners) {
+      try {
+        listener()
+      } catch (error) {
+        reportFailure('host' as PackId, 'registries.changeListener', error)
+      }
+    }
+  }
 
   function removeOwned<T>(list: OwnedEntry<T>[], entry: OwnedEntry<T>): void {
     const idx = list.indexOf(entry)
-    if (idx !== -1) list.splice(idx, 1)
+    if (idx !== -1) {
+      list.splice(idx, 1)
+      notifyRegistryChange()
+    }
   }
 
   function computeOverlaySnapshot(
@@ -229,9 +246,11 @@ export function createExtensionRegistries(
         if (signal.aborted) return () => {}
         const registered: RegisteredWidgetType = { packId, type, definition }
         widgetTypes.set(type, registered)
+        notifyRegistryChange()
         return bindAutoDispose(signal, () => {
           if (widgetTypes.get(type) === registered) {
             widgetTypes.delete(type)
+            notifyRegistryChange()
           }
         })
       }
@@ -250,6 +269,7 @@ export function createExtensionRegistries(
           value: provider
         }
         completionProviders.push(entry)
+        notifyRegistryChange()
         return bindAutoDispose(signal, () =>
           removeOwned(completionProviders, entry)
         )
@@ -269,6 +289,7 @@ export function createExtensionRegistries(
           value: provider
         }
         metadataProviders.push(entry)
+        notifyRegistryChange()
         return bindAutoDispose(signal, () =>
           removeOwned(metadataProviders, entry)
         )
@@ -288,6 +309,7 @@ export function createExtensionRegistries(
           value: action
         }
         menuActions.push(entry)
+        notifyRegistryChange()
         return bindAutoDispose(signal, () => removeOwned(menuActions, entry))
       }
     }
@@ -578,6 +600,12 @@ export function createExtensionRegistries(
     registerImporter,
     getWidgetType: (type) => widgetTypes.get(type),
     listWidgetTypes: () => [...widgetTypes.values()],
+    hasCompletionProviders: () => completionProviders.length > 0,
+    hasAssetMetadataProviders: () => metadataProviders.length > 0,
+    onRegistryChange(listener) {
+      registryListeners.add(listener)
+      return () => registryListeners.delete(listener)
+    },
     queryCompletions,
     resolveAssetMetadata,
     collectMenuActions,
