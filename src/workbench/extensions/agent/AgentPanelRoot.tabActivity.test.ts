@@ -617,6 +617,74 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
   })
 
+  it('says the report is missing when only an older same-named report is attached', async () => {
+    respondWithChats([
+      { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' }
+    ])
+    renderPanel()
+    const handOff = () => {
+      useAgentPanelStore().pendingErrorReport = async () => ({
+        status: 'ready',
+        text: '# ComfyUI Error Report'
+      })
+      useAgentPanelStore().pendingErrorContext = {
+        ...errorContext,
+        workflowPath: runningTab
+      }
+    }
+    handOff()
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+
+    respondToFetch('/api/upload/image', () => json(500, {}))
+    handOff()
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+    expect(report()).toBeInTheDocument()
+  })
+
+  it('shows the missing-report notice only beside the error it belongs to', async () => {
+    const running = workflowStore.activeWorkflow!
+    const other = addBoundTab(otherTab, 'wf-other')
+    respondWithChats([
+      { id: 'th-1', title: 'Current chat', workflowId: 'wf-42' },
+      { id: 'th-2', title: 'Other chat', workflowId: 'wf-other' }
+    ])
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: runningTab
+    }
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
+    await vi.waitFor(() =>
+      expect(useAgentChatHistoryStore().activeId).toBe('th-2')
+    )
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'unavailable'
+    })
+    useAgentPanelStore().pendingErrorContext = {
+      ...errorContext,
+      workflowPath: otherTab
+    }
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+
+    await useWorkflowService().openWorkflow(running, { initiator: 'user' })
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+    expect(unavailableNotice()).not.toBeInTheDocument()
+
+    await useWorkflowService().openWorkflow(other, { initiator: 'user' })
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+  })
+
   it('attaches a delayed report to the chat that asked for it, not one started later', async () => {
     respondWithChats([])
     renderPanel()

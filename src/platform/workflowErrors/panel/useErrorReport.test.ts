@@ -368,6 +368,29 @@ describe('useErrorReport', () => {
     expect(displayedDetailsMap.value).toEqual({ 0: 'plain-details' })
   })
 
+  it('fetches logs once when the card is replaced while stats load', async () => {
+    const store = useSystemStatsStore()
+    store.systemStats = null
+    store.isLoading = true
+    vi.mocked(api.getLogs).mockClear().mockResolvedValue('logs')
+    const runtimeCard = (id: string) =>
+      makeCard({
+        id,
+        errors: [{ message: id, details: id, isRuntimeError: true }]
+      })
+    const cardRef = ref(runtimeCard('first'))
+
+    useErrorReport(cardRef)
+    await flushPromises()
+    cardRef.value = runtimeCard('second')
+    await flushPromises()
+    store.systemStats = sampleSystemStats
+    store.isLoading = false
+    await flushPromises()
+
+    expect(api.getLogs).toHaveBeenCalledOnce()
+  })
+
   it('drops stale results when the card changes mid-flight', async () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats

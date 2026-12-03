@@ -93,6 +93,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
       if (runtimeErrors.length === 0) return
 
       const { systemStats, workflow } = await collectReportInputs()
+      if (isCancelled()) return
       const logs = await fetchServerLogs()
       if (isCancelled()) return
 

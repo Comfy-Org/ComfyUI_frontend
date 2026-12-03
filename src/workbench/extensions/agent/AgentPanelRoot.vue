@@ -21,6 +21,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowReactive,
   shallowRef,
   toRaw,
   watch
@@ -265,9 +266,10 @@ let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
   produce: AgentErrorReportProducer
   context: AgentErrorContext
+  chipId: string
   isCurrent: () => boolean
 } | null>(null)
-const errorReportUnavailable = ref(false)
+const chipsMissingReport = shallowReactive(new Set<string>())
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -2523,6 +2525,7 @@ async function attachErrorContext(
   errorReportToAttach.value = {
     produce: report,
     context,
+    chipId,
     isCurrent: () =>
       run === errorAttachRun &&
       composerStore.errorChipId === chipId &&
@@ -2537,7 +2540,6 @@ watch(
     const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
     agentPanelStore.pendingErrorReport = null
-    errorReportUnavailable.value = false
     void attachErrorContext(context, report)
   },
   { immediate: true }
@@ -3675,7 +3677,7 @@ watch(
     if (!pending) return
     errorReportToAttach.value = null
     const markUnavailable = () => {
-      if (pending.isCurrent()) errorReportUnavailable.value = true
+      if (pending.isCurrent()) chipsMissingReport.add(pending.chipId)
     }
     try {
       const outcome = await produceErrorReport(pending.produce)
@@ -3705,11 +3707,7 @@ watch(
         return
       }
       const attached = await attachment.addFiles([file])
-      if (
-        !attached &&
-        !composerStore.attachments.some((item) => item.name === file.name)
-      )
-        markUnavailable()
+      if (!attached) markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',
@@ -3721,16 +3719,10 @@ watch(
   { immediate: true }
 )
 
-watch(
-  () => composerStore.errorContext,
-  (context) => {
-    if (!context) errorReportUnavailable.value = false
-  }
-)
-
-const showErrorReportUnavailable = computed(
-  () => errorReportUnavailable.value && composerStore.errorContext !== null
-)
+const showErrorReportUnavailable = computed(() => {
+  const chipId = composerStore.errorChipId
+  return chipId !== undefined && chipsMissingReport.has(chipId)
+})
 
 watch(
   () => workspaceStore.activeWorkspaceId,
