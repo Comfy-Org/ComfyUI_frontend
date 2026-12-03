@@ -20,6 +20,9 @@ export class Layer {
     readonly worldSize: number
   ) {}
 
+  /** Tiles on screen, which are never dropped to make room. */
+  minimum = 0
+
   restart(scene: number): void {
     this.scene = scene
     this.fresh = new Set()
@@ -44,7 +47,7 @@ export class Layer {
     this.tiles.delete(key)
     this.tiles.set(key, picture)
     for (const [oldest, dropped] of this.tiles) {
-      if (this.tiles.size <= TILES_PER_LAYER) break
+      if (this.tiles.size <= Math.max(TILES_PER_LAYER, this.minimum)) break
       release(dropped)
       this.tiles.delete(oldest)
       this.fresh.delete(oldest)

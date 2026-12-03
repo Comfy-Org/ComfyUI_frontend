@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
+import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { isViewMoving } from '@/lib/litegraph/src/canvas/viewMotion'
@@ -10,36 +10,11 @@ import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
 } from '@/utils/__tests__/canvasTestUtils'
-
-function stubTileContext(ctx: CanvasRenderingContext2D | null) {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    (() => ctx) as typeof HTMLCanvasElement.prototype.getContext
-  )
-}
-
-const WIRES_ON_SCREEN = 60
-
-/** Adds linked node pairs across the default view; returns the first source. */
-function addLinkedPairs(graph: LGraph, count: number): LGraphNode {
-  const sources: LGraphNode[] = []
-  for (let index = 0; index < count; index++) {
-    const x = (index % 10) * 70
-    const y = Math.floor(index / 10) * 90
-    const source = new LGraphNode('Source')
-    source.pos = [x, y]
-    source.size = [30, 30]
-    source.addOutput('out', 'STRING')
-    graph.add(source)
-    const target = new LGraphNode('Target')
-    target.pos = [x + 35, y + 40]
-    target.size = [30, 30]
-    target.addInput('in', 'STRING')
-    graph.add(target)
-    source.connect(0, target, 0)
-    sources.push(source)
-  }
-  return sources[0]
-}
+import {
+  addLinkedPairs,
+  stubTileContext,
+  WIRES_ON_SCREEN
+} from '@/utils/__tests__/wireTileTestUtils'
 
 describe('WireTileCache', () => {
   let cache: WireTileCache
@@ -73,7 +48,6 @@ describe('WireTileCache', () => {
     stubTileContext(createMockCanvasRenderingContext2D())
     graph = new LGraph()
     canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
-    drawLive.mockReset()
     drawLive.mockImplementation(() => {
       canvas.renderedPaths.clear()
       canvas.renderedPaths.add(segment)
@@ -145,5 +119,58 @@ describe('WireTileCache', () => {
     settle()
 
     expect(drawLive.mock.calls.length).toBeGreaterThan(drawn)
+  })
+
+  it('draws wires live where a tile canvas could not be made, instead of caching it empty', () => {
+    stubTileContext(null)
+    frame()
+    settle()
+    vi.mocked(ctx.drawImage).mockClear()
+    drawLive.mockClear()
+
+    frame()
+
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+    expect(drawLive).toHaveBeenCalled()
+  })
+
+  it('draws wires live where drawing a tile failed, and keeps filling the others', () => {
+    frame()
+    drawLive.mockImplementationOnce(() => {
+      throw new Error('tile failed')
+    })
+    settle()
+    drawLive.mockClear()
+
+    frame()
+
+    expect(console.error).toHaveBeenCalled()
+    expect(drawLive).toHaveBeenCalled()
+  })
+
+  it('makes new tiles after the screen pixel ratio changes', () => {
+    frame()
+    settle()
+    canvas.dpr = 2
+    vi.mocked(ctx.drawImage).mockClear()
+
+    frame()
+
+    expect(ctx.drawImage).not.toHaveBeenCalled()
+  })
+
+  it('keeps every tile on screen, so a still view stops drawing tiles', () => {
+    canvas.dpr = 8
+    frame()
+    settle()
+    canvas.ds.computeVisibleArea(undefined)
+    cache.draw(ctx, graph)
+    settle()
+    const drawn = drawLive.mock.calls.length
+
+    cache.draw(ctx, graph)
+    settle()
+
+    expect(drawLive.mock.calls.length).toBe(drawn)
   })
 })

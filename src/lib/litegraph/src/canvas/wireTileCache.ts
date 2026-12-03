@@ -30,7 +30,7 @@ const LIVE_WIRE_TARGETS = 48
 export class WireTileCache {
   private readonly layers = new Map<number, Layer>()
   private readonly slices: IdleSlices
-  private queue: { layer: Layer; tile: Tile; inView: boolean }[] = []
+  private queue: { layer: Layer; tile: Tile }[] = []
   private graph: Graph | undefined
   private index: WireIndex | undefined
   private indexScene = 0
@@ -62,7 +62,8 @@ export class WireTileCache {
     if (scene !== layer.scene) layer.restart(scene)
 
     const visible = tilesCovering(lgCanvas.visible_area, layer.worldSize)
-    this.queueAround(layer, visible)
+    layer.minimum = visible.length
+    this.queueStale(layer, visible)
     if (!isViewMoving(lgCanvas)) return false
 
     const missing = visible.filter((tile) => !layer.tiles.has(tile.key))
@@ -88,11 +89,10 @@ export class WireTileCache {
     return true
   }
 
-  /** Queues the tiles in view that are not drawn for the current scene. */
-  private queueAround(layer: Layer, visible: Tile[]): void {
+  private queueStale(layer: Layer, visible: Tile[]): void {
     this.queue = visible
       .filter((tile) => !layer.fresh.has(tile.key))
-      .map((tile) => ({ layer, tile, inView: true }))
+      .map((tile) => ({ layer, tile }))
     if (this.queue.length) this.slices.request()
   }
 
@@ -111,10 +111,9 @@ export class WireTileCache {
     this.slices.cancel()
   }
 
-  /** The layer for a zoom; the layers of other zooms are dropped. */
   private layer(zoom: number, worldSize: number): Layer {
     const existing = this.layers.get(zoom)
-    if (existing) return existing
+    if (existing?.worldSize === worldSize) return existing
     for (const other of this.layers.values()) other.clear()
     this.layers.clear()
     const layer = new Layer(zoom, worldSize)
@@ -122,7 +121,6 @@ export class WireTileCache {
     return layer
   }
 
-  /** Draws the wires that pass through tiles nothing covers yet, live and clipped to them. */
   private drawLive(
     ctx: CanvasRenderingContext2D,
     graph: Graph,
@@ -156,21 +154,34 @@ export class WireTileCache {
   private work(until: number): boolean {
     const { lgCanvas, graph } = this
     if (!graph || graph !== lgCanvas.graph) return false
-    let drewInView = false
     while (this.queue.length && performance.now() < until) {
       const next = this.queue.shift()
       if (!next) break
-      const { layer, tile, inView } = next
+      const { layer, tile } = next
       if (this.layers.get(layer.zoom) !== layer || layer.fresh.has(tile.key))
         continue
       this.index ??= wireIndex(graph)
-      layer.keep(tile.key, this.render(graph, layer, tile))
+      const picture = this.renderOrLive(graph, layer, tile)
+      if (picture) layer.keep(tile.key, picture)
       layer.fresh.add(tile.key)
-      drewInView ||= inView
     }
-    const inViewLeft = this.queue.some(({ inView }) => inView)
-    if (drewInView && !inViewLeft) lgCanvas.setDirty(false, true)
     return this.queue.length > 0
+  }
+
+  private renderOrLive(
+    graph: Graph,
+    layer: Layer,
+    tile: Tile
+  ): TilePicture | undefined {
+    try {
+      return this.render(graph, layer, tile)
+    } catch (error) {
+      console.error(
+        'Drawing a wire tile failed; its wires are drawn live',
+        error
+      )
+      return undefined
+    }
   }
 
   private wanted(layer: Layer, tile: Tile): Set<LGraphNode> {
@@ -183,7 +194,11 @@ export class WireTileCache {
     ])
   }
 
-  private render(graph: Graph, layer: Layer, tile: Tile): TilePicture {
+  private render(
+    graph: Graph,
+    layer: Layer,
+    tile: Tile
+  ): TilePicture | undefined {
     const { lgCanvas } = this
     const wanted = this.wanted(layer, tile)
     const hasSubgraphLinks = lgCanvas.subgraph !== undefined
@@ -198,7 +213,7 @@ export class WireTileCache {
     surface.width = TILE_PIXELS
     surface.height = TILE_PIXELS
     const ctx = surface.getContext('2d')
-    if (!ctx) return { surface: undefined, paths: [], reroutes: [] }
+    if (!ctx) return undefined
     const scale = layer.zoom * lgCanvas.dpr
     ctx.setTransform(scale, 0, 0, scale, -tile.x * scale, -tile.y * scale)
 
@@ -249,7 +264,6 @@ function restoreHitAreas(lgCanvas: LGraphCanvas, shown: TilePicture[]): void {
   }
 }
 
-/** Whether wires must be drawn live this frame: something is being dragged or animated. */
 function drawsLive(lgCanvas: LGraphCanvas): boolean {
   return (
     lgCanvas.isDragging ||
