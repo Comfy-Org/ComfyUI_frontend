@@ -503,6 +503,55 @@ describe('Composer', () => {
     }
   )
 
+  it('a focus request focuses the already open composer at the end of the draft', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().applyEditorPrompt({ text: 'draft', references: [] })
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+
+    const textbox = screen.getByRole('textbox')
+    expect(textbox).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('draft!')
+  })
+
+  it('a focus request made before the draft is restored lands at the end of the restored draft', async () => {
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    useAgentComposerStore().applyEditorPrompt({ text: 'hello', references: [] })
+    useAgentPanelStore().open('topbar_button')
+    await nextTick()
+
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('hello!')
+  })
+
+  it('puts the caret at the end of a draft restored into the empty editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    const store = useAgentComposerStore()
+    store.setText('hello')
+    store.resetPromptHistory()
+    await nextTick()
+
+    await userEvent.keyboard('!')
+    expect(store.prompt.text).toBe('hello!')
+  })
+
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'
     const props = {

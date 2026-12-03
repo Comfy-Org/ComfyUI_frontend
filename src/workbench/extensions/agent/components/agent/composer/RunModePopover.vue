@@ -21,7 +21,7 @@ const { t } = useI18n()
 const store = useAgentRunModeStore()
 const toast = useToast()
 
-const open = ref(false)
+const open = defineModel<boolean>('open', { default: false })
 const savingMode = ref<AgentRunModeValue | null>(null)
 const descriptionId = useId()
 let openCount = 0

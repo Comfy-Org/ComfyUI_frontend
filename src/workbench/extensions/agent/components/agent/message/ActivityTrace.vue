@@ -71,6 +71,7 @@ function settledToolLabel(row: Extract<ActivityRow, { kind: 'tool' }>): string {
 }
 
 function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  if (row.runApprovalBlocked) return t('agent.toolRunApprovalBlocked')
   if (isUnconfirmedCanvasWrite(row))
     return t('agent.toolNotConfirmedOnCanvas', {
       tool: toolLabel(row.name, row.state, t)
@@ -80,6 +81,13 @@ function labelOf(row: Extract<ActivityRow, { kind: 'tool' }>): string {
   if (row.state === 'streaming' || row.ok === true)
     return toolLabel(row.name, row.state, t)
   return settledToolLabel(row)
+}
+
+function toolLabelClass(row: Extract<ActivityRow, { kind: 'tool' }>): string {
+  return cn(
+    labelClass(row.state),
+    row.runApprovalBlocked ? 'wrap-break-word' : 'truncate'
+  )
 }
 
 function titleOf(
@@ -97,6 +105,7 @@ function rowSignature(row: ActivityRow): string {
         row.download,
         row.state,
         row.ok,
+        row.runApprovalBlocked,
         row.canvasConfirmed,
         row.count
       ])
@@ -141,11 +150,9 @@ function rowSignature(row: ActivityRow): string {
           >
         </div>
         <template v-else>
-          <span
-            :class="cn(labelClass(row.state), 'truncate')"
-            :title="titleOf(row)"
-            >{{ labelOf(row) }}</span
-          >
+          <span :class="toolLabelClass(row)" :title="titleOf(row)">{{
+            labelOf(row)
+          }}</span>
           <span
             v-if="row.count > 1"
             class="mt-0.5 shrink-0 text-xs text-muted-foreground"
