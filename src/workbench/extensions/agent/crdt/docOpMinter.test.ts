@@ -2285,7 +2285,7 @@ describe('attachDocOpMinter', () => {
     expect(refusals).toEqual([])
   })
 
-  it('does not grow a promoted input the subgraph host doc lacks, reporting it instead', async () => {
+  it('3KB: grows a promoted input the subgraph host doc lacks as a promoted claim', async () => {
     const { host, doc } = seedPromotedHost()
     expect(host.inputs[1].widget).toEqual({ name: 'text' })
     const source = new LGraphNode('Text Source')
@@ -2293,13 +2293,20 @@ describe('attachDocOpMinter', () => {
     withGraphIntentSource('load', () => graph.add(source))
     docInputNames = (nodeId) => (nodeId === host.id ? [] : null)
 
-    source.connect(0, host, 1)
+    const link = source.connect(0, host, 1)
+    assert.exists(link)
     await afterFlush()
 
-    expect(minted).toEqual([])
-    expect(
-      vi.mocked(reportError).mock.calls.map(([, meta]) => meta.errorType)
-    ).toEqual(['agent_crdt_link_slot_not_in_doc'])
+    expect(minted).toEqual([
+      expect.objectContaining({
+        op: 'connect',
+        link_id: link.id,
+        to_node: host.id,
+        to_slot: null,
+        grow: { name: 'text', type: 'STRING', widget: 'text', promoted: true }
+      })
+    ])
+    expect(reportError).not.toHaveBeenCalled()
     doc.destroy()
   })
 
