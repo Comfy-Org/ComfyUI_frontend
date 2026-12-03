@@ -524,6 +524,46 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     ).toBeInTheDocument()
   })
 
+  function deferredReport() {
+    let resolve: (report: string) => void = () => {}
+    const promise = new Promise<string>((settle) => {
+      resolve = settle
+    })
+    return { promise, resolve }
+  }
+
+  it('attaches a delayed report to the chat that asked for it, not one started later', async () => {
+    respondWithChats([])
+    renderPanel()
+    const stale = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => stale.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+    const report = () =>
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toBeNull()
+    )
+    stale.resolve('# Stale report')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(report()).not.toBeInTheDocument()
+
+    const current = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => current.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+    expect(report()).not.toBeInTheDocument()
+    current.resolve('# Current report')
+
+    await vi.waitFor(() => expect(report()).toBeInTheDocument())
+  })
+
   it('does not attach diagnostics from a workflow that is no longer active', async () => {
     const other = addBoundTab(otherTab, 'wf-other')
     respondWithChats([

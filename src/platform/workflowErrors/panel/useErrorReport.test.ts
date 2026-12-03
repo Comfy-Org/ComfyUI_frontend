@@ -10,6 +10,7 @@ import type { ErrorCardData } from './types'
 import { useErrorReport } from './useErrorReport'
 import { app } from '@/scripts/app'
 import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 async function flushPromises() {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => {
 })
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 beforeEach(() => {
   vi.mocked(api.getSystemStats).mockResolvedValue(sampleSystemStats)
@@ -212,7 +214,12 @@ describe('useErrorReport', () => {
       expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
-    expect(console.warn).toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_report_system_stats_failure'
+      })
+    )
   })
 
   it('still generates a report when workflow serialization throws', async () => {
@@ -234,7 +241,12 @@ describe('useErrorReport', () => {
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ workflow: null, serverLogs: 'logs' })
     )
-    expect(console.warn).toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'error_report_workflow_serialization_failure'
+      })
+    )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
   })
 

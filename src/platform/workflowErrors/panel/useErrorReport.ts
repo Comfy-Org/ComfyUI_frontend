@@ -9,6 +9,7 @@ import { useApp } from '@/scripts/appInstance'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import type { SystemStats } from '@comfyorg/api-client/types'
@@ -17,26 +18,30 @@ import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'
 
 /**
- * Inputs a diagnostic report needs beyond the error itself. Every field is nullable because the
- * report is deliberately tolerant: a missing system-stats fetch or an unserializable graph
- * degrades the report rather than suppressing it, which is why `ErrorReportData` accepts null
- * for both.
+ * Inputs a diagnostic report needs beyond the error itself. Both are nullable because the
+ * report tolerates a missing system-stats fetch or an unserializable graph.
  */
 export interface SharedReportInputs {
   systemStats: SystemStats | null
-  serverLogs: string
   workflow: ISerialisedGraph | null
 }
 
 /**
- * Gathers the system stats, server logs and serialized workflow a report needs, returning
- * whatever could be collected. Never fails: a partial report is more useful than none, and the
- * caller cannot tell the difference anyway because `generateErrorReport` handles the nulls.
- *
- * Exported so the agent's attached report is built from the same inputs the panel displays,
- * rather than a second assembly that drifts from this one (ADR-AGENT-ERRORS-0059).
+ * Gathers the system stats and serialized workflow a report needs, returning whatever could be
+ * collected. The workflow is serialized before the first await so it matches the workflow that
+ * was active when the errors were read. Server logs are deliberately not included: they are
+ * opt-in for anything uploaded (ADR-AGENT-ERRORS-0059).
  */
 export async function collectReportInputs(): Promise<SharedReportInputs> {
+  const workflow = (() => {
+    try {
+      return useApp().rootGraph.serialize()
+    } catch (e) {
+      reportInputFailure(e, 'error_report_workflow_serialization_failure')
+      return null
+    }
+  })()
+
   const systemStatsStore = useSystemStatsStore()
   if (!systemStatsStore.systemStats) {
     if (systemStatsStore.isLoading) {
@@ -45,25 +50,23 @@ export async function collectReportInputs(): Promise<SharedReportInputs> {
       try {
         await systemStatsStore.refetchSystemStats()
       } catch (e) {
-        console.warn('Failed to fetch system stats for error report:', e)
+        reportInputFailure(e, 'error_report_system_stats_failure')
       }
     }
   }
 
-  const serverLogs = await api
-    .getLogs()
-    .catch(() => 'Failed to retrieve server logs')
+  return { systemStats: systemStatsStore.systemStats, workflow }
+}
 
-  const workflow = (() => {
-    try {
-      return useApp().rootGraph.serialize()
-    } catch (e) {
-      console.warn('Failed to serialize workflow for error report:', e)
-      return null
-    }
-  })()
+function reportInputFailure(error: unknown, errorType: string): void {
+  reportError(error, { surface: 'platform', errorType, level: 'warning' })
+}
 
-  return { systemStats: systemStatsStore.systemStats, serverLogs, workflow }
+function fetchServerLogs(): Promise<string> {
+  return api.getLogs().catch((e: unknown) => {
+    reportInputFailure(e, 'error_report_server_logs_failure')
+    return 'Failed to retrieve server logs'
+  })
 }
 
 export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
@@ -95,11 +98,8 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       if (runtimeErrors.length === 0) return
 
-      const {
-        systemStats,
-        serverLogs: logs,
-        workflow
-      } = await collectReportInputs()
+      const { systemStats, workflow } = await collectReportInputs()
+      const logs = await fetchServerLogs()
       if (isCancelled()) return
 
       for (const { error, idx } of runtimeErrors) {

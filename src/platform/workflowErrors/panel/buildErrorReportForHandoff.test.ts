@@ -35,7 +35,6 @@ const INPUTS = {
     },
     devices: []
   },
-  serverLogs: 'Listening on http://127.0.0.1:8188\nruntime limit exceeded',
   workflow: {
     id: '00000000-0000-4000-8000-000000000000',
     revision: 0,
@@ -70,7 +69,7 @@ describe('buildErrorReportForHandoff', () => {
       expect.objectContaining({
         exceptionMessage: 'boom',
         traceback: 'trace',
-        serverLogs: INPUTS.serverLogs,
+        serverLogs: 'Server logs are not shared automatically.',
         workflow: INPUTS.workflow
       })
     )
@@ -100,11 +99,10 @@ describe('buildErrorReportForHandoff', () => {
 
   it('still reports when the inputs are only partial', async () => {
     // generateErrorReport accepts a null workflow and null system stats, and a degraded report
-    // still carries the logs and traceback the inline summary drops. Suppressing it here would
+    // still carries the traceback the inline summary drops. Suppressing it here would
     // send less than the tolerant panel path does.
     mocks.collectReportInputs.mockResolvedValue({
       systemStats: null,
-      serverLogs: 'runtime limit exceeded',
       workflow: null
     })
 
@@ -138,7 +136,7 @@ describe('buildErrorReportForHandoff', () => {
     )
   })
 
-  it('returns nothing when every section throws', async () => {
+  it('keeps the unavailable marker when every section throws', async () => {
     mocks.generateErrorReport.mockImplementation(() => {
       throw new Error('bad workflow')
     })
@@ -147,6 +145,8 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'boom', isRuntimeError: true }])
     ])
 
-    expect(report).toBeUndefined()
+    expect(report).toBe(
+      '## Report unavailable\n\nThe report for KSampler could not be generated: Error.'
+    )
   })
 })

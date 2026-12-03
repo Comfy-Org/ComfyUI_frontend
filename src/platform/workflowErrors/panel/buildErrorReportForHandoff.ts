@@ -1,9 +1,12 @@
 import { generateErrorReport } from '@/utils/errorReportUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import { collectReportInputs } from './useErrorReport'
 
 import type { ErrorCardData, ErrorItem } from './types'
+
+const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
 
 /**
  * Builds the markdown the agent receives as a file. One section per runtime error, each
@@ -11,8 +14,8 @@ import type { ErrorCardData, ErrorItem } from './types'
  * user are reading the same text (ADR-AGENT-ERRORS-0059).
  *
  * Returns undefined when there is no runtime error, because a missing model or uninstalled
- * pack is fully described by the inline summary: it has no logs and no traceback, so attaching
- * a file there would cost an upload and a chip for nothing the agent did not already have.
+ * pack is fully described by the inline summary: it has no traceback, so attaching a file
+ * there would cost an upload and a chip for nothing the agent did not already have.
  */
 export async function buildErrorReportForHandoff(
   cards: readonly ErrorCardData[]
@@ -24,34 +27,31 @@ export async function buildErrorReportForHandoff(
   )
   if (runtime.length === 0) return undefined
 
-  // Never bails on partial inputs: `generateErrorReport` accepts a null workflow and null
-  // system stats, and a degraded report still carries the logs and traceback the summary drops.
   const inputs = await collectReportInputs()
 
   const sections = runtime.map(({ card, error }) => {
     try {
-      return {
-        built: true,
-        text: generateErrorReport({
-          exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
-          exceptionMessage: error.message,
-          displayMessage: error.displayMessage,
-          traceback: error.details,
-          nodeId: card.nodeId,
-          nodeType: card.title,
-          systemStats: inputs.systemStats,
-          serverLogs: inputs.serverLogs,
-          workflow: inputs.workflow
-        })
-      }
+      return generateErrorReport({
+        exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
+        exceptionMessage: error.message,
+        displayMessage: error.displayMessage,
+        traceback: error.details,
+        nodeId: card.nodeId,
+        nodeType: card.title,
+        systemStats: inputs.systemStats,
+        serverLogs: SERVER_LOGS_NOT_SHARED,
+        workflow: inputs.workflow
+      })
     } catch (e) {
-      console.warn('Failed to generate error report for handoff:', e)
-      return { built: false, text: unavailableSection(card, e) }
+      reportError(e, {
+        surface: 'platform',
+        errorType: 'error_report_handoff_section_failure'
+      })
+      return unavailableSection(card, e)
     }
   })
 
-  if (!sections.some((section) => section.built)) return undefined
-  return sections.map((section) => section.text).join('\n\n---\n\n')
+  return sections.join('\n\n---\n\n')
 }
 
 function unavailableSection(card: ErrorCardData, cause: unknown): string {
