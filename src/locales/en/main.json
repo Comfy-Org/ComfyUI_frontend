@@ -6555,7 +6555,10 @@
       "emptyRowBelow": "Below list",
       "rowStates": "Row states",
       "rowStatesTint": "Foreground tint",
-      "rowStatesMuted": "Muted"
+      "rowStatesMuted": "Muted",
+      "scrim": "Scrim",
+      "scrimTwenty": "20%",
+      "scrimNone": "None"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",

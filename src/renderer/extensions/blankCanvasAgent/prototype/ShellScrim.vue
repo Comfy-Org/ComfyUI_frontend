@@ -2,7 +2,7 @@
   <Teleport to="#main-panel">
     <Transition v-bind="fade">
       <div
-        v-if="shown"
+        v-if="shown && !noScrim"
         class="pointer-events-none fixed z-1 bg-background/20"
         :style="cover"
         aria-hidden="true"
@@ -18,9 +18,11 @@ import { computed } from 'vue'
 import { usePrototypeStates } from './prototypeStates'
 import { useStartScreenArea } from './startScreenArea'
 
-const { exit } = usePrototypeStates()
+const { exit, version, scrim } = usePrototypeStates()
 const cover = useStartScreenArea()
 const { shown } = defineProps<{ shown: boolean }>()
+// Version B can drop the scrim so the canvas shows at full strength.
+const noScrim = computed(() => version.value === 'b' && scrim.value === 'none')
 
 const FADE =
   'transition-opacity duration-200 ease-out motion-reduce:transition-none'
