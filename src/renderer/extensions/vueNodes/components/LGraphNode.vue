@@ -739,9 +739,10 @@ const mediaRegions = computed(() => [
         {
           name: ownRegionName.value,
           parts: ownPreviewParts.value,
-          height: previewZoneShown.value
-            ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
-            : mediaUserHeight.value,
+          height:
+            previewZoneShown.value && !fitsMedia.value
+              ? (mediaUserHeight.value ?? PREVIEW_ZONE_DEFAULT_HEIGHT)
+              : mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
           growsIntoLeftover: !widgetTakesSpareHeight.value,
           fitsContainer: previewZoneShown.value || fitsMedia.value

@@ -291,6 +291,38 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
       })
     })
   }
+
+  test('Fit Preview to Image removes the gaps around a 4:1 output while Show Preview Zone holds the zone open', async ({
+    comfyPage,
+    getWebSocket
+  }) => {
+    const panorama = 'picker-panorama-1600x400.webp'
+    await mockViewFiles(comfyPage.page, {
+      [panorama]: {
+        path: assetPath(`images/${panorama}`),
+        contentType: 'image/webp'
+      }
+    })
+    await comfyPage.nodeOps.clearGraph()
+    await comfyPage.searchBoxV2.addNode('Save Image')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('Save Image')
+    await choose(comfyPage, node, 'Show Preview Zone')
+    const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+    const run = await execution.run()
+    execution.executed(run, '1', {
+      images: [{ filename: panorama, subfolder: '', type: 'output' }]
+    })
+    const media = node.imagePreview.getByTestId('main-image')
+    await expect
+      .poll(() =>
+        media.evaluate((element: HTMLImageElement) => element.naturalWidth)
+      )
+      .toBe(1600)
+
+    await choose(comfyPage, node, 'Fit Preview to Image')
+
+    await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(4, 1)
+  })
 })
 
 test.describe('Canvas node preview display', { tag: ['@node'] }, () => {
