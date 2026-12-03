@@ -5,15 +5,20 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import type { useChatNode } from '@/composables/node/useChatNode'
 import type { ChatMedia } from '@/schemas/chatSchema'
 import { api } from '@/scripts/api'
+import { useDialogStore } from '@/stores/dialogStore'
+import type { ComponentWidget } from '@/types/domWidget'
 import { messageParts } from '@/utils/chatUtil'
 
-const { session } = defineProps<{
+const { session, widget } = defineProps<{
   session: ReturnType<typeof useChatNode>
+  widget: ComponentWidget<object | string>
 }>()
 const { t } = useI18n()
+const dialogStore = useDialogStore()
 const { messages, draft, run, error, status, canSend, send, stop, reset } =
   session
 const transcript = useTemplateRef<HTMLElement>('transcript')
@@ -34,6 +39,35 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
   event.preventDefault()
   void send()
+}
+
+function filename() {
+  return widget.node.widgets?.find(({ name }) => name === 'filename')?.value
+}
+
+function confirmReset() {
+  const name = filename()
+  if (typeof name !== 'string' || !name) return
+  const dialog = showConfirmDialog({
+    headerProps: { title: t('chat.resetTitle') },
+    props: {
+      promptText: t(
+        'chat.resetMessage',
+        { filename: name },
+        { escapeParameter: false }
+      )
+    },
+    footerProps: {
+      cancelText: t('g.cancel'),
+      confirmText: t('chat.reset'),
+      confirmVariant: 'destructive',
+      onCancel: () => dialogStore.closeDialog(dialog),
+      onConfirm: () => {
+        dialogStore.closeDialog(dialog)
+        if (widget.node.graph && name === filename()) void reset()
+      }
+    }
+  })
 }
 
 function mediaURL({ filename, subfolder, type }: ChatMedia) {
@@ -59,9 +93,10 @@ useResizeObserver(content, scrollToBottom)
   >
     <div
       ref="transcript"
-      class="chat-transcript min-h-0 flex-1 overflow-auto p-3"
+      class="chat-transcript min-h-0 flex-1 overflow-auto p-3 focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
       role="log"
       :aria-label="t('chat.conversation')"
+      tabindex="0"
       @scroll.passive="onScroll"
     >
       <div ref="content">
@@ -134,7 +169,7 @@ useResizeObserver(content, scrollToBottom)
           type="button"
           variant="secondary"
           :disabled="run.phase !== 'idle'"
-          @click="reset"
+          @click="confirmReset"
         >
           {{ t('chat.reset') }}
         </Button>

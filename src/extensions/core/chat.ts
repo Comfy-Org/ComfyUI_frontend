@@ -9,6 +9,7 @@ import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
 import { connectChat } from '@/utils/chatUtil'
+import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
 const lifecycles = new WeakMap<LGraphNode, ChatNodeLifecycle>()
 
@@ -70,10 +71,12 @@ export const chatExtension: ComfyExtension = {
     })
     node.onRemoved = useChainCallback(node.onRemoved, () => scope.stop())
   },
-  afterConfigureGraph() {
-    for (const node of useApp().graph.nodes) {
+  afterConfigureGraph(_missingNodeTypes, _app, { graph }) {
+    const chats = mapUniqueNodes(graph, (node) => {
       const lifecycle = lifecycles.get(node)
-      if (!lifecycle) continue
+      return lifecycle ? { node, lifecycle } : undefined
+    })
+    for (const { node, lifecycle } of chats) {
       const draft = connectChat(node)
       if (draft) lifecycle.draft = draft
       lifecycle.revision++

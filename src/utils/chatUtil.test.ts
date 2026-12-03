@@ -1,7 +1,14 @@
-import { assert, describe, expect, it, vi } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { chatExtension } from '@/extensions/core/chat'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import * as appInstance from '@/scripts/appInstance'
 import {
   assistantPreview,
   chatTurn,
@@ -11,12 +18,50 @@ import {
   upsertMessage
 } from '@/utils/chatUtil'
 import type { TranscriptMessage } from '@/utils/chatUtil'
+import { graphToPrompt } from '@/utils/executionUtil'
+
+vi.mock(import('@/composables/node/useChatNode'), () => ({
+  useChatNode: vi.fn()
+}))
 
 function message(text: string): TranscriptMessage {
   return { message_id: 'reply', kind: 'assistant', text, replacements: [] }
 }
 
+class ChatInputNode extends LGraphNode {
+  constructor() {
+    super('Chat Input', 'ChatInput')
+    this.comfyClass = 'ChatInput'
+    this.addOutput('text', 'STRING')
+    this.addOutput('model_state', 'MODEL_STATE')
+  }
+}
+
+function addGenerator(graph: LGraph) {
+  const generator = new LGraphNode('Generate Text', 'TextGenerateV2')
+  generator.comfyClass = 'TextGenerateV2'
+  generator.addInput('prompt', 'STRING')
+  generator.addInput('model_state', 'MODEL_STATE')
+  generator.addOutput('text', 'STRING')
+  generator.addOutput('thinking', 'STRING')
+  generator.addOutput('model_state', 'MODEL_STATE')
+  graph.add(generator)
+  return generator
+}
+
+function addChat(graph: LGraph) {
+  const chat = new LGraphNode('Chat', 'Chat')
+  chat.comfyClass = 'Chat'
+  chat.addInput('text', 'STRING')
+  chat.addInput('model_state', 'MODEL_STATE')
+  chat.addInput('user_message', 'STRING')
+  graph.add(chat)
+  return chat
+}
+
 describe('chat graph', () => {
+  beforeEach(() => LiteGraph.registerNodeType('ChatInput', ChatInputNode))
+
   it('keeps the Chat dependencies and inline-media branch, not unrelated outputs', () => {
     const output: ComfyApiWorkflow = {
       '1': {
@@ -60,37 +105,144 @@ describe('chat graph', () => {
     })
   })
 
-  it('adds Chat Input and state links once without a back-edge or renamed nodes', () => {
+  it.for([
+    {
+      name: 'prompt from the wrong Chat Input output',
+      generator: { prompt: ['1', 1] },
+      chat: {}
+    },
+    {
+      name: 'generator state from a different Chat Input',
+      generator: { model_state: ['4', 1] },
+      chat: {}
+    },
+    {
+      name: 'a second Chat Input in a media branch',
+      generator: {},
+      chat: { 'media.media0': ['5', 0] }
+    }
+  ])('rejects $name before queuing', ({ generator, chat }) => {
+    const output: ComfyApiWorkflow = {
+      '1': { class_type: 'ChatInput', inputs: {} },
+      '2': {
+        class_type: 'TextGenerateV2',
+        inputs: { prompt: ['1', 0], ...generator }
+      },
+      '3': { class_type: 'Chat', inputs: { text: ['2', 0], ...chat } },
+      '4': { class_type: 'ChatInput', inputs: {} },
+      '5': { class_type: 'ImageBranch', inputs: { prompt: ['4', 0] } }
+    }
+
+    expect(chatTurn(output, '3')).toEqual({ ok: false, reason: 'input' })
+  })
+
+  it('adds one Chat Input and serializes the complete turn with no back-edge', async () => {
     const graph = new LGraph()
-    const generator = new LGraphNode('Generate Text')
-    generator.type = 'TextGenerateV2'
-    generator.addInput('prompt', 'STRING')
-    generator.addInput('model_state', 'MODEL_STATE')
-    generator.addOutput('text', 'STRING')
-    generator.addOutput('thinking', 'STRING')
-    generator.addOutput('state', 'MODEL_STATE')
+    const generator = addGenerator(graph)
     generator.addWidget('text', 'prompt', 'existing draft', () => {})
-    const chat = new LGraphNode('Chat')
-    chat.addInput('text', 'STRING')
-    chat.addInput('model_state', 'MODEL_STATE')
-    chat.addInput('user_message', 'STRING')
-    graph.add(generator)
-    graph.add(chat)
-    generator.connect(0, chat, 0)
-    const input = new LGraphNode('Chat Input')
-    input.type = 'ChatInput'
-    input.addOutput('text', 'STRING')
-    input.addOutput('model_state', 'MODEL_STATE')
-    const create = vi.spyOn(LiteGraph, 'createNode').mockReturnValue(input)
+    const chat = addChat(graph)
+    generator.connect(0, chat, 'text')
+
     expect(connectChat(chat)).toBe('existing draft')
-    connectChat(chat)
-    expect(create).toHaveBeenCalledOnce()
+    expect(connectChat(chat)).toBe('')
+
     expect(graph.nodes).toHaveLength(3)
-    expect(generator.getInputNode(0)).toBe(input)
-    expect(generator.getInputNode(1)).toBe(input)
-    expect(chat.getInputNode(1)).toBe(generator)
-    expect(chat.getInputNode(2)).toBe(input)
-    expect(input.inputs).toHaveLength(0)
+    const input = graph.nodes.find((node) => node.type === 'ChatInput')
+    assert.exists(input)
+    const { output } = await graphToPrompt(graph)
+    expect(output[String(input.id)]).toMatchObject({
+      inputs: {},
+      _meta: { title: 'Chat Input' }
+    })
+    expect(output[String(generator.id)].inputs).toEqual({
+      prompt: [String(input.id), 0],
+      model_state: [String(input.id), 1]
+    })
+    expect(output[String(chat.id)].inputs).toEqual({
+      text: [String(generator.id), 0],
+      model_state: [String(generator.id), 2],
+      user_message: [String(input.id), 0]
+    })
+  })
+
+  it('drops old automatic dependencies from the turn after replacing the generator', async () => {
+    const graph = new LGraph()
+    const original = addGenerator(graph)
+    const chat = addChat(graph)
+    original.connect(0, chat, 'text')
+    connectChat(chat)
+    const replacement = addGenerator(graph)
+    const input = new ChatInputNode()
+    graph.add(input)
+    input.connect(0, replacement, 'prompt')
+
+    replacement.connect(0, chat, 'text')
+    connectChat(chat)
+
+    const { output } = await graphToPrompt(graph)
+    const turn = chatTurn(output, String(chat.id))
+    assert(turn.ok)
+    expect(Object.keys(turn.output)).toEqual([
+      String(chat.id),
+      String(replacement.id),
+      String(input.id)
+    ])
+  })
+
+  it.for(['model_state', 'user_message'])(
+    'preserves a manually reconnected %s link and rejects the stale turn',
+    async (slot) => {
+      const graph = new LGraph()
+      const original = addGenerator(graph)
+      const chat = addChat(graph)
+      original.connect(0, chat, 'text')
+      connectChat(chat)
+      const slotIndex = chat.findInputSlot(slot)
+      const wired = chat.getInputLink(slotIndex)
+      const source = chat.getInputNode(slotIndex)
+      assert.exists(wired)
+      assert.exists(source)
+      const manual = source.connect(wired.origin_slot, chat, slot)
+      assert.exists(manual)
+      const replacement = addGenerator(graph)
+      replacement.connect(0, chat, 'text')
+
+      connectChat(chat)
+
+      expect(chat.getInputLink(slotIndex)).toBe(manual)
+      const { output } = await graphToPrompt(graph)
+      expect(chatTurn(output, String(chat.id))).toEqual({
+        ok: false,
+        reason: 'input'
+      })
+    }
+  )
+
+  it('wires Chat in a nested subgraph of the configured workflow, not the active workflow', async () => {
+    const root = new LGraph()
+    const outer = createTestSubgraph({ rootGraph: root })
+    root.add(createTestSubgraphNode(outer))
+    const inner = createTestSubgraph({ rootGraph: root })
+    outer.add(createTestSubgraphNode(inner, { parentGraph: outer }))
+    const generator = addGenerator(inner)
+    const chat = addChat(inner)
+    const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
+      graph: new LGraph(),
+      configuringGraph: true
+    })
+    vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
+    chatExtension.nodeCreated?.(chat, app)
+    generator.connect(0, chat, 'text')
+
+    await chatExtension.afterConfigureGraph?.([], app, {
+      graph: root,
+      workflow: null
+    })
+
+    expect(generator.getInputNode(0)?.type).toBe('ChatInput')
+    expect(inner.nodes).toHaveLength(3)
+    expect(app.graph.nodes).toHaveLength(0)
+    inner.remove(chat)
   })
 })
 
@@ -134,16 +286,27 @@ describe('chat transcript', () => {
         ]
       }
     ]
+    const question = {
+      message_id: 'question',
+      kind: 'user' as const,
+      text: 'Show me a cat'
+    }
     const history = [
+      question,
       { message_id: 'reply', kind: 'assistant' as const, text: current.text }
     ]
-    expect(restoreMessages(history, [current])[0].replacements).toBe(
-      current.replacements
-    )
-    const restored = restoreMessages(history, [message('unsaved')])
-    expect(messageParts(restored[0])).toEqual([
+    const unsaved = { ...message('unsaved'), message_id: 'unsaved' }
+    expect(restoreMessages(history, [current, unsaved])).toEqual([
+      { ...question, historical: true, replacements: [] },
+      { ...current, historical: true }
+    ])
+    const [, restoredReply] = restoreMessages(history, [unsaved])
+    expect(messageParts(restoredReply)).toEqual([
       { key: 'text:0', text: '[Image]' }
     ])
+  })
+
+  it('shows a placeholder for unfinished assistant media without changing user text', () => {
     expect(messageParts(message('before <image>unfinished'))).toEqual([
       { key: 'text:0', text: 'before ⏳ Rendering image…' }
     ])

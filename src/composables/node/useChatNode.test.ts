@@ -7,6 +7,7 @@ import { useChatNode } from '@/composables/node/useChatNode'
 import type { ChatNodeLifecycle } from '@/composables/node/useChatNode'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
+import type { QueuePromptOptions } from '@/types/comfy'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => {
     state,
     fetchApi: vi.fn(),
     queuePrompt: vi.fn(),
-    graphToPrompt: vi.fn(),
+    enqueue: vi.fn(),
     cancelJob: vi.fn()
   }
 })
@@ -26,7 +27,7 @@ vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
     get rootGraph() {
       return mocks.state.graph
     },
-    graphToPrompt: mocks.graphToPrompt
+    queuePrompt: mocks.enqueue
   })
 }))
 vi.mock<unknown>(import('@/scripts/api'), () => {
@@ -39,7 +40,6 @@ vi.mock<unknown>(import('@/scripts/api'), () => {
       dispatchCustomEvent: (name: string, detail: unknown) =>
         bus.dispatchEvent(new CustomEvent(name, { detail })),
       fetchApi: mocks.fetchApi,
-      queuePrompt: mocks.queuePrompt,
       cancelJob: mocks.cancelJob
     }
   }
@@ -51,6 +51,33 @@ function emit(name: string, detail: unknown) {
 
 beforeEach(() => {
   mocks.fetchApi.mockImplementation(async () => Response.json([]))
+  mocks.enqueue.mockImplementation(
+    async (_number, _batch, options: QueuePromptOptions) => {
+      const submission = options.submission
+      if (!submission) throw new Error('Missing chat submission')
+      const [inputId, generatorId, chatId] =
+        mocks.state.graph?.nodes.map(({ id }) => String(id)) ?? []
+      const output = submission.prepare({
+        [inputId]: { class_type: 'ChatInput', inputs: {} },
+        [generatorId]: {
+          class_type: 'TextGenerateV2',
+          inputs: { prompt: [inputId, 0], model_state: [inputId, 1] }
+        },
+        [chatId]: {
+          class_type: 'Chat',
+          inputs: {
+            text: [generatorId, 0],
+            model_state: [generatorId, 2],
+            user_message: [inputId, 0]
+          }
+        },
+        '99': { class_type: 'SaveImage', inputs: {} }
+      })
+      if (output) await mocks.queuePrompt(submission.promptId, output)
+      submission.settle(!!output)
+      return !!output
+    }
+  )
 })
 
 function setup() {
@@ -154,47 +181,44 @@ describe('embedded Chat lifecycle', () => {
     const chatId = String(chat.id),
       generatorId = String(generator.id),
       inputId = String(source.id)
-    mocks.graphToPrompt.mockResolvedValue({
-      workflow: {},
-      output: {
-        [inputId]: { class_type: 'ChatInput', inputs: {} },
-        [generatorId]: {
-          class_type: 'TextGenerateV2',
-          inputs: { prompt: [inputId, 0] }
-        },
-        [chatId]: { class_type: 'Chat', inputs: { text: [generatorId, 0] } },
-        '99': { class_type: 'SaveImage', inputs: {} }
-      }
-    })
-    mocks.queuePrompt.mockImplementation(async () => {
-      emit('chat.waiting', {
-        prompt_id: 'turn',
+    let promptId = ''
+    mocks.queuePrompt.mockImplementation((id: string) => {
+      promptId = id
+      const waiter = {
+        prompt_id: id,
         request_id: 'request',
         node_id: chatId,
         input_node_id: inputId,
         generator_node_id: generatorId,
         filename: 'chat',
         history: []
-      })
-      return { prompt_id: 'turn' }
+      }
+      emit('chat.waiting', waiter)
+      emit('chat.waiting', waiter)
     })
     session.draft.value = 'hello'
     await Promise.all([session.send(), session.send()])
     await flushPromises()
     expect(mocks.queuePrompt).toHaveBeenCalledOnce()
-    expect(
-      Object.keys(mocks.queuePrompt.mock.calls[0][1].output)
-    ).not.toContain('99')
+    expect(Object.keys(mocks.queuePrompt.mock.calls[0][1])).not.toContain('99')
     expect(session.draft.value).toBe('')
+    expect(
+      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
+    ).toHaveLength(1)
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
       prompt_id: 'other',
       text: 'wrong'
     })
+    emit('progress_text', {
+      nodeId: '99',
+      prompt_id: promptId,
+      text: 'wrong generator'
+    })
     expect(session.messages.value).toEqual([])
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
-      prompt_id: 'turn',
+      prompt_id: promptId,
       text: 'private</think>reply'
     })
     expect(session.messages.value[0].text).toBe('reply')
@@ -214,26 +238,98 @@ describe('embedded Chat lifecycle', () => {
     ]
     emit('chat.output', {
       node_id: chatId,
-      prompt_id: 'turn',
-      message_id: `turn:${chatId}:assistant:0`,
+      prompt_id: promptId,
+      message_id: `${promptId}:${chatId}:assistant:0`,
       kind: 'assistant',
       text: '<image>cat</image>',
       replacements
     })
-    api.dispatchCustomEvent('execution_success', {
-      prompt_id: 'turn',
-      timestamp: 0
-    })
-    await flushPromises()
     expect(session.messages.value).toHaveLength(1)
     expect(session.messages.value[0].replacements).toEqual(replacements)
-    expect(session.run.value.phase).toBe('idle')
     wrapper.unmount()
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
-      prompt_id: 'turn',
+      prompt_id: promptId,
       text: 'late'
     })
     expect(session.messages.value[0].text).toBe('<image>cat</image>')
+  })
+
+  it('handles a terminal event before the HTTP response and never adopts an unknown waiter', async () => {
+    const { session, chat, generator, source } = setup()
+    await flushPromises()
+    const waiter = {
+      prompt_id: 'another-workflow',
+      request_id: 'same-node',
+      node_id: String(chat.id),
+      input_node_id: String(source.id),
+      generator_node_id: String(generator.id),
+      filename: 'chat',
+      history: []
+    }
+    emit('chat.waiting', waiter)
+    expect(session.run.value.phase).toBe('idle')
+    mocks.queuePrompt.mockImplementation((promptId: string) => {
+      emit('execution_error', { prompt_id: promptId })
+    })
+    session.draft.value = 'keep this draft'
+    await session.send()
+    expect(session.run.value.phase).toBe('idle')
+    expect(session.draft.value).toBe('keep this draft')
+  })
+
+  it('releases a cancelled queued turn without an execution event', async () => {
+    const { session } = setup()
+    await flushPromises()
+    mocks.queuePrompt.mockResolvedValue(undefined)
+    mocks.cancelJob.mockResolvedValue({ cancelled: true })
+    session.draft.value = 'first'
+    await session.send()
+    expect(session.run.value.phase).toBe('turn')
+    await session.stop()
+    expect(session.canSend.value).toBe(true)
+  })
+
+  it('ignores a reconnect snapshot that arrives after the waiter has closed', async () => {
+    const { session, chat, generator, source, filename, lifecycle } = setup()
+    await flushPromises()
+    let respond: ((response: Response) => void) | undefined
+    mocks.fetchApi.mockImplementation((url: string) => {
+      if (!url.startsWith('/chat/waiting?'))
+        return Promise.resolve(Response.json([]))
+      return new Promise<Response>((resolve) => {
+        respond = resolve
+      })
+    })
+    mocks.queuePrompt.mockResolvedValue(undefined)
+    session.draft.value = 'first'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    const waiter = {
+      prompt_id: promptId,
+      request_id: 'waiting',
+      node_id: String(chat.id),
+      input_node_id: String(source.id),
+      generator_node_id: String(generator.id),
+      filename: 'chat',
+      history: []
+    }
+    filename.value = 'next-conversation'
+    lifecycle.revision++
+    emit('reconnected', null)
+    emit('chat.waiting', waiter)
+    await flushPromises()
+    expect(
+      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
+    ).toHaveLength(1)
+    emit('chat.input_closed', waiter)
+    respond?.(Response.json([waiter]))
+    await flushPromises()
+    session.draft.value = 'second'
+    expect(session.canSend.value).toBe(false)
+    await session.send()
+    expect(
+      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
+    ).toHaveLength(1)
   })
 })

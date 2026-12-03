@@ -1,7 +1,7 @@
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ChatHistoryMessage, ChatMessage } from '@/schemas/chatSchema'
 
@@ -11,26 +11,55 @@ export type TranscriptMessage = ChatHistoryMessage & {
 }
 
 const generators = new Set(['TextGenerate', 'TextGenerateV2'])
+const automaticLinks = new WeakSet<LLink>()
+
+function linkSource(value: unknown, slot?: number) {
+  if (!Array.isArray(value) || value.length !== 2) return
+  const [id, index]: unknown[] = value
+  if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) return
+  if (slot !== undefined && index !== slot) return
+  if (typeof id === 'number' || typeof id === 'string') return String(id)
+}
+
+function matchesOptionalLink(value: unknown, source: string, slot: number) {
+  return value === undefined || linkSource(value, slot) === source
+}
 
 export function chatTurn(output: ComfyApiWorkflow, chatId: string) {
   const nodes = new Map(Object.entries(output))
-  const link = nodes.get(chatId)?.inputs.text
-  const generatorId = Array.isArray(link) ? String(link[0]) : ''
-  const generator = nodes.get(generatorId)
-  if (!generator || !generators.has(generator.class_type))
+  const chat = nodes.get(chatId)
+  const generatorId = linkSource(chat?.inputs.text, 0)
+  const generator =
+    generatorId === undefined ? undefined : nodes.get(generatorId)
+  if (
+    !chat ||
+    generatorId === undefined ||
+    !generator ||
+    !generators.has(generator.class_type)
+  )
     return { ok: false, reason: 'generator' } as const
-  const inputLink = generator.inputs.prompt
-  const inputId = Array.isArray(inputLink) ? String(inputLink[0]) : ''
-  if (nodes.get(inputId)?.class_type !== 'ChatInput')
+  const inputId = linkSource(generator.inputs.prompt, 0)
+  if (inputId === undefined || nodes.get(inputId)?.class_type !== 'ChatInput')
+    return { ok: false, reason: 'input' } as const
+  if (
+    !matchesOptionalLink(generator.inputs.model_state, inputId, 1) ||
+    !matchesOptionalLink(chat.inputs.model_state, generatorId, 2) ||
+    !matchesOptionalLink(chat.inputs.user_message, inputId, 0)
+  )
     return { ok: false, reason: 'input' } as const
   const keep = new Set<string>()
   function visit(id: string) {
     if (keep.has(id)) return
     keep.add(id)
-    for (const value of Object.values(nodes.get(id)?.inputs ?? {}))
-      if (Array.isArray(value) && typeof value[0] === 'string') visit(value[0])
+    for (const value of Object.values(nodes.get(id)?.inputs ?? {})) {
+      const source = linkSource(value)
+      if (source !== undefined) visit(source)
+    }
   }
   visit(chatId)
+  for (const id of keep)
+    if (id !== inputId && nodes.get(id)?.class_type === 'ChatInput')
+      return { ok: false, reason: 'input' } as const
   return {
     ok: true as const,
     generatorId,
@@ -40,32 +69,64 @@ export function chatTurn(output: ComfyApiWorkflow, chatId: string) {
   }
 }
 
+function wireChatInput(
+  target: LGraphNode,
+  inputName: string,
+  source: LGraphNode | null,
+  outputSlot: number
+) {
+  const slot = target.findInputSlot(inputName)
+  if (slot < 0) return
+  const current = target.getInputLink(slot)
+  if (current) {
+    if (!automaticLinks.has(current) || current.parentId != null) return
+    if (current.origin_id === source?.id && current.origin_slot === outputSlot)
+      return
+  } else if (target.isInputConnected(slot)) {
+    return
+  }
+  const link = source?.connect(outputSlot, target, slot)
+  if (link) automaticLinks.add(link)
+  else if (current && target.getInputLink(slot) === current)
+    target.disconnectInput(slot)
+}
+
 export function connectChat(node: LGraphNode) {
   const graph = node.graph
-  const generator = node.getInputNode(node.findInputSlot('text'))
-  if (!graph || !generator || !generators.has(generator.type)) return ''
-  const promptSlot = generator.findInputSlot('prompt')
-  let input = generator.getInputNode(promptSlot)
+  if (!graph) return ''
+  const textSlot = node.findInputSlot('text')
+  const source = node.getInputNode(textSlot)
+  const generator =
+    source &&
+    generators.has(source.type) &&
+    node.getInputLink(textSlot)?.origin_slot === 0
+      ? source
+      : null
+  const promptSlot = generator?.findInputSlot('prompt') ?? -1
+  const promptLink = generator?.getInputLink(promptSlot)
+  let input =
+    promptLink?.origin_slot === 0 ? generator?.getInputNode(promptSlot) : null
   let draft = ''
-  if (!input) {
+  if (generator && promptSlot >= 0 && !generator.isInputConnected(promptSlot)) {
     const value = generator.widgets?.find(
       ({ name }) => name === 'prompt'
     )?.value
-    draft = typeof value === 'string' ? value : ''
-    input = LiteGraph.createNode('ChatInput')
-    if (!input) return ''
-    input.pos = [generator.pos[0] - 300, generator.pos[1]]
-    graph.add(input)
-    input.connect(0, generator, promptSlot)
+    const candidate = LiteGraph.createNode('ChatInput')
+    if (candidate) {
+      candidate.pos = [generator.pos[0] - 300, generator.pos[1]]
+      graph.add(candidate)
+      if (candidate.connect(0, generator, promptSlot)) {
+        input = candidate
+        draft = typeof value === 'string' ? value : ''
+      } else {
+        graph.remove(candidate)
+      }
+    }
   }
-  if (input.type !== 'ChatInput') return ''
-  const stateSlot = generator.findInputSlot('model_state')
-  if (stateSlot >= 0 && !generator.isInputConnected(stateSlot))
-    input.connect(1, generator, stateSlot)
-  const saveSlot = node.findInputSlot('model_state')
-  if (!node.isInputConnected(saveSlot)) generator.connect(2, node, saveSlot)
-  const userSlot = node.findInputSlot('user_message')
-  if (!node.isInputConnected(userSlot)) input.connect(0, node, userSlot)
+  const chatInput = input?.type === 'ChatInput' ? input : null
+  if (generator) wireChatInput(generator, 'model_state', chatInput, 1)
+  wireChatInput(node, 'model_state', chatInput ? generator : null, 2)
+  wireChatInput(node, 'user_message', chatInput, 0)
   return draft
 }
 

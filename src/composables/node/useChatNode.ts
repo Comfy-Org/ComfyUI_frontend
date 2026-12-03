@@ -1,6 +1,9 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { z } from 'zod'
 
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -24,6 +27,7 @@ import {
   getExecutionIdByNode,
   getNodeByExecutionId
 } from '@/utils/graphTraversalUtil'
+import { createUuidv4 } from '@/utils/uuid'
 
 export type ChatNodeLifecycle = {
   revision: number
@@ -32,14 +36,22 @@ export type ChatNodeLifecycle = {
 }
 
 type ChatRun =
-  | { phase: 'idle' | 'loading' | 'resetting' | 'queueing' }
+  | { phase: 'idle' | 'loading' | 'resetting' }
+  | { phase: 'queueing'; promptId: string }
   | {
       phase: 'turn'
-      promptId: string | null
+      promptId: string
+      nodeId: NodeExecutionId
+      filename: string
       generatorId: string
       thinking: boolean
+      ownsGraph: () => boolean
+      accepted: boolean
+      stopping: boolean
       waiter: ChatWaiter | null
-      pending: string | null
+      seen: ReadonlySet<string>
+      initial: string | null
+      answering: boolean
     }
 
 export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
@@ -50,11 +62,24 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   const run = shallowRef<ChatRun>({ phase: 'idle' })
   function activeTurn() {
     const current = run.value
-    return current.phase === 'turn' ? current : undefined
+    return !listeners.signal.aborted &&
+      current.phase === 'turn' &&
+      current.ownsGraph()
+      ? current
+      : undefined
+  }
+  function isQueueing(promptId: string) {
+    return run.value.phase === 'queueing' && run.value.promptId === promptId
   }
   const listeners = new AbortController()
   let historyFilename: string | null = null
   let historyRequest = 0
+  let executingPromptId: string | undefined
+
+  function reportFailure(problem: unknown, message: string) {
+    error.value = message
+    reportError(problem, { surface: 'graph', errorType: 'chat_failure' })
+  }
 
   function filename() {
     const value = node.widgets?.find(({ name }) => name === 'filename')?.value
@@ -73,7 +98,8 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
       (run.value.phase === 'idle' ||
         (run.value.phase === 'turn' &&
           !!run.value.waiter &&
-          !run.value.pending))
+          !run.value.answering &&
+          !run.value.stopping))
   )
   const status = computed(() => {
     if (error.value) return error.value
@@ -94,8 +120,7 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   async function loadHistory(force = false) {
     if (
       !node.graph ||
-      run.value.phase === 'turn' ||
-      run.value.phase === 'resetting'
+      (run.value.phase !== 'idle' && run.value.phase !== 'loading')
     )
       return
     const name = filename()
@@ -107,17 +132,23 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
         `/chat/history?filename=${encodeURIComponent(name)}`
       )
       if (!response.ok) {
-        const message = await response.text()
-        if (request === historyRequest) error.value = message
+        if (request === historyRequest)
+          reportFailure(
+            new Error(`Chat history: ${response.status}`),
+            t('chat.historyFailed')
+          )
         return
       }
       const history = z.array(zChatHistoryMessage).parse(await response.json())
       if (request !== historyRequest || name !== filename()) return
-      messages.value = restoreMessages(history, messages.value)
+      messages.value = restoreMessages(
+        history,
+        historyFilename === name ? messages.value : []
+      )
       historyFilename = name
-      error.value = ''
     } catch (problem) {
-      if (request === historyRequest) error.value = String(problem)
+      if (request === historyRequest)
+        reportFailure(problem, t('chat.historyFailed'))
     } finally {
       if (request === historyRequest && run.value.phase === 'loading')
         run.value = { phase: 'idle' }
@@ -125,15 +156,27 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
   }
 
   function output(message: ChatMessage) {
-    if (message.node_id !== getExecutionIdByNode(app.rootGraph, node)) return
+    const current = activeTurn()
+    if (
+      message.node_id !== current?.nodeId ||
+      message.prompt_id !== current.promptId
+    )
+      return
     messages.value = upsertMessage(messages.value, message)
   }
 
+  function finish(promptId: string, message = '') {
+    if (activeTurn()?.promptId !== promptId) return
+    error.value = message
+    run.value = { phase: 'idle' }
+    void loadHistory()
+  }
+
   async function submitWaiting(text: string) {
-    const current = run.value
-    if (current.phase !== 'turn' || !current.waiter) return
+    const current = activeTurn()
+    if (!current?.waiter || current.answering || current.stopping) return
     const waiter = current.waiter
-    run.value = { ...current, pending: text }
+    run.value = { ...current, initial: null, answering: true }
     try {
       const response = await api.fetchApi('/chat/input', {
         method: 'POST',
@@ -145,19 +188,28 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
           text
         })
       })
+      const updated = activeTurn()
+      if (updated?.promptId !== current.promptId) return
       if (!response.ok) {
-        error.value = await response.text()
+        reportFailure(
+          new Error(`Chat input: ${response.status}`),
+          t('chat.sendFailed')
+        )
         return
       }
       if (draft.value === text) draft.value = ''
-      const updated = activeTurn()
-      if (updated?.waiter?.request_id === waiter.request_id)
+      if (updated.waiter?.request_id === waiter.request_id)
         run.value = { ...updated, waiter: null }
     } catch (problem) {
-      error.value = String(problem)
+      if (activeTurn()?.promptId === current.promptId)
+        reportFailure(problem, t('chat.sendFailed'))
     } finally {
       const updated = activeTurn()
-      if (updated) run.value = { ...updated, pending: null }
+      if (updated?.promptId === current.promptId) {
+        run.value = { ...updated, answering: false }
+        if (updated.initial !== null && updated.waiter)
+          void submitWaiting(updated.initial)
+      }
     }
   }
 
@@ -166,7 +218,16 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     const text = draft.value
     error.value = ''
     if (run.value.phase === 'turn') return submitWaiting(text)
-    run.value = { phase: 'queueing' }
+    const graph = app.rootGraph
+    const generation = getGraphLoadGeneration(graph)
+    const name = filename()
+    const promptId = createUuidv4()
+    const ownsGraph = () =>
+      app.rootGraph === graph &&
+      getGraphLoadGeneration(graph) === generation &&
+      !!node.graph &&
+      !listeners.signal.aborted
+    run.value = { phase: 'queueing', promptId }
     try {
       connectChat(node)
       const nodeId = getExecutionIdByNode(app.rootGraph, node)
@@ -175,109 +236,152 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
         run.value = { phase: 'idle' }
         return
       }
-      const prompt = await app.graphToPrompt()
-      const turn = chatTurn(prompt.output, nodeId)
-      if (!turn.ok) {
-        error.value = t(
-          turn.reason === 'generator'
-            ? 'chat.connectGenerator'
-            : 'chat.connectInput'
-        )
+      const accepted = await new Promise<boolean>((resolve, reject) => {
+        void app
+          .queuePrompt(0, 1, {
+            queueNodeIds: [nodeId],
+            submission: {
+              promptId,
+              prepare(output) {
+                if (!ownsGraph() || name !== filename()) return
+                const turn = chatTurn(output, nodeId)
+                if (!turn.ok) {
+                  error.value = t(
+                    turn.reason === 'generator'
+                      ? 'chat.connectGenerator'
+                      : 'chat.connectInput'
+                  )
+                  return
+                }
+                run.value = {
+                  phase: 'turn',
+                  promptId,
+                  nodeId,
+                  filename: name,
+                  ownsGraph,
+                  generatorId: turn.generatorId,
+                  thinking: thinking(turn.generatorId),
+                  accepted: false,
+                  stopping: false,
+                  waiter: null,
+                  seen: new Set(),
+                  initial: text,
+                  answering: false
+                }
+                return turn.output
+              },
+              settle: resolve
+            }
+          })
+          .catch(reject)
+      })
+      if (listeners.signal.aborted) return
+      const current = activeTurn()
+      if (current?.promptId === promptId && accepted) {
+        run.value = { ...current, accepted: true }
+      } else if (isQueueing(promptId) || current?.promptId === promptId) {
+        error.value ||= t('chat.queueFailed')
         run.value = { phase: 'idle' }
-        return
+        void loadHistory()
       }
-      run.value = {
-        phase: 'turn',
-        promptId: null,
-        generatorId: turn.generatorId,
-        thinking: thinking(turn.generatorId),
-        waiter: null,
-        pending: text
-      }
-      const result = await api.queuePrompt(
-        0,
-        { ...prompt, output: turn.output },
-        {
-          partialExecutionTargets: [nodeId]
-        }
-      )
-      if (!result.prompt_id) {
-        error.value = t('chat.queueFailed')
-        run.value = { phase: 'idle' }
-        return
-      }
-      const updated = activeTurn()
-      if (updated) run.value = { ...updated, promptId: result.prompt_id }
     } catch (problem) {
-      error.value = String(problem)
+      reportFailure(problem, t('chat.queueFailed'))
       run.value = { phase: 'idle' }
     }
   }
 
   function waiting(waiter: ChatWaiter) {
+    const current = activeTurn()
     if (
-      waiter.node_id !== getExecutionIdByNode(app.rootGraph, node) ||
-      waiter.filename !== filename()
-    )
-      return
-    const current = run.value
-    if (
-      current.phase === 'turn' &&
-      current.promptId &&
-      current.promptId !== waiter.prompt_id
+      current?.promptId !== waiter.prompt_id ||
+      current.nodeId !== waiter.node_id ||
+      current.filename !== waiter.filename ||
+      current.generatorId !== waiter.generator_node_id ||
+      current.seen.has(waiter.request_id)
     )
       return
     historyRequest++
+    messages.value = restoreMessages(
+      waiter.history,
+      historyFilename === waiter.filename ? messages.value : []
+    )
     historyFilename = waiter.filename
-    messages.value = restoreMessages(waiter.history, messages.value)
     run.value = {
-      phase: 'turn',
-      promptId: waiter.prompt_id,
-      generatorId: waiter.generator_node_id,
-      thinking: thinking(waiter.generator_node_id),
+      ...current,
+      accepted: true,
       waiter,
-      pending: null
+      seen: new Set([...current.seen, waiter.request_id])
     }
-    if (current.phase === 'turn' && current.pending)
-      void submitWaiting(current.pending)
+    if (current.initial !== null) void submitWaiting(current.initial)
   }
 
   async function resume() {
-    if (!api.clientId) return
+    const current = activeTurn()
+    if (!current || !api.clientId) return
     try {
       const response = await api.fetchApi(
         `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`
       )
       if (!response.ok) {
-        error.value = await response.text()
+        if (activeTurn() === current)
+          reportFailure(
+            new Error(`Chat waiting: ${response.status}`),
+            t('chat.resumeFailed')
+          )
         return
       }
       const waiters = z.array(zChatWaiter).parse(await response.json())
       const waiter = waiters.find(
         (item) =>
-          item.node_id === getExecutionIdByNode(app.rootGraph, node) &&
-          item.filename === filename()
+          item.prompt_id === current.promptId && item.node_id === current.nodeId
       )
+      if (activeTurn() !== current) return
       if (waiter) waiting(waiter)
-      else if (run.value.phase === 'turn' && run.value.promptId) {
-        const job = await api.getJobDetail(run.value.promptId)
+      else {
+        const job = await api.getJobDetail(current.promptId)
+        if (activeTurn() !== current) return
         if (job && ['completed', 'cancelled', 'failed'].includes(job.status)) {
-          error.value = job.execution_error?.exception_message ?? ''
-          run.value = { phase: 'idle' }
+          finish(
+            current.promptId,
+            job.status === 'failed' ? t('chat.executionFailed') : ''
+          )
           await loadHistory(true)
         }
       }
     } catch (problem) {
-      error.value = String(problem)
+      if (activeTurn() === current)
+        reportFailure(problem, t('chat.resumeFailed'))
     }
   }
 
   async function stop() {
-    if (run.value.phase !== 'turn' || !run.value.promptId) return
+    const current = activeTurn()
+    if (!current?.accepted || current.stopping) return
+    run.value = { ...current, stopping: true }
     try {
-      await api.cancelJob(run.value.promptId)
+      const result = await api.cancelJob(current.promptId)
+      if (activeTurn()?.promptId !== current.promptId) return
+      if (!result) {
+        reportFailure(
+          new Error('Chat cancellation failed'),
+          t('chat.stopFailed')
+        )
+        return
+      }
+      if (
+        result.cancelled &&
+        executingPromptId !== current.promptId &&
+        !current.seen.size
+      )
+        finish(current.promptId)
+      else await resume()
     } catch (problem) {
-      error.value = String(problem)
+      if (activeTurn()?.promptId === current.promptId)
+        reportFailure(problem, t('chat.stopFailed'))
+    } finally {
+      const updated = activeTurn()
+      if (updated?.promptId === current.promptId)
+        run.value = { ...updated, stopping: false }
     }
   }
 
@@ -292,8 +396,12 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ filename: name })
       })
+      if (listeners.signal.aborted) return
       if (!response.ok) {
-        error.value = await response.text()
+        reportFailure(
+          new Error(`Chat reset: ${response.status}`),
+          t('chat.resetFailed')
+        )
         return
       }
       messages.value = []
@@ -301,7 +409,8 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
       historyFilename = name
       historyRequest++
     } catch (problem) {
-      error.value = String(problem)
+      if (!listeners.signal.aborted)
+        reportFailure(problem, t('chat.resetFailed'))
     } finally {
       run.value = { phase: 'idle' }
       if (name !== filename()) void loadHistory()
@@ -321,12 +430,20 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     'chat.input_closed',
     ({ detail }) => {
       const result = zChatInputClosed.safeParse(detail)
+      const current = activeTurn()
       if (
         result.success &&
-        run.value.phase === 'turn' &&
-        run.value.waiter?.request_id === result.data.request_id
+        current?.promptId === result.data.prompt_id &&
+        current.nodeId === result.data.node_id
       )
-        run.value = { ...run.value, waiter: null }
+        run.value = {
+          ...current,
+          seen: new Set([...current.seen, result.data.request_id]),
+          waiter:
+            current.waiter?.request_id === result.data.request_id
+              ? null
+              : current.waiter
+        }
     },
     options
   )
@@ -334,32 +451,29 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     'chat.output',
     ({ detail }) => {
       const result = zChatMessage.safeParse(detail)
-      if (
-        result.success &&
-        run.value.phase === 'turn' &&
-        result.data.prompt_id === run.value.promptId
-      )
-        output(result.data)
+      if (result.success) output(result.data)
+    },
+    options
+  )
+  api.addEventListener(
+    'execution_start',
+    ({ detail }) => {
+      executingPromptId = detail.prompt_id
     },
     options
   )
   api.addEventListener(
     'progress_text',
     ({ detail }) => {
-      const current = run.value
-      if (
-        current.phase !== 'turn' ||
-        !current.promptId ||
-        String(detail.nodeId) !== current.generatorId
-      )
-        return
-      if (detail.prompt_id && detail.prompt_id !== current.promptId) return
+      const current = activeTurn()
+      if (!current || String(detail.nodeId) !== current.generatorId) return
+      if ((detail.prompt_id ?? executingPromptId) !== current.promptId) return
       const text = assistantPreview(detail.text, { thinking: current.thinking })
       if (text)
         output({
-          node_id: String(getExecutionIdByNode(app.rootGraph, node)),
+          node_id: current.nodeId,
           prompt_id: current.promptId,
-          message_id: `${current.promptId}:${getExecutionIdByNode(app.rootGraph, node)}:assistant:0`,
+          message_id: `${current.promptId}:${current.nodeId}:assistant:0`,
           kind: 'assistant',
           text,
           replacements: []
@@ -375,15 +489,12 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     api.addEventListener(
       type,
       ({ detail }) => {
-        if (
-          run.value.phase !== 'turn' ||
-          detail.prompt_id !== run.value.promptId
+        if (executingPromptId === detail.prompt_id)
+          executingPromptId = undefined
+        finish(
+          detail.prompt_id,
+          type === 'execution_error' ? t('chat.executionFailed') : ''
         )
-          return
-        error.value =
-          'exception_message' in detail ? detail.exception_message : ''
-        run.value = { phase: 'idle' }
-        void loadHistory()
       },
       options
     )
@@ -392,8 +503,9 @@ export function useChatNode(node: LGraphNode, lifecycle: ChatNodeLifecycle) {
     () => lifecycle.revision,
     () => {
       if (!node.graph) return
+      if (run.value.phase === 'turn' && !activeTurn())
+        run.value = { phase: 'idle' }
       void loadHistory(true)
-      void resume()
     },
     { immediate: true }
   )

@@ -20,7 +20,15 @@
     "send": "Send",
     "connectGenerator": "Connect Generate Text.text to Chat.text.",
     "connectInput": "Connect Chat Input.text to Generate Text.prompt.",
-    "queueFailed": "The server did not accept the workflow."
+    "queueFailed": "The server did not accept the workflow.",
+    "historyFailed": "Could not load the conversation history.",
+    "sendFailed": "Could not send your message. Try again.",
+    "resumeFailed": "Could not reconnect to the conversation.",
+    "executionFailed": "The conversation run failed. Check the workflow errors for details.",
+    "stopFailed": "Could not stop the conversation run.",
+    "resetFailed": "Could not reset the conversation.",
+    "resetTitle": "Delete saved conversation?",
+    "resetMessage": "This deletes the conversation history and saved model state for {filename}. Other workflows using this filename will lose that state too."
   },
   "dynamicGroup": {
     "add": "Add {group}",
