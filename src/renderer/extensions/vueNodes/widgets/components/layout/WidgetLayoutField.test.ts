@@ -3,9 +3,6 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
-import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 import { AdvancedWidgetRingKey, HideLayoutFieldKey } from '@/types/widgetTypes'
 
@@ -95,58 +92,6 @@ describe('WidgetLayoutField', () => {
       )
       expect(screen.getByTestId('slot')).toBeInTheDocument()
     })
-
-    it.for([
-      { target: 'label', scrollWidth: 200, expected: /^Random Seed Row tip$/ },
-      { target: 'value', scrollWidth: 200, expected: /^Random Seed Row tip$/ },
-      { target: 'step', scrollWidth: 200, expected: /^Random Seed Row tip$/ },
-      { target: 'value', scrollWidth: 100, expected: /^Row tip$/ }
-    ])(
-      'shows $expected over the $target at label scroll width $scrollWidth',
-      async ({ target, scrollWidth, expected }) => {
-        vi.useFakeTimers({ shouldAdvanceTime: false })
-        vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
-          scrollWidth
-        )
-        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
-          100
-        )
-        const widgetId = registerTestWidget({
-          name: 'seed',
-          label: 'Random Seed',
-          value: undefined
-        })
-        const Harness = defineComponent({
-          components: { SharedNodeTooltip, TooltipProvider, WidgetLayoutField },
-          setup: () => ({ widgetId }),
-          template: `
-            <TooltipProvider :delay-duration="100">
-              <div data-node-tooltip="Row tip">
-                <WidgetLayoutField :widget-id>
-                  <template #leading><button>step</button></template>
-                  <span>value</span>
-                </WidgetLayoutField>
-              </div>
-              <SharedNodeTooltip />
-            </TooltipProvider>
-          `
-        })
-        render(Harness)
-        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-
-        await user.hover(
-          target === 'label'
-            ? screen.getByTestId('widget-layout-field-label')
-            : screen.getByText(target)
-        )
-        await vi.advanceTimersByTimeAsync(100)
-
-        expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
-        expect(
-          screen.getByTestId('widget-layout-field-label')
-        ).not.toHaveAttribute('title')
-      }
-    )
   })
 
   describe('Label visibility', () => {

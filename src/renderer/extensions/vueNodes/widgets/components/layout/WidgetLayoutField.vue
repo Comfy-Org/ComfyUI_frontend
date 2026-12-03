@@ -5,7 +5,6 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import WidgetLayoutFieldLabel from './WidgetLayoutFieldLabel.vue'
-import { measureLabelTruncation } from './labelTruncationTooltip'
 
 const {
   widgetId,
@@ -41,7 +40,6 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
       )
     "
     data-part="widget-field"
-    @pointerenter="measureLabelTruncation"
     @pointerdown.stop
     @pointermove.stop
     @pointerup.stop

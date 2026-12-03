@@ -1,14 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 
 import en from '@/locales/en/main.json'
-import SharedNodeTooltip from '@/renderer/extensions/vueNodes/components/SharedNodeTooltip.vue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
@@ -437,31 +433,6 @@ describe('WidgetInputNumberInput Value Binding', () => {
     await user.click(screen.getByText('test_input_number'))
 
     expect(screen.getByRole('spinbutton')).toHaveFocus()
-  })
-
-  it('shows a truncated label as the tooltip heading over the value', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: false })
-    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(200)
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100)
-    const widgetId = createNumberInputWidget(37, 'int')
-    render(
-      () =>
-        h(TooltipProvider, { delayDuration: 100 }, () => [
-          h('div', { 'data-node-tooltip': 'Row tip' }, [
-            h(WidgetInputNumberInput, { widgetId, modelValue: 37 })
-          ]),
-          h(SharedNodeTooltip)
-        ]),
-      { global: { plugins: [i18n] } }
-    )
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-
-    await user.hover(screen.getByRole('spinbutton'))
-    await vi.advanceTimersByTimeAsync(100)
-
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /^test_input_number Row tip$/
-    )
   })
 
   it('displays initial value in input field', () => {

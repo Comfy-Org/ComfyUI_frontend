@@ -72,6 +72,7 @@
               data-node-tooltip-side="top"
               :data-content-key="row.controlContentKey"
               :class="row.controlClass"
+              @pointerenter="showTruncatedLabelInTooltip"
             >
               <component
                 :is="row.widget.vueComponent"
@@ -395,6 +396,16 @@ const rawRows = computed(() =>
     ]
   })
 )
+
+function showTruncatedLabelInTooltip({ currentTarget: el }: PointerEvent) {
+  if (!(el instanceof HTMLElement)) return
+  const label = el.querySelector<HTMLElement>('[data-part="widget-label"]')
+  if (label && label.scrollWidth > label.clientWidth) {
+    el.dataset.nodeTooltipTitle = label.textContent.trim()
+  } else {
+    delete el.dataset.nodeTooltipTitle
+  }
+}
 
 function shortFieldLabel(
   widget: WidgetGridItem,
