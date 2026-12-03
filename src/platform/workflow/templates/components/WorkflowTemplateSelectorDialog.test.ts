@@ -106,6 +106,27 @@ describe('template picker close lifecycle', () => {
     }
   )
 
+  it('keeps the requested category when the catalog did not load', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+
+    renderPicker(undefined, 'popular')
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'All Templates' })
+      ).toBeVisible()
+    )
+    await waitFor(() => expect(store.loadWorkflowTemplates).toHaveBeenCalled())
+    store.isLoaded = true
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
+        'aria-current',
+        'true'
+      )
+    )
+  })
+
   it.for(['All Templates', 'Basics'])(
     'keeps %s when picked while the catalog is loading',
     async (category) => {

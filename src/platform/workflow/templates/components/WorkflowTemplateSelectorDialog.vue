@@ -1656,7 +1656,10 @@ const { isLoading } = useAsyncState(
     const selected = selectedNavItem.value
     if (selected && PLACEHOLDER_ID.test(selected)) {
       selectedNavItem.value = categoryForPlaceholder(selected)
-    } else if (selected === initialCategory) {
+    } else if (
+      workflowTemplatesStore.isLoaded &&
+      selected === initialCategory
+    ) {
       selectedNavItem.value =
         workflowTemplatesStore.resolveCategoryId(initialCategory)
     }
