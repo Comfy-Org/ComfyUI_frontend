@@ -2,13 +2,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { chatExtension } from '@/extensions/core/chat'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import * as appInstance from '@/scripts/appInstance'
+import { graphToPrompt } from '@/utils/executionUtil'
+
+import type { TranscriptMessage } from './chatUtil'
 import {
   assistantPreview,
   chatTurn,
@@ -16,11 +18,10 @@ import {
   messageParts,
   restoreMessages,
   upsertMessage
-} from '@/utils/chatUtil'
-import type { TranscriptMessage } from '@/utils/chatUtil'
-import { graphToPrompt } from '@/utils/executionUtil'
+} from './chatUtil'
+import { chatExtension } from './extension'
 
-vi.mock(import('@/composables/node/useChatNode'), () => ({
+vi.mock(import('./useChatNode'), () => ({
   useChatNode: vi.fn()
 }))
 

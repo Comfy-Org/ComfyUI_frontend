@@ -6,28 +6,29 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
+import {
+  getExecutionIdByNode,
+  getNodeByExecutionId
+} from '@/utils/graphTraversalUtil'
+import { createUuidv4 } from '@/utils/uuid'
+
+import type { ChatMessage, ChatWaiter } from './chatSchema'
 import {
   zChatHistoryMessage,
   zChatInputClosed,
   zChatMessage,
   zChatWaiter
-} from '@/schemas/chatSchema'
-import type { ChatMessage, ChatWaiter } from '@/schemas/chatSchema'
-import { api } from '@/scripts/api'
-import { useApp } from '@/scripts/appInstance'
+} from './chatSchema'
+import type { TranscriptMessage } from './chatUtil'
 import {
   assistantPreview,
   chatTurn,
   connectChat,
   restoreMessages,
   upsertMessage
-} from '@/utils/chatUtil'
-import type { TranscriptMessage } from '@/utils/chatUtil'
-import {
-  getExecutionIdByNode,
-  getNodeByExecutionId
-} from '@/utils/graphTraversalUtil'
-import { createUuidv4 } from '@/utils/uuid'
+} from './chatUtil'
 
 export type ChatNodeLifecycle = {
   revision: number

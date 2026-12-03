@@ -3,7 +3,8 @@ import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { t } from '@/i18n'
 import type { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ChatHistoryMessage, ChatMessage } from '@/schemas/chatSchema'
+
+import type { ChatHistoryMessage, ChatMessage } from './chatSchema'
 
 export type TranscriptMessage = ChatHistoryMessage & {
   replacements: ChatMessage['replacements']

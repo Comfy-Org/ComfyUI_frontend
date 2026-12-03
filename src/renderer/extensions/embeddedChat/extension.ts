@@ -1,15 +1,16 @@
 import { effectScope, markRaw, shallowReactive } from 'vue'
 
-import ChatWidget from '@/components/graph/ChatWidget.vue'
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import type { ChatNodeLifecycle } from '@/composables/node/useChatNode'
-import { useChatNode } from '@/composables/node/useChatNode'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useApp } from '@/scripts/appInstance'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
-import { connectChat } from '@/utils/chatUtil'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
+
+import ChatWidget from './ChatWidget.vue'
+import { connectChat } from './chatUtil'
+import type { ChatNodeLifecycle } from './useChatNode'
+import { useChatNode } from './useChatNode'
 
 const lifecycles = new WeakMap<LGraphNode, ChatNodeLifecycle>()
 

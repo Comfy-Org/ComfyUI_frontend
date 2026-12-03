@@ -6,10 +6,11 @@ import { useI18n } from 'vue-i18n'
 import Button from '@comfyorg/design-system/button/Button'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import ChatTranscriptMessage from '@/components/graph/ChatTranscriptMessage.vue'
-import type { useChatNode } from '@/composables/node/useChatNode'
 import { useDialogStore } from '@/stores/dialogStore'
 import type { ComponentWidget } from '@/types/domWidget'
+
+import ChatTranscriptMessage from './ChatTranscriptMessage.vue'
+import type { useChatNode } from './useChatNode'
 
 const { session, widget } = defineProps<{
   session: ReturnType<typeof useChatNode>

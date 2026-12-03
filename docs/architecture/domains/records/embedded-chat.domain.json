@@ -1,0 +1,29 @@
+{
+  "id": "embedded-chat",
+  "capability": "Embedded chat",
+  "description": "Conversation in a workflow Chat node: widget presentation, turn and transcript state, graph wiring, and the companion chat protocol.",
+  "modules": [
+    {
+      "path": "src/renderer/extensions/embeddedChat/**"
+    }
+  ],
+  "publicEntryPoints": ["src/renderer/extensions/embeddedChat/extension.ts"],
+  "characterizationScenarios": [
+    {
+      "name": "The core extension registers Chat and connects it to the workflow's generator and input nodes",
+      "checks": [
+        "src/extensions/core/index.test.ts",
+        "src/renderer/extensions/embeddedChat/chatUtil.test.ts"
+      ]
+    },
+    {
+      "name": "Chat submits and resumes turns, reconciles streamed replies with final output, and restores conversation history",
+      "checks": ["src/renderer/extensions/embeddedChat/useChatNode.test.ts"]
+    }
+  ],
+  "adrs": [],
+  "compatibilityPromises": [
+    "The core extension registers as Comfy.Chat and attaches the conversation widget to Chat nodes."
+  ],
+  "deepImports": "enforced"
+}

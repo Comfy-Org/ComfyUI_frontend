@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, shallowReactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useChatNode } from '@/composables/node/useChatNode'
-import type { ChatNodeLifecycle } from '@/composables/node/useChatNode'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import type { QueuePromptOptions } from '@/types/comfy'
+
+import type { ChatNodeLifecycle } from './useChatNode'
+import { useChatNode } from './useChatNode'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
