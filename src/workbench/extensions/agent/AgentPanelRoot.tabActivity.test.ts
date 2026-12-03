@@ -574,6 +574,49 @@ describe('AgentPanelRoot Ask agent about errors', () => {
     expect(unavailableNotice()).not.toBeInTheDocument()
   })
 
+  it.for([
+    {
+      moved: 'the error chip is removed',
+      leave: () => useAgentComposerStore().clearErrorContext()
+    },
+    {
+      moved: 'the draft is sent',
+      leave: () => send('why did this fail?')
+    }
+  ])('drops a delayed report after $moved', async ({ leave }) => {
+    respondWithChats([])
+    renderPanel()
+    const stale = deferredReport()
+    useAgentPanelStore().pendingErrorReport = () => stale.promise
+    useAgentPanelStore().pendingErrorContext = errorContext
+    await vi.waitFor(() =>
+      expect(useAgentComposerStore().errorContext).toEqual(errorContext)
+    )
+
+    await leave()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    stale.resolve('# Stale report')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      screen.queryByRole('group', { name: 'execution-failed-report.md' })
+    ).not.toBeInTheDocument()
+    expect(unavailableNotice()).not.toBeInTheDocument()
+  })
+
+  it('says the report is missing when its upload is refused', async () => {
+    respondWithChats([])
+    respondToFetch('/api/upload/image', () => json(500, {}))
+    renderPanel()
+    useAgentPanelStore().pendingErrorReport = async () => ({
+      status: 'ready',
+      text: '# ComfyUI Error Report'
+    })
+    useAgentPanelStore().pendingErrorContext = errorContext
+
+    await vi.waitFor(() => expect(unavailableNotice()).toBeInTheDocument())
+  })
+
   it('attaches a delayed report to the chat that asked for it, not one started later', async () => {
     respondWithChats([])
     renderPanel()

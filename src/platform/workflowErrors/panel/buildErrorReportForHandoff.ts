@@ -9,17 +9,6 @@ import type { ErrorCardData, ErrorItem } from './types'
 
 const SERVER_LOGS_NOT_SHARED = 'Server logs are not shared automatically.'
 
-/**
- * Builds the markdown the agent receives as a file. One section per runtime error, each
- * produced by the same `generateErrorReport` the error panel displays, so the agent and the
- * user are reading the same text (ADR-AGENT-ERRORS-0059).
- *
- * `not_needed` when there is no runtime error, because a missing model or uninstalled
- * pack is fully described by the inline summary: it has no traceback, so attaching
- * a file there would cost an upload and a chip for nothing the agent did not already have.
- * `unavailable` when every section failed: a file of failure markers tells the agent nothing,
- * so the summary goes alone and the panel tells the user the report is missing.
- */
 export async function buildErrorReportForHandoff(
   cards: readonly ErrorCardData[]
 ): Promise<AgentErrorReport> {
@@ -55,7 +44,6 @@ export async function buildErrorReportForHandoff(
 
   const failed = sections.filter((section) => !section.built).length
   if (failed > 0) {
-    // Counts only: the sections and their causes can carry the user's error text.
     reportError(new Error('Error report sections unavailable'), {
       surface: 'agent',
       errorType:

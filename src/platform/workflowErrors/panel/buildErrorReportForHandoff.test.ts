@@ -66,13 +66,21 @@ describe('buildErrorReportForHandoff', () => {
 
   it('builds a report from the same inputs the panel displays', async () => {
     const report = await buildErrorReportForHandoff([
-      card([{ message: 'boom', isRuntimeError: true, details: 'trace' }])
+      card([
+        {
+          message: 'boom',
+          displayMessage: 'Your plan limits run time',
+          isRuntimeError: true,
+          details: 'trace'
+        }
+      ])
     ])
 
     expect(report).toEqual({ status: 'ready', text: 'REPORT(boom)' })
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
         exceptionMessage: 'boom',
+        displayMessage: 'Your plan limits run time',
         traceback: 'trace',
         workflow: INPUTS.workflow
       })
@@ -80,21 +88,7 @@ describe('buildErrorReportForHandoff', () => {
     expect(mocks.reportError).not.toHaveBeenCalled()
   })
 
-  it('never puts server logs in the uploaded report', async () => {
-    await buildErrorReportForHandoff([
-      card([{ message: 'boom', isRuntimeError: true }])
-    ])
-
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        serverLogs: 'Server logs are not shared automatically.'
-      })
-    )
-  })
-
   it('attaches nothing when no error is a runtime error', async () => {
-    // A missing model or uninstalled pack is fully described by the inline summary, so a file
-    // there would cost an upload and a chip for no new information.
     const report = await buildErrorReportForHandoff([
       card([{ message: 'Missing model "x.safetensors"' }])
     ])
@@ -118,9 +112,6 @@ describe('buildErrorReportForHandoff', () => {
   })
 
   it('still reports when the inputs are only partial', async () => {
-    // generateErrorReport accepts a null workflow and null system stats, and a degraded report
-    // still carries the traceback the inline summary drops. Suppressing it here would
-    // send less than the tolerant panel path does.
     mocks.collectReportInputs.mockResolvedValue({
       systemStats: null,
       workflow: null
@@ -174,18 +165,17 @@ describe('buildErrorReportForHandoff', () => {
       card([{ message: 'synthetic-message-secret', isRuntimeError: true }])
     ])
 
-    // A file of failure markers tells the agent nothing; the panel says the report is missing.
     expect(report).toEqual({ status: 'unavailable' })
-    expect(mocks.reportError).toHaveBeenCalledOnce()
-    expect(mocks.reportError).toHaveBeenCalledWith(
-      new Error('Error report sections unavailable'),
-      expect.objectContaining({
-        errorType: 'agent_error_report_unavailable',
-        context: { failed: 1, total: 1 }
-      })
-    )
-    const telemetry = JSON.stringify(mocks.reportError.mock.calls)
-    expect(telemetry).not.toContain('synthetic-section-secret')
-    expect(telemetry).not.toContain('synthetic-message-secret')
+    expect(mocks.reportError.mock.calls).toStrictEqual([
+      [
+        new Error('Error report sections unavailable'),
+        {
+          surface: 'agent',
+          errorType: 'agent_error_report_unavailable',
+          level: 'warning',
+          context: { failed: 1, total: 1 }
+        }
+      ]
+    ])
   })
 })

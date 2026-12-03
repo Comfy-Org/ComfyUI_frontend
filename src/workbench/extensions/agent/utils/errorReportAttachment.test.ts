@@ -36,8 +36,6 @@ describe('buildErrorReportFile', () => {
     const file = buildErrorReportFile('# Report\nboom', context('KSampler'))
 
     expect(file).toBeDefined()
-    // .md is in the readable attachment tier, which is what makes the agent able to read it
-    // rather than only reference it by filename.
     expect(file!.name.endsWith('.md')).toBe(true)
     expect(file!.type).toBe('text/markdown')
     expect(await file!.text()).toBe('# Report\nboom')
@@ -51,6 +49,11 @@ describe('buildErrorReportFile', () => {
   it('refuses a pathological report instead of attaching it', () => {
     const huge = 'x'.repeat(MAX_REPORT_BYTES + 1)
     expect(buildErrorReportFile(huge, context('x'))).toBeUndefined()
+  })
+
+  it('measures the limit in UTF-8 bytes, not characters', () => {
+    const multibyte = '\u20ac'.repeat(800_000)
+    expect(buildErrorReportFile(multibyte, context('x'))).toBeUndefined()
   })
 
   it('accepts a report right at the limit', () => {

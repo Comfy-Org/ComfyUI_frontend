@@ -197,10 +197,9 @@ describe('useErrorReport', () => {
     expect(mocks.generateErrorReport).toHaveBeenCalledTimes(1)
   })
 
-  it('still generates a report when refetchSystemStats throws', async () => {
-    vi.mocked(useSystemStatsStore().refetchSystemStats).mockRejectedValue(
-      new Error('boom')
-    )
+  it('still generates a report when the system stats fetch fails', async () => {
+    vi.mocked(console.error).mockImplementation(() => {})
+    vi.mocked(api.getSystemStats).mockRejectedValue(new Error('boom'))
     vi.mocked(api.getLogs).mockResolvedValue('logs')
 
     const card = makeCard({
@@ -212,7 +211,6 @@ describe('useErrorReport', () => {
     const { displayedDetailsMap } = useErrorReport(card)
     await flushPromises()
 
-    expect(useSystemStatsStore().refetchSystemStats).toHaveBeenCalledTimes(1)
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
     )
@@ -277,28 +275,25 @@ describe('useErrorReport', () => {
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
     expect(mocks.reportError).toHaveBeenCalledOnce()
-    expect(mocks.reportError).toHaveBeenCalledWith(
-      new Error('Error report input unavailable: server_logs'),
-      expect.objectContaining({
-        errorType: 'error_report_server_logs_unavailable'
-      })
-    )
-    expect(JSON.stringify(mocks.reportError.mock.calls)).not.toContain(
-      'synthetic-log-secret'
-    )
+    expect(mocks.reportError.mock.calls).toStrictEqual([
+      [
+        new Error('Error report input unavailable: server_logs'),
+        {
+          surface: 'platform',
+          errorType: 'error_report_server_logs_unavailable',
+          level: 'warning',
+          sentryMode: 'once_per_page'
+        }
+      ]
+    ])
   })
 
   it('serializes the workflow that was active before the inputs were awaited', async () => {
     const store = useSystemStatsStore()
-    store.systemStats = sampleSystemStats
+    store.isLoading = true
     let activeGraph = { nodes: ['errored workflow'] }
     mocks.serialize.mockImplementation(() => activeGraph)
-    let releaseLogs: (logs: string) => void = () => {}
-    vi.mocked(api.getLogs).mockReturnValue(
-      new Promise<string>((resolve) => {
-        releaseLogs = resolve
-      })
-    )
+    vi.mocked(api.getLogs).mockResolvedValue('logs')
     mocks.generateErrorReport.mockReturnValue('report')
 
     useErrorReport(
@@ -308,7 +303,8 @@ describe('useErrorReport', () => {
     )
     await flushPromises()
     activeGraph = { nodes: ['another workflow'] }
-    releaseLogs('logs')
+    store.systemStats = sampleSystemStats
+    store.isLoading = false
     await flushPromises()
 
     expect(mocks.generateErrorReport).toHaveBeenCalledWith(

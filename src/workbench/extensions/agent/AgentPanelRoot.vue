@@ -265,9 +265,8 @@ let errorAttachRun = 0
 const errorReportToAttach = shallowRef<{
   produce: AgentErrorReportProducer
   context: AgentErrorContext
-  run: number
+  isCurrent: () => boolean
 } | null>(null)
-/** A runtime error's full report could not be attached; only the inline summary goes. */
 const errorReportUnavailable = ref(false)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
@@ -2507,7 +2506,7 @@ async function attachErrorContext(
     run = opened
   }
   agentPanelStore.retainWorkflowTarget()
-  composerStore.setErrorContext(
+  const chipId = composerStore.setErrorContext(
     context,
     context.entryPoint
       ? t(
@@ -2519,7 +2518,16 @@ async function attachErrorContext(
         )
       : undefined
   )
-  if (report) errorReportToAttach.value = { produce: report, context, run }
+  if (!report) return
+  const scope = chatDrafts.uploadScope()
+  errorReportToAttach.value = {
+    produce: report,
+    context,
+    isCurrent: () =>
+      run === errorAttachRun &&
+      composerStore.errorChipId === chipId &&
+      chatDrafts.uploadScope() === scope
+  }
 }
 
 watch(
@@ -3661,21 +3669,13 @@ watch(
   attachment.forgetUploads
 )
 
-/**
- * Attaches the full diagnostic report as a readable file, so the agent gets the whole error
- * rather than the capped inline summary (ADR-AGENT-ERRORS-0059). `attachErrorContext` hands the
- * producer over only after the matching error context is in the composer, and this watcher sits
- * below `attachment` so a handoff pending at setup cannot reach it early. A report that resolves
- * after the user moved on (new chat, another handoff) is dropped. A failed report never blocks
- * the handoff: the inline summary is already attached.
- */
 watch(
   errorReportToAttach,
   async (pending) => {
     if (!pending) return
     errorReportToAttach.value = null
     const markUnavailable = () => {
-      if (pending.run === errorAttachRun) errorReportUnavailable.value = true
+      if (pending.isCurrent()) errorReportUnavailable.value = true
     }
     try {
       const outcome = await produceErrorReport(pending.produce)
@@ -3689,8 +3689,7 @@ watch(
         return
       }
       const { report } = outcome
-      if (pending.run !== errorAttachRun || report.status === 'not_needed')
-        return
+      if (!pending.isCurrent() || report.status === 'not_needed') return
       if (report.status === 'unavailable') {
         markUnavailable()
         return
@@ -3705,7 +3704,12 @@ watch(
         markUnavailable()
         return
       }
-      await attachment.addFiles([file])
+      const attached = await attachment.addFiles([file])
+      if (
+        !attached &&
+        !composerStore.attachments.some((item) => item.name === file.name)
+      )
+        markUnavailable()
     } catch (error) {
       reportError(error, {
         surface: 'agent',

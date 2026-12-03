@@ -17,21 +17,11 @@ import type { SystemStats } from '@comfyorg/api-client/types'
 import { FALLBACK_EXCEPTION_TYPE } from './fallbackExceptionType'
 import type { ErrorCardData } from './types'
 
-/**
- * Inputs a diagnostic report needs beyond the error itself. Both are nullable because the
- * report tolerates a missing system-stats fetch or an unserializable graph.
- */
 export interface SharedReportInputs {
   systemStats: SystemStats | null
   workflow: ISerialisedGraph | null
 }
 
-/**
- * Gathers the system stats and serialized workflow a report needs, returning whatever could be
- * collected. The workflow is serialized before the first await so it matches the workflow that
- * was active when the errors were read. Server logs are deliberately not included: they are
- * opt-in for anything uploaded (ADR-AGENT-ERRORS-0059).
- */
 export async function collectReportInputs(): Promise<SharedReportInputs> {
   const workflow = (() => {
     try {
@@ -47,12 +37,9 @@ export async function collectReportInputs(): Promise<SharedReportInputs> {
     if (systemStatsStore.isLoading) {
       await until(() => systemStatsStore.isLoading).toBe(false)
     } else {
-      try {
-        await systemStatsStore.refetchSystemStats()
-      } catch {
-        reportMissingInput('system_stats')
-      }
+      await systemStatsStore.refetchSystemStats()
     }
+    if (systemStatsStore.error) reportMissingInput('system_stats')
   }
 
   return { systemStats: systemStatsStore.systemStats, workflow }

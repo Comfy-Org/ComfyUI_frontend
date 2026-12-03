@@ -12,16 +12,6 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { agentTest, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 
-/**
- * BE-27149, https://github.com/Comfy-Org/ComfyUI_frontend/pull/24768
- *
- * Ask Agent on a runtime error stages the full diagnostic report as a readable `.md`
- * attachment beside the inline error summary; a summary-only error stages none. When a
- * runtime error's report cannot be attached, the summary still goes and the panel says the
- * report is missing, so that case does not look like the summary-only one
- * (https://github.com/Comfy-Org/ComfyUI_frontend/pull/24768#discussion_r4785733697).
- * Diagnostics are synthetic and carry a fake secret so the report's redaction is observable.
- */
 const test = mergeTests(agentTest, webSocketFixture)
 
 const UPLOADED_REPORT = 'ksampler-report.md'
@@ -53,7 +43,6 @@ async function serveServerLogs(page: Page): Promise<void> {
 const REPORT_UNAVAILABLE =
   'The full error report could not be attached. The agent will get the error summary only.'
 
-/** Larger than the 2 MB attachment guard, so the report is built but cannot be attached. */
 const OVERSIZED_MESSAGE = `Synthetic sampler failure ${'x'.repeat(2_200_000)}`
 
 async function failKSampler(
@@ -117,28 +106,35 @@ test.describe(
       const uploads = await recordUploads(page)
       await serveServerLogs(page)
 
-      await failKSampler(comfyPage, getWebSocket)
-      await askAgentFromErrorsTab(page, agentPanel)
+      await test.step('fail the sampler', async () => {
+        await failKSampler(comfyPage, getWebSocket)
+      })
 
-      const reportChip = reportChipOf(page, agentPanel)
-      await expect(reportChip).toHaveCount(1)
-      await expect(reportChip).toHaveAccessibleName(/-report\.md$/)
+      await test.step('ask the agent and upload the report', async () => {
+        await askAgentFromErrorsTab(page, agentPanel)
 
-      await expect.poll(() => uploads.length).toBe(1)
-      const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
-      expect(body).toContain('Content-Type: text/markdown')
-      expect(body).toContain('# ComfyUI Error Report')
-      expect(body).toContain('Synthetic sampler failure')
-      expect(body).not.toContain(SYNTHETIC_SECRET)
-      expect(body).not.toContain(SYNTHETIC_LOG_LINE)
-      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+        const reportChip = reportChipOf(page, agentPanel)
+        await expect(reportChip).toHaveCount(1)
+        await expect(reportChip).toHaveAccessibleName(/-report\.md$/)
 
-      await page.keyboard.type('why did this fail?')
-      await agentPanel.sendButton.click()
-      await expect.poll(() => postedMessages.length).toBe(1)
-      const turn = sentTurn(postedMessages)
-      expect(turn.attachments).toEqual([UPLOADED_REPORT])
-      expect(turn.content).toContain('Ref: ')
+        await expect.poll(() => uploads.length).toBe(1)
+        const body = uploads[0].postDataBuffer()?.toString('utf8') ?? ''
+        expect(body).toContain('Content-Type: text/markdown')
+        expect(body).toContain('# ComfyUI Error Report')
+        expect(body).toContain('Synthetic sampler failure')
+        expect(body).not.toContain(SYNTHETIC_SECRET)
+        expect(body).not.toContain(SYNTHETIC_LOG_LINE)
+        await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+      })
+
+      await test.step('send the turn', async () => {
+        await page.keyboard.type('why did this fail?')
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        const turn = sentTurn(postedMessages)
+        expect(turn.attachments).toEqual([UPLOADED_REPORT])
+        expect(turn.content).toContain('Ref: ')
+      })
     })
 
     test('a summary-only error leaves the composer without a report attachment', async ({
@@ -149,20 +145,29 @@ test.describe(
       const page = comfyPage.page
       const uploads = await recordUploads(page)
 
-      await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
-      await expect(page.getByTestId(TestIds.dialogs.errorOverlay)).toBeVisible()
-      await openErrorsTab(comfyPage)
-      await askAgentFromErrorsTab(page, agentPanel)
+      await test.step('load a workflow with missing nodes', async () => {
+        await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
+        await expect(
+          page.getByTestId(TestIds.dialogs.errorOverlay)
+        ).toBeVisible()
+        await openErrorsTab(comfyPage)
+      })
 
-      await page.keyboard.type('why did this fail?')
-      await agentPanel.sendButton.click()
-      await expect.poll(() => postedMessages.length).toBe(1)
-      const turn = sentTurn(postedMessages)
-      expect(turn.attachments ?? []).toEqual([])
-      expect(turn.content).toContain('Ref: ')
-      await expect(agentPanel.attachmentChips).toHaveCount(0)
-      expect(uploads).toHaveLength(0)
-      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+      await test.step('ask the agent', async () => {
+        await askAgentFromErrorsTab(page, agentPanel)
+      })
+
+      await test.step('send the summary', async () => {
+        await page.keyboard.type('why did this fail?')
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        const turn = sentTurn(postedMessages)
+        expect(turn.attachments ?? []).toEqual([])
+        expect(turn.content).toContain('Ref: ')
+        await expect(agentPanel.attachmentChips).toHaveCount(0)
+        expect(uploads).toHaveLength(0)
+        await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+      })
     })
 
     test('a runtime error whose report cannot be attached says so and keeps the summary', async ({
@@ -174,22 +179,29 @@ test.describe(
       const page = comfyPage.page
       const uploads = await recordUploads(page)
 
-      await failKSampler(comfyPage, getWebSocket, OVERSIZED_MESSAGE)
-      await askAgentFromErrorsTab(page, agentPanel)
+      await test.step('fail the sampler', async () => {
+        await failKSampler(comfyPage, getWebSocket, OVERSIZED_MESSAGE)
+      })
 
-      await expect(
-        page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
-      ).toBeVisible()
-      await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
+      await test.step('ask the agent and see the report refused', async () => {
+        await askAgentFromErrorsTab(page, agentPanel)
 
-      await page.keyboard.type('why did this fail?')
-      await agentPanel.sendButton.click()
-      await expect.poll(() => postedMessages.length).toBe(1)
-      const turn = sentTurn(postedMessages)
-      expect(turn.attachments ?? []).toEqual([])
-      expect(turn.content).toContain('Ref: ')
-      expect(uploads).toHaveLength(0)
-      await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+        await expect(
+          page.getByRole('status').filter({ hasText: REPORT_UNAVAILABLE })
+        ).toBeVisible()
+        await expect(reportChipOf(page, agentPanel)).toHaveCount(0)
+      })
+
+      await test.step('send the summary', async () => {
+        await page.keyboard.type('why did this fail?')
+        await agentPanel.sendButton.click()
+        await expect.poll(() => postedMessages.length).toBe(1)
+        const turn = sentTurn(postedMessages)
+        expect(turn.attachments ?? []).toEqual([])
+        expect(turn.content).toContain('Ref: ')
+        expect(uploads).toHaveLength(0)
+        await expect(page.getByText(REPORT_UNAVAILABLE)).toHaveCount(0)
+      })
     })
   }
 )
