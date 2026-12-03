@@ -13,7 +13,11 @@
       ref="inputRef"
       v-model="query"
       class="text-sm"
-      :placeholder="t('blankCanvasAgent.placeholder')"
+      :placeholder="
+        boxed
+          ? t('blankCanvasAgent.placeholderVersionB')
+          : t('blankCanvasAgent.placeholder')
+      "
       :aria-label="t('blankCanvasAgent.inputLabel')"
       autocomplete="off"
       data-testid="blank-canvas-agent-input"

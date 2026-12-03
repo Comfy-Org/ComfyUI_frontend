@@ -82,6 +82,13 @@
             @open-saved="openSavedRow"
             @browse-all="browseAllTemplates(query)"
           />
+          <p
+            v-if="showDoubleClickHint"
+            class="pointer-events-none absolute inset-x-0 top-full m-0 mt-3 text-center text-xs text-muted-foreground"
+            data-testid="blank-canvas-agent-double-click-hint"
+          >
+            {{ t('blankCanvasAgent.doubleClickHint') }}
+          </p>
         </div>
       </div>
 
@@ -113,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { onClickOutside, useFocusWithin } from '@vueuse/core'
+import { onClickOutside, useEventListener, useFocusWithin } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -231,6 +238,16 @@ const spacerClass = computed(() =>
 const visibleShortcutHint = computed(() =>
   searchFocused.value ? undefined : shortcutHint.value
 )
+// Version B tells people they can skip the start screen by double-clicking
+// the canvas, which opens node search there.
+const showDoubleClickHint = computed(
+  () => isVersionB.value && !showResults.value && !composing.value
+)
+useEventListener(window, 'dblclick', (event) => {
+  if (!visible.value || !isVersionB.value) return
+  if (event.target instanceof HTMLCanvasElement) startBlank()
+})
+
 const showResults = computed(
   () => isListShown.value && isListOpen.value && !composing.value
 )

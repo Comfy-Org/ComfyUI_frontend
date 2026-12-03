@@ -6495,7 +6495,7 @@
     "failedDetail": "Your onboarding state could not be reset. Please try again."
   },
   "blankCanvasAgent": {
-    "placeholder": "Search workflows, or ask the agent",
+    "placeholder": "Search workflows and templates, or ask the agent",
     "inputLabel": "Describe what you want to make",
     "askTheAgent": "Ask the agent",
     "templates": "Templates",
@@ -6566,7 +6566,9 @@
     "composerLabel": "Message to the agent",
     "send": "Send",
     "popularTemplates": "Popular templates",
-    "openInTab": "Open"
+    "openInTab": "Open",
+    "placeholderVersionB": "Search workflows and templates",
+    "doubleClickHint": "Double-click anywhere to add a node"
   },
   "agent": {
     "previewAsset": "Preview {name}",

@@ -12,6 +12,23 @@
       variant="secondary"
       :size="chipSize"
       :class="chipTextClass"
+      data-testid="blank-canvas-chip-templates"
+      @click="emit('templates')"
+    >
+      <i class="icon-[lucide--layout-template]" />
+      {{ t('blankCanvasAgent.templates') }}
+    </Button>
+    <BlankCanvasOpenFile
+      as="chip"
+      :chip-size
+      :chip-class="chipTextClass"
+      @open="emit('openFile', $event)"
+    />
+    <Button
+      variant="secondary"
+      :size="chipSize"
+      :class="chipTextClass"
+      :tooltip="t('blankCanvasAgent.doubleClickHint')"
       data-testid="blank-canvas-chip-blank"
       @click="emit('blank')"
     >
@@ -26,7 +43,6 @@
       data-testid="blank-canvas-chip-ask"
       @click="emit('ask')"
     >
-      <!-- The same icon as the top bar's Agent button, filled while active. -->
       <i
         :class="
           composing ? 'icon-[comfy--astroid-filled]' : 'icon-[lucide--astroid]'
@@ -34,22 +50,6 @@
       />
       {{ t('blankCanvasAgent.askAgentChip') }}
     </Button>
-    <Button
-      variant="secondary"
-      :size="chipSize"
-      :class="chipTextClass"
-      data-testid="blank-canvas-chip-templates"
-      @click="emit('templates')"
-    >
-      <i class="icon-[lucide--layout-template]" />
-      {{ t('blankCanvasAgent.templates') }}
-    </Button>
-    <BlankCanvasOpenFile
-      as="chip"
-      :chip-size
-      :chip-class="chipTextClass"
-      @open="emit('openFile', $event)"
-    />
   </div>
 </template>
 
