@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import type { AgentNodeAsk } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   entryPointAskDistribution,
@@ -20,6 +21,7 @@ import {
   onMounted,
   provide,
   ref,
+  shallowRef,
   toRaw,
   watch
 } from 'vue'
@@ -256,6 +258,11 @@ const { proactiveAssignment } = defineProps<{
 const { t } = useI18n()
 const toast = useToast()
 let errorAttachRun = 0
+const errorReportToAttach = shallowRef<{
+  produce: AgentErrorReportProducer
+  context: AgentErrorContext
+  run: number
+} | null>(null)
 let nodeAskScope = 0
 const nodeAskQueue: AgentNodeAsk[] = []
 let drainingNodeAsks = false
@@ -2474,7 +2481,10 @@ function showsRememberedChatOf(workflow: ComfyWorkflow): boolean {
   )
 }
 
-async function attachErrorContext(context: AgentErrorContext): Promise<void> {
+async function attachErrorContext(
+  context: AgentErrorContext,
+  report: AgentErrorReportProducer | null
+): Promise<void> {
   const workflow = workflowStore.activeWorkflow
   if (
     context.workflowPath !== undefined &&
@@ -2499,14 +2509,17 @@ async function attachErrorContext(context: AgentErrorContext): Promise<void> {
         )
       : undefined
   )
+  if (report) errorReportToAttach.value = { produce: report, context, run }
 }
 
 watch(
   () => agentPanelStore.pendingErrorContext,
   (context) => {
     if (!context) return
+    const report = agentPanelStore.pendingErrorReport
     agentPanelStore.pendingErrorContext = null
-    void attachErrorContext(context)
+    agentPanelStore.pendingErrorReport = null
+    void attachErrorContext(context, report)
   },
   { immediate: true }
 )
@@ -3639,29 +3652,21 @@ watch(
 
 /**
  * Attaches the full diagnostic report as a readable file, so the agent gets the whole error
- * rather than the capped inline summary (ADR-AGENT-ERRORS-0059).
- *
- * This is a watcher of its own rather than part of `attachErrorContext` because that runs from
- * an `immediate: true` watcher during setup, which is before `attachment` above exists. Reading
- * it from there would be a temporal dead zone whenever a handoff is already pending at setup.
- *
- * A failed report never blocks the handoff: the inline summary has already been attached by the
- * time this runs, so the worst case is the agent getting the summary alone, which is what it got
- * before this existed.
+ * rather than the capped inline summary (ADR-AGENT-ERRORS-0059). `attachErrorContext` hands the
+ * producer over only after the matching error context is in the composer, and this watcher sits
+ * below `attachment` so a handoff pending at setup cannot reach it early. A report that resolves
+ * after the user moved on (new chat, another handoff) is dropped. A failed report never blocks
+ * the handoff: the inline summary is already attached.
  */
 watch(
-  () => agentPanelStore.pendingErrorReport,
-  async (produce) => {
-    if (!produce) return
-    agentPanelStore.pendingErrorReport = null
-    const context = composerStore.prompt.references.find(
-      (reference) => reference.kind === 'error'
-    )
-    if (context?.kind !== 'error') return
+  errorReportToAttach,
+  async (pending) => {
+    if (!pending) return
+    errorReportToAttach.value = null
     try {
-      const report = await produce()
-      if (!report) return
-      const file = buildErrorReportFile(report, context.context)
+      const report = await pending.produce()
+      if (!report || pending.run !== errorAttachRun) return
+      const file = buildErrorReportFile(report, pending.context)
       if (file) await attachment.addFiles([file])
     } catch (error) {
       reportError(error, {
