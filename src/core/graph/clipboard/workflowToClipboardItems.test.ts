@@ -1,5 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   SUBGRAPH_INPUT_ID,
@@ -20,6 +21,8 @@ import {
 import { createUuidv4 } from '@/utils/uuid'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
+
+vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 
 function workflowV1(): SerialisableGraph {
   return {
@@ -49,6 +52,31 @@ function workflowV1(): SerialisableGraph {
 }
 
 describe('workflowToClipboardItems', () => {
+  it('returns no items for an unavailable legacy group without mutating the workflow', () => {
+    const workflow = workflowV1()
+    workflow.nodes = [
+      {
+        id: 1,
+        type: 'workflow>Unavailable',
+        pos: [0, 0],
+        size: [140, 80],
+        flags: {},
+        order: 0,
+        mode: 0,
+        properties: {}
+      }
+    ]
+    const before = structuredClone(workflow)
+
+    expect(workflowToClipboardItems(workflow)).toBeUndefined()
+
+    expect(workflow).toEqual(before)
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'graph',
+      errorType: 'failure_pasting_legacy_group'
+    })
+  })
+
   it.for([
     {
       version: 0.4,
@@ -90,6 +118,7 @@ describe('workflowToClipboardItems', () => {
       const before = structuredClone(workflow)
 
       const items = workflowToClipboardItems(workflow)
+      assert.isDefined(items)
 
       expect(items.groups).toEqual([
         { id: -1, title: 'Group without ID', bounding: [0, 0, 200, 100] }
@@ -105,6 +134,7 @@ describe('workflowToClipboardItems', () => {
   it('preserves reroute geometry without mutating the workflow', () => {
     const workflow = workflowV1()
     const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
 
     expect(items.reroutes).toEqual([{ id: 1, pos: [320, 240], linkIds: [1] }])
 
@@ -129,6 +159,7 @@ describe('workflowToClipboardItems', () => {
     }
 
     const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
 
     expect(items.links).toEqual([
       {
@@ -157,7 +188,9 @@ describe('workflowToClipboardItems', () => {
       }
     })
 
-    expect(workflowToClipboardItems(workflow).links).toEqual([
+    const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
+    expect(items.links).toEqual([
       {
         id: 1,
         origin_id: 1,
@@ -181,7 +214,9 @@ describe('workflowToClipboardItems', () => {
       extra: {}
     })
 
-    expect(workflowToClipboardItems(workflow).links).toEqual([])
+    const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
+    expect(items.links).toEqual([])
   })
 
   it('flattens nested subgraph definitions once', () => {
@@ -193,6 +228,7 @@ describe('workflowToClipboardItems', () => {
     }
 
     const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
 
     expect(items.subgraphs?.map(({ id }) => id)).toEqual([parent.id, child.id])
     expect(items.subgraphs?.every(({ definitions }) => !definitions)).toBe(true)
@@ -208,6 +244,7 @@ describe('workflowToClipboardItems', () => {
     }
 
     const items = workflowToClipboardItems(workflow)
+    assert.isDefined(items)
 
     expect(items.subgraphs?.map(({ id }) => id)).toEqual([parent.id, child.id])
   })

@@ -841,7 +841,9 @@ export const useLitegraphService = () => {
     if (isBlueprintType(nodeDef.name)) {
       const canvas = canvasStore.getCanvas()
       const bp = useSubgraphStore().getBlueprint(nodeDef.name)
-      const { nodes, subgraphs } = workflowToClipboardItems(bp)
+      const items = workflowToClipboardItems(bp)
+      if (!items) return null
+      const { nodes, subgraphs } = items
       const results = insertItems(
         canvas,
         { nodes, subgraphs },

@@ -1432,7 +1432,7 @@ export const useWorkflowService = () => {
       return
     }
     const workflowJSON = toRaw(loadedWorkflow.initialState)
-    let items: ClipboardItems
+    let items: ClipboardItems | undefined
     try {
       items = workflowToClipboardItems(workflowJSON)
     } catch (error) {
@@ -1442,6 +1442,7 @@ export const useWorkflowService = () => {
       })
       return false
     }
+    if (!items) return false
     insertItems(canvas, items, options)
   }
 

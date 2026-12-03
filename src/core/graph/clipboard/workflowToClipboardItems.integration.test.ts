@@ -1,6 +1,7 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import {
   LGraph,
@@ -61,6 +62,13 @@ describe('workflow clipboard insertion', () => {
         surface: 'graph',
         errorType: 'failure_pasting_legacy_group'
       })
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          kind: 'warning',
+          title:
+            'This template contains legacy group nodes without their definitions. Open the original workflow and create the template again.'
+        })
+      ])
     }
   )
 
@@ -79,10 +87,9 @@ describe('workflow clipboard insertion', () => {
 
     const graph = new LGraph()
     const canvas = createCanvas(graph)
-    const result = canvas._deserializeItems(
-      workflowToClipboardItems(workflow(nodeType)),
-      { position: [100, 100] }
-    )
+    const items = workflowToClipboardItems(workflow(nodeType))
+    assert.isDefined(items)
+    const result = canvas._deserializeItems(items, { position: [100, 100] })
 
     expect(result?.reroutes.get(toRerouteId(1))?.pos).toEqual([200, 140])
   })
@@ -118,10 +125,9 @@ describe('workflow clipboard insertion', () => {
     const existingLink = origin.connect(0, target, 0)!
     resolvedLinks.length = 0
 
-    createCanvas(graph)._deserializeItems(
-      workflowToClipboardItems(workflow(nodeType)),
-      { position: [100, 100] }
-    )
+    const items = workflowToClipboardItems(workflow(nodeType))
+    assert.isDefined(items)
+    createCanvas(graph)._deserializeItems(items, { position: [100, 100] })
 
     expect(resolvedLinks).not.toContain(existingLink)
   })
@@ -160,7 +166,7 @@ describe('workflow clipboard insertion', () => {
 })
 
 function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
-  return workflowToClipboardItems({
+  const items = workflowToClipboardItems({
     id: createUuidv4(),
     revision: 0,
     version: 1,
@@ -199,6 +205,8 @@ function reorderedInputsWorkflow(nodeType: string): ClipboardItems {
       }
     ]
   })
+  assert.isDefined(items)
+  return items
 }
 
 function workflow(nodeType: string): SerialisableGraph {

@@ -43,7 +43,6 @@ describe('core extensions', () => {
       'Comfy.DynamicPrompts',
       'Comfy.EditAttention',
       'Comfy.WidgetInputs',
-      'Comfy.GroupNode',
       'Comfy.GroupOptions',
       'Comfy.ImageCompare',
       'Comfy.ImageCompositor',

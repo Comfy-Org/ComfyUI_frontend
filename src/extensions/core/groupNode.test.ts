@@ -57,20 +57,26 @@ describe('legacy group schema mapping', () => {
     expect(mapping).toEqual({})
   })
 
-  it('keeps a forceInput combo as a socket', () => {
-    const config = new GroupNodeConfig('group', { nodes: [], links: [] })
-    const result = config.processWidgetInputs(
-      {
-        sampler_name: [['euler', 'ddim'], { forceInput: true }],
-        steps: ['INT', {}]
-      },
-      { index: 0 },
-      ['sampler_name', 'steps'],
-      {}
-    )
-    expect(result.slots).toEqual(['sampler_name'])
-    expect(result.converted.size).toBe(0)
-  })
+  it.for([
+    [['euler', 'ddim'], { forceInput: true }],
+    ['COMBO', { options: ['euler', 'ddim'], forceInput: true }]
+  ] satisfies InputSpec[])(
+    'keeps a forceInput combo as a socket %j',
+    (spec) => {
+      const config = new GroupNodeConfig('group', { nodes: [], links: [] })
+      const result = config.processWidgetInputs(
+        {
+          sampler_name: spec,
+          steps: ['INT', {}]
+        },
+        { index: 0 },
+        ['sampler_name', 'steps'],
+        {}
+      )
+      expect(result.slots).toEqual(['sampler_name'])
+      expect(result.converted.size).toBe(0)
+    }
+  )
 
   it('orders converted widgets numerically and resolves their original slot indices', () => {
     const config = new GroupNodeConfig('group', { nodes: [], links: [] })

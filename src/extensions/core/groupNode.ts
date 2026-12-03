@@ -1,14 +1,14 @@
 import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import { zComfyNodeDef } from '@comfyorg/object-info-parser'
+import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { slotTypeKey } from '@/lib/litegraph/src/utils/type'
 
 export function isLegacyWidgetSpec(spec: InputSpec): boolean {
   return (
     !spec[1]?.forceInput &&
-    (Array.isArray(spec[0]) ||
+    (isComboInputSpec(spec) ||
       ['INT', 'FLOAT', 'STRING', 'BOOLEAN'].includes(spec[0]))
   )
 }
@@ -290,9 +290,11 @@ export class GroupNodeConfig {
     const primitive = this.primitiveDefs[source]
     if (!primitive) return
     const widgetName = this.oldToNewWidgetMap[source]?.value
+    const spec = primitive.input.required.value
     primitive.input.required.value[1] = {
       ...inputs[inputName]?.[1],
-      ...(widgetName
+      ...(widgetName &&
+      (isComboInputSpec(spec) || spec[0] === 'INT' || spec[0] === 'FLOAT')
         ? {
             control_after_generate: true,
             control_prefix: widgetName.slice(0, -6)

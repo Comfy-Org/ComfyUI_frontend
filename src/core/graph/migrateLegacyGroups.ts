@@ -1,5 +1,6 @@
 import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import { zComfyNodeDef } from '@comfyorg/object-info-parser'
+import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
+import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { z } from 'zod'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import type {
@@ -16,6 +17,7 @@ import {
   isLegacyWidgetSpec
 } from '@/extensions/core/groupNode'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
 
 const zPortConfig = z
   .object({ name: z.string().optional(), visible: z.boolean().optional() })
@@ -89,7 +91,7 @@ function widgetNames(name: string, spec: InputSpec): string[] {
       controlled
     )
   ]
-  if (Array.isArray(spec[0]))
+  if (isComboInputSpec(spec))
     names.push(
       typeof options.control_filter_list === 'string'
         ? options.control_filter_list
@@ -105,10 +107,13 @@ function widgetNames(name: string, spec: InputSpec): string[] {
 function widgetLayout(def: ComfyNodeDef): Layout[] {
   const result: Layout[] = []
   let offset = 0
-  for (const [name, spec] of Object.entries({
+  const inputs = {
     ...def.input?.required,
     ...def.input?.optional
-  })) {
+  }
+  const ordered = getOrderedInputSpecs(def, transformNodeDefV1ToV2(def).inputs)
+  for (const { name } of ordered) {
+    const spec = inputs[name]
     if (!isLegacyWidgetSpec(spec)) continue
     const names = widgetNames(name, spec)
     result.push({ name, offset, names })
@@ -133,11 +138,13 @@ function completeMemberOutputs(
   }
 }
 
-function memberLayout(member: ComfyNode, schema: unknown): Layout[] | Failure {
-  const parsed = zComfyNodeDef.safeParse(schema)
-  if (!parsed.success)
+function memberLayout(
+  member: ComfyNode,
+  schema: ComfyNodeDef | undefined
+): Layout[] | Failure {
+  if (!schema)
     return { kind: 'refused', reason: `Unknown member schema: ${member.type}` }
-  const layout = widgetLayout(parsed.data)
+  const layout = widgetLayout(schema)
   const names = layout.flatMap((item) => item.names)
   if (
     groupName(member.type) === undefined &&
@@ -196,8 +203,8 @@ export function migrateLegacyGroups(
   const version = z.object({ version: z.number() }).safeParse(original)
   const parsed = (
     version.success && version.data.version === 1
-      ? zComfyWorkflow1
-      : zComfyWorkflow
+      ? zComfyWorkflow1.omit({ models: true })
+      : zComfyWorkflow.omit({ models: true })
   ).safeParse(original)
   if (!parsed.success)
     return { kind: 'refused', reason: 'Invalid legacy workflow' }
@@ -218,7 +225,9 @@ function collectContainers(workflow: ComfyWorkflowJSON): Container[] | Failure {
   const containers: Container[] = [workflow]
   function visit(definitions: Subgraphs): Failure | undefined {
     for (const definition of definitions) {
-      const parsed = zComfyWorkflow1.safeParse(definition)
+      const parsed = zComfyWorkflow1
+        .omit({ models: true })
+        .safeParse(definition)
       if (!parsed.success)
         return {
           kind: 'refused',
@@ -481,11 +490,23 @@ function migrateContainers(
   const definitions: NonNullable<
     ComfyWorkflowJSON['definitions']
   >['subgraphs'] = [...(workflow.definitions?.subgraphs ?? [])]
-  function convert(instance: ComfyNode): ConvertedNode | Failure {
+  function convert(
+    instance: ComfyNode,
+    parentLinks: Container['links']
+  ): ConvertedNode | Failure {
     const name = groupName(instance.type)
     if (name === undefined) return { kind: 'node', node: instance }
     const plan = plans.get(name)
     if (!plan) return { kind: 'refused', reason: `Unprepared group: ${name}` }
+    for (const link of parentLinks ?? []) {
+      const origin = Array.isArray(link) ? link[1] : link.origin_id
+      const slot = Array.isArray(link) ? link[2] : link.origin_slot
+      if (origin === instance.id && !plan.config.newToOldOutputMap[slot])
+        return {
+          kind: 'refused',
+          reason: `Unmapped parent output: ${name}:${slot}`
+        }
+    }
     return convertGroup(instance, name, plan)
   }
 
@@ -498,16 +519,10 @@ function migrateContainers(
       (n, item) => n + item.names.length,
       0
     )
-    if (
-      !Array.isArray(instance.widgets_values) ||
-      instance.widgets_values.length !== expected
-    )
+    const values = instance.widgets_values ?? (expected === 0 ? [] : undefined)
+    if (!Array.isArray(values) || values.length !== expected)
       return { kind: 'refused', reason: `Ambiguous outer widgets: ${name}` }
-    const members = instantiateMembers(
-      plan,
-      instance.widgets_values,
-      () => ++nextNode
-    )
+    const members = instantiateMembers(plan, values, () => ++nextNode)
     if ('kind' in members) return members
     const links: NonNullable<z.infer<typeof zComfyWorkflow1>['links']> = []
     function link(
@@ -542,7 +557,9 @@ function migrateContainers(
     if ('kind' in inputs) return inputs
     const outputs = connectOutputs(plan, members, instance, link)
     if ('kind' in outputs) return outputs
-    const invalidNested = convertNodes(members, convert)
+    const invalidNested = convertNodes(members, (member) =>
+      convert(member, links)
+    )
     if (invalidNested) return invalidNested
     const id = crypto.randomUUID()
     definitions.push({
@@ -589,7 +606,9 @@ function migrateContainers(
     }
   }
   for (const container of containers) {
-    const failure = convertNodes(container.nodes, convert)
+    const failure = convertNodes(container.nodes, (node) =>
+      convert(node, container.links)
+    )
     if (failure) return failure
   }
   workflow.definitions = { ...workflow.definitions, subgraphs: definitions }

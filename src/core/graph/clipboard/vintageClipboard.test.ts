@@ -99,6 +99,50 @@ it('migrates a relative-index template before normal paste without temporary att
   expect([...canvas.selectedItems]).toEqual(graph.nodes)
 })
 
+it('preserves tuple target slots when original link IDs are reversed', () => {
+  const { graph, canvas, member } = setup()
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        {
+          ...member,
+          title: 'First',
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [2] }]
+        },
+        {
+          ...member,
+          title: 'Second',
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [1] }]
+        },
+        {
+          ...member,
+          title: 'Target',
+          inputs: [
+            { name: 'first', type: 'IMAGE', link: 2 },
+            { name: 'second', type: 'IMAGE', link: 1 }
+          ]
+        }
+      ],
+      links: [
+        [0, 0, 2, 0],
+        [1, 0, 2, 1]
+      ]
+    }),
+    canvas
+  )
+
+  expect(
+    [...graph.links.values()].map((link) => ({
+      source: graph.getNodeById(link.origin_id)?.title,
+      target: graph.getNodeById(link.target_id)?.inputs[link.target_slot].name
+    }))
+  ).toEqual([
+    { source: 'First', target: 'first' },
+    { source: 'Second', target: 'second' }
+  ])
+})
+
 it('preserves the destination when a vintage group lacks its definition', () => {
   const { graph, canvas, member } = setup()
   const retained = new LGraphNode('Retained')
@@ -116,8 +160,28 @@ it('preserves the destination when a vintage group lacks its definition', () => 
 
   expect(graph.serialize()).toEqual(before)
   expect([...canvas.selectedItems]).toEqual([retained])
-  expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
+  expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
     surface: 'graph',
-    errorType: 'failure_parsing_node_template'
+    errorType: 'failure_pasting_legacy_group'
   })
 })
+
+it.for(['{', '{"nodes":[],"links":[["invalid",0,0,0]]}'])(
+  'preserves the destination and reports malformed template %s as a parse failure',
+  (data) => {
+    const { graph, canvas } = setup()
+    const retained = new LGraphNode('Retained')
+    graph.add(retained)
+    canvas.selectItems([retained])
+    const before = graph.serialize()
+
+    deserialiseAndCreate(data, canvas)
+
+    expect(graph.serialize()).toEqual(before)
+    expect([...canvas.selectedItems]).toEqual([retained])
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      surface: 'graph',
+      errorType: 'failure_parsing_node_template'
+    })
+  }
+)

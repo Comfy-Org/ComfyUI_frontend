@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import type {
   ComfyNode,
   ComfyWorkflowJSON
@@ -79,7 +79,10 @@ function fixture() {
     inputs: [{ name: 'renamed in', type: 'IMAGE', link: 11 }],
     outputs: [{ name: 'renamed out', type: 'IMAGE', links: [12] }]
   }
-  const group = { nodes: [member], links: [] }
+  const group: { nodes: ComfyNode[]; links: unknown[] } = {
+    nodes: [member],
+    links: []
+  }
   const groupNodes: Record<string, { nodes: ComfyNode[]; links: unknown[] }> = {
     Pair: group
   }
@@ -259,6 +262,7 @@ describe('serialized legacy migration', () => {
       const original = structuredClone(workflow)
       const result = converted(workflow, defs)
       const clipboard = workflowToClipboardItems(result)
+      assert(clipboard)
       const loaded = receivingGraph()
       const graphData: SerialisableGraph = {
         id: crypto.randomUUID(),
@@ -643,23 +647,185 @@ describe('serialized legacy migration', () => {
     })
   })
 
-  it('preserves controlled combo mode and filter values by name', () => {
-    const { workflow, defs, instance, member } = fixture()
-    defs.Pair = schema('Pair', {
-      choice: [['a', 'b'], { control_after_generate: true }]
+  it.for([
+    { format: 'legacy', spec: [['a', 'b'], { control_after_generate: true }] },
+    {
+      format: 'COMBO',
+      spec: ['COMBO', { options: ['a', 'b'], control_after_generate: true }]
+    }
+  ] satisfies { format: string; spec: InputSpec }[])(
+    'preserves controlled $format combo mode and filter values by name',
+    ({ spec }) => {
+      const { workflow, defs, instance, member } = fixture()
+      defs.Pair = schema('Pair', {
+        choice: spec
+      })
+      member.inputs = []
+      member.outputs = []
+      member.widgets_values = ['a', 'fixed', 'a,b']
+      instance.inputs = []
+      instance.outputs = []
+      instance.widgets_values = ['b', 'randomize', 'b']
+      const result = converted(workflow, defs)
+      expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
+        choice: 'b',
+        control_after_generate: 'randomize',
+        control_filter_list: 'b'
+      })
+    }
+  )
+
+  it('uses input_order for retained internally connected widget values', () => {
+    const { workflow, defs, member, instance, group } = fixture()
+    defs.Pair.input_order = { required: ['second', 'first', 'in'] }
+    member.widgets_values = ['template B', 'template A']
+    const input = {
+      name: 'first',
+      type: 'STRING',
+      link: null,
+      widget: { name: 'first' }
+    }
+    member.inputs.push(input)
+    group.nodes.push({
+      ...node('Source', 2),
+      outputs: [{ name: 'text', type: 'STRING', links: [] }]
     })
+    group.links.push([1, 0, 0, 1, 2, 'STRING'])
+    instance.widgets_values = ['edited B']
+    const result = converted(workflow, {
+      ...defs,
+      Source: schema('Source', {}, ['STRING'])
+    })
+    expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
+      first: 'template A',
+      second: 'edited B'
+    })
+  })
+
+  it('transfers nested seed controls without treating generated names as backend modes', () => {
+    const { workflow, defs, member, instance } = fixture()
+    defs.Pair = schema('Pair', { seed: ['INT', {}] })
     member.inputs = []
     member.outputs = []
-    member.widgets_values = ['a', 'fixed', 'a,b']
+    Object.assign(member, { widgets_values: [17, 'fixed'] })
+    const nested = {
+      ...node('workflow>Pair', 2),
+      widgets_values: [29, 'randomize']
+    }
+    workflow.extra.groupNodes.Outer = { nodes: [nested], links: [] }
+    instance.type = 'workflow>Outer'
     instance.inputs = []
     instance.outputs = []
-    instance.widgets_values = ['b', 'randomize', 'b']
+    Object.assign(instance, { widgets_values: [43, 'increment'] })
     const result = converted(workflow, defs)
-    expect(subgraphs(result)[0].nodes[0].widgets_values_named).toEqual({
-      choice: 'b',
-      control_after_generate: 'randomize',
-      control_filter_list: 'b'
+    expect(
+      subgraphs(result).find(({ name }) => name === 'Pair')?.nodes[0]
+        .widgets_values_named
+    ).toEqual({ seed: 43, control_after_generate: 'increment' })
+  })
+
+  it.for([0.4, 1])(
+    'preserves unrelated model metadata in version %s',
+    (version) => {
+      const { workflow, defs } = fixture()
+      const input = {
+        ...workflow,
+        version,
+        state: {
+          lastNodeId: 99,
+          lastLinkId: 100,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        },
+        models: [{ name: 'local model' }]
+      }
+      expect(converted(input, defs).models).toEqual([{ name: 'local model' }])
+    }
+  )
+
+  it('accepts omitted widget values for a socket-only group', () => {
+    const { workflow, defs, member, instance } = fixture()
+    defs.Pair = schema('Pair', { in: ['IMAGE', {}] }, ['IMAGE'])
+    member.widgets_values = []
+    Reflect.deleteProperty(instance, 'widgets_values')
+    expect(
+      subgraphs(converted(workflow, defs))[0].nodes[0].widgets_values_named
+    ).toEqual({})
+  })
+
+  it.for([
+    { version: 0.4, links: [[12, 1, 1, 2, 0, 'IMAGE']] },
+    {
+      version: 1,
+      links: [
+        {
+          id: 12,
+          origin_id: 1,
+          origin_slot: 1,
+          target_id: 2,
+          target_slot: 0,
+          type: 'IMAGE'
+        }
+      ]
+    }
+  ])(
+    'refuses a vanished parent output in version $version',
+    ({ version, links }) => {
+      const { workflow, defs } = fixture()
+      const input = {
+        ...workflow,
+        version,
+        links,
+        state: {
+          lastNodeId: 99,
+          lastLinkId: 100,
+          lastGroupId: 0,
+          lastRerouteId: 0
+        }
+      }
+      const before = structuredClone(input)
+      expect(migrateLegacyGroups(input, defs)).toEqual({
+        kind: 'refused',
+        reason: 'Unmapped parent output: Pair:1'
+      })
+      expect(input).toEqual(before)
+    }
+  )
+
+  it('preserves a mapped parent output link', () => {
+    const { workflow, defs } = fixture()
+    const input = { ...workflow, links: [[12, 1, 0, 2, 0, 'IMAGE']] }
+    expect(converted(input, defs).links).toEqual([[12, 1, 0, 2, 0, 'IMAGE']])
+  })
+
+  it('preserves a text Primitive without generating numeric controls', () => {
+    const { workflow, instance } = fixture()
+    instance.inputs = []
+    instance.outputs = []
+    instance.widgets_values = ['edited text']
+    workflow.extra.groupNodes.Pair = {
+      nodes: [
+        {
+          ...node('PrimitiveNode'),
+          widgets_values: ['template'],
+          outputs: [{ name: 'STRING', type: 'STRING', links: [1] }]
+        },
+        {
+          ...node('Text', 2),
+          widgets_values: ['target'],
+          inputs: [
+            { name: 'text', type: 'STRING', link: 1, widget: { name: 'text' } }
+          ]
+        }
+      ],
+      links: [[0, 0, 1, 0, 1, 'STRING']]
+    }
+    const result = converted(workflow, {
+      Text: schema('Text', { text: ['STRING', {}] })
     })
+    expect(subgraphs(result)[0].nodes[0].widgets_values).toEqual([
+      'edited text'
+    ])
   })
 
   it.for([
@@ -668,8 +834,8 @@ describe('serialized legacy migration', () => {
     'bad link',
     'duplicate target',
     'outer widgets',
+    'missing outer widgets',
     'late instance',
-    'duplicate widget names',
     'invalid definition'
   ])('refuses %s without mutating input', (failure) => {
     const { workflow, defs, group, instance } = fixture()
@@ -689,10 +855,10 @@ describe('serialized legacy migration', () => {
         ]
       })
     if (failure === 'outer widgets') instance.widgets_values = []
+    if (failure === 'missing outer widgets')
+      Reflect.deleteProperty(instance, 'widgets_values')
     if (failure === 'late instance')
       workflow.nodes.push({ ...instance, id: 2, widgets_values: [] })
-    if (failure === 'duplicate widget names')
-      defs.Pair = schema('Pair', { seed: ['INT', {}], noise_seed: ['INT', {}] })
     const before = structuredClone(input)
     expect(migrateLegacyGroups(input, defs)).toMatchObject({
       kind: 'refused',

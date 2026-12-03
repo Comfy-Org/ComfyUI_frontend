@@ -5,6 +5,7 @@ import type {
 } from '@comfyorg/graph-model/serialisation'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { migrateLegacyGroups } from '@/core/graph/migrateLegacyGroups'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
@@ -16,12 +17,18 @@ type WorkflowGraph = LegacyWorkflowGraph | SerialisableGraph | ComfyWorkflowJSON
 
 export function workflowToClipboardItems(
   workflow: WorkflowGraph
-): ClipboardItems {
+): ClipboardItems | undefined {
   const migration = migrateLegacyGroups(
     workflow,
     useNodeDefStore().nodeDefsByName
   )
-  if (migration.kind === 'refused') throw new TypeError(migration.reason)
+  if (migration.kind === 'refused') {
+    reportError(new Error(migration.reason), {
+      surface: 'graph',
+      errorType: 'failure_pasting_legacy_group'
+    })
+    return
+  }
   const graph =
     migration.kind === 'converted'
       ? migration.workflow

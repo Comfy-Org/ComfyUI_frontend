@@ -54,7 +54,12 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
       lastGroupId: 0,
       lastRerouteId: 0
     },
-    nodes: nodes.map((node, id) => ({ ...node, id })),
+    nodes: nodes.map((node, id) => ({
+      ...node,
+      id,
+      inputs: node.inputs?.map((input) => ({ ...input, link: null })),
+      outputs: node.outputs?.map((output) => ({ ...output, links: [] }))
+    })),
     links: links.flatMap(([origin, originSlot, target, targetSlot], index) => {
       if (origin === null) return []
       const type = nodes[origin]?.outputs?.[originSlot]?.type
@@ -74,7 +79,15 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
         groupNodes ?? extra?.groupNodes ?? canvas.graph.extra.groupNodes
     }
   }
-  let items: ClipboardItems
+  for (const link of workflow.links ?? []) {
+    const input =
+      workflow.nodes[Number(link.target_id)]?.inputs?.[link.target_slot]
+    if (input) input.link = link.id
+    const output =
+      workflow.nodes[Number(link.origin_id)]?.outputs?.[link.origin_slot]
+    if (output) output.links?.push(link.id)
+  }
+  let items: ClipboardItems | undefined
   try {
     items = workflowToClipboardItems(workflow)
   } catch (cause) {
@@ -84,5 +97,6 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
     })
     return
   }
+  if (!items) return
   withNodeAddSource('paste', () => canvas._deserializeItems(items, {}))
 }
