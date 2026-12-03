@@ -95,6 +95,25 @@ async function importModule(url: string): Promise<unknown> {
   }
 }
 
+function hasExtApiEntrypoint(mod: unknown): boolean {
+  if (typeof mod !== 'object' || mod === null) return false
+  const record = mod as Record<string, unknown>
+  return (
+    typeof record.activate === 'function' ||
+    typeof record.default === 'function'
+  )
+}
+
+async function maybeActivateExtModule(
+  ext: string,
+  mod: unknown
+): Promise<CustomNodeLoadFailure | undefined> {
+  if (!hasExtApiEntrypoint(mod)) return undefined
+  const { activateExtensionModule } = await import('@/platform/extApi/loader')
+  const outcome = await activateExtensionModule(ext, mod)
+  return outcome && !outcome.ok ? { ext, error: outcome.cause } : undefined
+}
+
 async function importCustomNodeScript(
   ext: string,
   { late = false, retry = false } = {}
@@ -102,9 +121,10 @@ async function importCustomNodeScript(
   const base = api.fileURL(ext)
   const url = retry ? `${base}${base.includes('?') ? '&' : '?'}retry=1` : base
   try {
-    await (late
+    const mod = await (late
       ? importNoticingFetchFailure(url, importModule)
       : importModule(url))
+    return await maybeActivateExtModule(ext, mod)
   } catch (error) {
     return { ext, error }
   }

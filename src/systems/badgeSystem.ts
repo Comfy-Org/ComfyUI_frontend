@@ -9,6 +9,7 @@ import type {
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { registerBadgeRowsProvider } from '@/lib/litegraph/src/nodeBadgeDraw'
+import { getExtNodeOverlayForNode } from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -51,6 +52,19 @@ export interface BadgeSources {
   }
   colors: { fgColor: string; bgColor: string; creditsBgColor: string }
   pricing: PricingBadgeSources
+  statusOverlay?: {
+    level: 'info' | 'warning' | 'error'
+    text: string
+  } | null
+}
+
+const STATUS_OVERLAY_COLORS: Record<
+  'info' | 'warning' | 'error',
+  { bgColor: string; fgColor: string }
+> = {
+  info: { bgColor: '#2563eb', fgColor: '#ffffff' },
+  warning: { bgColor: '#d97706', fgColor: '#ffffff' },
+  error: { bgColor: '#dc2626', fgColor: '#ffffff' }
 }
 
 function badgeTextVisible(
@@ -96,6 +110,16 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
       text: creditsText,
       fgColor: colors.fgColor,
       bgColor: colors.creditsBgColor
+    })
+  }
+  if (sources.statusOverlay && sources.statusOverlay.text.length > 0) {
+    const style = STATUS_OVERLAY_COLORS[sources.statusOverlay.level]
+    rows.push({
+      kind: 'status',
+      level: sources.statusOverlay.level,
+      text: sources.statusOverlay.text,
+      fgColor: style.fgColor,
+      bgColor: style.bgColor
     })
   }
   return rows
@@ -232,7 +256,10 @@ function gatherSources(node: LGraphNode): BadgeSources {
       bgColor: palette.canvas.badgeBackgroundColor,
       creditsBgColor: themeStore.toNodeColor(CREDITS_BASE_BG_COLOR)
     },
-    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' }
+    pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' },
+    statusOverlay: node.graph
+      ? (getExtNodeOverlayForNode(node.graph, node)?.status ?? null)
+      : null
   }
 }
 

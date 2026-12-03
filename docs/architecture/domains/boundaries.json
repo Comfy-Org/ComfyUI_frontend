@@ -1021,6 +1021,7 @@
           "src/platform/extensions/services/extensionService.test.ts",
           "src/platform/extensions/stores/extensionStore.ts",
           "src/platform/extensions/stores/extensionStore.test.ts",
+          "src/platform/extApi/**",
           "src/types/comfy.ts",
           "src/types/extensionTypes.ts",
           "packages/api-client/src/ComfyApi.ts",

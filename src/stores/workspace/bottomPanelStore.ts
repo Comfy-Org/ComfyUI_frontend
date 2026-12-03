@@ -125,6 +125,23 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     })
   }
 
+  const unregisterBottomPanelTab = (tabId: string) => {
+    for (const [panelType, panel] of Object.entries(panels.value)) {
+      const nextTabs = panel.tabs.filter((tab) => tab.id !== tabId)
+      if (nextTabs.length === panel.tabs.length) continue
+      panel.tabs = nextTabs
+      if (panel.activeTabId === tabId) {
+        panel.activeTabId = nextTabs[0]?.id ?? ''
+        if (nextTabs.length === 0 && activePanel.value === panelType) {
+          activePanel.value = null
+        }
+      }
+    }
+    useCommandStore().unregisterCommand(
+      `Workspace.ToggleBottomPanelTab.${tabId}`
+    )
+  }
+
   const registerExtensionBottomPanelTabs = (extension: ComfyExtension) => {
     if (extension.bottomPanelTabs) {
       extension.bottomPanelTabs.forEach(registerBottomPanelTab)
@@ -145,6 +162,7 @@ export const useBottomPanelStore = defineStore('bottomPanel', () => {
     setActiveTab,
     toggleBottomPanelTab,
     registerBottomPanelTab,
+    unregisterBottomPanelTab,
     registerExtensionBottomPanelTabs
   }
 })

@@ -13,6 +13,7 @@ const config: KnipConfig = {
         'src/assets/css/style.css',
         'src/scripts/ui/menu/index.ts',
         'src/types/index.ts',
+        'src/platform/extApi/types.ts',
         'src/storybook/mocks/**/*.ts',
         'src/platform/queue/testing/**/*.ts',
         'tools/oxlint-plugins/comfyIngestTypes.ts',

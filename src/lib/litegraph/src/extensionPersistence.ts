@@ -182,23 +182,25 @@ export function isGraphCanonicalField(key: string): key is GraphCanonicalField {
   return GRAPH_CANONICAL_FIELDS.has(key)
 }
 
+const isPlainJsonContainer = (value: object): boolean => {
+  if (Array.isArray(value)) return true
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+const isJsonPrimitive = (value: unknown): boolean =>
+  value === null ||
+  typeof value === 'string' ||
+  typeof value === 'boolean' ||
+  (typeof value === 'number' && Number.isFinite(value))
+
 const isJsonValue = (
   value: unknown,
   ancestors = new WeakSet<object>()
 ): value is JsonValue => {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean')
-    return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value !== 'object') return false
-  if (ancestors.has(value)) return false
-
-  const prototype = Object.getPrototypeOf(value)
-  if (
-    !Array.isArray(value) &&
-    prototype !== Object.prototype &&
-    prototype !== null
-  )
-    return false
+  if (isJsonPrimitive(value)) return true
+  if (typeof value !== 'object' || value === null) return false
+  if (ancestors.has(value) || !isPlainJsonContainer(value)) return false
 
   ancestors.add(value)
   const isJson = Object.values(value).every((entry) =>
@@ -334,3 +336,45 @@ export const extensionConfigureView = <T extends object>(
     structuredClone(payloads.get(owner)?.namespaced),
     structuredClone(payloads.get(owner)?.legacy)
   )
+
+/** Reads a cloned value from an entity's opaque namespaced `extensions` map. */
+export const getNamespacedExtensionEntry = (
+  owner: object,
+  key: string
+): JsonValue | undefined => {
+  if (!isSafeExtensionKey(key)) return undefined
+  const entry = payloads.get(owner)?.namespaced[key]
+  return entry === undefined ? undefined : structuredClone(entry)
+}
+
+/** Writes or removes a JSON value in an entity's namespaced `extensions` map. */
+export const setNamespacedExtensionEntry = (
+  owner: object,
+  key: string,
+  value: JsonValue | undefined
+): boolean => {
+  if (!isSafeExtensionKey(key)) return false
+  let state = payloads.get(owner)
+  if (!state) {
+    if (value === undefined) return true
+    state = { legacy: {}, namespaced: {} }
+    payloads.set(owner, state)
+  }
+  if (value === undefined) {
+    delete state.namespaced[key]
+    return true
+  }
+  const cloned = safeCloneExtensionValue(value)
+  if (cloned === undefined) return false
+  state.namespaced[key] = cloned
+  return true
+}
+
+/** Returns a read-only snapshot of an entity's legacy top-level extension fields. */
+export const getLegacyExtensionSnapshot = (
+  owner: object
+): Readonly<Record<string, unknown>> | undefined => {
+  const legacy = payloads.get(owner)?.legacy
+  if (!legacy || Object.keys(legacy).length === 0) return undefined
+  return structuredClone(legacy)
+}
