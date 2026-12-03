@@ -6,10 +6,8 @@ import { computed, watch } from 'vue'
 import Button from '@comfyorg/design-system/button/Button'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type {
   Des1270Options,
   PinStatus
@@ -39,18 +37,10 @@ const COPY = {
   agent: 'Fake agent (latest chat)',
   milestone: 'Milestone',
   custom: 'Custom',
-  explore: 'Explore',
-  panel: 'Agent panel',
-  theme: 'Theme',
-  dark: 'Dark',
-  light: 'Light',
-  open: 'Open',
-  closed: 'Closed'
+  explore: 'Explore'
 }
 
 const canvasStore = useCanvasStore()
-const panel = useAgentPanelStore()
-const settings = useSettingStore()
 const workflowStore = useWorkflowStore()
 const scope = computed(() => scopeOf(workflowStore.activeWorkflow))
 
@@ -324,15 +314,6 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
   event.preventDefault()
   pick(next)
 })
-
-function setPanel(openPanel: boolean): void {
-  if (openPanel) panel.open('topbar_button')
-  else panel.close('topbar_button')
-}
-
-function theme(id: 'dark' | 'light'): void {
-  void settings.set('Comfy.ColorPalette', id)
-}
 </script>
 
 <template>
@@ -456,32 +437,6 @@ function theme(id: 'dark' | 'light'): void {
             @click="set(g.key, c.value)"
             >{{ c.label }}</Button
           >
-        </div>
-      </section>
-      <section class="flex flex-col gap-1">
-        <span class="text-muted-foreground">{{ COPY.panel }}</span>
-        <div class="flex gap-1">
-          <Button
-            v-for="state in [true, false]"
-            :key="String(state)"
-            size="sm"
-            :variant="panel.isOpen === state ? 'inverted' : 'secondary'"
-            :aria-pressed="panel.isOpen === state"
-            :data-option="`panel:${state ? 'open' : 'closed'}`"
-            @click="setPanel(state)"
-            >{{ state ? COPY.open : COPY.closed }}</Button
-          >
-        </div>
-      </section>
-      <section class="flex flex-col gap-1">
-        <span class="text-muted-foreground">{{ COPY.theme }}</span>
-        <div class="flex gap-1">
-          <Button size="sm" variant="secondary" @click="theme('dark')">{{
-            COPY.dark
-          }}</Button>
-          <Button size="sm" variant="secondary" @click="theme('light')">{{
-            COPY.light
-          }}</Button>
         </div>
       </section>
     </div>
