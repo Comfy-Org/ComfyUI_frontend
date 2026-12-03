@@ -1,7 +1,7 @@
 <template>
   <canvas
     ref="guideCanvas"
-    class="pointer-events-none absolute inset-0 z-1 size-full text-2xs text-primary"
+    class="pointer-events-none absolute inset-0 z-1 size-full"
   />
 </template>
 
@@ -20,6 +20,7 @@ const canvasStore = useCanvasStore()
 const { canvasToScreen, syncWithCanvas } = useTransformState()
 const guideCanvas = useTemplateRef('guideCanvas')
 let drawn: readonly SmartGuide[] = []
+let color = ''
 
 watch(
   () => canvasStore.canvas,
@@ -42,11 +43,7 @@ function present(canvas: LGraphCanvas) {
     el.width = width
     el.height = height
   }
-  if (resized || !drawn.length) {
-    const style = getComputedStyle(el)
-    ctx.strokeStyle = ctx.fillStyle = style.color
-    ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  }
+  if (!drawn.length) color = getComputedStyle(el).getPropertyValue('--primary')
   drawn = guides
 
   ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -56,6 +53,6 @@ function present(canvas: LGraphCanvas) {
   const pixelRatio = width / (el.clientWidth || 1)
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
   syncWithCanvas(canvas)
-  drawSmartGuides(ctx, guides, canvasToScreen)
+  drawSmartGuides(ctx, guides, canvasToScreen, color)
 }
 </script>

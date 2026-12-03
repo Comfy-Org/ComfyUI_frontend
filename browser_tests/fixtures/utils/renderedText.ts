@@ -10,31 +10,14 @@ export async function expectRenderedTextUnclipped(
       const range = document.createRange()
       range.selectNodeContents(element)
       const laidOut = range.getBoundingClientRect()
-      const style = getComputedStyle(element)
       const natural = document.createElement('span')
       natural.textContent = element.textContent
       natural.style.cssText =
         'position:fixed;visibility:hidden;width:max-content;max-width:none;white-space:pre'
-      for (const property of [
-        'font-family',
-        'font-size',
-        'font-style',
-        'font-weight',
-        'font-stretch',
-        'font-variant',
-        'font-feature-settings',
-        'letter-spacing',
-        'text-transform'
-      ])
-        natural.style.setProperty(property, style.getPropertyValue(property))
-      document.body.append(natural)
+      element.append(natural)
       range.selectNodeContents(natural)
       const naturalWidth = range.getBoundingClientRect().width
       natural.remove()
-      const scaleX =
-        element instanceof HTMLElement && element.offsetWidth > 0
-          ? element.getBoundingClientRect().width / element.offsetWidth
-          : 1
       const visible = target.getBoundingClientRect().toJSON()
       let ancestor: Element | null = element
 
@@ -61,7 +44,7 @@ export async function expectRenderedTextUnclipped(
       return (
         laidOut.left >= visible.left - 1 &&
         laidOut.top >= visible.top - 1 &&
-        laidOut.left + naturalWidth * scaleX <= visible.right + 1 &&
+        laidOut.left + naturalWidth <= visible.right + 1 &&
         laidOut.bottom <= visible.bottom + 1
       )
     },
