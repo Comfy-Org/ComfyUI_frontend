@@ -4516,6 +4516,28 @@ export type BudgetWriteResult = {
    */
   auto_top_up_conflict: boolean
   budget: Budget
+  /**
+   * Answers one UI question after a budget is changed: how many jobs
+   * does this budget still hold that this caller may resume? A held job
+   * never resumes on its own, so raising a cap leaves them held.
+   * Counts the workspace's jobs in `held_budget` whose hold was made
+   * by this budget (a job held because the budget check was
+   * unavailable names no budget and is not counted), limited as POST
+   * /api/billing/budgets/held-jobs/resume limits a workspace owner:
+   * with Projects on, a job in a named project counts only where the
+   * caller may queue work in that project now, and every named-project
+   * job counts as none while Projects is off. Read in the same request,
+   * after the change.
+   * 0 means no such job, or that this credential cannot call the
+   * resume (an OAuth grant without comfy-cloud:jobs:write where scopes
+   * are enforced). Omitted when the read failed, on older servers, and
+   * on budget create; omission means unknown, so show no count.
+   * Served on PATCH /api/billing/budgets/{id} only. It does not
+   * predict a resume: the resume asks the budget again, and a job can
+   * stay held as budget_exceeded. Render it as received.
+   *
+   */
+  held_jobs_count?: number
 }
 
 /**
