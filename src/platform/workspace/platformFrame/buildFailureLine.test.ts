@@ -17,6 +17,16 @@ describe(buildFailureLine, () => {
       "Couldn't find github.com/a/pack. Check the address and that the repository is public."
     ],
     [
+      'a repository address without its credentials or query',
+      `freeze: pin node "Pack" "main": resolve "https://user:secret@github.com/a/pack/?token=t#x" "main": git ls-remote: repository not found or not accessible: denied`,
+      "Couldn't find github.com/a/pack. Check the address and that the repository is public."
+    ],
+    [
+      'a pin that ran into a more specific stage',
+      'freeze: freeze v1: pin node "Pack" "main": resolve "https://github.com/a/pack" "main": the package index was temporarily unavailable',
+      'The Python package index was down. Try again in a few minutes.'
+    ],
+    [
       'a version the repository does not have',
       'assemble: freeze v1: pin node "BizyAir" "v1.0.0": resolve "https://github.com/siliconflow/BizyAir" "v1.0.0": ref not found in remote advertisement: ref not found in remote advertisement',
       'BizyAir has no version v1.0.0.'

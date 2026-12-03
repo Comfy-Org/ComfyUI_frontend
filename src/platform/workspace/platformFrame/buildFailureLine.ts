@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { parseUrl } from '@/utils/urlSafety'
 
 const PINNED_NODE = /pin node "([^"]*)" "([^"]*)": (.*)$/s
 const RESOLVED_REPOSITORY = /resolve "(https?:\/\/[^"]+)"/
@@ -33,32 +34,45 @@ const STAGES: ReadonlyArray<readonly [string, string]> = [
   ['build exceeded its active deadline', 'platformFrame.buildFailure.tooLong']
 ]
 
-function shownRepository(url: string): string {
-  return url.replace(/^https?:\/\//, '').replace(/\.git$/, '')
+function shownRepository(address: string): string | undefined {
+  const url = parseUrl(address)
+  if (!url) return undefined
+  const { host, pathname } = url
+  return `${host}${pathname}`.replace(/\/$/, '').replace(/\.git$/, '')
+}
+
+function stageLine(reason: string): string | undefined {
+  const stage = STAGES.find(([said]) => reason.includes(said))
+  return stage ? t(stage[1]) : undefined
 }
 
 function pinnedNodeLine(reason: string): string | undefined {
   const pinned = PINNED_NODE.exec(reason)
   if (!pinned) return undefined
   const [, pack, version, cause] = pinned
-  const repository = RESOLVED_REPOSITORY.exec(cause)?.[1]
+  const address = RESOLVED_REPOSITORY.exec(cause)?.[1]
   const params = {
     pack,
     version,
-    repository: repository ? shownRepository(repository) : pack
+    repository: (address && shownRepository(address)) || pack
   }
-  const key = cause.includes(MISSING_REPOSITORY)
-    ? 'platformFrame.buildFailure.repositoryNotFound'
-    : version && MISSING_VERSION.some((missing) => cause.includes(missing))
-      ? 'platformFrame.buildFailure.versionNotFound'
-      : 'platformFrame.buildFailure.packUnavailable'
-  return t(key, params, { escapeParameter: false })
+  if (cause.includes(MISSING_REPOSITORY))
+    return t('platformFrame.buildFailure.repositoryNotFound', params, {
+      escapeParameter: false
+    })
+  if (version && MISSING_VERSION.some((missing) => cause.includes(missing)))
+    return t('platformFrame.buildFailure.versionNotFound', params, {
+      escapeParameter: false
+    })
+  return (
+    stageLine(cause) ??
+    t('platformFrame.buildFailure.packUnavailable', params, {
+      escapeParameter: false
+    })
+  )
 }
 
 export function buildFailureLine(reason: string): string | undefined {
   if (reason === 'stopped') return t('platformFrame.buildFailure.stopped')
-  const pinned = pinnedNodeLine(reason)
-  if (pinned) return pinned
-  const stage = STAGES.find(([said]) => reason.includes(said))
-  return stage ? t(stage[1]) : undefined
+  return pinnedNodeLine(reason) ?? stageLine(reason)
 }
