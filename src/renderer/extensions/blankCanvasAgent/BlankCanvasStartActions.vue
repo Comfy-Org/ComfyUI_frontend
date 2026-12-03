@@ -16,7 +16,7 @@
         </template>
         <template #title>{{ t('blankCanvasAgent.startFromScratch') }}</template>
         <template #subtitle>
-          {{ t('blankCanvasAgent.startFromScratchRowHint') }}
+          {{ t('blankCanvasAgent.doubleClickHint') }}
         </template>
       </BlankCanvasResultRow>
       <BlankCanvasResultRow

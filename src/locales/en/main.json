@@ -6570,8 +6570,7 @@
     "doubleClickHint": "Double-click anywhere to add a node",
     "templatesRowHint": "Browse ready-made workflows",
     "openFileRowHint": "Load a .json, image or video",
-    "askAgentRowHint": "Describe what you want to make",
-    "startFromScratchRowHint": "Build on an empty canvas"
+    "askAgentRowHint": "Describe what you want to make"
   },
   "agent": {
     "previewAsset": "Preview {name}",
