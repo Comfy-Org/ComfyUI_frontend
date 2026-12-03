@@ -586,10 +586,13 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     const origin = platformFrameOrigin()
     if (!isResumable() || origin === null) return false
     if (session.value || build.value || parked.length > 0) return false
-    const [newest, ...others] = listedInFlight(currentOwner())
+    const listed = listedInFlight(currentOwner())
+    const newest = listed.at(0)
     if (!newest) return false
     setParked(
-      others.map((waiting) => ({ build: waiting, notice: ownNotice() }))
+      listed
+        .slice(1)
+        .map((waiting) => ({ build: waiting, notice: ownNotice() }))
     )
     build.value = newest
     nextBuildNotice()
