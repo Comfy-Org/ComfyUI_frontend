@@ -90,14 +90,20 @@ async function offerCustomDeployment(
     return
   }
   if (opening === 'reopened' && !offersSwitch(markFor, checkedWorkflow)) return
-  if (!useCustomDeploymentOfferStore().offerOnce()) return
-  await openWorkflowNeedsDeploymentDialog()
+  const offerStore = useCustomDeploymentOfferStore()
+  if (!offerStore.offerOnce()) return
+  let opened = false
+  try {
+    opened = await openWorkflowNeedsDeploymentDialog()
+  } finally {
+    if (!opened) offerStore.withdrawOffer()
+  }
 }
 
 /**
- * Shows the error overlay for the open workflow's missing nodes and, the first
- * time this page offers a Custom Build, the deployment dialog over it when it
- * has an offer. A reopened workflow gets the dialog only to switch to a build that runs
+ * Shows the error overlay for the open workflow's missing nodes and, once per
+ * page, the deployment dialog over it when it has an offer to create or switch
+ * to a Custom Build. A reopened workflow gets the dialog only to switch to a build that runs
  * it; otherwise the error overlay alone makes the offer.
  */
 export async function noticeMissingNodes(
