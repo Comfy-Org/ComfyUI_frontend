@@ -14,7 +14,7 @@
     "includeOnly": {
       "path": "^(src|e2e|node_modules|\\.\\.)/|^[^/]+\\.ts$"
     },
-    "doNotFollow": { "path": ["node_modules", "^\\.\\./"] },
+    "doNotFollow": { "path": "node_modules" },
     "enhancedResolveOptions": {
       "extensions": [".ts", ".mts", ".js", ".vue", ".json"],
       "mainFields": ["module", "main", "types"],
