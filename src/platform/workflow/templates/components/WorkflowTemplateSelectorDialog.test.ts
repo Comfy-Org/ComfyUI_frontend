@@ -106,6 +106,24 @@ describe('template picker close lifecycle', () => {
     }
   )
 
+  it('keeps a category picked while the catalog is loading', async () => {
+    const store = useWorkflowTemplatesStore()
+    store.isLoaded = false
+    const catalogLoad = deferred<void>()
+    vi.mocked(store.loadWorkflowTemplates).mockReturnValue(catalogLoad.promise)
+    renderPicker()
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'All Templates' })
+    )
+    store.isLoaded = true
+    catalogLoad.resolve()
+
+    await screen.findByTestId('template-workflow-example')
+    expect(screen.getByRole('heading', { name: 'All Templates' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Popular' })).toBeNull()
+  })
+
   it.for([
     {
       outcome: 'success',

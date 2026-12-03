@@ -1627,9 +1627,10 @@ const { isLoading } = useAsyncState(
       loadTemplates(),
       workflowTemplatesStore.loadWorkflowTemplates()
     ])
-    selectedNavItem.value = workflowTemplatesStore.resolveCategoryId(
-      selectedNavItem.value ?? 'all'
-    )
+    if (selectedNavItem.value === initialCategory) {
+      selectedNavItem.value =
+        workflowTemplatesStore.resolveCategoryId(initialCategory)
+    }
     return true
   },
   false, // initial state
