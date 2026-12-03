@@ -627,32 +627,47 @@ const openTutorial = (template: TemplateInfo) => {
   }
 }
 
+// The colon keeps placeholder ids apart from catalog category ids
+const PLACEHOLDER_ID_PREFIX = 'placeholder:'
+
 // Get navigation items from the store, with skeleton items while loading
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => {
   // Show skeleton navigation items while loading
   if (isLoading.value) {
     return [
       {
-        id: 'skeleton-all',
+        id: `${PLACEHOLDER_ID_PREFIX}all`,
         label: 'All Templates',
         icon: 'icon-[lucide--layout-grid]'
       },
       {
-        id: 'skeleton-basics',
+        id: `${PLACEHOLDER_ID_PREFIX}basics`,
         label: 'Basics',
         icon: 'icon-[lucide--graduation-cap]'
       },
       {
         title: 'Generation Type',
         items: [
-          { id: 'skeleton-1', label: '...', icon: 'icon-[lucide--loader-2]' },
-          { id: 'skeleton-2', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: `${PLACEHOLDER_ID_PREFIX}1`,
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          },
+          {
+            id: `${PLACEHOLDER_ID_PREFIX}2`,
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       },
       {
         title: 'Closed Source Models',
         items: [
-          { id: 'skeleton-3', label: '...', icon: 'icon-[lucide--loader-2]' }
+          {
+            id: `${PLACEHOLDER_ID_PREFIX}3`,
+            label: '...',
+            icon: 'icon-[lucide--loader-2]'
+          }
         ]
       }
     ]
@@ -1623,7 +1638,7 @@ const activeDetailCloudUrl = computed(() => {
 // Maps a loading placeholder picked in the sidebar to its loaded category
 function categoryForPlaceholder(placeholderId: string) {
   const basics =
-    placeholderId === 'skeleton-basics'
+    placeholderId === `${PLACEHOLDER_ID_PREFIX}basics`
       ? workflowTemplatesStore.navGroupedTemplates.find(
           (item) => 'id' in item && item.id.startsWith('basics-')
         )
@@ -1638,8 +1653,7 @@ const { isLoading } = useAsyncState(
       loadTemplates(),
       workflowTemplatesStore.loadWorkflowTemplates()
     ])
-    // Placeholder first: its id can equal a stale requested category
-    if (selectedNavItem.value?.startsWith('skeleton-')) {
+    if (selectedNavItem.value?.startsWith(PLACEHOLDER_ID_PREFIX)) {
       selectedNavItem.value = categoryForPlaceholder(selectedNavItem.value)
     } else if (selectedNavItem.value === initialCategory) {
       selectedNavItem.value =
