@@ -359,7 +359,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   private _state: Omit<BaseWidgetState<TWidget>, 'nodeId'> &
     Partial<Pick<BaseWidgetState<TWidget>, 'nodeId'>>
 
-  private refusedWidgetId?: WidgetId
+  private hasRefusedRegistration = false
 
   get label(): string | undefined {
     return this._state.label
@@ -479,8 +479,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const name = ownedWidgetNameKey(widgets, this)
     if (name === undefined) {
       const refusedName = widgetNameKey(this)
-      if (refusedName !== undefined)
-        this.refusedWidgetId = widgetId(graphId, nodeId, refusedName)
+      if (refusedName !== undefined) this.hasRefusedRegistration = true
       return
     }
 
@@ -492,7 +491,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       occupant &&
       occupant !== this._state &&
       (this._state.nodeId !== undefined ||
-        this.refusedWidgetId !== undefined ||
+        this.hasRefusedRegistration ||
         this.nodeBindsStateElsewhere(widgets, occupant))
     ) {
       return
