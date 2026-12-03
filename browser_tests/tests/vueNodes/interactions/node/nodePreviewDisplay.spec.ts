@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { mergeTests } from '@playwright/test'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -7,7 +9,11 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { canvasVideo, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
-import { heightOf, requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
+import {
+  boxAspectRatio,
+  heightOf,
+  requireBoundingBox
+} from '@e2e/fixtures/utils/locatorBox'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import type { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
@@ -17,6 +23,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const still = { filename: 'example.png', subfolder: '', type: 'input' }
+const widePreview = 'wide_preview_2x1.png'
 
 async function addPreviewImage(comfyPage: ComfyPage) {
   await comfyPage.nodeOps.clearGraph()
@@ -208,6 +215,64 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
       ).toBeHidden()
     })
   })
+
+  for (const { title, kind } of [
+    { title: 'Save Image', kind: 'output' },
+    { title: 'KSampler', kind: 'live frame' }
+  ] as const) {
+    test(`Fit Preview to Image sizes a ${title} node to its 2:1 ${kind} with no gaps, and keeps it fitted while the user drags a corner sideways or down`, async ({
+      comfyPage,
+      getWebSocket
+    }) => {
+      await mockViewFiles(comfyPage.page, {
+        [widePreview]: { path: assetPath(widePreview) }
+      })
+      await comfyPage.nodeOps.clearGraph()
+      await comfyPage.searchBoxV2.addNode(title)
+      const node = await comfyPage.vueNodes.getFixtureByTitle(title)
+      const execution = new ExecutionHelper(comfyPage, await getWebSocket())
+      const run = await execution.run()
+      const media =
+        kind === 'output'
+          ? node.imagePreview.getByTestId('main-image')
+          : node.root.getByRole('img', { name: 'Live sampling preview' })
+      if (kind === 'output')
+        execution.executed(run, '1', {
+          images: [{ filename: widePreview, subfolder: '', type: 'output' }]
+        })
+      else
+        execution.latentPreview(run, '1', readFileSync(assetPath(widePreview)))
+      await expect
+        .poll(() =>
+          media.evaluate((image: HTMLImageElement) => image.naturalWidth)
+        )
+        .toBe(128)
+      await expect.poll(() => boxAspectRatio(media)).not.toBeCloseTo(2, 1)
+
+      await test.step('choosing Fit Preview to Image removes the gaps', async () => {
+        await choose(comfyPage, node, 'Fit Preview to Image')
+        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+      })
+
+      await test.step('dragging the corner sideways keeps the preview fitted', async () => {
+        const before = await requireBoundingBox(node.root)
+        await node.resizeFromCorner('SE', 160, 0)
+        await expect
+          .poll(async () => (await requireBoundingBox(node.root)).width)
+          .toBeGreaterThan(before.width + 100)
+        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+      })
+
+      await test.step('dragging the corner down widens the node to keep the preview fitted', async () => {
+        const before = await requireBoundingBox(node.root)
+        await node.resizeFromCorner('SE', 0, 120)
+        await expect
+          .poll(async () => (await requireBoundingBox(node.root)).width)
+          .toBeGreaterThan(before.width + 100)
+        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+      })
+    })
+  }
 })
 
 test.describe('Canvas node preview display', { tag: ['@node'] }, () => {

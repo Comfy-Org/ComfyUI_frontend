@@ -62,3 +62,11 @@ choice. A node that cannot show a preview gets no entries while its choice is
 `auto`, and keeps them while a choice is stored, so a saved choice can always be
 cleared. Undo, redo, save, and reload restore the display and the zone height
 through the shared component contract, without preview-specific lifecycle hooks.
+
+Fitting the node to its preview media is a second component on the same
+preview name, `previewFit`, stored only while on. While it is on, a corner
+resize of a Vue node sets the node's height from its width, or its width from
+its height when the drag moved further vertically, so the preview shows its
+media without gaps; turning it on fits the node once, in the same undo step.
+It changes only how the user's resize lands: new media with a different aspect
+ratio does not resize the node until the next resize.

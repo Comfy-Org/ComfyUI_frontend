@@ -27,6 +27,11 @@ const samples = {
     wireKey: 'previewDisplay',
     wire: 'hidden',
     component: { mode: 'hidden' }
+  },
+  widgetPreviewFit: {
+    wireKey: 'previewFit',
+    wire: true,
+    component: { fit: true }
   }
 } satisfies Record<
   ReturnType<(typeof widgetComponentStores)[number]>['$id'],

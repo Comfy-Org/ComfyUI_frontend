@@ -7,7 +7,10 @@ import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutpu
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { previewDisplayChoices } from '@/composables/node/previewDisplayChoices'
+import {
+  previewDisplayChoices,
+  previewFitChoice
+} from '@/composables/node/previewDisplayChoices'
 import { copyImageToClipboard } from '@/renderer/core/clipboard/mediaClipboard'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { CoreMediaMenuActionKind } from '@/utils/coreMediaMenuActionUtils'
@@ -192,12 +195,18 @@ export function useImageMenuOptions() {
   }
 
   const getPreviewDisplayOptions = (node: LGraphNode): MenuOption[] =>
-    previewDisplayChoices(node).map(({ id, label, icon, choose }) => ({
-      id,
-      label,
-      icon,
-      action: choose
-    }))
+    [...previewDisplayChoices(node), previewFitChoice(node)].flatMap((choice) =>
+      choice
+        ? [
+            {
+              id: choice.id,
+              label: choice.label,
+              icon: choice.icon,
+              action: choice.choose
+            }
+          ]
+        : []
+    )
 
   return {
     getImageMenuOptions,

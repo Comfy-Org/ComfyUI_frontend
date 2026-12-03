@@ -250,14 +250,23 @@
                 </div>
               </div>
             </div>
-            <LivePreview
+            <div
               v-if="
                 shouldShowPreviewImg &&
                 display === 'auto' &&
                 !lgraphNode?.isSubgraphNode()
               "
-              :image-url="latestPreviewUrl"
-            />
+              class="contents"
+              :data-media-region="
+                mediaRegions.length ? undefined : ownRegionName
+              "
+              :data-media-fills-node="mediaRegions.length ? undefined : ''"
+            >
+              <LivePreview
+                :image-url="latestPreviewUrl"
+                :fits-container="fitsMedia"
+              />
+            </div>
           </div>
         </template>
       </div>
@@ -386,8 +395,11 @@ import {
 } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import {
   activityInside,
+  isPreviewMediaFitPending,
   nodePreview,
-  previewDisplay
+  previewDisplay,
+  previewFitsMedia,
+  settlePreviewMediaFit
 } from '@/systems/nodePreviewSystem'
 import type {
   NodeMediaPart,
@@ -680,8 +692,19 @@ const handleResizePointerDown = (
       element,
       position: position.value,
       rowSlack: () => bodyLayout.value?.slack ?? 0,
-      snapItem: resolveLGraphNode() ?? undefined
+      snapItem: resolveLGraphNode() ?? undefined,
+      fit: fitsMedia.value ? fitOwnPreview : undefined
     })
+}
+
+function fitOwnPreview(
+  nodeSize: { width: number; height: number },
+  start?: { width: number; height: number }
+) {
+  const element = nodeRef.value
+  return element
+    ? growable.fitMediaSize(element, [ownRegionName.value], nodeSize, start)
+    : undefined
 }
 
 const ownPreviewParts = computed((): NodePreviewPart[] =>
@@ -721,7 +744,7 @@ const mediaRegions = computed(() => [
             : mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
           growsIntoLeftover: !widgetTakesSpareHeight.value,
-          fitsContainer: previewZoneShown.value
+          fitsContainer: previewZoneShown.value || fitsMedia.value
         }
       ]
     : [])
@@ -899,6 +922,36 @@ const display = computed(() =>
     : 'auto'
 )
 const previewZoneShown = computed(() => display.value === 'shown')
+const fitsMedia = computed(
+  () =>
+    !!lgraphNode.value &&
+    previewFitsMedia(
+      lgraphNode.value,
+      ownRegionName.value,
+      previewRegionId(ownRegionName.value)
+    )
+)
+
+watch(
+  () => {
+    const id = previewRegionId(ownRegionName.value)
+    return id && isPreviewMediaFitPending(id) ? id : undefined
+  },
+  (id) => {
+    if (!id) return
+    settlePreviewMediaFit(id)
+    const element = nodeRef.value
+    const fitted =
+      element &&
+      fitOwnPreview({
+        width: element.offsetWidth,
+        height: element.offsetHeight
+      })
+    if (fitted) resizeNodeTo(fitted.height, fitted.width)
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+  },
+  { flush: 'post' }
+)
 
 const activityParts = computed(() => {
   const node = lgraphNode.value

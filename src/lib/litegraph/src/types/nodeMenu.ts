@@ -9,6 +9,7 @@ export const NODE_MENU_SECTIONS = {
     'previewShown',
     'previewHidden',
     'previewAuto',
+    'previewFit',
     'downloadImages'
   ],
   selection: ['rename', 'copy', 'duplicate'],
