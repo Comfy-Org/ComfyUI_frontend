@@ -28,6 +28,7 @@ function backgroundPatternOf(
   source: string
 ): CanvasPattern | undefined {
   const image = backgroundImageOf(lgCanvas, source)
+  if (lgCanvas._pattern_img !== image) lgCanvas._pattern = undefined
   if (lgCanvas._pattern == null && image.width > 0) {
     lgCanvas._pattern = ctx.createPattern(image, 'repeat') ?? undefined
     lgCanvas._pattern_img = image

@@ -57,7 +57,8 @@ const NAMED_COLOUR = /^[a-z]+$/i
 /** Whether a CSS colour is certainly opaque: a veil of it can stand in for the canvas fading the grid into it. */
 function isOpaqueColour(colour: string): boolean {
   const value = colour.trim()
-  if (value.toLowerCase() === 'transparent') return false
+  const lower = value.toLowerCase()
+  if (lower === 'transparent' || lower === 'currentcolor') return false
   return (
     HEX_COLOUR.test(value) ||
     HEX_COLOUR_WITH_ALPHA.test(value) ||
@@ -142,6 +143,7 @@ export function syncCanvasBackdrop(
 ): boolean {
   const style =
     enabled &&
+    lgCanvas.graph != null &&
     lgCanvas.clear_background &&
     !lgCanvas.onRenderBackground &&
     !lgCanvas.viewport

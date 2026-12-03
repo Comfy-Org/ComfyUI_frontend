@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { cssBackdropStyle } from '@/lib/litegraph/src/canvas/cssBackdrop'
+import { backgroundImageOf } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvasElement
@@ -89,6 +90,7 @@ describe('cssBackdropStyle', () => {
     { clearColour: 'rgba(0, 0, 0, 0.5)', css: false },
     { clearColour: '#0008', css: false },
     { clearColour: 'hsl(0 0% 10% / 50%)', css: false },
+    { clearColour: 'currentColor', css: false },
     { clearColour: '#222', css: true },
     { clearColour: '#141414ff', css: true },
     { clearColour: 'rgb(20, 20, 20)', css: true },
@@ -120,7 +122,7 @@ describe('LGraphCanvas css backdrop', () => {
         cssSize: [800, 600]
       }),
       new LGraph(),
-      { skip_render: true, viewport }
+      { skip_render: true, skip_events: true, viewport }
     )
     backCtx = createMockCanvasRenderingContext2D({
       createPattern: vi.fn().mockReturnValue({}),
@@ -183,5 +185,45 @@ describe('LGraphCanvas css backdrop', () => {
 
     expect(canvas.canvas.style.backgroundImage).not.toBe('')
     expect(canvas._pattern).toBeDefined()
+  })
+
+  it('leaves a canvas without a graph clear instead of showing the grid', () => {
+    canvas.graph = null
+    canvas.cssBackdrop = true
+    canvas.drawBackCanvas()
+
+    expect(canvas.canvas.style.backgroundImage).toBe('')
+    expect(canvas.canvas.style.backgroundColor).toBe('')
+  })
+
+  it('moves the grid to CSS once its image has loaded', () => {
+    canvas._bg_img = undefined
+    canvas.cssBackdrop = true
+    canvas.drawBackCanvas()
+    const image = backgroundImageOf(canvas, GRID)
+    Object.defineProperties(image, {
+      naturalWidth: { value: 100 },
+      naturalHeight: { value: 50 },
+      width: { value: 100 }
+    })
+    const draw = vi.spyOn(canvas, 'draw').mockImplementation(() => {})
+
+    image.dispatchEvent(new Event('load'))
+    canvas.drawBackCanvas()
+
+    expect(draw).toHaveBeenCalled()
+    expect(canvas.canvas.style.backgroundImage).toContain(`url("${GRID}")`)
+  })
+
+  it('rebuilds the pattern disabled links use when the background image changes', () => {
+    canvas.cssBackdrop = true
+    canvas.drawBackCanvas()
+    const first = canvas._pattern
+    canvas.background_image = 'data:image/png;base64,other'
+    canvas._bg_img = loadedGrid('data:image/png;base64,other')
+    canvas.drawBackCanvas()
+
+    expect(canvas._pattern_img).toBe(canvas._bg_img)
+    expect(first).toBeDefined()
   })
 })
