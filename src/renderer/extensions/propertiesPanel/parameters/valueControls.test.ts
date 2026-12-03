@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
+  createTestRootGraph,
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
@@ -64,6 +65,29 @@ describe('activeValueControls', () => {
 
     expect(activeValueControls(host.rootGraph.id)).toEqual([
       seedControl(host.rootGraph, sampler)
+    ])
+  })
+
+  it('lists a control promoted through nested subgraphs', () => {
+    const rootGraph = createTestRootGraph()
+    const inner = createTestSubgraph({ rootGraph })
+    const outer = createTestSubgraph({ rootGraph })
+    const outerHost = createTestSubgraphNode(outer, { parentGraph: rootGraph })
+    rootGraph.add(outerHost)
+    const innerHost = createTestSubgraphNode(inner, { parentGraph: outer })
+    outer.add(innerHost)
+    const { node: sampler, seed } = addSeedNode(inner, 'KSampler')
+    expect(
+      promoteValueWidgetViaSubgraphInput(innerHost, sampler, seed).ok
+    ).toBe(true)
+    const innerSeed = innerHost.widgets.find(({ name }) => name === 'seed')
+    assert.exists(innerSeed)
+    expect(
+      promoteValueWidgetViaSubgraphInput(outerHost, innerHost, innerSeed).ok
+    ).toBe(true)
+
+    expect(activeValueControls(rootGraph.id)).toEqual([
+      seedControl(rootGraph, sampler)
     ])
   })
 

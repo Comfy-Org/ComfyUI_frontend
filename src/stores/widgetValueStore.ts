@@ -377,13 +377,25 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return graphWidgets.value.get(graphId)?.get(widgetId)?.render
   }
 
+  /** The control widget that drives a widget, through any subgraph promotion. */
+  function getWidgetControl(widgetId: WidgetId): WidgetId | undefined {
+    const render = getWidgetRenderState(widgetId)
+    if (!render) return undefined
+    const sourceWidgetId = render.promotion?.sourceWidgetId
+    return (
+      render.control ??
+      (sourceWidgetId && getWidgetRenderState(sourceWidgetId)?.control)
+    )
+  }
+
   /** Every widget in a root graph that a control widget drives, with that control. */
   function getWidgetControls(graphId: UUID): WidgetControlLink[] {
     const widgets = graphWidgets.value.get(graphId)
     if (!widgets) return []
-    return [...widgets].flatMap(([targetId, { render }]) =>
-      render.control ? [{ targetId, controlId: render.control }] : []
-    )
+    return [...widgets.keys()].flatMap((targetId) => {
+      const controlId = getWidgetControl(targetId)
+      return controlId ? [{ targetId, controlId }] : []
+    })
   }
 
   /** Writes the given render facts for a widget, skipping the write when none changed. */
@@ -660,6 +672,7 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     getRestoredWidgetValue,
     getWidget: pureRead(getWidget),
     getWidgetRenderState: pureRead(getWidgetRenderState),
+    getWidgetControl: pureRead(getWidgetControl),
     getWidgetControls: pureRead(getWidgetControls),
     setWidgetRenderFacts,
     getWidgetVisibility: pureRead(getWidgetVisibility),
