@@ -245,7 +245,7 @@ describe('DeploymentBuildActions', () => {
       )
     })
 
-    it('links a build waiting behind another one to its version page, without the stage or time left it had when it stopped being followed', () => {
+    it('links a build waiting behind another one to its version page, without the progress or time left it had when it stopped being followed', () => {
       Object.assign(usePlatformFrameStore(), {
         build: { ...building, deploymentId: 'dep-2', releaseId: 'rel-9' },
         parkedBuilds: [
@@ -259,7 +259,7 @@ describe('DeploymentBuildActions', () => {
       })
       renderActions()
 
-      const link = screen.getByRole('link', { name: 'Building v4' })
+      const link = screen.getByRole('link', { name: 'Deploying v4' })
       expect(new URL(link.getAttribute('href') ?? '').pathname).toMatch(
         /\/releases\//
       )

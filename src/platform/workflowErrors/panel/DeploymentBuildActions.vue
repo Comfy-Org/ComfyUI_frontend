@@ -183,7 +183,7 @@ const runningProgress = computed(() =>
 )
 const runningLabel = computed(() =>
   t(
-    runningProgress.value.deploying
+    runningBuild.value && runningBuild.value.stage !== 'building'
       ? 'rightSidePanel.deployingVersion'
       : 'rightSidePanel.buildingVersion',
     { version: runningBuild.value?.version ?? '' }
