@@ -359,6 +359,8 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   private _state: Omit<BaseWidgetState<TWidget>, 'nodeId'> &
     Partial<Pick<BaseWidgetState<TWidget>, 'nodeId'>>
 
+  private refusedWidgetId?: WidgetId
+
   get label(): string | undefined {
     return this._state.label
   }
@@ -475,7 +477,12 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const widgets = this.node.widgets ?? [this]
     ensureUniqueWidgetNames(widgets)
     const name = ownedWidgetNameKey(widgets, this)
-    if (name === undefined) return
+    if (name === undefined) {
+      const refusedName = widgetNameKey(this)
+      if (refusedName !== undefined)
+        this.refusedWidgetId = widgetId(graphId, nodeId, refusedName)
+      return
+    }
 
     const store = useWidgetValueStore()
     const id = widgetId(graphId, nodeId, name)
@@ -485,6 +492,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       occupant &&
       occupant !== this._state &&
       (this._state.nodeId !== undefined ||
+        this.refusedWidgetId === id ||
         this.nodeBindsStateElsewhere(widgets, occupant))
     ) {
       return

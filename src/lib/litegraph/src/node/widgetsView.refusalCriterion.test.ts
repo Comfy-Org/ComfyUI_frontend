@@ -189,6 +189,25 @@ describe('unique-name refusal criterion', () => {
     expect(seed.value).toBe(1)
   })
 
+  it('does not let a never-registered duplicate adopt a spliced owner entry on resync', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    const seed = node.addWidget('number', 'seed', 1, () => undefined, {})
+    const steps = node.addWidget('number', 'steps', 2, () => undefined, {})
+    ignoreNameWrites(steps, 'seed')
+    graph.add(node)
+    assert(steps instanceof BaseWidget)
+    expect(steps.widgetId).toBeUndefined()
+
+    node.widgets = (node.widgets ?? []).filter((widget) => widget !== seed)
+    steps.setNodeId(node.id)
+
+    expect(steps.widgetId).toBeUndefined()
+    expect(steps.value).toBe(2)
+    steps.value = 222
+    expect(seed.value).toBe(1)
+  })
+
   it('does not let a duplicate rename steal the entry of a widget on another node', () => {
     const graph = new LGraph()
     const store = useWidgetValueStore()
