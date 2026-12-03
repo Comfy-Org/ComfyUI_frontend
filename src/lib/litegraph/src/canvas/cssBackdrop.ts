@@ -48,6 +48,32 @@ function gridAlpha({
   return zoomModifiesAlpha ? (1 - ZOOM_FADE / scale) * editorAlpha : editorAlpha
 }
 
+const HEX_COLOUR = /^#(?:[\da-f]{3}|[\da-f]{6})$/i
+const HEX_COLOUR_WITH_ALPHA = /^#(?:[\da-f]{3}f|[\da-f]{6}ff)$/i
+const RGB_COLOUR =
+  /^rgb\(\s*[\d.]+%?(?:\s*,\s*|\s+)[\d.]+%?(?:\s*,\s*|\s+)[\d.]+%?\s*\)$/i
+const NAMED_COLOUR = /^[a-z]+$/i
+
+/** Whether a CSS colour is certainly opaque: a veil of it can stand in for the canvas fading the grid into it. */
+function isOpaqueColour(colour: string): boolean {
+  const value = colour.trim()
+  if (value.toLowerCase() === 'transparent') return false
+  return (
+    HEX_COLOUR.test(value) ||
+    HEX_COLOUR_WITH_ALPHA.test(value) ||
+    RGB_COLOUR.test(value) ||
+    NAMED_COLOUR.test(value)
+  )
+}
+
+/** A value quoted as a CSS string, with quotes, backslashes and line breaks escaped. */
+function cssString(value: string): string {
+  const escaped = value
+    .replace(/["\\]/g, (character) => `\\${character}`)
+    .replace(/[\n\r\f]/g, '\\a ')
+  return `"${escaped}"`
+}
+
 function veilOver(colour: string, opacity: number): string {
   const percent = (Math.min(1, Math.max(0, opacity)) * 100).toFixed(1)
   const veil = `color-mix(in srgb, ${colour} ${percent}%, transparent)`
@@ -59,8 +85,8 @@ function veilOver(colour: string, opacity: number): string {
  * the tiled grid image) the way {@link drawGraphBackground} fills it, so the
  * browser composites it instead of the canvas filling every pixel each frame.
  * Returns `undefined` when CSS cannot reproduce it: zoomed in past the scale
- * where the canvas stops filling the clear colour, a faded grid over no clear
- * colour, or a grid image that has not loaded yet.
+ * where the canvas stops filling the clear colour, a faded grid over a clear
+ * colour that is not opaque, or a grid image that has not loaded yet.
  */
 export function cssBackdropStyle(
   view: BackdropView
@@ -72,7 +98,7 @@ export function cssBackdropStyle(
   if (!view.image || view.scale <= GRID_MIN_SCALE) {
     return { ...CLEARED_BACKDROP, backgroundColor }
   }
-  if (!hasColour || !view.imageSize) return undefined
+  if (!isOpaqueColour(view.clearColour) || !view.imageSize) return undefined
 
   const [width, height] = view.imageSize
   const { scale, offset } = view
@@ -81,7 +107,7 @@ export function cssBackdropStyle(
   const position = `${(offset[0] * scale).toFixed(2)}px ${(offset[1] * scale).toFixed(2)}px`
   return {
     backgroundColor,
-    backgroundImage: `${veilOver(view.clearColour, 1 - alpha)}, url("${view.image}")`,
+    backgroundImage: `${veilOver(view.clearColour, 1 - alpha)}, url(${cssString(view.image)})`,
     backgroundSize: `auto, ${tile}`,
     backgroundPosition: `0 0, ${position}`,
     backgroundRepeat: 'repeat',
@@ -115,7 +141,10 @@ export function syncCanvasBackdrop(
   { enabled }: { enabled: boolean }
 ): boolean {
   const style =
-    enabled && lgCanvas.clear_background && !lgCanvas.onRenderBackground
+    enabled &&
+    lgCanvas.clear_background &&
+    !lgCanvas.onRenderBackground &&
+    !lgCanvas.viewport
       ? cssBackdropStyle({
           image: lgCanvas.background_image,
           imageSize: loadedSize(lgCanvas),

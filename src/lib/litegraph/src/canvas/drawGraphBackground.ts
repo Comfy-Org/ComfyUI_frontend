@@ -21,6 +21,20 @@ export function backgroundImageOf(
   return lgCanvas._bg_img
 }
 
+/** The background image as a repeating pattern, once it has loaded; links also use it to draw disabled links. */
+function backgroundPatternOf(
+  lgCanvas: LGraphCanvas,
+  ctx: CanvasRenderingContext2D,
+  source: string
+): CanvasPattern | undefined {
+  const image = backgroundImageOf(lgCanvas, source)
+  if (lgCanvas._pattern == null && image.width > 0) {
+    lgCanvas._pattern = ctx.createPattern(image, 'repeat') ?? undefined
+    lgCanvas._pattern_img = image
+  }
+  return lgCanvas._pattern
+}
+
 function drawBackgroundImage(
   lgCanvas: LGraphCanvas,
   ctx: CanvasRenderingContext2D,
@@ -30,13 +44,7 @@ function drawBackgroundImage(
     ? (1.0 - 0.5 / lgCanvas.ds.scale) * lgCanvas.editor_alpha
     : lgCanvas.editor_alpha
   ctx.imageSmoothingEnabled = false
-  const image = backgroundImageOf(lgCanvas, source)
-  let pattern = lgCanvas._pattern
-  if (pattern == null && image.width > 0) {
-    pattern = ctx.createPattern(image, 'repeat') ?? undefined
-    lgCanvas._pattern_img = image
-    lgCanvas._pattern = pattern
-  }
+  const pattern = backgroundPatternOf(lgCanvas, ctx, source)
   if (pattern) {
     const [x, y, width, height] = lgCanvas.visible_area
     ctx.fillStyle = pattern
@@ -63,11 +71,12 @@ function drawBackdrop(
     ctx.fillStyle = lgCanvas.clear_background_color
     ctx.fillRect(x, y, width, height)
   }
-  if (
+  if (lgCanvas.background_image && cssBackdrop)
+    backgroundPatternOf(lgCanvas, ctx, lgCanvas.background_image)
+  else if (
     lgCanvas.background_image &&
     lgCanvas.ds.scale > 0.5 &&
-    !backgroundPainted &&
-    !cssBackdrop
+    !backgroundPainted
   )
     drawBackgroundImage(lgCanvas, ctx, lgCanvas.background_image)
   if (lgCanvas.bg_tint) {

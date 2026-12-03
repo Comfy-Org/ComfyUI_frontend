@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 import { cssBackdropStyle } from '@/lib/litegraph/src/canvas/cssBackdrop'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvasElement
 } from '@/utils/__tests__/canvasTestUtils'
 
 const GRID = 'data:image/png;base64,grid'
@@ -84,16 +84,43 @@ describe('cssBackdropStyle', () => {
       cssBackdropStyle({ ...view, clearColour: 'transparent' })
     ).toBeUndefined()
   })
+
+  it.for([
+    { clearColour: 'rgba(0, 0, 0, 0.5)', css: false },
+    { clearColour: '#0008', css: false },
+    { clearColour: 'hsl(0 0% 10% / 50%)', css: false },
+    { clearColour: '#222', css: true },
+    { clearColour: '#141414ff', css: true },
+    { clearColour: 'rgb(20, 20, 20)', css: true },
+    { clearColour: 'black', css: true }
+  ])(
+    'fades the grid with CSS over $clearColour only when it is opaque: $css',
+    ({ clearColour, css }) => {
+      expect(cssBackdropStyle({ ...view, clearColour }) !== undefined).toBe(css)
+    }
+  )
+
+  it('quotes the grid image so a source with quotes stays one CSS string', () => {
+    const image = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'
+
+    expect(cssBackdropStyle({ ...view, image })?.backgroundImage).toContain(
+      String.raw`url("data:image/svg+xml,<svg xmlns=\"http://www.w3.org/2000/svg\"/>")`
+    )
+  })
 })
 
 describe('LGraphCanvas css backdrop', () => {
   let canvas: LGraphCanvas
   let backCtx: CanvasRenderingContext2D
 
-  beforeEach(() => {
-    canvas = createTestCanvas(
+  function setUpCanvas(viewport?: Rect) {
+    canvas = new LGraphCanvas(
+      createTestCanvasElement({
+        ctx: createMockCanvasRenderingContext2D(),
+        cssSize: [800, 600]
+      }),
       new LGraph(),
-      createMockCanvasRenderingContext2D()
+      { skip_render: true, viewport }
     )
     backCtx = createMockCanvasRenderingContext2D({
       createPattern: vi.fn().mockReturnValue({}),
@@ -107,7 +134,9 @@ describe('LGraphCanvas css backdrop', () => {
     canvas.ds.scale = 1
     canvas.ds.offset = [10, -20]
     canvas.ds.computeVisibleArea(undefined)
-  })
+  }
+
+  beforeEach(() => setUpCanvas())
 
   it('paints the backdrop with CSS and leaves those pixels of the canvas clear', () => {
     canvas.cssBackdrop = true
@@ -137,5 +166,22 @@ describe('LGraphCanvas css backdrop', () => {
 
     expect(canvas.canvas.style.backgroundImage).toBe('')
     expect(backCtx.fillRect).toHaveBeenCalled()
+  })
+
+  it('keeps the backdrop on the canvas when drawing is limited to a viewport', () => {
+    setUpCanvas([100, 100, 300, 200])
+    canvas.cssBackdrop = true
+    canvas.drawBackCanvas()
+
+    expect(canvas.canvas.style.backgroundImage).toBe('')
+    expect(backCtx.fillRect).toHaveBeenCalled()
+  })
+
+  it('still makes the pattern disabled links are drawn with while CSS paints the grid', () => {
+    canvas.cssBackdrop = true
+    canvas.drawBackCanvas()
+
+    expect(canvas.canvas.style.backgroundImage).not.toBe('')
+    expect(canvas._pattern).toBeDefined()
   })
 })
