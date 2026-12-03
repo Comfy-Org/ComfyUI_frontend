@@ -183,7 +183,7 @@ describe('node bookmark folder commands', () => {
     vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
   })
 
-  it.fails.for([
+  it.for([
     {
       name: 'non-folder node',
       error: 'Cannot rename non-folder node',
@@ -223,7 +223,7 @@ describe('node bookmark folder commands', () => {
     )
   })
 
-  it.fails('does not persist a non-folder deletion', async () => {
+  it('does not persist a non-folder deletion', async () => {
     const settingStore = useSettingStore()
     const originalBookmarks = [
       ...(settingStore.settingValues['Comfy.NodeLibrary.Bookmarks.V2'] ?? [])
@@ -261,7 +261,7 @@ describe('node bookmark folder commands', () => {
     )
   })
 
-  it.fails('persists a successful folder deletion', async () => {
+  it('persists a successful folder deletion', async () => {
     const settingStore = useSettingStore()
     await expect(
       useNodeBookmarkStore().deleteBookmarkFolder(folder('Folder/'))
