@@ -7,6 +7,7 @@
       cn(
         resultRowClass,
         'group/row',
+        !plain && rowStates.minHeight,
         // In the results menu the highlight follows the pointer, so there is
         // one state; elsewhere rows show a lighter fill on hover. The fills
         // come from useRowStates, which explains the tokens.

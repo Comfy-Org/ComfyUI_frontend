@@ -29,6 +29,13 @@ export function useRowStates() {
       isB && rowStates.value === 'tint'
         ? TINT
         : { hover: 'hover:bg-muted/50', active: 'bg-muted hover:bg-muted' }
-    return { ...fills, tile: isB ? 'bg-secondary' : undefined }
+    return {
+      ...fills,
+      tile: isB ? 'bg-secondary' : undefined,
+      // A row with a second line is 50px (20 + 2 + 16 of text, plus 12 of
+      // padding); a one-line row is tile-bound at 48px. One height for both
+      // keeps the sections below still when the rows change.
+      minHeight: isB ? 'min-h-12.5' : undefined
+    }
   })
 }
