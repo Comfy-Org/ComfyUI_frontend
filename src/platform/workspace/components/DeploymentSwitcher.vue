@@ -43,6 +43,12 @@
               data-testid="deployment-switcher-new"
             />
           </span>
+          <span
+            v-if="triggerBuildName"
+            class="ml-1 max-w-24 truncate text-sm"
+            data-testid="deployment-switcher-build-name"
+            >{{ triggerBuildName }}</span
+          >
           <i
             class="icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
             aria-hidden="true"
@@ -115,6 +121,7 @@ import {
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
@@ -333,17 +340,29 @@ const SHOWN_STAGES: ReadonlySet<BuildStage> = new Set(['building', 'deploying'])
 const buildStatus = computed(() => {
   const current = build.value
   if (!current || !SHOWN_STAGES.has(current.stage)) return null
-  const stage = t(
+  const stage =
     current.stage === 'building'
-      ? 'platformFrame.building'
-      : 'platformFrame.deploying',
-    { deployment: current.deploymentName },
-    { escapeParameter: false }
-  )
+      ? t(
+          'platformFrame.buildingBuild',
+          {
+            build:
+              buildingName(current) || t('deploymentSwitcher.newDeploymentName')
+          },
+          { escapeParameter: false }
+        )
+      : t(
+          'platformFrame.deploying',
+          { deployment: current.deploymentName },
+          { escapeParameter: false }
+        )
   const progress = current.stage === 'building' ? current.progress : null
   const step = progress ? t('platformFrame.buildStep', progress) : null
   return { stage, step, text: step ? `${stage} ${step}` : stage }
 })
+
+const triggerBuildName = computed(() =>
+  buildStatus.value ? null : pickedDeployment.value?.build_name
+)
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 

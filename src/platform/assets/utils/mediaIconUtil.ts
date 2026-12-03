@@ -1,6 +1,6 @@
 import type { MediaKind } from '@comfyorg/assets-core/media'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 export function iconForMediaType(mediaType: MediaKind): string {
   switch (mediaType) {

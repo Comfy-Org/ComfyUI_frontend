@@ -2,7 +2,8 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 import { iconForFilename } from '@/platform/assets/utils/mediaIconUtil'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { hdrPreviewAssetUrl, isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { hdrPreviewAssetUrl } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 export interface Thumbnail {
   src?: string
