@@ -12,12 +12,22 @@
       :selected-workflow-filter="selectedWorkflowFilter"
       :selected-sort-mode="selectedSortMode"
       :has-failed-jobs="hasFailedJobs"
+      :has-held-jobs="flags.workspaceBudgetsHardCapsEnabled && hasHeldJobs"
       @show-assets="$emit('showAssets')"
       @update:selected-job-tab="onUpdateSelectedJobTab"
       @update:selected-workflow-filter="
         $emit('update:selectedWorkflowFilter', $event)
       "
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
+    />
+
+    <HeldJobsCard
+      v-if="flags.workspaceBudgetsHardCapsEnabled"
+      :held-job-ids="heldJobs.map((job) => job.id)"
+      :can-resume-all="resumableJobIds.length > 0"
+      :result="lastResult"
+      @dismiss="clearResult"
+      @resume-all="resumeJobs(resumableJobIds)"
     />
 
     <div class="relative min-h-0 flex-1">
@@ -63,6 +73,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
 import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
+import HeldJobsCard from './job/HeldJobsCard.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
 
@@ -74,6 +85,7 @@ const { displayedJobGroups } = defineProps<{
   selectedSortMode: JobSortMode
   displayedJobGroups: JobGroup[]
   hasFailedJobs: boolean
+  hasHeldJobs?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -89,7 +101,7 @@ const emit = defineEmits<{
 }>()
 
 const { flags } = useFeatureFlags()
-const { resumeJobs, cancelJobs } = useHeldJobResume()
+const { resumeJobs, cancelJobs, lastResult, clearResult } = useHeldJobResume()
 const selectedHeldJobIds = ref<string[]>([])
 const heldJobs = computed(() =>
   displayedJobGroups.flatMap((group) =>
@@ -102,6 +114,9 @@ function selectedAmong(jobs: JobListItem[]) {
   return selectedHeldJobIds.value.filter((id) => ids.has(id))
 }
 
+const resumableJobIds = computed(() =>
+  heldJobs.value.filter((job) => job.canResume).map((job) => job.id)
+)
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))
@@ -109,7 +124,7 @@ const selectedResumableJobIds = computed(() =>
 
 async function resumeSelected() {
   const outcome = await resumeJobs(selectedResumableJobIds.value)
-  if (!outcome?.ok) return
+  if (!outcome) return
   const resumed = new Set(outcome.resumed)
   selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
     (id) => !resumed.has(id)

@@ -2,8 +2,17 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import {
+  getSlotLinksToHide,
+  hideLinks
+} from '@/lib/litegraph/src/canvas/linkVisibility'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
-import type { LGraphGroup, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LGraphGroup,
+  LGraphNode
+} from '@/lib/litegraph/src/litegraph'
+import { slotLinkIds } from '@/lib/litegraph/src/node/slotLinks'
 import { useNodeOutputsExport } from '@/platform/assets/integration/useNodeOutputsExport'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
@@ -15,7 +24,9 @@ import { getNodeMenuCallbackId } from '@/lib/litegraph/src/types/nodeMenu'
 import { clipspace, pasteFromClipspace } from '@/scripts/clipspace'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { isLGraphGroup } from '@/utils/litegraphUtil'
 
 import { buildStructuredMenu } from './contextMenuConverter'
@@ -29,7 +40,13 @@ import { useSelectionState } from './useSelectionState'
 // Global singleton for NodeOptions component reference
 let nodeOptionsInstance: null | NodeOptionsInstance = null
 
-const invocationContext = ref<{ nodeId: NodeId; widgetName?: string }>()
+interface NodeOptionsContext {
+  nodeId: NodeId
+  widgetName?: string
+  slot?: { graphId: LGraph['id']; direction: SlotDirection; index: number }
+}
+
+const invocationContext = ref<NodeOptionsContext>()
 
 /**
  * Toggle the node options popover
@@ -49,7 +66,7 @@ export function toggleNodeOptions(event: Event) {
  */
 export function showNodeOptions(
   event: MouseEvent,
-  context?: { nodeId: NodeId; widgetName?: string }
+  context?: NodeOptionsContext
 ) {
   invocationContext.value = context
   if (nodeOptionsInstance?.show) {
@@ -131,6 +148,37 @@ export function useMoreOptionsMenu() {
   const optionsVersion = ref(0)
   const bump = () => {
     optionsVersion.value++
+  }
+
+  function slotLinksToHide(context: NodeOptionsContext | undefined) {
+    const slot = context?.slot
+    const graph = canvasStore.currentGraph
+    if (!slot || graph?.id !== slot.graphId) return
+    const node = graph.getNodeById(context.nodeId)
+    if (!node) return
+    const scope = graphScopeOf(graph)
+    const toHide = getSlotLinksToHide(
+      scope,
+      slot.direction,
+      slotLinkIds(graph, node.id, slot.direction, slot.index)
+    )
+    return toHide && { ...toHide, scope }
+  }
+
+  function getHideSlotLinksOption(
+    context: NodeOptionsContext | undefined
+  ): MenuOption | undefined {
+    const toHide = slotLinksToHide(context)
+    if (!toHide) return
+    return {
+      id: 'hideSlotLinks',
+      label: toHide.label,
+      action: () => {
+        const current = slotLinksToHide(context)
+        const canvas = canvasStore.canvas
+        if (current && canvas) hideLinks(canvas, current.scope, current.linkIds)
+      }
+    }
   }
 
   const menuOptions = computed((): MenuOption[] => {
@@ -275,6 +323,9 @@ export function useMoreOptionsMenu() {
       )
       options.push(...widgetOptions)
     }
+
+    const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
+    if (hideSlotLinks) options.push(hideSlotLinks)
 
     options.push(
       getDeleteOption(

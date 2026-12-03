@@ -734,6 +734,7 @@
     "Paste (Clipspace)": "Paste (Clipspace)",
     "Add Node": "Add Node",
     "Hide Link": "Hide Link",
+    "Hide Links": "Hide Links",
     "Show Link": "Show Link",
     "Show Links": "Show Links",
     "Add Group": "Add Group",
@@ -1643,7 +1644,14 @@
       "spendDenied": "This workspace can't spend credits right now. Check its credits and billing, then resume again.",
       "noFreeSlot": "Too many jobs are running at once. Resume again when a running job finishes.",
       "notMoved": "Some jobs couldn't be resumed. Try again in a moment.",
-      "resumeFailed": "Couldn't resume jobs. Try again in a moment."
+      "resumeFailed": "Couldn't resume jobs. Try again in a moment.",
+      "cardTitle": "{n} job on hold | {n} jobs on hold",
+      "cardDescription": "Held jobs don't start on their own, even after a budget is raised or a new month starts. Resume them when you're ready.",
+      "cardDescriptionNoResume": "Held jobs don't start on their own. Contact a workspace owner to resume them.",
+      "dismiss": "Dismiss",
+      "resumeAll": "Resume all",
+      "resultResumed": "{n} job resumed. | {n} jobs resumed.",
+      "resultStillHeld": "{n} is still on hold. | {n} are still on hold."
     },
     "jobAddedToQueue": "Job queued",
     "jobQueueing": "Job queuing",
