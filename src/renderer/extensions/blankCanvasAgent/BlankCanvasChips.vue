@@ -4,6 +4,16 @@
     data-testid="blank-canvas-agent-chips"
   >
     <Button
+      variant="secondary"
+      :size="chipSize"
+      :class="chipTextClass"
+      data-testid="blank-canvas-chip-blank"
+      @click="emit('blank')"
+    >
+      <i class="icon-[lucide--square-dashed]" />
+      {{ t('blankCanvasAgent.startFromScratch') }}
+    </Button>
+    <Button
       :variant="composing ? 'inverted' : 'secondary'"
       :size="chipSize"
       :class="composing ? undefined : chipTextClass"
@@ -23,16 +33,6 @@
     >
       <i class="icon-[lucide--layout-template]" />
       {{ t('blankCanvasAgent.templates') }}
-    </Button>
-    <Button
-      variant="secondary"
-      :size="chipSize"
-      :class="chipTextClass"
-      data-testid="blank-canvas-chip-blank"
-      @click="emit('blank')"
-    >
-      <i class="icon-[lucide--square-dashed]" />
-      {{ t('blankCanvasAgent.startFromScratch') }}
     </Button>
     <BlankCanvasOpenFile
       as="chip"
