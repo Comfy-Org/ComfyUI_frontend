@@ -6569,7 +6569,7 @@
     "placeholderVersionB": "Search workflows and templates",
     "doubleClickHint": "Double-click anywhere to add a node",
     "templatesRowHint": "Browse ready-made workflows",
-    "openFileRowHint": "Load a workflow .json, image, or video",
+    "openFileRowHint": "Load a workflow from a .json, image, or video",
     "askAgentRowHint": "Describe what you want to make"
   },
   "agent": {
