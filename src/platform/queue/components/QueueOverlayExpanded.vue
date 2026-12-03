@@ -20,13 +20,24 @@
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
     />
 
-    <div class="min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1">
       <JobAssetsList
+        v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
+        :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
+        @resume-item="resumeJobs([$event.id])"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
         @view-item="$emit('viewItem', $event)"
         @menu="onMenuItem"
+      />
+      <HeldJobSelectionBar
+        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        :count="selectedHeldIds.length"
+        :can-resume="selectedResumableJobIds.length > 0"
+        @deselect="selectedHeldJobIds = []"
+        @resume="resumeSelected"
+        @cancel="cancelSelected"
       />
     </div>
 
@@ -35,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
@@ -45,14 +56,17 @@ import type {
   JobSortMode
 } from '@/platform/queue/presentation/queueDisplay'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
+import { useHeldJobResume } from '@/platform/queue/composables/useHeldJobResume'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 
 import QueueOverlayHeader from './QueueOverlayHeader.vue'
+import HeldJobSelectionBar from './job/HeldJobSelectionBar.vue'
 import JobAssetsList from './job/JobAssetsList.vue'
 import JobFiltersBar from './job/JobFiltersBar.vue'
 
-defineProps<{
+const { displayedJobGroups } = defineProps<{
   headerTitle: string
   queuedCount: number
   selectedJobTab: JobTab
@@ -73,6 +87,41 @@ const emit = defineEmits<{
   (e: 'deleteItem', item: JobListItem): void
   (e: 'viewItem', item: JobListItem): void
 }>()
+
+const { flags } = useFeatureFlags()
+const { resumeJobs, cancelJobs } = useHeldJobResume()
+const selectedHeldJobIds = ref<string[]>([])
+const heldJobs = computed(() =>
+  displayedJobGroups.flatMap((group) =>
+    group.items.filter((item) => item.state === 'held')
+  )
+)
+
+function selectedAmong(jobs: JobListItem[]) {
+  const ids = new Set(jobs.map((job) => job.id))
+  return selectedHeldJobIds.value.filter((id) => ids.has(id))
+}
+
+const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const selectedResumableJobIds = computed(() =>
+  selectedAmong(heldJobs.value.filter((job) => job.canResume))
+)
+
+async function resumeSelected() {
+  const outcome = await resumeJobs(selectedResumableJobIds.value)
+  if (!outcome?.ok) return
+  const resumed = new Set(outcome.resumed)
+  selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
+    (id) => !resumed.has(id)
+  )
+}
+
+async function cancelSelected() {
+  const cancelled = new Set(await cancelJobs(selectedHeldIds.value))
+  selectedHeldJobIds.value = selectedHeldJobIds.value.filter(
+    (id) => !cancelled.has(id)
+  )
+}
 
 const currentMenuItem = ref<JobListItem | null>(null)
 const {

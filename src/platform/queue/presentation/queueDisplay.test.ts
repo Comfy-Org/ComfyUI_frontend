@@ -9,8 +9,10 @@ import type {
 import {
   buildJobDisplay,
   iconForJobState,
+  jobStateFromTask,
   withDeploymentBuildName
 } from '@/platform/queue/presentation/queueDisplay'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type QueueDisplayTask = Parameters<typeof buildJobDisplay>[0]
 type PreviewOutput = NonNullable<QueueDisplayTask['previewOutput']>
@@ -84,7 +86,40 @@ describe('iconForJobState', () => {
   })
 })
 
+describe('jobStateFromTask', () => {
+  it('maps a budget-held job to the held state', () => {
+    const task = new TaskItemImpl(createJob('held_budget', { id: 'held-1' }))
+
+    expect(jobStateFromTask(task)).toBe('held')
+  })
+})
+
 describe('buildJobDisplay', () => {
+  it.for([
+    { reason: 'workspace_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'user_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    { reason: 'api_key_cap_exceeded', secondary: 'queue.heldBudgetUsedUp' },
+    {
+      reason: 'budget_check_unavailable',
+      secondary: 'queue.heldBudgetCheckUnavailable'
+    },
+    { reason: 'something_new', secondary: '' }
+  ])('shows a held job as on hold for $reason', ({ reason, secondary }) => {
+    const task = createTask({
+      job: {
+        status: 'held_budget',
+        budget_hold: { reason, can_resume: false }
+      }
+    })
+
+    expect(buildJobDisplay(task, 'held', createCtx())).toEqual({
+      iconName: 'icon-[lucide--circle-pause]',
+      primary: 'queue.onHold',
+      secondary,
+      showClear: false
+    })
+  })
+
   it('shows the added hint for pending jobs when requested', () => {
     expect(
       buildJobDisplay(

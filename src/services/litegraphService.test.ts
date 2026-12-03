@@ -575,6 +575,43 @@ describe('useLitegraphService().getCanvasCenter', () => {
   )
 })
 
+describe('useLitegraphService().addNodeOnGraph', () => {
+  const nodeName = 'TestAddNodeOnGraph'
+  const nodeDef = createNodeDefV1({
+    name: nodeName,
+    display_name: 'Test Add Node On Graph'
+  })
+
+  let announced: string[]
+
+  beforeEach(async () => {
+    await useLitegraphService().registerNodeDef(nodeName, nodeDef)
+    announced = []
+    useExtensionStore().registerExtension({
+      name: 'Test.AddNodeOnGraph',
+      nodeCreated: (node) => void announced.push(node.title)
+    })
+  })
+
+  it('adds the node to the root graph and announces it', () => {
+    const rootGraph = app.rootGraph
+
+    const node = useLitegraphService().addNodeOnGraph(nodeDef)
+
+    expect(rootGraph.nodes).toContain(node)
+    expect(announced).toEqual([nodeDef.display_name])
+  })
+
+  it('does not construct or announce a node when there is no destination graph', () => {
+    Reflect.set(app, 'rootGraphOrUndefined', undefined)
+    const createNode = vi.spyOn(LiteGraph, 'createNode')
+
+    expect(useLitegraphService().addNodeOnGraph(nodeDef)).toBeNull()
+    expect(createNode).not.toHaveBeenCalled()
+    expect(announced).toEqual([])
+  })
+})
+
 describe('useLitegraphService().registerNodeDef slot text', () => {
   const nodeName = 'TestBackendSlotText'
 

@@ -34,6 +34,8 @@ export const iconForJobState = (state: JobState): string => {
       return 'icon-[lucide--server-crash]'
     case 'running':
       return 'icon-[lucide--zap]'
+    case 'held':
+      return 'icon-[lucide--circle-pause]'
     case 'completed':
       return 'icon-[lucide--check-check]'
     case 'failed':
@@ -92,6 +94,57 @@ export const withDeploymentBuildName = (
   )
 }
 
+const BUDGET_CAP_HOLD_REASONS = new Set([
+  'workspace_cap_exceeded',
+  'user_cap_exceeded',
+  'api_key_cap_exceeded'
+])
+
+const budgetHoldReasonText = (
+  reason: string | undefined,
+  t: (k: string) => string
+): string => {
+  if (reason === 'budget_check_unavailable')
+    return t('queue.heldBudgetCheckUnavailable')
+  if (reason && BUDGET_CAP_HOLD_REASONS.has(reason))
+    return t('queue.heldBudgetUsedUp')
+  return ''
+}
+
+const buildRunningJobDisplay = (
+  state: JobState,
+  ctx: BuildJobDisplayCtx
+): JobDisplay => {
+  if (ctx.isActive) {
+    const total = formatPercent0(ctx.locale, clampPercentInt(ctx.totalPercent))
+    const curr = formatPercent0(
+      ctx.locale,
+      clampPercentInt(ctx.currentNodePercent)
+    )
+    const primary = ctx.t('sideToolbar.queueProgressOverlay.total', {
+      percent: total
+    })
+    const right = ctx.currentNodeName
+      ? `${ctx.currentNodeName} ${ctx.t(
+          'sideToolbar.queueProgressOverlay.colonPercent',
+          { percent: curr }
+        )}`
+      : ''
+    return {
+      iconName: iconForJobState(state),
+      primary,
+      secondary: right,
+      showClear: true
+    }
+  }
+  return {
+    iconName: iconForJobState(state),
+    primary: ctx.t('g.running'),
+    secondary: '',
+    showClear: true
+  }
+}
+
 export const buildJobDisplay = (
   task: TaskItemImpl,
   state: JobState,
@@ -140,34 +193,13 @@ export const buildJobDisplay = (
       showClear: true
     }
   }
-  if (state === 'running') {
-    if (ctx.isActive) {
-      const total = formatPercent0(
-        ctx.locale,
-        clampPercentInt(ctx.totalPercent)
-      )
-      const curr = formatPercent0(
-        ctx.locale,
-        clampPercentInt(ctx.currentNodePercent)
-      )
-      const primary = ctx.t('sideToolbar.queueProgressOverlay.total', {
-        percent: total
-      })
-      const right = ctx.currentNodeName
-        ? `${ctx.currentNodeName} ${ctx.t('sideToolbar.queueProgressOverlay.colonPercent', { percent: curr })}`
-        : ''
-      return {
-        iconName: iconForJobState(state),
-        primary,
-        secondary: right,
-        showClear: true
-      }
-    }
+  if (state === 'running') return buildRunningJobDisplay(state, ctx)
+  if (state === 'held') {
     return {
       iconName: iconForJobState(state),
-      primary: ctx.t('g.running'),
-      secondary: '',
-      showClear: true
+      primary: ctx.t('queue.onHold'),
+      secondary: budgetHoldReasonText(task.job.budget_hold?.reason, ctx.t),
+      showClear: false
     }
   }
   if (state === 'completed') {
@@ -201,6 +233,7 @@ export type JobState =
   | 'pending'
   | 'initialization'
   | 'running'
+  | 'held'
   | 'completed'
   | 'failed'
 export const jobSortModes = ['mostRecent', 'totalGenerationTime'] as const
@@ -213,6 +246,7 @@ export type JobListItem = {
   iconName?: string
   iconImageUrl?: string
   showClear?: boolean
+  canResume?: boolean
   taskRef?: TaskItemImpl
   progressTotalPercent?: number
   progressCurrentPercent?: number
@@ -243,6 +277,8 @@ export const jobStateFromTask = (
       return 'running'
     case 'Pending':
       return 'pending'
+    case 'Held':
+      return 'held'
     case 'Completed':
       return 'completed'
     case 'Failed':
