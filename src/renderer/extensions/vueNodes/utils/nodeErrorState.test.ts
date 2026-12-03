@@ -183,6 +183,24 @@ describe('Vue node error severity', () => {
     ]).toEqual(['error', 'error', 'none'])
   })
 
+  it('marks a warned node and its host as warnings, below errors', () => {
+    const subgraph = createTestSubgraph({ rootGraph })
+    const host = createTestSubgraphNode(subgraph, { id: 10 })
+    rootGraph.add(host)
+    const errors = useExecutionErrorStore()
+    errors.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    errors.recordNodeWarning('job-1', '10:30', 'Low VRAM')
+    errors.showNodeWarningsOfJob('job-1', errors.captureRunErrorKey())
+
+    expect([
+      getNodeErrorSeverity(node._state, rootGraph.id, node),
+      getNodeErrorSeverity(host._state, rootGraph.id, host)
+    ]).toEqual(['warning', 'warning'])
+
+    errors.recordExecutionError(runtimeError('1'))
+    expect(getNodeErrorSeverity(node._state, rootGraph.id, node)).toBe('error')
+  })
+
   it('keeps a lifted media validation error absorbed at its host', () => {
     const { host, interior } = createBoundaryLinkedSubgraph({
       rootGraph,

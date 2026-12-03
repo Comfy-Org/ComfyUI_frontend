@@ -93,7 +93,8 @@
             !isRerouteNode && !compactHeader && 'min-w-(--min-node-width)',
             shapeClass,
             hasAnyError && 'ring-4',
-            errorSeverity === 'missing' && 'ring-warning',
+            (errorSeverity === 'missing' || errorSeverity === 'warning') &&
+              'ring-warning',
             errorSeverity === 'error' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,

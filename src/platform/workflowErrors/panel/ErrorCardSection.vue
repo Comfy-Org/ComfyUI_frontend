@@ -15,7 +15,8 @@
             cn(
               'flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-2xs/none font-semibold tabular-nums',
               severity === 'error' && 'bg-destructive/90 text-white',
-              severity === 'missing' && 'bg-warning text-warning-foreground',
+              (severity === 'missing' || severity === 'warning') &&
+                'bg-warning text-warning-foreground',
               severity === 'notice' && 'bg-secondary text-foreground'
             )
           "

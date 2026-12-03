@@ -229,10 +229,6 @@ export const useExecutionStore = defineStore('execution', () => {
     string,
     Record<string, NodeError>
   >()
-  const pendingNodeWarningsByJobId = new Map<
-    string,
-    ExecutionWarningWsMessage[]
-  >()
 
   function bufferPendingWorkflowStatus(
     jobId: string,
@@ -543,7 +539,6 @@ export const useExecutionStore = defineStore('execution', () => {
     pendingWorkflowStatusByJobId.clear()
     pendingExecutionErrorsByJobId.clear()
     pendingSkippedOutputsByJobId.clear()
-    pendingNodeWarningsByJobId.clear()
     jobIdToWorkflow.clear()
     jobIdToStampedWorkflowId.clear()
 
@@ -666,6 +661,9 @@ export const useExecutionStore = defineStore('execution', () => {
         ? (nodeProgressStatesByJob.value[jobId] ?? {})
         : {}
     nodeProgressStates.value = shown
+    if (jobId)
+      executionErrorStore.showNodeWarningsOfJob(jobId, runErrorKeyForJob(jobId))
+    pruneNodeWarnings()
   }
 
   function activateIfIdle(jobId: JobId) {
@@ -831,23 +829,12 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function handleExecutionWarning(e: CustomEvent<ExecutionWarningWsMessage>) {
-    const jobId = e.detail.prompt_id
-    const pending = pendingNodeWarningsByJobId.get(jobId) ?? []
-    bufferByJobId(pendingNodeWarningsByJobId, jobId, [...pending, e.detail])
-    flushPendingNodeWarnings(jobId)
+    const { prompt_id: jobId, node, text } = e.detail
+    executionErrorStore.recordNodeWarning(jobId, String(node), text)
   }
 
-  function flushPendingNodeWarnings(jobId: string) {
-    const pending = pendingNodeWarningsByJobId.get(jobId)
-    if (!pending) return
-
-    const runErrorKey = runErrorKeyForJob(jobId)
-    if (runErrorKey === null) return
-
-    pendingNodeWarningsByJobId.delete(jobId)
-    for (const { node, text } of pending) {
-      executionErrorStore.recordNodeWarning(String(node), text, runErrorKey)
-    }
+  function pruneNodeWarnings() {
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId in queuedJobs.value)
   }
 
   /**
@@ -910,20 +897,6 @@ export const useExecutionStore = defineStore('execution', () => {
     }
   }
 
-  function clearStartedNodeWarnings(
-    jobId: JobId,
-    nodes: Record<string, NodeProgressState>,
-    previousForJob: Record<string, NodeProgressState>
-  ) {
-    const runErrorKey = runErrorKeyForJob(jobId)
-    if (runErrorKey === null) return
-    for (const nodeId in nodes) {
-      if (nodes[nodeId].state !== 'running' || nodeId in previousForJob)
-        continue
-      executionErrorStore.clearNodeWarning(nodeId, runErrorKey)
-    }
-  }
-
   function applyProgressState(detail: ProgressStateWsMessage) {
     const { nodes, prompt_id: jobId, workflow_id: workflowId } = detail
     const isShown = rememberStampAndCheckOutputOwner(jobId, workflowId)
@@ -934,11 +907,6 @@ export const useExecutionStore = defineStore('execution', () => {
         nodeProgressStatesByJob.value[jobId] ?? {}
       )
     }
-    clearStartedNodeWarnings(
-      jobId,
-      nodes,
-      nodeProgressStatesByJob.value[jobId] ?? {}
-    )
 
     nodeProgressStatesByJob.value = {
       ...nodeProgressStatesByJob.value,
@@ -1289,6 +1257,7 @@ export const useExecutionStore = defineStore('execution', () => {
       void jobReset.trigger(queuedJobs.value[jobId])
     delete queuedJobs.value[jobId]
     cancelPendingProgressUpdates(jobId)
+    pruneNodeWarnings()
   }
 
   function isJobInitializing(jobId: JobId | number | undefined): boolean {
@@ -1365,7 +1334,6 @@ export const useExecutionStore = defineStore('execution', () => {
     flushPendingWorkflowStatus(id, workflow)
     flushPendingExecutionError(id)
     flushPendingSkippedOutputs(id)
-    flushPendingNodeWarnings(id)
     if (id === activeJobId.value) showActiveJobProgress()
     else if (
       id in queuedJobs.value &&
@@ -1456,7 +1424,6 @@ export const useExecutionStore = defineStore('execution', () => {
     rememberStampedWorkflowId(jobId, workflowId)
     flushPendingExecutionError(jobId)
     flushPendingSkippedOutputs(jobId)
-    flushPendingNodeWarnings(jobId)
   }
 
   /**

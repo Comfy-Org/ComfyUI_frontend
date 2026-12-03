@@ -121,7 +121,7 @@ webSocketTest.describe('Errors tab - node warnings', { tag: '@ui' }, () => {
   })
 
   webSocketTest(
-    'Should show a node warning until that node executes again',
+    "Should keep a run's node warning until the next run starts",
     async ({ comfyPage, getWebSocket }) => {
       await comfyPage.workflow.loadWorkflow('nodes/execution_error')
       const execution = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -129,14 +129,15 @@ webSocketTest.describe('Errors tab - node warnings', { tag: '@ui' }, () => {
       const warning = comfyPage.page.getByText(warningText)
 
       const jobId = await execution.run()
-      await comfyPage.nextFrame()
-      execution.executionStart(jobId)
       execution.executionWarning(jobId, '17', warningText)
 
       await openErrorsTab(comfyPage)
       await expect(warning).toBeVisible()
 
-      execution.executing(jobId, '17')
+      execution.executionSuccess(jobId)
+      await expect(warning).toBeVisible()
+
+      await execution.run()
       await expect(warning).toBeHidden()
     }
   )

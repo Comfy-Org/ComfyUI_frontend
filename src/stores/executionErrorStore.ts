@@ -79,7 +79,7 @@ interface RunErrorState {
   nodeErrorsJobId: string | null
   executionError: ExecutionErrorWsMessage | null
   promptError: PromptError | null
-  nodeWarnings: Record<string, string> | null
+  nodeWarningsJobId: string | null
 }
 
 /** Execution error state: node errors, runtime errors, prompt errors, and missing assets. */
@@ -96,6 +96,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
    * rather than being discarded when another workflow is loaded.
    */
   const runErrorsByWorkflow = ref(new Map<string, RunErrorState>())
+  const nodeWarningsByJob = ref(new Map<string, Record<string, string[]>>())
   const activeRunErrorKey = ref<string | null>(`:${zeroUuid}`)
   const isErrorOverlayOpen = ref(false)
 
@@ -114,9 +115,10 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   const lastPromptError = computed(
     () => activeRunErrors.value?.promptError ?? null
   )
-  const lastNodeWarnings = computed(
-    () => activeRunErrors.value?.nodeWarnings ?? null
-  )
+  const lastNodeWarnings = computed(() => {
+    const jobId = activeRunErrors.value?.nodeWarningsJobId
+    return (jobId && nodeWarningsByJob.value.get(jobId)) || null
+  })
 
   function updateRunErrors(patch: Partial<RunErrorState>, key: string | null) {
     if (key === null) return
@@ -127,7 +129,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       nodeErrorsJobId: null,
       executionError: null,
       promptError: null,
-      nodeWarnings: null,
+      nodeWarningsJobId: null,
       ...runErrorsByWorkflow.value.get(key),
       ...patch
     }
@@ -136,7 +138,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       !next.nodeErrors &&
       !next.executionError &&
       !next.promptError &&
-      !next.nodeWarnings
+      !next.nodeWarningsJobId
     ) {
       runErrorsByWorkflow.value.delete(key)
     } else {
@@ -538,30 +540,45 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   function recordNodeWarning(
+    jobId: string,
     executionId: string,
-    message: string,
-    key: string | null = activeRunErrorKey.value
+    message: string
   ) {
-    if (key === null) return
-    const nodeWarnings = {
-      ...runErrorsByWorkflow.value.get(key)?.nodeWarnings,
-      [executionId]: message
-    }
-    updateRunErrors({ nodeWarnings }, key)
+    const warnings = nodeWarningsByJob.value.get(jobId)
+    nodeWarningsByJob.value.set(jobId, {
+      ...warnings,
+      [executionId]: [...(warnings?.[executionId] ?? []), message]
+    })
   }
 
-  function clearNodeWarning(
-    executionId: string,
-    key: string | null = activeRunErrorKey.value
-  ) {
-    if (key === null) return
-    const nodeWarnings = runErrorsByWorkflow.value.get(key)?.nodeWarnings
-    if (!nodeWarnings || !(executionId in nodeWarnings)) return
-    const remaining = omit(nodeWarnings, [executionId])
-    updateRunErrors(
-      { nodeWarnings: Object.keys(remaining).length > 0 ? remaining : null },
-      key
+  function showNodeWarningsOfJob(jobId: string, key: string | null) {
+    updateRunErrors({ nodeWarningsJobId: jobId }, key)
+  }
+
+  function removeNodeWarnings(executionId: string) {
+    const jobId = activeRunErrors.value?.nodeWarningsJobId
+    const warnings = jobId && nodeWarningsByJob.value.get(jobId)
+    if (!warnings) return
+    const removed = Object.keys(warnings).filter(
+      (id) => id === executionId || id.startsWith(`${executionId}:`)
     )
+    if (!removed.length) return
+    const remaining = omit(warnings, removed)
+    if (Object.keys(remaining).length > 0)
+      nodeWarningsByJob.value.set(jobId, remaining)
+    else nodeWarningsByJob.value.delete(jobId)
+  }
+
+  function pruneNodeWarnings(isLiveJob: (jobId: string) => boolean) {
+    const shown = new Set(
+      [...runErrorsByWorkflow.value.values()].map(
+        (state) => state.nodeWarningsJobId
+      )
+    )
+    for (const jobId of nodeWarningsByJob.value.keys()) {
+      if (!shown.has(jobId) && !isLiveJob(jobId))
+        nodeWarningsByJob.value.delete(jobId)
+    }
   }
 
   function showErrorOverlay() {
@@ -574,11 +591,17 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
 
   /** Clear error state produced by a run. Missing-resource state describes the
    *  loaded graph rather than the run, so only replacing or discarding the
-   *  graph invalidates it. */
+   *  graph invalidates it. Warnings stay until another job takes focus. */
   function clearRunErrors() {
-    if (activeRunErrorKey.value !== null) {
-      runErrorsByWorkflow.value.delete(activeRunErrorKey.value)
-    }
+    updateRunErrors(
+      {
+        absorbedValidationErrors: new WeakMap(),
+        nodeErrors: null,
+        executionError: null,
+        promptError: null
+      },
+      activeRunErrorKey.value
+    )
     isErrorOverlayOpen.value = false
   }
 
@@ -930,13 +953,16 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
       missingMediaStore.hasMissingMedia
   )
 
-  const hasAnyError = computed(
+  const hasNonWarningIssue = computed(
     () =>
       hasExecutionError.value ||
       hasPromptError.value ||
       hasNodeError.value ||
-      lastNodeWarnings.value !== null ||
       hasMissingError.value
+  )
+
+  const hasAnyError = computed(
+    () => hasNonWarningIssue.value || lastNodeWarnings.value !== null
   )
 
   const allErrorExecutionIds = computed<string[]>(() => {
@@ -950,7 +976,6 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
         ids.push(String(nodeId))
       }
     }
-    ids.push(...Object.keys(lastNodeWarnings.value ?? {}))
     return ids
   })
 
@@ -1014,29 +1039,31 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
   }
 
   /**
-   * Set of all execution ID prefixes derived from active error nodes,
-   * including the error nodes themselves.
+   * Whether a node is one of `executionIds` or contains one at any depth,
+   * via every execution ID prefix of them.
    *
-   * Example: error at "65:70:63" → Set { "65", "65:70", "65:70:63" }
+   * Example: "65:70:63" → Set { "65", "65:70", "65:70:63" }
    */
-  const errorAncestorExecutionIds = computed<Set<NodeExecutionId>>(() => {
-    const ids = new Set<NodeExecutionId>()
-    for (const executionId of allErrorExecutionIds.value) {
-      for (const id of getAncestorExecutionIds(executionId)) {
-        ids.add(id)
-      }
+  function containsAny(executionIds: () => string[]) {
+    const ancestorIds = computed(
+      () => new Set(executionIds().flatMap(getAncestorExecutionIds))
+    )
+    return (node: LGraphNode): boolean => {
+      const rootGraph = useApp().rootGraphOrUndefined
+      if (!rootGraph) return false
+      const execId = getExecutionIdByNode(rootGraph, node)
+      return !!execId && ancestorIds.value.has(execId)
     }
-    return ids
-  })
+  }
 
   /** True if the node has errors inside it at any nesting depth. */
-  function isContainerWithInternalError(node: LGraphNode): boolean {
-    const rootGraph = useApp().rootGraphOrUndefined
-    if (!rootGraph) return false
-    const execId = getExecutionIdByNode(rootGraph, node)
-    if (!execId) return false
-    return errorAncestorExecutionIds.value.has(execId)
-  }
+  const isContainerWithInternalError = containsAny(
+    () => allErrorExecutionIds.value
+  )
+  /** True if the node, or a node inside it, has warnings. */
+  const hasNodeWarning = containsAny(() =>
+    Object.keys(lastNodeWarnings.value ?? {})
+  )
 
   useNodeErrorFlagSync(
     surfacedNodeErrors,
@@ -1059,6 +1086,8 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     recordExecutionError,
     recordPromptError,
     recordNodeWarning,
+    showNodeWarningsOfJob,
+    pruneNodeWarnings,
 
     // Workflow scoping
     captureRunErrorKey,
@@ -1070,7 +1099,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     clearRunErrors,
     clearExecutionStartErrors,
     clearPromptError,
-    clearNodeWarning,
+    removeNodeWarnings,
     retireResolvedMissingNodePromptError,
     retireResolvedMissingResourceErrors,
 
@@ -1088,6 +1117,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     errorClassification,
     blockingErrorNodeLocatorIds,
     hasMissingError,
+    hasNonWarningIssue,
     hasAnyError,
     allErrorExecutionIds,
     lastExecutionErrorNodeId,
@@ -1111,6 +1141,7 @@ export const useExecutionErrorStore = defineStore('executionError', () => {
     // Lookup helpers
     getNodeErrors,
     slotHasError,
-    isContainerWithInternalError
+    isContainerWithInternalError,
+    hasNodeWarning
   }
 })

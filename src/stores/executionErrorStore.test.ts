@@ -1050,12 +1050,77 @@ describe('clearRunErrors', () => {
     ])
     expect(executionErrorStore.hasAnyError).toBe(true)
   })
+})
 
-  it('clears node warnings from the previous run', () => {
-    executionErrorStore.recordNodeWarning('1', 'Falling back to CPU')
+describe('node warnings', () => {
+  let executionErrorStore: ReturnType<typeof useExecutionErrorStore>
+
+  function showWarningsOf(jobId: string) {
+    executionErrorStore.showNodeWarningsOfJob(
+      jobId,
+      executionErrorStore.captureRunErrorKey()
+    )
+  }
+
+  beforeEach(() => {
+    executionErrorStore = useExecutionErrorStore()
+  })
+
+  it('shows every warning of the job the workflow shows', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Low VRAM')
+    executionErrorStore.recordNodeWarning('job-2', '2', 'Slow sampler')
+
+    expect(executionErrorStore.lastNodeWarnings).toBeNull()
+
+    showWarningsOf('job-2')
+
+    expect(executionErrorStore.lastNodeWarnings).toEqual({
+      '2': ['Low VRAM', 'Slow sampler']
+    })
+    expect(executionErrorStore.hasAnyError).toBe(true)
+  })
+
+  it('keeps warnings when run errors are cleared for a new run', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    showWarningsOf('job-1')
 
     executionErrorStore.clearRunErrors()
 
+    expect(executionErrorStore.lastNodeWarnings).toEqual({
+      '1': ['Falling back to CPU']
+    })
+  })
+
+  it('keeps warnings out of the error execution ids', () => {
+    executionErrorStore.recordNodeWarning('job-1', '1', 'Falling back to CPU')
+    showWarningsOf('job-1')
+
+    expect(executionErrorStore.allErrorExecutionIds).toEqual([])
+  })
+
+  it("removes a node's warnings and those inside it", () => {
+    executionErrorStore.recordNodeWarning('job-1', '5', 'Outer')
+    executionErrorStore.recordNodeWarning('job-1', '5:2', 'Inner')
+    executionErrorStore.recordNodeWarning('job-1', '50', 'Sibling')
+    showWarningsOf('job-1')
+
+    executionErrorStore.removeNodeWarnings('5')
+
+    expect(executionErrorStore.lastNodeWarnings).toEqual({ '50': ['Sibling'] })
+  })
+
+  it('prunes warnings of finished jobs no workflow shows', () => {
+    executionErrorStore.recordNodeWarning('job-shown', '1', 'Shown')
+    executionErrorStore.recordNodeWarning('job-running', '1', 'Running')
+    executionErrorStore.recordNodeWarning('job-finished', '1', 'Finished')
+    showWarningsOf('job-shown')
+
+    executionErrorStore.pruneNodeWarnings((jobId) => jobId === 'job-running')
+
+    showWarningsOf('job-running')
+    expect(executionErrorStore.lastNodeWarnings).toEqual({ '1': ['Running'] })
+    showWarningsOf('job-finished')
     expect(executionErrorStore.lastNodeWarnings).toBeNull()
   })
 })

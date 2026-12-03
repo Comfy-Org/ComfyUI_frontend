@@ -125,6 +125,11 @@ function resolveNodeInfo(nodeId: NodeExecutionId) {
   }
 }
 
+function resolveNodeType(nodeId: NodeExecutionId): string | undefined {
+  const rootGraph = useApp().rootGraphOrUndefined
+  return rootGraph ? getNodeByExecutionId(rootGraph, nodeId)?.type : undefined
+}
+
 function nodeIdsOf(nodeTypes: readonly MissingNodeType[]): string[] {
   return nodeTypes.flatMap((nodeType) =>
     typeof nodeType === 'string' || nodeType.nodeId == null
@@ -796,21 +801,23 @@ export function useErrorGroups(
 
   function buildNodeWarningGroups(filterBySelection = false): ErrorGroup[] {
     const cards = Object.entries(executionErrorStore.lastNodeWarnings ?? {})
-      .flatMap(([rawNodeId, message]) => {
+      .flatMap(([rawNodeId, messages]) => {
         const nodeId = tryNormalizeNodeExecutionId(rawNodeId)
         if (!nodeId) return []
         if (filterBySelection && !isErrorInSelection(nodeId)) return []
-        const card = createErrorCard(nodeId, rawNodeId, 'warning')
-        return [{ ...card, errors: [{ message }] }]
+        const classType = resolveNodeType(nodeId) ?? rawNodeId
+        const card = createErrorCard(nodeId, classType, 'warning')
+        return [{ ...card, errors: messages.map((message) => ({ message })) }]
       })
       .sort(compareNodeId)
     if (!cards.length) return []
     return [
       {
         type: 'execution' as const,
-        severity: 'missing' as const,
+        severity: 'warning' as const,
         groupKey: 'execution:node_warning',
         displayTitle: t('rightSidePanel.nodeWarningsTitle', cards.length),
+        displayMessage: t('rightSidePanel.warningsFromRun'),
         count: cards.length,
         cards,
         priority: 4,
