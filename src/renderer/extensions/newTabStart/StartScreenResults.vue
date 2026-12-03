@@ -15,72 +15,39 @@
       <i class="icon-[lucide--loader-circle] animate-spin" aria-hidden="true" />
       {{ t('newTabStart.finding') }}
     </p>
-
-    <div v-else class="flex min-h-0 flex-col overflow-y-auto">
-      <p
-        v-if="!hasRows"
-        role="status"
-        :class="cn(SECTION_LABEL, 'px-2 pt-2 pb-1')"
-      >
-        {{ t('newTabStart.noMatches') }}
-      </p>
-      <section v-if="results.recent.length" class="flex flex-col">
-        <h2 :class="cn(SECTION_LABEL, 'px-2 pt-2 pb-1')">
-          {{ t('newTabStart.recent') }}
-        </h2>
-        <StartScreenRecentResult
-          v-for="row in results.recent"
-          :key="row.key"
-          :row
-          :active="isActive({ kind: 'recent', row })"
-          @hover="emit('highlight', { kind: 'recent', row })"
-          @select="emit('pick', { kind: 'recent', row })"
-        />
-      </section>
-      <section v-if="results.templates.length" class="flex flex-col">
-        <h2 :class="cn(SECTION_LABEL, 'px-2 pb-1', templatesLabelGap)">
-          {{ t('newTabStart.templates') }}
-        </h2>
-        <StartScreenTemplateResult
-          v-for="template in results.templates"
-          :key="template.name"
-          :template
-          :active="isActive({ kind: 'template', template })"
-          :loading="busyTemplateId === template.name"
-          @hover="emit('highlight', { kind: 'template', template })"
-          @select="emit('pick', { kind: 'template', template })"
-        />
-      </section>
-    </div>
-
+    <StartScreenResultSections
+      v-else
+      :results
+      :active-target
+      :busy-template-id
+      @pick="emit('pick', $event)"
+      @highlight="emit('highlight', $event)"
+    />
     <template v-if="!isPending && canAskAgent">
       <div class="my-1 h-px shrink-0 bg-border" aria-hidden="true" />
       <StartScreenAgentRow
         :query
-        :active="isActive({ kind: 'agent' })"
+        :active="sameTarget(activeTarget, AGENT)"
         :busy="isOpeningAgent"
-        @hover="emit('highlight', { kind: 'agent' })"
-        @select="emit('pick', { kind: 'agent' })"
+        @hover="emit('highlight', AGENT)"
+        @select="emit('pick', AGENT)"
       />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import StartScreenAgentRow from './StartScreenAgentRow.vue'
-import StartScreenRecentResult from './StartScreenRecentResult.vue'
-import StartScreenTemplateResult from './StartScreenTemplateResult.vue'
-import { SECTION_LABEL } from './startScreenStyles'
+import StartScreenResultSections from './StartScreenResultSections.vue'
 import type {
   StartScreenResults,
   StartScreenTarget
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
+
+const AGENT: StartScreenTarget = { kind: 'agent' }
 
 const {
   query,
@@ -106,16 +73,4 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-
-const hasRows = computed(
-  () => results.recent.length > 0 || results.templates.length > 0
-)
-
-const templatesLabelGap = computed(() =>
-  results.recent.length ? 'pt-5' : 'pt-2'
-)
-
-function isActive(target: StartScreenTarget): boolean {
-  return sameTarget(activeTarget, target)
-}
 </script>
