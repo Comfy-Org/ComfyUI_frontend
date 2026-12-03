@@ -157,3 +157,20 @@ describe('wireScene and reroutes', () => {
     expect(wireScene(canvas, graph)).not.toBe(before)
   })
 })
+
+describe('wireScene and link ends', () => {
+  it.for([
+    { change: 'the input slot a link ends at', key: 'target_slot' },
+    { change: 'the output slot a link starts at', key: 'origin_slot' }
+  ] as const)('changes with $change', ({ key }) => {
+    const graph = new LGraph()
+    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    linkedPair(graph, 0)
+    const link = graph.links.values().next().value!
+    const before = wireScene(canvas, graph)
+
+    link[key] = 3
+
+    expect(wireScene(canvas, graph)).not.toBe(before)
+  })
+})

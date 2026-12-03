@@ -27,7 +27,7 @@ describe('Layer', () => {
     const shown = picture()
     layer.keep('0,0', shown)
     for (let index = 1; index < 24; index++) layer.keep(`${index},0`, picture())
-    layer.touch('0,0', shown)
+    layer.touch('0,0')
     layer.keep('24,0', picture())
 
     expect(layer.tiles.has('0,0')).toBe(true)
@@ -51,5 +51,22 @@ describe('Layer', () => {
     const tile = picture()
     release(tile)
     expect(tile.surface?.width).toBe(0)
+  })
+
+  it('ignores touching a tile it does not hold', () => {
+    const layer = new Layer(1, 1024)
+    layer.touch('5,5')
+
+    expect(layer.tiles.size).toBe(0)
+  })
+
+  it('keeps a picture that is stored again under the same key drawable', () => {
+    const layer = new Layer(1, 1024)
+    const tile = picture()
+    layer.keep('0,0', tile)
+    layer.keep('0,0', tile)
+
+    expect(layer.tiles.get('0,0')).toBe(tile)
+    expect(tile.surface?.width).toBe(8)
   })
 })

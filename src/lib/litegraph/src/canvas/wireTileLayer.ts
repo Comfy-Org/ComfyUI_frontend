@@ -27,13 +27,20 @@ export class Layer {
   }
 
   /** Marks a tile as just used, so the least recently shown tiles are dropped first. */
-  touch(key: string, picture: TilePicture): void {
+  touch(key: string): void {
+    const picture = this.tiles.get(key)
+    if (!picture) return
     this.tiles.delete(key)
     this.tiles.set(key, picture)
   }
 
   keep(key: string, picture: TilePicture): void {
-    release(this.tiles.get(key))
+    const old = this.tiles.get(key)
+    if (old === picture) {
+      this.touch(key)
+      return
+    }
+    release(old)
     this.tiles.delete(key)
     this.tiles.set(key, picture)
     for (const [oldest, dropped] of this.tiles) {

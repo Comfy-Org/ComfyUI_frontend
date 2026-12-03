@@ -148,7 +148,10 @@ export function wireScene(lgCanvas: LGraphCanvas, graph: Graph): number {
     parts.push(
       link.id,
       link.origin_id,
+      link.origin_slot,
       link.target_id,
+      link.target_slot,
+      link.parentId,
       String(link.type),
       String(link.color)
     )
