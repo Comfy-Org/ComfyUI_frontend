@@ -21,6 +21,7 @@ import {
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   advanceBuild,
+  followingListed,
   forgetBuild,
   holdsFrame,
   isAbout,
@@ -30,6 +31,7 @@ import {
   isStale,
   keepBuild,
   keepParked,
+  listedBuildStage,
   readKeptBuild,
   readParked,
   startFollowing
@@ -113,6 +115,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   )
   let buildNotice: ToastId | undefined
   let parked: ParkedBuild[] = []
+  const toldReleases = new Set<string>()
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
   let stopBridge: (() => void) | undefined
@@ -422,6 +425,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellListedFailure(failed: FollowedBuild, id: ToastId) {
+    toldReleases.add(failed.releaseId)
     const message = {
       type: 'deploy-failed' as const,
       deploymentId: failed.deploymentId,
@@ -439,6 +443,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellStale(stale: FollowedBuild, id: ToastId) {
+    toldReleases.add(stale.releaseId)
     reflectInBuildModels(stale, {
       type: 'build-failed',
       releaseId: stale.releaseId,
@@ -508,7 +513,19 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         { ...current, deploymentId: landed.deployment_id },
         buildNotice
       )
+    else if (isListedDeploying(current))
+      settle({ ...current, stage: 'deploying' })
     else checkUnsettled(current, buildNotice)
+  }
+
+  function isListedDeploying(current: FollowedBuild): boolean {
+    if (current.stage !== 'building' || !current.deploymentId) return false
+    const listed = useDeploymentPickStore().deployments.find(
+      (deployment) =>
+        deployment.deployment_id === current.deploymentId &&
+        deployment.release_id === current.releaseId
+    )
+    return !!listed && listedBuildStage(listed) === 'deploying'
   }
 
   function checkWhileQuiet() {
@@ -549,6 +566,36 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     mountFollow(kept, origin)
     isHidden.value = true
     if (!showBuildModels(kept)) noticeBuildStarted(kept, notice)
+    checkWhileQuiet()
+    return true
+  }
+
+  function listedInFlight(owner: BuildOwner): FollowedBuild[] {
+    const now = Date.now()
+    return useDeploymentPickStore()
+      .deployments.filter(
+        (deployment) => !toldReleases.has(deployment.release_id)
+      )
+      .map((deployment) => followingListed(deployment, owner, now))
+      .filter((listed) => listed !== null)
+      .sort((a, b) => b.startedAt - a.startedAt)
+  }
+
+  function followListed(): boolean {
+    if (resume()) return true
+    const origin = platformFrameOrigin()
+    if (!isResumable() || origin === null) return false
+    if (session.value || build.value || parked.length > 0) return false
+    const [newest, ...others] = listedInFlight(currentOwner())
+    if (!newest) return false
+    setParked(
+      others.map((waiting) => ({ build: waiting, notice: ownNotice() }))
+    )
+    build.value = newest
+    nextBuildNotice()
+    keepBuild(newest)
+    mountFollow(newest, origin)
+    isHidden.value = true
     checkWhileQuiet()
     return true
   }
@@ -628,6 +675,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellReady(done: FollowedBuild, id: ToastId) {
+    toldReleases.add(done.releaseId)
     const pickStore = useDeploymentPickStore()
     const runsHere =
       done.kind === 'update' &&
@@ -682,7 +730,10 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function settle(next: FollowedBuild) {
     build.value = next
     if (isInFlight(next)) keepBuild(next)
-    else forgetBuild()
+    else {
+      toldReleases.add(next.releaseId)
+      forgetBuild()
+    }
   }
 
   function reportFailure(
@@ -839,6 +890,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     isResumable,
     open,
     resume,
+    followListed,
     attach,
     reveal,
     dismiss,

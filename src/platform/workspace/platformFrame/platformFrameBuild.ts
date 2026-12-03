@@ -30,10 +30,17 @@ export interface FollowedBuild extends BuildOwner {
   startedAt: number
 }
 
-type RunningRelease = Pick<
-  z.infer<typeof zWorkspaceDeployment>,
-  'release_id' | 'release_version'
->
+type ListedDeployment = z.infer<typeof zWorkspaceDeployment>
+
+type RunningRelease = Pick<ListedDeployment, 'release_id' | 'release_version'>
+
+const LISTED_BUILD_STAGES: Partial<
+  Record<ListedDeployment['status'], BuildStage>
+> = {
+  queued: 'building',
+  provisioning: 'deploying',
+  starting: 'deploying'
+}
 
 export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
@@ -61,6 +68,38 @@ export function startFollowing(
     stage: 'building',
     progress: null,
     startedAt: Date.now()
+  }
+}
+
+export function listedBuildStage(
+  deployment: ListedDeployment
+): BuildStage | null {
+  return LISTED_BUILD_STAGES[deployment.status] ?? null
+}
+
+export function followingListed(
+  deployment: ListedDeployment,
+  owner: BuildOwner,
+  now = Date.now()
+): FollowedBuild | null {
+  const stage = listedBuildStage(deployment)
+  const startedAt = Date.parse(deployment.created_at)
+  if (!stage || !Number.isFinite(startedAt) || isStale({ startedAt }, now))
+    return null
+  return {
+    ...owner,
+    kind: 'new',
+    buildId: deployment.build_id ?? '',
+    deploymentId: deployment.deployment_id,
+    deploymentName: deployment.deployment_name || deployment.build_name || '',
+    ...(deployment.build_name ? { buildName: deployment.build_name } : {}),
+    releaseId: deployment.release_id,
+    version: deployment.release_version ?? 0,
+    previousReleaseId: null,
+    previousVersion: null,
+    stage,
+    progress: null,
+    startedAt
   }
 }
 
@@ -239,7 +278,10 @@ export function readKeptBuild(): FollowedBuild | null {
   return parsed.data
 }
 
-export function isStale(build: FollowedBuild, now = Date.now()): boolean {
+export function isStale(
+  build: Pick<FollowedBuild, 'startedAt'>,
+  now = Date.now()
+): boolean {
   return now - build.startedAt > KEPT_BUILD_MAX_AGE_MS
 }
 

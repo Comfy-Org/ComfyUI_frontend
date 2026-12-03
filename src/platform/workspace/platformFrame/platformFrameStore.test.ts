@@ -2318,3 +2318,202 @@ describe('following a build after the dialog closes', () => {
     })
   })
 })
+
+describe('following a build another editor started', () => {
+  const NOW = Date.parse('2026-12-03T10:00:00Z')
+
+  const BUILDING: Deployment = {
+    deployment_id: 'dep-7',
+    deployment_name: 'face-swap',
+    release_id: 'r-7',
+    build_id: 'b-7',
+    build_name: 'face-swap',
+    release_version: 1,
+    status: 'queued',
+    can_start: false,
+    created_at: '2026-12-03T09:50:00Z'
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+  })
+
+  function listedOnLoad(items: Deployment[]) {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing(items)
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    return { pickStore, load }
+  }
+
+  it('follows a new deployment the listing shows building, hidden at step=follow', () => {
+    listedOnLoad([RUNNING, BUILDING])
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(true)
+
+    expect(query(store.session?.url ?? '')).toEqual({
+      step: 'follow',
+      release: 'r-7',
+      version: '1',
+      workspace: 'ws-1',
+      parent: window.location.origin
+    })
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(store.build).toMatchObject({
+      kind: 'new',
+      deploymentId: 'dep-7',
+      deploymentName: 'face-swap',
+      releaseId: 'r-7',
+      stage: 'building'
+    })
+  })
+
+  it('shows the progress its frame sends', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      {
+        type: 'build-progress',
+        releaseId: 'r-7',
+        step: 3,
+        of: 7,
+        label: 'Installing nodes'
+      },
+      frame
+    )
+
+    expect(store.build?.progress).toMatchObject({ step: 3, of: 7 })
+  })
+
+  it('follows a deployment the listing shows starting as deploying', () => {
+    listedOnLoad([{ ...BUILDING, status: 'provisioning' }])
+    const store = usePlatformFrameStore()
+
+    store.followListed()
+
+    expect(store.build).toMatchObject({ stage: 'deploying' })
+  })
+
+  it('tells the build is ready once the listing shows it ready', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'face-swap is ready' })
+    ])
+  })
+
+  it('moves to deploying when the listing shows the deployment starting', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'starting' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ stage: 'deploying' })
+  })
+
+  it('follows the newest and keeps polling the others', async () => {
+    const OLDER: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-6',
+      deployment_name: 'older',
+      release_id: 'r-6',
+      created_at: '2026-12-03T09:40:00Z'
+    }
+    const { pickStore, load } = listedOnLoad([OLDER, BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...OLDER, status: 'ready' }, BUILDING])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7' })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'older is ready' })
+    ])
+  })
+
+  it.for<{ label: string; items: Deployment[] }>([
+    { label: 'the listing shows nothing starting', items: [RUNNING] },
+    {
+      label: 'the starting deployment is older than a build can run',
+      items: [{ ...RUNNING, status: 'queued' }]
+    }
+  ])('follows nothing when $label', ({ items }) => {
+    listedOnLoad(items)
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+    expect(store.session).toBeNull()
+  })
+
+  it('leaves an open frame alone', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    const before = store.session
+
+    expect(store.followListed()).toBe(false)
+    expect(store.session).toBe(before)
+  })
+
+  it('does not follow a build again once it has told its outcome', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame
+    )
+    store.close()
+    load.mockResolvedValue()
+    pickStore.state = listing([BUILDING])
+
+    expect(store.followListed()).toBe(false)
+  })
+
+  it('resumes the build this tab kept rather than one from the listing', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    sessionStorage.setItem(
+      KEPT_BUILD_KEY,
+      JSON.stringify({
+        kind: 'update',
+        buildId: 'b-1',
+        accountId: 'uid-ana',
+        workspaceId: 'ws-1',
+        deploymentId: 'dep-1',
+        deploymentName: 'portrait-upscale',
+        releaseId: 'r-2',
+        version: 2,
+        previousReleaseId: 'r-1',
+        previousVersion: 1,
+        stage: 'building',
+        progress: null,
+        startedAt: NOW - 60_000
+      })
+    )
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ kind: 'update', releaseId: 'r-2' })
+  })
+})
