@@ -820,10 +820,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const conflictUnconfirmedReports = new Set<string>()
   const approvalRecoveryAttempts = new Set<string>()
   const approvalRecoveryOutcomes = new Set<string>()
+  const approvalRecoverySkips = new Set<string>()
   const lateAskReports = new Map<
     string,
     {
       threadId: string
+      askId: string
       messageId: string
       turn: LiveTurn
       cause: RecoveryCause
@@ -925,6 +927,15 @@ export function useAgentSession(deps: AgentSessionDeps) {
       if (threadId !== undefined && scheduled.threadId !== threadId) continue
       clearTimeout(scheduled.timer)
       lateAskReports.delete(key)
+      // The card was already redrawn; only the wait for a late frame is cut
+      // short, so the attempt still gets its outcome.
+      if (scheduled.trackRunApproval)
+        trackApprovalRecoveryOutcome(
+          scheduled.askId,
+          scheduled.turn,
+          scheduled.cause,
+          'restored'
+        )
     }
   }
 
@@ -5337,7 +5348,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
     ) {
       if (trackRunApproval && cause === 'reconnect')
-        trackApprovalRecoveryOutcome(pendingAsk.ask_id, turn, cause, 'retired')
+        trackRetiredApprovalSkipped(pendingAsk.ask_id, turn, cause)
       return
     }
     if (!shouldRestoreApproval(turn, pendingAsk, snapshotConfirmed)) return
@@ -5367,6 +5378,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     recordDeliveredAsk(pendingAsk.ask_id)
     if (!wasDeliveredBefore)
       reportRestoredApproval(turn, pendingAsk.ask_id, cause, trackRunApproval)
+    else if (trackRunApproval)
+      trackApprovalRecoveryOutcome(pendingAsk.ask_id, turn, cause, 'restored')
   }
 
   function trackApprovalRecoveryAttempted(
@@ -5395,6 +5408,20 @@ export function useAgentSession(deps: AgentSessionDeps) {
       turn_id: recoveryTelemetryTurnId(turn),
       cause,
       outcome
+    })
+  }
+
+  function trackRetiredApprovalSkipped(
+    askId: string,
+    turn: LiveTurn,
+    cause: RecoveryCause
+  ): void {
+    if (!recordAnswerReport(approvalRecoverySkips, askId)) return
+    useTelemetry()?.trackAgentRunApprovalRecoverySkipped({
+      ask_id: askId,
+      turn_id: recoveryTelemetryTurnId(turn),
+      cause,
+      reason: 'retired'
     })
   }
 
@@ -5436,6 +5463,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     withdrawLateAskReport(turn.threadId, askId)
     lateAskReports.set(key, {
       threadId: turn.threadId,
+      askId,
       messageId: turn.messageId,
       turn,
       cause,

@@ -60,6 +60,7 @@ import type {
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
+  AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
   AgentRunModeChangedMetadata,
@@ -1018,6 +1019,15 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
   ): void {
     this.trackEvent(
       TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+      metadata
+    )
+  }
+
+  trackAgentRunApprovalRecoverySkipped(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED,
       metadata
     )
   }

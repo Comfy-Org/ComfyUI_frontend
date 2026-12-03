@@ -1471,7 +1471,6 @@ export type AgentRunApprovalRecoveryOutcome =
   | 'restored'
   | 'superseded'
   | 'not_found'
-  | 'retired'
 export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   string,
   unknown
@@ -1480,6 +1479,16 @@ export interface AgentRunApprovalRecoveryOutcomeMetadata extends Record<
   turn_id: string
   cause: AgentRunApprovalRecoveryCause
   outcome: AgentRunApprovalRecoveryOutcome
+}
+/** Recovery deliberately left an ask alone, so it never counts as an attempt. */
+export interface AgentRunApprovalRecoverySkippedMetadata extends Record<
+  string,
+  unknown
+> {
+  ask_id: string
+  turn_id: string
+  cause: AgentRunApprovalRecoveryCause
+  reason: 'retired'
 }
 export interface AgentRunModeChangedMetadata extends Record<string, unknown> {
   from: AgentRunMode['mode']
@@ -2052,6 +2061,9 @@ export interface TelemetryProvider {
   trackAgentRunApprovalRecoveryOutcome?(
     metadata: AgentRunApprovalRecoveryOutcomeMetadata
   ): void
+  trackAgentRunApprovalRecoverySkipped?(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void
   trackAgentRunModeChanged?(metadata: AgentRunModeChangedMetadata): void
   trackAgentThreadStarted?(metadata: AgentThreadStartedMetadata): void
   trackAgentConsentNotOffered?(metadata: AgentConsentNotOfferedMetadata): void
@@ -2255,6 +2267,8 @@ export const TelemetryEvents = {
     'app:agent_run_approval_recovery_attempted',
   AGENT_RUN_APPROVAL_RECOVERY_OUTCOME:
     'app:agent_run_approval_recovery_outcome',
+  AGENT_RUN_APPROVAL_RECOVERY_SKIPPED:
+    'app:agent_run_approval_recovery_skipped',
   AGENT_RUN_MODE_CHANGED: 'app:agent_run_mode_changed',
   AGENT_THREAD_STARTED: 'app:agent_thread_started',
   AGENT_CONSENT_NOT_OFFERED: 'app:agent_consent_not_offered',
