@@ -7,7 +7,7 @@ import { useAskAgentAboutIssues } from './useAskAgentAboutIssues'
 export function createAskAgentPort(): AskAgentPort {
   return {
     canAskAgent: computed(() => useAgentPanelStore().enabled),
-    askAgentAboutIssues: (context) =>
-      useAskAgentAboutIssues().askAgentAboutIssues(context)
+    askAgentAboutIssues: (context, options) =>
+      useAskAgentAboutIssues().askAgentAboutIssues(context, options)
   }
 }

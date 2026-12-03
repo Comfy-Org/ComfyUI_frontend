@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI מפעיל את הסוכן: {reason}",
     "errorContext": {
       "allLabel": "כל הבעיות",
-      "draftBlocked": "תחילה שלח או נקה את ההודעה הנוכחית שלך, ולאחר מכן שאל את הסוכן לגבי שגיאות אלה.",
       "noOriginWorkflow": "שגיאות אלה לא הגיעו מתהליך העבודה הפתוח, ולכן לא צורף דבר.",
       "problemCount": "בעיה אחת: {count} | {count} בעיות",
       "remove": "הסר בעיה מצורפת",

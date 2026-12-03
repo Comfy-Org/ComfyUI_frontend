@@ -118,9 +118,11 @@ import { useApp as useAppInstance } from '@/scripts/appInstance'
 import { useApp } from '@/scripts/appRegistry'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useJobModelDownloadStore } from '@/stores/jobModelDownloadStore'
+import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useDialogStore } from '@/stores/dialogStore'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -168,6 +170,21 @@ const {
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
+vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
+  spy: true
+})
+
+const distribution = vi.hoisted(() => ({
+  isCloud: undefined as boolean | undefined
+}))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  DISTRIBUTION: __DISTRIBUTION__,
+  isDesktop: __DISTRIBUTION__ === 'desktop',
+  isNightly: __IS_NIGHTLY__,
+  get isCloud() {
+    return distribution.isCloud ?? __DISTRIBUTION__ === 'cloud'
+  }
+}))
 
 vi.mock(
   import('@/platform/workflow/validation/composables/useWorkflowValidation'),
@@ -3267,24 +3284,94 @@ describe('ComfyApp', () => {
   })
 
   describe('queuePrompt', () => {
-    function prepareEmptyPromptQueue() {
+    function prepareEmptyPromptQueue(target = app, graph = new LGraph()) {
       const workflow = new ComfyWorkflow({
         path: 'workflows/review.json',
         modified: 0,
         size: 0
       })
-      const graph = new LGraph()
-      Reflect.set(app, 'rootGraphInternal', graph)
-      onTestFinished(attachLegacyUI(app))
+      Reflect.set(target, 'rootGraphInternal', graph)
+      onTestFinished(attachLegacyUI(target))
       workflow.adoptGraph(graph)
       useWorkflowStore().activeWorkflow = markLoaded(workflow)
-      vi.spyOn(app, 'graphToPrompt').mockResolvedValue({
+      vi.spyOn(target, 'graphToPrompt').mockResolvedValue({
         output: {},
         workflow: createWorkflowGraphData()
       })
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
+      prepareEmptyPromptQueue()
+      let resolveFirst!: (value: { prompt_id: string }) => void
+      const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValue({ prompt_id: 'job-next' })
+
+      const submission = app.queuePrompt(11)
+      await vi.waitFor(() => expect(queuePrompt).toHaveBeenCalledOnce())
+      await expect(app.queuePrompt(22)).resolves.toBe(false)
+      await expect(app.queuePrompt(33)).resolves.toBe(false)
+      expect(queuePrompt).toHaveBeenCalledOnce()
+
+      resolveFirst({ prompt_id: 'job-first' })
+      await expect(submission).resolves.toBe(true)
+
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
+        11, 33, 22
+      ])
+      expect(
+        vi
+          .mocked(api.dispatchCustomEvent)
+          .mock.calls.filter(([event]) => event === 'promptQueued')
+      ).toEqual([
+        ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 33, batchCount: 1, requestId: 3 }],
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+      ])
+    })
+
+    it('keeps pending submissions and request IDs independent for each app instance', async () => {
+      prepareEmptyPromptQueue()
+      const secondApp = new ComfyApp()
+      secondApp.canvas = mockCanvas
+      prepareEmptyPromptQueue(secondApp, app.rootGraph)
+      let resolveFirst!: (value: { prompt_id: string }) => void
+      const firstResponse = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const queuePrompt = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(firstResponse)
+        .mockResolvedValue({ prompt_id: 'job-next' })
+
+      const submission = app.queuePrompt(11)
+      await vi.waitFor(() => expect(queuePrompt).toHaveBeenCalledOnce())
+      await expect(app.queuePrompt(22)).resolves.toBe(false)
+      await expect(secondApp.queuePrompt(33)).resolves.toBe(true)
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([11, 33])
+
+      resolveFirst({ prompt_id: 'job-first' })
+      await expect(submission).resolves.toBe(true)
+
+      expect(queuePrompt.mock.calls.map(([number]) => number)).toEqual([
+        11, 33, 22
+      ])
+      expect(
+        vi
+          .mocked(api.dispatchCustomEvent)
+          .mock.calls.filter(([event]) => event === 'promptQueued')
+      ).toEqual([
+        ['promptQueued', { number: 33, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 11, batchCount: 1, requestId: 1 }],
+        ['promptQueued', { number: 22, batchCount: 1, requestId: 2 }]
+      ])
+    })
 
     function addSeedNode(graph: LGraph) {
       vi.mocked(executeWidgetsCallback).mockReset()
@@ -4194,6 +4281,77 @@ describe('ComfyApp', () => {
       })
     })
 
+    it.for([
+      { enabled: true, dialogCount: 1 },
+      { enabled: false, dialogCount: 0 }
+    ])(
+      'routes a served subscription refusal with new billing UX enabled=$enabled',
+      async ({ enabled, dialogCount }) => {
+        prepareEmptyPromptQueue()
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
+        const refusal = {
+          type: 'PAYMENT_REQUIRED',
+          message: 'Run refused',
+          details: '',
+          reason: 'subscription_inactive'
+        }
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError({ error: refusal, node_errors: {} })
+        )
+        vi.mocked(
+          useBillingDialogs().showSubscriptionRequiredDialog
+        ).mockResolvedValueOnce(true)
+
+        await app.queuePrompt(0)
+
+        expect(
+          useBillingDialogs().showSubscriptionRequiredDialog
+        ).toHaveBeenCalledTimes(dialogCount)
+      }
+    )
+
+    it.for([
+      { cloud: true, enabled: true, reason: 'manual_block' },
+      { cloud: true, enabled: false, reason: undefined },
+      { cloud: false, enabled: true, reason: undefined }
+    ])(
+      'retains a served run-block reason with cloud=$cloud and new billing UX enabled=$enabled',
+      async ({ cloud, enabled, reason }) => {
+        distribution.isCloud = cloud
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        prepareEmptyPromptQueue()
+        useRemoteConfigStore().acceptConfig(
+          { billing_new_ux_enabled: enabled },
+          false
+        )
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError({
+            error: {
+              type: 'PAYMENT_REQUIRED',
+              message: 'Run refused',
+              details: '',
+              reason: 'manual_block'
+            },
+            node_errors: {}
+          })
+        )
+
+        await app.queuePrompt(0)
+
+        expect(useExecutionErrorStore().lastPromptError).toEqual({
+          type: 'PAYMENT_REQUIRED',
+          message: 'Run refused',
+          details: '',
+          reason
+        })
+      }
+    )
+
     it('reports no refusal type when the server sent none', async () => {
       prepareEmptyPromptQueue()
       vi.spyOn(api, 'queuePrompt').mockRejectedValue(
@@ -4727,6 +4885,97 @@ describe('ComfyApp', () => {
 
       await expect(firstQueue).resolves.toBe(true)
       expect(useExecutionErrorStore().lastNodeErrors).toBeNull()
+    })
+
+    describe('a hard-cap budget refusal', () => {
+      const ownerCapRefusal = {
+        error_type: 'budget_exceeded',
+        denied_reason: 'workspace_cap_exceeded',
+        error: {
+          type: 'PAYMENT_REQUIRED',
+          message: 'A workspace budget has been reached.',
+          details: '',
+          reason: 'budget_exceeded'
+        },
+        budget: {
+          scope_kind: 'workspace',
+          resets_at: '2026-12-15T12:00:00Z',
+          set_by: 'u1',
+          spent_credits: 50000,
+          limit_credits: 50000
+        },
+        node_errors: {}
+      }
+
+      function refuseRun(
+        response: Record<string, unknown>,
+        {
+          onCloud,
+          hardCapsEnabled
+        }: { onCloud: boolean; hardCapsEnabled: boolean },
+        status = 402
+      ) {
+        distribution.isCloud = onCloud
+        vi.mocked(useBillingCapabilities).mockClear()
+        onTestFinished(() => {
+          distribution.isCloud = undefined
+        })
+        useRemoteConfigStore().acceptConfig(
+          {
+            billing_new_ux_enabled: true,
+            workspace_budgets_hard_caps_enabled: hardCapsEnabled
+          },
+          false
+        )
+        prepareEmptyPromptQueue()
+        vi.spyOn(api, 'queuePrompt').mockRejectedValue(
+          new PromptExecutionError(response, status)
+        )
+      }
+
+      const budgetRefusalDialogOpen = () =>
+        useDialogStore().isDialogOpen('budget-refusal')
+
+      it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      const unchangedRunError = {
+        type: 'PAYMENT_REQUIRED',
+        message: 'A workspace budget has been reached.',
+        details: ''
+      }
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false },
+          { ...unchangedRunError, reason: 'budget_exceeded' }
+        ],
+        [
+          'off Cloud',
+          { onCloud: false, hardCapsEnabled: true },
+          unchangedRunError
+        ]
+      ] as const)(
+        'keeps an Owner refusal in the unchanged run error %s',
+        async ([, gate, runError]) => {
+          refuseRun(ownerCapRefusal, gate)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useBillingCapabilities).not.toHaveBeenCalled()
+          expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
+            runError
+          )
+        }
+      )
     })
   })
 
@@ -7652,7 +7901,6 @@ describe('ComfyApp', () => {
   })
 
   describe('drop handler', () => {
-    // The test environment's DragEvent ignores MouseEvent init fields
     function createDropEvent({ altKey }: { altKey: boolean }): DragEvent {
       return Object.assign(new DragEvent('drop'), { altKey })
     }

@@ -334,7 +334,7 @@ import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/wi
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@/utils/resultItem'
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
   stripGraphPrefix,
   useWidgetValueStore
@@ -794,9 +794,10 @@ const nodeOutputs = useNodeOutputStore()
 
 function resolveLGraphNode() {
   const locatorId = nodeLocatorId.value
-  if (!locatorId) return null
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!locatorId || !rootGraph) return null
 
-  return getNodeByLocatorId(useApp().rootGraph, locatorId)
+  return getNodeByLocatorId(rootGraph, locatorId)
 }
 
 const lgraphNode = computed(resolveLGraphNode)
