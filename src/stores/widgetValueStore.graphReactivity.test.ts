@@ -1,6 +1,4 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, watch } from 'vue'
 
 import { BaseWidget, LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -11,14 +9,10 @@ import {
 import { linkedWidgetedInputs } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { app } from '@/scripts/app'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { widgetId } from '@/types/widgetId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 describe('Node Reactivity', () => {
-  beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
-  })
-
   function createTestGraph() {
     const graph = new LGraph()
     const node = new LGraphNode('test')
@@ -79,10 +73,6 @@ describe('Node Reactivity', () => {
 })
 
 describe('Widget input link reactivity', () => {
-  beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
-  })
-
   function createWidgetInputGraph() {
     const graph = new LGraph()
     const node = new LGraphNode('test')
@@ -103,8 +93,8 @@ describe('Widget input link reactivity', () => {
   it('exposes linked widget input slots through the live node inputs', () => {
     const { node } = createWidgetInputGraph()
 
-    expect(node.inputs?.[0]?.widget?.name).toBe('prompt')
-    expect(node.inputs?.[0]?.link).not.toBeNull()
+    expect(node.inputs[0].widget?.name).toBe('prompt')
+    expect(node.inputs[0].link).not.toBeNull()
   })
 
   it('marks a widget input slot as linked when connected to a SubgraphInput', () => {
@@ -119,7 +109,7 @@ describe('Widget input link reactivity', () => {
 
     expect(subgraph.inputNode.slots[0].connect(input, node)).not.toBeNull()
 
-    expect(node.inputs?.[0]?.link).not.toBeNull()
+    expect(node.inputs[0].link).not.toBeNull()
     expect(
       linkedWidgetedInputs(node.id, node.inputs, graphScopeOf(subgraph)).map(
         (s) => s.name
@@ -150,20 +140,13 @@ describe('Widget input link reactivity', () => {
 
     expect(valueState?.name).toBe('value')
     expect(valueState?.value).toBe('hello')
-    expect(renderState).toMatchObject({
-      hasLayoutSize: false,
-      isDOMWidget: false
-    })
+    expect(renderState).toMatchObject({ isDOMWidget: false })
     expect(renderState).not.toHaveProperty('sourceWidgetName')
     expect(subgraphNode.inputs[0].widget?.name).toBe('value')
   })
 })
 
 describe('Nested promoted widget mapping', () => {
-  beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
-  })
-
   it('maps store identity to deepest concrete widget for two-layer promotions', () => {
     const subgraphA = createTestSubgraph({
       inputs: [{ name: 'a_input', type: '*' }]
@@ -204,20 +187,21 @@ describe('Nested promoted widget mapping', () => {
         { name: 'second_seed', type: '*' }
       ]
     })
+    const [firstSeed, secondSeed] = subgraph.inputs
 
     const firstNode = new LGraphNode('FirstNode')
     const firstInput = firstNode.addInput('seed', '*')
     firstNode.addWidget('number', 'seed', 1, () => undefined)
     firstInput.widget = { name: 'seed' }
     subgraph.add(firstNode)
-    subgraph.inputNode.slots[0].connect(firstInput, firstNode)
+    firstSeed.connect(firstInput, firstNode)
 
     const secondNode = new LGraphNode('SecondNode')
     const secondInput = secondNode.addInput('seed', '*')
     secondNode.addWidget('number', 'seed', 2, () => undefined)
     secondInput.widget = { name: 'seed' }
     subgraph.add(secondNode)
-    subgraph.inputNode.slots[1].connect(secondInput, secondNode)
+    secondSeed.connect(secondInput, secondNode)
 
     const subgraphNode = createTestSubgraphNode(subgraph, { id: 100 })
     const graph = subgraphNode.graph as LGraph
@@ -233,10 +217,6 @@ describe('Nested promoted widget mapping', () => {
   })
 })
 describe('Promoted widget render state', () => {
-  beforeEach(() => {
-    setActivePinia(createTestingPinia({ stubActions: false }))
-  })
-
   it('registers plain render metadata for promoted widgets', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'ckpt_input', type: '*' }]
@@ -267,10 +247,7 @@ describe('Promoted widget render state', () => {
       widgetId(graph.id, subgraphNode.id, 'ckpt_input')
     )
 
-    expect(renderState).toMatchObject({
-      hasLayoutSize: false,
-      isDOMWidget: false
-    })
+    expect(renderState).toMatchObject({ isDOMWidget: false })
     expect(renderState).not.toHaveProperty('sourceWidgetName')
     expect(renderState).not.toHaveProperty('sourceExecutionId')
   })

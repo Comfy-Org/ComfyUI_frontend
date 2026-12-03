@@ -1,16 +1,12 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { notifyLayoutChanges } from '@/renderer/core/canvas/litegraph/notifyLayoutChanges'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { toGroupId } from '@/types/groupId'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
 import { createUuidv4 } from '@/utils/uuid'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-
-beforeEach(() => setActivePinia(createTestingPinia({ stubActions: false })))
 
 function setup() {
   const graph = new LGraph()
@@ -194,42 +190,24 @@ describe('notifyLayoutChanges', () => {
     using context = setup()
     const { graph, node, setDirty } = context
     const offsets = [
-      { index: 0, type: 'input' as const, position: { x: 0, y: 10 } }
+      {
+        index: 0,
+        type: 'input' as const,
+        bounds: { x: 0, y: 10, width: 0, height: 0 }
+      }
     ]
 
-    layoutStore.updateNodeSlotOffsets(
-      graph.rootGraph.id,
-      node.id,
-      offsets,
-      'expanded'
-    )
+    layoutStore.updateNodeSlotOffsets(graph.rootGraph.id, node.id, offsets)
     await vi.waitFor(() => expect(setDirty).toHaveBeenCalledWith(true, true))
     setDirty.mockClear()
 
-    layoutStore.updateNodeSlotOffsets(
-      graph.rootGraph.id,
-      node.id,
-      offsets,
-      'expanded'
-    )
+    layoutStore.updateNodeSlotOffsets(graph.rootGraph.id, node.id, offsets)
     await Promise.resolve()
     expect(setDirty).not.toHaveBeenCalled()
 
-    layoutStore.updateNodeSlotOffsets(
-      graph.rootGraph.id,
-      node.id,
-      [],
-      'collapsed'
-    )
-    await Promise.resolve()
-    expect(setDirty).not.toHaveBeenCalled()
-
-    layoutStore.updateNodeSlotOffsets(
-      graph.rootGraph.id,
-      node.id,
-      [{ ...offsets[0], position: { x: 0, y: 20 } }],
-      'expanded'
-    )
+    layoutStore.updateNodeSlotOffsets(graph.rootGraph.id, node.id, [
+      { ...offsets[0], bounds: { x: 0, y: 20, width: 0, height: 0 } }
+    ])
     await vi.waitFor(() => expect(setDirty).toHaveBeenCalledWith(true, true))
   })
 

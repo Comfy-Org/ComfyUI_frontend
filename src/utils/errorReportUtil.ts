@@ -1,12 +1,22 @@
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
-import type { SystemStats } from '@/schemas/apiSchema'
-import type { SerializedNodeId } from '@/types/nodeId'
+import type { SystemStats } from '@comfyorg/api-client/types'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+
+import {
+  sanitizeArgv,
+  sanitizeDiagnosticText,
+  sanitizeSecrets
+} from '@/platform/telemetry/redact'
+
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { fence, truncate } from './diagnosticReportFormat'
 
 export interface ErrorReportData {
   exceptionType: string
   exceptionMessage: string
   systemStats: SystemStats
-  serverLogs: string
+  serverLogs: unknown
   workflow: ISerialisedGraph
 
   traceback?: string
@@ -14,65 +24,99 @@ export interface ErrorReportData {
   nodeType?: string
 }
 
-/**
- * Generate a report for an error.
- * @param error - The error to report.
- * @returns The report.
- */
+const MAX_JSON_LENGTH = 20000
+const MAX_LOG_CHARS = 40000
+const MAX_SECTION_CHARS = 60000
+
+type ReportSource = 'workflow' | 'system' | 'logs' | 'stack' | 'devices'
+
+function renderSource(source: ReportSource, render: () => string): string {
+  try {
+    return render()
+  } catch {
+    reportError(
+      new Error(`Could not render diagnostic report section: ${source}`),
+      {
+        surface: 'platform',
+        errorType: 'error_rendering_diagnostic_report_source'
+      }
+    )
+    return '_Source unavailable._'
+  }
+}
+
+function redactText(value: string): string {
+  return String(sanitizeSecrets(value))
+}
+
 export function generateErrorReport(error: ErrorReportData): string {
-  // The default JSON workflow has about 3000 characters.
-  const MAX_JSON_LENGTH = 20000
-  const workflowJSONString = JSON.stringify(error.workflow)
-  const workflowText =
-    workflowJSONString.length > MAX_JSON_LENGTH
-      ? 'Workflow too large. Please manually upload the workflow from local file system.'
-      : workflowJSONString
-  const systemStats = error.systemStats
+  const workflow = renderSource('workflow', () => {
+    const serialized = JSON.stringify(sanitizeSecrets(error.workflow))
+    return fence(
+      'json',
+      serialized.length > MAX_JSON_LENGTH
+        ? 'Workflow too large. Please manually upload the workflow from local file system.'
+        : serialized
+    )
+  })
+  const system = renderSource('system', () => {
+    const { system } = error.systemStats
+    return `- **ComfyUI Version:** ${redactText(system.comfyui_version)}
+- **Arguments:** ${sanitizeArgv(system.argv)}
+- **OS:** ${redactText(system.os)}
+- **Python Version:** ${redactText(system.python_version)}
+- **Embedded Python:** ${system.embedded_python}
+- **PyTorch Version:** ${redactText(system.pytorch_version)}`
+  })
+  const logs = renderSource('logs', () => {
+    const rawLogs = error.serverLogs
+    const body =
+      typeof rawLogs === 'string'
+        ? rawLogs
+        : JSON.stringify(sanitizeSecrets(rawLogs), null, 2)
+    return fence('text', truncate(body, MAX_LOG_CHARS))
+  })
+  const stack = renderSource('stack', () =>
+    fence(
+      'text',
+      truncate(
+        sanitizeDiagnosticText(error.traceback || 'No stack trace available'),
+        MAX_SECTION_CHARS
+      )
+    )
+  )
 
   return `
 # ComfyUI Error Report
-${
-  error
-    ? `## Error Details
-- **Node ID:** ${error.nodeId || 'N/A'}
-- **Node Type:** ${error.nodeType || 'N/A'}
-- **Exception Type:** ${error.exceptionType || 'N/A'}
-- **Exception Message:** ${error.exceptionMessage || 'N/A'}
+## Error Details
+- **Node ID:** ${redactText(String(error.nodeId ?? '')) || 'N/A'}
+- **Node Type:** ${redactText(error.nodeType || '') || 'N/A'}
+- **Exception Type:** ${redactText(error.exceptionType || '') || 'N/A'}
+- **Exception Message:** ${sanitizeDiagnosticText(error.exceptionMessage || '') || 'N/A'}
 ## Stack Trace
-\`\`\`
-${error.traceback || 'No stack trace available'}
-\`\`\``
-    : ''
-}
+${stack}
 ## System Information
-- **ComfyUI Version:** ${systemStats.system.comfyui_version}
-- **Arguments:** ${systemStats.system.argv.join(' ')}
-- **OS:** ${systemStats.system.os}
-- **Python Version:** ${systemStats.system.python_version}
-- **Embedded Python:** ${systemStats.system.embedded_python}
-- **PyTorch Version:** ${systemStats.system.pytorch_version}
+${system}
 ## Devices
-${systemStats.devices
-  .map(
-    (device) => `
-- **Name:** ${device.name}
-  - **Type:** ${device.type}
+${renderSource('devices', () =>
+  error.systemStats.devices
+    .map(
+      (device) => `
+- **Name:** ${redactText(device.name)}
+  - **Type:** ${redactText(device.type)}
   - **VRAM Total:** ${device.vram_total}
   - **VRAM Free:** ${device.vram_free}
   - **Torch VRAM Total:** ${device.torch_vram_total}
   - **Torch VRAM Free:** ${device.torch_vram_free}
 `
-  )
-  .join('\n')}
+    )
+    .join('\n')
+)}
 ## Logs
-\`\`\`
-${typeof error.serverLogs === 'string' ? error.serverLogs : JSON.stringify(error.serverLogs, null, 2)}
-\`\`\`
+${logs}
 ## Attached Workflow
 Please make sure that workflow does not contain any sensitive information such as API keys or passwords.
-\`\`\`
-${workflowText}
-\`\`\`
+${workflow}
 
 ## Additional Context
 (Please add any additional context or steps to reproduce the error here)

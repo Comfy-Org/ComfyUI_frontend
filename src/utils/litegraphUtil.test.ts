@@ -1,36 +1,32 @@
-import { createTestingPinia } from '@pinia/testing'
-import { setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
-import type { InputSpec } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import { toNodeId } from '@/types/nodeId'
-import { widgetId } from '@/types/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
+import { createNode } from './createNode'
 import {
-  createNode,
   getWidgetIdForNode,
   mapLiveWidgetsById,
   migrateWidgetsValues,
   resolveNode
 } from './litegraphUtil'
 
-beforeEach(() => setActivePinia(createTestingPinia({ stubActions: false })))
-
 const mockBringNodeToFront = vi.fn()
 
-vi.mock('@/renderer/extensions/vueNodes/composables/useNodeZIndex', () => ({
-  useNodeZIndex: () => ({ bringNodeToFront: mockBringNodeToFront })
-}))
+vi.mock(
+  import('@/renderer/extensions/vueNodes/composables/useNodeZIndex'),
 
-vi.mock('@/platform/updates/common/toastStore', () => ({
-  useToastStore: () => ({ addAlert: vi.fn() })
-}))
+  () => ({
+    useNodeZIndex: () => ({ bringNodeToFront: mockBringNodeToFront })
+  })
+)
 
 describe('resolveNode', () => {
   it('returns undefined when graph is null', () => {
@@ -108,6 +104,21 @@ describe('createNode', () => {
     const result = await createNode(makeCanvas(new LGraph()), '')
     expect(result).toBeNull()
     expect(mockBringNodeToFront).not.toHaveBeenCalled()
+  })
+
+  it('leaves the graph unchanged when the canvas is select-only', async () => {
+    const graph = new LGraph()
+    const canvas = makeCanvas(graph)
+    canvas.selectOnly = true
+    const createNodeSpy = vi
+      .spyOn(LiteGraph, 'createNode')
+      .mockReturnValue(new LGraphNode('LoadImage'))
+
+    const result = await createNode(canvas, 'LoadImage')
+
+    expect(result).toBeNull()
+    expect(graph._nodes).toHaveLength(0)
+    expect(createNodeSpy).not.toHaveBeenCalled()
   })
 
   it('places the new node at the canvas graph_mouse position', async () => {
@@ -227,6 +238,76 @@ describe('getWidgetIdForNode', () => {
     ])
   })
 
+  it('maps every widget when one duplicate cannot be renamed', () => {
+    const node = fakeNode(42)
+    const first = {
+      name: 'shared',
+      type: 'number',
+      value: 1,
+      options: {},
+      y: 0
+    }
+    const frozen = Object.freeze({
+      name: 'shared',
+      type: 'number',
+      value: 2,
+      options: {},
+      y: 0
+    })
+    node.widgets = [first, frozen]
+
+    const mapped = mapLiveWidgetsById(node)
+    expect([...mapped.keys()]).toEqual([
+      widgetId(graphId, toNodeId(42), 'shared'),
+      widgetId(graphId, toNodeId(42), 'shared#1')
+    ])
+    const [mappedFirst, mappedFrozen] = mapped.values()
+    expect(mappedFirst).toBe(first)
+    expect(mappedFrozen).toBe(frozen)
+    expect(node.widgets.map(({ name }) => name)).toEqual(['shared', 'shared'])
+    expect(console.warn).toHaveBeenCalledOnce()
+    vi.mocked(console.warn).mockClear()
+    expect(getWidgetIdForNode(node, frozen)).toBe(
+      widgetId(graphId, toNodeId(42), 'shared#1')
+    )
+    expect(console.warn).toHaveBeenCalledOnce()
+  })
+
+  it('maps repeated widget object references only once', () => {
+    const node = fakeNode(42)
+    const first = {
+      name: 'shared',
+      type: 'number',
+      value: 1,
+      options: {},
+      y: 0
+    }
+    const frozen = Object.freeze({
+      name: 'shared',
+      type: 'number',
+      value: 2,
+      options: {},
+      y: 0
+    })
+    node.widgets = [first, first, frozen]
+
+    const mapped = mapLiveWidgetsById(node)
+
+    expect([...mapped.keys()]).toEqual([
+      widgetId(graphId, toNodeId(42), 'shared'),
+      widgetId(graphId, toNodeId(42), 'shared#1')
+    ])
+    const [mappedFirst, mappedFrozen] = mapped.values()
+    expect(mappedFirst).toBe(first)
+    expect(mappedFrozen).toBe(frozen)
+    expect(node.widgets.map(({ name }) => name)).toEqual([
+      'shared',
+      'shared',
+      'shared'
+    ])
+    expect(console.warn).toHaveBeenCalledOnce()
+  })
+
   it('returns undefined when the node has no graph', () => {
     const node = fakeNode(1, { detached: true })
     expect(getWidgetIdForNode(node, { name: 'x' })).toBeUndefined()
@@ -280,6 +361,21 @@ describe('migrateWidgetsValues', () => {
     expect(migrateWidgetsValues(inputDefs, widgets, [1, null, 20])).toEqual([
       20
     ])
+  })
+
+  it('preserves compacted values for dynamic widgets after a skipped widget', () => {
+    const dynamicInputDefs = {
+      a: fromPartial<InputSpec>({ name: 'a' })
+    }
+    const widgets = [
+      makeWidget('a'),
+      makeWidget('ui', false),
+      makeWidget('extra')
+    ]
+
+    expect(
+      migrateWidgetsValues(dynamicInputDefs, widgets, ['av', 'extra value'])
+    ).toEqual(['av', 'extra value'])
   })
 
   it('continues to migrate a value array without skipped widgets', () => {
