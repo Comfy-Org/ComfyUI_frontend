@@ -186,18 +186,18 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     )
 
     const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
-    expect(useToast().held).toBe(true)
+    expect(useToast().isHeld).toBe(true)
 
     answer(null)
     await asking
-    expect(useToast().held).toBe(false)
+    expect(useToast().isHeld).toBe(false)
   })
 
   it('leaves notices showing when nothing is unsaved', async () => {
     Object.assign(useWorkflowStore(), { modifiedWorkflows: [] })
 
     const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
-    expect(useToast().held).toBe(false)
+    expect(useToast().isHeld).toBe(false)
     await asking
   })
 
@@ -208,6 +208,33 @@ describe('confirmUnsavedWorkBeforeSwitch', () => {
     )
 
     expect(await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')).toBe(false)
-    expect(useToast().held).toBe(false)
+    expect(useToast().isHeld).toBe(false)
+  })
+
+  it('keeps notices hidden for node picking that started before the ask and outlives it', async () => {
+    useToast().held = true
+
+    vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(null)
+    await confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+
+    expect(useToast().isHeld).toBe(true)
+  })
+
+  it('shows notices once node picking ends during the ask and the ask settles', async () => {
+    useToast().held = true
+    let answer: (save: boolean | null) => void = () => {}
+    vi.mocked(showUnsavedWorkDialog).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      })
+    )
+
+    const asking = confirmUnsavedWorkBeforeSwitch('Comfy Cloud')
+    useToast().held = false
+    expect(useToast().isHeld).toBe(true)
+
+    answer(null)
+    await asking
+    expect(useToast().isHeld).toBe(false)
   })
 })

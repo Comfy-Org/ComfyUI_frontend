@@ -19,11 +19,11 @@ import type { ToastId } from '@/types/toastId'
 const { t } = useI18n()
 
 const toast = useToast()
-const { held, toasts } = storeToRefs(toast)
+const { isHeld, toasts } = storeToRefs(toast)
 
 onBeforeUnmount(toast.dismissAll)
 
-const shownToasts = computed(() => (held.value ? [] : toasts.value))
+const shownToasts = computed(() => (isHeld.value ? [] : toasts.value))
 
 const isAssertive = (item: Toast) =>
   item.kind === 'error' || item.kind === 'warning'

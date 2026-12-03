@@ -51,13 +51,11 @@ export function confirmUnsavedWorkBeforeSwitch(
 
 async function withToastsHeld<T>(ask: () => Promise<T>): Promise<T> {
   if (unsavedWorkflows().length === 0) return ask()
-  const toast = useToast()
-  const wasHeld = toast.held
-  toast.held = true
+  const release = useToast().hold()
   try {
     return await ask()
   } finally {
-    toast.held = wasHeld
+    release()
   }
 }
 
