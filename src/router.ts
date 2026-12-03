@@ -231,7 +231,8 @@ function installCloudAuthGuards(router: Router): void {
         account,
         () => accountFlags.signedOutRerouteEnabled,
         () => remoteConfigStore.loadState,
-        () => authStore.currentUser?.uid
+        () => authStore.currentUser?.uid,
+        () => isSignedOutPreview()
       ],
       ([state, enabled, configState, uid]) => {
         if (uid && lastUid && uid !== lastUid) rerouteEnabled = false
