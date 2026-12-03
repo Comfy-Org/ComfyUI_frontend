@@ -11,6 +11,8 @@ describe('readFrameMessage', () => {
     { type: 'step-shown', step: 'models' },
     { type: 'content-height', height: 304 },
     { type: 'content-height', height: null },
+    { type: 'limit-shown', shown: true },
+    { type: 'limit-shown', shown: false },
     {
       type: 'build-started',
       kind: 'update',
@@ -39,6 +41,39 @@ describe('readFrameMessage', () => {
   ])('takes $type as Platform sends it (case %$)', (message) => {
     expect(readFrameMessage(message)).toEqual(message)
   })
+
+  it('keeps the added model names Platform sends with build-started', () => {
+    expect(
+      readFrameMessage({
+        type: 'build-started',
+        kind: 'update',
+        buildId: 'b-1',
+        releaseId: 'r-2',
+        version: 2,
+        deploymentId: 'd-1',
+        deploymentName: 'portrait-upscale',
+        models: [' a.safetensors ', 'a.safetensors', 7, '', 'b.safetensors']
+      })
+    ).toMatchObject({ models: ['a.safetensors', 'b.safetensors'] })
+  })
+
+  it.for([[], 'a.safetensors', [3]])(
+    'leaves models out when Platform names none (%j)',
+    (models) => {
+      expect(
+        readFrameMessage({
+          type: 'build-started',
+          kind: 'update',
+          buildId: 'b-1',
+          releaseId: 'r-2',
+          version: 2,
+          deploymentId: 'd-1',
+          deploymentName: 'portrait-upscale',
+          models
+        })
+      ).not.toHaveProperty('models')
+    }
+  )
 
   it('keeps the Build name Platform sends with build-started', () => {
     expect(
@@ -95,6 +130,14 @@ describe('readFrameMessage', () => {
     {
       label: 'content-height of no pixels',
       data: { type: 'content-height', height: 0 }
+    },
+    {
+      label: 'limit-shown with no shown flag',
+      data: { type: 'limit-shown' }
+    },
+    {
+      label: 'limit-shown as a string',
+      data: { type: 'limit-shown', shown: 'true' }
     },
     {
       label: 'build-started with an unknown kind',

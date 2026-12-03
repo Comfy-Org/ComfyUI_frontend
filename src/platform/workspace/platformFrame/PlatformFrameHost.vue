@@ -14,21 +14,29 @@
         :class="
           cn(
             'overflow-hidden',
-            isPreinstall
+            isLimitShown
               ? [
                   // fallow-ignore-next-line css-token-drift
-                  'max-h-[min(32.5rem,calc(100dvh-3rem))]',
+                  'max-h-[min(64rem,calc(100dvh-3rem))]',
                   // fallow-ignore-next-line css-token-drift
                   'min-h-[min(12rem,calc(100dvh-3rem))]',
                   'max-w-180'
                 ]
-              : [
-                  'inset-6 m-auto size-auto max-w-280 translate-none',
-                  // fallow-ignore-next-line css-token-drift
-                  'max-h-[min(64rem,calc(100dvh-3rem))]',
-                  // fallow-ignore-next-line css-token-drift
-                  'min-h-[min(12rem,calc(100dvh-3rem))]'
-                ]
+              : isPreinstall
+                ? [
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(32.5rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]',
+                    'max-w-180'
+                  ]
+                : [
+                    'inset-6 m-auto size-auto max-w-280 translate-none',
+                    // fallow-ignore-next-line css-token-drift
+                    'max-h-[min(64rem,calc(100dvh-3rem))]',
+                    // fallow-ignore-next-line css-token-drift
+                    'min-h-[min(12rem,calc(100dvh-3rem))]'
+                  ]
           )
         "
         :style="fittedHeight"
@@ -113,8 +121,15 @@ import {
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
-const { session, contentHeight, isUnanswered, isHidden, build } =
-  storeToRefs(store)
+const {
+  session,
+  contentHeight,
+  isLimitShown,
+  isSignedOut,
+  isUnanswered,
+  isHidden,
+  followsBuild
+} = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
 const isPreinstall = computed(
@@ -122,14 +137,19 @@ const isPreinstall = computed(
 )
 const fitsContentHeight = computed(
   () =>
+    isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !build.value)
+    (session.value?.request.step === 'update' && !followsBuild.value)
 )
-const fittedHeight = computed(() =>
-  fitsContentHeight.value && contentHeight.value !== null
-    ? { height: `${contentHeight.value}px` }
-    : undefined
-)
+const PREINSTALL_OPENING_HEIGHT = '12rem'
+const fittedHeight = computed(() => {
+  if (!fitsContentHeight.value) return undefined
+  if (contentHeight.value !== null)
+    return { height: `${contentHeight.value}px` }
+  const opensSmall =
+    isPreinstall.value && !isLimitShown.value && !isSignedOut.value
+  return opensSmall ? { height: PREINSTALL_OPENING_HEIGHT } : undefined
+})
 const title = computed(() =>
   isPreinstall.value
     ? t('platformFrame.preinstallTitle')
