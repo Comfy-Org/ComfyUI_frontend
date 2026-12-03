@@ -1620,6 +1620,17 @@ const activeDetailCloudUrl = computed(() => {
   return url.toString()
 })
 
+// Maps a loading placeholder picked in the sidebar to its loaded category
+function categoryForPlaceholder(placeholderId: string) {
+  const basics =
+    placeholderId === 'skeleton-basics'
+      ? workflowTemplatesStore.navGroupedTemplates.find(
+          (item) => 'id' in item && item.id.startsWith('basics-')
+        )
+      : undefined
+  return basics && 'id' in basics ? basics.id : 'all'
+}
+
 // Initialize templates loading with useAsyncState
 const { isLoading } = useAsyncState(
   async () => {
@@ -1631,7 +1642,7 @@ const { isLoading } = useAsyncState(
       selectedNavItem.value =
         workflowTemplatesStore.resolveCategoryId(initialCategory)
     } else if (selectedNavItem.value?.startsWith('skeleton-')) {
-      selectedNavItem.value = 'all'
+      selectedNavItem.value = categoryForPlaceholder(selectedNavItem.value)
     }
     return true
   },

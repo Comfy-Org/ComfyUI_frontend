@@ -106,25 +106,41 @@ describe('template picker close lifecycle', () => {
     }
   )
 
-  it('keeps a category picked while the catalog is loading', async () => {
-    const store = useWorkflowTemplatesStore()
-    store.isLoaded = false
-    const catalogLoad = deferred<void>()
-    vi.mocked(store.loadWorkflowTemplates).mockReturnValue(catalogLoad.promise)
-    renderPicker()
+  it.for(['All Templates', 'Basics'])(
+    'keeps %s when picked while the catalog is loading',
+    async (category) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+      Object.assign(store, {
+        navGroupedTemplates: [
+          { id: 'all', label: 'All Templates', icon: '' },
+          { id: 'popular', label: 'Popular', icon: '' },
+          { id: 'basics-basics', label: 'Basics', icon: '' }
+        ]
+      })
+      const catalogLoad = deferred<void>()
+      vi.mocked(store.loadWorkflowTemplates).mockReturnValue(
+        catalogLoad.promise
+      )
+      renderPicker(undefined, 'removed-category')
 
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'All Templates' })
-    )
-    store.isLoaded = true
-    catalogLoad.resolve()
+      await userEvent.click(
+        await screen.findByRole('button', { name: category })
+      )
+      store.isLoaded = true
+      catalogLoad.resolve()
 
-    await screen.findByTestId('template-workflow-example')
-    expect(screen.getByRole('heading', { name: 'All Templates' })).toBeVisible()
-    expect(
-      screen.getByRole('button', { name: 'All Templates' })
-    ).toHaveAttribute('aria-current', 'true')
-  })
+      expect(
+        await screen.findByRole('heading', { name: category })
+      ).toBeVisible()
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: category })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
 
   it.for([
     {
