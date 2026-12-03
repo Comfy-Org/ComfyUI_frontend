@@ -33,12 +33,10 @@ function changedKeys(a: Des1270Options, b: Des1270Options): string[] {
 }
 
 describe('tune milestones', () => {
-  it('lists Today, the MVP, then the two PRD milestones', () => {
+  it('lists the MVP, then Agent threads, with M3 hidden', () => {
     expect(MILESTONES.map((milestone) => milestone.label)).toEqual([
-      '0 · Today (main)',
-      '1 · M1 (MVP)',
-      '2 · M2 (PRD)',
-      '3 · M3 (PRD)'
+      '1 · MVP (today)',
+      '2 · Agent threads'
     ])
   })
 
@@ -53,19 +51,11 @@ describe('tune milestones', () => {
     ).toBeUndefined()
   })
 
-  it('keeps M2 as the old PRD M1 and M3 as the old PRD M2, with chat tiles', () => {
-    expect(preset('m2')).toEqual(OLD_M1)
-    expect(preset('m3')).toEqual({
-      ...OLD_M1,
-      composerOpens: 'bottom',
-      chatHistory: 'menu',
-      pinsControl: 'history',
-      topbarAgent: 'hide',
-      composerNodePick: 'hide'
-    })
+  it('keeps Agent threads as the old PRD M1', () => {
+    expect(preset('threads')).toEqual(OLD_M1)
   })
 
-  it('sets the MVP apart from M2 only where the shipped MVP differs', () => {
+  it('sets the MVP apart from Agent threads only where the shipped MVP differs', () => {
     const mvp = preset('mvp')!
     expect(changedKeys(mvp, OLD_M1)).toEqual(
       expect.arrayContaining([
@@ -93,7 +83,7 @@ describe('tune milestones', () => {
     })
   })
 
-  it('turns the workflow chat list off for Today and the MVP, and gives the PRD milestones tiles', () => {
+  it('turns the workflow chat list off for the MVP and gives Agent threads tiles', () => {
     expect(
       MILESTONES.map(({ id, preset }) => [
         id,
@@ -101,10 +91,8 @@ describe('tune milestones', () => {
         preset.historyTiles
       ])
     ).toEqual([
-      ['today', 'off', 'rows'],
       ['mvp', 'off', 'rows'],
-      ['m2', 'hybrid', 'tiles'],
-      ['m3', 'hybrid', 'tiles']
+      ['threads', 'hybrid', 'tiles']
     ])
   })
 })

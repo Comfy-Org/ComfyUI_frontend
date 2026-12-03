@@ -26,25 +26,15 @@ const PRD_M1: Des1270Options = {
   historyTiles: 'tiles'
 }
 
-/** The milestones at the top of the tune panel. Edit a preset here to change what picking it sets. */
-export const MILESTONES: readonly Milestone[] = [
-  {
-    id: 'today',
-    label: '0 · Today (main)',
-    preset: {
-      ...PRD_M1,
-      reveal: 'off',
-      pinStyle: 'bubble',
-      examplePrompts: 'off',
-      canvasPins: 'off',
-      nodeMenuAsk: 'off',
-      chatLanding: 'off',
-      historyTiles: 'rows'
-    }
-  },
+/** Hidden milestones stay defined but don't show in the tune panel. */
+interface MilestoneEntry extends Milestone {
+  hidden?: boolean
+}
+
+const ALL: readonly MilestoneEntry[] = [
   {
     id: 'mvp',
-    label: '1 · M1 (MVP)',
+    label: '1 · MVP (today)',
     preset: {
       ...PRD_M1,
       composerOpens: 'morph',
@@ -55,10 +45,11 @@ export const MILESTONES: readonly Milestone[] = [
       historyTiles: 'rows'
     }
   },
-  { id: 'm2', label: '2 · M2 (PRD)', preset: PRD_M1 },
+  { id: 'threads', label: '2 · Agent threads', preset: PRD_M1 },
   {
     id: 'm3',
     label: '3 · M3 (PRD)',
+    hidden: true,
     preset: {
       ...PRD_M1,
       composerOpens: 'bottom',
@@ -69,6 +60,9 @@ export const MILESTONES: readonly Milestone[] = [
     }
   }
 ]
+
+/** The milestones at the top of the tune panel. Edit a preset here to change what picking it sets. */
+export const MILESTONES: readonly Milestone[] = ALL.filter((m) => !m.hidden)
 
 /** The milestone whose preset matches every option, or undefined for a custom mix. */
 export function currentMilestone(
