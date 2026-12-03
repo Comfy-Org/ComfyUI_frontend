@@ -1,5 +1,4 @@
 const GITHUB_LOGIN = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/
-// Frontend Team – Oncall Schedule in Datadog US5.
 const FRONTEND_SCHEDULE_ID = 'f3258942-c040-4c33-8228-63a03e9092d6'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

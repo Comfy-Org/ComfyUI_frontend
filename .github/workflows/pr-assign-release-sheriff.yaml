@@ -1,5 +1,3 @@
-# Assigns the active Datadog release sheriff to backport, release version-bump,
-# and automation-authored PRs. Details: docs/release-process.md.
 name: 'PR: Assign Release Sheriff'
 
 on:

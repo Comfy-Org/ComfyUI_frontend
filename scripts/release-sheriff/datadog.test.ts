@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { resolveReleaseSheriff } from './datadog.ts'
 
@@ -37,11 +37,9 @@ function responders(position: 'current' | 'next', emails: string[]) {
   ]
 }
 
-afterEach(() => vi.unstubAllGlobals())
-
 describe('resolveReleaseSheriff', () => {
   it('maps current and next responders from the Frontend Team On-Call schedule', async () => {
-    const fetch = vi.fn().mockResolvedValue(
+    vi.mocked(fetch).mockResolvedValueOnce(
       Response.json({
         included: [
           ...responders('next', ['sam@example.test']),
@@ -49,7 +47,6 @@ describe('resolveReleaseSheriff', () => {
         ]
       })
     )
-    vi.stubGlobal('fetch', fetch)
 
     await expect(resolveReleaseSheriff(env)).resolves.toEqual({
       sheriff: 'Alex',
@@ -77,24 +74,16 @@ describe('resolveReleaseSheriff', () => {
     ],
     ['an unmapped responder', ['unknown@example.test'], /no GitHub login/]
   ] as const)('fails with %s', async ([, emails, message]) => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json({ included: responders('current', [...emails]) })
-        )
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ included: responders('current', [...emails]) })
     )
 
     await expect(resolveReleaseSheriff(env)).rejects.toThrow(message)
   })
 
   it('reports a Datadog authorization failure without exposing the response body', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(new Response('internal details', { status: 403 }))
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response('internal details', { status: 403 })
     )
 
     await expect(resolveReleaseSheriff(env)).rejects.toThrow(
@@ -103,9 +92,6 @@ describe('resolveReleaseSheriff', () => {
   })
 
   it('fails before making a request when the directory is missing', async () => {
-    const fetch = vi.fn()
-    vi.stubGlobal('fetch', fetch)
-
     await expect(
       resolveReleaseSheriff({ ...env, RELEASE_SHERIFF_DIRECTORY: '' })
     ).rejects.toThrow('RELEASE_SHERIFF_DIRECTORY is missing.')
