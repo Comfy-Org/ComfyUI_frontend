@@ -27,6 +27,16 @@ const {
 
 const hideLayoutField = useHideLayoutField()
 const borderStyle = useWidgetBorderStyle(() => widgetId)
+
+function measureLabelTruncation({ currentTarget: el }: PointerEvent) {
+  if (!(el instanceof HTMLElement)) return
+  const label = el.querySelector<HTMLElement>('[data-part="widget-label"]')
+  if (label && label.scrollWidth > label.clientWidth) {
+    el.dataset.nodeTooltipTitle = label.textContent?.trim()
+  } else {
+    delete el.dataset.nodeTooltipTitle
+  }
+}
 </script>
 
 <template>
@@ -40,6 +50,7 @@ const borderStyle = useWidgetBorderStyle(() => widgetId)
       )
     "
     data-part="widget-field"
+    @pointerenter="measureLabelTruncation"
     @pointerdown.stop
     @pointermove.stop
     @pointerup.stop
