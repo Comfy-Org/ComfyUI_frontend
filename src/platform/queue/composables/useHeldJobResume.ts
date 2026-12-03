@@ -53,7 +53,7 @@ function trackResumeOutcome(
       'held_jobs_resume_failed',
       { reason: outcome.reason, status: outcome.status }
     )
-    return
+    if (!outcome.resumed.length) return
   }
   trackHeldJobsEvent({
     operation: 'held_jobs',

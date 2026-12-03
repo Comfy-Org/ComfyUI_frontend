@@ -401,6 +401,30 @@ describe('useHeldJobResume', () => {
       )
     })
 
+    it('counts the jobs earlier batches resumed when a later batch fails', async () => {
+      resumeHeldJobs.mockResolvedValue({
+        ok: false,
+        reason: 'rejected',
+        status: 503,
+        resumed: ['held-1', 'held-2'],
+        not_resumed: [{ job_id: 'held-3', reason: 'no_free_slot' }]
+      })
+      const trackBillingEvent = recordBillingEvents()
+      const { resumeJobs } = setupComposable()
+
+      await resumeJobs(['held-1', 'held-2', 'held-3', 'held-4'], 'all')
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'resumed',
+        outcome: 'success',
+        source: 'all',
+        resumed_count: 2,
+        not_resumed_count: 1
+      })
+      expect(reportError).toHaveBeenCalledOnce()
+    })
+
     it('reports nothing when there is nothing to resume', async () => {
       const trackBillingEvent = recordBillingEvents()
       const { resumeJobs } = setupComposable()
