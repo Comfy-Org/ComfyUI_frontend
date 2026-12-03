@@ -1,7 +1,7 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -36,10 +36,8 @@ function createPixelCanvas() {
   const pixels: number[] = []
   canvasPixels.set(canvas, pixels)
   const at = (x: number, y: number) => y * canvas.width + x
-  const context = fromPartial<CanvasRenderingContext2D>({
+  const context = createMockCanvasRenderingContext2D({
     canvas,
-    save: vi.fn(),
-    restore: vi.fn(),
     clearRect: (x: number, y: number, w: number, h: number) => {
       for (let row = y; row < y + h; row++)
         pixels.fill(0, at(x, row), at(x + w, row))
