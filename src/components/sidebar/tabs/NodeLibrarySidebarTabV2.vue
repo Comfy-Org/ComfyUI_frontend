@@ -75,7 +75,11 @@
           <TabPanel :model-value="selectedTab" value="all">
             <div
               v-if="hasNoMatches"
-              class="flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground"
+              :class="
+                agentQuery
+                  ? 'px-4 pt-3 pb-1 text-xs text-muted-foreground'
+                  : 'flex min-h-0 flex-1 items-center justify-center px-6 py-8 text-center text-sm text-muted-foreground'
+              "
             >
               {{
                 $t('sideToolbar.nodeLibraryTab.noMatchingNodes', {
@@ -90,6 +94,11 @@
               :fill-node-info="fillNodeInfo"
               :sort-order="sortOrder"
               @node-click="handleNodeClick"
+            />
+            <NodeLibraryAskAgentRow
+              v-if="agentQuery"
+              :divided="!hasNoMatches"
+              @click="askAgentAboutSearch"
             />
           </TabPanel>
         </div>
@@ -147,6 +156,12 @@ import { getProviderIcon } from '@/utils/categoryUtil'
 import { flattenTree, sortedTree, unwrapTreeRoot } from '@/utils/treeUtil'
 
 import AllNodesPanel from './nodeLibrary/AllNodesPanel.vue'
+import NodeLibraryAskAgentRow from './nodeLibrary/NodeLibraryAskAgentRow.vue'
+import {
+  nodeSearchAgentContext,
+  useCanInstallNodePacks
+} from '@/components/searchbox/nodeSearchAgentContext'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import EssentialNodesPanel from './nodeLibrary/EssentialNodesPanel.vue'
 import SidebarTabTemplate from './SidebarTabTemplate.vue'
 import SidebarTopArea from '@comfyorg/design-system/navigation/SidebarTopArea'
@@ -240,6 +255,19 @@ useSearchQueryTracking('node_sidebar', searchQuery, filteredNodeDefs)
 const hasNoMatches = computed(
   () => searchQuery.value.length > 0 && filteredNodeDefs.value.length === 0
 )
+
+const askAgentPort = useAskAgentPort()
+const canInstallPacks = useCanInstallNodePacks()
+const agentQuery = computed(() =>
+  askAgentPort.canAskAgent.value ? searchQuery.value.trim() : ''
+)
+function askAgentAboutSearch() {
+  void askAgentPort.askAgentAboutIssues(
+    nodeSearchAgentContext(agentQuery.value, 'node library', {
+      canInstallPacks: canInstallPacks.value
+    })
+  )
+}
 
 const sections = computed(() => {
   return nodeOrganizationService.organizeNodesTab(activeNodes.value)

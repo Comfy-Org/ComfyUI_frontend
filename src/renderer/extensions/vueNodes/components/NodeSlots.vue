@@ -8,8 +8,9 @@
     :class="
       cn(
         'flex min-w-0 justify-between',
-        unified &&
-          'pointer-events-none absolute inset-0 z-30 items-center opacity-0'
+        unified
+          ? 'pointer-events-none absolute inset-0 z-30 items-center opacity-0'
+          : 'mb-(--node-slot-block-margin-bottom)'
       )
     "
   >
@@ -136,8 +137,8 @@ function isListedInput(node: LGraphNode, input: INodeInputSlot, index: number) {
 }
 
 const filteredInputs = computed(() => {
-  const app = useApp()
-  const node = app.isGraphReady ? getNodeByState(app.rootGraph, nodeData) : null
+  const rootGraph = useApp().rootGraphOrUndefined
+  const node = rootGraph ? getNodeByState(rootGraph, nodeData) : null
   const inputs =
     unified || !node
       ? nodeData.inputs

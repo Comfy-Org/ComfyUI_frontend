@@ -18,6 +18,8 @@ export interface FollowedBuild extends BuildOwner {
   buildId: string
   deploymentId: string
   deploymentName: string
+  buildName?: string
+  models?: string[]
   releaseId: string
   version: number
   previousReleaseId: string | null
@@ -36,6 +38,8 @@ export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
 export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
+const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
+
 export function startFollowing(
   message: BuildStarted,
   running: RunningRelease | undefined,
@@ -47,6 +51,8 @@ export function startFollowing(
     buildId: message.buildId,
     deploymentId: message.deploymentId,
     deploymentName: message.deploymentName,
+    ...(message.buildName ? { buildName: message.buildName } : {}),
+    ...(message.models?.length ? { models: message.models } : {}),
     releaseId: message.releaseId,
     version: message.version,
     previousReleaseId: running?.release_id ?? null,
@@ -55,6 +61,10 @@ export function startFollowing(
     progress: null,
     startedAt: Date.now()
   }
+}
+
+export function buildingName(build: FollowedBuild): string {
+  return build.buildName || build.deploymentName
 }
 
 export function isAbout(build: FollowedBuild, message: FrameMessage): boolean {
@@ -130,6 +140,8 @@ const zKeptBuild = z.object({
   workspaceId: z.string().nullable(),
   deploymentId: z.string(),
   deploymentName: z.string(),
+  buildName: z.string().optional(),
+  models: z.array(z.string()).optional(),
   releaseId: z.string(),
   version: z.number(),
   previousReleaseId: z.string().nullable(),
@@ -165,12 +177,42 @@ export function readKeptBuild(): FollowedBuild | null {
     return null
   }
   const parsed = zKeptBuild.safeParse(kept)
-  if (
-    !parsed.success ||
-    Date.now() - parsed.data.startedAt > KEPT_BUILD_MAX_AGE_MS
-  ) {
+  if (!parsed.success || isStale(parsed.data)) {
     forgetBuild()
     return null
   }
   return parsed.data
+}
+
+export function isStale(build: FollowedBuild, now = Date.now()): boolean {
+  return now - build.startedAt > KEPT_BUILD_MAX_AGE_MS
+}
+
+export function keepParked(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeSessionStorage.removeItem(KEPT_PARKED_KEY)
+    return
+  }
+  try {
+    safeSessionStorage.setItem(
+      KEPT_PARKED_KEY,
+      JSON.stringify(builds.map((build) => ({ ...build, progress: null })))
+    )
+  } catch {
+    return
+  }
+}
+
+export function readParked(): FollowedBuild[] {
+  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
+  if (!outcome.ok || outcome.value === null) return []
+  let kept: unknown
+  try {
+    kept = JSON.parse(outcome.value)
+  } catch {
+    return []
+  }
+  const parsed = z.array(zKeptBuild).safeParse(kept)
+  if (!parsed.success) return []
+  return parsed.data.filter((build) => !isStale(build))
 }

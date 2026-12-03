@@ -14,6 +14,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { listSkillPacks } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
+vi.mock(import('@/scripts/app'))
 vi.mock(import('@/composables/auth/useCurrentUser'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -97,6 +98,22 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
         preference: AgentRunModePreference
       ): Promise<AgentRunModePreference> => preference
     ),
+    getModelFeatures: vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        schema: 1 as const,
+        enabled: false,
+        selections: []
+      }
+    })),
+    putModelPreference: vi.fn(async ({ option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
+    putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
       complete: true
@@ -120,6 +137,7 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
       status: 'answered',
       selected: []
     })),
+    deleteThread: vi.fn(async () => undefined),
     refreshCredential: vi.fn(async () => {}),
     uploadImage: vi.fn(async (): Promise<UploadImageResponse> => ({
       name: 'n',
@@ -278,7 +296,7 @@ function deleteApproval(id: string, askId = 'turn-1:call-1') {
     }
   })
 }
-const askUser = (id: string, askId = 'turn-1:call-1') =>
+const askUser = (id: string, askId = 'turn-1:call-1', minSelections = 1) =>
   wire({
     type: 'agent_ask',
     data: {
@@ -291,7 +309,7 @@ const askUser = (id: string, askId = 'turn-1:call-1') =>
         { id: 'sdxl', label: 'SDXL', description: 'Fast' },
         { id: 'flux', label: 'Flux' }
       ],
-      min_selections: 1,
+      min_selections: minSelections,
       max_selections: 2,
       allow_other: true
     }
@@ -2794,7 +2812,8 @@ describe('useAgentSession (v1 composition root)', () => {
 
   describe('ask_user', () => {
     const parkedOnQuestion = async (
-      receipt: AgentAnswerReceipt = { status: 'answered' }
+      receipt: AgentAnswerReceipt = { status: 'answered' },
+      minSelections = 1
     ) => {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(async () => receipt)
       const { source, emit, status } = fakeEvents()
@@ -2804,7 +2823,7 @@ describe('useAgentSession (v1 composition root)', () => {
       })
       session.start()
       await session.sendMessage('pick for me')
-      emit(askUser('msg-1'))
+      emit(askUser('msg-1', 'turn-1:call-1', minSelections))
       return { session, answerAsk, emit, status }
     }
     const card = () =>
@@ -2985,6 +3004,10 @@ describe('useAgentSession (v1 composition root)', () => {
       [
         'a null selection',
         { error: 'already answered', status: 'answered', selected: null }
+      ],
+      [
+        'a statusless selection',
+        { error: 'already answered', selected: ['flux'] }
       ]
     ] as const)(
       'does not report a 409 with %s as another answer winning',
@@ -3146,9 +3169,14 @@ describe('useAgentSession (v1 composition root)', () => {
 
     it('puts the card back in service when the server rejects the selection', async () => {
       const { session, answerAsk } = await parkedOnQuestion()
-      answerAsk.mockRejectedValueOnce(
-        new AgentApiError('selection is invalid', 422, undefined)
+      const rejection = new AgentApiError(
+        'selection is invalid',
+        422,
+        undefined
       )
+      answerAsk
+        .mockRejectedValueOnce(rejection)
+        .mockRejectedValueOnce(rejection)
 
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
@@ -3161,7 +3189,13 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
 
       await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
+      expect(card()).not.toHaveProperty('resolution')
+      expect(session.notices.value.map((notice) => notice.text)).toEqual([
+        enMessages.agent.askUser.answerRejected,
+        enMessages.agent.askUser.answerRejected
+      ])
 
+      await session.answerAsk('turn-1:call-1', { selected: ['flux'] })
       expect(answerAsk).toHaveBeenLastCalledWith('th-1', 'turn-1:call-1', {
         selected: ['flux']
       })
@@ -3185,15 +3219,25 @@ describe('useAgentSession (v1 composition root)', () => {
       )
     })
 
-    it('reports an empty committed answer that replaced this one', async () => {
+    it('retains the submitted answer through an empty status-only resolution', async () => {
       const { session, emit } = await parkedOnQuestion()
       await session.answerAsk('turn-1:call-1', { selected: ['sdxl'] })
 
       emit(askResolved('msg-1', 'turn-1:call-1', []))
 
-      expect(card()).toMatchObject({
-        resolution: { status: 'answered', selected: [] }
-      })
+      expect(card()?.resolution).toBeUndefined()
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
+      expect(session.notices.value).toEqual([])
+
+      emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
       expect(session.notices.value).toEqual([
         {
           level: 'error',
@@ -3202,7 +3246,28 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
     })
 
-    it('accepts an explicitly empty answer committed by the server', async () => {
+    it('keeps an empty resolution unconfirmed when it precedes the answer receipt', async () => {
+      const { session, emit, status, answerAsk } = await parkedOnQuestion()
+      let accept: (receipt: AgentAnswerReceipt) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            accept = resolve
+          })
+      )
+      status(true)
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+
+      emit(askResolved('msg-1', 'turn-1:call-1', []))
+      accept({ status: 'answered' })
+      await answering
+
+      expect(card()?.resolution).toEqual({ status: 'unconfirmed' })
+    })
+
+    it('treats an empty required-answer receipt as status-only', async () => {
       const { session } = await parkedOnQuestion({
         status: 'answered',
         selected: []
@@ -3215,9 +3280,74 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(committed).toBe(true)
       expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(session.notices.value).toEqual([
+        {
+          level: 'error',
+          text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
+        }
+      ])
+    })
+
+    it('accepts an explicitly empty answer when the ask allows it', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      const committed = await session.answerAsk('turn-1:call-1', {
+        selected: []
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(committed).toBe(true)
+      expect(card()).toMatchObject({
         resolution: { status: 'answered', selected: [] }
       })
       expect(session.notices.value).toEqual([])
+    })
+
+    it('treats an empty optional receipt as status-only after a nonempty answer', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      const committed = await session.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(committed).toBe(true)
+      expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
+    })
+
+    it('treats an empty optional receipt as status-only after free text', async () => {
+      const { session } = await parkedOnQuestion(
+        { status: 'answered', selected: [] },
+        0
+      )
+
+      await session.answerAsk('turn-1:call-1', {
+        selected: [],
+        other_text: 'A custom model'
+      })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(card()).toMatchObject({
+        resolution: { status: 'unconfirmed' }
+      })
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+      )
     })
 
     it('leaves a status-only 202 to the frame to report', async () => {
@@ -3275,6 +3405,9 @@ describe('useAgentSession (v1 composition root)', () => {
       emit(askResolved('msg-1', 'turn-1:call-1', null, 'cancelled'))
 
       expect(card()).toMatchObject({ resolution: { status: 'closed' } })
+      expect(
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+      ).toBeUndefined()
     })
 
     it.for<{
@@ -3376,7 +3509,72 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
-  it('retires a live-socket 409 without a false uncertainty notice', async () => {
+  it('retires a first-attempt live-socket 409 without false uncertainty', async () => {
+    vi.useFakeTimers()
+    try {
+      const answerAsk = vi
+        .fn<AgentRestClient['answerAsk']>()
+        .mockRejectedValue(
+          new AgentApiError('already answered', 409, undefined)
+        )
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: source
+      })
+      session.start()
+      status(true)
+      await session.sendMessage('build it')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(reportError).not.toHaveBeenCalled()
+      status(false)
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+      expect(
+        useAgentConversationStore().messages[0].parts.some(
+          (part) => part.type === 'runApproval'
+        )
+      ).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a deferred first-attempt conflict if the socket drops', async () => {
+    const answerAsk = vi
+      .fn<AgentRestClient['answerAsk']>()
+      .mockRejectedValue(new AgentApiError('already answered', 409, undefined))
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    session.start()
+    events.status(true)
+    await session.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+
+    events.status(false)
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+    )
+    expect(session.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerUncertain
+      }
+    ])
+  })
+
+  it('keeps a first-attempt 409 submission for the winning resolution frame', async () => {
     const answerAsk = vi
       .fn<AgentRestClient['answerAsk']>()
       .mockRejectedValue(new AgentApiError('already answered', 409, undefined))
@@ -3391,15 +3589,260 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
 
     await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
+    emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
 
-    expect(reportError).not.toHaveBeenCalled()
-    expect(session.notices.value).toEqual([])
-    expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+    )
+    expect(session.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerSuperseded
+      }
+    ])
+  })
+
+  it('shows the same resolution notice for two different approvals', async () => {
+    const answerAsk = vi.fn<AgentRestClient['answerAsk']>().mockResolvedValue({
+      status: 'answered',
+      selected: ['run']
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: source
+    })
+    session.start()
+    status(true)
+    await session.sendMessage('build it')
+
+    for (const askId of ['turn-1:call-1', 'turn-1:call-2']) {
+      emit(runApproval('msg-1', askId))
+      await session.answerAsk(askId, { selected: ['cancel'] })
+    }
+
+    expect(session.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerSuperseded,
+      enMessages.agent.runApproval.answerSuperseded
+    ])
+  })
+
+  it('routes a stopped session answer notice to its live successor', async () => {
+    let resolveAnswer: ((receipt: AgentAnswerAccepted) => void) | undefined
+    const answerAsk = vi.fn<AgentRestClient['answerAsk']>(
+      () =>
+        new Promise<AgentAnswerAccepted>((resolve) => {
+          resolveAnswer = resolve
+        })
+    )
+    const firstEvents = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: firstEvents.source
+    })
+    first.start()
+    firstEvents.status(true)
+    await first.sendMessage('build it')
+    firstEvents.emit(runApproval('msg-1'))
+    const answering = first.answerAsk('turn-1:call-1', {
+      selected: ['cancel']
+    })
+    await vi.waitFor(() => expect(answerAsk).toHaveBeenCalledOnce())
+
+    first.stop()
+    const second = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    second.start({ restore: false })
+    resolveAnswer?.({ status: 'answered', selected: ['run'] })
+    await answering
+
+    expect(first.notices.value).toEqual([])
+    expect(second.notices.value).toEqual([
+      {
+        level: 'error',
+        text: enMessages.agent.runApproval.answerSuperseded
+      }
+    ])
+  })
+
+  it('reports a status-only conflict to the successor after the first session stops', async () => {
+    let reject: (error: AgentApiError) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
+          reject = rejectAnswer
+        })
+    )
+    const events = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    first.start()
+    events.status(true)
+    await first.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = first.answerAsk('turn-1:call-1', { selected: ['run'] })
+
+    first.stop()
+    const successor = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    successor.start({ restore: false })
+    reject(new AgentApiError('already answered', 409, undefined))
+    await answering
+
+    expect(successor.notices.value.map((notice) => notice.text)).toEqual([
+      enMessages.agent.runApproval.answerUncertain
+    ])
+  })
+
+  it('keeps a pending answer through optimistic deletion and discards it on commit', async () => {
+    let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+    const answerAsk = vi.fn(
+      () =>
+        new Promise<AgentAnswerAccepted>((resolve) => {
+          accept = resolve
+        })
+    )
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: events.source
+    })
+    const store = useAgentConversationStore()
+    const askId = 'turn-1:call-1'
+    session.start()
+    events.status(true)
+    await session.sendMessage('build it')
+    events.emit(runApproval('msg-1'))
+    const answering = session.answerAsk(askId, { selected: ['run'] })
+
+    session.newChat('history_delete')
+    expect(store.submittedAskAnswer(askId)).toEqual({ selected: ['run'] })
+    session.discardThread('th-1')
+    accept({ status: 'answered', selected: ['run'] })
+    await expect(answering).resolves.toBe(false)
+    expect(store.submittedAskAnswer(askId)).toBeUndefined()
+    expect(store.isAskRetired(askId, 'th-1')).toBe(false)
+  })
+
+  it('removes the Resume card when an accepted answer expires without a frame', async () => {
+    vi.useFakeTimers()
+    try {
+      const events = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({
+          answerAsk: vi.fn(async () => ({ status: 'answered' as const }))
+        }),
+        events: events.source
+      })
+      session.start()
+      events.status(true)
+      await session.sendMessage('build it')
+      events.emit(
+        wire({
+          type: 'agent_ask',
+          data: {
+            thread_id: 'th-1',
+            message_id: 'msg-1',
+            ask_id: 'turn-1:call-1',
+            kind: 'paused',
+            prompt: 'Paused until credits are added.',
+            options: [{ id: 'resume', label: 'Resume' }],
+            context: {
+              message: 'Paused until credits are added.',
+              reason: 'no_funds',
+              recheck_after_seconds: 60
+            },
+            min_selections: 1,
+            max_selections: 1,
+            allow_other: false
+          }
+        })
+      )
+      const store = useAgentConversationStore()
+      const hasPausedCard = () =>
+        store.messages.some((message) =>
+          message.parts.some((part) => part.type === 'paused')
+        )
+      expect(hasPausedCard()).toBe(true)
+
+      await session.answerAsk('turn-1:call-1', { selected: ['resume'] })
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(hasPausedCard()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('reports a 409 after a retry because the first attempt may have landed', async () => {
+    vi.useFakeTimers()
+    try {
+      const answerAsk = vi
+        .fn<AgentRestClient['answerAsk']>()
+        .mockRejectedValueOnce(new TypeError('connection reset'))
+        .mockRejectedValueOnce(
+          new AgentApiError('already answered', 409, undefined)
+        )
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: source
+      })
+      session.start()
+      status(true)
+      await session.sendMessage('build it')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['cancel']
+      })
+      await vi.advanceTimersByTimeAsync(PAST_ANSWER_RETRY_BACKOFF_MS)
+      await answering
+      await vi.advanceTimersByTimeAsync(15_001)
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps a retried refusal unconfirmed for a later resolution frame', async () => {
+    const answerAsk = vi
+      .fn<AgentRestClient['answerAsk']>()
+      .mockRejectedValueOnce(new TypeError('connection reset'))
+      .mockRejectedValueOnce(new AgentApiError('gone', 404, undefined))
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ answerAsk }),
+      events: source
+    })
+    session.start()
+    status(true)
+    await session.sendMessage('build it')
+    emit(runApproval('msg-1'))
+
+    await session.answerAsk('turn-1:call-1', { selected: ['cancel'] })
     expect(
       useAgentConversationStore().messages[0].parts.some(
         (part) => part.type === 'runApproval'
       )
     ).toBe(false)
+    emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ errorType: 'agent_ask_answer_superseded' })
+    )
   })
 
   // A 500 here is ambiguous, not a clean miss: `asks.go` CASes the answer onto
@@ -3519,7 +3962,7 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([])
     })
 
-    it('retires itself as unconfirmed when a 409 omits the committed answer', async () => {
+    it('reports a first-attempt 409 as unconfirmed when the resolution channel is gone', async () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockRejectedValue(
@@ -3544,13 +3987,15 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: 'Could not confirm your answer reached the agent. It may still have been applied — reload the page to see where things stand.'
+          text: enMessages.agent.runApproval.answerUncertain
         }
       ])
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_ask_answer_unconfirmed'
+        })
+      )
     })
 
     it.for([403, 404] as const)(
@@ -3706,7 +4151,6 @@ describe('useAgentSession (v1 composition root)', () => {
     })
 
     it('warns from the canonical answer receipt when another selection won', async () => {
-      const onRequestFailed = vi.fn()
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
         .mockResolvedValue({ status: 'answered', selected: ['run'] })
@@ -3720,14 +4164,11 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('build it and run it')
       events.emit(runApproval('msg-1'))
 
-      const answered = await session.answerAsk(
-        'turn-1:call-1',
-        'cancel',
-        onRequestFailed
-      )
+      const answered = await session.answerAsk('turn-1:call-1', {
+        selected: ['cancel']
+      })
 
       expect(answered).toBe(false)
-      expect(onRequestFailed).not.toHaveBeenCalled()
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
         errorType: 'agent_ask_answer_superseded',
@@ -3750,7 +4191,11 @@ describe('useAgentSession (v1 composition root)', () => {
     it('treats an empty approval receipt as status-only for object answers', async () => {
       const answerAsk = vi
         .fn<AgentRestClient['answerAsk']>()
-        .mockResolvedValue({ status: 'answered', selected: [] })
+        .mockResolvedValue({
+          status: 'answered',
+          selected: [],
+          other_text: ''
+        })
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({ answerAsk }),
@@ -3773,11 +4218,44 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(session.notices.value).toEqual([])
     })
 
+    it('keeps the approval kind when resolution beats a status-only receipt', async () => {
+      let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+      const answerAsk = vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+      const events = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: events.source
+      })
+      session.start()
+      events.status(true)
+      await session.sendMessage('build it and run it')
+      events.emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      events.emit(askResolved('msg-1'))
+      accept({ status: 'answered', selected: [] })
+
+      await expect(answering).resolves.toBe(true)
+      expect(approvalParts(session)).toHaveLength(0)
+      expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_superseded'
+      })
+    })
+
     // The resolution frame retires the card on its way through, so by the time
     // a slow request rejects there is nothing left to warn about — and telling
     // the user their answer might not have arrived, after the server has said
     // it resolved, is worse than saying nothing.
     it('stays quiet when a request rejects after the ask was already resolved', async () => {
+      const onRequestFailed = vi.fn()
       let reject: ((reason: unknown) => void) | undefined
       const answerAsk = vi.fn(
         () =>
@@ -3794,9 +4272,11 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await session.sendMessage('build it and run it')
       emit(runApproval('msg-1'))
-      const answered = session.answerAsk('turn-1:call-1', {
-        selected: ['run']
-      })
+      const answered = session.answerAsk(
+        'turn-1:call-1',
+        { selected: ['run'] },
+        onRequestFailed
+      )
 
       emit(askResolved('msg-1'))
       expect(cardOnScreen()).toBe(false)
@@ -3807,7 +4287,47 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(await answered).toBe(false)
       expect(reportError).not.toHaveBeenCalled()
+      expect(onRequestFailed).not.toHaveBeenCalled()
+      expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
+      expect(
+        useAgentConversationStore().submittedAskAnswer('turn-1:call-1')
+      ).toBeUndefined()
       expect(session.notices.value).toEqual([])
+    })
+
+    it('delivers a late failure notice through the successor session', async () => {
+      let reject: ((reason: unknown) => void) | undefined
+      const answerAsk = vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((_resolve, rejectAnswer) => {
+            reject = rejectAnswer
+          })
+      )
+      const firstEvents = fakeEvents()
+      const first = useAgentSession({
+        rest: fakeRest({ answerAsk }),
+        events: firstEvents.source
+      })
+      first.start()
+      firstEvents.status(true)
+      await first.sendMessage('build it and run it')
+      firstEvents.emit(runApproval('msg-1'))
+      const answering = first.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+
+      const second = useAgentSession({
+        rest: fakeRest(),
+        events: fakeEvents().source
+      })
+      second.start({ restore: false })
+      reject?.(new AgentApiError('bad request', 400, undefined))
+
+      await expect(answering).resolves.toBe(false)
+      expect(first.notices.value).toEqual([])
+      expect(second.notices.value).toEqual([
+        { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+      ])
     })
 
     it('stays quiet when the resolution confirms the selection it sent', async () => {
@@ -4965,7 +5485,7 @@ describe('useAgentSession (v1 composition root)', () => {
     await session.sendMessage('go')
     emit(runApproval('msg-1'))
     status(false)
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -5559,6 +6079,45 @@ describe('useAgentSession (v1 composition root)', () => {
     )
   })
 
+  it('(g9a) first live status reconciles turns retained across a remount', async () => {
+    const postMessage = vi
+      .fn<
+        (threadId: string, req: PostMessageInput) => Promise<AgentTurnAccepted>
+      >()
+      .mockResolvedValueOnce({ thread_id: 'th-1', message_id: 'msg-1' })
+      .mockResolvedValueOnce({ thread_id: 'th-2', message_id: 'msg-2' })
+    const getMessages = vi.fn(async (): Promise<AgentMessages> => [])
+    const firstEvents = fakeEvents()
+    const first = useAgentSession({
+      rest: fakeRest({ postMessage, getMessages }),
+      events: firstEvents.source
+    })
+    first.start()
+    firstEvents.status(true)
+    await first.sendMessage('first')
+    firstEvents.emit(deltaIn('th-1', 'msg-1', 'one'))
+    first.newChat()
+    await first.sendMessage('second')
+    firstEvents.emit(deltaIn('th-2', 'msg-2', 'two'))
+
+    first.stop()
+    getMessages.mockClear()
+    const secondEvents = fakeEvents()
+    const second = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: secondEvents.source
+    })
+    second.start()
+    await vi.waitFor(() =>
+      expect(getMessages).toHaveBeenCalledWith('th-2', expect.anything())
+    )
+    secondEvents.status(true)
+
+    await vi.waitFor(() =>
+      expect(getMessages).toHaveBeenCalledWith('th-1', expect.anything())
+    )
+  })
+
   it('(g10) a failing recovery fetch does not amplify backend failure and leaves the turn live', async () => {
     const rest = fakeRest({
       getMessages: vi.fn(async (): Promise<AgentMessages> => {
@@ -5608,7 +6167,73 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toEqual([])
   })
 
-  it('(g11a) a deleted thread invalidates an in-flight send before its acknowledgement', async () => {
+  it('(g11aa) one final thread 404 does not delete a live thread', async () => {
+    const streaming = [
+      historyRow(1, 'user', 'msg-1', 'go'),
+      {
+        ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
+        content: {},
+        status: 'streaming' as const
+      }
+    ] as AgentMessages
+    const getMessages = vi
+      .fn<AgentRestClient['getMessages']>()
+      .mockResolvedValueOnce(streaming)
+      .mockImplementationOnce(hangingGetMessages)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockResolvedValueOnce(streaming)
+      .mockRejectedValueOnce(new AgentApiError('gone', 404, undefined))
+    const conversation = useAgentConversationStore()
+    conversation.setThreadId('th-1')
+    const events = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: events.source
+    })
+    session.start()
+    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
+
+    vi.useFakeTimers()
+    try {
+      events.emit(thinking('msg-1', 'live after reload'))
+      events.emit(done('msg-1'))
+      await vi.advanceTimersByTimeAsync(40_000)
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(getMessages).toHaveBeenCalledTimes(8)
+    expect(session.threadId.value).toBe('th-1')
+    expect(session.entries.value).not.toEqual([])
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'failure_recovering_agent_turn'
+    })
+  })
+
+  it('(g11a) a committed delete of visible history discards its ask recovery state', async () => {
+    const session = useAgentSession({
+      rest: fakeRest(),
+      events: fakeEvents().source
+    })
+    session.start()
+    await session.sendMessage('go')
+    const store = useAgentConversationStore()
+    store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-1')
+    store.retireAsk('ask-2', { status: 'retired' }, 'th-1')
+
+    session.newChat('history_delete')
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(true)
+    session.discardThread('th-1')
+
+    expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
+  })
+
+  it('(g11b) a deleted thread invalidates an in-flight send before its acknowledgement', async () => {
     let resolvePost: ((ack: AgentTurnAccepted) => void) | undefined
     const postMessage = vi
       .fn<AgentRestClient['postMessage']>()
@@ -5740,6 +6365,9 @@ describe('useAgentSession (v1 composition root)', () => {
 
     await session.sendMessage('first')
     emit(deltaIn('th-1', 'msg-1', 'one'))
+    const store = useAgentConversationStore()
+    store.recordAskAnswer('ask-1', { selected: ['run'] }, 'th-1')
+    store.retireAsk('ask-2', { status: 'retired' }, 'th-1')
     session.newChat()
     await session.sendMessage('second')
     emit(deltaIn('th-2', 'msg-2', 'two'))
@@ -5770,6 +6398,8 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
       'th-2'
     )
+    expect(store.submittedAskAnswer('ask-1')).toBeUndefined()
+    expect(store.isAskRetired('ask-2', 'th-1')).toBe(false)
   })
 
   it('(g18) a history fetch that never answers stops at its deadline', async () => {
@@ -6277,17 +6907,17 @@ describe('useAgentSession (v1 composition root)', () => {
       await session.sendMessage('go')
       emit(runApproval('msg-1'))
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       status(true)
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(approvalParts(session)).toHaveLength(0)
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
     } finally {
       vi.useRealTimers()
     }
@@ -6379,16 +7009,16 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
 
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(approvalParts(session)).toHaveLength(0)
 
       await vi.advanceTimersByTimeAsync(31_000)
 
       expect(approvalParts(session)).toHaveLength(0)
-      expect(reportError).toHaveBeenCalledWith(expect.any(AgentApiError), {
-        surface: 'agent',
-        errorType: 'agent_ask_answer_unconfirmed'
-      })
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({ errorType: 'agent_ask_answer_unconfirmed' })
+      )
     } finally {
       vi.useRealTimers()
     }
@@ -6424,7 +7054,9 @@ describe('useAgentSession (v1 composition root)', () => {
       expect(approvalParts(session)).toHaveLength(1)
       await vi.waitFor(() => expect(rest.getMessages).toHaveBeenCalledTimes(2))
 
-      const answered = session.answerAsk('turn-1:call-1', 'run')
+      const answered = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
       await vi.advanceTimersByTimeAsync(5_000)
       await answered
       expect(approvalParts(session)).toHaveLength(0)
@@ -6438,6 +7070,42 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it.for([false, true])(
+    'keeps an approval retired after history churn when its card was shown: %s',
+    async (showCard) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow()
+          ])
+        })
+        const { source, emit, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (showCard) {
+          emit(runApproval('msg-1'))
+          expect(approvalParts(session)).toHaveLength(1)
+        }
+        emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+
+        for (let index = 0; index < 128; index++)
+          emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(3_001)
+        emit(runApproval('msg-1'))
+
+        expect(approvalParts(session)).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
   it('(g39) a 202 cannot silently confirm which answer won for a recovered card', async () => {
     const { source, emit, status } = fakeEvents()
     const session = useAgentSession({ rest: fakeRest(), events: source })
@@ -6447,7 +7115,7 @@ describe('useAgentSession (v1 composition root)', () => {
     emit(runApproval('msg-1'))
     status(false)
 
-    await session.answerAsk('turn-1:call-1', 'run')
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'agent',
@@ -6524,6 +7192,104 @@ describe('useAgentSession (v1 composition root)', () => {
     ])
   })
 
+  it('(g39d) turn completion preserves an unresolved accepted-answer report', async () => {
+    vi.useFakeTimers()
+    try {
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest: fakeRest(), events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+      emit(done('msg-1'))
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_winner_unconfirmed'
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g39e) an expired answer from another chat reports without showing there', async () => {
+    vi.useFakeTimers()
+    try {
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest: fakeRest(), events: source })
+      session.start()
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+      session.newChat()
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+        surface: 'agent',
+        errorType: 'agent_ask_answer_winner_unconfirmed'
+      })
+      expect(session.notices.value).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g39f) an offline answer from another chat reports without showing there', async () => {
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({ rest: fakeRest(), events: source })
+    session.start()
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+
+    await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+    session.newChat()
+    status(false)
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_winner_unconfirmed'
+    })
+    expect(session.notices.value).toEqual([])
+  })
+
+  it('(g39g) a channel-lost receipt after switching chats does not show there', async () => {
+    let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+    const rest = fakeRest({
+      answerAsk: vi.fn(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start()
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+
+    const answering = session.answerAsk('turn-1:call-1', {
+      selected: ['run']
+    })
+    status(false)
+    session.newChat()
+    accept({ status: 'answered', selected: [] })
+    await answering
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_winner_unconfirmed'
+    })
+    expect(session.notices.value).toEqual([])
+  })
+
   it('(g38) a remount does not restore an ask the prior session retired', async () => {
     vi.useFakeTimers()
     try {
@@ -6539,7 +7305,7 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(approvalParts(first)).toHaveLength(1)
 
-      await first.answerAsk('turn-1:call-1', 'run')
+      await first.answerAsk('turn-1:call-1', { selected: ['run'] })
       first.stop()
 
       const secondEvents = fakeEvents()
@@ -6558,6 +7324,35 @@ describe('useAgentSession (v1 composition root)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('(g38a) an initially offline remount reports a deferred conflict', async () => {
+    const rest = parkedOnApprovalRest()
+    vi.mocked(rest.answerAsk).mockRejectedValue(
+      new AgentApiError('already answered', 409, undefined)
+    )
+    const firstEvents = fakeEvents()
+    localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+    const first = useAgentSession({ rest, events: firstEvents.source })
+    first.start()
+    firstEvents.status(true)
+    await vi.advanceTimersByTimeAsync(0)
+    await first.answerAsk('turn-1:call-1', { selected: ['run'] })
+    first.stop()
+
+    const secondEvents = fakeEvents()
+    const second = useAgentSession({ rest, events: secondEvents.source })
+    second.start({ restore: false })
+    secondEvents.status(false)
+
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
+      surface: 'agent',
+      errorType: 'agent_ask_answer_unconfirmed'
+    })
+    expect(second.notices.value).toEqual([
+      { level: 'error', text: enMessages.agent.runApproval.answerUncertain }
+    ])
+    expect(second.answeringAskIds.value.has('turn-1:call-1')).toBe(false)
   })
 
   // The same lag `(g33)` describes, read from the other side: the server
@@ -6646,11 +7441,11 @@ describe('useAgentSession (v1 composition root)', () => {
 
       expect(approvalParts(session)).toHaveLength(1)
       status(false)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
       expect(session.notices.value).toEqual([
         {
           level: 'error',
-          text: 'Could not confirm your answer reached the agent. It may still have been applied — reload the page to see where things stand.'
+          text: enMessages.agent.runApproval.answerUncertain
         }
       ])
     } finally {
@@ -6698,6 +7493,151 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('retries when the last recovery poll protects a different shown approval', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      const snapshot: AgentMessages = [
+        historyRow(1, 'user', 'msg-1', 'go'),
+        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+      ]
+      let finishFirstSuccessfulRead: (rows: AgentMessages) => void = () => {}
+      const firstSuccessfulRead = new Promise<AgentMessages>((resolve) => {
+        finishFirstSuccessfulRead = resolve
+      })
+      const getMessages = vi.fn(async () => snapshot)
+      for (let index = 0; index < 4; index++)
+        getMessages.mockRejectedValueOnce(new Error('temporarily unavailable'))
+      getMessages.mockReturnValueOnce(firstSuccessfulRead)
+      const { source, status, emit } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(getMessages).toHaveBeenCalledTimes(5)
+      emit(runApproval('msg-1'))
+      finishFirstSuccessfulRead(snapshot)
+      await vi.advanceTimersByTimeAsync(18_000)
+
+      expect(getMessages.mock.calls.length).toBeGreaterThan(6)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('defers a confirmed approval and recovers it after the previous answer outlasts recovery', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          {
+            ...parkedRow(),
+            pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+          }
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(125_000)
+      const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(rest.getMessages).toHaveBeenCalledTimes(readsBeforeAnswer)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+        readsBeforeAnswer
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers a replacement first seen on the final retry after the earlier answer grace period', async () => {
+    vi.useFakeTimers()
+    try {
+      const askId = 'turn-1:call-1'
+      const newAskId = 'turn-1:call-2'
+      let reads = 0
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => {
+          reads++
+          if (reads === 6) throw new Error('temporarily unavailable')
+          return [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: {
+                ...PARKED_ASK,
+                ask_id: reads >= 12 ? newAskId : askId
+              }
+            }
+          ]
+        })
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(
+        session.answerAsk(askId, { selected: ['run'] })
+      ).resolves.toBe(true)
+      await vi.advanceTimersByTimeAsync(2_001)
+
+      expect(reads).toBe(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([askId])
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reads).toBeGreaterThan(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
@@ -6720,7 +7660,12 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+
+      await vi.advanceTimersByTimeAsync(3_000)
 
       expect(approvalParts(session).map((part) => part.askId)).toEqual([
         currentAskId
@@ -6748,8 +7693,70 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(3_000)
 
+      expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g46b) a restored ask loses snapshot protection after confirmed omission', async () => {
+    vi.useFakeTimers()
+    try {
+      const getMessages = vi
+        .fn<() => Promise<AgentMessages>>()
+        .mockResolvedValueOnce([
+          historyRow(1, 'user', 'msg-1', 'go'),
+          parkedRow()
+        ])
+        .mockResolvedValue([
+          historyRow(1, 'user', 'msg-1', 'go'),
+          unparkedRow()
+        ])
+      const { source, status } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(approvalParts(session)).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(3_001)
+      expect(approvalParts(session)).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('(g46c) a mid-recovery delivery loses protection after confirmed omission', async () => {
+    vi.useFakeTimers()
+    try {
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          unparkedRow()
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(0)
+      emit(runApproval('msg-1'))
+      expect(approvalParts(session)).toHaveLength(1)
+
+      await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
     } finally {
       vi.useRealTimers()
@@ -6774,8 +7781,17 @@ describe('useAgentSession (v1 composition root)', () => {
 
       status(false)
       status(true)
-      await vi.advanceTimersByTimeAsync(1_000)
+      await vi.advanceTimersByTimeAsync(3_001)
       expect(approvalParts(session)).toHaveLength(0)
+      expect(
+        useAgentConversationStore().isAskRetired('turn-1:call-1', 'th-1')
+      ).toBe(true)
+      expect(
+        useAgentConversationStore().isAskPermanentlyRetired(
+          'turn-1:call-1',
+          'th-1'
+        )
+      ).toBe(false)
 
       emit(runApproval('msg-1'))
       expect(approvalParts(session)).toHaveLength(0)
@@ -6855,7 +7871,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(true)
       await vi.advanceTimersByTimeAsync(0)
       emit(runApproval('msg-1'))
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(session.notices.value).toHaveLength(0)
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
@@ -6880,7 +7896,7 @@ describe('useAgentSession (v1 composition root)', () => {
       status(false)
       status(true)
       await vi.advanceTimersByTimeAsync(3_000)
-      await session.answerAsk('turn-1:call-1', 'run')
+      await session.answerAsk('turn-1:call-1', { selected: ['run'] })
 
       expect(reportError).not.toHaveBeenCalledWith(expect.any(Error), {
         surface: 'agent',
@@ -6891,37 +7907,50 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery reads the newest ask-bearing open row', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow(),
-          {
-            ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-            content: {},
-            status: 'streaming'
-          }
-        ])
-      })
-      const { source, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
+  it.for([
+    { earlierStatus: 'streaming', restored: true },
+    { earlierStatus: 'complete', restored: false },
+    { earlierStatus: 'interrupted', restored: false },
+    { earlierStatus: 'error', restored: false }
+  ] as const)(
+    '(g45) recovery considers earlier approvals after a $earlierStatus row',
+    async ({ earlierStatus, restored }) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow(),
+            {
+              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+              content: {},
+              status: earlierStatus
+            },
+            {
+              ...historyRow(4, 'assistant', 'msg-1', '', 'row-4'),
+              content: {},
+              status: 'streaming'
+            }
+          ])
+        })
+        const { source, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
 
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
 
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        'turn-1:call-1'
-      ])
-    } finally {
-      vi.useRealTimers()
+        expect(approvalParts(session).map((part) => part.askId)).toEqual(
+          restored ? ['turn-1:call-1'] : []
+        )
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('(g31) an ask the server parks during a hydrate fetch is restored as a warning', async () => {
     vi.useFakeTimers()
@@ -6947,6 +7976,8 @@ describe('useAgentSession (v1 composition root)', () => {
       await vi.advanceTimersByTimeAsync(0)
 
       expect(approvalParts(session)).toHaveLength(1)
+      expect(reportError).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2_001)
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
@@ -7372,6 +8403,7 @@ describe('useAgentSession (v1 composition root)', () => {
     tabs?: () => OpenTabsSnapshot | undefined
     adoptIntoStore?: boolean
     currentTabPath?: () => string
+    currentTabInstanceId?: () => string
   }) {
     const postMessage = vi.fn<AgentRestClient['postMessage']>()
     options.acks.forEach((workflowId, index) =>
@@ -7390,8 +8422,11 @@ describe('useAgentSession (v1 composition root)', () => {
       workflow: {
         current: () => {
           const tabPath = options.currentTabPath?.() ?? defaultTabPath
+          const tabInstanceId = options.currentTabInstanceId?.()
           const id = bindingStore.workflowIdFor(tabPath)
-          return id === undefined ? { tabPath } : { id, tabPath }
+          return id === undefined
+            ? { tabPath, tabInstanceId }
+            : { id, tabPath, tabInstanceId }
         },
         adopted: (workflowId, sent) => {
           if (options.adoptIntoStore && sent && sent.id === undefined)
@@ -7424,7 +8459,9 @@ describe('useAgentSession (v1 composition root)', () => {
   })
 
   it('(h10b) a continuing turn with no canvas is held instead of retargeting the remembered workflow', async () => {
-    let draft: DraftSnapshot | undefined = { content: { nodes: [], links: [] } }
+    let draft: DraftSnapshot | undefined = {
+      content: { nodes: [], links: [] }
+    }
     const { session, postMessage } = unboundTabSession({
       acks: ['wf-other-tab'],
       draft: () => draft
@@ -7547,6 +8584,35 @@ describe('useAgentSession (v1 composition root)', () => {
 
     expect(postMessage.mock.calls[0][1].currentTabUnbound).toBe(true)
     expect(postMessage.mock.calls[1][1]).not.toHaveProperty('currentTabUnbound')
+  })
+
+  it('(h10d2) a replacement tab at the path of a closed tab whose background mint was refused still mints', async () => {
+    let tabInstanceId = 'origin'
+    const { session, postMessage } = unboundTabSession({
+      acks: [],
+      draft: () => ({ content: { nodes: [], links: [] } }),
+      tabs: () => ({ open_tabs: [] }),
+      currentTabInstanceId: () => tabInstanceId
+    })
+    postMessage.mockImplementationOnce(async () => {
+      session.newChat()
+      return {
+        thread_id: 'th-9',
+        message_id: 'msg-1',
+        workflow_id: 'wf-minted'
+      }
+    })
+    postMessage.mockResolvedValueOnce({
+      thread_id: 'th-10',
+      message_id: 'msg-2',
+      workflow_id: 'wf-second'
+    })
+
+    await session.sendMessage('add a text input node')
+    tabInstanceId = 'replacement'
+    await session.sendMessage('and a load image node')
+
+    expect(postMessage.mock.calls[1][1].currentTabUnbound).toBe(true)
   })
 
   it('(h10e) a continuing turn re-flags the tab once the tab holding the remembered workflow has closed', async () => {
@@ -8323,6 +9389,92 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(onBackgroundTurnAccepted).toHaveBeenCalledOnce()
     expect(reportError).not.toHaveBeenCalled()
     expect(session.entries.value).toEqual([])
+  })
+
+  it.for([
+    {
+      name: 'follows a renamed origin tab to its new binding',
+      livePath: 'workflows/saved.json',
+      expected: 'wf-fresh'
+    },
+    {
+      name: 'reports no tab workflow once the origin tab closed',
+      livePath: undefined,
+      expected: undefined
+    }
+  ])(
+    'resolves a background mint ack against the live origin tab: $name',
+    async ({ livePath, expected }) => {
+      const sendPath = 'workflows/Unsaved Workflow.json'
+      useAgentWorkflowTabBindingStore().bind('wf-fresh', livePath ?? sendPath)
+      let abandon: () => void = () => {}
+      const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+        abandon()
+        return {
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-fresh'
+        }
+      })
+      const onBackgroundTurnAccepted = vi.fn()
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+        onBackgroundTurnAccepted,
+        workflow: {
+          current: () => ({ tabPath: sendPath, tabInstanceId: 'origin' }),
+          adopted: vi.fn(),
+          liveTabPath: () => livePath
+        }
+      })
+      session.start()
+      abandon = () => session.newChat()
+
+      expect(await session.sendMessage('run it')).toBe(true)
+
+      expect(onBackgroundTurnAccepted).toHaveBeenCalledWith(
+        expect.anything(),
+        'run it',
+        expected,
+        expect.anything()
+      )
+    }
+  )
+
+  it('keeps the origin tab binding from before prepare() in the adopted send context', async () => {
+    let releasePrepare: () => void = () => undefined
+    let boundIdAtSend = 'wf-before'
+    const adopted = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({
+        postMessage: async () => ({
+          thread_id: 'th-1',
+          message_id: 'msg-1',
+          workflow_id: 'wf-1'
+        })
+      }),
+      events: fakeEvents().source,
+      workflow: {
+        current: () => ({ id: 'wf-1', tabPath: 'tab-a', boundIdAtSend }),
+        adopted,
+        prepare: () =>
+          new Promise<void>((resolve) => {
+            releasePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sendPromise = session.sendMessage('hello')
+    boundIdAtSend = 'wf-rebound'
+    releasePrepare()
+    await sendPromise
+
+    expect(adopted).toHaveBeenCalledWith(
+      'wf-1',
+      expect.objectContaining({ boundIdAtSend: 'wf-before' }),
+      null
+    )
   })
 
   it.for(['new-chat', 'history'] as const)(
@@ -15475,4 +16627,747 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     )
     session.stop()
   })
+
+  it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel
+    })
+
+    await session.sendMessage('run fast')
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'run fast',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    selectedModel = undefined
+    await session.sendMessage('run default')
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    session.stop()
+  })
+
+  it('refreshes options and silently retries once with the default selection when postMessage returns 422 model_unavailable', async () => {
+    let resolveRefresh!: () => void
+    const onModelUnavailable = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockResolvedValueOnce({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    const sending = session.sendMessage('try removed model')
+    await vi.waitFor(() => expect(onModelUnavailable).toHaveBeenCalledOnce())
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'try removed model',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    resolveRefresh()
+    expect(await sending).toBe(true)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: 'try removed model'
+    })
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value[0]).toMatchObject({
+      role: 'user',
+      text: 'try removed model'
+    })
+    expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('surfaces the existing generic send error without a second retry when the default retry also fails', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('try removed model')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'try removed model',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('does not retry across workspaces if the active workspace changes while refreshing model options', async () => {
+    let activeWorkspace = 'ws-1'
+    const onModelUnavailable = vi.fn(async () => {
+      activeWorkspace = 'ws-2'
+    })
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => activeWorkspace,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('skips the 422 model_unavailable retry when no modelSelection was sent', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => undefined,
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('send with default')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: undefined
+    })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'send with default',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    let resolvePrepare!: () => void
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrepare = resolve
+        })
+    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel,
+      workflow: {
+        current: () => undefined,
+        adopted: vi.fn(),
+        prepare
+      }
+    })
+
+    const sending = session.sendMessage('captured before prepare')
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+
+    selectedModel = {
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    }
+    resolvePrepare()
+    await sending
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'captured before prepare',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    session.stop()
+  })
+})
+
+describe('useAgentSession onTurnDispatched', () => {
+  it('fires before postMessage settles with the exact workflowId sent on the request', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn()
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Build workflow',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-bound'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      workflowId: 'wf-42',
+      clientMessageId: 'cm-bound'
+    })
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-bound',
+      'wf-42'
+    )
+
+    resolvePost({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-42'
+    })
+    expect(await sending).toBe(true)
+    expect(onTurnDispatched).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('reports null when prepare times out even if workflow.current resolves while POST is in flight', async () => {
+    vi.useFakeTimers()
+    let resolvedId: string | undefined = undefined
+    let resolvePrepare!: (complete: boolean) => void
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          id: resolvedId,
+          tabPath: 'workflows/current.json',
+          canMint: false
+        }),
+        adopted: vi.fn(),
+        prepare: () =>
+          new Promise<boolean>((resolve) => {
+            resolvePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Cold saved tab',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-timeout'
+    )
+    await vi.advanceTimersByTimeAsync(3000)
+
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-timeout', null)
+
+    resolvedId = 'wf-late'
+    resolvePrepare(true)
+    await Promise.resolve()
+    resolvePost({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-minted'
+    })
+    expect(await sending).toBe(true)
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-timeout', null)
+    session.stop()
+  })
+
+  it('reports null on an unbound tab even after the ack adopts a minted workflow', async () => {
+    let resolvedId: string | undefined
+    const adopted = vi.fn((workflowId: string) => {
+      resolvedId = workflowId
+    })
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-minted'
+    }))
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          id: resolvedId,
+          tabPath: 'workflows/scratch.json',
+          canMint: true
+        }),
+        adopted
+      }
+    })
+    session.start()
+
+    expect(
+      await session.sendMessage(
+        'Unbound scratch tab',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'cm-mint'
+      )
+    ).toBe(true)
+
+    expect(postMessage.mock.calls[0]?.[1].workflowId).toBeUndefined()
+    expect(adopted).toHaveBeenCalledOnce()
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-mint', null)
+    session.stop()
+  })
+
+  it('still reports the posted workflowId when postMessage fails and disowns the workflow', async () => {
+    let resolvedId: string | undefined = 'wf-42'
+    const disowned = vi.fn(() => {
+      resolvedId = undefined
+    })
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => {
+      throw new AgentApiError('forbidden', 403, {
+        error: 'workflow not found or access denied'
+      })
+    })
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({
+          id: resolvedId,
+          tabPath: 'workflows/current.json'
+        }),
+        adopted: vi.fn(),
+        disowned
+      }
+    })
+    session.start()
+
+    expect(
+      await session.sendMessage(
+        'Stale id send',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'cm-403'
+      )
+    ).toBe(false)
+
+    expect(disowned).toHaveBeenCalledExactlyOnceWith('wf-42')
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith('cm-403', 'wf-42')
+    session.stop()
+  })
+
+  it.for([
+    {
+      name: 'ambiguousTarget',
+      targetTabPath: undefined,
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => ({
+          tabPath: 'workflows/current.json',
+          canMint: false
+        }),
+        ambiguousTarget: () => true,
+        adopted: vi.fn()
+      })
+    },
+    {
+      name: 'lacksCanvasForRemint',
+      targetTabPath: undefined,
+      boundWorkflowId: 'wf-bound',
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => ({
+          tabPath: 'workflows/scratch.json',
+          canMint: true
+        }),
+        draft: () => undefined,
+        adopted: vi.fn()
+      })
+    },
+    {
+      name: 'resolveOriginContext unavailable',
+      targetTabPath: 'workflows/missing.json',
+      workflow: (): NonNullable<AgentSessionDeps['workflow']> => ({
+        current: () => undefined,
+        adopted: vi.fn()
+      })
+    }
+  ])(
+    'does not fire when refused before POST ($name)',
+    async ({ targetTabPath, boundWorkflowId, workflow }) => {
+      const postMessage = vi.fn<AgentRestClient['postMessage']>()
+      const onTurnDispatched = vi.fn()
+      const session = useAgentSession({
+        rest: fakeRest({ postMessage }),
+        events: fakeEvents().source,
+        onTurnDispatched,
+        workflow: workflow()
+      })
+      session.start()
+      if (boundWorkflowId !== undefined) session.bindWorkflow(boundWorkflowId)
+
+      expect(
+        await session.sendMessage(
+          'Refused send',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'cm-refused',
+          undefined,
+          targetTabPath
+        )
+      ).toBe(false)
+
+      expect(postMessage).not.toHaveBeenCalled()
+      expect(onTurnDispatched).not.toHaveBeenCalled()
+      session.stop()
+    }
+  )
+
+  it('does not fire when the originating tab closes during prepare', async () => {
+    let tabPresent = true
+    let resolvePrepare!: () => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>()
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () =>
+          tabPresent
+            ? { id: 'wf-42', tabPath: 'workflows/current.json' }
+            : undefined,
+        hasTab: () => tabPresent,
+        adopted: vi.fn(),
+        prepare: () =>
+          new Promise<void>((resolve) => {
+            resolvePrepare = resolve
+          })
+      }
+    })
+    session.start()
+
+    const sending = session.sendMessage(
+      'Tab closes in prepare',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-closed'
+    )
+    await vi.waitFor(() => expect(resolvePrepare).toBeTypeOf('function'))
+    tabPresent = false
+    resolvePrepare()
+
+    expect(await sending).toBe(false)
+    expect(postMessage).not.toHaveBeenCalled()
+    expect(onTurnDispatched).not.toHaveBeenCalled()
+    session.stop()
+  })
+
+  it('does not fire when refused as send_busy', async () => {
+    let resolvePost!: (ack: AgentTurnAccepted) => void
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(
+      () =>
+        new Promise<AgentTurnAccepted>((resolve) => {
+          resolvePost = resolve
+        })
+    )
+    const onTurnDispatched = vi.fn()
+    const session = useAgentSession({
+      rest: fakeRest({ postMessage }),
+      events: fakeEvents().source,
+      onTurnDispatched,
+      workflow: {
+        current: () => ({ id: 'wf-42', tabPath: 'workflows/current.json' }),
+        adopted: vi.fn()
+      }
+    })
+    session.start()
+
+    const first = session.sendMessage(
+      'First send',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-first'
+    )
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledOnce())
+
+    const second = await session.sendMessage(
+      'Concurrent send',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'cm-busy'
+    )
+
+    expect(second).toBe(false)
+    expect(postMessage).toHaveBeenCalledOnce()
+    expect(onTurnDispatched).toHaveBeenCalledExactlyOnceWith(
+      'cm-first',
+      'wf-42'
+    )
+
+    resolvePost({
+      thread_id: 'th-1',
+      message_id: 'm-1',
+      workflow_id: 'wf-42'
+    })
+    expect(await first).toBe(true)
+    session.stop()
+  })
+})
+
+describe('useAgentSession discardThread', () => {
+  it('aborts active turn recovery and stops further /messages fetches when discardThread is called', async () => {
+    let recoverySignal: AbortSignal | undefined
+    const getMessages = vi
+      .fn<AgentRestClient['getMessages']>()
+      .mockResolvedValueOnce([
+        historyRow(1, 'user', 'turn-1', 'add an audio output node'),
+        {
+          ...historyRow(2, 'assistant', 'turn-1', '', 'msg-1'),
+          content: {},
+          status: 'streaming'
+        }
+      ])
+      .mockImplementationOnce((threadId, options) => {
+        recoverySignal = options?.signal
+        return hangingGetMessages(threadId, options)
+      })
+    const conversation = useAgentConversationStore()
+    conversation.setThreadId('th-1')
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest: fakeRest({ getMessages }),
+      events: source
+    })
+    session.start()
+    await vi.waitFor(() => expect(getMessages).toHaveBeenCalledTimes(2))
+    assert.exists(recoverySignal)
+    expect(recoverySignal.aborted).toBe(false)
+
+    vi.useFakeTimers()
+    try {
+      session.discardThread('th-1')
+      expect(recoverySignal.aborted).toBe(true)
+      expect(conversation.liveTurns()).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(40_000)
+      expect(getMessages).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+      session.stop()
+    }
+  })
+
+  it.for([
+    {
+      name: 'marked deleted in history',
+      markDeleted: (
+        deleted: Set<string>,
+        _session: ReturnType<typeof useAgentSession>
+      ) => {
+        deleted.add('th-follow')
+      }
+    },
+    {
+      name: 'discarded via discardThread',
+      markDeleted: (
+        _deleted: Set<string>,
+        session: ReturnType<typeof useAgentSession>
+      ) => {
+        session.discardThread('th-follow')
+      }
+    }
+  ])(
+    'refuses to activate or hydrate a pending workflow-follow load when the chat is $name before GET finishes',
+    async ({ markDeleted }) => {
+      let resolveMessages!: (messages: AgentMessages) => void
+      const getMessages = vi.fn<AgentRestClient['getMessages']>(
+        () =>
+          new Promise<AgentMessages>((resolve) => {
+            resolveMessages = resolve
+          })
+      )
+      const deleted = new Set<string>()
+      const onThreadActivated = vi.fn()
+      const conversation = useAgentConversationStore()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: fakeEvents().source,
+        isDeletedThread: (id) => deleted.has(id),
+        onThreadActivated
+      })
+      session.start()
+      onThreadActivated.mockClear()
+
+      const loading = session.loadThread('th-follow', () => true, {
+        keepOpenChatUntilLoaded: true
+      })
+      await vi.waitFor(() => expect(getMessages).toHaveBeenCalledOnce())
+      expect(conversation.threadId).toBeNull()
+
+      markDeleted(deleted, session)
+
+      resolveMessages([
+        historyRow(1, 'user', 'turn-1', 'Deleted chat prompt'),
+        historyRow(2, 'assistant', 'turn-1', 'Deleted chat reply', 'msg-1')
+      ])
+
+      expect(await loading).toBe(false)
+      expect(conversation.threadId).toBeNull()
+      expect(conversation.messages).toEqual([])
+      expect(onThreadActivated).not.toHaveBeenCalled()
+      expect(
+        localStorage.getItem(StorageKeys.agentThread('personal'))
+      ).toBeNull()
+      session.stop()
+    }
+  )
 })
