@@ -53,22 +53,35 @@ export const useQueueStore = defineStore('queue', () => {
     await currentUpdate
     await currentUpdate
   }
-  let heldRefreshInFlight = false
+  let heldSnapshot: TaskItemImpl[] = []
+  const heldRefresh = { inFlight: false, dirty: false }
+  const hasSkippedHeldRefresh = () => heldRefresh.dirty
+  function applyHeldSnapshot() {
+    const listedElsewhere = new Set(
+      [...runningTasks.value, ...pendingTasks.value, ...historyTasks.value].map(
+        (task) => task.jobId
+      )
+    )
+    heldTasks.value = heldSnapshot.filter(
+      (task) => !listedElsewhere.has(task.jobId)
+    )
+  }
   async function refreshHeldTasks() {
-    if (heldRefreshInFlight) return
-    heldRefreshInFlight = true
+    if (heldRefresh.inFlight) {
+      heldRefresh.dirty = true
+      return
+    }
+    heldRefresh.inFlight = true
+    heldRefresh.dirty = false
     try {
       const held = await api.getHeldJobs()
-      const liveJobIds = new Set(
-        [...runningTasks.value, ...pendingTasks.value].map((task) => task.jobId)
-      )
-      heldTasks.value = held
-        .filter((job) => !liveJobIds.has(job.id))
-        .map((job) => new TaskItemImpl(job))
+      heldSnapshot = held.map((job) => new TaskItemImpl(job))
+      applyHeldSnapshot()
     } catch (error) {
       console.error('Failed to fetch held jobs:', error)
     } finally {
-      heldRefreshInFlight = false
+      heldRefresh.inFlight = false
+      if (hasSkippedHeldRefresh()) void refreshHeldTasks()
     }
   }
   async function fetchQueueAndHistory() {
@@ -99,9 +112,6 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Running.map((j) => j.id),
           ...queue.Pending.map((j) => j.id)
         ])
-        heldTasks.value = includeHeld
-          ? heldTasks.value.filter((task) => !activeJobIds.has(task.jobId))
-          : []
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
@@ -141,6 +151,12 @@ export const useQueueStore = defineStore('queue', () => {
         hasFetchedHistorySnapshot.value = true
       } else {
         console.error('Failed to fetch history:', historyResult.reason)
+      }
+      if (includeHeld) {
+        applyHeldSnapshot()
+      } else {
+        heldSnapshot = []
+        heldTasks.value = []
       }
     } finally {
       isLoading.value = false
