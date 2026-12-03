@@ -27,6 +27,7 @@ import { setBackendNodeText, st, t } from '@/i18n'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
+import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
 import {
   clipspace,
   copyToClipspace,
@@ -729,6 +730,15 @@ export class ComfyApp implements IComfyApp {
           }
 
           this.positionNodes(createdNodes)
+          if (dropAsMedia) {
+            markAltDropUsed()
+          } else if (
+            activatedByDrop &&
+            files.length === 1 &&
+            totalMedia === 1
+          ) {
+            showAltDropHint()
+          }
         } finally {
           workspace.spinner = false
           reportActiveWorkflowIfCurrent(activatedByDrop)
