@@ -108,7 +108,7 @@ describe('WhatsNewPopup', () => {
     })
 
     const { rerender } = renderComponent({ isVisible: false })
-    expect(screen.queryByText('1.2.3')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Test Release/)).not.toBeInTheDocument()
     expect(useReleaseStore().reportSurfaceShown).not.toHaveBeenCalled()
 
     await rerender({ isVisible: true })
