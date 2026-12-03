@@ -1,5 +1,6 @@
 import { t } from '@/i18n'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useDialogService } from '@/services/dialogService'
@@ -10,14 +11,16 @@ import { jobFailureAgentContext } from './jobFailureAgentContext'
 
 /** Opens the job workflow, returning undefined when no editable graph could be loaded. */
 export async function openJobWorkflowInNewTab(
-  jobId: string
+  jobId: string,
+  failure?: { reason?: OpenWorkflowFailure }
 ): Promise<boolean | undefined> {
   const data = await getJobWorkflow(jobId)
   if (!data) return undefined
   const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
   return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
-    opening: 'brought_in'
+    opening: 'brought_in',
+    failure
   })
 }
 
@@ -34,7 +37,10 @@ export function useAskAgentAboutJob() {
   const workflowService = useWorkflowService()
   const askAgentPort = useAskAgentPort()
 
-  async function showJobWorkflow(task: TaskItemImpl): Promise<boolean> {
+  async function showJobWorkflow(
+    task: TaskItemImpl,
+    failure: { reason?: OpenWorkflowFailure }
+  ): Promise<boolean> {
     const workflowId = task.workflowId
     if (workflowId !== undefined) {
       if (workflowStore.activeWorkflow?.activeState.id === workflowId)
@@ -42,14 +48,16 @@ export function useAskAgentAboutJob() {
       const open = workflowStore.openWorkflows.find(
         (workflow) => workflow.activeState?.id === workflowId
       )
-      if (open) return workflowService.openWorkflow(open)
+      if (open) return workflowService.openWorkflow(open, { failure })
     }
-    return openJobWorkflowInNewTab(task.jobId)
+    return (await openJobWorkflowInNewTab(task.jobId, failure)) === true
   }
 
   async function switchToJobWorkflow(task: TaskItemImpl): Promise<boolean> {
     try {
-      if (await showJobWorkflow(task)) return true
+      const failure: { reason?: OpenWorkflowFailure } = {}
+      if (await showJobWorkflow(task, failure)) return true
+      if (failure.reason === 'load_failed') return false
       showOpenFailed(new Error(t('errorDialog.jobWorkflowUnavailableForAgent')))
     } catch (error) {
       showOpenFailed(error)
