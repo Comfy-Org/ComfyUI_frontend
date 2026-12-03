@@ -1,5 +1,6 @@
 <template>
-  <ShellScrim :shown="visible" />
+  <!-- Version B shows the canvas at full strength, with no scrim. -->
+  <ShellScrim :shown="visible && !isVersionB" />
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"

@@ -16,7 +16,6 @@ type PrototypeVersion = 'a' | 'b'
 type PrototypeActions = 'startList' | 'chips'
 type PrototypeEmptyRow = 'above' | 'below'
 type PrototypeRowStates = 'tint' | 'muted'
-type PrototypeScrim = 'twenty' | 'none'
 
 const prototypeUser = ref<PrototypeUser>('real')
 const prototypeExit = ref<PrototypeExit>('animated')
@@ -29,7 +28,6 @@ const prototypeVersion = ref<PrototypeVersion>('a')
 const prototypeActions = ref<PrototypeActions>('chips')
 const prototypeEmptyRow = ref<PrototypeEmptyRow>('below')
 const prototypeRowStates = ref<PrototypeRowStates>('tint')
-const prototypeScrim = ref<PrototypeScrim>('none')
 
 // The app swaps the address for a workflow hash after loading, so the flag
 // is remembered in safeLocalStorage. ?blankCanvasStates=off turns it off again.
@@ -57,7 +55,6 @@ export function usePrototypeStates() {
     version: prototypeVersion,
     actions: prototypeActions,
     emptyRow: prototypeEmptyRow,
-    rowStates: prototypeRowStates,
-    scrim: prototypeScrim
+    rowStates: prototypeRowStates
   }
 }
