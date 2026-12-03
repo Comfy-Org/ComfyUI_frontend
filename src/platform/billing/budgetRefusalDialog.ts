@@ -30,12 +30,16 @@ export function showOwnerBudgetRefusalDialog(refusal: OwnerBudgetRefusal) {
 }
 
 /** Opens the run refusal for a budget check outage, replacing any refusal already shown; Try again waits `retryAfterSeconds` and never resubmits on its own. */
-export function showBudgetCheckUnavailableDialog(options: {
+export function showBudgetCheckUnavailableDialog({
+  retryAfterSeconds,
+  onTryAgain
+}: {
   retryAfterSeconds: number
   onTryAgain: () => void
 }) {
   showLatestBudgetRefusal(BudgetCheckUnavailableDialog, {
-    ...options,
+    availableAt: Date.now() + retryAfterSeconds * 1000,
+    onTryAgain,
     onClose: closeBudgetRefusalDialog
   })
 }

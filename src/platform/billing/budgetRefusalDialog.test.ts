@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
@@ -79,6 +79,24 @@ describe('a budget refusal arriving while another is shown', () => {
     expect(dialogs[0].contentProps).not.toHaveProperty('refusal')
   })
 
+  it('starts a new Try again deadline for each outage', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 0 })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 30,
+      onTryAgain: vi.fn()
+    })
+    vi.setSystemTime(40_000)
+    showBudgetCheckUnavailableDialog({
+      retryAfterSeconds: 5,
+      onTryAgain: vi.fn()
+    })
+
+    expect(shownDialogs()[0].contentProps.availableAt).toBe(45_000)
+  })
+
   it('wires Try again to the latest outage', () => {
     const earlierRetry = vi.fn()
     const latestRetry = vi.fn()
@@ -93,9 +111,6 @@ describe('a budget refusal arriving while another is shown', () => {
 
     const dialogs = shownDialogs()
     expect(dialogs).toHaveLength(1)
-    expect(dialogs[0].contentProps).toMatchObject({
-      retryAfterSeconds: 5,
-      onTryAgain: latestRetry
-    })
+    expect(dialogs[0].contentProps.onTryAgain).toBe(latestRetry)
   })
 })
