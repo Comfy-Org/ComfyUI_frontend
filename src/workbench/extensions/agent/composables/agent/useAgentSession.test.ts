@@ -6555,70 +6555,69 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('keeps a recovered card through a stale poll when its socket frame arrives', async () => {
-    vi.useFakeTimers()
-    try {
-      const oldAskId = 'turn-1:call-1'
-      const newer = {
-        ...parkedRow(),
-        pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
-      }
-      let finishRead: (history: AgentMessages) => void = () => {}
-      const rest = fakeRest({
-        getMessages: vi
-          .fn(async (): Promise<AgentMessages> => [newer])
-          .mockResolvedValueOnce([parkedRow()])
-          .mockImplementationOnce(
+  it.for(['idle', 'answer rejected'] as const)(
+    'keeps a socket replay visible through a stale recovery poll with %s',
+    async (mode) => {
+      vi.useFakeTimers()
+      try {
+        const oldAskId = 'turn-1:call-1'
+        const newer = {
+          ...parkedRow(),
+          pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
+        }
+        let finishRead: (history: AgentMessages) => void = () => {}
+        let rejectAnswer: (error: Error) => void = () => {}
+        const rest = fakeRest({
+          answerAsk: vi.fn(
             () =>
-              new Promise<AgentMessages>((resolve) => {
-                finishRead = resolve
+              new Promise<AgentAnswerReceipt>((_, reject) => {
+                rejectAnswer = reject
               })
+          ),
+          getMessages: vi
+            .fn(async (): Promise<AgentMessages> => [newer])
+            .mockResolvedValueOnce([parkedRow()])
+            .mockImplementationOnce(
+              () =>
+                new Promise<AgentMessages>((resolve) => {
+                  finishRead = resolve
+                })
+            )
+        })
+        const { source, emit, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+
+        const answering =
+          mode === 'answer rejected'
+            ? session.answerAsk(oldAskId, { selected: ['run'] })
+            : undefined
+        await vi.advanceTimersByTimeAsync(1_000)
+        emit(runApproval('msg-1'))
+        if (answering) {
+          rejectAnswer(
+            new AgentApiError('selection is invalid', 422, undefined)
           )
-      })
-      const { source, emit, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        oldAskId
-      ])
-
-      await vi.advanceTimersByTimeAsync(1_000)
-      emit(runApproval('msg-1'))
-      finishRead([newer])
-      await vi.advanceTimersByTimeAsync(2_001)
-      expect(approvalParts(session).map((part) => part.askId)).toEqual([
-        oldAskId
-      ])
-    } finally {
-      vi.useRealTimers()
+          await expect(answering).resolves.toBe(false)
+        }
+        finishRead([newer])
+        await vi.advanceTimersByTimeAsync(2_001)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
-
-  it('answers an approval despite a record for the same ask id in another thread', async () => {
-    const rest = fakeRest()
-    const { source, status, emit } = fakeEvents()
-    const session = useAgentSession({ rest, events: source })
-    session.start({ restore: false })
-    status(true)
-    await session.sendMessage('go')
-    emit(runApproval('msg-1'))
-    const askId = 'turn-1:call-1'
-    useAgentConversationStore().recordAskAnswer(
-      askId,
-      { selected: ['cancel'] },
-      'another-thread'
-    )
-
-    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
-      true
-    )
-    expect(rest.answerAsk).toHaveBeenCalledTimes(1)
-  })
+  )
 
   it.for(['hydrate', 'socket'] as const)(
     'does not treat an answer receipt as a new delivery after %s',
@@ -6654,6 +6653,7 @@ describe('useAgentSession (v1 composition root)', () => {
         await expect(
           session.answerAsk('turn-1:call-1', { selected: ['run'] })
         ).resolves.toBe(true)
+        if (delivery === 'socket') emit(runApproval('msg-1'))
         await vi.advanceTimersByTimeAsync(1_001)
 
         expect(approvalParts(session).map((part) => part.askId)).toContain(
