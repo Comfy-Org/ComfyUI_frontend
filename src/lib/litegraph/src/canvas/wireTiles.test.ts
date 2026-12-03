@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { isViewMoving } from '@/lib/litegraph/src/canvas/viewMotion'
 import {
   drawWireTiles,
@@ -11,36 +11,11 @@ import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
 } from '@/utils/__tests__/canvasTestUtils'
-
-function stubTileContext(ctx: CanvasRenderingContext2D | null) {
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    (() => ctx) as typeof HTMLCanvasElement.prototype.getContext
-  )
-}
-
-const WIRES_ON_SCREEN = 60
-
-/** Adds linked node pairs across the default view; returns the first source. */
-function addLinkedPairs(graph: LGraph, count: number): LGraphNode {
-  const sources: LGraphNode[] = []
-  for (let index = 0; index < count; index++) {
-    const x = (index % 10) * 70
-    const y = Math.floor(index / 10) * 90
-    const source = new LGraphNode('Source')
-    source.pos = [x, y]
-    source.size = [30, 30]
-    source.addOutput('out', 'STRING')
-    graph.add(source)
-    const target = new LGraphNode('Target')
-    target.pos = [x + 35, y + 40]
-    target.size = [30, 30]
-    target.addInput('in', 'STRING')
-    graph.add(target)
-    source.connect(0, target, 0)
-    sources.push(source)
-  }
-  return sources[0]
-}
+import {
+  addLinkedPairs,
+  stubTileContext,
+  WIRES_ON_SCREEN
+} from '@/utils/__tests__/wireTileTestUtils'
 
 describe('drawWireTiles', () => {
   let graph: LGraph
@@ -79,10 +54,10 @@ describe('drawWireTiles', () => {
 })
 
 describe('LGraphCanvas wire tiles', () => {
-  function canvasWithWires(): {
-    canvas: LGraphCanvas
-    backCtx: CanvasRenderingContext2D
-  } {
+  let canvas: LGraphCanvas
+  let backCtx: CanvasRenderingContext2D
+
+  beforeEach(() => {
     vi.useFakeTimers({
       toFake: [
         'setTimeout',
@@ -94,8 +69,8 @@ describe('LGraphCanvas wire tiles', () => {
     })
     stubTileContext(createMockCanvasRenderingContext2D())
     const graph = new LGraph()
-    const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
-    const backCtx = createMockCanvasRenderingContext2D({
+    canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
+    backCtx = createMockCanvasRenderingContext2D({
       drawImage: vi.fn(),
       setTransform: vi.fn()
     })
@@ -105,27 +80,32 @@ describe('LGraphCanvas wire tiles', () => {
     canvas.wireTiles = true
     addLinkedPairs(graph, WIRES_ON_SCREEN)
     canvas.ds.computeVisibleArea(undefined)
-    return { canvas, backCtx }
+  })
+
+  afterEach(() => {
+    releaseWireTiles(canvas)
+  })
+
+  function panAfterTilesAreDrawn() {
+    canvas.drawBackCanvas()
+    vi.advanceTimersByTime(500)
+    vi.mocked(backCtx.drawImage).mockClear()
+    canvas.ds.offset[0] += 1
+    canvas.ds.computeVisibleArea(undefined)
+    canvas.drawBackCanvas()
   }
 
-  it.for([
-    { grid: 'painted with CSS', cssBackdrop: true, tiles: true },
-    { grid: 'painted on the canvas', cssBackdrop: false, tiles: false }
-  ])(
-    'with the grid $grid, wires are drawn from tiles while panning: $tiles',
-    ({ cssBackdrop, tiles }) => {
-      const { canvas, backCtx } = canvasWithWires()
-      canvas.cssBackdrop = cssBackdrop
-      canvas.drawBackCanvas()
-      vi.advanceTimersByTime(500)
-      vi.mocked(backCtx.drawImage).mockClear()
+  it('draws wires from tiles while panning when CSS paints the grid', () => {
+    canvas.cssBackdrop = true
+    panAfterTilesAreDrawn()
 
-      canvas.ds.offset[0] += 1
-      canvas.ds.computeVisibleArea(undefined)
-      canvas.drawBackCanvas()
+    expect(backCtx.drawImage).toHaveBeenCalled()
+  })
 
-      expect(vi.mocked(backCtx.drawImage).mock.calls.length > 0).toBe(tiles)
-      releaseWireTiles(canvas)
-    }
-  )
+  it('draws wires live while panning when the grid is painted on the canvas', () => {
+    canvas.cssBackdrop = false
+    panAfterTilesAreDrawn()
+
+    expect(backCtx.drawImage).not.toHaveBeenCalled()
+  })
 })
