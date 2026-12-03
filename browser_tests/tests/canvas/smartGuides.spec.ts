@@ -303,6 +303,20 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
     }
   })
 
+  test('resizing a node near a neighbour’s width matches that width', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
+    const node = await comfyPage.vueNodes.getFixtureByTitle('B')
+    const width = async () =>
+      Math.round((await boundsOf(comfyPage, ['B']))[0].width)
+
+    await comfyMouse.dragElementBy(node.resize.bottomRight, { x: 6 })
+
+    await expect.poll(width).toBe(240)
+  })
+
   test.describe('Resizing a group', () => {
     async function dragCanvas(
       comfyPage: ComfyPage,
@@ -813,6 +827,28 @@ test.describe('Smart guides on the classic canvas', { tag: '@canvas' }, () => {
     )
 
     await expect.poll(rightEdge).toBe(375)
+  })
+
+  test('resizing a node near a neighbour’s width matches that width', async ({
+    comfyPage,
+    comfyMouse
+  }) => {
+    await comfyPage.workflow.loadWorkflow('smartGuides/three_notes_row')
+    const resized = await comfyPage.nodeOps.getNodeRefByTitle('B')
+    const { x, y, width, height } = await resized.getBounding()
+    const grip = await comfyPage.canvasOps.canvasPosToClientPos([
+      x + width - 3,
+      y + height - 3
+    ])
+
+    await comfyMouse.move(grip)
+    await comfyMouse.drag({ x: grip.x + 30, y: grip.y })
+    await comfyMouse.drag({ x: grip.x + 6, y: grip.y })
+    await comfyMouse.drop()
+
+    await expect
+      .poll(async () => Math.round((await resized.getBounding()).width))
+      .toBe(240)
   })
 
   test.describe('Inside a subgraph', () => {

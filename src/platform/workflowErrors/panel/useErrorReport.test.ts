@@ -95,6 +95,7 @@ describe('useErrorReport', () => {
       errors: [
         {
           message: 'CUDA oom',
+          displayMessage: 'The server ran out of memory.',
           details: 'trace-0',
           isRuntimeError: true,
           exceptionType: 'RuntimeError'
@@ -119,6 +120,7 @@ describe('useErrorReport', () => {
     expect(mocks.generateErrorReport).toHaveBeenNthCalledWith(1, {
       exceptionType: 'RuntimeError',
       exceptionMessage: 'CUDA oom',
+      displayMessage: 'The server ran out of memory.',
       traceback: 'trace-0',
       nodeId: createNodeExecutionId([toNodeId(42)]),
       nodeType: 'KSampler',
@@ -190,7 +192,7 @@ describe('useErrorReport', () => {
     expect(mocks.generateErrorReport).toHaveBeenCalledTimes(1)
   })
 
-  it('returns early and warns when refetchSystemStats throws', async () => {
+  it('still generates a report when refetchSystemStats throws', async () => {
     vi.mocked(useSystemStatsStore().refetchSystemStats).mockRejectedValue(
       new Error('boom')
     )
@@ -200,16 +202,20 @@ describe('useErrorReport', () => {
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
     })
 
-    useErrorReport(card)
+    mocks.serialize.mockReturnValue({ nodes: [] })
+    mocks.generateErrorReport.mockReturnValue('partial report')
+    const { displayedDetailsMap } = useErrorReport(card)
     await flushPromises()
 
     expect(useSystemStatsStore().refetchSystemStats).toHaveBeenCalledTimes(1)
-    expect(api.getLogs).not.toHaveBeenCalled()
-    expect(mocks.generateErrorReport).not.toHaveBeenCalled()
+    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+      expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
+    )
+    expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
     expect(console.warn).toHaveBeenCalled()
   })
 
-  it('returns early and warns when workflow serialization throws', async () => {
+  it('still generates a report when workflow serialization throws', async () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockResolvedValue('logs')
@@ -221,12 +227,15 @@ describe('useErrorReport', () => {
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
     })
 
+    mocks.generateErrorReport.mockReturnValue('partial report')
     const { displayedDetailsMap } = useErrorReport(card)
     await flushPromises()
 
-    expect(mocks.generateErrorReport).not.toHaveBeenCalled()
+    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow: null, serverLogs: 'logs' })
+    )
     expect(console.warn).toHaveBeenCalled()
-    expect(displayedDetailsMap.value).toEqual({ 0: 'trace' })
+    expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
   })
 
   it('falls back to original error.details when generateErrorReport throws', async () => {
