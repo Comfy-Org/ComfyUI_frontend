@@ -4,7 +4,10 @@ import { computed, shallowRef, triggerRef } from 'vue'
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { InputWidgetConfig } from '@/platform/workflow/management/stores/comfyWorkflow'
+import type {
+  InputWidgetConfig,
+  LinearInput
+} from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useApp } from '@/scripts/appInstance'
 import { useAppModeStore } from '@/stores/appModeStore'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
@@ -26,7 +29,7 @@ export type ResolvedSelection =
       config?: InputWidgetConfig
     }
 
-export function useResolvedSelectedInputs() {
+export function useResolvedSelectedInputs(source?: () => LinearInput[]) {
   const appModeStore = useAppModeStore()
   const app = useApp()
 
@@ -51,7 +54,7 @@ export function useResolvedSelectedInputs() {
 
   return computed<ResolvedSelection[]>(() => {
     void graphNodes.value
-    return appModeStore.selectedInputs.flatMap(
+    return (source?.() ?? appModeStore.selectedInputs).flatMap(
       ([widgetId, displayName, config]): ResolvedSelection[] => {
         if (!isWidgetId(widgetId)) return []
         const { nodeId, name } = parseWidgetId(widgetId)
