@@ -6,7 +6,9 @@
  * All distributions use the /jobs endpoint.
  */
 
-import type { JobId } from '@comfyorg/api-client/executionTypes'
+import type { JobId, TaskOutput } from '@comfyorg/api-client/executionTypes'
+import { zResultItem } from '@comfyorg/api-client/executionTypes'
+import { isPlainObject } from 'es-toolkit'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
@@ -203,6 +205,89 @@ export async function fetchJobDetail(
     console.error(`Failed to fetch job detail for job ${jobId}:`, error)
     return undefined
   }
+}
+
+const outputDescriptorSchema = zResultItem.passthrough()
+
+function parseOutputDescriptor(item: unknown, mediaType: string) {
+  if (typeof item === 'string' && mediaType === 'text') return item
+  const parsed = outputDescriptorSchema.safeParse(item)
+  if (
+    !parsed.success ||
+    (parsed.data.filename === undefined &&
+      !(mediaType === 'text' && typeof parsed.data.content === 'string'))
+  ) {
+    throw new JobsApiError('Invalid node output descriptors')
+  }
+  const data = parsed.data
+  if (typeof data.format !== 'string') delete data.format
+  if (
+    typeof data.frame_rate !== 'number' ||
+    !Number.isFinite(data.frame_rate)
+  ) {
+    delete data.frame_rate
+  }
+  return data
+}
+
+function parseNodeOutputDescriptors(outputs: unknown): TaskOutput[string] {
+  if (!isPlainObject(outputs)) {
+    throw new JobsApiError('Invalid node output descriptors')
+  }
+  return Object.fromEntries(
+    Object.entries(outputs).map(([mediaType, items]) => {
+      if (mediaType === 'text' && typeof items === 'string') {
+        return [mediaType, items]
+      }
+      if (!Array.isArray(items)) {
+        throw new JobsApiError('Invalid node output descriptors')
+      }
+      if (mediaType === 'animated') {
+        if (!items.every((item) => typeof item === 'boolean')) {
+          throw new JobsApiError('Invalid node output descriptors')
+        }
+        return [mediaType, items]
+      }
+      return [
+        mediaType,
+        items.map((item: unknown) => parseOutputDescriptor(item, mediaType))
+      ]
+    })
+  )
+}
+
+export async function fetchJobOutputDescriptors(
+  fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
+  jobId: JobId,
+  signal?: AbortSignal,
+  revision?: string
+): Promise<TaskOutput | undefined> {
+  const response = await fetchApi(
+    `/jobs/${encodeURIComponent(jobId)}/outputs`,
+    {
+      signal
+    }
+  )
+  if (response.status === 404) return undefined
+  if (!response.ok) {
+    throw new JobsApiError(`Failed to fetch job outputs: ${response.status}`)
+  }
+  const data: unknown = await response.json()
+  if (
+    !isPlainObject(data) ||
+    data.id !== jobId ||
+    !isPlainObject(data.outputs)
+  ) {
+    throw new JobsApiError('Invalid job output descriptor response')
+  }
+  if (revision !== undefined && data.output_revision !== revision)
+    return undefined
+  return Object.fromEntries(
+    Object.entries(data.outputs).map(([nodeId, outputs]) => [
+      nodeId,
+      parseNodeOutputDescriptors(outputs)
+    ])
+  )
 }
 
 // Server caps the page size at 500; a single job's outputs fit well within a

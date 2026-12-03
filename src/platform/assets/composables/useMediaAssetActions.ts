@@ -97,6 +97,12 @@ export function useMediaAssetActions() {
 
   async function downloadAssetsIndividually(assets: AssetItem[]) {
     const expanded = await expandAssetsForDownload(assets)
+    if (!expanded) {
+      toast.error(t('g.error'), {
+        description: t('g.failedToDownloadFile')
+      })
+      return
+    }
     await downloadFiles(expanded.map(createAssetDownload))
   }
 
