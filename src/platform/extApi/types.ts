@@ -9,6 +9,7 @@ export type DocumentUid = string & { readonly __brand: 'DocumentUid' }
 export type GraphScopeId = string & { readonly __brand: 'GraphScopeId' }
 /** Opaque graph-scoped identity for one live node lifetime. Do not persist it. */
 export type NodeId = string & { readonly __brand: 'NodeId' }
+export type PendingNodeId = `pending:${string}`
 export type LinkId = string & { readonly __brand: 'LinkId' }
 export type WidgetId = string & { readonly __brand: 'WidgetId' }
 export type SlotName = string
@@ -196,6 +197,7 @@ export interface DocumentReader {
 }
 
 export interface NodeDraft {
+  readonly id: NodeId | PendingNodeId
   title(value: string): NodeDraft
   mode(value: NodeMode): NodeDraft
   collapsed(value: boolean): NodeDraft
@@ -213,10 +215,17 @@ export interface NodeDraft {
 }
 
 export interface EditBuilder {
-  node(id: NodeId): NodeDraft
+  addNode(
+    type: string,
+    options?: Pick<
+      Extract<GraphOp, { op: 'addNode' }>,
+      'graphId' | 'title' | 'position'
+    >
+  ): NodeDraft
+  node(id: NodeId | PendingNodeId): NodeDraft
   connect(
-    source: { readonly nodeId: NodeId; readonly slot: SlotRef },
-    target: { readonly nodeId: NodeId; readonly slot: SlotRef }
+    source: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef },
+    target: { readonly nodeId: NodeId | PendingNodeId; readonly slot: SlotRef }
   ): EditBuilder
   disconnect(
     target: Omit<Extract<GraphOp, { op: 'disconnect' }>, 'op'>
@@ -232,10 +241,10 @@ export type GraphOp =
       readonly position?: Point
       readonly tempId?: string
     }
-  | { readonly op: 'removeNode'; readonly nodeId: NodeId }
+  | { readonly op: 'removeNode'; readonly nodeId: NodeId | PendingNodeId }
   | {
       readonly op: 'setNodeFields'
-      readonly nodeId: NodeId
+      readonly nodeId: NodeId | PendingNodeId
       readonly title?: string
       readonly mode?: NodeMode
       readonly collapsed?: boolean
@@ -246,14 +255,14 @@ export type GraphOp =
   | {
       readonly op: 'moveNodes'
       readonly moves: readonly {
-        readonly nodeId: NodeId
+        readonly nodeId: NodeId | PendingNodeId
         readonly position: Point
       }[]
     }
   | {
       readonly op: 'resizeNodes'
       readonly resizes: readonly {
-        readonly nodeId: NodeId
+        readonly nodeId: NodeId | PendingNodeId
         readonly size: Size
       }[]
     }
@@ -276,7 +285,10 @@ export type GraphOp =
   | {
       readonly op: 'disconnect'
       readonly linkId?: LinkId
-      readonly target?: { readonly nodeId: NodeId; readonly slot: SlotRef }
+      readonly target?: {
+        readonly nodeId: NodeId | PendingNodeId
+        readonly slot: SlotRef
+      }
     }
   | {
       readonly op: 'addGroup'
@@ -296,7 +308,7 @@ export type GraphOp =
   | {
       readonly op: 'setComponent'
       readonly componentKey: string
-      readonly targetId: NodeId | WidgetId | DocumentUid
+      readonly targetId: NodeId | PendingNodeId | WidgetId | DocumentUid
       readonly value: JsonValue | undefined
     }
 
@@ -321,6 +333,13 @@ export type DispatchResult =
       readonly failedIndex: number
       readonly reason: DispatchFailureReason
       readonly message: string
+    }
+  | {
+      readonly ok: false
+      readonly reason: 'node_creation_failed'
+      readonly failedIndex: number
+      readonly message: string
+      readonly createdNodes: Readonly<Record<string, NodeId>>
     }
 
 export type GraphEditResult =

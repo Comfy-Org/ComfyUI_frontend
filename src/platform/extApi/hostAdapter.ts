@@ -233,10 +233,10 @@ interface ApplyOpContext {
 }
 
 type OpApplierMap = {
-  [K in GraphOp['op']]: (
+  [K in Exclude<GraphOp['op'], 'addNode'>]: (
     ctx: ApplyOpContext,
     op: Extract<GraphOp, { readonly op: K }>
-  ) => { readonly createdNodeId?: NodeId }
+  ) => void
 }
 
 function resolveOpNodeId(ctx: ApplyOpContext, id: string): NodeId {
@@ -263,15 +263,6 @@ function setNodeColors(
 }
 
 const HOST_OP_APPLIERS: OpApplierMap = {
-  addNode(ctx, op) {
-    const targetGraph =
-      findGraphByScope(ctx.rootGraph, op.graphId) ?? ctx.rootGraph
-    const created = LiteGraph.createNode(op.type, op.title)
-    if (!created) return {}
-    if (op.position) created.pos = [op.position.x, op.position.y]
-    targetGraph.add(created)
-    return { createdNodeId: getExtensionNodeId(targetGraph, created) }
-  },
   removeNode(ctx, op) {
     const found = findNodeInRoot(ctx.rootGraph, resolveOpNodeId(ctx, op.nodeId))
     if (found) found.graph.remove(found.node)
@@ -399,12 +390,12 @@ const HOST_OP_APPLIERS: OpApplierMap = {
 
 function applyHostGraphOp(
   ctx: ApplyOpContext,
-  op: GraphOp
-): { readonly createdNodeId?: NodeId } {
+  op: Exclude<GraphOp, { op: 'addNode' }>
+): void {
   const applier = HOST_OP_APPLIERS[op.op] as (
     context: ApplyOpContext,
-    operation: GraphOp
-  ) => { readonly createdNodeId?: NodeId }
+    operation: Exclude<GraphOp, { op: 'addNode' }>
+  ) => void
   return applier(ctx, op)
 }
 
@@ -628,7 +619,34 @@ function createHostDocumentBackend(rootGraph: LGraph): HostDocumentBackend {
       }
     },
 
-    applyOp(op: GraphOp, resolvedNodes: ReadonlyMap<string, NodeId>) {
+    createNode(op) {
+      const targetGraph = findGraphByScope(rootGraph, op.graphId)
+      if (!targetGraph) {
+        return { ok: false, message: 'The target graph no longer exists' }
+      }
+      try {
+        const node = LiteGraph.createNode(op.type, op.title)
+        if (!node) {
+          return {
+            ok: false,
+            message: `Could not create node type "${op.type}"`
+          }
+        }
+        if (op.position) node.pos = [op.position.x, op.position.y]
+        if (targetGraph.add(node) !== node) {
+          return { ok: false, message: `Could not add node type "${op.type}"` }
+        }
+        return { ok: true, nodeId: getExtensionNodeId(targetGraph, node) }
+      } catch (cause) {
+        return {
+          ok: false,
+          message: `Could not add node type "${op.type}"`,
+          cause
+        }
+      }
+    },
+
+    applyOp(op, resolvedNodes) {
       return applyHostGraphOp(
         { rootGraph, widgetValueStore, resolvedNodes },
         op

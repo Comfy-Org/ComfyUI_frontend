@@ -16,6 +16,30 @@ function createNodeIds() {
 }
 
 describe('write-only edits', () => {
+  it('keeps pending references distinct across builds and serializable within a build', () => {
+    const build = () =>
+      createEdit((tx) => {
+        const node = tx
+          .addNode('KSampler')
+          .title('Draft')
+          .widgets({ steps: 37 })
+        tx.node(node.id).mode('bypass')
+      }, vi.fn())
+    const first = build()
+    const second = build()
+    assert(first.ok && second.ok)
+    const creation = first.ops[0]
+    const otherCreation = second.ops[0]
+    assert(creation.op === 'addNode' && otherCreation.op === 'addNode')
+    expect(creation.tempId).not.toBe(otherCreation.tempId)
+    expect(JSON.parse(JSON.stringify(first.ops))).toEqual([
+      { op: 'addNode', type: 'KSampler', tempId: creation.tempId },
+      { op: 'setNodeFields', nodeId: creation.tempId, title: 'Draft' },
+      { op: 'setWidgetValues', nodeId: creation.tempId, values: { steps: 37 } },
+      { op: 'setNodeFields', nodeId: creation.tempId, mode: 'bypass' }
+    ])
+  })
+
   it('coalesces adjacent fields without moving writes across other operations', () => {
     const [first, second] = createNodeIds()
     const result = createEdit((tx) => {

@@ -9,19 +9,43 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { app } from '@/scripts/app'
 import { ChangeTracker } from '@/scripts/changeTracker'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { attachDocOpMinter } from '@/workbench/extensions/agent/crdt/docOpMinter'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 
 import { createComfyExtApiHost } from '@/platform/extApi/hostAdapter'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
-import type { DocumentReader } from '@/platform/extApi/types'
+import type { DocumentReader, NodeDraft } from '@/platform/extApi/types'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/scripts/api'))
 
+class EditTestNode extends LGraphNode {
+  constructor() {
+    super('Edit Test Node')
+    this.addInput('model', 'MODEL')
+    this.addOutput('MODEL', 'MODEL')
+    this.addWidget('number', 'steps', 20, () => {})
+  }
+}
+
 async function setup() {
-  LiteGraph.registerNodeType('EditTestNode', LGraphNode)
+  LiteGraph.registerNodeType('EditTestNode', EditTestNode)
+  useNodeDefStore().updateNodeDefs([
+    {
+      name: 'EditTestNode',
+      display_name: 'Edit Test Node',
+      category: 'test',
+      python_module: 'test',
+      description: '',
+      input: { required: { model: ['MODEL'] } },
+      output: ['MODEL'],
+      output_name: ['MODEL'],
+      output_is_list: [false],
+      output_node: false
+    }
+  ])
   const first = LiteGraph.createNode('EditTestNode')
   const second = LiteGraph.createNode('EditTestNode')
   assert.exists(first)
@@ -47,7 +71,7 @@ async function setup() {
     enqueue: (ops) => submissions.push([...ops]),
     getGraph: () => app.rootGraph,
     boundRootGraphId: () => toRootGraphId(app.rootGraph.id),
-    docInputNames: () => [],
+    docInputNames: () => null,
     docWidgetValue: () => undefined,
     docPromotedWidgets: () => null,
     mayWritePromotedHost: () => true,
@@ -78,6 +102,77 @@ async function setup() {
 }
 
 describe('fluent edit host integration', () => {
+  it('creates, configures, and wires pending nodes through history and semantic replication', async () => {
+    const { document, tracker, submissions } = await setup()
+    let source: NodeDraft | undefined
+    let target: NodeDraft | undefined
+    const result = document.edit((tx) => {
+      source = tx
+        .addNode('EditTestNode', { position: { x: 71, y: 123 } })
+        .title('Source')
+      target = tx.addNode('EditTestNode').title('Target').widgets({ steps: 37 })
+      tx.connect(
+        { nodeId: source.id, slot: { slot: 'MODEL' } },
+        { nodeId: target.id, slot: { slot: 'model' } }
+      )
+    })
+    assert.isTrue(result.ok)
+    assert.exists(source)
+    assert.exists(target)
+    const sourceId = result.createdNodes[source.id]
+    const targetId = result.createdNodes[target.id]
+    expect(document.getNode(sourceId)).toMatchObject({
+      title: 'Source',
+      position: { x: 71, y: 123 }
+    })
+    expect(document.getWidgetValue(targetId, 'steps')).toBe(37)
+    expect(document.getLinks()).toMatchObject([
+      { source: { nodeId: sourceId }, target: { nodeId: targetId } }
+    ])
+    expect(tracker.undoQueue).toHaveLength(1)
+    await Promise.resolve()
+    expect(
+      submissions.flat().filter((op) => op.op === 'add_node')
+    ).toHaveLength(2)
+    expect(submissions.flat().filter((op) => op.op === 'connect')).toHaveLength(
+      1
+    )
+  })
+
+  it.for([
+    { label: 'missing factory result', create: () => null },
+    {
+      label: 'throwing constructor',
+      create: () => {
+        throw new Error('Constructor failed')
+      }
+    }
+  ])('stops dependent edits after $label', async ({ create: failCreation }) => {
+    const { document, tracker } = await setup()
+    const create = LiteGraph.createNode.bind(LiteGraph)
+    vi.spyOn(LiteGraph, 'createNode')
+      .mockImplementationOnce(create)
+      .mockImplementationOnce(failCreation)
+    const result = document.edit((tx) => {
+      tx.addNode('EditTestNode').title('Retained')
+      tx.addNode('EditTestNode').title('Not applied')
+      tx.addNode('EditTestNode').title('Not attempted')
+    })
+    expect(result).toMatchObject({
+      ok: false,
+      reason: 'node_creation_failed',
+      failedIndex: 2
+    })
+    assert.isFalse(result.ok)
+    assert(result.reason === 'node_creation_failed')
+    expect(Object.values(result.createdNodes)).toHaveLength(1)
+    expect(document.queryNodes().map((node) => node.title)).toContain(
+      'Retained'
+    )
+    expect(document.queryNodes()).toHaveLength(3)
+    expect(tracker.undoQueue).toHaveLength(1)
+  })
+
   it('uses one undo step and the existing semantic and layout CRDT paths', async () => {
     const {
       document,

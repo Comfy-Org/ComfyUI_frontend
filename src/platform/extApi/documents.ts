@@ -20,6 +20,7 @@ import type {
   NodeId,
   NodeRecord,
   PackId,
+  PendingNodeId,
   SlotRecord,
   Unsubscribe,
   WidgetId
@@ -30,6 +31,10 @@ interface PendingNodeInfo {
   readonly graphId: GraphScopeId
   readonly inputs: readonly SlotRecord[]
   readonly outputs: readonly SlotRecord[]
+}
+
+function isPendingNodeId(id: string): id is PendingNodeId {
+  return id.startsWith('pending:')
 }
 
 interface ValidatedComponentWrite {
@@ -51,6 +56,7 @@ interface PreflightContext {
   readonly reader: DocumentReader
   readonly shared: boolean
   readonly rootGraphId: GraphScopeId
+  readonly activeGraphId: GraphScopeId
   readonly validSubgraphs: ReadonlySet<GraphScopeId>
   readonly existingGroupIds: ReadonlySet<string>
   readonly existingLinkIds: ReadonlySet<string>
@@ -89,9 +95,9 @@ function resolvePreflightNode(
   ctx: PreflightContext,
   nodeIdOrTemp: string
 ): PendingNodeInfo | undefined {
+  if (ctx.removedNodes.has(nodeIdOrTemp)) return undefined
   const pending = ctx.pendingNodes.get(nodeIdOrTemp)
   if (pending) return pending
-  if (ctx.removedNodes.has(nodeIdOrTemp)) return undefined
   const existing = ctx.backend.getNode(nodeIdOrTemp as NodeId)
   if (!existing) return undefined
   return {
@@ -131,11 +137,20 @@ function requireEditableNode(
   return { ok: true, node }
 }
 
+function isAvailableTemporaryNodeId(
+  ctx: PreflightContext,
+  id: string
+): boolean {
+  return (
+    id !== '' && !ctx.pendingNodes.has(id) && !ctx.backend.getNode(id as NodeId)
+  )
+}
+
 function validateAddNode(
   ctx: PreflightContext,
   op: Extract<GraphOp, { readonly op: 'addNode' }>
 ): PreflightFailure | undefined {
-  const targetGraph = op.graphId ?? ctx.backend.activeGraphId()
+  const targetGraph = op.graphId ?? ctx.activeGraphId
   if (!ctx.validSubgraphs.has(targetGraph)) {
     return {
       reason: 'entity_not_found',
@@ -156,7 +171,14 @@ function validateAddNode(
       message: `Unknown node type "${op.type}"`
     }
   }
-  if (op.tempId) {
+  if (op.tempId !== undefined) {
+    if (!isAvailableTemporaryNodeId(ctx, op.tempId)) {
+      return {
+        reason: 'invalid_edit',
+        message:
+          'Temporary node IDs must be nonempty and unique within the batch'
+      }
+    }
     ctx.pendingNodes.set(op.tempId, {
       type: def.type,
       graphId: targetGraph,
@@ -209,7 +231,7 @@ function validateSetNodeFields(
 
 function validateNodeBatch(
   ctx: PreflightContext,
-  nodeIds: readonly NodeId[],
+  nodeIds: readonly string[],
   opName: string
 ): PreflightFailure | undefined {
   for (const nodeId of nodeIds) {
@@ -430,6 +452,7 @@ function createPreflightContext(
     reader,
     shared: backend.isSharedDoc(),
     rootGraphId,
+    activeGraphId: backend.activeGraphId(),
     validSubgraphs: new Set<GraphScopeId>([
       rootGraphId,
       ...backend.subgraphs().map((sg) => sg.id)
@@ -441,6 +464,34 @@ function createPreflightContext(
     removedGroups: new Set(),
     validatedComponents: new Map()
   }
+}
+
+function applyComponentWrite(
+  ctx: PreflightContext,
+  op: Extract<GraphOp, { op: 'setComponent' }>,
+  index: number,
+  resolvedNodes: ReadonlyMap<string, NodeId>
+): PreflightFailure | undefined {
+  const validated = ctx.validatedComponents.get(index)
+  if (!validated) return undefined
+  const targetId =
+    resolvedNodes.get(op.targetId) ??
+    (isPendingNodeId(op.targetId) ? undefined : op.targetId)
+  if (!targetId) {
+    return {
+      reason: 'entity_not_found',
+      message: 'Pending component target was not created'
+    }
+  }
+  ctx.components.writeComponent(
+    ctx.backend,
+    op.componentKey,
+    targetId,
+    validated.parsed,
+    validated.persist,
+    validated.target
+  )
+  return undefined
 }
 
 function createDocumentReader(
@@ -532,35 +583,52 @@ function createDocumentReader(
         if (failure) return fail(i, failure.reason, failure.message)
       }
 
-      const createdNodes: Record<string, NodeId> = {}
       const resolvedNodes = new Map<string, NodeId>()
 
-      backend.runUndoStep(() => {
+      return backend.runUndoStep(() => {
         for (let i = 0; i < ops.length; i++) {
           const op = ops[i]
-          if (op.op === 'setComponent') {
-            const validated = preflight.validatedComponents.get(i)
-            if (!validated) continue
-            const resolvedTarget = resolvedNodes.get(op.targetId) ?? op.targetId
-            components.writeComponent(
-              backend,
-              op.componentKey,
-              resolvedTarget,
-              validated.parsed,
-              validated.persist,
-              validated.target
-            )
-            continue
-          }
-          const outcome = backend.applyOp(op, resolvedNodes)
-          if (op.op === 'addNode' && op.tempId && outcome.createdNodeId) {
-            createdNodes[op.tempId] = outcome.createdNodeId
-            resolvedNodes.set(op.tempId, outcome.createdNodeId)
+          switch (op.op) {
+            case 'addNode': {
+              const outcome = backend.createNode({
+                ...op,
+                graphId: op.graphId ?? preflight.activeGraphId
+              })
+              if (!outcome.ok) {
+                host.reportFailure(
+                  packId,
+                  'documents.dispatch',
+                  outcome.cause ?? new Error(outcome.message)
+                )
+                return {
+                  ok: false,
+                  reason: 'node_creation_failed',
+                  failedIndex: i,
+                  message: outcome.message,
+                  createdNodes: Object.fromEntries(resolvedNodes)
+                }
+              }
+              if (op.tempId !== undefined) {
+                resolvedNodes.set(op.tempId, outcome.nodeId)
+              }
+              break
+            }
+            case 'setComponent': {
+              const failure = applyComponentWrite(
+                preflight,
+                op,
+                i,
+                resolvedNodes
+              )
+              if (failure) return fail(i, failure.reason, failure.message)
+              break
+            }
+            default:
+              backend.applyOp(op, resolvedNodes)
           }
         }
+        return { ok: true, createdNodes: Object.fromEntries(resolvedNodes) }
       })
-
-      return { ok: true, createdNodes }
     },
 
     onCommit(listener: (event: CommitEvent) => void): Unsubscribe {

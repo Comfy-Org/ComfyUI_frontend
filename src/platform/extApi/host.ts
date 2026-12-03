@@ -9,7 +9,6 @@ import type {
   GraphScopeId,
   GroupRecord,
   JsonValue,
-  LinkId,
   LinkRecord,
   NodeDefInfo,
   NodeId,
@@ -57,13 +56,15 @@ export interface HostDocumentBackend {
   ): Readonly<Record<string, unknown>> | undefined
 
   runUndoStep<T>(fn: () => T): T
+  createNode(
+    op: Extract<GraphOp, { op: 'addNode' }>
+  ):
+    | { readonly ok: true; readonly nodeId: NodeId }
+    | { readonly ok: false; readonly message: string; readonly cause?: unknown }
   applyOp(
-    op: GraphOp,
+    op: Exclude<GraphOp, { op: 'addNode' }>,
     resolvedNodes: ReadonlyMap<string, NodeId>
-  ): {
-    readonly createdNodeId?: NodeId
-    readonly removedLinkIds?: readonly LinkId[]
-  }
+  ): void
   onCommit(listener: (event: CommitEvent) => void): Unsubscribe
 }
 

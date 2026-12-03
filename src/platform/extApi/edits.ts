@@ -1,4 +1,10 @@
-import type { EditBuilder, GraphEditResult, GraphOp, NodeDraft } from './types'
+import type {
+  EditBuilder,
+  GraphEditResult,
+  GraphOp,
+  NodeDraft,
+  PendingNodeId
+} from './types'
 
 type NodeFields = Omit<
   Extract<GraphOp, { op: 'setNodeFields' }>,
@@ -48,12 +54,18 @@ export function createEdit(
   }
 
   const tx: EditBuilder = {
+    addNode(type, options) {
+      const tempId: PendingNodeId = `pending:${crypto.randomUUID()}`
+      append({ op: 'addNode', type, ...options, tempId })
+      return tx.node(tempId)
+    },
     node(nodeId) {
       const fields = (value: NodeFields): NodeDraft => {
         append({ op: 'setNodeFields', nodeId, ...value })
         return draft
       }
       const draft: NodeDraft = {
+        id: nodeId,
         title: (title) => fields({ title }),
         mode: (mode) => fields({ mode }),
         collapsed: (collapsed) => fields({ collapsed }),

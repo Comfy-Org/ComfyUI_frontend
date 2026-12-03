@@ -243,46 +243,46 @@ function createFakeHost(): FakeHostState {
       undoSteps += 1
       return fn()
     },
-    applyOp(op: GraphOp, resolvedNodes: ReadonlyMap<string, NodeId>) {
+    createNode(op) {
+      const def = defs.get(op.type)
+      assert.exists(def)
+      const id = String(nextNodeNum++) as NodeId
+      const graphId = op.graphId ?? rootGraphId
+      nodes.set(id, {
+        id,
+        graphId,
+        type: op.type,
+        title: op.title ?? def.title,
+        mode: 'always',
+        collapsed: false,
+        pinned: false,
+        color: undefined,
+        bgColor: undefined,
+        position: op.position ?? { x: 0, y: 0 },
+        size: { width: 200, height: 100 },
+        inputs: buildSlotRecords(
+          def.inputs.map((inp) => ({
+            name: inp.name,
+            type: inp.type,
+            isWidgetInput: false,
+            isConnected: false
+          }))
+        ),
+        outputs: buildSlotRecords(
+          def.outputs.map((out) => ({
+            name: out.name,
+            type: out.type,
+            isWidgetInput: false,
+            isConnected: false
+          }))
+        ),
+        widgets: []
+      })
+      return { ok: true, nodeId: id }
+    },
+    applyOp(op, resolvedNodes) {
       const resolveId = (id: string) => resolvedNodes.get(id) ?? (id as NodeId)
       switch (op.op) {
-        case 'addNode': {
-          const def = defs.get(op.type)
-          assert.exists(def)
-          const id = String(nextNodeNum++) as NodeId
-          const graphId = op.graphId ?? rootGraphId
-          nodes.set(id, {
-            id,
-            graphId,
-            type: op.type,
-            title: op.title ?? def.title,
-            mode: 'always',
-            collapsed: false,
-            pinned: false,
-            color: undefined,
-            bgColor: undefined,
-            position: op.position ?? { x: 0, y: 0 },
-            size: { width: 200, height: 100 },
-            inputs: buildSlotRecords(
-              def.inputs.map((inp) => ({
-                name: inp.name,
-                type: inp.type,
-                isWidgetInput: false,
-                isConnected: false
-              }))
-            ),
-            outputs: buildSlotRecords(
-              def.outputs.map((out) => ({
-                name: out.name,
-                type: out.type,
-                isWidgetInput: false,
-                isConnected: false
-              }))
-            ),
-            widgets: []
-          })
-          return { createdNodeId: id }
-        }
         case 'setWidgetValues': {
           const existing = nodes.get(resolveId(op.nodeId))
           if (existing) {
@@ -562,6 +562,50 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
 
   it.for([
     {
+      label: 'duplicate temporary ID',
+      ops: [
+        { op: 'addNode', type: 'KSampler', tempId: 'pending:sampler' },
+        { op: 'addNode', type: 'KSampler', tempId: 'pending:sampler' }
+      ] satisfies GraphOp[],
+      shared: false,
+      open: true,
+      expectedReason: 'invalid_edit',
+      expectedIndex: 1
+    },
+    {
+      label: 'temporary ID shadows a live node',
+      ops: [
+        { op: 'addNode', type: 'KSampler', tempId: '1' }
+      ] satisfies GraphOp[],
+      shared: false,
+      open: true,
+      expectedReason: 'invalid_edit',
+      expectedIndex: 0
+    },
+    {
+      label: 'edit after removing a pending node',
+      ops: [
+        { op: 'addNode', type: 'KSampler', tempId: 'pending:sampler' },
+        { op: 'removeNode', nodeId: 'pending:sampler' },
+        { op: 'setNodeFields', nodeId: 'pending:sampler', title: 'Retired' }
+      ] satisfies GraphOp[],
+      shared: false,
+      open: true,
+      expectedReason: 'entity_not_found',
+      expectedIndex: 2
+    },
+    {
+      label: 'reference before creation',
+      ops: [
+        { op: 'setNodeFields', nodeId: 'pending:sampler', title: 'Too early' },
+        { op: 'addNode', type: 'KSampler', tempId: 'pending:sampler' }
+      ] satisfies GraphOp[],
+      shared: false,
+      open: true,
+      expectedReason: 'entity_not_found',
+      expectedIndex: 0
+    },
+    {
       label: 'unknown node type',
       ops: [
         { op: 'addNode', type: 'KSampler', tempId: 'ok' },
@@ -640,6 +684,33 @@ describe('minimal extension runtime (@comfyorg/ext preview)', () => {
       expect(fake.undoSteps).toBe(0)
     }
   )
+
+  it('resolves pending component targets and refuses their reuse in another edit', async () => {
+    const fake = createFakeHost()
+    const runtime = createExtensionRuntime(fake.host)
+    const activation = await runtime.activatePack('pending', (ctx) => {
+      const doc = ctx.documents.active()
+      assert.exists(doc)
+      const preset = ctx.components.define({
+        key: 'preset',
+        target: 'node',
+        persist: true,
+        parse: (value) => (typeof value === 'string' ? value : undefined)
+      })
+      const edit = ctx.documents.createEdit((tx) => {
+        tx.addNode('KSampler').set(preset, 'draft')
+      })
+      assert(edit.ok)
+      const result = doc.dispatch(edit.ops)
+      assert(result.ok)
+      const [createdId] = Object.values(result.createdNodes)
+      expect(doc.getComponent(preset, createdId)).toBe('draft')
+      const reused = doc.dispatch(edit.ops.slice(1))
+      expect(reused).toMatchObject({ ok: false, reason: 'entity_not_found' })
+      expect(fake.undoSteps).toBe(1)
+    })
+    expect(activation.ok).toBe(true)
+  })
 
   it('honors registered connection veto rules during dispatch preflight', async () => {
     const fake = createFakeHost()
