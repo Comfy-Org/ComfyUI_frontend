@@ -1019,6 +1019,55 @@ export class ComfyApp implements IComfyApp {
     this.scheduleCameraRestore(graph)
   }
 
+  private emptyWorkflowReturn?: { dispose: () => void }
+
+  /**
+   * Call when the user returns to a workflow tab they left with no nodes.
+   * Nodes delivered while the tab was in the background (an Agent turn, for
+   * example) can sit outside the camera the tab saved, so the canvas looks
+   * empty although the minimap shows the graph. Frames them once, unless some
+   * node is already in view or the user moves the camera first. Leaving the
+   * tab cancels it. A workflow that already had nodes keeps its saved view.
+   */
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
+    this.emptyWorkflowReturn?.dispose()
+    const { ds } = this.canvas
+    const scale = ds.scale
+    const [x, y] = ds.offset
+    const cameraMoved = () =>
+      ds.scale !== scale || ds.offset[0] !== x || ds.offset[1] !== y
+    const isCurrent = () =>
+      this.emptyWorkflowReturn === armed &&
+      this.rootGraphInternal === graph &&
+      this.canvas.graph === graph
+    const frame = () =>
+      useCanvasScheduler().schedule({
+        key: 'empty-workflow-return-camera',
+        element: this.canvasEl,
+        isCurrent,
+        run: () => {
+          armed.dispose()
+          if (cameraMoved()) return
+          this.fitViewUnlessGraphInView(graph)
+          this.canvas.setDirty(true, true)
+        }
+      })
+    const onNodeAdded = () => {
+      if (!isCurrent()) return armed.dispose()
+      requestAnimationFrame(frame)
+    }
+    const armed = {
+      dispose: () => {
+        graph.events.removeEventListener('node:added', onNodeAdded)
+        if (this.emptyWorkflowReturn === armed)
+          this.emptyWorkflowReturn = undefined
+      }
+    }
+    this.emptyWorkflowReturn = armed
+    graph.events.addEventListener('node:added', onNodeAdded)
+    if (graph.nodes.length > 0) requestAnimationFrame(frame)
+  }
+
   private fitViewUnlessGraphInView(graph: LGraph): void {
     const { ds } = this.canvas
     const [x, y, width, height] = visibleCanvasViewport(this.canvas)

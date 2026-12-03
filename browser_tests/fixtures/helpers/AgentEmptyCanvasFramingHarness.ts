@@ -193,6 +193,38 @@ class AgentEmptyCanvasFramingHarness {
     )
   }
 
+  /**
+   * Binds the turn to the current tab and empties it, lets `whileAway` set
+   * the tab up and move the user to another tab, then delivers the template
+   * to the bound tab in the background. Completes the turn unless
+   * `finishTurn` is false.
+   */
+  async insertTemplateWhileAway(
+    whileAway: () => Promise<void>,
+    { finishTurn = true }: { finishTurn?: boolean } = {}
+  ): Promise<void> {
+    this.send(
+      this.stampEvent({
+        type: 'agent_active_tab',
+        data: { workflow_id: WORKFLOW_ID, name: WORKFLOW_NAME }
+      })
+    )
+    await this.hostSocket.waitForSubscribe()
+    await this.emptyTheCanvas()
+    await whileAway()
+    this.send(this.host.apply(templateAddNodeOps()))
+    if (finishTurn) this.finishTurn()
+  }
+
+  finishTurn(): void {
+    this.send(
+      this.stampEvent({
+        type: 'agent_message_done',
+        data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      })
+    )
+  }
+
   private async emptyTheCanvas(): Promise<void> {
     await this.page.evaluate(() => {
       const app = window.app!
