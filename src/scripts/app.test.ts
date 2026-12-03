@@ -4283,7 +4283,7 @@ describe('ComfyApp', () => {
       }
     })
 
-    it('tracks a resolved prompt rejection at the submission stage', async () => {
+    it('tracks a missing prompt acknowledgment as a submission failure', async () => {
       prepareEmptyPromptQueue()
       const trackExecutionOutcome = vi.fn()
       const registry = new TelemetryRegistry()
@@ -4302,7 +4302,7 @@ describe('ComfyApp', () => {
           startTime: 42,
           endTime: 62,
           success: false,
-          failureReason: 'submission_rejected',
+          failureReason: 'submission_failed',
           trigger_source: 'unknown',
           workflowContext: {
             workflow_type: 'custom',

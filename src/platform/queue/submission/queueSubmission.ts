@@ -470,7 +470,7 @@ export class QueueSubmission {
                 startTime,
                 endTime: responseReceivedAt,
                 success: false,
-                failureReason: 'submission_rejected',
+                failureReason: 'submission_failed',
                 ...workflowExecutionIntent,
                 ...(workflowContext && { workflowContext })
               })
