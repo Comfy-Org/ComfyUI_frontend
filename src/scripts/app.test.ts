@@ -4911,8 +4911,13 @@ describe('ComfyApp', () => {
         response: Record<string, unknown>,
         {
           onCloud,
-          hardCapsEnabled
-        }: { onCloud: boolean; hardCapsEnabled: boolean },
+          hardCapsEnabled,
+          newUxEnabled = true
+        }: {
+          onCloud: boolean
+          hardCapsEnabled: boolean
+          newUxEnabled?: boolean
+        },
         status = 402
       ) {
         distribution.isCloud = onCloud
@@ -4922,7 +4927,7 @@ describe('ComfyApp', () => {
         })
         useRemoteConfigStore().acceptConfig(
           {
-            billing_new_ux_enabled: true,
+            billing_new_ux_enabled: newUxEnabled,
             workspace_budgets_hard_caps_enabled: hardCapsEnabled
           },
           false
@@ -4973,6 +4978,182 @@ describe('ComfyApp', () => {
           expect(useBillingCapabilities).not.toHaveBeenCalled()
           expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
             runError
+          )
+        }
+      )
+
+      const budgetCheckOutage = {
+        error_type: 'budget_check_unavailable',
+        denied_reason: 'budget_check_unavailable',
+        error: {
+          type: 'SERVICE_UNAVAILABLE',
+          message: 'Budget check unavailable',
+          details: ''
+        },
+        node_errors: {}
+      }
+
+      it('opens the budget check outage dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      const budgetCheckOutageReport = {
+        surface: 'billing',
+        errorType: 'error_checking_workspace_budget'
+      }
+
+      it('reports the budget check outage once on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(PromptExecutionError),
+          budgetCheckOutageReport
+        )
+      })
+
+      const queueNodeIds = [createNodeExecutionId([7])]
+
+      function clickTryAgain() {
+        const onTryAgain = useDialogStore().dialogStack.find(
+          (dialog) => dialog.key === 'budget-refusal'
+        )?.contentProps.onTryAgain
+        if (typeof onTryAgain !== 'function')
+          throw new Error('The outage dialog offers no Try again')
+        onTryAgain()
+      }
+
+      it('retries only the runs the outage refused, with the original intent, on Try again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        vi.mocked(api.queuePrompt).mockResolvedValueOnce({
+          prompt_id: 'accepted-run',
+          node_errors: {}
+        })
+        const intent = { trigger_source: 'keybinding' } as const
+        await app.queuePrompt(0, 3, { queueNodeIds, intent })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 2, {
+          queueNodeIds,
+          intent
+        })
+      })
+
+      it('does not retry on Try again after the signed-in identity changed', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0, 3, { queueNodeIds })
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1
+        })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+      })
+
+      it('shows a failed retry once without reporting it again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0)
+        vi.mocked(reportError).mockClear()
+        vi.spyOn(app, 'queuePrompt').mockRejectedValue(
+          new Error('Prompt build failed')
+        )
+
+        clickTryAgain()
+
+        await vi.waitFor(() =>
+          expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
+            expect.any(String),
+            { description: 'Prompt build failed' }
+          )
+        )
+        expect(reportError).not.toHaveBeenCalled()
+      })
+
+      it('does not run another workflow on Try again after switching away while the refused request was pending', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        let refuseWorkflowA!: (reason: unknown) => void
+        vi.mocked(api.queuePrompt).mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              refuseWorkflowA = reject
+            })
+        )
+        const runWorkflowA = app.queuePrompt(0, 3, { queueNodeIds })
+        await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+        useWorkflowStore().activeWorkflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/b.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
+        await runWorkflowA
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+      })
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false }
+        ],
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
+        [
+          'with the new billing UX off',
+          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false }
+        ]
+      ] as const)(
+        'keeps a budget check outage in the run error %s',
+        async ([, gate]) => {
+          refuseRun(budgetCheckOutage, gate, 503)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+            type: 'SERVICE_UNAVAILABLE'
+          })
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.anything(),
+            budgetCheckOutageReport
           )
         }
       )

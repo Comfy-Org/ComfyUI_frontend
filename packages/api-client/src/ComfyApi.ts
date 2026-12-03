@@ -394,11 +394,18 @@ export interface ComfyApi extends EventTarget {
 export class PromptExecutionError extends Error {
   response: PromptFailureResponse
   status?: number
+  /** The `Retry-After` header the refusal was served with, as received. */
+  retryAfter?: string
 
-  constructor(response: PromptFailureResponse, status?: number) {
+  constructor(
+    response: PromptFailureResponse,
+    status?: number,
+    retryAfter?: string
+  ) {
     super('Prompt execution failed')
     this.response = response
     this.status = status
+    this.retryAfter = retryAfter
   }
 
   override toString() {
@@ -1544,7 +1551,11 @@ export class ComfyApi extends EventTarget {
           }
         }
       }
-      throw new PromptExecutionError(errorResponse, res.status)
+      throw new PromptExecutionError(
+        errorResponse,
+        res.status,
+        res.headers.get('Retry-After') ?? undefined
+      )
     }
 
     return await res.json()
