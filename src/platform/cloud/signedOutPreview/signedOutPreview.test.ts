@@ -1,3 +1,4 @@
+import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import { zJobsListResponse } from '@comfyorg/api-client/jobs/jobTypes'
 import { assetResponseSchema } from '@comfyorg/assets-core/schema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -230,8 +231,30 @@ describe('guestFetchApi', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/signed_out/object_info?share_id=abc',
-      { credentials: 'omit', signal: undefined }
+      { credentials: 'omit', signal: expect.any(AbortSignal) }
     )
+  })
+
+  it('gives up on a read whose response headers never arrive', async () => {
+    vi.useFakeTimers()
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason)
+          )
+        })
+    )
+
+    const read = preview
+      .guestFetchApi('/object_info')
+      .catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(FETCH_RESPONSE_HEADERS_TIMEOUT_MS)
+
+    expect(await read).toMatchObject({ name: 'TimeoutError' })
+    vi.useRealTimers()
   })
 })
 
@@ -255,6 +278,16 @@ describe('a reload in the same tab', () => {
 
     expect(await reloaded.admitSignedOutPreview({})).toBe(true)
     expect(reloaded.signedOutPreviewShareId()).toBe('abc')
+  })
+
+  it('does not stand in for another link opened in the same tab', async () => {
+    await (await load()).admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    const reloaded = await load()
+
+    expect(await reloaded.admitSignedOutPreview({ workflowId: 'w1' })).toBe(
+      false
+    )
   })
 
   it('does not stand in for a different share link', async () => {

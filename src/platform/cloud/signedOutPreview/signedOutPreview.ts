@@ -1,4 +1,8 @@
-import { createTimeoutSignal } from '@comfyorg/api-client/abortSignal'
+import {
+  combineAbortSignals,
+  createTimeoutSignal
+} from '@comfyorg/api-client/abortSignal'
+import { FETCH_RESPONSE_HEADERS_TIMEOUT_MS } from '@comfyorg/api-client/apiTimeouts'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
@@ -52,7 +56,7 @@ function probeShare(shareId: string): Promise<boolean> {
 }
 
 function rememberedShareId(query: LocationQuery): string | null {
-  if ('share' in query) return null
+  if (Object.keys(query).length > 0) return null
   return safeSessionStorage.getItem(ADMITTED_SHARE_KEY)
 }
 
@@ -152,10 +156,19 @@ export const guestFetchApi: typeof api.fetchApi = async (route, options) => {
   }
   const path = route.split('?')[0]
   if (path in GUEST_STUBS) return jsonResponse(GUEST_STUBS[path])
+  const headersDeadline = new AbortController()
+  const timer = setTimeout(
+    () =>
+      headersDeadline.abort(new DOMException('Fetch timeout', 'TimeoutError')),
+    FETCH_RESPONSE_HEADERS_TIMEOUT_MS
+  )
+  const signal = options?.signal
+    ? combineAbortSignals([options.signal, headersDeadline.signal])
+    : headersDeadline.signal
   return fetch(api.apiURL(guestRoute(route, admittedShareId.value ?? '')), {
     credentials: 'omit',
-    signal: options?.signal
-  })
+    signal
+  }).finally(() => clearTimeout(timer))
 }
 
 function installGuestApi() {
