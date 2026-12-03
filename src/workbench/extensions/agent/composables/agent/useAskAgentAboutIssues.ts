@@ -6,6 +6,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
 
 export function useAskAgentAboutIssues() {
   const panelStore = useAgentPanelStore()
@@ -15,7 +16,8 @@ export function useAskAgentAboutIssues() {
   const canAskAgent = computed(() => panelStore.enabled)
 
   async function askAgentAboutIssues(
-    context: AgentErrorContext
+    context: AgentErrorContext,
+    options: AskAgentOptions = {}
   ): Promise<void> {
     if (!panelStore.enabled) return
     const origin = workflowStore.activeWorkflow
@@ -30,6 +32,7 @@ export function useAskAgentAboutIssues() {
       panelStore.view = { screen: 'chat' }
       panelStore.open('error_context')
       panelStore.pendingErrorContext = request
+      panelStore.pendingErrorReport = options.report ?? null
     }
 
     if (panelStore.isVisible) {

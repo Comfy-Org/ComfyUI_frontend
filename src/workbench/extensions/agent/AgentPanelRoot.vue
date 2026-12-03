@@ -25,6 +25,8 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { buildErrorReportFile } from '@/workbench/extensions/agent/utils/errorReportAttachment'
 import type {
   AgentCoachReleaseReason,
   AgentErrorMetadata,
@@ -3397,6 +3399,42 @@ watch(
     () => assetsStore.deletingAssetIds.size
   ],
   attachment.forgetUploads
+)
+
+/**
+ * Attaches the full diagnostic report as a readable file, so the agent gets the whole error
+ * rather than the capped inline summary (ADR-AGENT-ERRORS-0059).
+ *
+ * This is a watcher of its own rather than part of `attachErrorContext` because that runs from
+ * an `immediate: true` watcher during setup, which is before `attachment` above exists. Reading
+ * it from there would be a temporal dead zone whenever a handoff is already pending at setup.
+ *
+ * A failed report never blocks the handoff: the inline summary has already been attached by the
+ * time this runs, so the worst case is the agent getting the summary alone, which is what it got
+ * before this existed.
+ */
+watch(
+  () => agentPanelStore.pendingErrorReport,
+  async (produce) => {
+    if (!produce) return
+    agentPanelStore.pendingErrorReport = null
+    const context = composerStore.prompt.references.find(
+      (reference) => reference.kind === 'error'
+    )
+    if (context?.kind !== 'error') return
+    try {
+      const report = await produce()
+      if (!report) return
+      const file = buildErrorReportFile(report, context.context)
+      if (file) await attachment.addFiles([file])
+    } catch (error) {
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_error_report_attachment_failure'
+      })
+    }
+  },
+  { immediate: true }
 )
 
 watch(

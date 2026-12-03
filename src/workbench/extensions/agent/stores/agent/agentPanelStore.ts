@@ -1,4 +1,5 @@
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+import type { AgentErrorReportProducer } from '@/platform/workflowErrors/askAgentPort'
 import { useEventListener, useWindowSize } from '@vueuse/core'
 import { clamp } from 'es-toolkit'
 import { defineStore } from 'pinia'
@@ -126,6 +127,13 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
   })
   const pendingCloudHandoff = ref<string | null>(null)
   const pendingErrorContext = shallowRef<AgentErrorContext | null>(null)
+  /**
+   * Produces the full diagnostic report for the pending handoff. Deliberately separate from
+   * `pendingErrorContext` because that context is stored in the composer prompt, whose draft is
+   * persisted: a report belongs in an attachment, never in session state. Held as a producer so
+   * the text is only materialized while the attachment is built, and cleared when consumed.
+   */
+  const pendingErrorReport = shallowRef<AgentErrorReportProducer | null>(null)
   const dismissedSelectionSignature = ref<string | null>(null)
   const workflowStore = useWorkflowStore()
   const targetTracking = ref<TargetTracking>({ mode: 'uninitialized' })
@@ -623,6 +631,7 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
     targetTracking,
     followsVisibleWorkflow,
     pendingErrorContext,
+    pendingErrorReport,
     pendingCloudHandoff,
     initializeTargetTracking,
     retainWorkflowTarget,

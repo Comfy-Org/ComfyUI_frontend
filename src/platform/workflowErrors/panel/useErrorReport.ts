@@ -10,13 +10,61 @@ import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { createCancelToken } from '@/utils/createCancelToken'
 import { generateErrorReport } from '@/utils/errorReportUtil'
 
+import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
+import type { SystemStats } from '@comfyorg/api-client/types'
+
 import type { ErrorCardData } from './types'
 
 /** Fallback exception type for error reports when the backend does not provide one. Not i18n'd: used in diagnostic reports only. */
 const FALLBACK_EXCEPTION_TYPE = 'Runtime Error'
 
-export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
+/** Inputs a diagnostic report needs beyond the error itself, fetched once per report batch. */
+interface SharedReportInputs {
+  systemStats: SystemStats
+  serverLogs: string
+  workflow: ISerialisedGraph
+}
+
+/**
+ * Gathers the system stats, server logs and serialized workflow a report needs. Returns
+ * undefined when any of them is unavailable, because a report missing its logs or workflow is
+ * the trimmed payload this is meant to replace.
+ *
+ * Exported so the agent handoff builds its attached report from the same inputs the panel
+ * displays, rather than assembling a second, drifting copy (ADR-AGENT-ERRORS-0059).
+ */
+export async function collectReportInputs(): Promise<
+  SharedReportInputs | undefined
+> {
   const systemStatsStore = useSystemStatsStore()
+  if (!systemStatsStore.systemStats) {
+    if (systemStatsStore.isLoading) {
+      await until(() => systemStatsStore.isLoading).toBe(false)
+    } else {
+      try {
+        await systemStatsStore.refetchSystemStats()
+      } catch (e) {
+        console.warn('Failed to fetch system stats for error report:', e)
+        return undefined
+      }
+    }
+  }
+  const systemStats = systemStatsStore.systemStats
+  if (!systemStats) return undefined
+
+  const serverLogs = await api
+    .getLogs()
+    .catch(() => 'Failed to retrieve server logs')
+
+  try {
+    return { systemStats, serverLogs, workflow: useApp().rootGraph.serialize() }
+  } catch (e) {
+    console.warn('Failed to serialize workflow for error report:', e)
+    return undefined
+  }
+}
+
+export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
   const enrichedDetails = reactive<Partial<Record<number, string>>>({})
 
   const displayedDetailsMap = computed(() => {
@@ -45,34 +93,9 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       if (runtimeErrors.length === 0) return
 
-      if (!systemStatsStore.systemStats) {
-        if (systemStatsStore.isLoading) {
-          await until(() => systemStatsStore.isLoading).toBe(false)
-        } else {
-          try {
-            await systemStatsStore.refetchSystemStats()
-          } catch (e) {
-            console.warn('Failed to fetch system stats for error report:', e)
-            return
-          }
-        }
-      }
-      if (!systemStatsStore.systemStats || isCancelled()) return
-
-      const logs = await api
-        .getLogs()
-        .catch(() => 'Failed to retrieve server logs')
-      if (isCancelled()) return
-
-      const workflow = (() => {
-        try {
-          return useApp().rootGraph.serialize()
-        } catch (e) {
-          console.warn('Failed to serialize workflow for error report:', e)
-          return null
-        }
-      })()
-      if (!workflow) return
+      const inputs = await collectReportInputs()
+      if (!inputs || isCancelled()) return
+      const { systemStats, serverLogs: logs, workflow } = inputs
 
       for (const { error, idx } of runtimeErrors) {
         try {
@@ -82,7 +105,7 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             traceback: error.details,
             nodeId: card.nodeId,
             nodeType: card.title,
-            systemStats: systemStatsStore.systemStats,
+            systemStats,
             serverLogs: logs,
             workflow
           })

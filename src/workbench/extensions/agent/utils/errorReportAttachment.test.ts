@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
+
+import {
+  MAX_REPORT_BYTES,
+  buildErrorReportFile,
+  errorReportFileName
+} from './errorReportAttachment'
+
+function context(label: string): AgentErrorContext {
+  return { scope: 'card', count: 1, problems: [], label, severity: 'error' }
+}
+
+describe('errorReportFileName', () => {
+  it('names the file after the error so the chip is recognisable', () => {
+    expect(errorReportFileName(context('KSampler failed'))).toBe(
+      'ksampler-failed-report.md'
+    )
+  })
+
+  it('keeps a filesystem-safe name for punctuation and unicode labels', () => {
+    expect(errorReportFileName(context('Node #3: "boom"/retry'))).toBe(
+      'node-3-boom-retry-report.md'
+    )
+  })
+
+  it('falls back rather than producing a nameless file', () => {
+    expect(errorReportFileName(context('!!!'))).toBe('error-report.md')
+  })
+})
+
+describe('buildErrorReportFile', () => {
+  it('produces a readable markdown file the agent can open', async () => {
+    const file = buildErrorReportFile('# Report\nboom', context('KSampler'))
+
+    expect(file).toBeDefined()
+    // .md is in the readable attachment tier, which is what makes the agent able to read it
+    // rather than only reference it by filename.
+    expect(file!.name.endsWith('.md')).toBe(true)
+    expect(file!.type).toBe('text/markdown')
+    expect(await file!.text()).toBe('# Report\nboom')
+  })
+
+  it('returns nothing for an empty or whitespace report', () => {
+    expect(buildErrorReportFile('', context('x'))).toBeUndefined()
+    expect(buildErrorReportFile('   \n  ', context('x'))).toBeUndefined()
+  })
+
+  it('refuses a pathological report instead of attaching it', () => {
+    const huge = 'x'.repeat(MAX_REPORT_BYTES + 1)
+    expect(buildErrorReportFile(huge, context('x'))).toBeUndefined()
+  })
+
+  it('accepts a report right at the limit', () => {
+    const atLimit = 'x'.repeat(MAX_REPORT_BYTES)
+    expect(buildErrorReportFile(atLimit, context('x'))).toBeDefined()
+  })
+})
