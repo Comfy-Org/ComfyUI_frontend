@@ -24,7 +24,6 @@ import type {
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type { BillingTopUpDenial, Plan } from '@comfyorg/billing-core'
-import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { billingApi } from '@/platform/billing/api/billingApi'
@@ -56,7 +55,6 @@ vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
-vi.mock(import('@/platform/billing/subscription/composables/useFreeTierQuota'))
 vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/localBillingHandoff'), { spy: true })
@@ -241,13 +239,6 @@ function arrange(scenario: Scenario = {}) {
       refresh
     })
   )
-  vi.mocked(useFreeTierQuota).mockReturnValue(
-    fromPartial({
-      quotaEnabled: computed(() => false),
-      available: ref(0),
-      maxAvailable: ref(0)
-    })
-  )
 
   render(BillingTab, {
     global: {
@@ -354,7 +345,10 @@ describe('BillingTab', () => {
       expect(banner).toHaveTextContent('Contact support so we can fix it.')
       expect(
         within(banner).getByRole('link', { name: 'Contact support' })
-      ).toHaveAttribute('href', 'https://comfy.org/contact/')
+      ).toHaveAttribute(
+        'href',
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_banner'
+      )
     })
 
     it('hides the parked banner when the fact is absent', () => {
@@ -560,7 +554,10 @@ describe('BillingTab', () => {
     arrange({ planKind: 'sales_managed', canOpenPlans: false })
 
     const link = screen.getByRole('link', { name: 'Contact sales' })
-    expect(link).toHaveAttribute('href', 'https://comfy.org/contact/')
+    expect(link).toHaveAttribute(
+      'href',
+      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+    )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).toHaveClass('no-underline')
@@ -617,7 +614,10 @@ describe('BillingTab', () => {
       )
       expect(
         screen.getByRole('link', { name: 'Contact sales' })
-      ).toHaveAttribute('href', 'https://comfy.org/contact/')
+      ).toHaveAttribute(
+        'href',
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+      )
     }
   )
 
@@ -804,7 +804,7 @@ describe('BillingTab', () => {
       within(footer).getByRole('link', { name: 'Partner Nodes pricing' })
     ).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/tutorials/partner-nodes/pricing'
+      'https://docs.comfy.org/tutorials/partner-nodes/pricing?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_settings'
     )
     await userEvent.click(
       within(footer).getByRole('button', { name: 'Message support' })

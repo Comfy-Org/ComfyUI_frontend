@@ -1,13 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { pointerEvent } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import {
+  createMockCanvasRenderingContext2D,
+  createTestCanvas
+} from '@/utils/__tests__/canvasTestUtils'
+import { graphToPrompt } from '@/utils/executionUtil'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
@@ -79,6 +87,106 @@ describe('SubgraphIO - Input Slot Dual-Nature Behavior', () => {
       // Connection should be cleaned up
       expect(subgraphNode.inputs.length).toBe(0)
       expect(externalNode.outputs[0].links).toBeNull()
+    }
+  )
+
+  subgraphTest(
+    'removing an input disconnects every internal link it has',
+    ({ subgraphWithNode }) => {
+      const { subgraph } = subgraphWithNode
+      const input = subgraph.inputs[0]
+
+      const internalNodes = Array.from({ length: 4 }, (_, i) => {
+        const node = new LGraphNode(`Internal ${i}`)
+        node.addInput('in', '*')
+        subgraph.add(node)
+        input.connect(node.inputs[0], node)
+        return node
+      })
+      expect(input.linkIds.length).toBe(4)
+
+      subgraph.removeInput(input)
+
+      expect(internalNodes.map((node) => node.inputs[0].link)).toEqual([
+        null,
+        null,
+        null,
+        null
+      ])
+      const ioLinks = [...subgraph.links.values()].filter(
+        (link) => link.originIsIoNode
+      )
+      expect(ioLinks).toHaveLength(0)
+    }
+  )
+
+  subgraphTest(
+    'removing an input keeps the links of the inputs after it on the right slot',
+    ({ subgraphWithNode }) => {
+      const { subgraph } = subgraphWithNode
+      const first = subgraph.inputs[0]
+      const second = subgraph.addInput('second', '*')
+
+      const firstTargets = Array.from({ length: 2 }, (_, i) => {
+        const node = new LGraphNode(`First target ${i}`)
+        node.addInput('in', '*')
+        subgraph.add(node)
+        first.connect(node.inputs[0], node)
+        return node
+      })
+      const secondTarget = new LGraphNode('Second target')
+      secondTarget.addInput('in', '*')
+      subgraph.add(secondTarget)
+      second.connect(secondTarget.inputs[0], secondTarget)
+
+      subgraph.removeInput(first)
+
+      expect(subgraph.inputs).toEqual([second])
+      expect(firstTargets.map((node) => node.inputs[0].link)).toEqual([
+        null,
+        null
+      ])
+      const link = subgraph.getLink(secondTarget.inputs[0].link)
+      expect(link?.origin_slot).toBe(0)
+      expect(second.linkIds).toEqual([link?.id])
+    }
+  )
+
+  subgraphTest(
+    'removing an input keeps the next input on its upstream output in the prompt',
+    async ({ subgraphWithNode }) => {
+      const { subgraph, subgraphNode, parentGraph } = subgraphWithNode
+      const first = subgraph.inputs[0]
+      const second = subgraph.addInput('second', '*')
+
+      const upstream = new LGraphNode('Upstream')
+      upstream.addOutput('a', '*')
+      upstream.addOutput('b', '*')
+      parentGraph.add(upstream)
+      upstream.connect(0, subgraphNode, 0)
+      upstream.connect(1, subgraphNode, 1)
+
+      const firstTargets = Array.from({ length: 2 }, (_, i) => {
+        const node = new LGraphNode(`First target ${i}`)
+        node.addInput('in', '*')
+        subgraph.add(node)
+        first.connect(node.inputs[0], node)
+        return node
+      })
+      const secondTarget = new LGraphNode('Second target')
+      secondTarget.addInput('in', '*')
+      subgraph.add(secondTarget)
+      second.connect(secondTarget.inputs[0], secondTarget)
+
+      subgraph.removeInput(first)
+
+      const { output } = await graphToPrompt(parentGraph)
+      const promptInputs = (node: LGraphNode) =>
+        output[`${subgraphNode.id}:${node.id}`].inputs
+      expect(firstTargets.map(promptInputs)).toEqual([{}, {}])
+      expect(promptInputs(secondTarget)).toEqual({
+        in: [String(upstream.id), 1]
+      })
     }
   )
 
@@ -424,6 +532,50 @@ describe('SubgraphIO - Advanced Scenarios', () => {
       expect(ioNode.slots[0].linkIds).toEqual([])
     }
   )
+
+  it('hides every link leaving a subgraph input from its slot menu', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [{ name: 'in', type: 'INT' }]
+    })
+    const first = new LGraphNode('First')
+    first.addInput('value', 'INT')
+    subgraph.add(first)
+    const second = new LGraphNode('Second')
+    second.addInput('value', 'INT')
+    subgraph.add(second)
+    subgraph.inputs[0].connect(first.inputs[0], first)
+    subgraph.inputs[0].connect(second.inputs[0], second)
+    createTestCanvas(subgraph, createMockCanvasRenderingContext2D())
+    const menu = vi
+      .spyOn(LiteGraph, 'ContextMenu')
+      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+    const ioNode = subgraph.inputNode
+    ioNode.arrange()
+    const [x, y, width, height] = ioNode.slots[0].boundingRect
+    const press = pointerEvent('pointerdown', x + width / 2, y + height / 2, {
+      button: 2
+    })
+
+    ioNode.onPointerDown(
+      press,
+      new CanvasPointer(document.createElement('canvas')),
+      new LinkConnector(() => {})
+    )
+    const [items, options] = menu.mock.calls[0]
+    const hide = items.find(
+      (item) => typeof item === 'object' && item?.content === 'Hide Links'
+    )
+    assert(typeof hide === 'object' && hide)
+    void options?.callback?.call(fromPartial({}), hide)
+
+    const store = useLinkPresentationStore()
+    expect(
+      subgraph.inputs[0].linkIds.map(
+        (linkId) =>
+          store.getPresentation(graphScopeOf(subgraph), linkId)?.hidden
+      )
+    ).toEqual([true, true])
+  })
 
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()

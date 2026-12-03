@@ -47,17 +47,36 @@ function setup(
     async (workflowId: string): Promise<WorkflowResponse> =>
       cloudRow(workflowId)
   )
+  const getWorkflowSidebarFile = vi.fn(async (workflowId: string) => ({
+    path: `workflows/${workflowId}.json`
+  }))
+  const getWorkflowDraft = vi.fn(
+    async (_workflowId: string): Promise<Record<string, unknown>> => {
+      throw new AgentApiError('no draft', 404, undefined)
+    }
+  )
+  const getWorkflowContent = vi.fn(
+    async (_workflowId: string): Promise<Record<string, unknown>> => {
+      throw new AgentApiError('no version', 404, undefined)
+    }
+  )
   const resolver = useAgentWorkflowResolver({
     workflows,
     bindings,
     listCloudWorkflows,
-    getCloudWorkflow
+    getCloudWorkflow,
+    getWorkflowDraft,
+    getWorkflowContent,
+    getWorkflowSidebarFile
   })
   return {
     workflows,
     bindings,
     listCloudWorkflows,
     getCloudWorkflow,
+    getWorkflowSidebarFile,
+    getWorkflowDraft,
+    getWorkflowContent,
     resolver
   }
 }
@@ -173,6 +192,68 @@ describe('Agent workflow resolution', () => {
     expect(resolver.boundOrOpenWorkflowFor('cloud-ambiguous-1')).toBeNull()
     expect(resolver.cachedOpenWorkflowFor('cloud-shared')).toBeNull()
     expect(resolver.cachedOpenWorkflowFor('cloud-ambiguous-1')).toBeNull()
+  })
+
+  it('guards persistedCloudIdFor name fallback when multiple saved workflows share a stripped name', async () => {
+    const openShared = workflow('a/shared.json', 'Shared')
+    const closedShared = workflow('b/shared.json', 'Shared')
+    const closedUnique = workflow('workflows/unique.json', 'Unique')
+    const scratch = workflow('workflows/scratch.json', 'Unique', {
+      isTemporary: true
+    })
+    const { resolver, bindings } = setup(
+      [openShared, scratch],
+      [
+        { id: 'cloud-shared', name: 'Shared' },
+        { id: 'cloud-unique', name: 'Unique' }
+      ],
+      [closedShared, closedUnique]
+    )
+    await resolver.refreshCloudWorkflowIds()
+
+    expect(resolver.persistedCloudIdFor(closedUnique)).toBe('cloud-unique')
+    expect(resolver.persistedCloudIdFor(scratch)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(openShared)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(closedShared)).toBeUndefined()
+
+    bindings.bind('cloud-shared', openShared.path)
+    expect(resolver.persistedCloudIdFor(openShared)).toBe('cloud-shared')
+    expect(resolver.persistedCloudIdFor(closedShared)).toBeUndefined()
+  })
+
+  it('does not use the saved-name fallback in persistedCloudIdFor while the workflow listing is incomplete', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const other = workflow('workflows/other.json', 'Other')
+    const { resolver, bindings, listCloudWorkflows } = setup(
+      [portrait],
+      [],
+      [other]
+    )
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing(
+        [
+          { id: 'cloud-portrait-other', name: 'Portrait' },
+          { id: 'cloud-other', name: 'Other' }
+        ],
+        false
+      )
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+
+    expect(resolver.persistedCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.persistedCloudIdFor(other)).toBeUndefined()
+
+    bindings.bind('cloud-portrait-right', portrait.path)
+    expect(resolver.persistedCloudIdFor(portrait)).toBe('cloud-portrait-right')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([
+        { id: 'cloud-portrait-other', name: 'Portrait' },
+        { id: 'cloud-other', name: 'Other' }
+      ])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
   })
 
   it('distinguishes open references from stored and explicitly bound closed workflows', async () => {
@@ -312,13 +393,34 @@ describe('Agent workflow resolution', () => {
       if (outcome === 'success')
         resolveFirst(listing([{ id: 'stale', name: 'Current' }]))
       else rejectFirst(new Error('Stale failure'))
-      expect(await first).toBe(false)
+      expect(await first).toBe(true)
       expect(resolver.availableWorkflowReferences.value).toEqual([
         { id: 'latest', name: 'Current' }
       ])
       expect(reportError).not.toHaveBeenCalled()
     }
   )
+
+  it('returns the newer refresh listing outcome to a superseded refreshCloudWorkflowListing caller', async () => {
+    const { resolver, listCloudWorkflows } = setup([
+      workflow('workflows/current.json', 'Current')
+    ])
+    let resolveFirst: (listed: CloudWorkflowListing) => void = () => {}
+    listCloudWorkflows.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveFirst = resolve
+      })
+    )
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'latest', name: 'Current' }], true)
+    )
+
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    expect(await second).toBe('complete')
+    resolveFirst(listing([{ id: 'stale', name: 'Current' }], false))
+    expect(await first).toBe('complete')
+  })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {
     const { resolver, listCloudWorkflows } = setup(
@@ -472,6 +574,29 @@ describe('Cloud listing completeness', () => {
     expect(resolver.cloudListingOmits('cloud-b')).toBe(complete)
   })
 
+  it.for([
+    { walk: 'reached the last page', complete: true, outcome: 'complete' },
+    { walk: 'gave up early', complete: false, outcome: 'incomplete' }
+  ])(
+    'LK-02 LK-06: reports a listing that $walk as $outcome, while the id refresh still counts it as an answer',
+    async ({ complete, outcome }) => {
+      const { resolver, listCloudWorkflows } = setup([])
+      listCloudWorkflows.mockResolvedValue(
+        listing([{ id: 'cloud-a', name: 'A' }], complete)
+      )
+
+      expect(await resolver.refreshCloudWorkflowListing()).toBe(outcome)
+      expect(await resolver.refreshCloudWorkflowIds()).toBe(true)
+    }
+  )
+
+  it('LK-04: reports a failed request as failed', async () => {
+    const { resolver, listCloudWorkflows } = setup([])
+    listCloudWorkflows.mockRejectedValueOnce(new Error('offline'))
+
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('failed')
+  })
+
   it('does not leave a truncated verdict standing after a complete refresh', async () => {
     const { resolver, listCloudWorkflows } = setup([])
     listCloudWorkflows.mockResolvedValueOnce(listing([], false))
@@ -495,6 +620,26 @@ describe('Cloud listing completeness', () => {
     expect(await resolver.refreshCloudWorkflowIds()).toBe(false)
 
     expect(resolver.cloudListingOmits('cloud-a')).toBe(true)
+  })
+
+  it('requires a complete listing before accepting a name match in authoritativeCloudIdFor while preserving verified bindings', async () => {
+    const portrait = workflow('workflows/portrait.json', 'Portrait')
+    const bound = workflow('workflows/bound.json', 'Bound')
+    const { resolver, bindings, listCloudWorkflows } = setup([portrait, bound])
+    bindings.bind('cloud-bound', bound.path)
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait-other', name: 'Portrait' }], false)
+    )
+
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.authoritativeCloudIdFor(bound)).toBe('cloud-bound')
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'cloud-portrait', name: 'Portrait' }], true)
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBe('cloud-portrait')
   })
 })
 
@@ -550,5 +695,136 @@ describe('Cloud workflow lifecycle', () => {
     getCloudWorkflow.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
     expect(await resolver.cloudWorkflowLifecycle('cloud-a')).toBe('unknown')
+  })
+})
+
+describe('Server copy of a workflow', () => {
+  beforeEach(() => localStorage.clear())
+
+  const draft = { nodes: [], links: [], version: 0.4 }
+  const saved = { nodes: [{ id: 1 }], links: [], version: 0.4 }
+
+  it('prefers the agent draft over the newest saved version', async () => {
+    const { resolver, getWorkflowDraft, getWorkflowContent } = setup([])
+    getWorkflowDraft.mockResolvedValueOnce(draft)
+
+    expect(
+      await resolver.serverWorkflowContent({
+        ...cloudRow('cloud-a'),
+        latest_version: 2
+      })
+    ).toEqual({ outcome: 'found', content: draft })
+
+    expect(getWorkflowContent).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the newest saved version, quietly, when the agent has no draft', async () => {
+    const { resolver, getWorkflowContent } = setup([])
+    getWorkflowContent.mockResolvedValueOnce(saved)
+
+    expect(
+      await resolver.serverWorkflowContent({
+        ...cloudRow('cloud-a'),
+        latest_version: 2
+      })
+    ).toEqual({ outcome: 'found', content: saved })
+
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('has nothing for a version-less workflow with no draft, without asking for a version', async () => {
+    const { resolver, getWorkflowContent } = setup([])
+
+    expect(await resolver.serverWorkflowContent(cloudRow('cloud-a'))).toEqual({
+      outcome: 'none'
+    })
+
+    expect(getWorkflowContent).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed draft read and still tries the saved version', async () => {
+    const { resolver, getWorkflowDraft, getWorkflowContent } = setup([])
+    const error = new AgentApiError('upstream failed', 502, undefined)
+    getWorkflowDraft.mockRejectedValueOnce(error)
+    getWorkflowContent.mockResolvedValueOnce(saved)
+
+    expect(
+      await resolver.serverWorkflowContent({
+        ...cloudRow('cloud-a'),
+        latest_version: 1
+      })
+    ).toEqual({ outcome: 'found', content: saved })
+
+    expect(reportError).toHaveBeenCalledWith(error, {
+      surface: 'agent',
+      errorType: 'failure_reading_agent_workflow_draft'
+    })
+  })
+
+  it('keeps a failed draft read of a version-less workflow distinct from no content', async () => {
+    const { resolver, getWorkflowDraft } = setup([])
+    const error = new AgentApiError('upstream failed', 502, undefined)
+    getWorkflowDraft.mockRejectedValueOnce(error)
+
+    expect(await resolver.serverWorkflowContent(cloudRow('cloud-a'))).toEqual({
+      outcome: 'failed',
+      cause: error
+    })
+  })
+
+  it('reports a failed saved-version read as a failure, not as no content', async () => {
+    const { resolver, getWorkflowContent } = setup([])
+    const error = new AgentApiError('upstream failed', 500, undefined)
+    getWorkflowContent.mockRejectedValueOnce(error)
+
+    expect(
+      await resolver.serverWorkflowContent({
+        ...cloudRow('cloud-a'),
+        latest_version: 1
+      })
+    ).toEqual({ outcome: 'failed', cause: error })
+
+    expect(reportError).toHaveBeenCalledWith(error, {
+      surface: 'agent',
+      errorType: 'failure_reading_agent_workflow_content'
+    })
+  })
+
+  it('keeps an ambiguous cloud name unresolved after forgetting one duplicate until a newer listing resolves it', async () => {
+    const portrait = workflow('workflows/Portrait.json', 'Portrait')
+    const { resolver, bindings, listCloudWorkflows } = setup(
+      [portrait],
+      [
+        { id: 'wf-portrait-1', name: 'Portrait' },
+        { id: 'wf-portrait-2', name: 'Portrait' }
+      ]
+    )
+
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBeUndefined()
+
+    resolver.forgetCloudWorkflowId('wf-portrait-1')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+
+    bindings.bind('wf-portrait-2', portrait.path)
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBe('wf-portrait-2')
+    bindings.unbind(portrait.path)
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'wf-portrait-2', name: 'Portrait' }], false)
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.cloudIdFor(portrait)).toBeUndefined()
+    expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
+
+    listCloudWorkflows.mockResolvedValueOnce(
+      listing([{ id: 'wf-portrait-2', name: 'Portrait' }])
+    )
+    expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
+    expect(resolver.authoritativeCloudIdFor(portrait)).toBe('wf-portrait-2')
   })
 })

@@ -7,7 +7,7 @@ import { useI18n } from 'vue-i18n'
 
 import Loader from '@/components/loader/Loader.vue'
 import ToastPanel from '@comfyorg/design-system/toast/ToastPanel'
-import ProgressToastItem from '@/components/toast/ProgressToastItem.vue'
+import ProgressToastItem from '@/platform/assets/components/ModelImportProgressItem.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/usePopoverViewportDismiss'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -16,7 +16,7 @@ import type { TaskId } from '@/platform/tasks/services/taskService'
 import {
   isDownloadCancelled,
   useAssetDownloadStore
-} from '@/stores/assetDownloadStore'
+} from '@/platform/assets/stores/assetDownloadStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
@@ -75,6 +75,15 @@ const outcomeLabel = computed(() => {
       count: failedJobs.value.length
     })
   if (cancelledJobs.value.length > 0) return t('electronFileDownload.cancelled')
+  if (downloadJobs.value.every((job) => job.source === 'build'))
+    return t(
+      'progressToast.modelsInBuild',
+      {
+        name: downloadJobs.value[0]?.assetName,
+        count: downloadJobs.value.length
+      },
+      downloadJobs.value.length
+    )
   if (downloadJobs.value.every((job) => job.source === 'upload'))
     return t(
       'progressToast.uploadsInLibrary',

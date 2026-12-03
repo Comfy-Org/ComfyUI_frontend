@@ -17,6 +17,7 @@ import {
   getClipboardText
 } from '@e2e/fixtures/utils/clipboardSpy'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { REDACTED } from '@/platform/telemetry/redact'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -25,8 +26,10 @@ async function triggerConfigureError(
   message = 'Error on configure!'
 ) {
   await comfyPage.page.evaluate((msg: string) => {
-    const graph = window.graph!
-    ;(graph as { configure: () => void }).configure = () => {
+    const graphPrototype: { configure: () => void } = Object.getPrototypeOf(
+      window.graph!
+    )
+    graphPrototype.configure = () => {
       throw new Error(msg)
     }
   }, message)
@@ -113,17 +116,26 @@ test.describe('Error dialog', () => {
   test('Should copy report to clipboard when "Copy to Clipboard" is clicked', async ({
     comfyPage
   }) => {
-    const errorDialog = await triggerConfigureError(comfyPage)
+    const errorDialog = await triggerConfigureError(
+      comfyPage,
+      `Load failed: token=example'credential; password="sample private value`
+    )
     await expect(errorDialog).toBeVisible()
 
     await errorDialog.getByTestId(TestIds.dialogs.errorDialogShowReport).click()
     await expect(errorDialog.locator('pre')).toBeVisible()
 
-    await interceptClipboardWrite(comfyPage.page)
+    const report = errorDialog.locator('pre')
+    await expect(report).toContainText(
+      `Load failed: token=${REDACTED}; password="${REDACTED}"`
+    )
+    await expect(report).not.toContainText("example'credential")
+    await expect(report).not.toContainText('sample private value')
 
+    await interceptClipboardWrite(comfyPage.page)
     await errorDialog.getByTestId(TestIds.dialogs.errorDialogCopyReport).click()
 
-    const reportText = await errorDialog.locator('pre').textContent()
+    const reportText = await report.textContent()
     await expect
       .poll(async () => await getClipboardText(comfyPage.page))
       .toBe(reportText)
@@ -484,7 +496,6 @@ test.describe('Error dialog', () => {
           const ws = await getWebSocket()
           const execution = new ExecutionHelper(comfyPage, ws)
           const jobId = await execution.run()
-          execution.executionStart(jobId)
           ws.send(
             JSON.stringify({
               type: 'execution_error',

@@ -22,8 +22,47 @@ interface AppReadiness {
 }
 
 export interface TabSwitchLens {
-  afterConfigure: string[][]
+  afterLoad: string[][]
   removed: string[]
+}
+
+export interface HeldGraphLoad {
+  reached: boolean
+  release: () => void
+  abortedLoads: string[]
+}
+
+export interface LegacyGraphInstancePatches {
+  bootOnNodeAdded: string[]
+  overwriteOnNodeRemoved: string[]
+  configure: number
+  serialize: number
+  clear: number
+  beforeChange: number
+  afterChange: number
+  add: string[]
+  remove: string[]
+  stackedAfterChange: string[]
+  safeOnNodeAdded: string[]
+}
+
+interface EcosystemSimulacraLifecycleEntry {
+  hook: string
+  configured: string | null
+  active: string
+}
+
+export interface EcosystemSimulacra {
+  lifecycle: EcosystemSimulacraLifecycleEntry[]
+  registry: { graph: string; nodes: string[] } | null
+  promptExecuted: string[]
+  executed: string[]
+  added: string[]
+  removed: string[]
+  timerErrors: string[]
+  navigation: { groups: unknown[] }
+  timersHeld: () => number
+  releaseTimers: () => void
 }
 
 interface CapturedMessages {
@@ -61,6 +100,8 @@ declare global {
     __seededServerFlags?: Record<string, unknown>
     __perfFrameState?: PerfFrameState
     __perfLongtaskState?: PerfLongtaskState
+    __legacyGraphInstancePatches?: LegacyGraphInstancePatches
+    __ecosystemSimulacra?: EcosystemSimulacra
     __captureHostTelemetry?: (captured: {
       event: string
       properties: Record<string, unknown>
@@ -93,6 +134,11 @@ declare global {
      * @see browser_tests/tests/agent/agentHumanAddTabSwitch.spec.ts
      */
     __tabSwitchLens?: TabSwitchLens
+    /**
+     * Gate installed by `holdNextGraphLoad`.
+     * @see browser_tests/fixtures/agentTabChatTransitionsFixture.ts
+     */
+    __heldGraphLoad?: HeldGraphLoad
     /**
      * Every `data-node-id` the DOM has mounted since the recorder was
      * installed, so a test can tell "the node was rendered and then removed"

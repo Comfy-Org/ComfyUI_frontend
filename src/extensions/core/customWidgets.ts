@@ -6,11 +6,12 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { resolveNodeRootGraphId } from '@/lib/litegraph/src/utils/widget'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { useApp } from '@/scripts/appInstance'
 import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetValue } from '@/types/simplifiedWidget'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { applyFirstWidgetValueToGraph } from './widgetValuePropagation'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
@@ -73,20 +74,25 @@ function onCustomComboCreated(this: LGraphNode) {
     const widgetName = `option${newCount}`
     const widget = node.addWidget('string', widgetName, '', () => {})
     let localValue = `${widget.value ?? ''}`
+    const storedWidget = () => {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, widgetName)
+          )
+        : undefined
+    }
 
     Object.defineProperty(widget, 'value', {
       get() {
-        return (
-          useWidgetValueStore().getWidget(
-            widgetId(useApp().rootGraph.id, node.id, widgetName)
-          )?.value ?? localValue
-        )
+        return storedWidget()?.value ?? localValue
       },
       set(v: string) {
         localValue = v
-        const state = useWidgetValueStore().getWidget(
-          widgetId(useApp().rootGraph.id, node.id, widgetName)
-        )
+        const state = storedWidget()
         if (state) state.value = v
         updateCombo()
         if (!node.widgets) return

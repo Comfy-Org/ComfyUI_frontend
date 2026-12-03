@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test'
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
@@ -14,6 +15,7 @@ import {
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
@@ -117,6 +119,18 @@ class AgentOfflineEditScenario {
     return this.hostSocket.subscribeCount()
   }
 
+  async appliedFrameCount(): Promise<number> {
+    const outcomes = this.page
+      .locator('[data-testid="crdt-dev-panel"] tr', { hasText: 'outcomes' })
+      .locator('td')
+      .nth(1)
+    const applied = Number.parseInt(
+      (await outcomes.innerText()).split('/')[1] ?? '',
+      10
+    )
+    return Number.isNaN(applied) ? -1 : applied
+  }
+
   refusedConnectionCount(): number {
     return this.hostSocket.refusedConnectionCount()
   }
@@ -135,7 +149,6 @@ class AgentOfflineEditScenario {
 
   async buildAgentPromptNodes(): Promise<void> {
     await this.panel.open()
-    await this.panel.selectWorkflow()
     await this.panel.sendMessage('Add two prompt nodes.')
     await this.hostSocket.waitForSubscribe()
     this.hostSocket.send(
@@ -149,10 +162,29 @@ class AgentOfflineEditScenario {
 
   async beginOutageAndRetype(): Promise<void> {
     await this.hostSocket.beginAgentOutage()
+    await this.retypeBothPrompts()
+  }
+
+  async retypeBothPrompts(): Promise<void> {
     for (const [index, value] of HUMAN_PROMPTS.entries()) {
       await this.promptField(index).fill(value)
       await this.promptField(index).press('Tab')
     }
+  }
+
+  async closePanel(): Promise<void> {
+    await this.panel.close()
+  }
+
+  async openPanel(): Promise<void> {
+    await this.panel.open()
+  }
+
+  sentOpIds(): string[] {
+    return this.hostSocket
+      .clientDocFrames()
+      .filter((frame) => frame.type === 'doc_ops')
+      .flatMap((frame) => frame.opIds)
   }
 
   agentRewritesFirstPrompt(): void {
@@ -187,7 +219,10 @@ class AgentOfflineEditScenario {
     )
     await this.page.reload({ waitUntil: 'domcontentloaded' })
     await this.panel.open()
-    await this.panel.selectWorkflow(SAVED_NAME)
+    await expect(this.topbar.getWorkflowTab(SAVED_NAME)).toBeVisible({
+      timeout: 30_000
+    })
+    await this.topbar.getWorkflowTab(SAVED_NAME).click()
     return (await restored).ok()
   }
 
@@ -201,7 +236,10 @@ type AgentOfflineEditFixtures = {
 }
 
 export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
-  offlineEdit: async ({ page, request, agentFlagEnabled }, use) => {
+  offlineEdit: async (
+    { page, request, agentFlagEnabled, crdtDebugEnabled },
+    use
+  ) => {
     const host = new HostDoc(WORKFLOW_ID, emptySeed, catalog)
     const hostSocket = new AgentFollowerHostSocket(
       page,
@@ -234,9 +272,11 @@ export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
     })
     await bootAgentApp(page, agentFlagEnabled, {
       objectInfo: 'server',
+      features: { 'Comfy.Agent.CrdtDebug': crdtDebugEnabled },
       settings: { 'Comfy.Graph.CanvasInfo': false }
     })
     const saved = await mockSavedWorkflowPersistence(page, WORKFLOW_ID)
+    await mockAgentSavedWorkflowSidebarFile(page, WORKFLOW_ID, saved)
     const scenario = new AgentOfflineEditScenario(
       page,
       request,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
-import { useClipboard, useEventListener } from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -15,20 +15,23 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
-
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
-import type { CrdtLogLevel } from './crdtDebugGate'
-import { CRDT_LOG_LEVELS, crdtLogLevel, setCrdtLogLevel } from './crdtDebugGate'
+
+import type { CrdtLogScope, DevEvent, DevEventKind } from './crdtLog'
+import type { CrdtLogLevel } from './crdtLogLevel'
+import { CRDT_LOG_LEVELS } from './crdtLogLevel'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
@@ -39,14 +42,13 @@ import {
   DEFAULT_REPORT_SOURCES,
   collectCrdtDebugReport
 } from './crdtDebugReport'
-import type { CrdtLogScope, DevEvent, DevEventKind } from './devPanelLog'
 import {
   DEV_EVENT_KINDS,
   clearDevEvents,
   devEventReplacer,
   devEvents,
   stringifyDevEvents
-} from './devPanelLog'
+} from './crdtLog'
 import type { MergeScenario, MergeSimulation } from './mergeScenarios'
 import { getMergeScenarios, runScenario } from './mergeScenarios'
 import type { MergeTraceEntry, NodeLifecycleRow } from './mergeTrace'
@@ -191,37 +193,21 @@ const chipButton = useTemplateRef<HTMLButtonElement>('chipButton')
 const closeButton = useTemplateRef<HTMLButtonElement>('closeButton')
 
 function readOpen(): boolean {
-  try {
-    return localStorage.getItem(OPEN_KEY) === 'true'
-  } catch {
-    return false
-  }
+  return safeLocalStorage.getItem(OPEN_KEY) === 'true'
 }
 
 function readHidden(): boolean {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) === 'true'
-  } catch {
-    return false
-  }
+  return safeLocalStorage.getItem(HIDDEN_KEY) === 'true'
 }
 
 function setHidden(hidden: boolean): void {
-  try {
-    localStorage.setItem(HIDDEN_KEY, String(hidden))
-  } catch {
-    return
-  }
+  safeLocalStorage.setItem(HIDDEN_KEY, String(hidden))
 }
 
 function setOpen(value: boolean) {
   open.value = value
   if (value) void nextTick(poll)
-  try {
-    localStorage.setItem(OPEN_KEY, String(value))
-  } catch {
-    // Storage unavailable — the panel still toggles in-memory.
-  }
+  safeLocalStorage.setItem(OPEN_KEY, String(value))
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -336,12 +322,7 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
     })
 )
 
-const level = ref<CrdtLogLevel>(crdtLogLevel())
-
-function onLevelChange(next: CrdtLogLevel) {
-  level.value = next
-  setCrdtLogLevel(next)
-}
+const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
 
 // ── merge lab ─────────────────────────────────────────────────────────────
 const mergeScenarios = getMergeScenarios()
@@ -350,21 +331,13 @@ const simulation = shallowRef<MergeSimulation | null>(null)
 const NOTE_KEY = 'Comfy.Agent.CrdtDevPanel.note'
 
 function readNote(): string {
-  try {
-    return localStorage.getItem(NOTE_KEY) ?? ''
-  } catch {
-    return ''
-  }
+  return safeLocalStorage.getItem(NOTE_KEY) ?? ''
 }
 
 const testerNote = ref(readNote())
 
 watch(testerNote, (next) => {
-  try {
-    localStorage.setItem(NOTE_KEY, next)
-  } catch {
-    // Storage unavailable — the note simply does not survive a remount.
-  }
+  safeLocalStorage.setItem(NOTE_KEY, next)
 })
 
 function selectScenario(id: string) {
@@ -410,7 +383,7 @@ const reportCopyState = ref<
 >({ status: 'idle' })
 const itemCopy = ref<{ key: string; state: 'done' | 'failed' } | null>(null)
 const reportSources = ref<ReportSources>({ ...DEFAULT_REPORT_SOURCES })
-const { copy } = useClipboard({ legacy: true })
+const { copyToClipboard } = useCopyToClipboard()
 let itemCopyRequest = 0
 
 const copyReportLabel = computed(() => {
@@ -428,16 +401,13 @@ const copyLogLabel = computed(() => {
 })
 
 async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    await copy(text)
-    return true
-  } catch (error) {
-    reportError(error, {
+  const copied = await copyToClipboard(text, { toastOnSuccess: false })
+  if (!copied)
+    reportError(new Error('Clipboard write failed'), {
       surface: 'agent',
       errorType: 'crdt_dev_panel_clipboard_write_failed'
     })
-    return false
-  }
+  return copied
 }
 
 async function copyItem(key: string, text: string) {
@@ -507,8 +477,10 @@ async function copyReport() {
 function collectCurrentMediaUiDiagnostics() {
   try {
     const nodeOutputStore = useNodeOutputStore()
+    const rootGraph = useApp().rootGraphOrUndefined
+    if (!rootGraph) return undefined
     return collectMediaUiDiagnostics({
-      nodes: collectAllNodes(useApp().rootGraph),
+      nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
       root: document
@@ -524,9 +496,7 @@ function collectCurrentMediaUiDiagnostics() {
 }
 
 async function copyCollectedReport(report: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(report)
-  } catch {
+  if (!(await writeClipboard(report))) {
     reportCopyState.value = { status: 'failed', report }
     return
   }
@@ -555,8 +525,10 @@ function serializeActiveWorkflow(): Pick<
   CrdtDebugReportInput,
   'workflow' | 'workflowError'
 > {
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!rootGraph) return { workflowError: 'No workflow loaded' }
   try {
-    return { workflow: useApp().rootGraph.serialize() }
+    return { workflow: rootGraph.serialize() }
   } catch (error) {
     return { workflowError: String(error) }
   }
@@ -739,7 +711,6 @@ function fmtTime(at: number): string {
             v-model="level"
             class="rounded-sm border bg-secondary px-1 py-0.5"
             data-testid="crdt-dev-panel-verbosity"
-            @change="onLevelChange(level)"
           >
             <option
               v-for="option in CRDT_LOG_LEVELS"
