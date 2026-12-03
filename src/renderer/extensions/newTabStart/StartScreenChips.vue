@@ -8,11 +8,21 @@
     "
     data-testid="new-tab-start-chips"
   >
-    <Button variant="secondary" size="md" @click="emit('templates')">
+    <Button
+      variant="secondary"
+      size="md"
+      :tooltip="t('newTabStart.templatesHint')"
+      @click="emit('templates')"
+    >
       <i class="icon-[lucide--layout-template]" />
       {{ t('newTabStart.templates') }}
     </Button>
-    <Button variant="secondary" size="md" @click="pickFile">
+    <Button
+      variant="secondary"
+      size="md"
+      :tooltip="t('newTabStart.openFileHint')"
+      @click="pickFile"
+    >
       <i class="icon-[lucide--folder-open]" />
       {{ t('newTabStart.openFile') }}
     </Button>
@@ -30,6 +40,7 @@
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
       :aria-pressed="composing"
+      :tooltip="t('newTabStart.askAgentHint')"
       data-testid="new-tab-start-ask-agent"
       @click="emit('ask')"
     >

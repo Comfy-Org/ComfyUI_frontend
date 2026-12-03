@@ -19,6 +19,27 @@ describe('StartScreenChips', () => {
     ).toEqual(['Templates', 'Open a file', 'Add a node', 'Ask agent'])
   })
 
+  it.for([
+    { chip: 'Templates', hint: 'Browse ready-made workflows' },
+    {
+      chip: 'Open a file',
+      hint: 'Load a workflow from a .json, image, or video'
+    },
+    { chip: 'Add a node', hint: 'Double-click anywhere to add a node' },
+    { chip: 'Ask agent', hint: 'Describe what you want to make' }
+  ])(
+    'explains $chip in a tooltip on keyboard focus',
+    async ({ chip, hint }) => {
+      renderChips()
+
+      await userEvent.tab()
+      while (document.activeElement?.textContent.trim() !== chip)
+        await userEvent.tab()
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(hint)
+    }
+  )
+
   it('hides Ask agent while the agent panel is open', () => {
     renderChips({ showAsk: false })
 
