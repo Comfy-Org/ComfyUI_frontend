@@ -3567,6 +3567,11 @@
             "api_key": "API key",
             "deployment": "Deployment"
           }
+        },
+        "unavailable": {
+          "body": "We couldn't check budgets just now. This is a problem on our side, not your budget.",
+          "tryAgain": "Try again",
+          "tryAgainIn": "Try again in {seconds}s"
         }
       },
       "runRefusedGoogleSignInTitle": "Free runs need Google sign-in",

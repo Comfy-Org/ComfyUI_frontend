@@ -5,7 +5,9 @@ import {
   preconditionForCatalogId,
   promptErrorHasLockedCredits,
   budgetCapRefusalMessage,
+  isBudgetCheckUnavailable,
   ownerBudgetRefusal,
+  retryAfterSeconds,
   promptErrorNeedsGoogleSignIn,
   promptRefusalPrecondition,
   servedRunRefusal,
@@ -454,5 +456,30 @@ describe('ownerBudgetRefusal', () => {
     ]
   ] as const)('reads no Owner refusal from %s', ([, overrides]) => {
     expect(ownerBudgetRefusal(ownerRefusal(overrides))).toBeUndefined()
+  })
+})
+
+describe('isBudgetCheckUnavailable', () => {
+  it.for([
+    [{ error_type: 'budget_check_unavailable', denied_reason: 'x' }, true],
+    [{ error_type: 'budget_exceeded' }, false],
+    [null, false]
+  ] as const)('reads %o as an outage: %s', ([response, outage]) => {
+    expect(isBudgetCheckUnavailable(response)).toBe(outage)
+  })
+})
+
+describe('retryAfterSeconds', () => {
+  const now = Date.parse('2026-12-01T12:00:00Z')
+
+  it.for([
+    ['1', 1],
+    ['0', 0],
+    ['Tue, 01 Dec 2026 12:00:05 GMT', 5],
+    ['Tue, 01 Dec 2026 11:59:00 GMT', 0],
+    ['soon', 0],
+    [undefined, 0]
+  ] as const)('waits for Retry-After %s: %i seconds', ([header, seconds]) => {
+    expect(retryAfterSeconds(header, now)).toBe(seconds)
   })
 })
