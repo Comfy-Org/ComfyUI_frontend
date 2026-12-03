@@ -23,7 +23,7 @@ export function useSavedWorkflows() {
       return SAMPLE_RECENTS.map((sample) => ({
         key: `sample:${sample.name}`,
         name: sample.name,
-        path: `workflows/${sample.name}.json`,
+        path: `workflows/${sample.folder ? `${sample.folder}/` : ''}${sample.name}.json`,
         editedAt: now - sample.editedAgo,
         workflow: null
       }))

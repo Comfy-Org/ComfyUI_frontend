@@ -4,7 +4,8 @@ import {
   formatEditedAgo,
   recentRowsThatFit,
   matchSavedWorkflows,
-  pickRecentWorkflows
+  pickRecentWorkflows,
+  workflowFolder
 } from './recentWorkflows'
 
 const NOW = Date.UTC(2026, 11, 1, 12, 0, 0)
@@ -135,5 +136,15 @@ describe('recentRowsThatFit', () => {
     { case: 'no room at all', available: -20, fits: 0 }
   ])('shows $fits rows with $case', ({ available, fits }) => {
     expect(recentRowsThatFit({ available, rowHeight: 48, max: 5 })).toBe(fits)
+  })
+})
+
+describe('workflowFolder', () => {
+  it.for([
+    { path: 'workflows/client/acme/hero.json', folder: 'client/acme' },
+    { path: 'workflows/hero.json', folder: undefined },
+    { path: undefined, folder: undefined }
+  ])('reads $folder from $path', ({ path, folder }) => {
+    expect(workflowFolder(path)).toBe(folder)
   })
 })

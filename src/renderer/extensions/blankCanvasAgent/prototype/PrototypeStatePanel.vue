@@ -81,8 +81,16 @@ interface Option<V extends string> {
 const emit = defineEmits<{ setQuery: [query: string] }>()
 
 const { t } = useI18n()
-const { user, exit, cards, openFile, labels, sidePanel, thumbnailEdge } =
-  usePrototypeStates()
+const {
+  user,
+  exit,
+  cards,
+  openFile,
+  labels,
+  sidePanel,
+  thumbnailEdge,
+  version
+} = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
 
@@ -134,7 +142,21 @@ const searchOptions = [
   { value: 'noMatch', label: label('noMatch') }
 ] as const
 
-const rows = computed(() => [
+const versionOptions = [
+  { value: 'a', label: label('versionA') },
+  { value: 'b', label: label('versionB') }
+] as const
+// Options that only change version A's layout.
+const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
+
+const allRows = computed(() => [
+  {
+    key: 'version',
+    label: label('version'),
+    value: version.value,
+    options: versionOptions,
+    pick: picker(versionOptions, (next) => (version.value = next))
+  },
   {
     key: 'user',
     label: label('user'),
@@ -195,4 +217,10 @@ const rows = computed(() => [
     })
   }
 ])
+
+const rows = computed(() =>
+  allRows.value.filter(
+    (row) => version.value === 'a' || !VERSION_A_ONLY.has(row.key)
+  )
+)
 </script>

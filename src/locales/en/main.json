@@ -6541,7 +6541,10 @@
       "sidePanelHide": "Hide",
       "thumbnailEdge": "Thumbnail edge",
       "thumbnailEdgeOutline": "Outline",
-      "thumbnailEdgeNone": "None"
+      "thumbnailEdgeNone": "None",
+      "version": "Version",
+      "versionA": "A · Current",
+      "versionB": "B · Recents first"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
@@ -6550,7 +6553,12 @@
     "noMatches": "No matches",
     "openFile": "Open a file",
     "openFileHint": "From your computer",
-    "dropToOpen": "Drop to open workflow"
+    "dropToOpen": "Drop to open workflow",
+    "askAgentChip": "Ask agent",
+    "composerPlaceholder": "Describe what you want to make",
+    "composerLabel": "Message to the agent",
+    "send": "Send",
+    "popularTemplates": "Popular templates"
   },
   "agent": {
     "previewAsset": "Preview {name}",

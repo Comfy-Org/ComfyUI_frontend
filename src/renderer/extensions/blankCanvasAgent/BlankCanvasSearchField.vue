@@ -1,0 +1,75 @@
+<template>
+  <InputGroup class="h-12 rounded-full border border-border shadow-md">
+    <InputGroupAddon class="pl-3.75">
+      <i class="icon-[lucide--search]" aria-hidden="true" />
+    </InputGroupAddon>
+    <InputGroupInput
+      ref="inputRef"
+      v-model="query"
+      class="text-sm"
+      :placeholder="t('blankCanvasAgent.placeholder')"
+      :aria-label="t('blankCanvasAgent.inputLabel')"
+      autocomplete="off"
+      data-testid="blank-canvas-agent-input"
+      @keydown.enter.prevent="emit('enter')"
+      @keydown.down.prevent="emit('move', 1)"
+      @keydown.up.prevent="emit('move', -1)"
+      @keydown.escape.prevent="query = ''"
+    />
+    <InputGroupAddon
+      v-if="!query && shortcutHint"
+      align="inline-end"
+      class="pr-4"
+      data-testid="blank-canvas-agent-shortcut-hint"
+    >
+      <Badge variant="outline" class="text-muted-foreground">
+        {{ shortcutHint }}
+      </Badge>
+    </InputGroupAddon>
+    <InputGroupAddon
+      v-if="query"
+      align="inline-end"
+      class="has-[>button]:pr-1.75"
+    >
+      <InputGroupButton
+        size="icon-sm"
+        class="rounded-full"
+        :aria-label="t('blankCanvasAgent.clearSearch')"
+        data-testid="blank-canvas-agent-clear"
+        @click="clear"
+      >
+        <i class="icon-[lucide--x]" />
+      </InputGroupButton>
+    </InputGroupAddon>
+  </InputGroup>
+</template>
+
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import Badge from '@comfyorg/design-system/badge/Badge'
+import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
+import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
+import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
+import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
+
+/** The start screen's search bar. The shortcut hint shows while it is empty. */
+const { shortcutHint } = defineProps<{ shortcutHint?: string }>()
+const query = defineModel<string>({ required: true })
+const emit = defineEmits<{ enter: []; move: [step: 1 | -1] }>()
+
+const { t } = useI18n()
+const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
+
+function focus(): void {
+  inputRef.value?.$el?.focus()
+}
+
+function clear(): void {
+  query.value = ''
+  focus()
+}
+
+defineExpose({ focus })
+</script>

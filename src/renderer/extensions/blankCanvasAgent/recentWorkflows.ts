@@ -89,3 +89,10 @@ export function recentRowsThatFit({
 }): number {
   return Math.max(0, Math.min(max, Math.floor(available / rowHeight)))
 }
+
+/** The folder a saved workflow lives in, such as "client/acme", or undefined at the top level. */
+export function workflowFolder(path: string | undefined): string | undefined {
+  if (!path) return undefined
+  const parts = path.replace(/^workflows\//, '').split('/')
+  return parts.length > 1 ? parts.slice(0, -1).join('/') : undefined
+}

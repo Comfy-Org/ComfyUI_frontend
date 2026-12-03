@@ -12,6 +12,7 @@ type PrototypeOpenFile = 'card' | 'button'
 type PrototypeLabels = 'sentence' | 'uppercase'
 type PrototypeSidePanel = 'hide' | 'show'
 type PrototypeThumbnailEdge = 'outline' | 'none'
+type PrototypeVersion = 'a' | 'b'
 
 const prototypeUser = ref<PrototypeUser>('real')
 const prototypeExit = ref<PrototypeExit>('animated')
@@ -20,6 +21,7 @@ const prototypeOpenFile = ref<PrototypeOpenFile>('button')
 const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
+const prototypeVersion = ref<PrototypeVersion>('a')
 
 // The app swaps the address for a workflow hash after loading, so the flag
 // is remembered in safeLocalStorage. ?blankCanvasStates=off turns it off again.
@@ -43,6 +45,7 @@ export function usePrototypeStates() {
     openFile: prototypeOpenFile,
     labels: prototypeLabels,
     sidePanel: prototypeSidePanel,
-    thumbnailEdge: prototypeThumbnailEdge
+    thumbnailEdge: prototypeThumbnailEdge,
+    version: prototypeVersion
   }
 }

@@ -1,5 +1,9 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
+/** The popover that holds search results and the recent dropdown. */
+export const resultsMenuClass =
+  'absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-112 flex-col rounded-xl border border-border bg-popover p-1 text-left shadow-lg'
+
 /** The layout every row in the start-screen results menu shares, buttons and status rows alike. */
 export const resultRowClass =
   'flex h-auto w-full items-center justify-start gap-3 rounded-lg py-1.5 pr-2 pl-1.5 text-left text-sm font-normal whitespace-normal'

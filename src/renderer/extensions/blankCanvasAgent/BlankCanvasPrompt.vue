@@ -7,10 +7,7 @@
       :style="startScreenArea"
       data-testid="blank-canvas-agent"
     >
-      <div
-        :class="cn('shrink-0', isLarge ? 'h-1/8' : 'h-1/6')"
-        aria-hidden="true"
-      />
+      <div :class="spacerClass" aria-hidden="true" />
       <div
         class="pointer-events-auto relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
         data-testid="blank-canvas-agent-header"
@@ -19,58 +16,39 @@
           {{ t('agent.greetingQuestion') }}
         </h1>
 
+        <BlankCanvasChips
+          v-if="isVersionB"
+          :composing
+          @ask="toggleComposer"
+          @templates="browseAllTemplates()"
+          @blank="startBlank"
+          @open-file="openFile($event, 'file_button')"
+        />
+
         <div
           ref="searchRef"
           class="relative w-full max-w-xl"
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >
-          <InputGroup class="h-12 rounded-full border border-border shadow-md">
-            <InputGroupAddon class="pl-3.75">
-              <i class="icon-[lucide--search]" aria-hidden="true" />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref="inputRef"
-              v-model="query"
-              class="text-sm"
-              :placeholder="t('blankCanvasAgent.placeholder')"
-              :aria-label="t('blankCanvasAgent.inputLabel')"
-              autocomplete="off"
-              data-testid="blank-canvas-agent-input"
-              @keydown.enter.prevent="act(enterTarget)"
-              @keydown.down.prevent="moveActive(1)"
-              @keydown.up.prevent="moveActive(-1)"
-              @keydown.escape.prevent="query = ''"
-            />
-            <InputGroupAddon
-              v-if="!query && !searchFocused && shortcutHint"
-              align="inline-end"
-              class="pr-4"
-              data-testid="blank-canvas-agent-shortcut-hint"
-            >
-              <Badge variant="outline" class="text-muted-foreground">
-                {{ shortcutHint }}
-              </Badge>
-            </InputGroupAddon>
-            <InputGroupAddon
-              v-if="query"
-              align="inline-end"
-              class="has-[>button]:pr-1.75"
-            >
-              <InputGroupButton
-                size="icon-sm"
-                class="rounded-full"
-                :aria-label="t('blankCanvasAgent.clearSearch')"
-                data-testid="blank-canvas-agent-clear"
-                @click="clearQuery"
-              >
-                <i class="icon-[lucide--x]" />
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
+          <BlankCanvasComposer
+            v-if="composing"
+            ref="composerRef"
+            v-model="query"
+            @send="sendToAgent"
+            @exit="exitComposer"
+          />
+          <BlankCanvasSearchField
+            v-else
+            ref="searchFieldRef"
+            v-model="query"
+            :shortcut-hint="visibleShortcutHint"
+            @enter="act(enterTarget)"
+            @move="moveActive"
+          />
 
           <BlankCanvasResults
-            v-if="isListShown && isListOpen"
+            v-if="showResults"
             :query="trimmedQuery"
             :list
             :is-pending="isPending"
@@ -84,37 +62,27 @@
             @open-saved="openSaved"
             @browse-all="browseAllTemplates(query)"
           />
+          <BlankCanvasRecentDropdown
+            v-if="showRecentDropdown"
+            @mousedown.prevent
+            @open-saved="openSaved"
+          />
         </div>
       </div>
 
-      <div
-        class="relative z-2 min-h-0 flex-1 overflow-y-auto"
-        data-blank-canvas-scroll
-      >
-        <div
-          :class="
-            cn(
-              'pointer-events-auto mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
-              // Large is 32px wider than Compact, from less side padding.
-              isLarge ? 'px-2' : 'px-6'
-            )
-          "
-        >
-          <BlankCanvasTemplateRow
-            :loading-template-id="loadingTemplateId"
-            :file-dragging="isDraggingFile"
-            :file-button-in-header="fileButtonInTemplates"
-            @open-file="openFile($event, 'file_button')"
-            @open="openTemplate"
-            @start-blank="startBlank"
-            @browse-all="browseAllTemplates()"
-          />
-          <BlankCanvasRecents
-            v-model:shown="recentsShown"
-            @open-file="openFile($event, 'file_button')"
-          />
-        </div>
-      </div>
+      <BlankCanvasStartBody
+        :version-b="isVersionB"
+        :large="isLarge"
+        :loading-template-id="loadingTemplateId"
+        :file-dragging="isDraggingFile"
+        :file-button-in-header="fileButtonInTemplates"
+        @open-saved="openSaved"
+        @open-template="openTemplate"
+        @browse-templates="browseAllTemplates()"
+        @start-blank="startBlank"
+        @open-file="openFile($event, 'file_button')"
+        @recents-shown="recentsShown = $event"
+      />
 
       <BlankCanvasDropZone
         v-model:dragging="isDraggingFile"
@@ -131,21 +99,26 @@
 
 <script setup lang="ts">
 import { onClickOutside, useFocusWithin } from '@vueuse/core'
-import { computed, onUnmounted, provide, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onUnmounted,
+  provide,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
-import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
-import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
-import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
-
+import BlankCanvasChips from './BlankCanvasChips.vue'
+import BlankCanvasComposer from './BlankCanvasComposer.vue'
 import BlankCanvasDropZone from './BlankCanvasDropZone.vue'
-import BlankCanvasRecents from './BlankCanvasRecents.vue'
+import BlankCanvasRecentDropdown from './BlankCanvasRecentDropdown.vue'
 import BlankCanvasResults from './BlankCanvasResults.vue'
-import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
+import BlankCanvasSearchField from './BlankCanvasSearchField.vue'
+import BlankCanvasStartBody from './BlankCanvasStartBody.vue'
 import { useBlankCanvasAgent } from './useBlankCanvasAgent'
 import type { BlankCanvasTarget } from './useBlankCanvasSearch'
 import { useBlankCanvasSearch } from './useBlankCanvasSearch'
@@ -205,19 +178,51 @@ const { list, isPending, isListShown, enterTarget, moveActive, highlight } =
   useBlankCanvasSearch(query, canAskAgent, saved)
 provide(HIGHLIGHT_TARGET, highlight)
 
-const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
+const searchFieldRef = useTemplateRef<{ focus: () => void }>('searchFieldRef')
+const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
 function focusSearch(): void {
-  inputRef.value?.$el?.focus()
-}
-function clearQuery(): void {
-  query.value = ''
-  focusSearch()
+  if (composing.value) composerRef.value?.focus()
+  else searchFieldRef.value?.focus()
 }
 onStartScreenSearchFocusRequest(focusSearch)
 const shortcutHint = useStartScreenSearchHint()
 const { focused: searchFocused } = useFocusWithin(searchRef)
 
 const prototypeStates = usePrototypeStates()
+// Version B: chips, a recent dropdown, a Recent list and an agent composer.
+const isVersionB = computed(() => prototypeStates.version.value === 'b')
+const composing = ref(false)
+watch([isVersionB, activePath], () => (composing.value = false))
+const spacerClass = computed(() =>
+  cn('shrink-0', isLarge.value ? 'h-1/8' : 'h-1/6')
+)
+const visibleShortcutHint = computed(() =>
+  searchFocused.value ? undefined : shortcutHint.value
+)
+const showResults = computed(
+  () => isListShown.value && isListOpen.value && !composing.value
+)
+const showRecentDropdown = computed(
+  () =>
+    isVersionB.value &&
+    !composing.value &&
+    !trimmedQuery.value &&
+    isListOpen.value
+)
+
+function toggleComposer(): void {
+  composing.value = !composing.value
+  if (!composing.value) void nextTick(focusSearch)
+}
+
+function exitComposer(): void {
+  composing.value = false
+  void nextTick(focusSearch)
+}
+
+async function sendToAgent(text: string): Promise<void> {
+  if (await askAgent(text)) composing.value = false
+}
 const startScreenArea = useStartScreenArea()
 const isLarge = computed(() => prototypeStates.cards.value === 'large')
 const recentsShown = ref(false)

@@ -1,6 +1,17 @@
 <template>
   <Button
-    v-if="as === 'button'"
+    v-if="as === 'chip'"
+    variant="secondary"
+    size="lg"
+    class="rounded-full"
+    data-testid="blank-canvas-agent-open-file"
+    @click="pickFile"
+  >
+    <i class="icon-[lucide--folder-open]" />
+    {{ t('blankCanvasAgent.openFile') }}
+  </Button>
+  <Button
+    v-else-if="as === 'button'"
     variant="muted-textonly"
     size="md"
     class="gap-1.5"
@@ -39,7 +50,7 @@ import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
 
 const { as = 'card', highlighted = false } = defineProps<{
-  as?: 'card' | 'button'
+  as?: 'card' | 'button' | 'chip'
   highlighted?: boolean
 }>()
 

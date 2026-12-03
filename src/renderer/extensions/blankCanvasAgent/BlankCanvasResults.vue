@@ -1,6 +1,6 @@
 <template>
   <div
-    class="absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-112 flex-col rounded-xl border border-border bg-popover p-1 text-left shadow-lg"
+    :class="resultsMenuClass"
     role="region"
     :aria-label="t('blankCanvasAgent.results')"
     :aria-busy="isPending"
@@ -52,7 +52,11 @@ import { useI18n } from 'vue-i18n'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 
 import BlankCanvasResultsBody from './BlankCanvasResultsBody.vue'
-import { resultRowClass, resultRowLeadingClass } from './resultRowStyles'
+import {
+  resultRowClass,
+  resultRowLeadingClass,
+  resultsMenuClass
+} from './resultRowStyles'
 import BlankCanvasResultsFooter from './BlankCanvasResultsFooter.vue'
 import type {
   BlankCanvasResultList,
