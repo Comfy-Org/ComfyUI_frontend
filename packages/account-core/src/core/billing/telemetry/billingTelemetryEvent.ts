@@ -1,5 +1,9 @@
 import type { AutoTopUpCardBillingEvent } from './autoTopUpCardEvent'
 import type { AutoTopUpOfferBillingEvent } from './autoTopUpOfferEvent'
+import type {
+  BudgetCheckUnavailableBillingEvent,
+  BudgetRefusalBillingEvent
+} from './budgetRefusalEvent'
 import type { CancelBillingEvent } from './cancelEvent'
 import type { CapabilityReadBillingEvent } from './capabilityReadEvent'
 import type { CheckoutChallengeBillingEvent } from './checkoutChallengeEvent'
@@ -47,6 +51,8 @@ export type BillingTelemetryEvent = {
   | LocalHandoffBillingEvent
   | CheckoutChallengeBillingEvent
   | CheckoutRedirectBillingEvent
+  | BudgetRefusalBillingEvent
+  | BudgetCheckUnavailableBillingEvent
 )
 
 type BillingTelemetryEventNameFor<T extends BillingTelemetryEvent> =

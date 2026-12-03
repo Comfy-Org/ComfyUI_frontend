@@ -51,5 +51,12 @@ export const BILLING_TELEMETRY_EVENTS = {
   BILLING_AUTO_TOP_UP_OFFER_VIEWED: 'billing.auto_top_up_offer.viewed',
   BILLING_AUTO_TOP_UP_OFFER_DECLINED: 'billing.auto_top_up_offer.declined',
   BILLING_PLATFORM_HANDOFF_OPENED: 'billing.platform_handoff.opened',
-  BILLING_LOCAL_HANDOFF_LAUNCHED: 'billing.local_handoff.launched'
+  BILLING_LOCAL_HANDOFF_LAUNCHED: 'billing.local_handoff.launched',
+  BILLING_BUDGET_REFUSAL_VIEWED: 'billing.budget_refusal.viewed',
+  BILLING_BUDGET_REFUSAL_OTHER_BUDGETS_EXPANDED:
+    'billing.budget_refusal.other_budgets_expanded',
+  BILLING_BUDGET_CHECK_UNAVAILABLE_VIEWED:
+    'billing.budget_check_unavailable.viewed',
+  BILLING_BUDGET_CHECK_UNAVAILABLE_RETRIED:
+    'billing.budget_check_unavailable.retried'
 } as const satisfies Record<string, BillingTelemetryEventName>

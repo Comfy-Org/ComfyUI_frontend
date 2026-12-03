@@ -126,14 +126,19 @@ export function useHeldJobResume() {
       const outcome = await api.resumeHeldJobs(jobIds)
       await queueStore.update()
       trackResumeOutcome(outcome, source)
-      if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
-      else if (outcome.resumed.length)
+      if (outcome.resumed.length) {
+        const leftHold = new Set([
+          ...outcome.resumed,
+          ...outcome.not_resumed
+            .filter(({ reason }) => NOT_ON_HOLD_REASONS.has(reason))
+            .map(({ job_id }) => job_id)
+        ])
         savedResult.value = {
           resumed: outcome.resumed.length,
-          heldIds: outcome.not_resumed
-            .filter(({ reason }) => !NOT_ON_HOLD_REASONS.has(reason))
-            .map(({ job_id }) => job_id)
+          heldIds: jobIds.filter((id) => !leftHold.has(id))
         }
+        if (!outcome.ok) toast.error(t('queue.held.notMoved'))
+      } else if (!outcome.ok) toast.error(t('queue.held.resumeFailed'))
       else showRefusal(outcome.not_resumed)
       return outcome
     }

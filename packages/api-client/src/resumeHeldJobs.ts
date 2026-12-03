@@ -15,7 +15,11 @@ interface HeldJobsResumed {
 /** What one resume run moved and left held, or why the server refused it. */
 export type HeldJobsResumeOutcome =
   | ({ ok: true } & HeldJobsResumed)
-  | { ok: false; reason: 'rejected' | 'malformed'; status: number }
+  | ({
+      ok: false
+      reason: 'rejected' | 'malformed'
+      status: number
+    } & HeldJobsResumed)
 
 type FetchApi = (url: string, init?: RequestInit) => Promise<Response>
 
@@ -60,15 +64,15 @@ async function collectPages(
   pages: AsyncIterable<ResumePage>
 ): Promise<HeldJobsResumeOutcome> {
   const resumedPages: HeldJobsResumed[] = []
-  for await (const page of pages) {
-    if (!page.ok) return page
-    resumedPages.push(page)
-  }
-  return {
-    ok: true,
+  const completed = () => ({
     resumed: resumedPages.flatMap((page) => page.resumed),
     not_resumed: resumedPages.flatMap((page) => page.not_resumed)
+  })
+  for await (const page of pages) {
+    if (!page.ok) return { ...page, ...completed() }
+    resumedPages.push(page)
   }
+  return { ok: true, ...completed() }
 }
 
 /**

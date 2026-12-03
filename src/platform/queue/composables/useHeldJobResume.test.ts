@@ -267,11 +267,35 @@ describe('useHeldJobResume', () => {
     }
   )
 
+  it('reports the jobs that resumed when a later batch fails', async () => {
+    resumeHeldJobs.mockResolvedValue({
+      ok: false,
+      reason: 'rejected',
+      status: 503,
+      resumed: ['held-1', 'held-2'],
+      not_resumed: []
+    })
+    updateQueue.mockImplementation(async () => holdInQueue(['held-3']))
+    const { resumeJobs, lastResult } = setupComposable()
+
+    await resumeJobs(['held-1', 'held-2', 'held-3'], 'selected')
+
+    expect(lastResult.value).toEqual({ resumed: 2, stillHeld: 1 })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({
+        kind: 'error',
+        title: "Some jobs couldn't be resumed. Try again in a moment."
+      })
+    ])
+  })
+
   it('tells the user when the server refuses the resume', async () => {
     resumeHeldJobs.mockResolvedValue({
       ok: false,
       reason: 'rejected',
-      status: 500
+      status: 500,
+      resumed: [],
+      not_resumed: []
     })
     const { resumeJobs } = setupComposable()
 
@@ -355,7 +379,9 @@ describe('useHeldJobResume', () => {
       resumeHeldJobs.mockResolvedValue({
         ok: false,
         reason: 'rejected',
-        status: 503
+        status: 503,
+        resumed: [],
+        not_resumed: []
       })
       const trackBillingEvent = recordBillingEvents()
       const { resumeJobs } = setupComposable()
@@ -475,7 +501,13 @@ describe('useHeldJobResume', () => {
           resumed: ['held-1'],
           not_resumed: []
         })
-        .mockResolvedValueOnce({ ok: false, reason: 'malformed', status: 200 })
+        .mockResolvedValueOnce({
+          ok: false,
+          reason: 'malformed',
+          status: 200,
+          resumed: [],
+          not_resumed: []
+        })
       cancelJobsSpy
         .mockResolvedValueOnce({ cancelled: ['held-3'] })
         .mockRejectedValueOnce(new Error('Failed to cancel jobs: 400'))
