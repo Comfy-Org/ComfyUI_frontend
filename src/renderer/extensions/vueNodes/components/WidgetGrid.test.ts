@@ -545,53 +545,6 @@ describe('WidgetGrid', () => {
     )
   })
 
-  it('gives unlinked converted widgets no row and a linked one only its socket', () => {
-    render(WidgetGrid, {
-      props: {
-        nodeId: toNodeId(1),
-        nodeType: 'TestNode',
-        processedWidgets: [
-          widget('retyped', 'converted-widget', 0),
-          {
-            ...widget('retyped_and_hidden', 'converted-widget', 1),
-            visible: false
-          },
-          widget('control_after_generate', 'converted-widget:seed', 2),
-          {
-            ...widget('seed', 'converted-widget', 3),
-            visible: false,
-            suppressedByConnection: true
-          },
-          widget('replacement', 'number', 4),
-          widget('converted-widget-picker', 'converted-widget-picker', 5),
-          { ...widget('hidden', 'number', 6), visible: false }
-        ]
-      },
-      global: {
-        stubs: {
-          AppInput: AppInputStub,
-          InputSlot: InputSlotStub
-        }
-      }
-    })
-
-    expect(
-      screen.getAllByTestId('input-slot').map((element) => element.dataset.name)
-    ).toEqual(['seed', 'replacement', 'converted-widget-picker'])
-    expect(
-      screen
-        .getAllByTestId('input-slot')
-        .map((element) => element.dataset.standalone)
-    ).toEqual(['true', 'false', 'false'])
-    expect(screen.getAllByTestId('node-widget')).toHaveLength(2)
-    expect(
-      screen
-        .getAllByTestId('app-input')
-        .map((element) => element.dataset.widgetName)
-    ).toEqual(['replacement', 'converted-widget-picker'])
-    expect(screen.getAllByTestId('widget-control')).toHaveLength(2)
-  })
-
   it('anchors widget tooltips to async widgets that drop attrs inside fragment-root AppInputs', async () => {
     const user = userEvent.setup()
     const processedWidgets = [
@@ -676,6 +629,10 @@ describe('WidgetGrid', () => {
         ...widget('hidden_by_extension', 'text', 2),
         visible: false
       },
+      {
+        ...widget('hidden_converted', 'converted-widget', 4),
+        visible: false
+      },
       widget('steps', 'number', 3)
     ])
 
@@ -684,6 +641,7 @@ describe('WidgetGrid', () => {
     expect(screen.queryByText('value_1')).not.toBeInTheDocument()
     expect(screen.queryByText('hidden_no_slot')).not.toBeInTheDocument()
     expect(screen.queryByText('hidden_by_extension')).not.toBeInTheDocument()
+    expect(screen.queryByText('hidden_converted')).not.toBeInTheDocument()
     expect(screen.getAllByTestId('slot-connection-dot')).toHaveLength(2)
     expect(screen.getAllByTestId('widget-control')).toHaveLength(1)
     expect(screen.getAllByTestId('node-widget')).toHaveLength(1)

@@ -12,7 +12,7 @@ test.describe(
       await comfyPage.nodeOps.clearGraph()
     })
 
-    test('keeps its serialized value and takes no row until its input is linked', async ({
+    test('keeps its serialized value and shows no socket while hidden until linked', async ({
       comfyPage
     }) => {
       const nodeId = toNodeId(
