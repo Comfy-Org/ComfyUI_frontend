@@ -10,7 +10,7 @@ const emit = defineEmits<{ click: [button: LGraphButton] }>()
   <Button
     v-for="button in buttons"
     :key="button.name ?? button.text"
-    size="icon-sm"
+    size="fit-sm"
     variant="inherit"
     class="z-40 shrink-0 font-[PrimeIcons,sans-serif]"
     :style="{ fontSize: `${button.fontSize}px` }"
