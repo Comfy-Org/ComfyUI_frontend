@@ -53,23 +53,39 @@ export const useQueueStore = defineStore('queue', () => {
     await currentUpdate
     await currentUpdate
   }
+  let heldRefreshInFlight = false
+  async function refreshHeldTasks() {
+    if (heldRefreshInFlight) return
+    heldRefreshInFlight = true
+    try {
+      const held = await api.getHeldJobs()
+      const liveJobIds = new Set(
+        [...runningTasks.value, ...pendingTasks.value].map((task) => task.jobId)
+      )
+      heldTasks.value = held
+        .filter((job) => !liveJobIds.has(job.id))
+        .map((job) => new TaskItemImpl(job))
+    } catch (error) {
+      console.error('Failed to fetch held jobs:', error)
+    } finally {
+      heldRefreshInFlight = false
+    }
+  }
   async function fetchQueueAndHistory() {
     updateState.inFlight = true
     updateState.dirty = false
     isLoading.value = true
     try {
+      const includeHeld = flags.workspaceBudgetsHardCapsEnabled
+      if (includeHeld) void refreshHeldTasks()
       const [queueResult, historyResult] = await Promise.allSettled([
-        api.getQueue({
-          throwOnError: true,
-          includeHeld: flags.workspaceBudgetsHardCapsEnabled
-        }),
+        api.getQueue({ throwOnError: true }),
         api.getHistory(maxHistoryItems.value, { throwOnError: true })
       ])
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
         runningTasks.value = queue.Running.map((job) => new TaskItemImpl(job))
         pendingTasks.value = queue.Pending.map((job) => new TaskItemImpl(job))
-        heldTasks.value = (queue.Held ?? []).map((job) => new TaskItemImpl(job))
         const appearedTasks = [...pendingTasks.value, ...runningTasks.value]
         const executionStore = useExecutionStore()
         appearedTasks.forEach((task) => {
@@ -83,6 +99,9 @@ export const useQueueStore = defineStore('queue', () => {
           ...queue.Running.map((j) => j.id),
           ...queue.Pending.map((j) => j.id)
         ])
+        heldTasks.value = includeHeld
+          ? heldTasks.value.filter((task) => !activeJobIds.has(task.jobId))
+          : []
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(activeJobIds)
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)

@@ -375,7 +375,7 @@ describe('QueueOverlayExpanded', () => {
       localStorage.clear()
       lastResult.value = null
       heldJobActions.resumeJobs.mockClear()
-      heldJobActions.clearResult.mockClear()
+      heldJobActions.clearResult.mockReset()
       vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
     })
 
@@ -512,6 +512,19 @@ describe('QueueOverlayExpanded', () => {
         ])
       })
       expect(screen.getByText('2 jobs on hold')).toBeVisible()
+    })
+
+    it('dismisses a resume result without hiding a job held behind it', async () => {
+      lastResult.value = { resumed: 1, stillHeld: 0 }
+      heldJobActions.clearResult.mockImplementation(() => {
+        lastResult.value = null
+      })
+      const { user } = renderCard([heldItem('held-new', true)])
+      expect(screen.getByText('1 job resumed.')).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+      expect(screen.getByText('1 job on hold')).toBeVisible()
     })
 
     it('shows the mixed result title after a resume', () => {
