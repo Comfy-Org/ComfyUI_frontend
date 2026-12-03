@@ -87,7 +87,6 @@ const {
   cards,
   openFile,
   labels,
-  sidePanel,
   thumbnailEdge,
   version,
   actions,
@@ -126,10 +125,6 @@ const openFileOptions = [
 const labelOptions = [
   { value: 'sentence', label: label('labelsSentence') },
   { value: 'uppercase', label: label('labelsUppercase') }
-] as const
-const sidePanelOptions = [
-  { value: 'show', label: label('sidePanelShow') },
-  { value: 'hide', label: label('sidePanelHide') }
 ] as const
 const thumbnailEdgeOptions = [
   { value: 'outline', label: label('thumbnailEdgeOutline') },
@@ -233,13 +228,6 @@ const allRows = computed(() => [
     value: labels.value,
     options: labelOptions,
     pick: picker(labelOptions, (next) => (labels.value = next))
-  },
-  {
-    key: 'sidePanel',
-    label: label('sidePanel'),
-    value: sidePanel.value,
-    options: sidePanelOptions,
-    pick: picker(sidePanelOptions, (next) => (sidePanel.value = next))
   },
   {
     key: 'thumbnailEdge',

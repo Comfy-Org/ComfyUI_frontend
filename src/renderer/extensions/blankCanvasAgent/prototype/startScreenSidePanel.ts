@@ -78,13 +78,11 @@ export function useStartScreenSidePanel({
   panelElementId: () => string
 }) {
   const { startScreenShown } = useShellTreatment()
-  const { sidePanel, exit } = usePrototypeStates()
+  const { exit } = usePrototypeStates()
   const reducedMotion = usePreferredReducedMotion()
 
   const wantsHidden = computed(
-    () =>
-      sidePanel.value === 'hide' &&
-      (startScreenShown.value || loadHolds.value > 0)
+    () => startScreenShown.value || loadHolds.value > 0
   )
   /** Lags `wantsHidden` while the panel slides out. */
   const hidden = ref(wantsHidden.value)

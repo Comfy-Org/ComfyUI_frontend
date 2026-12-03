@@ -10,7 +10,6 @@ type PrototypeExit = 'animated' | 'instant'
 type PrototypeCards = 'compact' | 'large'
 type PrototypeOpenFile = 'card' | 'button'
 type PrototypeLabels = 'sentence' | 'uppercase'
-type PrototypeSidePanel = 'hide' | 'show'
 type PrototypeThumbnailEdge = 'outline' | 'none'
 type PrototypeVersion = 'a' | 'b'
 type PrototypeActions = 'startList' | 'chips'
@@ -23,7 +22,6 @@ const prototypeExit = ref<PrototypeExit>('animated')
 const prototypeCards = ref<PrototypeCards>('large')
 const prototypeOpenFile = ref<PrototypeOpenFile>('button')
 const prototypeLabels = ref<PrototypeLabels>('sentence')
-const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('b')
 const prototypeActions = ref<PrototypeActions>('chips')
@@ -52,7 +50,6 @@ export function usePrototypeStates() {
     cards: prototypeCards,
     openFile: prototypeOpenFile,
     labels: prototypeLabels,
-    sidePanel: prototypeSidePanel,
     thumbnailEdge: prototypeThumbnailEdge,
     version: prototypeVersion,
     actions: prototypeActions,
