@@ -704,7 +704,7 @@ export type AgentMessageDoneFrame = {
 }
 
 /**
- * The immutable model selection receipt for an accepted turn.
+ * The immutable model selection receipt for an accepted exact-id turn (a `model_selection` with no `option_id`); no other send gets one.
  */
 export type AgentModelReceipt = {
   contract: 'v1'
@@ -713,7 +713,7 @@ export type AgentModelReceipt = {
    */
   model_id: string
   /**
-   * The supplied model_selection object, or null when omitted.
+   * The supplied model_selection object, verbatim. Servers before this contract revision sent null for an omitted selector.
    */
   requested: AgentModelSelection | null
   source: 'request' | 'deployment_default'
@@ -722,7 +722,7 @@ export type AgentModelReceipt = {
 }
 
 /**
- * An explicit exact model selection. Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server.
+ * The model for this send. With `option_id` it is a selection's `send` object from GET /api/agent/features, posted verbatim; without it, an exact model id (an eval or a script). Unknown properties are refused with 400 so a newer intent is never silently ignored by an older server. The role name `title` is refused with 422 `model_unavailable`.
  */
 export type AgentModelSelection = {
   /**
@@ -730,7 +730,7 @@ export type AgentModelSelection = {
    */
   model_id: string
   /**
-   * Reserved dial option ID. It is accepted and recorded in requested while the dial is off, but does not affect resolution.
+   * The id of one of the caller's selections from GET /api/agent/features. When present, the server uses its own binding for that selection and does not consult `model_id`, and the 202 carries no receipt. An `option_id` that is not one of the caller's current selections, including any `option_id` from a caller for whom selection is not enabled, is refused with 422 `model_unavailable`.
    */
   option_id?: string
 }
@@ -1282,7 +1282,7 @@ export type AgentToolCallFrame = {
 }
 
 /**
- * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. The model selection receipt is present when the backend supports its configured wire. A client that requested selection must treat a missing receipt as selection not applied.
+ * Acknowledgement that a turn was accepted. The agent runs asynchronously; output streams over the WebSocket (agent_message_delta, agent_tool_call, agent_message_done); canvas edits arrive as doc_update frames. `model_selection`, the receipt, answers an exact-id request (a `model_selection` with no `option_id`, as an eval sends) and nothing else: the 202 for a send with no `model_selection`, or with an `option_id` (a selection from GET /api/agent/features), has no `model_selection` key. A client that sent an exact-id request must treat a missing receipt as selection not applied (a backend that predates the contract). The frontend needs no receipt: the next features read shows the thread's selection.
  */
 export type AgentTurnAccepted = {
   /**
@@ -2535,13 +2535,6 @@ export type BillingCapabilities = {
  */
 export type BillingCapabilitiesResponse = {
   /**
-   * Whether billing-web may offer hosted methods for a one-off top-up.
-   * Evaluated for the authenticated actor; missing or failed evaluation
-   * is false. Does not grant payment permission or guarantee wallet availability.
-   *
-   */
-  billing_web_topup_hosted_methods?: boolean
-  /**
    * Whether auto top-up is rolled out to this user: the auto_top_up_enabled
    * rollout flag, evaluated by ingest the same way GET /api/features
    * evaluates it. Any evaluation failure reads as false. It gates
@@ -2581,6 +2574,13 @@ export type BillingCapabilitiesResponse = {
    */
   billing_web_checkout_ui: 'embedded' | 'full_page'
   /**
+   * Whether billing-web may offer hosted methods for a one-off top-up.
+   * Evaluated for the authenticated actor; missing or failed evaluation
+   * is false. Does not grant payment permission or guarantee wallet availability.
+   *
+   */
+  billing_web_topup_hosted_methods?: boolean
+  /**
    * Whether a cancel requested now ends the plan today instead of at the
    * end of the billing period. True only when can_cancel is true, the
    * workspace payment state is payment_failed or paused, and the provider
@@ -2619,6 +2619,10 @@ export type BillingCapabilitiesResponse = {
    * Whether any workspace billing operation needs support reconciliation (paid_ungrantable or supersede_uncancelled), across all operation types including automatic top-ups, and independent of an active plan. Shown only when can_manage_billing is true; true requests the payment support banner, not proof of a charge. False means the local read found no parked operation. Omitted for non-managers, unavailable reads, older servers or disabled billing; omission means unknown, not a healthy payment state.
    */
   has_parked_billing_operation?: boolean
+  /**
+   * Whether POST /api/billing/budgets/held-jobs/resume with no job_ids would find at least one job held by a budget that this caller may resume: for a workspace owner, any member's held job in the workspace; for anyone else, only their own. Jobs in a named project count only where the caller may queue work in that project now. Answers whether to show the "Resume all" notice; it does not predict the outcome, since a resume asks the budget again and a job can stay held as budget_exceeded. It carries no count. False means the read found no such job, or that this credential cannot call the resume (a billing handoff session, or an OAuth grant without comfy-cloud:jobs:write where scopes are enforced). Omitted when the read failed, with billing disabled, or on older servers; omission means unknown, so show no notice. The response may be cached for up to 30 seconds, so refetch after a resume.
+   */
+  has_resumable_held_jobs?: boolean
   /**
    * Whether this actor may use payment management to recover an outstanding
    * subscription payment. True only when can_manage_billing is true, the
@@ -3911,6 +3915,10 @@ export type BillingOpStatusResponse = {
  */
 export type BillingPlansResponse = {
   /**
+   * What Cancel plan does to the workspace's projects once the subscription ends. Present only when the workspace has a subscription and Projects is on for it.
+   */
+  cancel_project_change?: PlanProjectChange
+  /**
    * Current plan slug if subscribed
    */
   current_plan_slug?: string
@@ -4508,6 +4516,28 @@ export type BudgetWriteResult = {
    */
   auto_top_up_conflict: boolean
   budget: Budget
+  /**
+   * Answers one UI question after a budget is changed: how many jobs
+   * does this budget still hold that this caller may resume? A held job
+   * never resumes on its own, so raising a cap leaves them held.
+   * Counts the workspace's jobs in `held_budget` whose hold was made
+   * by this budget (a job held because the budget check was
+   * unavailable names no budget and is not counted), limited as POST
+   * /api/billing/budgets/held-jobs/resume limits a workspace owner:
+   * with Projects on, a job in a named project counts only where the
+   * caller may queue work in that project now, and every named-project
+   * job counts as none while Projects is off. Read in the same request,
+   * after the change.
+   * 0 means no such job, or that this credential cannot call the
+   * resume (an OAuth grant without comfy-cloud:jobs:write where scopes
+   * are enforced). Omitted when the read failed, on older servers, and
+   * on budget create; omission means unknown, so show no count.
+   * Served on PATCH /api/billing/budgets/{id} only. It does not
+   * predict a resume: the resume asks the budget again, and a job can
+   * stay held as budget_exceeded. Render it as received.
+   *
+   */
+  held_jobs_count?: number
 }
 
 /**
@@ -7824,10 +7854,27 @@ export type ListMembersResponse = {
 }
 
 /**
+ * The people the caller may add to a project.
+ */
+export type ListProjectMemberCandidatesResponse = {
+  /**
+   * Workspace members not in the project, in the order they joined the workspace. Someone left out cannot be added by this caller: a `PUT` for a person outside the workspace answers 422 `not_workspace_member`.
+   */
+  candidates: Array<ProjectMemberCandidate>
+}
+
+/**
  * The people in a project.
  */
 export type ListProjectMembersResponse = {
+  /**
+   * The people who hold a membership in the project, with their project role. It does not list everyone who can open the project: owners and Workspace admins reach it without a membership (`workspace_access`).
+   */
   members: Array<ProjectMember>
+  /**
+   * Everyone who reaches the project through their workspace role, the owners and Workspace admins, whether or not they also hold a membership (someone who does is in `members` too). They carry no project role and no member actions. Absent for the default project, which every workspace member is in.
+   */
+  workspace_access?: Array<ProjectWorkspaceAccessMember>
 }
 
 /**
@@ -8667,6 +8714,10 @@ export type Plan = {
    * Per-member price in cents (base + one seat)
    */
   price_cents: number
+  /**
+   * What moving the workspace to this plan does to its projects. For a per-credit Team plan it answers for the credit stop this plan's action targets (the current stop on the current plan, otherwise the slider's default); team_credit_stops carries the answer for every stop. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
   seat_summary: PlanSeatSummary
   /**
    * Plan identifier (e.g., "pro-monthly", "team-standard-annual")
@@ -8742,6 +8793,20 @@ export type PlanAvailabilityReason =
   | 'requires_team'
   | 'requires_personal'
 
+/**
+ * A project named by a plan change.
+ */
+export type PlanChangeProject = {
+  /**
+   * Project ID
+   */
+  id: string
+  /**
+   * Project name
+   */
+  name: string
+}
+
 export type PlanFeatureItem = {
   /**
    * Stable semantic display identifier; additions appear in generated client types.
@@ -8774,6 +8839,20 @@ export type PlanFeatureItem = {
    * English fallback for this display item; available items also appear in features.
    */
   text: string
+}
+
+/**
+ * What a plan change does to the workspace's projects, judged by the same rule that freezes them. It answers whether the downgrade confirmation must name projects that freeze, or say that nothing freezes and only new projects are blocked. The change applies when the plan change takes effect (effective_at on the preview, the end date for a cancellation). Both fields empty or false means the change does nothing to projects and needs no projects confirmation. It is not a permission: subscribe and cancel do not check it, and it does not say who may manage projects.
+ */
+export type PlanProjectChange = {
+  /**
+   * The projects the caller can view (as GET /api/projects lists them) that take changes now and would freeze on the target plan, oldest first. The workspace owner and Workspace admins see every one; a member sees only the projects they belong to, so the list can be shorter than what freezes. A frozen project stays readable and nothing in it is deleted. The default project never freezes. Empty when none the caller can view would, including projects that are frozen already.
+   */
+  freezes_projects: Array<PlanChangeProject>
+  /**
+   * True when, after this change, new projects are blocked and nothing freezes: the target plan includes Projects and the workspace has at least as many projects as it allows, where the current plan has room for another, as on a move to a lower Team level. Creating a project is refused while the workspace stays at or over the limit. False when creating is already refused on the current plan (at or over its limit, or Projects frozen), and whenever freezes_projects is not empty.
+   */
+  over_project_limit: boolean
 }
 
 /**
@@ -8979,6 +9058,10 @@ export type PreviewSubscribeResponse = {
    */
   payment_method_configuration_id?: string
   /**
+   * What this change does to the workspace's projects, for the plan and team_credit_stop_id previewed. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
+  /**
    * Normalized promotion code accepted by Stripe.
    */
   promotion_code?: string
@@ -9113,6 +9196,10 @@ export type Project = {
    */
   is_default: boolean
   /**
+   * How many people were added to the project as its members, the people `GET /api/projects/{id}/members` lists. It does not count workspace owners and Workspace admins, who reach every project through their workspace role, so do not read it as everyone who can open the project. Absent on the default project, which has no member list: every workspace member is in it.
+   */
+  member_count?: number
+  /**
    * The caller's project role. Absent when the caller's access comes from their workspace role (an owner or Workspace admin) or the project is the default one. Use `permissions`, not this, to decide what to show.
    */
   my_role?: ProjectRole
@@ -9142,9 +9229,17 @@ export type ProjectMember = {
    */
   added_by_user_id?: string
   /**
+   * What the caller may do to this member. Present on each row of `GET /api/projects/{id}/members`; absent from the `PUT` answer. Absent means unknown, not permission.
+   */
+  capabilities?: ProjectMemberCapabilities
+  /**
    * When they were added to the project
    */
   create_time: string
+  /**
+   * Why a capability of this row is false, keyed by the capability. Absent when every capability is true.
+   */
+  denied_reasons?: ProjectMemberDenials
   /**
    * The member's email address, or an empty string if none is on file.
    */
@@ -9155,6 +9250,56 @@ export type ProjectMember = {
   name: string
   role: ProjectRole
   user_id: string
+}
+
+/**
+ * A workspace member the caller may add to the project.
+ */
+export type ProjectMemberCandidate = {
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  /**
+   * The project roles the caller may give this person, least first. Offer only these.
+   */
+  roles: Array<ProjectRole>
+  user_id: string
+  /**
+   * Present when this person already reaches the project through their workspace role. Adding them is accepted and changes nothing they can do there while they hold that role. Absent for an ordinary member.
+   */
+  workspace_access?: ProjectWorkspaceAccess
+}
+
+/**
+ * What the caller may do to one project member, from the same checks the member routes make. Render each as received; do not rebuild them from `my_role`, `permissions` or the workspace role. Read them per row: a rule may depend on the member. Neither is permission to add someone; that is `GET /api/projects/{id}/member-candidates`.
+ */
+export type ProjectMemberCapabilities = {
+  /**
+   * Whether `PUT /api/projects/{id}/members/{userId}` would give this member another role. False in a frozen project. A Project admin may change their own role, the project's last Project admin included: owners and Workspace admins always reach the project. Not permission to remove them.
+   */
+  can_change_role: boolean
+  /**
+   * Whether `DELETE /api/projects/{id}/members/{userId}` would remove this member. Still true in a frozen project, which keeps accepting removals. True for the caller's own row and for the last Project admin when the caller manages members. Not permission to change their role.
+   */
+  can_remove: boolean
+}
+
+/**
+ * `permission_denied`: the caller does not manage the project's members (`project.members` write). `project_frozen`: the project is frozen and takes no role changes; it still takes removals. New values may be added.
+ */
+export type ProjectMemberDenialReason = 'permission_denied' | 'project_frozen'
+
+/**
+ * Why a capability is false, keyed by the capability. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectMemberDenials = {
+  can_change_role?: ProjectMemberDenialReason
+  can_remove?: ProjectMemberDenialReason
 }
 
 /**
@@ -9219,9 +9364,13 @@ export type ProjectQuota = {
    */
   active: number
   /**
-   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`.
+   * Whether to offer the caller "New project": true when the caller holds `workspace.projects` write and the workspace is under its limit. Do not rebuild it from `max_active` and `active`. This, not `denied_reasons`, answers whether the caller may create.
    */
   can_create: boolean
+  /**
+   * Why `can_create` is false, keyed by the fact it explains. Present exactly when `can_create` is false.
+   */
+  denied_reasons?: ProjectQuotaDenials
   /**
    * The most projects the workspace's plan allows, not counting the default project.
    */
@@ -9229,9 +9378,45 @@ export type ProjectQuota = {
 }
 
 /**
+ * Why the caller may not create a project. `permission_denied`: the caller does not hold `workspace.projects` write (only owners and Workspace admins do), whatever the workspace's limit; hide "New project" rather than show a limit. A create answers 403 `permission_denied`. `limit_reached`: the caller may create projects but the workspace has as many as its plan allows; show the project limit and a way to change plans. A create answers 409 `project_limit_reached`. `frozen`: the caller may create projects but the workspace's plan no longer includes Projects, so its projects are read-only and none can be created until the plan includes Projects again. A create answers 403 `projects_not_available`. A caller without permission is answered `permission_denied` even when the workspace is also at its limit or frozen. Treat a value not listed here as "may not create".
+ */
+export type ProjectQuotaCreateDenialReason =
+  | 'permission_denied'
+  | 'limit_reached'
+  | 'frozen'
+
+/**
+ * Why a quota fact is false, keyed by the fact. The value names the rule that refused, not wording: the client owns the message. A missing key is not a grant.
+ */
+export type ProjectQuotaDenials = {
+  can_create?: ProjectQuotaCreateDenialReason
+}
+
+/**
  * A person's role in one project. A Runner runs existing workflows. A Builder also creates and edits workflows. A Project admin also manages the project, its members and its deployments.
  */
 export type ProjectRole = 'runner' | 'builder' | 'project_admin'
+
+/**
+ * How someone reaches every project of the workspace through their workspace role: as an owner, or as a Workspace admin. Either acts as a Project admin in the project. Not a project role, and not a membership: they cannot be removed from the project or given a role there; that is a change to their workspace role.
+ */
+export type ProjectWorkspaceAccess = 'workspace_owner' | 'workspace_admin'
+
+/**
+ * A person who reaches the project through their workspace role.
+ */
+export type ProjectWorkspaceAccessMember = {
+  access: ProjectWorkspaceAccess
+  /**
+   * Their email address, or an empty string if none is on file.
+   */
+  email: string
+  /**
+   * Their display name
+   */
+  name: string
+  user_id: string
+}
 
 /**
  * Error response for ComfyUI prompt execution.
@@ -10480,6 +10665,10 @@ export type TeamCreditStopPrice = {
    * Post-discount (bold) price in cents
    */
   price_cents: number
+  /**
+   * What moving the workspace to the per-credit Team plan at this stop and billing period does to its projects. Absent where Projects is off for the workspace.
+   */
+  project_change?: PlanProjectChange
 }
 
 /**
@@ -13461,7 +13650,7 @@ export type AgentPostMessageErrors = {
    */
   403: ErrorResponse | AgentError
   /**
-   * The selected model is unavailable, or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
+   * The selected model is unavailable (including an `option_id` that is not one of the caller's selections, and the role name `title`), or one or more attachments name a file type the agent does not accept. A model refusal writes no thread or message row and does not substitute another model. An attachment refusal names the offending references and carries the full accepted policy, so the client can explain the refusal without hardcoding the list.
    */
   422: AgentAttachmentError | AgentModelUnavailable
   /**
@@ -14285,6 +14474,10 @@ export type GetAssetContentErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetAssetContentError =
@@ -20511,7 +20704,7 @@ export type ListProjectsError = ListProjectsErrors[keyof ListProjectsErrors]
 
 export type ListProjectsResponses = {
   /**
-   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0` and `can_create: false`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
+   * Projects the caller can view. Also answered to a workspace whose plan no longer includes Projects (a lapsed or downgraded plan) but that still has projects other than the default: those projects are frozen and read-only, each with `writable: false`, and the quota has `max_active: 0`, `can_create: false` and, for a caller who could otherwise create, `denied_reasons: {can_create: frozen}`. Do not read a 200 as the plan including Projects; read `writable` on each project and `quota.can_create`.
    */
   200: ListProjectsResponse
 }
@@ -20665,6 +20858,54 @@ export type UpdateProjectResponses = {
 
 export type UpdateProjectResponse =
   UpdateProjectResponses[keyof UpdateProjectResponses]
+
+export type ListProjectMemberCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Project ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/projects/{id}/member-candidates'
+}
+
+export type ListProjectMemberCandidatesErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * `permission_denied`: the caller lacks `project.members` write; `details.permission` names it. `project_frozen`: the project is frozen and takes no new members. Or `projects_not_available`: the workspace's plan does not include Projects, or Projects is turned off
+   */
+  403: ErrorResponse
+  /**
+   * `not_found`: the project does not exist, or the caller may not view it. The two look the same.
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type ListProjectMemberCandidatesError =
+  ListProjectMemberCandidatesErrors[keyof ListProjectMemberCandidatesErrors]
+
+export type ListProjectMemberCandidatesResponses = {
+  /**
+   * The people the caller may add
+   */
+  200: ListProjectMemberCandidatesResponse
+}
+
+export type ListProjectMemberCandidatesResponse2 =
+  ListProjectMemberCandidatesResponses[keyof ListProjectMemberCandidatesResponses]
 
 export type ListProjectMembersData = {
   body?: never
@@ -24661,6 +24902,37 @@ export type GetCccWebsiteRootPresentationResponses = {
 export type GetCccWebsiteRootPresentationResponse =
   GetCccWebsiteRootPresentationResponses[keyof GetCccWebsiteRootPresentationResponses]
 
+export type GetCccWebsiteRootPublicUidsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/catalog/root-public-uids'
+}
+
+export type GetCccWebsiteRootPublicUidsErrors = {
+  /**
+   * Any query parameter
+   */
+  400: unknown
+  /**
+   * Catalog unavailable, or more than 200000 public records
+   */
+  503: unknown
+}
+
+export type GetCccWebsiteRootPublicUidsResponses = {
+  /**
+   * Current Live revision and the public uids
+   */
+  200: {
+    revision_id: number
+    uids: Array<string>
+  }
+}
+
+export type GetCccWebsiteRootPublicUidsResponse =
+  GetCccWebsiteRootPublicUidsResponses[keyof GetCccWebsiteRootPublicUidsResponses]
+
 export type GetCccTypeSchemaData = {
   body?: never
   path: {
@@ -24926,6 +25198,10 @@ export type GetVhsQueryVideoErrors = {
    * Internal server error, such as the auth policy failing to look up the workspace `workspace_id` names.
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsQueryVideoError =
@@ -25028,6 +25304,10 @@ export type GetVhsViewAudioErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewAudioError =
@@ -25108,6 +25388,10 @@ export type GetVhsViewVideoErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetVhsViewVideoError =
@@ -25216,7 +25500,7 @@ export type ViewFileErrors = {
    */
   500: ErrorResponse
   /**
-   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`.
+   * With `channel` or `res`: the pod's upload buffer budget, which the image's bytes and decoded pixels are charged to, is exhausted; retry after the Retry-After seconds. `code` is `UPLOAD_BUDGET_EXHAUSTED`. Also answered, with `code` `SERVICE_UNAVAILABLE` and `message` `authentication service unavailable`, when a store read failed while checking the credential; nothing was done, so the request is safe to resend.
    */
   503: ErrorResponse
 }
@@ -25305,6 +25589,10 @@ export type GetApiViewVideoAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetApiViewVideoAliasError =
@@ -28599,6 +28887,10 @@ export type GetViewCompatAliasErrors = {
    * Internal server error
    */
   500: ErrorResponse
+  /**
+   * The credential could not be checked because a store read failed, such as the session, user or workspace membership read timing out. Nothing was done, so the request is safe to resend after the Retry-After seconds. `code` is `SERVICE_UNAVAILABLE` and `message` is `authentication service unavailable`.
+   */
+  503: ErrorResponse
 }
 
 export type GetViewCompatAliasError =

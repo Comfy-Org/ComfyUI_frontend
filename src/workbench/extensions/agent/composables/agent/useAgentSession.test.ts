@@ -98,6 +98,22 @@ function fakeRest(overrides: Partial<AgentRestClient> = {}): AgentRestClient {
         preference: AgentRunModePreference
       ): Promise<AgentRunModePreference> => preference
     ),
+    getModelFeatures: vi.fn(async () => ({
+      ok: true as const,
+      value: {
+        schema: 1 as const,
+        enabled: false,
+        selections: []
+      }
+    })),
+    putModelPreference: vi.fn(async ({ option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
+    putThreadModelSelection: vi.fn(async (_threadId, { option_id }) => ({
+      ok: true as const,
+      value: { selection: option_id }
+    })),
     listCloudWorkflows: vi.fn(async () => ({
       entries: [],
       complete: true
@@ -7054,36 +7070,41 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('keeps a resolved approval retired after the delivery history fills', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow()
-        ])
-      })
-      const { source, emit, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
-      emit(runApproval('msg-1'))
-      expect(approvalParts(session)).toHaveLength(1)
-      emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
+  it.for([false, true])(
+    'keeps an approval retired after history churn when its card was shown: %s',
+    async (showCard) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow()
+          ])
+        })
+        const { source, emit, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (showCard) {
+          emit(runApproval('msg-1'))
+          expect(approvalParts(session)).toHaveLength(1)
+        }
+        emit(askResolved('msg-1', 'turn-1:call-1', ['run']))
 
-      for (let index = 0; index < 128; index++)
-        emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(3_001)
-      emit(runApproval('msg-1'))
+        for (let index = 0; index < 128; index++)
+          emit(askResolved('msg-1', `turn-1:other-${index}`, ['run']))
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(3_001)
+        emit(runApproval('msg-1'))
 
-      expect(approvalParts(session)).toHaveLength(0)
-    } finally {
-      vi.useRealTimers()
+        expect(approvalParts(session)).toHaveLength(0)
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('(g39) a 202 cannot silently confirm which answer won for a recovered card', async () => {
     const { source, emit, status } = fakeEvents()
@@ -7472,6 +7493,151 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('retries when the last recovery poll protects a different shown approval', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      const snapshot: AgentMessages = [
+        historyRow(1, 'user', 'msg-1', 'go'),
+        { ...parkedRow(), pending_ask: { ...PARKED_ASK, ask_id: newAskId } }
+      ]
+      let finishFirstSuccessfulRead: (rows: AgentMessages) => void = () => {}
+      const firstSuccessfulRead = new Promise<AgentMessages>((resolve) => {
+        finishFirstSuccessfulRead = resolve
+      })
+      const getMessages = vi.fn(async () => snapshot)
+      for (let index = 0; index < 4; index++)
+        getMessages.mockRejectedValueOnce(new Error('temporarily unavailable'))
+      getMessages.mockReturnValueOnce(firstSuccessfulRead)
+      const { source, status, emit } = fakeEvents()
+      const session = useAgentSession({
+        rest: fakeRest({ getMessages }),
+        events: source
+      })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(15_001)
+      expect(getMessages).toHaveBeenCalledTimes(5)
+      emit(runApproval('msg-1'))
+      finishFirstSuccessfulRead(snapshot)
+      await vi.advanceTimersByTimeAsync(18_000)
+
+      expect(getMessages.mock.calls.length).toBeGreaterThan(6)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('defers a confirmed approval and recovers it after the previous answer outlasts recovery', async () => {
+    vi.useFakeTimers()
+    try {
+      const newAskId = 'turn-1:call-2'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          {
+            ...parkedRow(),
+            pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+          }
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+
+      const answering = session.answerAsk('turn-1:call-1', {
+        selected: ['run']
+      })
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(125_000)
+      const readsBeforeAnswer = vi.mocked(rest.getMessages).mock.calls.length
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(rest.getMessages).toHaveBeenCalledTimes(readsBeforeAnswer)
+
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        'turn-1:call-1'
+      ])
+      finishAnswer({ status: 'answered', selected: ['run'] })
+      await answering
+      await vi.advanceTimersByTimeAsync(0)
+      expect(vi.mocked(rest.getMessages).mock.calls.length).toBeGreaterThan(
+        readsBeforeAnswer
+      )
+      await vi.advanceTimersByTimeAsync(32_000)
+      expect(approvalParts(session).map((part) => part.askId)).toContain(
+        newAskId
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('recovers a replacement first seen on the final retry after the earlier answer grace period', async () => {
+    vi.useFakeTimers()
+    try {
+      const askId = 'turn-1:call-1'
+      const newAskId = 'turn-1:call-2'
+      let reads = 0
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => {
+          reads++
+          if (reads === 6) throw new Error('temporarily unavailable')
+          return [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            {
+              ...parkedRow(),
+              pending_ask: {
+                ...PARKED_ASK,
+                ask_id: reads >= 12 ? newAskId : askId
+              }
+            }
+          ]
+        })
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(60_000)
+      await expect(
+        session.answerAsk(askId, { selected: ['run'] })
+      ).resolves.toBe(true)
+      await vi.advanceTimersByTimeAsync(2_001)
+
+      expect(reads).toBe(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([askId])
+      await vi.advanceTimersByTimeAsync(15_000)
+
+      expect(reads).toBeGreaterThan(12)
+      expect(approvalParts(session).map((part) => part.askId)).toEqual([
+        newAskId
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('(g40) recovery replaces a stale approval with the row current ask', async () => {
     vi.useFakeTimers()
     try {
@@ -7741,35 +7907,50 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
-  it('(g45) recovery does not fall back to an older ask-bearing row', async () => {
-    vi.useFakeTimers()
-    try {
-      const rest = fakeRest({
-        getMessages: vi.fn(async (): Promise<AgentMessages> => [
-          historyRow(1, 'user', 'msg-1', 'go'),
-          parkedRow(),
-          {
-            ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
-            content: {},
-            status: 'streaming'
-          }
-        ])
-      })
-      const { source, status } = fakeEvents()
-      const session = useAgentSession({ rest, events: source })
-      session.start({ restore: false })
-      status(true)
-      await session.sendMessage('go')
+  it.for([
+    { earlierStatus: 'streaming', restored: true },
+    { earlierStatus: 'complete', restored: false },
+    { earlierStatus: 'interrupted', restored: false },
+    { earlierStatus: 'error', restored: false }
+  ] as const)(
+    '(g45) recovery considers earlier approvals after a $earlierStatus row',
+    async ({ earlierStatus, restored }) => {
+      vi.useFakeTimers()
+      try {
+        const rest = fakeRest({
+          getMessages: vi.fn(async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            parkedRow(),
+            {
+              ...historyRow(3, 'assistant', 'msg-1', '', 'row-3'),
+              content: {},
+              status: earlierStatus
+            },
+            {
+              ...historyRow(4, 'assistant', 'msg-1', '', 'row-4'),
+              content: {},
+              status: 'streaming'
+            }
+          ])
+        })
+        const { source, status } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
 
-      status(false)
-      status(true)
-      await vi.advanceTimersByTimeAsync(0)
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
 
-      expect(approvalParts(session)).toEqual([])
-    } finally {
-      vi.useRealTimers()
+        expect(approvalParts(session).map((part) => part.askId)).toEqual(
+          restored ? ['turn-1:call-1'] : []
+        )
+      } finally {
+        vi.useRealTimers()
+      }
     }
-  })
+  )
 
   it('(g31) an ask the server parks during a hydrate fetch is restored as a warning', async () => {
     vi.useFakeTimers()
@@ -16444,6 +16625,282 @@ describe('useAgentSession transcript cache (TC-01..TC-14)', () => {
     expect(localStorage.getItem(StorageKeys.agentThread('personal'))).toBe(
       'th-a'
     )
+    session.stop()
+  })
+
+  it('forwards modelSelection on postMessage and omits it when Default returns undefined', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel
+    })
+
+    await session.sendMessage('run fast')
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'run fast',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    selectedModel = undefined
+    await session.sendMessage('run default')
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    session.stop()
+  })
+
+  it('refreshes options and silently retries once with the default selection when postMessage returns 422 model_unavailable', async () => {
+    let resolveRefresh!: () => void
+    const onModelUnavailable = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve
+        })
+    )
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockResolvedValueOnce({
+        thread_id: 'th-1',
+        message_id: 'msg-1',
+        workflow_id: 'wf-1'
+      })
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    const sending = session.sendMessage('try removed model')
+    await vi.waitFor(() => expect(onModelUnavailable).toHaveBeenCalledOnce())
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'try removed model',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+
+    resolveRefresh()
+    expect(await sending).toBe(true)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: 'try removed model'
+    })
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value[0]).toMatchObject({
+      role: 'user',
+      text: 'try removed model'
+    })
+    expect(session.entries.value[0]).not.toHaveProperty('pending.failure')
+    session.stop()
+  })
+
+  it('surfaces the existing generic send error without a second retry when the default retry also fails', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('try removed model')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(postMessage.mock.calls[1]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'try removed model',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('does not retry across workspaces if the active workspace changes while refreshing model options', async () => {
+    let activeWorkspace = 'ws-1'
+    const onModelUnavailable = vi.fn(async () => {
+      activeWorkspace = 'ws-2'
+    })
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('the requested model is not available', 422, {
+          code: 'model_unavailable',
+          error: 'the requested model is not available'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => activeWorkspace,
+      modelSelection: () => ({
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }),
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('switch workspace mid-retry')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledTimes(1)
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    session.stop()
+  })
+
+  it('skips the 422 model_unavailable retry when no modelSelection was sent', async () => {
+    const onModelUnavailable = vi.fn(async () => {})
+    const postMessage = vi
+      .fn<AgentRestClient['postMessage']>()
+      .mockRejectedValueOnce(
+        new AgentApiError('default model temporarily unavailable', 422, {
+          code: 'model_unavailable',
+          error: 'default model temporarily unavailable'
+        })
+      )
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      workspaceId: () => 'ws-1',
+      modelSelection: () => undefined,
+      onModelUnavailable
+    })
+
+    expect(await session.sendMessage('send with default')).toBe(false)
+    expect(onModelUnavailable).toHaveBeenCalledExactlyOnceWith({
+      threadId: null,
+      workspaceId: 'ws-1',
+      modelSelection: undefined
+    })
+    expect(postMessage).toHaveBeenCalledTimes(1)
+    expect(postMessage.mock.calls[0]?.[1]).not.toHaveProperty('modelSelection')
+    expect(session.entries.value).toMatchObject([
+      {
+        role: 'user',
+        text: 'send with default',
+        pending: {
+          status: 'failed',
+          failure: {
+            kind: 'request',
+            message: `${enMessages.agent.sendFailed}: default model temporarily unavailable`
+          }
+        }
+      }
+    ])
+    session.stop()
+  })
+
+  it('captures modelSelection before awaiting prepareWorkflow so switching selection mid-prepare does not leak onto the send', async () => {
+    let selectedModel: { model_id: string; option_id: string } | undefined = {
+      model_id: 'deepseek-v4.1-flash-v1',
+      option_id: 'fast'
+    }
+    let resolvePrepare!: () => void
+    const prepare = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvePrepare = resolve
+        })
+    )
+    const postMessage = vi.fn<AgentRestClient['postMessage']>(async () => ({
+      thread_id: 'th-1',
+      message_id: 'msg-1',
+      workflow_id: 'wf-1'
+    }))
+    const rest = fakeRest({ postMessage })
+    const { source } = fakeEvents()
+    const session = useAgentSession({
+      rest,
+      events: source,
+      modelSelection: () => selectedModel,
+      workflow: {
+        current: () => undefined,
+        adopted: vi.fn(),
+        prepare
+      }
+    })
+
+    const sending = session.sendMessage('captured before prepare')
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1))
+
+    selectedModel = {
+      model_id: 'sonnet-5-5-v1',
+      option_id: 'sonnet-5-5'
+    }
+    resolvePrepare()
+    await sending
+
+    expect(postMessage.mock.calls[0]?.[1]).toMatchObject({
+      content: 'captured before prepare',
+      modelSelection: {
+        model_id: 'deepseek-v4.1-flash-v1',
+        option_id: 'fast'
+      }
+    })
     session.stop()
   })
 })
