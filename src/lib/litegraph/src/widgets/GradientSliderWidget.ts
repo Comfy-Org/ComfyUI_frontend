@@ -5,6 +5,7 @@ import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue
 } from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
@@ -41,7 +42,13 @@ export class GradientSliderWidget
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
-      const fixedValue = formatNumericWidgetValue(value, this.options.precision)
+      const fixedValue = formatNumericWidgetValue(
+        value,
+        this.options.precision,
+        {
+          trimZeros: litegraph().trimNumericTrailingZeros
+        }
+      )
       ctx.fillText(
         `${this.label || this.name}  ${fixedValue}`,
         width * 0.5,

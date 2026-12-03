@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import { NumberWidget } from '@/lib/litegraph/src/widgets/NumberWidget'
@@ -38,8 +38,8 @@ describe('NumberWidget', () => {
   describe('_displayValue', () => {
     it.for<[TWidgetValue, string]>([
       ['both', 'NaN'],
-      [true, '1'],
-      ['', '0']
+      [true, '1.000'],
+      ['', '0.000']
     ])(
       'coerces persisted non-number value %j before formatting without mutating it',
       ([value, expected]) => {
@@ -54,8 +54,19 @@ describe('NumberWidget', () => {
     it('preserves numeric formatting', () => {
       const { widget } = createWidget()
 
-      expect(widget._displayValue).toBe('1')
+      expect(widget._displayValue).toBe('1.000')
       expect(widget.value).toBe(1)
+    })
+
+    it('hides trailing zeros when the trim setting is on', () => {
+      LiteGraph.trimNumericTrailingZeros = true
+      onTestFinished(() => {
+        LiteGraph.trimNumericTrailingZeros = false
+      })
+      const { widget } = createWidget()
+      widget.value = 1.5
+
+      expect(widget._displayValue).toBe('1.5')
     })
   })
 })

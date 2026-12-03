@@ -8,6 +8,7 @@ import {
   precisionOption
 } from '@/lib/litegraph/src/utils/numericWidget'
 import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
@@ -44,7 +45,8 @@ const displayValue = computed(() => {
 
   return formatNumericWidgetValue(value, precision.value, {
     locale: locale.value,
-    useGrouping: useGrouping.value
+    useGrouping: useGrouping.value,
+    trimZeros: trimZeros.value
   })
 })
 
@@ -81,6 +83,9 @@ const filteredProps = computed(() => {
 const disabled = computed(() => options.value.disabled ?? false)
 
 const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+)
 
 const step = useNumberStepCalculation(options, precision)
 

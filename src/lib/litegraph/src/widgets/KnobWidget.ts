@@ -8,6 +8,7 @@ import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue
 } from '@/lib/litegraph/src/utils/numericWidget'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
@@ -166,7 +167,13 @@ export class KnobWidget extends BaseWidget<IKnobWidget> implements IKnobWidget {
     if (showText) {
       ctx.textAlign = 'center'
       ctx.fillStyle = this.text_color
-      const fixedValue = formatNumericWidgetValue(value, this.options.precision)
+      const fixedValue = formatNumericWidgetValue(
+        value,
+        this.options.precision,
+        {
+          trimZeros: litegraph().trimNumericTrailingZeros
+        }
+      )
       ctx.fillText(
         `${this.label || this.name}\n${fixedValue}`,
         width * 0.5,

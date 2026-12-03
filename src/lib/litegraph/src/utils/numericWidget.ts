@@ -59,26 +59,32 @@ export function snapToRound(
 
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
-/** Intl options for at most `precision` decimals, without trailing zeros or -0. */
+/** Intl options for `precision` decimals without -0, padded with trailing zeros unless `trimZeros`. */
 export function numericFormatOptions(
-  precision?: number
+  precision?: number,
+  { trimZeros = false } = {}
 ): Intl.NumberFormatOptions {
-  return { maximumFractionDigits: precision, signDisplay: 'negative' }
+  return {
+    minimumFractionDigits: trimZeros ? undefined : precision,
+    maximumFractionDigits: precision,
+    signDisplay: 'negative'
+  }
 }
 
-/** Formats to at most `precision` decimals without trailing zeros. */
+/** Formats to `precision` decimals (at most 3 when unset), padding to an explicit `precision` unless `trimZeros`. */
 export function formatNumericWidgetValue(
   value: unknown,
-  precision = 3,
-  { locale = 'en-US', useGrouping = false } = {}
+  precision?: number,
+  { locale = 'en-US', useGrouping = false, trimZeros = false } = {}
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
-  const key = `${locale}|${precision}|${useGrouping}`
+  const key = `${locale}|${precision}|${useGrouping}|${trimZeros}`
   let format = numberFormats.get(key)
   if (!format) {
     format = new Intl.NumberFormat(locale, {
-      ...numericFormatOptions(precision),
+      ...numericFormatOptions(precision, { trimZeros }),
+      maximumFractionDigits: precision ?? 3,
       useGrouping
     })
     numberFormats.set(key, format)

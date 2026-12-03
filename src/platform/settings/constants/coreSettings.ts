@@ -577,6 +577,14 @@ export const CORE_SETTINGS: SettingParams[] = [
     versionModified: '1.61.5'
   },
   {
+    id: 'Comfy.TrimFloatTrailingZeros',
+    category: ['LiteGraph', 'Node Widget', 'TrimFloatTrailingZeros'],
+    name: 'Hide trailing zeros in float widgets',
+    tooltip: 'Shows 1.50 as 1.5 and 2.00 as 2.',
+    type: 'boolean',
+    defaultValue: false
+  },
+  {
     id: 'Comfy.FloatRoundingPrecision',
     category: ['LiteGraph', 'Node Widget', 'FloatRoundingPrecision'],
     name: 'Float widget rounding decimal places [0 = auto].',

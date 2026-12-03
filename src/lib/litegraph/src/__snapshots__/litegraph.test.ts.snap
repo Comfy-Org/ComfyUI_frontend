@@ -195,6 +195,7 @@ LiteGraphGlobal {
   "snap_highlights_node": true,
   "snaps_for_comfy": true,
   "throw_errors": true,
+  "trimNumericTrailingZeros": false,
   "truncateWidgetTextEvenly": false,
   "truncateWidgetValuesFirst": false,
   "uuidv4": [Function],

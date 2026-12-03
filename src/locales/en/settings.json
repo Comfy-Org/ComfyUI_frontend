@@ -125,6 +125,10 @@
       "taesd": "taesd"
     }
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Hide trailing zeros in float widgets",
+    "tooltip": "Shows 1.50 as 1.5 and 2.00 as 2."
+  },
   "Comfy_FloatRoundingPrecision": {
     "name": "Float widget rounding decimal places [0 = auto].",
     "tooltip": "(requires page reload)"

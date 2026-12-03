@@ -24,7 +24,7 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="numericFormatOptions(precision)"
+        :format-options="numericFormatOptions(precision, { trimZeros })"
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
@@ -54,6 +54,7 @@ import {
   filterWidgetProps
 } from '@/utils/widgetPropFilter'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   widgetName,
@@ -82,6 +83,9 @@ const filteredProps = computed(() =>
 )
 
 const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros')
+)
 
 const step = useNumberStepCalculation(options, precision, true)
 </script>

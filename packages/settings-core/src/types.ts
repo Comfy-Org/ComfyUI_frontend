@@ -36,6 +36,7 @@ export type Settings = {
   'Comfy.EnableTooltips': boolean
   'Comfy.EnableWorkflowViewRestore': boolean
   'Comfy.FloatRoundingPrecision': number
+  'Comfy.TrimFloatTrailingZeros': boolean
   'Comfy.Graph.AutoPanSpeed': number
   'Comfy.Graph.CanvasInfo': boolean
   'Comfy.Graph.CanvasMenu': boolean
