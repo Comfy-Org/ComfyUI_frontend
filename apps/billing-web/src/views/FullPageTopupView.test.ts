@@ -852,10 +852,8 @@ describe('FullPageTopupView paying once', () => {
   })
 
   it('offers carried-balance checkout when a timed-out payment later fails', async () => {
-    const fake = renderTopup({
-      topupQuote: PAYS_ONCE,
-      paymentMethods: { status: 'ok', value: [VISA] }
-    })
+    const { fake, purchase } = renderPurchase(purchaseRead('open'))
+    purchase.read = purchaseRead('open', 'op_topup')
     fake.createInteractiveTopup.mockResolvedValueOnce({
       status: 'unsettled',
       operation: {
@@ -1374,7 +1372,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     })
   })
 
-  it('offers the original amount after a carried balance and lets the customer retry an unreadable purchase', async () => {
+  it('offers the original amount after a carried balance and lets the customer retry an lost checkout response', async () => {
     const operation: FailedBillingOperation = {
       ...pendingOperation('op_topup'),
       phase: 'failed',
@@ -1382,10 +1380,9 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       retryable: false,
       carriedBalancePurchaseCents: 2500
     }
-    const { fake, purchase, readTopupPurchase } = renderPurchase(
-      purchaseRead('open'),
-      { topup: { status: 'declined', operation } }
-    )
+    const { fake } = renderPurchase(purchaseRead('open'), {
+      topup: { status: 'declined', operation }
+    })
     const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_carry'
     const hosted = vi
       .spyOn(fake.client.topup, 'createHostedTopupCheckout')
@@ -1400,7 +1397,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       name: 'Continue to Stripe Checkout'
     })
     expect(hosted).not.toHaveBeenCalled()
-    readTopupPurchase.mockResolvedValueOnce({
+    hosted.mockResolvedValueOnce({
       status: 'error',
       code: 'REQUEST_FAILED'
     })
@@ -1409,15 +1406,16 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Payment couldn't be processed"
     )
-    expect(hosted).not.toHaveBeenCalled()
+    expect(hosted).toHaveBeenCalledOnce()
 
-    purchase.read = purchaseRead('open', 'op_topup')
     await userEvent.click(fallback)
     await waitFor(() => expect(assign).toHaveBeenCalledWith(checkoutUrl))
-    expect(hosted).toHaveBeenCalledExactlyOnceWith({
+    const request = {
       amountCents: 2500,
-      returnUrl: `${window.location.origin}/return/topup`
-    })
+      returnUrl: `${window.location.origin}/return/topup`,
+      carriedBalance: { purchaseId: 'tpp_1', expectedBillingOpId: 'op_topup' }
+    }
+    expect(hosted.mock.calls).toEqual([[request], [request]])
     expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
   })
 
@@ -1432,7 +1430,9 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     const { fake, purchase } = renderPurchase(purchaseRead('open'), {
       topup: { status: 'declined', operation }
     })
-    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'error', code: 'CONFLICT' })
     await screen.findByText('Add credits · Acme Team')
     await userEvent.click(payButton())
 
@@ -1447,7 +1447,11 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     await userEvent.click(fallback)
 
     await waitFor(() => expect(fallback).not.toBeInTheDocument())
-    expect(hosted).not.toHaveBeenCalled()
+    expect(hosted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        carriedBalance: { purchaseId: 'tpp_1', expectedBillingOpId: 'op_topup' }
+      })
+    )
   })
 
   it.for<{ name: string; read: TopupPurchaseResult; heading: string }>([

@@ -369,9 +369,20 @@ test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at 
       }
     }
   })
-  cloud.reply('POST', '/billing/topup/checkout', () => ({
-    body: { checkout_url: checkoutUrl, session_id: 'cs_test_carried_balance' }
-  }))
+  const recoveryPath = '/billing/topup/checkout/recover'
+  let checkoutCreated = false
+  cloud.reply('POST', recoveryPath, () => {
+    if (!checkoutCreated) {
+      checkoutCreated = true
+      return {
+        status: 503,
+        body: { code: 'TOPUP_CHECKOUT_UNAVAILABLE', message: 'retry' }
+      }
+    }
+    return {
+      body: { checkout_url: checkoutUrl, session_id: 'cs_test_carried_balance' }
+    }
+  })
   await signIn(
     entryPath('top-up', { amount_cents: '2500', purchase: 'tpp_e2e' })
   )
@@ -386,18 +397,26 @@ test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at 
     page.getByRole('button', { name: 'Pay', exact: true })
   ).toHaveCount(0)
   expect(
-    cloud.requests.filter(({ path }) => path === '/billing/topup/checkout')
+    cloud.requests.filter(({ path }) =>
+      path.startsWith('/billing/topup/checkout')
+    )
   ).toHaveLength(0)
 
+  await fallback.click()
+  await expect.poll(() => checkoutCreated).toBe(true)
+  await expect(fallback).toBeEnabled()
   await page.reload()
   await expect(fallback).toBeEnabled()
   await fallback.click()
   await expect(page).toHaveURL(checkoutUrl)
   await expect(page.getByRole('heading', { name: 'Pay $25.00' })).toBeVisible()
-  const hosted = cloud.requests.filter(
-    ({ path }) => path === '/billing/topup/checkout'
-  )
-  expect(hosted).toHaveLength(1)
-  expect(hosted[0]?.body).toMatchObject({ amount_cents: 2500 })
+  const hosted = cloud.requests.filter(({ path }) => path === recoveryPath)
+  expect(hosted).toHaveLength(2)
+  expect(hosted[0]?.body).toMatchObject({
+    amount_cents: 2500,
+    purchase_id: 'tpp_e2e',
+    expected_billing_op_id: 'op_topup'
+  })
+  expect(hosted[1]?.body).toEqual(hosted[0]?.body)
   expect(interactiveTopups(cloud)).toHaveLength(1)
 })

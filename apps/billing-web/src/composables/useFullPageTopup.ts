@@ -13,6 +13,7 @@ import type {
   BillingOperationState,
   BillingRecoverOptions,
   BillingResult,
+  CarriedBalanceCheckoutBinding,
   CapabilitiesSnapshot,
   InteractiveTopupPayment,
   SavedPaymentMethod,
@@ -93,10 +94,6 @@ function refusesUnboundPay(
   goesHosted: boolean
 ): boolean {
   return purchaseBound && (!paysOnce || goesHosted)
-}
-
-function matchesHostedAttempt(currentId?: string, carriedId?: string): boolean {
-  return carriedId === undefined || currentId === carriedId
 }
 
 type RecoveredOperation = BillingResult<BillingOperationState | undefined>
@@ -229,6 +226,7 @@ export function useFullPageTopup() {
   const carriedBalanceOperation = shallowRef<string>()
   const offersCarriedBalanceCheckout = computed(
     () =>
+      purchaseId !== undefined &&
       carriedBalanceOperation.value !== undefined &&
       page.value.kind === 'capture'
   )
@@ -506,11 +504,13 @@ export function useFullPageTopup() {
   async function requestHostedCheckout(
     mine: number,
     amount: number,
-    choice?: EntryAutoTopUp
+    choice?: EntryAutoTopUp,
+    carriedBalance?: CarriedBalanceCheckoutBinding
   ) {
     const result = await topup.createHostedTopupCheckout({
       amountCents: amount,
       returnUrl: new URL(TOPUP_RETURN_PATH, window.location.origin).href,
+      ...(carriedBalance === undefined ? {} : { carriedBalance }),
       ...(choice === undefined ? {} : { autoTopUp: topupAutoTopUpOf(choice) })
     })
     if (mine !== payGeneration) return
@@ -600,32 +600,28 @@ export function useFullPageTopup() {
       operationId === undefined
     )
       return
-    return startHostedCheckout(amountCents, operationId)
+    if (purchaseId === undefined) return
+    const mine = ++payGeneration
+    dispatch({ type: 'paySubmitted' })
+    return requestHostedCheckout(mine, amountCents, autoTopUp, {
+      purchaseId,
+      expectedBillingOpId: operationId
+    })
   }
 
-  async function startHostedCheckout(
-    amount: number,
-    carriedOperationId?: string
-  ) {
+  async function startHostedCheckout(amount: number) {
     const mine = ++payGeneration
     dispatch({ type: 'paySubmitted' })
     if (purchaseId !== undefined) {
       const read = await topup.readTopupPurchase(purchaseId)
       if (mine !== payGeneration) return
       if (read.status !== 'ok') return follow(refusalVerdict(read))
-      if (
-        read.value.status !== 'open' ||
-        !matchesHostedAttempt(read.value.billingOpId, carriedOperationId)
-      ) {
+      if (read.value.status !== 'open') {
         dispatch({ type: 'payRejectedAsPending' })
         return reconcile()
       }
     }
-    return requestHostedCheckout(
-      mine,
-      amount,
-      carriedOperationId === undefined ? undefined : autoTopUp
-    )
+    return requestHostedCheckout(mine, amount)
   }
 
   const { returnLink, openedByScript, close } = useCheckoutExit(page)

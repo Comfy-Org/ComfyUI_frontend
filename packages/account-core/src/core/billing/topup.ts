@@ -206,7 +206,13 @@ export type HostedTopupCheckoutResult =
   | HostedTopupCheckout
   | HostedTopupCheckoutFailure
 
+export interface CarriedBalanceCheckoutBinding {
+  readonly purchaseId: string
+  readonly expectedBillingOpId: string
+}
+
 export interface CreateHostedTopupCheckoutInput {
+  readonly carriedBalance?: CarriedBalanceCheckoutBinding
   readonly amountCents: number
   /** Where the provider returns the customer; the backend allowlists its origin. */
   readonly returnUrl: string
@@ -571,17 +577,28 @@ export function createTopupCommand(options: TopupCommandOptions): TopupCommand {
   async function issueHostedCheckout(
     input: CreateHostedTopupCheckoutInput
   ): Promise<BillingResult<Pick<HostedTopupCheckout, 'url' | 'sessionId'>>> {
+    const binding = input.carriedBalance
+    const key = binding === undefined ? idempotencyKey() : undefined
     const body = {
       ...hostedCheckoutBody(input),
-      idempotency_key: idempotencyKey()
+      ...(key === undefined ? {} : { idempotency_key: key }),
+      ...(binding === undefined
+        ? {}
+        : {
+            purchase_id: binding.purchaseId,
+            expected_billing_op_id: binding.expectedBillingOpId
+          })
     }
     const response = await readValidatedBillingResponse(
       transport,
       {
         method: 'POST',
-        route: TOPUP_CHECKOUT_ROUTE,
+        route:
+          binding === undefined
+            ? TOPUP_CHECKOUT_ROUTE
+            : `${TOPUP_CHECKOUT_ROUTE}/recover`,
         body,
-        idempotencyKey: body.idempotency_key,
+        ...(key === undefined ? {} : { idempotencyKey: key }),
         ...(input.signal === undefined ? {} : { signal: input.signal })
       },
       (raw) => zCreateTopupCheckoutResponse.safeParse(raw)
