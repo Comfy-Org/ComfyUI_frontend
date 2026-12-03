@@ -4,8 +4,8 @@
     data-testid="blank-canvas-agent-recent-list"
   >
     <!-- The label starts on the thumbnails' left edge (the rows' pl-1.5) and
-         sits about 8px above them; See all overlaps the line so it doesn't grow it. -->
-    <div class="flex items-center justify-between pr-2 pl-1.5">
+         sits 8px above the first row; See all overlaps the line, and the padding below clears it of the row's highlight. -->
+    <div class="flex items-center justify-between pr-2 pb-1.5 pl-1.5">
       <h2 :class="sectionLabelClass">
         {{
           rows.length

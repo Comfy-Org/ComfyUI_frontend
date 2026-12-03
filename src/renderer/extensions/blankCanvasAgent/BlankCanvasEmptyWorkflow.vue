@@ -4,7 +4,7 @@
     data-testid="blank-canvas-empty-workflow"
   >
     <!-- Section: a header like Recent's, without See all. -->
-    <div v-if="asSection" class="flex items-center pr-2 pl-1.5">
+    <div v-if="asSection" class="flex items-center pr-2 pb-1.5 pl-1.5">
       <h2 :class="sectionLabelClass">
         {{ t('blankCanvasAgent.emptyWorkflowSection') }}
       </h2>
