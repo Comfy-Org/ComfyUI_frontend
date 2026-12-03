@@ -142,9 +142,10 @@ non-clean load of a graph its workflow still owns. They take no snapshot; the
 change tracker returns the entry to its queue when the load does not restore
 it.
 
-API JSON and A1111 imports do not use graph load state; they wrap their
-mutation in `beginChangeCaptureSuppression` instead, which is why their node
-mutations are invisible to consumers that read load state. Both run through
+API JSON and A1111 imports use `beginChangeCaptureSuppression` during
+mutation without marking the graph as loading. The API JSON path still emits
+`node:added` events, which can reach telemetry while the graph is unmarked.
+Both run through
 `enqueueImport`, which restores the retained workflow if the import throws.
 
 ### Describe what hooks observe
@@ -265,8 +266,8 @@ extension whose `name` getter throws rejects the dispatch itself.
 ## References
 
 - [PR #21983](https://github.com/Comfy-Org/ComfyUI_frontend/pull/21983), which
-  established FIFO mutation, dispatch-scoped re-entry protection, and the
-  capture ordering this record supersedes
+  hardened the existing mutation FIFO, added dispatch-scoped re-entry
+  protection, and established the capture ordering this record supersedes
 - [PR #21571](https://github.com/Comfy-Org/ComfyUI_frontend/pull/21571), which
   gave each workflow its own graph and keyed load state by graph
 - [Issue #22480](https://github.com/Comfy-Org/ComfyUI_frontend/issues/22480),
