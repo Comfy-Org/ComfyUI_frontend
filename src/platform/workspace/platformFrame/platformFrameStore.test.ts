@@ -1353,6 +1353,7 @@ describe('following a build after the dialog closes', () => {
 
     expect(store.isHidden).toBe(true)
     expect(store.session).not.toBeNull()
+    expect(store.isShown).toBe(false)
   })
 
   it('shows the build again when asked for the deployment that is building', () => {
@@ -1364,6 +1365,7 @@ describe('following a build after the dialog closes', () => {
     ).toBe(true)
 
     expect(store.isHidden).toBe(false)
+    expect(store.isShown).toBe(true)
     expect(store.session?.id).toBe(buildFrame)
     expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
   })

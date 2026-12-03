@@ -6,14 +6,9 @@ import {
   injectConfigProviderContext,
   injectDialogRootContext
 } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
 import { reactive, ref, useTemplateRef, watch } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-const { class: customClass = '', ...props } = defineProps<
-  DialogPortalProps & { class?: HTMLAttributes['class'] }
->()
+const props = defineProps<DialogPortalProps>()
 const { open, unmountOnHide, triggerElement } = injectDialogRootContext()
 const config = reactive(injectConfigProviderContext(null) ?? {})
 const portalTarget = useTemplateRef<HTMLDivElement>('portalTarget')
@@ -35,12 +30,7 @@ watch(open, (isOpen) => {
     <div
       ref="portalTarget"
       data-slot="dialog-portal"
-      :class="
-        cn(
-          'pointer-events-none fixed inset-0 z-overlay *:pointer-events-auto empty:hidden',
-          customClass
-        )
-      "
+      class="pointer-events-none fixed inset-0 z-overlay *:pointer-events-auto empty:hidden"
     >
       <ConfigProvider
         v-if="portalTarget"

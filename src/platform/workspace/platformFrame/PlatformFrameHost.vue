@@ -5,7 +5,7 @@
     :unmount-on-hide="false"
     @update:open="dismissWhenClosed"
   >
-    <DialogPortal class="z-toast">
+    <DialogPortal>
       <DialogOverlay v-if="!isHidden" />
       <DialogContent
         :key="session.id"

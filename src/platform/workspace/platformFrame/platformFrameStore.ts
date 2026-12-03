@@ -104,6 +104,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const isLimitShown = ref(false)
   const isSignedOut = ref(false)
   const isHidden = ref(false)
+  const isShown = computed(() => session.value !== null && !isHidden.value)
   const buildSessionId = ref<number | null>(null)
   const followsBuild = computed(
     () =>
@@ -842,6 +843,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     parkedBuilds,
     followsBuild,
     isHidden,
+    isShown,
     isAvailable,
     isResumable,
     open,

@@ -157,24 +157,4 @@ describe('DialogPortal', () => {
       expect(disabled ? container : destination).toContainElement(action)
     }
   )
-
-  it('lets a dialog take a different layer in place of the overlay layer', async () => {
-    render({
-      components: { Dialog, DialogContent, DialogPortal, DialogTitle },
-      template: `
-        <Dialog open>
-          <DialogPortal class="z-toast">
-            <DialogContent :aria-describedby="undefined">
-              <DialogTitle>Above toasts</DialogTitle>
-            </DialogContent>
-          </DialogPortal>
-        </Dialog>
-      `
-    })
-    const dialog = await screen.findByRole('dialog', { name: 'Above toasts' })
-    // oxlint-disable-next-line testing-library/no-node-access
-    const layer = dialog.closest('[data-slot="dialog-portal"]')
-    expect(layer).toHaveClass('z-toast')
-    expect(layer).not.toHaveClass('z-overlay')
-  })
 })

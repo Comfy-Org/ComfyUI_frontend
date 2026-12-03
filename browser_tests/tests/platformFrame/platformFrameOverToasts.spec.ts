@@ -17,40 +17,24 @@ async function startModelImport(page: Page) {
   })
 }
 
-async function topLayerAt(page: Page, x: number, y: number) {
-  return page.evaluate(
-    ([pointX, pointY]) => {
-      const hitEverything = document.createElement('style')
-      hitEverything.textContent = '* { pointer-events: auto !important; }'
-      document.head.append(hitEverything)
-      const top = document.elementFromPoint(pointX, pointY)
-      hitEverything.remove()
-      if (top?.closest('[data-toast-dock]')) return 'toast'
-      if (top?.closest('[data-slot="dialog-portal"]')) return 'frame'
-      return 'other'
-    },
-    [x, y] as const
-  )
-}
-
 test.describe('Platform frame over toasts', { tag: '@cloud' }, () => {
   test.describe.configure({ timeout: 120_000 })
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('shows the frame over the Importing models toast', async ({
+  test('keeps the Importing models toast off the frame until it closes', async ({
     page,
     platformFrame
   }) => {
     const toast = new ModelImportProgressToast(page)
     await startModelImport(page)
     await expect(toast.root).toBeVisible()
-    const box = await toast.root.boundingBox()
-    if (!box) throw new Error('The Importing models toast has no box')
 
     await platformFrame.openBuildWizard()
+    await expect(toast.root).toBeHidden()
 
-    await expect
-      .poll(() => topLayerAt(page, box.x + 24, box.y + box.height / 2))
-      .toBe('frame')
+    const frame = page.getByTestId('platform-frame-host')
+    await frame.getByRole('button', { name: 'Close' }).click()
+    await expect(frame).toBeHidden()
+    await expect(toast.root).toBeVisible()
   })
 })
