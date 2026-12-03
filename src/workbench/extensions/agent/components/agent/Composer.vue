@@ -57,6 +57,7 @@ import ComposerPlaceholder from './composer/ComposerPlaceholder.vue'
 import MentionMenuList from './composer/MentionMenuList.vue'
 import MentionMenuStatus from './composer/MentionMenuStatus.vue'
 import ComposerSendCluster from './composer/ComposerSendCluster.vue'
+import { COMPOSER_FRAME_CLASS } from './composer/composerFrame'
 
 const {
   streaming = false,
@@ -201,8 +202,7 @@ const frameClass = computed(() =>
 const inputBoxClass = computed(() =>
   cn(
     'relative flex max-h-[50dvh] min-w-0 flex-col',
-    framed &&
-      '-m-px min-h-28 rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground'
+    framed && cn('-m-px min-h-28', COMPOSER_FRAME_CLASS)
   )
 )
 const inputAreaClass = computed(() =>

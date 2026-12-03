@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative rounded-lg border border-border bg-background transition-colors focus-within:border-muted-foreground"
+    :class="cn('relative', COMPOSER_FRAME_CLASS)"
     data-testid="new-tab-start-search-box"
   >
     <i
@@ -38,6 +38,7 @@ import { useTemplateRef } from 'vue'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
+import { COMPOSER_FRAME_CLASS } from '@/workbench/extensions/agent/components/agent/composer/composerFrame'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import StartScreenComposer from './StartScreenComposer.vue'
