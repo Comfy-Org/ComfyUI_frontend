@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 import {
   restoreGeometryBeforeVueNodes,
+  withLegacyWidgetCanvasRow,
   writeLegacyWidgetRowTops
 } from './legacyWidgetCanvasGeometry'
 
@@ -81,5 +82,53 @@ describe('writeLegacyWidgetRowTops', () => {
     restoreGeometryBeforeVueNodes(node)
 
     expect(widget('seed').last_y).toBe(7)
+  })
+
+  it('keeps width, y and canvas height changed after publication when the renderer switches back', () => {
+    const { node, idOf, widget } = nodeWithWidgets('seed')
+    widget('seed').last_y = 7
+    widget('seed').width = 210
+    node.canvasHeight = 40
+
+    writeLegacyWidgetRowTops(
+      node,
+      [{ renderKey: 'seed:number', widgetId: idOf('seed') }],
+      new Map([['seed:number', { y: 30, height: 24 }]]),
+      0
+    )
+    widget('seed').width = 320
+    widget('seed').y = 12
+    node.canvasHeight = 60
+    restoreGeometryBeforeVueNodes(node)
+
+    expect(widget('seed')).toMatchObject({ last_y: 7, width: 320, y: 12 })
+    expect(node.canvasHeight).toBe(60)
+  })
+
+  it('gives back the earliest last_y once a legacy draw also substitutes the full geometry', () => {
+    LiteGraph.vueNodesMode = true
+    onTestFinished(() => {
+      LiteGraph.vueNodesMode = false
+    })
+    const { node, idOf, widget } = nodeWithWidgets('seed')
+    Object.assign(widget('seed'), { last_y: 7, y: 5, width: 210 })
+    node.canvasHeight = 40
+
+    writeLegacyWidgetRowTops(
+      node,
+      [{ renderKey: 'seed:number', widgetId: idOf('seed') }],
+      new Map([['seed:number', { y: 30, height: 24 }]]),
+      0
+    )
+    withLegacyWidgetCanvasRow(
+      widget('seed'),
+      node,
+      { y: 1, width: 180, canvasHeight: 22 },
+      () => {}
+    )
+    restoreGeometryBeforeVueNodes(node)
+
+    expect(widget('seed')).toMatchObject({ last_y: 7, y: 5, width: 210 })
+    expect(node.canvasHeight).toBe(40)
   })
 })

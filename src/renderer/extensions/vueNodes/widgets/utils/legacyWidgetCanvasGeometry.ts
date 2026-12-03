@@ -12,9 +12,11 @@ export interface LegacyWidgetGeometry {
   canvasHeight: LGraphNode['canvasHeight']
 }
 
+type WidgetCanvasGeometry = Omit<LegacyWidgetGeometry, 'canvasHeight'>
+
 const widgetGeometryBeforeVueNodes = new WeakMap<
   IBaseWidget,
-  Omit<LegacyWidgetGeometry, 'canvasHeight'>
+  Partial<WidgetCanvasGeometry>
 >()
 const canvasHeightBeforeVueNodes = new WeakMap<
   LGraphNode,
@@ -44,13 +46,22 @@ function writeLegacyWidgetGeometry(
   node.canvasHeight = canvasHeight
 }
 
+function rememberWidgetGeometryBeforeVueNodes(
+  widget: IBaseWidget,
+  geometry: Partial<WidgetCanvasGeometry>
+) {
+  widgetGeometryBeforeVueNodes.set(widget, {
+    ...geometry,
+    ...widgetGeometryBeforeVueNodes.get(widget)
+  })
+}
+
 function rememberGeometryBeforeVueNodes(
   widget: IBaseWidget,
   node: LGraphNode,
   { canvasHeight, ...widgetGeometry }: LegacyWidgetGeometry
 ) {
-  if (!widgetGeometryBeforeVueNodes.has(widget))
-    widgetGeometryBeforeVueNodes.set(widget, widgetGeometry)
+  rememberWidgetGeometryBeforeVueNodes(widget, widgetGeometry)
   if (!canvasHeightBeforeVueNodes.has(node))
     canvasHeightBeforeVueNodes.set(node, canvasHeight)
 }
@@ -64,9 +75,7 @@ export function restoreGeometryBeforeVueNodes(node: LGraphNode) {
   for (const widget of node.widgets ?? []) {
     const geometry = widgetGeometryBeforeVueNodes.get(widget)
     if (!geometry) continue
-    widget.y = geometry.y
-    widget.last_y = geometry.last_y
-    widget.width = geometry.width
+    Object.assign(widget, geometry)
     widgetGeometryBeforeVueNodes.delete(widget)
   }
 }
@@ -102,11 +111,7 @@ export function writeLegacyWidgetRowTops(
     const row = rows.get(renderKey)
     const widget = widgetId && liveWidgets.get(widgetId)
     if (!row || !widget) continue
-    rememberGeometryBeforeVueNodes(
-      widget,
-      node,
-      readLegacyWidgetGeometry(widget, node)
-    )
+    rememberWidgetGeometryBeforeVueNodes(widget, { last_y: widget.last_y })
     widget.last_y = bodyTop + row.y
   }
 }
