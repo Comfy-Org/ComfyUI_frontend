@@ -851,6 +851,45 @@ describe('FullPageTopupView paying once', () => {
     expect(resent).toStrictEqual(first)
   })
 
+  it('offers carried-balance checkout when a timed-out payment later fails', async () => {
+    const fake = renderTopup({
+      topupQuote: PAYS_ONCE,
+      paymentMethods: { status: 'ok', value: [VISA] }
+    })
+    fake.createInteractiveTopup.mockResolvedValueOnce({
+      status: 'unsettled',
+      operation: {
+        ...pendingOperation('op_topup'),
+        kind: 'topup',
+        phase: 'timed_out'
+      }
+    })
+    await screen.findByText('Add credits · Acme Team')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: {
+        ...pendingOperation('op_topup'),
+        kind: 'topup',
+        phase: 'failed',
+        declineReason: 'generic',
+        retryable: false,
+        carriedBalancePurchaseCents: 2500
+      }
+    })
+
+    await userEvent.click(payButton())
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Continue to Stripe Checkout'
+      })
+    ).toBeEnabled()
+    expect(fake.recover).toHaveBeenCalledWith({
+      includeSettled: true,
+      operation: { id: 'op_topup', kind: 'topup' }
+    })
+  })
+
   it('keeps an unconfirmed purchase on its key when recovery only finds an earlier settled operation', async () => {
     const fake = renderTopup({
       topupQuote: PAYS_ONCE,

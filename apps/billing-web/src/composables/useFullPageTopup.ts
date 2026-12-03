@@ -225,6 +225,7 @@ export function useFullPageTopup() {
   })
 
   let held: HeldAttempt | undefined
+  let unsettledOperationId: string | undefined
   const carriedBalanceOperation = shallowRef<string>()
   const offersCarriedBalanceCheckout = computed(
     () =>
@@ -253,7 +254,13 @@ export function useFullPageTopup() {
 
   async function recoveryOf(): Promise<PurchaseRecovery> {
     if (purchaseId === undefined)
-      return { kind: 'follow', options: awaitedOperationOf(page.value) }
+      return {
+        kind: 'follow',
+        options:
+          unsettledOperationId === undefined
+            ? awaitedOperationOf(page.value)
+            : { operation: { id: unsettledOperationId, kind: 'topup' } }
+      }
     return purchaseRecovery(await topup.readTopupPurchase(purchaseId))
   }
 
@@ -534,6 +541,8 @@ export function useFullPageTopup() {
       : topupVerdictOf(result)
     if (mine !== payGeneration) return
     if (result.status === 'declined') recordCarriedBalance(result.operation)
+    unsettledOperationId =
+      result.status === 'unsettled' ? result.operation.id : undefined
     await follow(verdict)
   }
 
