@@ -35,7 +35,7 @@
       >
         <!-- Errors summary hero -->
         <div data-testid="errors-summary-hero" class="bg-foreground/5">
-          <div role="status" class="flex items-center gap-2 p-2">
+          <div role="status" class="flex flex-col gap-1 p-2">
             <span v-if="hasMixedSeverityTotals" class="sr-only">
               {{
                 t('rightSidePanel.severityCountsStatus', {
@@ -44,49 +44,66 @@
                 })
               }}
             </span>
-            <span
-              :class="
-                cn(
-                  'flex h-12 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
-                  hero.countClass
-                )
-              "
-            >
-              {{ hero.count }}
-            </span>
-            <span aria-hidden="true" class="h-9 w-px shrink-0 bg-border" />
-            <div class="flex min-w-0 flex-1 flex-col gap-1 px-2 text-xs/tight">
-              <span class="font-semibold">
+            <div class="flex items-center gap-2">
+              <span
+                :class="
+                  cn(
+                    'flex h-9 min-w-9 shrink-0 items-center justify-center px-1 text-[2rem]/none font-extrabold tabular-nums',
+                    hero.countClass
+                  )
+                "
+              >
+                {{ hero.count }}
+              </span>
+              <span aria-hidden="true" class="h-6 w-px shrink-0 bg-border" />
+              <span
+                data-testid="errors-summary-title"
+                class="min-w-0 flex-1 px-1 text-xs/tight font-semibold"
+              >
                 {{ hero.title }}
               </span>
-              <span class="text-muted-foreground">
-                {{ hero.description }}
-              </span>
+              <Button
+                v-if="canAskAgent && !offersCustomDeployment"
+                variant="outline"
+                size="sm"
+                class="shrink-0"
+                data-testid="error-card-ask-agent"
+                :aria-label="askAgentLabel"
+                @click="handleAskAgent"
+              >
+                {{ t('rightSidePanel.askAgent') }}
+              </Button>
             </div>
+            <p
+              data-testid="errors-summary-description"
+              class="m-0 text-xs/tight text-pretty text-muted-foreground"
+            >
+              {{ hero.description }}
+            </p>
+          </div>
+          <div
+            v-if="offersCustomDeployment"
+            data-testid="errors-summary-custom-deployment"
+            class="flex flex-wrap items-center gap-2 px-2 pb-2"
+          >
+            <Button
+              variant="inverted"
+              size="md"
+              class="flex-1"
+              @click="customDeploymentSetup?.setUp()"
+            >
+              {{ t('rightSidePanel.setUpCustomDeployment') }}
+            </Button>
             <Button
               v-if="canAskAgent"
               variant="outline"
-              size="sm"
+              size="md"
               class="shrink-0"
               data-testid="error-card-ask-agent"
               :aria-label="askAgentLabel"
               @click="handleAskAgent"
             >
               {{ t('rightSidePanel.askAgent') }}
-            </Button>
-          </div>
-          <div
-            v-if="offersCustomDeployment"
-            data-testid="errors-summary-custom-deployment"
-            class="px-2 pb-2"
-          >
-            <Button
-              variant="inverted"
-              size="md"
-              class="w-full"
-              @click="customDeploymentSetup?.setUp()"
-            >
-              {{ t('rightSidePanel.setUpCustomDeployment') }}
             </Button>
           </div>
           <DeploymentBuildActions
