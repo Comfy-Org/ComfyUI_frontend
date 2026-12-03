@@ -2822,6 +2822,47 @@ describe('useAgentSession (v1 composition root)', () => {
       ])
     })
 
+    // The superseded report is taken once from the store. A remounted panel
+    // that reports it from the resolution frame must not be followed by a
+    // second report when the stopped panel's POST settles late.
+    // PR #24733 review r4781334158.
+    it('reports another winner once across a panel remount', async () => {
+      const answerAsk = vi.fn<AgentRestClient['answerAsk']>()
+      let accept: (receipt: AgentAnswerReceipt) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            accept = resolve
+          })
+      )
+      const rest = fakeRest({ answerAsk })
+      const { source, emit } = fakeEvents()
+      const first = useAgentSession({ rest, events: source })
+      first.start()
+      await first.sendMessage('pick for me')
+      emit(askUser('msg-1'))
+      const answering = first.answerAsk('turn-1:call-1', {
+        selected: ['sdxl']
+      })
+
+      first.stop()
+      const second = useAgentSession({ rest, events: source })
+      second.start()
+      emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
+      accept({ status: 'answered', selected: ['flux'] })
+      await answering
+
+      const supersededReports = vi
+        .mocked(reportError)
+        .mock.calls.filter(
+          ([, context]) =>
+            (context as { errorType?: string } | undefined)?.errorType ===
+            'agent_ask_answer_superseded'
+        )
+      expect(supersededReports).toHaveLength(1)
+      expect(first.notices.value).toEqual([])
+    })
+
     it('shows the answer a 409 reports as already committed', async () => {
       const { session, answerAsk } = await parkedOnQuestion()
       answerAsk.mockRejectedValue(
@@ -3527,22 +3568,103 @@ describe('useAgentSession (v1 composition root)', () => {
     // commitAsk arms a grace timer when the turn is still attached, because
     // the resolution frame is the normal release and can be lost. Nothing else
     // would ever re-enable the card.
-    it('retires a committed answer whose resolution frame never arrives', async () => {
-      vi.useFakeTimers()
-      try {
-        const { session } = await parkedOnApproval()
-        await session.answerAsk('turn-1:call-1', { selected: ['run'] })
-        expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
-        expect(cardOnScreen()).toBe(true)
+    it.for([true, false])(
+      'expires an answer without a resolution frame with canonical receipt %s',
+      async (canonical) => {
+        vi.useFakeTimers()
+        try {
+          const { session, answerAsk } = await parkedOnApproval()
+          if (!canonical)
+            answerAsk.mockResolvedValueOnce({
+              status: 'answered',
+              selected: []
+            })
+          await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+          expect(session.answeringAskIds.value.has('turn-1:call-1')).toBe(true)
+          expect(cardOnScreen()).toBe(true)
 
-        await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
+          await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
 
-        expect(cardOnScreen()).toBe(false)
-        expect(session.answeringAskIds.value.size).toBe(0)
-      } finally {
-        vi.useRealTimers()
+          expect(cardOnScreen()).toBe(false)
+          expect(session.answeringAskIds.value.size).toBe(0)
+          expect(session.notices.value).toEqual(
+            canonical
+              ? []
+              : [
+                  {
+                    level: 'error',
+                    text: enMessages.agent.runApproval.answerAcceptedUnconfirmed
+                  }
+                ]
+          )
+        } finally {
+          vi.useRealTimers()
+        }
       }
+    )
+
+    // A status-only receipt that lands after the card left the active turn
+    // retires the ask at once and arms no watchdog, so nothing may stay
+    // awaiting a resolution that no timer will ever expire.
+    // PR #24733 review r4781334152.
+    it('leaves nothing awaiting after a status-only receipt retires a stashed card', async () => {
+      const askId = 'turn-1:call-1'
+      const { session, answerAsk, status } = await parkedOnApproval()
+      let accept: (receipt: AgentAnswerAccepted) => void = () => {}
+      answerAsk.mockImplementationOnce(
+        () =>
+          new Promise<AgentAnswerAccepted>((resolve) => {
+            accept = resolve
+          })
+      )
+      const answering = session.answerAsk(askId, { selected: ['run'] })
+
+      session.newChat()
+      accept({ status: 'answered', selected: [] })
+      await answering
+
+      const store = useAgentConversationStore()
+      expect(store.isAskCompletionPending(askId)).toBe(false)
+      expect(store.asksAwaitingResolution()).toEqual([])
+
+      status(false)
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'agent_ask_answer_winner_unconfirmed'
+        })
+      )
+      expect(session.notices.value).toEqual([])
     })
+
+    // The watchdog lives in the store and outlives the session and thread
+    // that armed it. PR #24733 review r4781334141.
+    it.for(['newChat', 'stop'] as const)(
+      'does not warn about an expired status-only answer after %s',
+      async (leave) => {
+        vi.useFakeTimers()
+        try {
+          const { session, answerAsk } = await parkedOnApproval()
+          answerAsk.mockResolvedValueOnce({ status: 'answered', selected: [] })
+          await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+          expect(session.notices.value).toEqual([])
+
+          if (leave === 'newChat') session.newChat()
+          else session.stop()
+          await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
+
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.any(Error),
+            expect.objectContaining({
+              errorType: 'agent_ask_answer_winner_unconfirmed'
+            })
+          )
+          expect(session.notices.value).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
 
     // The server commits the FIRST answer and takes later ones with 202 while
     // replaying the stored selection, so another tab can decide this card. The
@@ -4975,6 +5097,129 @@ describe('useAgentSession (v1 composition root)', () => {
     })
     expect(session.notices.value).toEqual([])
   })
+
+  it.for(['run', 'cancel'] as const)(
+    'ignores a replay while a late answer is still submitting and the receipt commits %s',
+    async (selected) => {
+      const askId = 'turn-1:call-1'
+      let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((resolve) => {
+              finishAnswer = resolve
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      const answering = session.answerAsk(askId, { selected: ['run'] })
+
+      status(false)
+      status(true)
+      await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
+      const store = useAgentConversationStore()
+      expect(store.submittedAskAnswer(askId)).toBeUndefined()
+      expect(store.isAskAnswerRequestInFlight(askId)).toBe(true)
+
+      emit(runApproval('msg-1'))
+      expect(reportError).not.toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          errorType: 'failure_delivering_agent_approval_ask'
+        })
+      )
+
+      finishAnswer({ status: 'answered', selected: [selected] })
+      await expect(answering).resolves.toBe(selected === 'run')
+      expect(session.notices.value).toEqual(
+        selected === 'run'
+          ? []
+          : [
+              {
+                level: 'error',
+                text: enMessages.agent.runApproval.answerSuperseded
+              }
+            ]
+      )
+    }
+  )
+
+  // A 409 naming another winner must use the in-scope answer when recovery
+  // dropped the submitted record mid-flight, as the 2xx path does.
+  // PR #24733 review r4781334144.
+  it.for(['run', 'cancel'] as const)(
+    'reports a late 409 that commits %s after settlement dropped the record',
+    async (selected) => {
+      const askId = 'turn-1:call-1'
+      let failAnswer: (error: unknown) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((_, reject) => {
+              failAnswer = reject
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      const answering = session.answerAsk(askId, { selected: ['run'] })
+
+      status(false)
+      status(true)
+      await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
+      expect(useAgentConversationStore().submittedAskAnswer(askId)).toBe(
+        undefined
+      )
+
+      failAnswer(
+        new AgentApiError('already answered', 409, {
+          error: 'already answered',
+          status: 'answered',
+          selected: [selected]
+        })
+      )
+      await expect(answering).resolves.toBe(selected === 'run')
+      expect(session.notices.value).toEqual(
+        selected === 'run'
+          ? []
+          : [
+              {
+                level: 'error',
+                text: enMessages.agent.runApproval.answerSuperseded
+              }
+            ]
+      )
+      if (selected === 'cancel')
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_ask_answer_superseded',
+            tags: expect.objectContaining({ ask_kind: 'run_approval' })
+          })
+        )
+    }
+  )
 
   it('(g5a) recovery preserves every persisted assistant row in a turn', async () => {
     const rest = fakeRest({
@@ -6555,6 +6800,136 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it.for([
+    'idle',
+    'replay during answer',
+    'replay before answer',
+    'remount during answer'
+  ] as const)(
+    'keeps a socket replay visible through a stale recovery poll with %s',
+    async (mode) => {
+      vi.useFakeTimers()
+      try {
+        const oldAskId = 'turn-1:call-1'
+        const newer = {
+          ...parkedRow(),
+          pending_ask: { ...PARKED_ASK, ask_id: 'turn-1:call-2' }
+        }
+        let finishRead: (history: AgentMessages) => void = () => {}
+        let rejectAnswer: (error: Error) => void = () => {}
+        const rest = fakeRest({
+          answerAsk: vi.fn(
+            () =>
+              new Promise<AgentAnswerReceipt>((_, reject) => {
+                rejectAnswer = reject
+              })
+          ),
+          getMessages: vi
+            .fn(async (): Promise<AgentMessages> => [newer])
+            .mockResolvedValueOnce([parkedRow()])
+            .mockImplementationOnce(
+              () =>
+                new Promise<AgentMessages>((resolve) => {
+                  finishRead = resolve
+                })
+            )
+        })
+        const { source, emit, status } = fakeEvents()
+        let receiveSocketFrame = emit
+        let session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+
+        let answering =
+          mode === 'replay during answer' || mode === 'remount during answer'
+            ? session.answerAsk(oldAskId, { selected: ['run'] })
+            : undefined
+        if (mode === 'remount during answer') {
+          session.stop()
+          const remounted = fakeEvents()
+          session = useAgentSession({ rest, events: remounted.source })
+          receiveSocketFrame = remounted.emit
+          session.start({ restore: false })
+          remounted.status(true)
+          remounted.status(false)
+          remounted.status(true)
+        }
+        await vi.advanceTimersByTimeAsync(1_000)
+        receiveSocketFrame(runApproval('msg-1'))
+        if (mode === 'replay before answer')
+          answering = session.answerAsk(oldAskId, { selected: ['run'] })
+        finishRead([newer])
+        const slowRejection = mode === 'replay during answer'
+        if (slowRejection) await vi.advanceTimersByTimeAsync(2_001)
+        if (answering) {
+          rejectAnswer(
+            new AgentApiError('selection is invalid', 422, undefined)
+          )
+          await expect(answering).resolves.toBe(false)
+        }
+        await vi.advanceTimersByTimeAsync(slowRejection ? 4_000 : 2_001)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          oldAskId
+        ])
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
+  it.for(['hydrate', 'socket'] as const)(
+    'does not treat an answer receipt as a new delivery after %s',
+    async (delivery) => {
+      vi.useFakeTimers()
+      try {
+        const newAskId = 'turn-1:call-2'
+        const rest = fakeRest({
+          getMessages: vi.fn(
+            async (): Promise<AgentMessages> => [
+              historyRow(1, 'user', 'msg-1', 'go'),
+              {
+                ...parkedRow(),
+                pending_ask: { ...PARKED_ASK, ask_id: newAskId }
+              }
+            ]
+          )
+        })
+        const { source, status, emit } = fakeEvents()
+        const session = useAgentSession({ rest, events: source })
+        session.start({ restore: false })
+        status(true)
+        await session.sendMessage('go')
+        if (delivery === 'socket') emit(runApproval('msg-1'))
+        else useAgentConversationStore().hydrate([parkedRow()])
+
+        status(false)
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session).map((part) => part.askId)).toEqual([
+          'turn-1:call-1'
+        ])
+        await expect(
+          session.answerAsk('turn-1:call-1', { selected: ['run'] })
+        ).resolves.toBe(true)
+        if (delivery === 'socket') emit(runApproval('msg-1'))
+        await vi.advanceTimersByTimeAsync(1_001)
+
+        expect(approvalParts(session).map((part) => part.askId)).toContain(
+          newAskId
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
   it('keeps an accepted approval disabled on a stale multi-row hydrate', async () => {
     const rest = parkedOnApprovalRest()
     vi.mocked(rest.answerAsk).mockResolvedValue({ status: 'answered' })
@@ -6582,6 +6957,84 @@ describe('useAgentSession (v1 composition root)', () => {
       false
     )
     expect(rest.answerAsk).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the user answer when a submitted record has no request or watchdog', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['cancel'] }, 'th-1')
+    store.hydrate([parkedRow()])
+
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+    expect(rest.answerAsk).toHaveBeenCalledWith('th-1', askId, {
+      selected: ['run']
+    })
+  })
+
+  it('does not set an answering indicator for a request with no submitted record', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.hydrate([parkedRow()])
+    store.setAskAnswerRequestInFlight(askId, true)
+
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    expect(rest.answerAsk).not.toHaveBeenCalled()
+  })
+
+  it('keeps a live socket delivery through churn and clears it on retirement', async () => {
+    const rest = fakeRest()
+    const { source, status, emit } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const askId = PARKED_ASK.ask_id
+    const store = useAgentConversationStore()
+    const deliveries = store.socketAskDeliveryRevisions()
+    const revision = deliveries.get(askId)
+    expect(revision).toBeDefined()
+
+    emit(runApproval('msg-1'))
+    expect(deliveries.get(askId)).toBe(revision)
+
+    for (let index = 0; index < 129; index++)
+      store.recordSocketAskDelivery(`inactive-${index}`)
+
+    expect(deliveries.get(askId)).toBe(revision)
+    store.retireAsk(askId, { status: 'retired' })
+    expect(deliveries.has(askId)).toBe(false)
+  })
+
+  it('disables a hydrated card while its submitted answer awaits resolution', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['run'] }, 'th-1')
+    store.markAskAwaitingResolution(askId, 'accepted')
+
+    store.hydrate([parkedRow()])
+
+    expect(approvalParts(session).map((part) => part.askId)).toContain(askId)
+    expect(store.answeringAskIds.has(askId)).toBe(true)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      false
+    )
+    expect(rest.answerAsk).not.toHaveBeenCalled()
   })
 
   it('recovers a confirmed approval while the previous answer is still in flight', async () => {

@@ -390,6 +390,14 @@ function isRetryableAnswerFailure(error: unknown): boolean {
 }
 
 type CommittedAnswerSource = Parameters<typeof toAskResolution>[0]
+type SubmissionKind = 'runApproval' | 'askUser' | 'deleteApproval' | 'unknown'
+type SubmittedAnswer = NonNullable<
+  ReturnType<
+    ReturnType<typeof useAgentConversationStore>['takeSubmittedAskAnswer']
+  >
+>
+type SubmittedFallback = Pick<SubmittedAnswer, 'answer' | 'kind'>
+
 type AnswerReceiptSource =
   | AgentAnswerReceipt
   | ZodInfer<typeof zAgentAskConflict>
@@ -658,7 +666,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   const recoveringTurns = new Map<string, RunningRecovery>()
   interface PendingAskObservation {
     pendingAskId: string | undefined
-    deliveredAskIds: Set<string>
+    socketDeliveryRevisions: ReadonlyMap<string, symbol>
     observedAt: number
   }
   const recoveryPendingAskObservations = new Map<
@@ -670,6 +678,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     MissingThreadObservation
   >()
   const deliveredAsks = new Set<string>()
+  const socketDeliveredAsks = conversationStore.socketAskDeliveryRevisions()
   const observedDeliveredAsks = new Set<string>()
   const supersededAnswerReports = new Set<string>()
   const acceptedUnconfirmedReports = new Set<string>()
@@ -683,16 +692,17 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
   >()
 
+  function rememberAskDelivery(ledger: Set<string>, askId: string): void {
+    ledger.delete(askId)
+    ledger.add(askId)
+    if (ledger.size <= MAX_DELIVERED_ASKS) return
+    const oldest = ledger.values().next().value
+    if (oldest !== undefined) ledger.delete(oldest)
+  }
+
   function recordDeliveredAsk(askId: string): void {
-    observedDeliveredAsks.delete(askId)
-    observedDeliveredAsks.add(askId)
-    deliveredAsks.delete(askId)
-    deliveredAsks.add(askId)
-    for (const ledger of [deliveredAsks, observedDeliveredAsks]) {
-      if (ledger.size <= MAX_DELIVERED_ASKS) continue
-      const oldest = ledger.values().next().value
-      if (oldest !== undefined) ledger.delete(oldest)
-    }
+    rememberAskDelivery(deliveredAsks, askId)
+    rememberAskDelivery(observedDeliveredAsks, askId)
   }
 
   function recordAnswerReport(reports: Set<string>, askId: string): boolean {
@@ -708,11 +718,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function recordPendingAskObservation(
     key: string,
     pendingAskId: string | undefined,
-    deliveredAskIds: Set<string>
+    socketDeliveryRevisions: ReadonlyMap<string, symbol>
   ): PendingAskObservation {
     const observation = {
       pendingAskId,
-      deliveredAskIds,
+      socketDeliveryRevisions,
       observedAt: Date.now()
     }
     recoveryPendingAskObservations.delete(key)
@@ -1870,9 +1880,24 @@ export function useAgentSession(deps: AgentSessionDeps) {
       failUnroutableAsk(askId)
       return false
     }
-    if (answeringAskIds.value.has(askId)) return false
-    const runApprovalAnswer = conversationStore.askKind(askId) === 'runApproval'
+    if (
+      conversationStore.isAskAnswerRequestInFlight(askId) ||
+      answeringAskIds.value.has(askId)
+    )
+      return false
+    if (conversationStore.submittedAskAnswer(askId) !== undefined) {
+      if (conversationStore.isAskCompletionPending(askId)) {
+        conversationStore.setAskAnswering(askId, true)
+        return false
+      }
+      conversationStore.takeSubmittedAskAnswer(askId)
+    }
+    const askKind = conversationStore.askKind(askId) ?? 'unknown'
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
+    const submission: SubmittedFallback = {
+      answer,
+      kind: conversationStore.submittedAskKind(askId)
+    }
     conversationStore.setAskAnswering(askId, true)
     const answerChannelEpoch = resolutionChannelEpoch
     const answerStartedBeforeFirstOpen = connection === 'initial'
@@ -1881,6 +1906,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       answerStartedDropped || resolutionChannelEpoch !== answerChannelEpoch
     const resolutionChannelWasLost = () =>
       answerStartedBeforeFirstOpen || resolutionChannelDropped()
+    conversationStore.setAskAnswerRequestInFlight(askId, true)
     try {
       const receipt = await sendAnswer(currentThreadId, askId, answer)
       return commitAskReceipt({
@@ -1888,7 +1914,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         answer,
         currentThreadId,
         receipt,
-        runApprovalAnswer,
+        askKind,
+        submission,
         resolutionChannelDropped
       })
     } catch (error) {
@@ -1897,10 +1924,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
           error,
           askId,
           currentThreadId,
-          runApprovalAnswer,
-          resolutionChannelWasLost()
+          askKind === 'runApproval',
+          resolutionChannelWasLost(),
+          submission
         )
       return false
+    } finally {
+      conversationStore.setAskAnswerRequestInFlight(askId, false)
     }
   }
 
@@ -1909,17 +1939,19 @@ export function useAgentSession(deps: AgentSessionDeps) {
     answer,
     currentThreadId,
     receipt,
-    runApprovalAnswer,
+    askKind,
+    submission,
     resolutionChannelDropped
   }: {
     askId: string
     answer: AgentAnswerRequest
     currentThreadId: string
     receipt: AgentAnswerReceipt
-    runApprovalAnswer: boolean
+    askKind: SubmissionKind
+    submission: SubmittedFallback
     resolutionChannelDropped: () => boolean
   }): boolean {
-    if (!receiptNamesCommittedAnswer(receipt, runApprovalAnswer))
+    if (!receiptNamesCommittedAnswer(receipt, askKind === 'runApproval'))
       return commitStatusOnlyAskReceipt({
         askId,
         answer,
@@ -1931,7 +1963,12 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const superseded =
       committed.status === 'answered' &&
       isSupersededAnswer(answer, committed, Array.isArray(receipt.selected))
-    reportSupersededAnswer(askId, receipt)
+    reportSupersededAnswer(
+      askId,
+      receipt,
+      submittedFallbackFor(currentThreadId, submission)
+    )
+    conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     conversationStore.commitAsk(askId, currentThreadId, committed)
     return !superseded
@@ -1965,9 +2002,18 @@ export function useAgentSession(deps: AgentSessionDeps) {
       conversationStore.submittedAskAnswer(askId) !== undefined
     if (resolutionStillPending)
       reportAcceptedRecoveredAnswer(askId, channelDropped)
+    conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
-    conversationStore.commitAsk(askId, currentThreadId, { status: 'retired' })
-    if (resolutionStillPending && !channelDropped) {
+    const awaitResolution = resolutionStillPending && !channelDropped
+    const watchdogArmed = conversationStore.commitAsk(
+      askId,
+      currentThreadId,
+      { status: 'retired' },
+      awaitResolution
+        ? () => reportExpiredResolution(askId, currentThreadId)
+        : undefined
+    )
+    if (awaitResolution && watchdogArmed) {
       conversationStore.recordAskAnswer(askId, answer, currentThreadId)
       conversationStore.markAskAwaitingResolution(askId, 'accepted')
     }
@@ -2000,6 +2046,42 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pushError(i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed'))
   }
 
+  /**
+   * The resolution watchdog lives in the store and outlives this session, the
+   * thread and the submitted record. Only warn while this session still shows
+   * the thread that is waiting on that answer.
+   */
+  function reportExpiredResolution(askId: string, threadId: string): void {
+    if (
+      stopped ||
+      conversationStore.threadId !== threadId ||
+      !conversationStore.isAskAwaitingResolution(askId, threadId)
+    )
+      return
+    reportAcceptedRecoveredAnswer(askId, true)
+  }
+
+  /**
+   * The in-scope submission stands in for a submitted record that was dropped
+   * while the request was in flight, but only while this session still shows
+   * the thread that sent it: a stopped session or a deliberate thread switch
+   * must not report into the conversation the user is now viewing.
+   */
+  function submittedFallbackFor(
+    threadId: string,
+    submission: SubmittedFallback | undefined
+  ): SubmittedFallback | undefined {
+    if (stopped || conversationStore.threadId !== threadId) return undefined
+    return submission
+  }
+
+  function submittedAnswerOr(
+    askId: string,
+    fallback: SubmittedFallback | undefined
+  ): AgentAnswerRequest | undefined {
+    return conversationStore.submittedAskAnswer(askId) ?? fallback?.answer
+  }
+
   function reportUnconfirmedConflict(askId: string): void {
     if (!recordAnswerReport(conflictUnconfirmedReports, askId)) return
     reportError(new Error('restored approval conflict cannot be verified'), {
@@ -2014,7 +2096,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     askId: string,
     threadId: string,
     runApprovalAnswer: boolean,
-    resolutionChannelWasLost = connection === 'dropped'
+    resolutionChannelWasLost = connection === 'dropped',
+    submission?: SubmittedFallback
   ): boolean {
     conversationStore.clearAskAwaitingResolution(askId)
     if (error instanceof AgentApiError && error.status === 409) {
@@ -2023,7 +2106,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         askId,
         threadId,
         runApprovalAnswer,
-        resolutionChannelWasLost
+        resolutionChannelWasLost,
+        submittedFallbackFor(threadId, submission)
       )
     }
     const failure = classifyAnswerFailure(error)
@@ -2036,6 +2120,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
     const settle: Record<AnswerFailure, () => void> = {
       rejected: () => {
+        conversationStore.refreshSocketAskDelivery(askId)
         deliveredAsks.delete(askId)
         conversationStore.takeSubmittedAskAnswer(askId)
         conversationStore.setAskAnswering(askId, false)
@@ -2060,7 +2145,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     askId: string,
     threadId: string,
     runApprovalAnswer: boolean,
-    resolutionChannelWasLost: boolean
+    resolutionChannelWasLost: boolean,
+    submittedFallback?: SubmittedFallback
   ): boolean {
     const conflict = zAgentAskConflict.safeParse(error.body)
     if (
@@ -2075,7 +2161,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
       return false
     }
-    const submitted = conversationStore.submittedAskAnswer(askId)
+    const submitted = submittedAnswerOr(askId, submittedFallback)
     if (
       conflict.success &&
       receiptNamesCommittedAnswer(conflict.data, runApprovalAnswer)
@@ -2089,7 +2175,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           committed,
           Array.isArray(conflict.data.selected)
         )
-      reportSupersededAnswer(askId, conflict.data)
+      reportSupersededAnswer(askId, conflict.data, submittedFallback)
       conversationStore.retireAsk(askId, committed, threadId)
       return !superseded
     }
@@ -2132,12 +2218,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
 
   function reportSupersededAnswer(
     askId: string,
-    source: CommittedAnswerSource
+    source: CommittedAnswerSource,
+    submittedFallback?: SubmittedFallback
   ): void {
     if (!namesCommittedAnswer(source)) return
     const committed = toAskResolution(source)
     if (committed.status !== 'answered') return
-    const submitted = conversationStore.takeSubmittedAskAnswer(askId)
+    const submitted =
+      conversationStore.takeSubmittedAskAnswer(askId) ?? submittedFallback
     if (submitted === undefined) return
     const selectionKnown = Array.isArray(source.selected)
     const changes = diffAnswers(submitted.answer, committed, selectionKnown)
@@ -2657,7 +2745,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     for (const ms of TURN_RECOVERY_DELAYS_MS) {
       await delay(ms, { signal })
       if (!isTurnLive(turn, generation)) return false
-      const deliveredBeforeFetch = new Set(deliveredAsks)
+      const deliveredBeforeFetch = new Map(socketDeliveredAsks)
       const outcome = await fetchTurnOutcome(turn, signal)
       throwIfAborted(signal)
       if (!isTurnLive(turn, generation)) return false
@@ -2682,9 +2770,13 @@ export function useAgentSession(deps: AgentSessionDeps) {
         previousObservation !== undefined &&
         previousObservation.pendingAskId === pendingAskId
       const deliveredSincePreviousObservation = new Set(
-        [...deliveredAsks].filter(
-          (askId) => !previousObservation?.deliveredAskIds.has(askId)
-        )
+        [...socketDeliveredAsks]
+          .filter(
+            ([askId, revision]) =>
+              previousObservation?.socketDeliveryRevisions.get(askId) !==
+              revision
+          )
+          .map(([askId]) => askId)
       )
       hasUnconfirmedObservation = !reconcileStreamingApproval(
         turn,
@@ -2766,7 +2858,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
       outcome.pendingAsk?.ask_id,
       deliveredDuringPoll
     )
-    for (const askId of hiddenAskIds) deliveredAsks.delete(askId)
+    for (const askId of hiddenAskIds) {
+      deliveredAsks.delete(askId)
+      conversationStore.clearSocketAskDelivery(askId)
+    }
   }
 
   function restoreMissingApproval(
@@ -2844,17 +2939,39 @@ export function useAgentSession(deps: AgentSessionDeps) {
       threadId: event.data.thread_id,
       messageId: toTurnId(event.data.message_id)
     }
-    if (
-      deliveredAsks.has(askId) &&
-      (conversationStore.isAskShown(turn, askId) ||
-        conversationStore.submittedAskAnswer(askId) !== undefined)
-    ) {
-      withdrawLateAskReport(event.data.thread_id, askId)
+    const alreadyShown = conversationStore.isAskShown(turn, askId)
+    const submittedOnDepartedTurn =
+      !alreadyShown &&
+      !isTurnLive(turn, ownedGeneration) &&
+      hasPendingAskAnswer(askId)
+    withdrawLateAskReport(event.data.thread_id, askId)
+    if (submittedOnDepartedTurn) return
+    if (!deliveredAsks.has(askId) || !alreadyShown)
+      conversationStore.ingest(event)
+    if (!conversationStore.isAskShown(turn, askId)) return
+
+    recordShownSocketAsk(askId)
+  }
+
+  function hasPendingAskAnswer(askId: string): boolean {
+    return (
+      conversationStore.isAskAnswerRequestInFlight(askId) ||
+      conversationStore.submittedAskAnswer(askId) !== undefined ||
+      conversationStore.isAskCompletionPending(askId)
+    )
+  }
+
+  function recordShownSocketAsk(askId: string): void {
+    recordDeliveredAsk(askId)
+    if (conversationStore.isAskAwaitingResolution(askId)) {
+      conversationStore.setAskAnswering(askId, true)
       return
     }
-    conversationStore.ingest(event)
-    withdrawLateAskReport(event.data.thread_id, askId)
-    if (conversationStore.isAskShown(turn, askId)) recordDeliveredAsk(askId)
+    if (
+      !answeringAskIds.value.has(askId) ||
+      conversationStore.isAskAnswerRequestInFlight(askId)
+    )
+      conversationStore.recordSocketAskDelivery(askId)
   }
 
   function withdrawLateAskReport(threadId: string, askId: string): void {

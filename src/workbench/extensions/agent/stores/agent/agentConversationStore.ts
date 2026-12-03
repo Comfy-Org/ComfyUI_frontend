@@ -104,6 +104,7 @@ function isProvisional(tab: TurnTab): boolean {
  * cannot leave the card disabled for the rest of the session.
  */
 const ASK_RESOLUTION_GRACE_MS = 15_000
+const MAX_SOCKET_ASK_DELIVERIES = 128
 
 function isLoadSkillPart(part: AssistantMessage['parts'][number]): boolean {
   return part.type === 'tool' && part.name === 'load_skill'
@@ -725,6 +726,7 @@ export const useAgentConversationStore = defineStore(
       owner?: string,
       permanent = true
     ): void {
+      clearSocketAskDelivery(askId)
       const key = threadKey(owner)
       if (key === threadKey()) {
         messages.value = messages.value.map((message) => {
@@ -817,6 +819,75 @@ export const useAgentConversationStore = defineStore(
       return submittedAskAnswers.get(askId)?.answer
     }
 
+    const socketDeliveredAsks = new Map<string, symbol>()
+
+    function socketAskDeliveryRevisions(): ReadonlyMap<string, symbol> {
+      return socketDeliveredAsks
+    }
+
+    function clearSocketAskDelivery(askId: string): void {
+      socketDeliveredAsks.delete(askId)
+    }
+
+    function recordSocketAskDelivery(askId: string): void {
+      if (socketDeliveredAsks.has(askId)) return
+      socketDeliveredAsks.set(askId, Symbol())
+      if (socketDeliveredAsks.size > MAX_SOCKET_ASK_DELIVERIES)
+        pruneSocketAskDeliveries()
+    }
+
+    function refreshSocketAskDelivery(askId: string): void {
+      if (socketDeliveredAsks.has(askId))
+        socketDeliveredAsks.set(askId, Symbol())
+    }
+
+    function pruneSocketAskDeliveries(): void {
+      const retained = new Set(inFlightAnswerRequests)
+      const active = activeSlot.value
+      const retainOpenAsks = (message: AssistantMessage) => {
+        for (const part of message.parts) {
+          if (!isOpenAskPart(part)) continue
+          const askId = askIdOf(part)
+          if (askId !== undefined) retained.add(askId)
+        }
+      }
+      if (active) retainOpenAsks(active.message)
+      for (const turn of backgroundTurns.values())
+        if (!turn.settled) retainOpenAsks(turn.message)
+      for (const askId of socketDeliveredAsks.keys())
+        if (!retained.has(askId)) socketDeliveredAsks.delete(askId)
+    }
+
+    const inFlightAnswerRequests = new Set<string>()
+
+    function setAskAnswerRequestInFlight(
+      askId: string,
+      inFlight: boolean
+    ): void {
+      if (inFlight) inFlightAnswerRequests.add(askId)
+      else inFlightAnswerRequests.delete(askId)
+    }
+
+    function isAskAnswerRequestInFlight(askId: string): boolean {
+      return inFlightAnswerRequests.has(askId)
+    }
+
+    function isAskCompletionPending(askId: string): boolean {
+      return isAskAwaitingResolution(askId) || askResolutionWatchdogs.has(askId)
+    }
+
+    function isAskAwaitingResolution(askId: string, owner?: string): boolean {
+      const submitted = submittedAskAnswers.get(askId)
+      return (
+        submitted?.awaitingResolution !== undefined &&
+        (owner === undefined || submitted.owner === threadKey(owner))
+      )
+    }
+
+    function submittedAskKind(askId: string): SubmittedAskAnswer['kind'] {
+      return submittedAskAnswers.get(askId)?.kind ?? 'unknown'
+    }
+
     function takeSubmittedAskAnswer(
       askId: string
     ): SubmittedAskAnswer | undefined {
@@ -890,23 +961,30 @@ export const useAgentConversationStore = defineStore(
       answeringAskIds.value = next
     }
 
+    /**
+     * Returns whether the grace watchdog was armed. When the active turn no
+     * longer owns the card the ask retires at once and there is no watchdog,
+     * so callers must not leave state waiting on one.
+     */
     function commitAsk(
       askId: string,
       owner: string,
-      committed: AskUserResolution
-    ): void {
+      committed: AskUserResolution,
+      onResolutionExpired?: () => void
+    ): boolean {
       if (!activeTurnOwnsAsk(askId) || owner !== threadKey()) {
         retireAsk(askId, committed, owner)
-        return
+        return false
       }
       clearAskResolutionWatchdog(askId)
       askResolutionWatchdogs.set(
         askId,
-        setTimeout(
-          () => retireAsk(askId, committed, owner),
-          ASK_RESOLUTION_GRACE_MS
-        )
+        setTimeout(() => {
+          onResolutionExpired?.()
+          retireAsk(askId, committed, owner)
+        }, ASK_RESOLUTION_GRACE_MS)
       )
+      return true
     }
 
     function startTurn(turnId: TurnId): void {
@@ -1633,6 +1711,7 @@ export const useAgentConversationStore = defineStore(
       undeliverableAskReporter.reset()
       departedTurns.clear()
       clearActive()
+      pruneSocketAskDeliveries()
     }
 
     function reapplyRetiredAsks(
@@ -1650,6 +1729,17 @@ export const useAgentConversationStore = defineStore(
           })
     }
 
+    function reapplySubmittedAskState(messages: AssistantMessage[]): void {
+      const owner = threadKey()
+      for (const message of messages)
+        for (const askId of pendingAskIdsOf(message))
+          if (
+            submittedAskAnswers.get(askId)?.owner === owner &&
+            (isAskAnswerRequestInFlight(askId) || isAskCompletionPending(askId))
+          )
+            setAskAnswering(askId, true)
+    }
+
     function hydrate(history: AgentMessages): void {
       const replacedSlot = activeSlot.value
       if (replacedSlot) rememberDepartedActiveTurn('no-live-turn')
@@ -1658,6 +1748,7 @@ export const useAgentConversationStore = defineStore(
       clearActive()
       const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
+      reapplySubmittedAskState(transcript.messages)
       messages.value = transcript.messages
       resolvedPaywallIds.value = new Set()
       userTexts.value = transcript.userTexts
@@ -1912,6 +2003,15 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering,
       recordAskAnswer,
       submittedAskAnswer,
+      submittedAskKind,
+      isAskAwaitingResolution,
+      isAskCompletionPending,
+      socketAskDeliveryRevisions,
+      clearSocketAskDelivery,
+      recordSocketAskDelivery,
+      refreshSocketAskDelivery,
+      setAskAnswerRequestInFlight,
+      isAskAnswerRequestInFlight,
       takeSubmittedAskAnswer,
       markAskAwaitingResolution,
       asksAwaitingResolution,

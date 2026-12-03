@@ -220,6 +220,8 @@ class TurnLockServer {
   private transcriptReads = 0
   private readonly answered: string[][] = []
   private pendingAsk: z.infer<typeof zAgentPendingAsk> | undefined
+  private heldAnswer: { statusOnly: boolean; released: Deferred } | undefined
+  private answerRelease: Deferred | undefined
   private heldTranscript:
     | {
         threadId?: string
@@ -267,6 +269,30 @@ class TurnLockServer {
   recordAnswer(selected: string[]): void {
     this.answered.push(selected)
     this.pendingAsk = undefined
+  }
+
+  /**
+   * Holds the next answer response until `releaseHeldAnswer`. With
+   * `statusOnly` the reply carries `status` and an empty selection, the
+   * receipt shape that does not name the committed answer.
+   */
+  holdNextAnswer(statusOnly: boolean): void {
+    this.heldAnswer = { statusOnly, released: deferred() }
+  }
+
+  releaseHeldAnswer(): void {
+    this.answerRelease?.resolve()
+    this.answerRelease = undefined
+  }
+
+  /** Waits out a held answer, then returns the receipt to send. */
+  async answerReceipt(selected: string[]): Promise<AgentAnswerAccepted> {
+    const held = this.heldAnswer
+    this.heldAnswer = undefined
+    if (held === undefined) return { status: 'answered', selected }
+    this.answerRelease = held.released
+    await held.released.promise
+    return { status: 'answered', selected: held.statusOnly ? [] : selected }
   }
 
   recordAsk(event: AgentWsEvent): void {
@@ -508,7 +534,7 @@ async function routeTurnLock(
     })
   })
 
-  await page.route('**/api/agent/threads/*/asks/*/answer', (route) => {
+  await page.route('**/api/agent/threads/*/asks/*/answer', async (route) => {
     const url = new URL(route.request().url())
     const segments = url.pathname.split('/').map(decodeURIComponent)
     const threadId = segments[segments.indexOf('threads') + 1]
@@ -539,8 +565,7 @@ async function routeTurnLock(
       })
 
     server.recordAnswer(selected)
-    const accepted: AgentAnswerAccepted = { status: 'answered', selected }
-    return route.fulfill(jsonRoute(accepted))
+    return route.fulfill(jsonRoute(await server.answerReceipt(selected)))
   })
 
   await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
@@ -741,6 +766,15 @@ export class AgentTurnLockHarness {
   /** The frame the server pushes once it accepts an answer to the approval. */
   resolveApproval(ws: WebSocketRoute): void {
     this.push(ws, RUN_APPROVAL_RESOLVED_EVENT)
+  }
+
+  /** Holds the next approval answer until `releaseHeldAnswer`. */
+  holdNextAnswer({ statusOnly }: { statusOnly: boolean }): void {
+    this.server.holdNextAnswer(statusOnly)
+  }
+
+  releaseHeldAnswer(): void {
+    this.server.releaseHeldAnswer()
   }
 
   /** True only when a test explicitly primed transcript-based recovery. */
