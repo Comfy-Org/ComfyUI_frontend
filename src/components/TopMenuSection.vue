@@ -20,9 +20,7 @@
         <SubgraphBreadcrumb />
       </div>
 
-      <div
-        class="ml-(--comfy-canvas-gutter) flex max-w-[calc(100%-var(--comfy-canvas-gutter))] min-w-0 flex-col items-end gap-1"
-      >
+      <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
         <div
           data-testid="top-menu-actionbars"
           :inert="isActionBarsHidden"
@@ -157,10 +155,6 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
-        <ErrorOverlay
-          v-if="!isActionBarsHidden"
-          @view-errors="viewErrorsInGraph"
-        />
         <QueueProgressOverlay
           v-if="isQueueProgressOverlayEnabled"
           v-model:expanded="isQueueOverlayExpanded"
@@ -170,6 +164,10 @@
     </div>
 
     <div class="flex flex-col items-end gap-1">
+      <ErrorOverlay
+        v-if="!isActionBarsHidden"
+        @view-errors="viewErrorsInGraph"
+      />
       <Teleport
         v-if="inlineProgressSummaryTarget"
         :to="inlineProgressSummaryTarget"
