@@ -609,6 +609,7 @@ overrides:
 
 patchedDependencies:
   '@total-typescript/shoehorn@0.1.2': 8860f8e380c137bc50b1976516d562675229ce1e5b436bb48c7daf65a3dbec15
+  '@vue/runtime-core@3.5.44': 96939bed3a054e4223ed4fabb1dcb82c4c1885518a4dec1701aa7c756c68e08b
 
 importers:
 
@@ -12473,7 +12474,7 @@ snapshots:
     dependencies:
       '@vue/shared': 3.5.44
 
-  '@vue/runtime-core@3.5.44':
+  '@vue/runtime-core@3.5.44(patch_hash=96939bed3a054e4223ed4fabb1dcb82c4c1885518a4dec1701aa7c756c68e08b)':
     dependencies:
       '@vue/reactivity': 3.5.44
       '@vue/shared': 3.5.44
@@ -12481,7 +12482,7 @@ snapshots:
   '@vue/runtime-dom@3.5.44':
     dependencies:
       '@vue/reactivity': 3.5.44
-      '@vue/runtime-core': 3.5.44
+      '@vue/runtime-core': 3.5.44(patch_hash=96939bed3a054e4223ed4fabb1dcb82c4c1885518a4dec1701aa7c756c68e08b)
       '@vue/shared': 3.5.44
       csstype: 3.2.3
 
