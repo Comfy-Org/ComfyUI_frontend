@@ -9,6 +9,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { canvasVideo, output } from '@e2e/fixtures/helpers/nodeOutputPreview'
+import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 import {
   boxAspectRatio,
   heightOf,
@@ -23,7 +24,6 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
 const still = { filename: 'example.png', subfolder: '', type: 'input' }
-const widePreview = 'wide_preview_2x1.png'
 
 async function addPreviewImage(comfyPage: ComfyPage) {
   await comfyPage.nodeOps.clearGraph()
@@ -216,16 +216,31 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
     })
   })
 
-  for (const { title, kind } of [
-    { title: 'Save Image', kind: 'output' },
-    { title: 'KSampler', kind: 'live frame' }
+  for (const { title, kind, image, width, height, shape } of [
+    {
+      title: 'Save Image',
+      kind: 'output',
+      image: 'picker-panorama-1600x400.webp',
+      width: 1600,
+      height: 400,
+      shape: '4:1 panorama'
+    },
+    {
+      title: 'KSampler',
+      kind: 'live frame',
+      image: 'picker-tower-300x1200.webp',
+      width: 300,
+      height: 1200,
+      shape: '1:4 tower'
+    }
   ] as const) {
-    test(`Fit Preview to Image sizes a ${title} node to its 2:1 ${kind} with no gaps, and keeps it fitted while the user drags a corner sideways or down`, async ({
+    test(`Fit Preview to Image sizes a ${title} node to its ${shape} ${kind} with no gaps, and keeps it fitted while the user drags a corner sideways or down`, async ({
       comfyPage,
       getWebSocket
     }) => {
+      const imagePath = assetPath(`images/${image}`)
       await mockViewFiles(comfyPage.page, {
-        [widePreview]: { path: assetPath(widePreview) }
+        [image]: { path: imagePath, contentType: 'image/webp' }
       })
       await comfyPage.nodeOps.clearGraph()
       await comfyPage.searchBoxV2.addNode(title)
@@ -236,40 +251,43 @@ test.describe('Node preview display', { tag: ['@vue-nodes', '@node'] }, () => {
         kind === 'output'
           ? node.imagePreview.getByTestId('main-image')
           : node.root.getByRole('img', { name: 'Live sampling preview' })
+      const fitError = async () =>
+        (await boxAspectRatio(media)) / (width / height) - 1
       if (kind === 'output')
         execution.executed(run, '1', {
-          images: [{ filename: widePreview, subfolder: '', type: 'output' }]
+          images: [{ filename: image, subfolder: '', type: 'output' }]
         })
-      else
-        execution.latentPreview(run, '1', readFileSync(assetPath(widePreview)))
+      else execution.latentPreview(run, '1', readFileSync(imagePath))
       await expect
         .poll(() =>
-          media.evaluate((image: HTMLImageElement) => image.naturalWidth)
+          media.evaluate((element: HTMLImageElement) => element.naturalWidth)
         )
-        .toBe(128)
-      await expect.poll(() => boxAspectRatio(media)).not.toBeCloseTo(2, 1)
+        .toBe(width)
+      await expect.poll(fitError).not.toBeCloseTo(0, 1)
 
       await test.step('choosing Fit Preview to Image removes the gaps', async () => {
         await choose(comfyPage, node, 'Fit Preview to Image')
-        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+        await expect.poll(fitError).toBeCloseTo(0, 1)
       })
 
       await test.step('dragging the corner sideways keeps the preview fitted', async () => {
+        await fitToViewInstant(comfyPage, { zoom: 0.5 })
         const before = await requireBoundingBox(node.root)
         await node.resizeFromCorner('SE', 160, 0)
         await expect
           .poll(async () => (await requireBoundingBox(node.root)).width)
           .toBeGreaterThan(before.width + 100)
-        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+        await expect.poll(fitError).toBeCloseTo(0, 1)
       })
 
       await test.step('dragging the corner down widens the node to keep the preview fitted', async () => {
+        await fitToViewInstant(comfyPage, { zoom: 0.5 })
         const before = await requireBoundingBox(node.root)
         await node.resizeFromCorner('SE', 0, 120)
         await expect
           .poll(async () => (await requireBoundingBox(node.root)).width)
-          .toBeGreaterThan(before.width + 100)
-        await expect.poll(() => boxAspectRatio(media)).toBeCloseTo(2, 1)
+          .toBeGreaterThan(before.width)
+        await expect.poll(fitError).toBeCloseTo(0, 1)
       })
     })
   }
