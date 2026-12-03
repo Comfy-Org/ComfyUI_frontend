@@ -6999,6 +6999,69 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  // A hydrated turn renders under its user-row turn id but is addressed on
+  // the wire by its assistant row id. If the turn settles during the
+  // late-frame wait, a fresh lookup can only find the wire id, so the
+  // outcome must keep the id its attempt was reported under.
+  it.for(['grace elapses', 'panel closes'] as const)(
+    'keeps the attempt turn id on a restored outcome when the turn settles before the %s',
+    async (ending) => {
+      vi.useFakeTimers()
+      try {
+        const assistantRow = (
+          pendingAsk?: NonNullable<AgentMessages[number]['pending_ask']>
+        ): AgentMessages[number] => ({
+          ...historyRow(2, 'assistant', 'turn-h', '', 'row-h'),
+          content: {},
+          status: 'streaming',
+          ...(pendingAsk === undefined ? {} : { pending_ask: pendingAsk })
+        })
+        const getMessages = vi
+          .fn<() => Promise<AgentMessages>>()
+          .mockResolvedValueOnce([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow()
+          ])
+          .mockResolvedValue([
+            historyRow(1, 'user', 'turn-h', 'go'),
+            assistantRow({ ...PARKED_ASK, message_id: 'row-h' })
+          ])
+        const { source, emit, status } = fakeEvents()
+        localStorage.setItem(StorageKeys.agentThread('personal'), 'th-1')
+        const session = useAgentSession({
+          rest: fakeRest({ getMessages }),
+          events: source
+        })
+        session.start()
+        status(true)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(approvalParts(session)).toHaveLength(1)
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryAttempted
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate'
+        })
+
+        emit(done('row-h'))
+        if (ending === 'panel closes') session.stop()
+        await vi.advanceTimersByTimeAsync(2_001)
+
+        expect(
+          telemetry.trackAgentRunApprovalRecoveryOutcome
+        ).toHaveBeenCalledExactlyOnceWith({
+          ask_id: 'turn-1:call-1',
+          turn_id: 'turn-h',
+          cause: 'hydrate',
+          outcome: 'restored'
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
+
   it('reports a skipped retired ask once, apart from attempts and outcomes', async () => {
     vi.useFakeTimers()
     try {

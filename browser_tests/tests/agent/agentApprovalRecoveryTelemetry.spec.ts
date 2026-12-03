@@ -121,6 +121,7 @@ test.describe(
       ]
       expect(correlated).toHaveLength(3)
       expect(soleAskId(correlated)).toBeDefined()
+      expect(new Set(correlated.map(({ turn_id }) => turn_id)).size).toBe(1)
     })
 
     test('an approval the socket delivered reports no recovery at all', async ({
