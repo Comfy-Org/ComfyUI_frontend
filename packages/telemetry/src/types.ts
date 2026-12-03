@@ -586,7 +586,13 @@ export type WorkflowOpenSource = NonNullable<
  * Template library metadata
  */
 export interface TemplateLibraryMetadata {
-  source: 'sidebar' | 'menu' | 'command' | 'appbuilder' | 'first_run_nudge'
+  source:
+    | 'sidebar'
+    | 'menu'
+    | 'command'
+    | 'appbuilder'
+    | 'first_run_nudge'
+    | 'new_tab'
 }
 
 /**
@@ -883,6 +889,7 @@ export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
     | 'template_search'
     | 'model_search'
     | 'download_failure'
+    | 'new_tab'
 }
 export type AgentConsentNotOfferedReason =
   | 'first_run_screen'

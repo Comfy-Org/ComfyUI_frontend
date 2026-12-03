@@ -826,6 +826,120 @@ describe('AgentPanelRoot first-use experience', () => {
     expect(screen.queryByTestId('user-message-bubble')).not.toBeInTheDocument()
   })
 
+  it('sends a pending start screen prompt as the first message', async () => {
+    const posted: string[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          posted.push(String(init.body))
+          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/blank.json')
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: workflowStore.activeWorkflow
+    }
+
+    await screen.findByRole('button', { name: 'Stop' })
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
+      'A knitted octopus playing jazz'
+    )
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+  })
+
+  it('sends a start screen prompt set before the panel mounts', async () => {
+    const posted: string[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          posted.push(String(init.body))
+          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    workflowStore.activeWorkflow = addTab('workflows/blank.json')
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: workflowStore.activeWorkflow
+    }
+    renderWithSelectedTarget()
+
+    await screen.findByRole('button', { name: 'Stop' })
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(await screen.findByTestId('user-message-bubble')).toHaveTextContent(
+      'A knitted octopus playing jazz'
+    )
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+  })
+
+  it('holds a start screen prompt until its own tab is active', async () => {
+    const posted: string[] = []
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          posted.push(String(init.body))
+          return json(202, { thread_id: 'th-1', message_id: 'm-1' })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    const asking = addTab('workflows/asking.json')
+    const other = addTab('workflows/other.json')
+    workflowStore.activeWorkflow = other
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+
+    useAgentPanelStore().pendingSendPrompt = {
+      text: 'A knitted octopus playing jazz',
+      tab: asking
+    }
+    await nextTick()
+    expect(posted).toHaveLength(0)
+
+    workflowStore.activeWorkflow = asking
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(useAgentPanelStore().pendingSendPrompt).toBeNull()
+  })
+
+  it("sends a start screen prompt into its own tab's new chat, not the chat the panel showed", async () => {
+    const requests: { url: string; body: string }[] = []
+    let threadCount = 0
+    vi.mocked(fetch).mockImplementation(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === 'POST' && String(input).includes('/messages')) {
+          requests.push({ url: String(input), body: String(init.body) })
+          threadCount++
+          return json(202, {
+            thread_id: `th-${threadCount}`,
+            message_id: `m-${threadCount}`
+          })
+        }
+        return json(200, agentThreadList())
+      }
+    )
+    const first = addTab('workflows/first.json')
+    workflowStore.activeWorkflow = first
+    renderWithSelectedTarget()
+    await screen.findByRole('textbox')
+    useAgentPanelStore().pendingSendPrompt = { text: 'first ask', tab: first }
+    await waitFor(() => expect(requests).toHaveLength(1))
+
+    const second = addTab('workflows/second.json')
+    workflowStore.activeWorkflow = second
+    useAgentPanelStore().pendingSendPrompt = { text: 'second ask', tab: second }
+    await waitFor(() => expect(requests).toHaveLength(2))
+
+    const secondRequest = requests[1]
+    expect(secondRequest.url + secondRequest.body).not.toContain('th-1')
+  })
+
   it('opens directly to the composer without another dialog', async () => {
     const history = useAgentChatHistoryStore()
     render(AgentPanelRoot, { global: { plugins: [i18n] } })

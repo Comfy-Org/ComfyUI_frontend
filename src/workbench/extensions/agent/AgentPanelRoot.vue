@@ -3587,6 +3587,21 @@ watch(
   { immediate: true }
 )
 
+function sendPendingPrompt(): void {
+  const pending = agentPanelStore.pendingSendPrompt
+  if (!pending) return
+  if (pending.tab && toRaw(workflowStore.activeWorkflow) !== toRaw(pending.tab))
+    return
+  agentPanelStore.pendingSendPrompt = null
+  showBlankChatForVisibleWorkflow()
+  void nextTick(() => handleComposerSend(pending.text, []))
+}
+watch(
+  [() => agentPanelStore.pendingSendPrompt, () => workflowStore.activeWorkflow],
+  sendPendingPrompt
+)
+onMounted(() => void nextTick(sendPendingPrompt))
+
 watch(() => canvasStore.currentGraph, canvasStore.stopNodePicking, {
   flush: 'sync'
 })
