@@ -429,6 +429,95 @@ describe('skillPacksStore', () => {
     expect(store.packs).toEqual([makePack()])
   })
 
+  it('keeps the loopback-only reason, skips Sentry for it, and clears it on success', async () => {
+    const refusal = new SkillPacksApiError(
+      "The agent only answers ComfyUI's own page on this computer.",
+      403,
+      'agent_loopback_only'
+    )
+    vi.mocked(listSkillPacks)
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValueOnce([makePack()])
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBe(refusal.message)
+    expect(store.routesAvailable).toBe(true)
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      refusal,
+      expect.objectContaining({ sentryMode: 'never' })
+    )
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(false)
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
+  it('falls back to the generic error when the local refusal has no reason', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError('   ', 403, 'agent_loopback_only')
+    )
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+  })
+
+  it.for([true, false])(
+    'reconciles a failed catalog after removal (confirmed: %s)',
+    async (confirmed) => {
+      const refusal = new SkillPacksApiError(
+        'Open ComfyUI on this computer.',
+        403,
+        'agent_loopback_only'
+      )
+      const store = useSkillPacksStore()
+      store.flagsEnabled = true
+      if (confirmed) {
+        vi.mocked(listSkillPacks).mockResolvedValueOnce([makePack()])
+        await store.refreshPacks()
+      } else {
+        store.upsertPack(makePack())
+      }
+      vi.mocked(listSkillPacks).mockRejectedValueOnce(refusal)
+      await store.refreshPacks()
+
+      store.removePack('my-pack')
+
+      expect(store.packs).toEqual([])
+      expect(store.hasLoaded).toBe(confirmed)
+      expect(store.loadFailed).toBe(!confirmed)
+      expect(store.loadFailureReason).toBe(
+        confirmed ? undefined : refusal.message
+      )
+      if (!confirmed) {
+        vi.mocked(listSkillPacks).mockResolvedValueOnce([makePack()])
+        await store.ensurePacks()
+        expect(store.packs).toEqual([makePack()])
+      }
+    }
+  )
+
+  it('leaves the reason empty for a retryable failure', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValue(
+      new SkillPacksApiError('unavailable', 503)
+    )
+    const store = useSkillPacksStore()
+    store.flagsEnabled = true
+
+    await store.refreshPacks()
+    expect(store.loadFailed).toBe(true)
+    expect(store.loadFailureReason).toBeUndefined()
+    expect(mocks.reportError).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ sentryMode: 'never' })
+    )
+  })
+
   it('rethrows a non-404 failure rather than hiding the surface', async () => {
     vi.mocked(listSkillPacks).mockRejectedValue(
       new SkillPacksApiError('boom', 500)
