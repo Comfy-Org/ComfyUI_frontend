@@ -1,16 +1,19 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { computed, defineComponent, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import type {
   JobGroup,
   JobListItem
 } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 vi.mock<unknown>(import('@/platform/queue/composables/useJobMenu'), () => ({
   useJobMenu: () => ({
@@ -18,12 +21,20 @@ vi.mock<unknown>(import('@/platform/queue/composables/useJobMenu'), () => ({
   })
 }))
 
+vi.mock(import('@/platform/distribution/types'), () => ({
+  isCloud: true
+}))
 vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
 const heldJobActions = vi.hoisted(() => ({
   resumeJobs:
-    vi.fn<(jobIds: string[]) => Promise<HeldJobsResumeOutcome | undefined>>(),
+    vi.fn<
+      (
+        jobIds: string[],
+        source: 'row' | 'selected' | 'all'
+      ) => Promise<HeldJobsResumeOutcome | undefined>
+    >(),
   cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>(),
   clearResult: vi.fn<() => void>()
 }))
@@ -43,8 +54,13 @@ const QueueOverlayHeaderStub = {
 
 const JobFiltersBarStub = defineComponent({
   props: { hasHeldJobs: { type: Boolean, default: false } },
-  template:
-    '<div data-testid="job-filters-bar-stub" :data-has-held-jobs="String(hasHeldJobs)" />'
+  emits: ['update:selectedJobTab'],
+  template: `
+    <div data-testid="job-filters-bar-stub" :data-has-held-jobs="String(hasHeldJobs)">
+      <button data-testid="stub-tab-on-hold" @click="$emit('update:selectedJobTab', 'OnHold')" />
+      <button data-testid="stub-tab-completed" @click="$emit('update:selectedJobTab', 'Completed')" />
+    </div>
+  `
 })
 
 const testJob: JobListItem = {
@@ -256,10 +272,10 @@ describe('QueueOverlayExpanded', () => {
       expect(screen.getByText('2 selected')).toBeVisible()
       await user.click(screen.getByRole('button', { name: 'Resume selected' }))
 
-      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith([
-        'held-1',
-        'held-2'
-      ])
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(
+        ['held-1', 'held-2'],
+        'selected'
+      )
       expect(screen.queryByText('2 selected')).not.toBeInTheDocument()
     })
 
@@ -301,7 +317,10 @@ describe('QueueOverlayExpanded', () => {
       await user.click(screen.getByRole('button', { name: 'Resume selected' }))
       await user.click(screen.getByRole('button', { name: 'Cancel job' }))
 
-      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(['held-1'])
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(
+        ['held-1'],
+        'selected'
+      )
       expect(heldJobActions.cancelJobs).toHaveBeenCalledWith([
         'held-1',
         'frozen-1'
@@ -440,10 +459,10 @@ describe('QueueOverlayExpanded', () => {
       ).toBeVisible()
       await user.click(screen.getByRole('button', { name: 'Resume all' }))
 
-      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith([
-        'held-1',
-        'held-3'
-      ])
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith(
+        ['held-1', 'held-3'],
+        'all'
+      )
     })
 
     it('tells the caller to contact an owner when no held job can be resumed', () => {
@@ -525,6 +544,151 @@ describe('QueueOverlayExpanded', () => {
       renderCard([])
 
       expect(screen.getByText('1 job resumed.')).toBeVisible()
+    })
+  })
+
+  describe('held jobs telemetry', () => {
+    const heldWithReason = (id: string, reason: string): JobListItem => ({
+      id,
+      title: 'On hold',
+      meta: '',
+      state: 'held',
+      canResume: true,
+      taskRef: new TaskItemImpl({
+        id,
+        status: 'held_budget',
+        create_time: 0,
+        priority: 0,
+        budget_hold: { reason, can_resume: true }
+      })
+    })
+    const capHeld = [
+      heldWithReason('held-1', 'workspace_cap_exceeded'),
+      heldWithReason('held-2', 'user_cap_exceeded')
+    ]
+
+    function recordBillingEvents() {
+      const trackBillingEvent = vi.fn()
+      const registry = new TelemetryRegistry()
+      registry.registerProvider({ trackBillingEvent })
+      setTelemetryRegistry(registry)
+      onTestFinished(() => setTelemetryRegistry(null))
+      return trackBillingEvent
+    }
+
+    function renderHeld(items: JobListItem[]) {
+      const user = userEvent.setup()
+      const view = render(QueueOverlayExpanded, {
+        props: {
+          ...defaultProps,
+          hasHeldJobs: true,
+          displayedJobGroups: [{ key: 'today', label: 'Today', items }]
+        },
+        global
+      })
+      return { user, ...view }
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      lastResult.value = null
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
+
+    it('reports the held card shown once, with the held count and the served hold reason', async () => {
+      const trackBillingEvent = recordBillingEvents()
+      const { rerender } = renderHeld(capHeld)
+      await rerender({
+        displayedJobGroups: [{ key: 'today', label: 'Today', items: capHeld }]
+      })
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'viewed',
+        outcome: 'pending',
+        reason: 'budget_cap',
+        job_count: 2
+      })
+    })
+
+    it('reports a mix of cap and outage holds as mixed', () => {
+      const trackBillingEvent = recordBillingEvents()
+      renderHeld([
+        ...capHeld,
+        heldWithReason('held-3', 'budget_check_unavailable')
+      ])
+
+      expect(trackBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ stage: 'viewed', reason: 'mixed' })
+      )
+    })
+
+    it('reports no card view for the resume result or a dismissed card', () => {
+      localStorage.setItem(
+        'Comfy.Queue.DismissedHeldJobIds',
+        JSON.stringify(['held-1', 'held-2'])
+      )
+      const trackBillingEvent = recordBillingEvents()
+      renderHeld(capHeld)
+      lastResult.value = { resumed: 1, stillHeld: 1 }
+      renderHeld(capHeld)
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+    })
+
+    it('reports the held card dismissed with the held count', async () => {
+      const { user } = renderHeld(capHeld)
+      const trackBillingEvent = recordBillingEvents()
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'dismissed',
+        outcome: 'pending',
+        job_count: 2
+      })
+    })
+
+    it('reports no dismiss when the resume result is dismissed', async () => {
+      lastResult.value = { resumed: 2, stillHeld: 0 }
+      const { user } = renderHeld([])
+      const trackBillingEvent = recordBillingEvents()
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(heldJobActions.clearResult).toHaveBeenCalled()
+    })
+
+    it('reports the On hold tab opened, and no other tab', async () => {
+      const { user, emitted } = renderHeld(capHeld)
+      const trackBillingEvent = recordBillingEvents()
+
+      await user.click(screen.getByTestId('stub-tab-completed'))
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      await user.click(screen.getByTestId('stub-tab-on-hold'))
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'held_jobs',
+        stage: 'tab_opened',
+        outcome: 'pending'
+      })
+      expect(emitted('update:selectedJobTab')).toEqual([
+        ['Completed'],
+        ['OnHold']
+      ])
+    })
+
+    it('sends no held jobs event with budget hard caps off and still switches tabs', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = false
+      const trackBillingEvent = recordBillingEvents()
+      const { user, emitted } = renderHeld(capHeld)
+
+      await user.click(screen.getByTestId('stub-tab-on-hold'))
+
+      expect(trackBillingEvent).not.toHaveBeenCalled()
+      expect(emitted('update:selectedJobTab')).toEqual([['OnHold']])
     })
   })
 })
