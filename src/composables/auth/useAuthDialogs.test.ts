@@ -1,7 +1,21 @@
-import { assert, describe, expect, it } from 'vitest'
+import { afterEach, assert, describe, expect, it, vi } from 'vitest'
 
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useDialogStore } from '@/stores/dialogStore'
+
+const guest = vi.hoisted(() => ({ admitted: false, leave: vi.fn() }))
+
+vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
+  leaveForSignUp: () => {
+    if (!guest.admitted) return false
+    guest.leave()
+    return true
+  }
+}))
+
+afterEach(() => {
+  guest.admitted = false
+})
 
 await Promise.all([
   import('@/components/dialog/content/SignInContent.vue'),
@@ -46,5 +60,16 @@ describe('update password dialog sign-in request', () => {
     useDialogStore().closeDialog({ key: 'global-signin' })
 
     await expect(signIn).resolves.toBe(false)
+  })
+})
+
+describe('sign-in for a signed-out preview guest', () => {
+  it('sends the guest to the full-page sign-up instead of the in-tab dialog', async () => {
+    guest.admitted = true
+
+    await expect(useAuthDialogs().showSignInDialog()).resolves.toBe(false)
+
+    expect(guest.leave).toHaveBeenCalledOnce()
+    expect(useDialogStore().isDialogOpen('global-signin')).toBe(false)
   })
 })

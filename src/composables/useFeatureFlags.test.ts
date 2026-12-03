@@ -290,6 +290,33 @@ describe('useFeatureFlags', () => {
     })
   })
 
+  describe('signedOutSharePreviewEnabled', () => {
+    it.for([
+      {
+        case: 'missing on cloud',
+        cloud: true,
+        value: undefined,
+        expected: false
+      },
+      { case: 'false on cloud', cloud: true, value: false, expected: false },
+      {
+        case: 'malformed on cloud',
+        cloud: true,
+        value: 'true',
+        expected: false
+      },
+      { case: 'true on cloud', cloud: true, value: true, expected: true },
+      { case: 'true off cloud', cloud: false, value: true, expected: false }
+    ])('is $expected when $case', ({ cloud, value, expected }) => {
+      vi.mocked(distributionTypes).isCloud = cloud
+      vi.mocked(api.getServerFeature).mockReturnValue(value)
+
+      expect(useFeatureFlags().flags.signedOutSharePreviewEnabled).toBe(
+        expected
+      )
+    })
+  })
+
   describe('ssoEnabled', () => {
     it.for([
       {

@@ -1,3 +1,5 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LocationQuery } from 'vue-router'
 
@@ -180,6 +182,76 @@ describe('signUpPath', () => {
     expect(url.pathname).toBe('/cloud/signup')
     expect(decodeURIComponent(url.searchParams.get('previousFullPath')!)).toBe(
       '/?share=abc'
+    )
+  })
+})
+
+describe('leaveForSignUp', () => {
+  it('sends a guest to the full-page sign-up for the same share', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    expect(preview.leaveForSignUp()).toBe(true)
+    expect(assign).toHaveBeenCalledWith(preview.signUpPath('abc'))
+    vi.unstubAllGlobals()
+  })
+
+  it('does nothing for a visitor who is not a guest', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const preview = await load()
+
+    expect(preview.leaveForSignUp()).toBe(false)
+    expect(assign).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('opensAsAppForGuest', () => {
+  const app = fromPartial<ComfyWorkflowJSON>({
+    nodes: [],
+    extra: { linearData: { inputs: [], outputs: [9] } }
+  })
+  const graphOnly = fromPartial<ComfyWorkflowJSON>({ nodes: [] })
+
+  it.for([
+    {
+      case: 'a guest on a phone, app outputs',
+      guest: true,
+      narrow: true,
+      workflow: app,
+      want: true
+    },
+    {
+      case: 'a guest on a wide screen',
+      guest: true,
+      narrow: false,
+      workflow: app,
+      want: false
+    },
+    {
+      case: 'a guest on a phone, no app outputs',
+      guest: true,
+      narrow: true,
+      workflow: graphOnly,
+      want: false
+    },
+    {
+      case: 'a signed-in visitor on a phone',
+      guest: false,
+      narrow: true,
+      workflow: app,
+      want: false
+    }
+  ])('is $want for $case', async ({ guest, narrow, workflow, want }) => {
+    const preview = await load()
+    if (guest)
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    expect(preview.opensAsAppForGuest(workflow, { narrowScreen: narrow })).toBe(
+      want
     )
   })
 })
