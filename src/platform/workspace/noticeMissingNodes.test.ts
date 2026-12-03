@@ -149,8 +149,18 @@ describe(noticeMissingNodes, () => {
       {
         finds: 'that every deployment lacks its nodes',
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET }
+      },
+      {
+        finds: 'a deployment it could not check and none that runs it',
+        marks: {
+          'dep-1': LACKS_BIREFNET,
+          'dep-stopped': { kind: 'unknown' }
+        }
       }
-    ])('opens the dialog once the check finds $finds', async ({ marks }) => {
+    ] satisfies {
+      finds: string
+      marks: Record<string, DeploymentCompatibilityMark>
+    }[])('opens the dialog once the check finds $finds', async ({ marks }) => {
       void noticeMissingNodes(UNSUPPORTED, markFor)
       await vi.advanceTimersByTimeAsync(COMPATIBILITY_WAIT_MS - 1)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
@@ -165,13 +175,6 @@ describe(noticeMissingNodes, () => {
       {
         finds: 'that only a deployment that is not ready runs it',
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
-      },
-      {
-        finds: 'a deployment it could not check',
-        marks: {
-          'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown' }
-        }
       }
     ] satisfies {
       finds: string
