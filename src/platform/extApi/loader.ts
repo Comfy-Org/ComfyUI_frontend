@@ -6,7 +6,7 @@ import type { ExtensionActivate } from './types'
 
 let sharedRuntime: ExtensionRuntime | undefined
 
-function getSharedExtensionRuntime(): ExtensionRuntime {
+export function getSharedExtensionRuntime(): ExtensionRuntime {
   if (!sharedRuntime) {
     sharedRuntime = createExtensionRuntime(createComfyExtApiHost())
     setActiveExtensionRuntime(sharedRuntime)
