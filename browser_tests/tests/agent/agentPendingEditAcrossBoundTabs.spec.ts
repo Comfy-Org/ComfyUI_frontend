@@ -135,10 +135,18 @@ test.describe(
           secondId,
           'Second workflow'
         )
+        await expect(note).toBeVisible()
         expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
         agentConversation.resumeWorkflowSubscribe(secondId)
 
         await expect(note).toBeHidden()
+        const laterNoteId = await agentConversation.addNoteThroughSearchBox({
+          x: 640,
+          y: 260
+        })
+        await expect
+          .poll(() => agentConversation.humanOps())
+          .toContain(`add_node:${laterNoteId}`)
         expect(agentConversation.humanOps()).not.toContain(`add_node:${noteId}`)
       }
     )
