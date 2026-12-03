@@ -49,6 +49,10 @@ export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
 
 const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
 
+const KEPT_TOLD_KEY = 'Comfy.Deployment.ToldBuilds'
+
+const KEPT_TOLD_LIMIT = 50
+
 export function startFollowing(
   message: BuildStarted,
   running: RunningRelease | undefined,
@@ -96,7 +100,10 @@ export function followingListed(
     kind: 'new',
     buildId,
     deploymentId: deployment.deployment_id,
-    deploymentName: deployment.deployment_name || deployment.build_name || '',
+    deploymentName:
+      deployment.deployment_name ||
+      deployment.build_name ||
+      deployment.deployment_id.slice(0, 12),
     ...(deployment.build_name ? { buildName: deployment.build_name } : {}),
     releaseId: deployment.release_id,
     version,
@@ -107,6 +114,10 @@ export function followingListed(
     startedAt: now,
     adopted: true
   }
+}
+
+export function isListedInFlight(deployment: ListedDeployment): boolean {
+  return deployment.status in LISTED_BUILD_STAGES
 }
 
 export function buildingName(build: FollowedBuild): string {
@@ -319,4 +330,28 @@ export function readParked(): FollowedBuild[] {
   const parsed = z.array(zKeptBuild).safeParse(kept)
   if (!parsed.success) return []
   return parsed.data.filter((build) => !isStale(build))
+}
+
+export function keepTold(buildIds: Iterable<string>): void {
+  try {
+    safeSessionStorage.setItem(
+      KEPT_TOLD_KEY,
+      JSON.stringify([...buildIds].slice(-KEPT_TOLD_LIMIT))
+    )
+  } catch {
+    return
+  }
+}
+
+export function readTold(): string[] {
+  const outcome = safeSessionStorage.read(KEPT_TOLD_KEY)
+  if (!outcome.ok || outcome.value === null) return []
+  let kept: unknown
+  try {
+    kept = JSON.parse(outcome.value)
+  } catch {
+    return []
+  }
+  const parsed = z.array(z.string()).safeParse(kept)
+  return parsed.success ? parsed.data : []
 }
