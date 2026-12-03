@@ -22,6 +22,7 @@ import { DISTRIBUTION } from '@/platform/distribution/types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { fence, truncate } from '@/utils/diagnosticReportFormat'
 
 import type {
   AssistantMessage,
@@ -218,18 +219,6 @@ async function attempt<T>(label: string, load: () => Promise<T>) {
   }
 }
 
-function fence(language: string, body: string): string {
-  // Server logs and workflow JSON are untrusted text: a body containing its
-  // own fence would otherwise terminate the block early and let the rest of
-  // the payload render as markdown.
-  const longestRun = [...body.matchAll(/`+/g)].reduce(
-    (max, match) => Math.max(max, match[0].length),
-    0
-  )
-  const delimiter = '`'.repeat(Math.max(3, longestRun + 1))
-  return [delimiter + language, body, delimiter].join('\n')
-}
-
 function json(value: unknown): string {
   try {
     return JSON.stringify(value, devEventReplacer(), 2)
@@ -271,16 +260,6 @@ function redactEventPayloads(value: unknown): unknown {
         : redactEventPayloads(nested)
     ])
   )
-}
-
-function truncate(text: string, max: number): string {
-  if (text.length <= max) return text
-  const start = text.length - max
-  const safeStart =
-    text.charCodeAt(start) >= 0xdc00 && text.charCodeAt(start) <= 0xdfff
-      ? start + 1
-      : start
-  return `…(${safeStart} earlier characters trimmed)…\n${text.slice(safeStart)}`
 }
 
 function truncateReport(text: string): string {
