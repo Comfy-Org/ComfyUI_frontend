@@ -310,19 +310,10 @@ export const useAgentPanelStore = defineStore('agentPanel', () => {
       : PANEL_MAX_WIDTH
   )
 
-  /**
-   * The rendered width. Narrowing the window clamps it; widening restores the
-   * width the user asked for, so a maximized panel never leaves the viewport.
-   */
-  const width = computed(() =>
-    Math.min(
-      maxWidth.value,
-      maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
-    )
-  )
   const requestedWidth = computed(() =>
-    maximized.value ? PANEL_MAX_WIDTH : draggedWidth.value
+    maximized.value ? maxDockedWidth.value : draggedWidth.value
   )
+  const width = computed(() => Math.min(maxWidth.value, requestedWidth.value))
   const isOverlay = computed(
     () =>
       windowWidth.value <= requestedWidth.value + reservedWorkspaceWidth.value

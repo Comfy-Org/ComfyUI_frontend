@@ -313,18 +313,21 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
     expect(propertiesPanelStore.isOpen).toBe(true)
     const widthWithProperties = agentPanelStore.width
-    expect(widthWithProperties).toBe(1100 - 56 - 241)
+    expect(widthWithProperties).toBe(1100 - 56 - 241 - 160)
+    expect(agentPanelStore.isOverlay).toBe(false)
 
     sidebarTabStore.sidebarTabs = [
       { id: 'probe', title: 'Probe' } as SidebarTabExtension
     ]
     sidebarTabStore.activeSidebarTabId = 'probe'
     await nextTick()
-    expect(agentPanelStore.width).toBe(1100 - 56 - 313 - 241)
+    expect(agentPanelStore.width).toBe(420)
+    expect(agentPanelStore.isOverlay).toBe(false)
 
     useCanvasStore().linearMode = true
     await nextTick()
-    expect(agentPanelStore.width).toBe(1100 - 56 - 313)
+    expect(agentPanelStore.width).toBe(1100 - 56 - 313 - 160)
+    expect(agentPanelStore.isOverlay).toBe(false)
 
     useCanvasStore().linearMode = false
     sidebarTabStore.activeSidebarTabId = null

@@ -195,6 +195,62 @@ test.describe(
           await agentPanel.resizeTo(440, agentPanel.dockedPanel)
         })
 
+        await test.step('keeps maximized agent docked in the remaining space when both sidebar and properties are open', async () => {
+          await agentPanel.dockedPanel
+            .getByRole('button', { name: enMessages.agent.maximize })
+            .click()
+
+          await expect
+            .poll(
+              async () =>
+                (await agentPanel.dockedPanel.boundingBox())?.width ?? 0
+            )
+            .toBe(670)
+
+          await expect(agentPanel.dockedPanel).not.toHaveCSS(
+            'position',
+            'fixed'
+          )
+          await expect(agentPanel.resizeHandle).toBeVisible()
+
+          const [sidebarBox, canvasBox, maxAgentBox, maxPropsBox] =
+            await Promise.all([
+              requireBox(sidebarPanel),
+              requireBox(canvas),
+              requireBox(agentPanel.dockedPanel),
+              requireBox(properties)
+            ])
+          expect(sidebarBox.width).toBeGreaterThanOrEqual(311)
+          expect(canvasBox.width).toBeGreaterThanOrEqual(140)
+          expect(maxPropsBox.width).toBeGreaterThanOrEqual(239)
+
+          if (sidebarLocation === 'left') {
+            expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+              canvasBox.x + 1
+            )
+            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+              maxAgentBox.x + 1
+            )
+            expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
+              maxPropsBox.x + 1
+            )
+          } else {
+            expect(maxPropsBox.x + maxPropsBox.width).toBeLessThanOrEqual(
+              maxAgentBox.x + 1
+            )
+            expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
+              canvasBox.x + 1
+            )
+            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+              sidebarBox.x + 1
+            )
+          }
+
+          await agentPanel.dockedPanel
+            .getByRole('button', { name: enMessages.agent.minimize })
+            .click()
+        })
+
         await test.step('resizes agent from its canvas-facing edge', async () => {
           await sidebarTab.click()
           await expect(sidebarPanel).toBeHidden()

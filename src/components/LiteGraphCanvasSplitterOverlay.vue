@@ -423,9 +423,7 @@ const lastMinWidth = computed(() =>
 )
 const desiredCenterMinWidth = computed(
   () =>
-    (isSelectMode.value || agentPanelStore.isMaximized
-      ? 0
-      : CENTER_PANEL_MIN_WIDTH) + dockedAgentWidth.value
+    (isSelectMode.value ? 0 : CENTER_PANEL_MIN_WIDTH) + dockedAgentWidth.value
 )
 const sideMinScale = computed(() => {
   const sideMinTotal = firstMinWidth.value + lastMinWidth.value

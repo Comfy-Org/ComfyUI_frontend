@@ -681,7 +681,8 @@ describe('agentPanelStore width', () => {
     store.toggleMaximize()
 
     resizeWindowTo(1200)
-    expect(store.width).toBe(832)
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
     expect(store.isMaximized).toBe(true)
 
     resizeWindowTo(1920)
@@ -692,11 +693,30 @@ describe('agentPanelStore width', () => {
     const store = useAgentPanelStore()
     store.toggleMaximize()
     resizeWindowTo(1200)
-    expect(store.width).toBe(832)
+    expect(store.width).toBe(672)
+    expect(store.isOverlay).toBe(false)
 
     store.setReservedWorkspaceWidth(SIDEBAR_CLOSED)
 
     expect(store.width).toBe(960)
+  })
+
+  it('keeps a maximized panel docked in the remaining space when both side panels are open and floats only when 420px cannot fit', () => {
+    resizeWindowTo(1440)
+    const store = useAgentPanelStore()
+    store.setReservedWorkspaceWidth(610)
+    store.toggleMaximize()
+
+    expect(store.width).toBe(670)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(297)
+    expect(store.width).toBe(960)
+    expect(store.isOverlay).toBe(false)
+
+    store.setReservedWorkspaceWidth(610)
+    resizeWindowTo(1024)
+    expect(store.isOverlay).toBe(true)
   })
 
   it('shrinks a panel that the opening sidebar would otherwise meet', () => {
