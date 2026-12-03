@@ -813,8 +813,14 @@ export const useAgentConversationStore = defineStore(
       })
     }
 
-    function submittedAskAnswer(askId: string): AgentAnswerRequest | undefined {
-      return submittedAskAnswers.get(askId)?.answer
+    function submittedAskAnswer(
+      askId: string,
+      owner?: string
+    ): AgentAnswerRequest | undefined {
+      const submitted = submittedAskAnswers.get(askId)
+      if (owner !== undefined && submitted?.owner !== threadKey(owner))
+        return undefined
+      return submitted?.answer
     }
 
     function takeSubmittedAskAnswer(
@@ -1658,6 +1664,11 @@ export const useAgentConversationStore = defineStore(
       clearActive()
       const transcript = normalizeAgentTranscript(history)
       reapplyRetiredAsks(transcript)
+      const owner = threadKey()
+      for (const message of transcript.messages)
+        for (const askId of pendingAskIdsOf(message))
+          if (submittedAskAnswer(askId, owner) !== undefined)
+            setAskAnswering(askId, true)
       messages.value = transcript.messages
       resolvedPaywallIds.value = new Set()
       userTexts.value = transcript.userTexts
