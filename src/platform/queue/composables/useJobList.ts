@@ -223,6 +223,7 @@ export function useJobList() {
   const allTasksSorted = computed<TaskItemImpl[]>(() => {
     const all = [
       ...queueStore.pendingTasks,
+      ...queueStore.heldTasks,
       ...queueStore.runningTasks,
       ...queueStore.historyTasks
     ]
@@ -326,6 +327,7 @@ export function useJobList() {
         iconName: display.iconName,
         iconImageUrl: promptPreviewUrl ?? display.iconImageUrl,
         showClear: display.showClear,
+        canResume: task.job.budget_hold?.can_resume ?? false,
         taskRef: task,
         ...progressFills(progress, modelDownload),
         runningNodeName: progress?.currentNodeName,

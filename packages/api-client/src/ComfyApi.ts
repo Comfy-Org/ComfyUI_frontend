@@ -88,9 +88,12 @@ import type { RetryPolicy } from './retryPolicy'
 import {
   fetchHistory,
   fetchJobAssets,
+  fetchHeldJobs,
   fetchJobDetail,
   fetchQueue
 } from './jobs/fetchJobs'
+import { resumeHeldJobs } from './resumeHeldJobs'
+import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
@@ -391,11 +394,18 @@ export interface ComfyApi extends EventTarget {
 export class PromptExecutionError extends Error {
   response: PromptFailureResponse
   status?: number
+  /** The `Retry-After` header the refusal was served with, as received. */
+  retryAfter?: string
 
-  constructor(response: PromptFailureResponse, status?: number) {
+  constructor(
+    response: PromptFailureResponse,
+    status?: number,
+    retryAfter?: string
+  ) {
     super('Prompt execution failed')
     this.response = response
     this.status = status
+    this.retryAfter = retryAfter
   }
 
   override toString() {
@@ -1541,7 +1551,11 @@ export class ComfyApi extends EventTarget {
           }
         }
       }
-      throw new PromptExecutionError(errorResponse, res.status)
+      throw new PromptExecutionError(
+        errorResponse,
+        res.status,
+        res.headers.get('Retry-After') ?? undefined
+      )
     }
 
     return await res.json()
@@ -1657,6 +1671,11 @@ export class ComfyApi extends EventTarget {
       console.error('Failed to fetch queue:', error)
       return { Running: [], Pending: [] }
     }
+  }
+
+  /** Gets the jobs a hard budget cap holds; rejects when the read fails. */
+  async getHeldJobs(): Promise<JobListItem[]> {
+    return fetchHeldJobs(this.fetchApi.bind(this))
   }
 
   /**
@@ -1800,6 +1819,14 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel jobs: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+  }
+
+  /**
+   * Resumes budget-held jobs via `POST /api/billing/budgets/held-jobs/resume`.
+   * With no ids the server picks every held job the caller may resume.
+   */
+  async resumeHeldJobs(jobIds?: string[]): Promise<HeldJobsResumeOutcome> {
+    return resumeHeldJobs(this.fetchApi.bind(this), jobIds)
   }
 
   /**
