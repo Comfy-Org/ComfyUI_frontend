@@ -29,8 +29,6 @@ import {
 } from '@/utils/resultItemUrl'
 import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
 
-/* MediaLightbox retains this component via KeepAlive include, which matches on
-   the registered component name. */
 defineOptions({ name: 'ResultVideo' })
 
 const props = defineProps<{
@@ -51,8 +49,6 @@ const playsResolvedUrl = computed(
   () => !!props.result.url && props.result.filenameIsDisplayName === true
 )
 
-/* A VHS preview that fails (ffmpeg missing, file not where /viewvideo looks)
-   falls back to the file the item points at, which is what its thumbnail plays. */
 const vhsPreviewFailed = ref(false)
 
 const vhsAdvancedPreviews = computed(() => {
@@ -77,7 +73,6 @@ function onSourceError(): void {
     vhsPreviewFailed.value = true
 }
 
-/* A <video> does not re-run source selection when a <source> src changes. */
 watch(url, () => videoElement.value?.load(), { flush: 'post' })
 
 const htmlVideoType = computed(() =>

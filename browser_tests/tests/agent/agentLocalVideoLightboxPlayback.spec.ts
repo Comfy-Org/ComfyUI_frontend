@@ -15,7 +15,6 @@ import {
   agentTest
 } from '@e2e/tests/agent/agentPanelMocks'
 
-// A signed-in Local user (`@auth`) loads workspace members once the panel opens.
 const test = mergeTests(agentTest, webSocketFixture).extend({
   page: async ({ page }, use) => {
     await page.route('**/api/workspace/members**', (route) =>
@@ -39,7 +38,6 @@ function pushEvent(ws: WebSocketRoute, event: AgentWsEvent): void {
   ws.send(JSON.stringify(event))
 }
 
-/** Serves the synthetic clip from `/view`, as ComfyUI does for a saved file. */
 async function serveClipFromView(page: Page): Promise<void> {
   await page.route('**/api/view?**', (route) => {
     const params = new URL(route.request().url()).searchParams
@@ -51,11 +49,6 @@ async function serveClipFromView(page: Page): Promise<void> {
   })
 }
 
-/**
- * Stands in for Video Helper Suite's `/viewvideo`, which resolves a file from
- * `filename`, `subfolder` and `type` and answers 404 when they do not name it.
- * Returns the query of every request so the test can show what was asked for.
- */
 async function serveVhsPreview(
   page: Page,
   behaviour: 'resolves-files' | 'ffmpeg-missing'

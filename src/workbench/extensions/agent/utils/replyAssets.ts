@@ -269,12 +269,6 @@ function isResultItemType(value: string | null): value is ReplyResultItemType {
   return RESULT_ITEM_TYPES.some((type) => type === value)
 }
 
-/**
- * The ComfyUI `/view` query `url` serves `filename` from, or null when `url`
- * is not a same-origin `/view` URL for that file (an asset route, an external
- * link, a name taken from the path). Loopback URLs are already rehomed onto
- * the page origin by `resolveAgentAssetUrl`.
- */
 function viewQueryFor(url: string, filename: string): URLSearchParams | null {
   const parsed = parseUrl(url, window.location.origin)
   if (!parsed || parsed.origin !== window.location.origin) return null
