@@ -1,14 +1,21 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { t } from '@/i18n'
 
-import { markAltDropUsed, showAltDropHint } from './altDropHint'
+import type * as AltDropHintModule from './altDropHint'
+
+type AltDropHint = typeof AltDropHintModule
 
 describe('altDropHint', () => {
-  beforeEach(() => {
+  let showAltDropHint: AltDropHint['showAltDropHint']
+  let markAltDropUsed: AltDropHint['markAltDropUsed']
+
+  beforeEach(async () => {
     safeLocalStorage.removeItem('Comfy.AltDropHint.ShownCount')
+    vi.resetModules()
+    ;({ showAltDropHint, markAltDropUsed } = await import('./altDropHint'))
   })
 
   it('shows a short info hint that dismisses itself', () => {
@@ -38,6 +45,26 @@ describe('altDropHint', () => {
     markAltDropUsed()
     showAltDropHint()
 
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('replaces its own toast instead of stacking a second one', () => {
+    showAltDropHint()
+    showAltDropHint()
+
+    expect(useToast().toasts).toHaveLength(1)
+  })
+
+  it('keeps the limit when storage rejects writes', () => {
+    vi.spyOn(safeLocalStorage, 'setItem').mockReturnValue('failed')
+    for (let i = 0; i < 5; i++) {
+      showAltDropHint()
+      useToast().toasts.forEach((toast) => useToast().dismiss(toast.id))
+    }
+    expect(useToast().toasts).toEqual([])
+
+    markAltDropUsed()
+    showAltDropHint()
     expect(useToast().toasts).toEqual([])
   })
 })
