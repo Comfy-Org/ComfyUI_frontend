@@ -246,12 +246,14 @@ items.findLast((item) => item > 1)
 items.findLastIndex((item) => item > 1)
 `
   },
-  ...['arrayPackage.ts', 'arrayPackage.test.ts'].map((name) => ({
-    file: path.join(probeDirs.package, 'src', name),
-    source: `const items = [1, 2]
+  ...['arrayPackage.ts', 'arrayPackage.tsx', 'arrayPackage.test.ts'].map(
+    (name) => ({
+      file: path.join(probeDirs.package, 'src', name),
+      source: `const items = [1, 2]
 items.findLastIndex((item) => item > 1)
 `
-  })),
+    })
+  ),
   {
     file: path.join(probeDirs.source, 'arrayCopy.vue'),
     source: `<script setup lang="ts">
@@ -589,7 +591,8 @@ describe('restricted syntax rules', () => {
       ['arrayCopy.ts', 15],
       ['arrayCopy.ts', 16],
       ['arrayCopy.vue', 2],
-      ['arrayPackage.ts', 2]
+      ['arrayPackage.ts', 2],
+      ['arrayPackage.tsx', 2]
     ])
     expect(arrayFindings.every(({ severity }) => severity === 'error')).toBe(
       true
