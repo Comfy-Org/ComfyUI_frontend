@@ -5004,9 +5004,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (this.canvas.width == 0 || this.canvas.height == 0) return
 
     if (readBrowserDpr() !== this.dpr) {
-      const viewport = measureViewportFromElement(this.canvas)
-      if (viewport.cssWidth > 0 && viewport.cssHeight > 0) {
-        applyViewport(viewport, this.canvas, this.bgcanvas, this)
+      const vp = measureViewportFromElement(this.canvas)
+      if (vp.cssWidth > 0 && vp.cssHeight > 0) {
+        applyLogicalCanvasStyle(this.canvas, vp.cssWidth, vp.cssHeight)
+        applyViewport(vp, this.canvas, this.bgcanvas, this)
         force_canvas = force_bgcanvas = true
       }
     }

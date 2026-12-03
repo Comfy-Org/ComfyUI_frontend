@@ -7,9 +7,7 @@ test.use({ deviceScaleFactor: 2 })
 
 async function crashGpuProcess({ page }: ComfyPage): Promise<void> {
   const browserCdp = await page.context().browser()!.newBrowserCDPSession()
-  await browserCdp.send('Browser.crashGpuProcess')
-  await browserCdp.detach()
-  await page.evaluate(() => {
+  const restored = page.evaluate(() => {
     const contextRestored = (el: HTMLElement) =>
       new Promise<void>((resolve) =>
         el.addEventListener('contextrestored', () => resolve(), { once: true })
@@ -17,6 +15,9 @@ async function crashGpuProcess({ page }: ComfyPage): Promise<void> {
     const { canvas, bgcanvas } = window.app!.canvas
     return Promise.all([canvas, bgcanvas].map(contextRestored))
   })
+  await browserCdp.send('Browser.crashGpuProcess')
+  await browserCdp.detach()
+  await restored
 }
 
 test(
