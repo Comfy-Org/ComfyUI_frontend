@@ -50,7 +50,7 @@
       />
     </div>
     <p
-      class="m-0 pt-6 text-center text-xs text-muted-foreground"
+      class="m-0 pt-6 text-center text-sm text-muted-foreground"
       data-testid="blank-canvas-agent-double-click-hint"
     >
       {{ t('blankCanvasAgent.doubleClickHint') }}
