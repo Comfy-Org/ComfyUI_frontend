@@ -9,6 +9,7 @@ import type {
   BillingOperationReceipt,
   BillingOperationState,
   BillingResult,
+  FailedBillingOperation,
   PendingBillingOperation,
   SavedPaymentMethod,
   SucceededBillingOperation,
@@ -1332,6 +1333,82 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       purchaseId: 'tpp_1',
       payment: { savedPaymentMethodId: 'pm_visa' }
     })
+  })
+
+  it('offers the original amount after a carried balance and lets the customer retry an unreadable purchase', async () => {
+    const operation: FailedBillingOperation = {
+      ...pendingOperation('op_topup'),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      carriedBalancePurchaseCents: 2500
+    }
+    const { fake, purchase, readTopupPurchase } = renderPurchase(
+      purchaseRead('open'),
+      { topup: { status: 'declined', operation } }
+    )
+    const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_carry'
+    const hosted = vi
+      .spyOn(fake.client.topup, 'createHostedTopupCheckout')
+      .mockResolvedValue({ status: 'ok', url: checkoutUrl })
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {})
+    await screen.findByText('Add credits · Acme Team')
+    await userEvent.click(payButton())
+
+    const fallback = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    expect(hosted).not.toHaveBeenCalled()
+    readTopupPurchase.mockResolvedValueOnce({
+      status: 'error',
+      code: 'REQUEST_FAILED'
+    })
+
+    await userEvent.click(fallback)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "Payment couldn't be processed"
+    )
+    expect(hosted).not.toHaveBeenCalled()
+
+    purchase.read = purchaseRead('open', 'op_topup')
+    await userEvent.click(fallback)
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(checkoutUrl))
+    expect(hosted).toHaveBeenCalledExactlyOnceWith({
+      amountCents: 2500,
+      returnUrl: `${window.location.origin}/return/topup`
+    })
+    expect(fake.createInteractiveTopup).toHaveBeenCalledOnce()
+  })
+
+  it('does not open hosted checkout if another tab paid the purchase', async () => {
+    const operation: FailedBillingOperation = {
+      ...pendingOperation('op_topup'),
+      phase: 'failed',
+      declineReason: 'generic',
+      retryable: false,
+      carriedBalancePurchaseCents: 2500
+    }
+    const { fake, purchase } = renderPurchase(purchaseRead('open'), {
+      topup: { status: 'declined', operation }
+    })
+    const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
+    await screen.findByText('Add credits · Acme Team')
+    await userEvent.click(payButton())
+
+    const fallback = await screen.findByRole('button', {
+      name: 'Continue to Stripe Checkout'
+    })
+    purchase.read = purchaseRead('paid', 'op_newer')
+    fake.recover.mockResolvedValue({
+      status: 'ok',
+      value: succeededOperation('op_newer')
+    })
+    await userEvent.click(fallback)
+
+    await waitFor(() => expect(fallback).not.toBeInTheDocument())
+    expect(hosted).not.toHaveBeenCalled()
   })
 
   it.for<{ name: string; read: TopupPurchaseResult; heading: string }>([
