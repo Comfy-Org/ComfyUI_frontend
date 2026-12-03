@@ -74,14 +74,21 @@ describe('buildErrorReportForHandoff', () => {
     expect(report).toBe('REPORT(first)\n\n---\n\nREPORT(second)')
   })
 
-  it('falls back to the summary when the inputs cannot be gathered', async () => {
-    mocks.collectReportInputs.mockResolvedValue(undefined)
+  it('still reports when the inputs are only partial', async () => {
+    // generateErrorReport accepts a null workflow and null system stats, and a degraded report
+    // still carries the logs and traceback the inline summary drops. Suppressing it here would
+    // send less than the tolerant panel path does.
+    mocks.collectReportInputs.mockResolvedValue({
+      systemStats: null,
+      serverLogs: 'runtime limit exceeded',
+      workflow: null
+    })
 
     const report = await buildErrorReportForHandoff([
       card([{ message: 'boom', isRuntimeError: true }])
     ])
 
-    expect(report).toBeUndefined()
+    expect(report).toBe('REPORT(boom)')
   })
 
   it('drops a section that throws rather than losing the whole report', async () => {

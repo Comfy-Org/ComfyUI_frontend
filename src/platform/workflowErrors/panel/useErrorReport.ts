@@ -18,24 +18,27 @@ import type { ErrorCardData } from './types'
 /** Fallback exception type for error reports when the backend does not provide one. Not i18n'd: used in diagnostic reports only. */
 const FALLBACK_EXCEPTION_TYPE = 'Runtime Error'
 
-/** Inputs a diagnostic report needs beyond the error itself, fetched once per report batch. */
-interface SharedReportInputs {
-  systemStats: SystemStats
+/**
+ * Inputs a diagnostic report needs beyond the error itself. Every field is nullable because the
+ * report is deliberately tolerant: a missing system-stats fetch or an unserializable graph
+ * degrades the report rather than suppressing it, which is why `ErrorReportData` accepts null
+ * for both.
+ */
+export interface SharedReportInputs {
+  systemStats: SystemStats | null
   serverLogs: string
-  workflow: ISerialisedGraph
+  workflow: ISerialisedGraph | null
 }
 
 /**
- * Gathers the system stats, server logs and serialized workflow a report needs. Returns
- * undefined when any of them is unavailable, because a report missing its logs or workflow is
- * the trimmed payload this is meant to replace.
+ * Gathers the system stats, server logs and serialized workflow a report needs, returning
+ * whatever could be collected. Never fails: a partial report is more useful than none, and the
+ * caller cannot tell the difference anyway because `generateErrorReport` handles the nulls.
  *
- * Exported so the agent handoff builds its attached report from the same inputs the panel
- * displays, rather than assembling a second, drifting copy (ADR-AGENT-ERRORS-0059).
+ * Exported so the agent's attached report is built from the same inputs the panel displays,
+ * rather than a second assembly that drifts from this one (ADR-AGENT-ERRORS-0059).
  */
-export async function collectReportInputs(): Promise<
-  SharedReportInputs | undefined
-> {
+export async function collectReportInputs(): Promise<SharedReportInputs> {
   const systemStatsStore = useSystemStatsStore()
   if (!systemStatsStore.systemStats) {
     if (systemStatsStore.isLoading) {
@@ -45,23 +48,24 @@ export async function collectReportInputs(): Promise<
         await systemStatsStore.refetchSystemStats()
       } catch (e) {
         console.warn('Failed to fetch system stats for error report:', e)
-        return undefined
       }
     }
   }
-  const systemStats = systemStatsStore.systemStats
-  if (!systemStats) return undefined
 
   const serverLogs = await api
     .getLogs()
     .catch(() => 'Failed to retrieve server logs')
 
-  try {
-    return { systemStats, serverLogs, workflow: useApp().rootGraph.serialize() }
-  } catch (e) {
-    console.warn('Failed to serialize workflow for error report:', e)
-    return undefined
-  }
+  const workflow = (() => {
+    try {
+      return useApp().rootGraph.serialize()
+    } catch (e) {
+      console.warn('Failed to serialize workflow for error report:', e)
+      return null
+    }
+  })()
+
+  return { systemStats: systemStatsStore.systemStats, serverLogs, workflow }
 }
 
 export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
@@ -93,15 +97,19 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
 
       if (runtimeErrors.length === 0) return
 
-      const inputs = await collectReportInputs()
-      if (!inputs || isCancelled()) return
-      const { systemStats, serverLogs: logs, workflow } = inputs
+      const {
+        systemStats,
+        serverLogs: logs,
+        workflow
+      } = await collectReportInputs()
+      if (isCancelled()) return
 
       for (const { error, idx } of runtimeErrors) {
         try {
           const report = generateErrorReport({
             exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
             exceptionMessage: error.message,
+            displayMessage: error.displayMessage,
             traceback: error.details,
             nodeId: card.nodeId,
             nodeType: card.title,

@@ -26,8 +26,9 @@ export async function buildErrorReportForHandoff(
   )
   if (runtime.length === 0) return undefined
 
+  // Never bails on partial inputs: `generateErrorReport` accepts a null workflow and null
+  // system stats, and a degraded report still carries the logs and traceback the summary drops.
   const inputs = await collectReportInputs()
-  if (!inputs) return undefined
 
   const sections = runtime.flatMap(({ card, error }) => {
     try {
@@ -35,6 +36,7 @@ export async function buildErrorReportForHandoff(
         generateErrorReport({
           exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
           exceptionMessage: error.message,
+          displayMessage: error.displayMessage,
           traceback: error.details,
           nodeId: card.nodeId,
           nodeType: card.title,

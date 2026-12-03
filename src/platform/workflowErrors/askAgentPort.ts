@@ -16,11 +16,13 @@ import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorCont
 export type AgentErrorReportProducer = () => Promise<string | undefined>
 
 export interface AskAgentOptions {
+  beforeAttach?: () => Promise<boolean>
   report?: AgentErrorReportProducer
 }
 
 export interface AskAgentPort {
   canAskAgent: Readonly<Ref<boolean>>
+  /** Attaches an Ask agent context; `beforeAttach` runs after consent and can cancel by resolving false. */
   askAgentAboutIssues(
     context: AgentErrorContext,
     options?: AskAgentOptions
