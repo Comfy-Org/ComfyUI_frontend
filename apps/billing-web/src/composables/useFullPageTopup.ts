@@ -223,20 +223,19 @@ export function useFullPageTopup() {
 
   let held: HeldAttempt | undefined
   let unsettledOperationId: string | undefined
-  const carriedBalanceOperation = shallowRef<string>()
+  const carriedBalanceOffer = shallowRef<{ id: string; amountCents: number }>()
   const offersCarriedBalanceCheckout = computed(
     () =>
       purchaseId !== undefined &&
-      carriedBalanceOperation.value !== undefined &&
+      carriedBalanceOffer.value !== undefined &&
       page.value.kind === 'capture'
   )
 
   function recordCarriedBalance(operation: BillingOperationState | undefined) {
-    carriedBalanceOperation.value =
+    carriedBalanceOffer.value =
       operation?.phase === 'failed' &&
-      amountCents !== undefined &&
-      operation.carriedBalancePurchaseCents === amountCents
-        ? operation.id
+      operation.hostedCheckoutAmountCents !== undefined
+        ? { id: operation.id, amountCents: operation.hostedCheckoutAmountCents }
         : undefined
   }
 
@@ -263,7 +262,7 @@ export function useFullPageTopup() {
   }
 
   function endPurchase(code: string) {
-    carriedBalanceOperation.value = undefined
+    carriedBalanceOffer.value = undefined
     if (page.value.kind === 'resolving')
       return dispatch({ type: 'notAllowed', server: { code } })
     dispatch({ type: 'reconciled', operation: undefined, follows: 'topup' })
@@ -592,20 +591,19 @@ export function useFullPageTopup() {
   }
 
   async function payCarriedBalanceCheckout() {
-    const operationId = carriedBalanceOperation.value
+    const offer = carriedBalanceOffer.value
     if (
       !offersCarriedBalanceCheckout.value ||
       !canPayHosted.value ||
-      amountCents === undefined ||
-      operationId === undefined
+      offer === undefined
     )
       return
     if (purchaseId === undefined) return
     const mine = ++payGeneration
     dispatch({ type: 'paySubmitted' })
-    return requestHostedCheckout(mine, amountCents, autoTopUp, {
+    return requestHostedCheckout(mine, offer.amountCents, autoTopUp, {
       purchaseId,
-      expectedBillingOpId: operationId
+      expectedBillingOpId: offer.id
     })
   }
 

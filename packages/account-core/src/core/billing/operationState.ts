@@ -1,15 +1,3 @@
-/**
- * One billing operation as the SDK sees it: a discriminated union over the
- * lifecycle a `billing_op_id` moves through, and the pure transition that
- * advances it. The identity is fixed at adoption and survives every
- * presentation change, so switching a checkout from the embedded challenge
- * to the hosted page (or back) is a transition on the same operation, never
- * a replacement one.
- *
- * The transition consumes the generated `BillingOpStatusResponse`. It reads
- * the coded `decline_reason` and `recovery_action`. It maps the known
- * carried-balance code to the original purchase amount and never exposes provider text.
- */
 import {
   zAcceptedAutoTopUpSettings,
   zBillingOpChargeBreakdown,
@@ -51,6 +39,11 @@ export const BillingOpStatusSchema = zBillingOpStatusResponse.extend({
   credits_added: wireCents.optional(),
   charge_breakdown: ChargeBreakdownSchema.optional(),
   plan: ReceiptPlanSchema.optional(),
+  topup_checkout_recovery:
+    zBillingOpStatusResponse.shape.topup_checkout_recovery
+      .unwrap()
+      .extend({ amount_cents: wireCents })
+      .optional(),
   topup_purchase_amount: zTopUpPurchaseAmount
     .extend({ amount_cents: wireCents })
     .optional()
@@ -165,7 +158,7 @@ export type PendingBillingOperation = BillingOperationIdentity & {
 
 export type FailedBillingOperation = BillingOperationIdentity & {
   readonly phase: 'failed'
-  readonly carriedBalancePurchaseCents?: number
+  readonly hostedCheckoutAmountCents?: number
   readonly declineReason: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
   readonly retryable: boolean
@@ -319,13 +312,11 @@ function failedOperation(
   return {
     ...identityOf(state),
     phase: 'failed',
-    ...(state.kind === 'topup' &&
-    status.error_message === 'topup_carried_invoice_balance' &&
-    status.topup_purchase_amount !== undefined
-      ? {
-          carriedBalancePurchaseCents: status.topup_purchase_amount.amount_cents
-        }
-      : {}),
+    ...(status.topup_checkout_recovery === undefined
+      ? {}
+      : {
+          hostedCheckoutAmountCents: status.topup_checkout_recovery.amount_cents
+        }),
     declineReason: status.decline_reason ?? 'generic',
     ...(status.recovery_action === undefined
       ? {}

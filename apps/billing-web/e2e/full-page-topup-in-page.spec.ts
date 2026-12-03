@@ -355,8 +355,8 @@ test('a $25 top-up blocked by a 26-cent invoice carry offers Stripe Checkout at 
       ...pendingOperation('op_topup'),
       status: 'failed',
       error_message: 'topup_carried_invoice_balance',
-      recovery_action: 'contact_support',
       retryable: false,
+      topup_checkout_recovery: { amount_cents: 2500, currency: 'usd' },
       topup_purchase_amount: { amount_cents: 2500, currency: 'usd' },
       completed_at: new Date().toISOString()
     }

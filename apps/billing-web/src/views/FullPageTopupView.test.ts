@@ -871,7 +871,7 @@ describe('FullPageTopupView paying once', () => {
         phase: 'failed',
         declineReason: 'generic',
         retryable: false,
-        carriedBalancePurchaseCents: 2500
+        hostedCheckoutAmountCents: 2500
       }
     })
 
@@ -1372,13 +1372,13 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     })
   })
 
-  it('offers the original amount after a carried balance and lets the customer retry an lost checkout response', async () => {
+  it('offers the original amount after a carried balance and lets the customer retry a lost checkout response', async () => {
     const operation: FailedBillingOperation = {
       ...pendingOperation('op_topup'),
       phase: 'failed',
       declineReason: 'generic',
       retryable: false,
-      carriedBalancePurchaseCents: 2500
+      hostedCheckoutAmountCents: 2500
     }
     const { fake } = renderPurchase(purchaseRead('open'), {
       topup: { status: 'declined', operation }
@@ -1425,7 +1425,7 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
       phase: 'failed',
       declineReason: 'generic',
       retryable: false,
-      carriedBalancePurchaseCents: 2500
+      hostedCheckoutAmountCents: 2500
     }
     const { fake, purchase } = renderPurchase(purchaseRead('open'), {
       topup: { status: 'declined', operation }
