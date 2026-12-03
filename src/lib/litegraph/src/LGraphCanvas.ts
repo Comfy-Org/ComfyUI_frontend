@@ -581,15 +581,16 @@ function withAppAddNodeItem<T>(
   event: CanvasPointerEvent
 ): (T | IContextMenuValue | null)[] {
   const appItem = graphMenuHooks.addNodeMenuItem?.(event)
-  if (!appItem) return values
-  return values.map((value) =>
-    value &&
-    typeof value === 'object' &&
-    'callback' in value &&
-    value.callback === LGraphCanvas.onMenuAdd
-      ? appItem
-      : value
+  const builtIn = values.find(
+    (value): value is IContextMenuValue =>
+      !!value &&
+      typeof value === 'object' &&
+      'callback' in value &&
+      value.callback === LGraphCanvas.onMenuAdd
   )
+  if (!appItem || !builtIn) return values
+  appItem.disabled = builtIn.disabled
+  return values.map((value) => (value === builtIn ? appItem : value))
 }
 
 function promptRenameLinkStack(

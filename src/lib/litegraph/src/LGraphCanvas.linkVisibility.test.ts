@@ -4,9 +4,14 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { i18n, loadLocale } from '@/i18n'
 import type {
   CanvasPointerEvent,
-  LGraphCanvas
+  IContextMenuValue
 } from '@/lib/litegraph/src/litegraph'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  LGraph,
+  LGraphCanvas,
+  LGraphNode,
+  LiteGraph
+} from '@/lib/litegraph/src/litegraph'
 import {
   clearLinkBadgeHitAreas,
   collapseLinkBadgeStacks,
@@ -312,6 +317,29 @@ describe('LGraphCanvas link visibility interactions', () => {
       ).toBe(false)
     }
   )
+
+  it('keeps the app Add Node item disabled when an extension disabled the built-in one', () => {
+    const { canvas } = createFixture()
+    const appAddNode: IContextMenuValue = { content: 'App Add Node' }
+    const showMenu = vi.fn()
+    Object.assign(graphMenuHooks, {
+      showMenu,
+      addNodeMenuItem: () => appAddNode
+    })
+    onTestFinished(() => {
+      graphMenuHooks.showMenu = undefined
+      graphMenuHooks.addNodeMenuItem = undefined
+    })
+    vi.spyOn(canvas, 'getCanvasMenuOptions').mockReturnValue([
+      { content: 'Add Node', callback: LGraphCanvas.onMenuAdd, disabled: true }
+    ])
+
+    canvas.processContextMenu(undefined, event)
+
+    expect(showMenu.mock.calls[0][0]).toEqual([
+      { content: 'App Add Node', disabled: true }
+    ])
+  })
 
   it('connects a node added from the app link menu to the link origin', () => {
     const { graph, canvas, link } = createFixture()
