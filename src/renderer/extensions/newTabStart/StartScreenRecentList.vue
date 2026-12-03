@@ -1,9 +1,9 @@
 <template>
   <section
-    class="flex w-full flex-col gap-1"
+    class="flex w-full flex-col gap-0.5"
     data-testid="new-tab-start-recent-list"
   >
-    <div class="flex items-center justify-between pr-2 pb-1 pl-1.5">
+    <div class="flex items-center justify-between pr-2 pl-1.5">
       <h2 :class="SECTION_LABEL">
         {{
           rows.length
@@ -15,7 +15,7 @@
         v-if="rows.length"
         variant="muted-textonly"
         size="md"
-        class="-mr-2 gap-1"
+        class="-my-1.5 -mr-2 gap-1"
         @click="emit('seeAllWorkflows')"
       >
         {{ t('newTabStart.seeAll') }}
