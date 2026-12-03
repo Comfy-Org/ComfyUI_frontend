@@ -30,6 +30,14 @@ function createHistoryJob(createTime: number, id: string): JobListItem {
   return createJob(id, 'completed', createTime)
 }
 describe('TaskItemImpl', () => {
+  it('treats a budget-held job as held and outside history', () => {
+    const task = new TaskItemImpl(createJob('held-1', 'held_budget'))
+
+    expect(task.displayStatus).toBe('Held')
+    expect(task.isHistory).toBe(false)
+    expect(task.isRunning).toBe(false)
+  })
+
   it('should exclude animated from flatOutputs', () => {
     const job = createHistoryJob(0, 'job-id')
     const taskItem = new TaskItemImpl(job, {

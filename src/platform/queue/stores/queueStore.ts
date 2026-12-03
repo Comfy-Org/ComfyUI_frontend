@@ -8,13 +8,16 @@ import { useExecutionStore } from '@/stores/executionStore'
 import { useJobModelDownloadStore } from '@/platform/queue/stores/jobModelDownloadStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 export const useQueueStore = defineStore('queue', () => {
   const runningTasks = shallowRef<TaskItemImpl[]>([])
   const pendingTasks = shallowRef<TaskItemImpl[]>([])
+  const heldTasks = shallowRef<TaskItemImpl[]>([])
   const historyTasks = shallowRef<TaskItemImpl[]>([])
   const hasFetchedHistorySnapshot = ref(false)
   const maxHistoryItems = ref(64)
   const isLoading = ref(false)
+  const { flags } = useFeatureFlags()
   const updateState = { inFlight: false, dirty: false }
   const hasDirtyUpdate = () => updateState.dirty
   const tasks = computed<TaskItemImpl[]>(
@@ -50,11 +53,44 @@ export const useQueueStore = defineStore('queue', () => {
     await currentUpdate
     await currentUpdate
   }
+  let heldSnapshot: TaskItemImpl[] = []
+  const heldRefresh = { inFlight: false, dirty: false }
+  const hasSkippedHeldRefresh = () => heldRefresh.dirty
+  function applyHeldSnapshot() {
+    const listedElsewhere = new Set(
+      [...runningTasks.value, ...pendingTasks.value, ...historyTasks.value].map(
+        (task) => task.jobId
+      )
+    )
+    heldTasks.value = heldSnapshot.filter(
+      (task) => !listedElsewhere.has(task.jobId)
+    )
+  }
+  async function refreshHeldTasks() {
+    if (heldRefresh.inFlight) {
+      heldRefresh.dirty = true
+      return
+    }
+    heldRefresh.inFlight = true
+    heldRefresh.dirty = false
+    try {
+      const held = await api.getHeldJobs()
+      heldSnapshot = held.map((job) => new TaskItemImpl(job))
+      applyHeldSnapshot()
+    } catch (error) {
+      console.error('Failed to fetch held jobs:', error)
+    } finally {
+      heldRefresh.inFlight = false
+      if (hasSkippedHeldRefresh()) void refreshHeldTasks()
+    }
+  }
   async function fetchQueueAndHistory() {
     updateState.inFlight = true
     updateState.dirty = false
     isLoading.value = true
     try {
+      const includeHeld = flags.workspaceBudgetsHardCapsEnabled
+      if (includeHeld) void refreshHeldTasks()
       const [queueResult, historyResult] = await Promise.allSettled([
         api.getQueue({ throwOnError: true }),
         api.getHistory(maxHistoryItems.value, { throwOnError: true })
@@ -116,6 +152,12 @@ export const useQueueStore = defineStore('queue', () => {
       } else {
         console.error('Failed to fetch history:', historyResult.reason)
       }
+      if (includeHeld) {
+        applyHeldSnapshot()
+      } else {
+        heldSnapshot = []
+        heldTasks.value = []
+      }
     } finally {
       isLoading.value = false
       updateState.inFlight = false
@@ -155,6 +197,7 @@ export const useQueueStore = defineStore('queue', () => {
   return {
     runningTasks,
     pendingTasks,
+    heldTasks,
     historyTasks,
     hasFetchedHistorySnapshot,
     maxHistoryItems,
