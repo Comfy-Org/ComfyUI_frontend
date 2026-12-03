@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -24,10 +24,15 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const heldJobActions = vi.hoisted(() => ({
   resumeJobs:
     vi.fn<(jobIds: string[]) => Promise<HeldJobsResumeOutcome | undefined>>(),
-  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>()
+  cancelJobs: vi.fn<(jobIds: string[]) => Promise<string[]>>(),
+  clearResult: vi.fn<() => void>()
 }))
+const lastResult = ref<{ resumed: number; stillHeld: number } | null>(null)
 vi.mock(import('@/platform/queue/composables/useHeldJobResume'), () => ({
-  useHeldJobResume: () => heldJobActions
+  useHeldJobResume: () => ({
+    ...heldJobActions,
+    lastResult: computed(() => lastResult.value)
+  })
 }))
 
 import QueueOverlayExpanded from '@/platform/queue/components/QueueOverlayExpanded.vue'
@@ -36,9 +41,11 @@ const QueueOverlayHeaderStub = {
   template: '<div />'
 }
 
-const JobFiltersBarStub = {
-  template: '<div />'
-}
+const JobFiltersBarStub = defineComponent({
+  props: { hasHeldJobs: { type: Boolean, default: false } },
+  template:
+    '<div data-testid="job-filters-bar-stub" :data-has-held-jobs="String(hasHeldJobs)" />'
+})
 
 const testJob: JobListItem = {
   id: 'job-1',
@@ -320,6 +327,204 @@ describe('QueueOverlayExpanded', () => {
       await user.click(screen.getByRole('button', { name: 'Cancel job' }))
 
       expect(await screen.findByText('1 selected')).toBeVisible()
+    })
+  })
+
+  describe('held jobs card', () => {
+    const heldItem = (id: string, canResume: boolean): JobListItem => ({
+      id,
+      title: 'On hold',
+      meta: 'Budget used up',
+      state: 'held',
+      canResume
+    })
+    const DISMISSED_KEY = 'Comfy.Queue.DismissedHeldJobIds'
+    const groupsOf = (items: JobListItem[]): JobGroup[] => [
+      { key: 'today', label: 'Today', items: [testJob, ...items] }
+    ]
+
+    function renderCard(items: JobListItem[]) {
+      const user = userEvent.setup()
+      const view = render(QueueOverlayExpanded, {
+        props: { ...defaultProps, displayedJobGroups: groupsOf(items) },
+        global
+      })
+      return { user, ...view }
+    }
+
+    beforeEach(() => {
+      localStorage.clear()
+      lastResult.value = null
+      heldJobActions.resumeJobs.mockClear()
+      heldJobActions.clearResult.mockReset()
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+    })
+
+    describe('when budget hard caps are off', () => {
+      beforeEach(() => {
+        vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
+          false
+      })
+
+      it('shows no held card and no mixed result', () => {
+        lastResult.value = { resumed: 1, stillHeld: 1 }
+        renderCard([heldItem('held-1', true)])
+
+        expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+        expect(screen.queryByText(/resumed/)).not.toBeInTheDocument()
+      })
+
+      it('hides the On hold tab even when held jobs are present', () => {
+        render(QueueOverlayExpanded, {
+          props: {
+            ...defaultProps,
+            hasHeldJobs: true,
+            displayedJobGroups: groupsOf([heldItem('held-1', true)])
+          },
+          global
+        })
+
+        expect(screen.getByTestId('job-filters-bar-stub')).toHaveAttribute(
+          'data-has-held-jobs',
+          'false'
+        )
+      })
+
+      it('never creates the dismissed held jobs storage', () => {
+        renderCard([heldItem('held-1', true)])
+
+        expect(localStorage.getItem(DISMISSED_KEY)).toBeNull()
+      })
+    })
+
+    it('shows the On hold tab when budget hard caps are on and jobs are held', () => {
+      render(QueueOverlayExpanded, {
+        props: {
+          ...defaultProps,
+          hasHeldJobs: true,
+          displayedJobGroups: groupsOf([heldItem('held-1', true)])
+        },
+        global
+      })
+
+      expect(screen.getByTestId('job-filters-bar-stub')).toHaveAttribute(
+        'data-has-held-jobs',
+        'true'
+      )
+    })
+
+    it('creates the dismissed held jobs storage when budget hard caps are on', () => {
+      renderCard([heldItem('held-1', true)])
+
+      expect(localStorage.getItem(DISMISSED_KEY)).toBe('[]')
+    })
+
+    it('shows no card when no held job is shown', () => {
+      renderCard([])
+
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+    })
+
+    it('counts the held jobs and resumes only the resumable ones with Resume all', async () => {
+      const { user } = renderCard([
+        heldItem('held-1', true),
+        heldItem('held-2', false),
+        heldItem('held-3', true)
+      ])
+
+      expect(screen.getByText('3 jobs on hold')).toBeVisible()
+      expect(
+        screen.getByText(
+          "Held jobs don't start on their own, even after a budget is raised or a new month starts. Resume them when you're ready."
+        )
+      ).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Resume all' }))
+
+      expect(heldJobActions.resumeJobs).toHaveBeenCalledWith([
+        'held-1',
+        'held-3'
+      ])
+    })
+
+    it('tells the caller to contact an owner when no held job can be resumed', () => {
+      renderCard([heldItem('held-1', false)])
+
+      expect(screen.getByText('1 job on hold')).toBeVisible()
+      expect(
+        screen.getByText(
+          "Held jobs don't start on their own. Contact a workspace owner to resume them."
+        )
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Resume all' })
+      ).not.toBeInTheDocument()
+    })
+
+    it('stays dismissed until a new job is held, across remounts', async () => {
+      const { user, rerender, unmount } = renderCard([
+        heldItem('held-1', true),
+        heldItem('held-2', true)
+      ])
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+      expect(heldJobActions.clearResult).toHaveBeenCalled()
+
+      await rerender({
+        displayedJobGroups: groupsOf([heldItem('held-1', true)])
+      })
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+
+      unmount()
+      renderCard([heldItem('held-1', true)])
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+    })
+
+    it('comes back after a dismiss when a new job is held', async () => {
+      const { user, rerender } = renderCard([heldItem('held-1', true)])
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+      expect(screen.queryByTestId('held-jobs-card')).not.toBeInTheDocument()
+
+      await rerender({
+        displayedJobGroups: groupsOf([
+          heldItem('held-1', true),
+          heldItem('held-2', true)
+        ])
+      })
+      expect(screen.getByText('2 jobs on hold')).toBeVisible()
+    })
+
+    it('dismisses a resume result without hiding a job held behind it', async () => {
+      lastResult.value = { resumed: 1, stillHeld: 0 }
+      heldJobActions.clearResult.mockImplementation(() => {
+        lastResult.value = null
+      })
+      const { user } = renderCard([heldItem('held-new', true)])
+      expect(screen.getByText('1 job resumed.')).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+
+      expect(screen.getByText('1 job on hold')).toBeVisible()
+    })
+
+    it('shows the mixed result title after a resume', () => {
+      lastResult.value = { resumed: 2, stillHeld: 1 }
+      renderCard([heldItem('held-3', true)])
+
+      expect(
+        screen.getByText('2 jobs resumed. 1 is still on hold.')
+      ).toBeVisible()
+      expect(
+        screen.queryByText(/Held jobs don't start on their own/)
+      ).not.toBeInTheDocument()
+    })
+
+    it('shows the result even when every job moved', () => {
+      lastResult.value = { resumed: 1, stillHeld: 0 }
+      renderCard([])
+
+      expect(screen.getByText('1 job resumed.')).toBeVisible()
     })
   })
 })
