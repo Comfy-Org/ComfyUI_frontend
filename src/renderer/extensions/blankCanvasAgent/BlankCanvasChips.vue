@@ -10,7 +10,7 @@
   >
     <Button
       variant="secondary"
-      :size="chipSize"
+      size="md"
       :class="chipTextClass"
       data-testid="blank-canvas-chip-templates"
       @click="emit('templates')"
@@ -20,13 +20,13 @@
     </Button>
     <BlankCanvasOpenFile
       as="chip"
-      :chip-size
+      chip-size="md"
       :chip-class="chipTextClass"
       @open="emit('openFile', $event)"
     />
     <Button
       variant="secondary"
-      :size="chipSize"
+      size="md"
       :class="chipTextClass"
       :tooltip="t('blankCanvasAgent.doubleClickHint')"
       data-testid="blank-canvas-chip-blank"
@@ -37,7 +37,7 @@
     </Button>
     <Button
       :variant="composing ? 'inverted' : 'secondary'"
-      :size="chipSize"
+      size="md"
       :class="composing ? undefined : chipTextClass"
       :aria-pressed="composing"
       data-testid="blank-canvas-chip-ask"
@@ -75,7 +75,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const { chipSize, chipText } = usePrototypeStates()
+const { chipText } = usePrototypeStates()
 // The DS has no filled button with muted text, so Muted overrides the
 // secondary variant's text colour.
 const chipTextClass = computed(() =>

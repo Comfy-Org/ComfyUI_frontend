@@ -90,7 +90,6 @@ const {
   sidePanel,
   thumbnailEdge,
   version,
-  chipSize,
   chipText
 } = usePrototypeStates()
 const open = ref(true)
@@ -148,18 +147,13 @@ const versionOptions = [
   { value: 'a', label: label('versionA') },
   { value: 'b', label: label('versionB') }
 ] as const
-const chipSizeOptions = [
-  { value: 'sm', label: label('chipSizeSmall') },
-  { value: 'md', label: label('chipSizeMedium') },
-  { value: 'lg', label: label('chipSizeLarge') }
-] as const
 const chipTextOptions = [
   { value: 'default', label: label('chipTextDefault') },
   { value: 'muted', label: label('chipTextMuted') }
 ] as const
 // Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
-const VERSION_B_ONLY = new Set(['chipSize', 'chipText'])
+const VERSION_B_ONLY = new Set(['chipText'])
 
 const allRows = computed(() => [
   {
@@ -168,13 +162,6 @@ const allRows = computed(() => [
     value: version.value,
     options: versionOptions,
     pick: picker(versionOptions, (next) => (version.value = next))
-  },
-  {
-    key: 'chipSize',
-    label: label('chipSize'),
-    value: chipSize.value,
-    options: chipSizeOptions,
-    pick: picker(chipSizeOptions, (next) => (chipSize.value = next))
   },
   {
     key: 'chipText',
