@@ -208,6 +208,47 @@ export function writePayload(
   return isDraftWritten(safeLocalStorage.write(key, JSON.stringify(payload)))
 }
 
+/** Reads the ids a workflow path has issued, or null when none are recorded. */
+export function readIssuedIds(workspaceId: string, path: string): unknown {
+  if (!isStorageReadable()) return null
+  try {
+    const json = safeLocalStorage.getItem(
+      StorageKeys.issuedIds(path, workspaceId)
+    )
+    return json === null ? null : JSON.parse(json)
+  } catch {
+    return null
+  }
+}
+
+/** Writes the ids a workflow path has issued. */
+export function writeIssuedIds(
+  workspaceId: string,
+  path: string,
+  issued: object
+): void {
+  if (!isStorageAvailable()) return
+  safeLocalStorage.write(
+    StorageKeys.issuedIds(path, workspaceId),
+    JSON.stringify(issued)
+  )
+}
+
+/** Deletes the ids recorded for a workflow path. */
+export function deleteIssuedIds(workspaceId: string, path: string): void {
+  safeLocalStorage.removeItem(StorageKeys.issuedIds(path, workspaceId))
+}
+
+/** Paths that have issued ids recorded in a workspace. */
+export function getIssuedIdPaths(workspaceId: string): string[] {
+  if (!isStorageReadable()) return []
+  const prefix = `${StorageKeys.prefixes.issuedIds}${workspaceId}:`
+  return safeLocalStorage
+    .keys()
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => key.slice(prefix.length))
+}
+
 /**
  * Deletes a draft payload from localStorage.
  */

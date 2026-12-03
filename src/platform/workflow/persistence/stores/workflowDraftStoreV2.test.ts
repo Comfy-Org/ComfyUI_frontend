@@ -960,6 +960,106 @@ describe('workflowDraftStoreV2', () => {
     })
   })
 
+  describe('issued ids', () => {
+    const path = 'workflows/issued.json'
+    const issued = (
+      lastNodeId: number,
+      lastLinkId = 0,
+      lastGroupId = 0,
+      lastRerouteId = 0
+    ) => ({ lastNodeId, lastLinkId, lastGroupId, lastRerouteId })
+
+    it('recalls nothing for a path that never issued ids', () => {
+      expect(useWorkflowDraftStoreV2().getIssuedIds(path)).toBeNull()
+    })
+
+    it('keeps the highest of each counter across records', () => {
+      const store = useWorkflowDraftStoreV2()
+
+      store.rememberIssuedIds(path, issued(10, 3, 5, 1))
+      store.rememberIssuedIds(path, issued(9, 7, 2, 4))
+
+      expect(store.getIssuedIds(path)).toEqual(issued(10, 7, 5, 4))
+    })
+
+    it('keeps the record when the draft is removed', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft(path, '{}', { name: 'issued', isTemporary: false })
+
+      store.rememberIssuedIds(path, issued(10))
+      store.removeDraft(path)
+
+      expect(store.getIssuedIds(path)).toEqual(issued(10))
+    })
+
+    it('moves the record with a renamed workflow', () => {
+      const store = useWorkflowDraftStoreV2()
+      const renamed = 'workflows/renamed.json'
+      store.rememberIssuedIds(path, issued(10))
+      store.rememberIssuedIds(renamed, issued(4, 6))
+
+      store.moveDraft(path, renamed, 'renamed')
+
+      expect(store.getIssuedIds(path)).toBeNull()
+      expect(store.getIssuedIds(renamed)).toEqual(issued(10, 6))
+    })
+
+    it('keeps records apart per signed-in user', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.setAuthSubject('user-a')
+      store.rememberIssuedIds(path, issued(10))
+
+      store.setAuthSubject('user-b')
+
+      expect(store.getIssuedIds(path)).toBeNull()
+    })
+
+    it('drops the least recently raised path past the cap', () => {
+      vi.useFakeTimers()
+      const store = useWorkflowDraftStoreV2()
+
+      for (let i = 0; i <= 200; i++) {
+        vi.advanceTimersByTime(1)
+        store.rememberIssuedIds(`workflows/${i}.json`, issued(i + 1))
+      }
+
+      expect(store.getIssuedIds('workflows/0.json')).toBeNull()
+      expect(store.getIssuedIds('workflows/1.json')).toEqual(issued(2))
+      expect(store.getIssuedIds('workflows/200.json')).toEqual(issued(201))
+    })
+
+    it('keeps every other record when renaming at the cap', () => {
+      vi.useFakeTimers()
+      const store = useWorkflowDraftStoreV2()
+      for (let i = 0; i < 200; i++) {
+        vi.advanceTimersByTime(1)
+        store.rememberIssuedIds(`workflows/${i}.json`, issued(i + 1))
+      }
+
+      store.moveDraft('workflows/199.json', 'workflows/renamed.json', 'renamed')
+
+      expect(store.getIssuedIds('workflows/0.json')).toEqual(issued(1))
+      expect(store.getIssuedIds('workflows/renamed.json')).toEqual(issued(200))
+    })
+
+    it.for([
+      ['not JSON', '{'],
+      ['not an object', '10'],
+      ['a counter that is not a number', '{"lastNodeId":"12"}'],
+      [
+        'a counter that cannot become a number',
+        '{"lastNodeId":{"toString":null}}'
+      ]
+    ])('ignores a stored record that is %s', ([, stored]) => {
+      const store = useWorkflowDraftStoreV2()
+      localStorage.setItem(StorageKeys.issuedIds(path, WORKSPACE), stored)
+
+      store.rememberIssuedIds(path, issued(4))
+
+      expect(store.getIssuedIds(path)).toEqual(issued(4))
+    })
+  })
+
   describe('reset', () => {
     it('clears in-memory cache', () => {
       const store = useWorkflowDraftStoreV2()
