@@ -430,7 +430,7 @@ describe(noticeMissingNodes, () => {
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
   })
 
-  it('opens the dialog on its own once per page for the same missing nodes, and again for others', async () => {
+  it('opens the dialog on its own once per page, and leaves a later workflow with other missing nodes to the error overlay', async () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
     await noticeMissingNodes(UNSUPPORTED, markFor)
@@ -444,7 +444,7 @@ describe(noticeMissingNodes, () => {
     workflowMissing(others)
     await noticeMissingNodes(others, markFor)
 
-    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(2)
+    expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
     expect(useExecutionErrorStore().isErrorOverlayOpen).toBe(true)
   })
 
