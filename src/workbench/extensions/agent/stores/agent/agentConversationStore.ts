@@ -892,14 +892,12 @@ export const useAgentConversationStore = defineStore(
       return undefined
     }
 
-    function submittedAskAnswer(
-      askId: string,
-      owner?: string
-    ): AgentAnswerRequest | undefined {
-      const submitted = submittedAskAnswers.get(askId)
-      if (owner !== undefined && submitted?.owner !== threadKey(owner))
-        return undefined
-      return submitted?.answer
+    function submittedAskAnswer(askId: string): AgentAnswerRequest | undefined {
+      return submittedAskAnswers.get(askId)?.answer
+    }
+
+    function isAskAwaitingResolution(askId: string): boolean {
+      return submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
     }
 
     function submittedAskKind(
@@ -1865,7 +1863,7 @@ export const useAgentConversationStore = defineStore(
       const owner = threadKey()
       for (const message of messages)
         for (const askId of pendingAskIdsOf(message))
-          if (submittedAskAnswer(askId, owner) !== undefined)
+          if (submittedAskAnswers.get(askId)?.owner === owner)
             setAskAnswering(askId, true)
     }
 
@@ -2133,6 +2131,7 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering,
       recordAskAnswer,
       submittedAskAnswer,
+      isAskAwaitingResolution,
       submittedAskKind,
       submittedAskMessageId,
       submittedAskMinSelections,
