@@ -151,10 +151,11 @@ describe(noticeMissingNodes, () => {
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET }
       },
       {
-        finds: 'a deployment it could not check and none that runs it',
+        finds:
+          'a deployment that stays unknown after its re-checks and none that runs it',
         marks: {
           'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown' }
+          'dep-stopped': { kind: 'unknown', final: true }
         }
       }
     ] satisfies {
@@ -175,6 +176,13 @@ describe(noticeMissingNodes, () => {
       {
         finds: 'that only a deployment that is not ready runs it',
         marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
+      },
+      {
+        finds: 'a deployment it is still checking again',
+        marks: {
+          'dep-1': LACKS_BIREFNET,
+          'dep-stopped': { kind: 'unknown' }
+        }
       }
     ] satisfies {
       finds: string
