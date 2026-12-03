@@ -1,16 +1,14 @@
-# ADR-NODE-MENU-0002: Produce core actions before extension mutations
+# ADR-NODE-MENU-produce-core-actions-before-extension-mutations: Produce core actions before extension mutations
 
 Date: 2026-11-17
 
 ## Status
 
-Superseded
-
-Superseded by ADR-NODE-MENU-0003.
-
-Supersedes ADR-NODE-MENU-0001.
+Superseded by [ADR-NODE-MENU-run-legacy-node-menu-callbacks-in-vue](NODE-MENU-run-legacy-node-menu-callbacks-in-vue.md)
 
 ## Context
+
+This ADR supersedes ADR-NODE-MENU-action-identity-for-menu-assembly.
 
 Extensions can remove, reorder, wrap, or replace menu actions. Rebuilding core
 sections after extension hooks discards those edits. Callback identity cannot

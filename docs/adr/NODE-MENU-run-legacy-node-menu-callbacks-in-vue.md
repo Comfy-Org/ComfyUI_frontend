@@ -1,4 +1,4 @@
-# ADR-NODE-MENU-0003: Run legacy node menu callbacks in the Vue menu
+# ADR-NODE-MENU-run-legacy-node-menu-callbacks-in-vue: Run legacy node menu callbacks in the Vue menu
 
 Date: 2026-11-25
 
@@ -6,12 +6,12 @@ Date: 2026-11-25
 
 Proposed
 
-Supersedes the renderer decision of ADR-NODE-MENU-0002. Its decision to produce
-core actions before extension mutations still holds.
-
 ## Context
 
-ADR-NODE-MENU-0002 rendered the complete node menu natively whenever any item
+This ADR supersedes the renderer decision of ADR-NODE-MENU-produce-core-actions-before-extension-mutations. Its decision to produce
+core actions before extension mutations still holds.
+
+ADR-NODE-MENU-produce-core-actions-before-extension-mutations rendered the complete node menu natively whenever any item
 had an undeclared callback. Most custom node packs add such callbacks, so most
 users with extensions saw the legacy menu. Moving a pack to the Vue menu
 required a release that imported a frontend-only declaration.
@@ -35,7 +35,7 @@ closes; it receives no parent menu.
 
 ## Alternatives and consequences
 
-Native fallback (ADR-NODE-MENU-0002) kept every legacy contract but hid the Vue
+Native fallback (ADR-NODE-MENU-produce-core-actions-before-extension-mutations) kept every legacy contract but hid the Vue
 menu behind an opt-in declaration. Running callbacks during projection would
 reveal imperative children but has side effects before the user chooses.
 

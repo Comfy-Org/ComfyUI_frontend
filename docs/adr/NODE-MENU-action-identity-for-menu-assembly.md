@@ -4,9 +4,7 @@ Date: 2026-11-15
 
 ## Status
 
-Superseded
-
-Superseded by ADR-NODE-MENU-0002.
+Superseded by [ADR-NODE-MENU-produce-core-actions-before-extension-mutations](NODE-MENU-produce-core-actions-before-extension-mutations.md)
 
 ## Context
 

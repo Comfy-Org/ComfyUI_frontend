@@ -1,4 +1,4 @@
-# ADR-BILLING-0064: Manual Top-up Maximum Is Served per Workspace
+# ADR-BILLING-manual-top-up-max-is-served-per-workspace: Manual Top-up Maximum Is Served per Workspace
 
 Date: 2026-11-28
 

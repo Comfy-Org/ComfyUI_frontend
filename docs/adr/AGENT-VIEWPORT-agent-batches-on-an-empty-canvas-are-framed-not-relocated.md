@@ -1,4 +1,4 @@
-# ADR-AGENT-VIEWPORT-0062: An agent batch on an empty canvas is framed, not relocated
+# ADR-AGENT-VIEWPORT-agent-batches-on-an-empty-canvas-are-framed-not-relocated: An agent batch on an empty canvas is framed, not relocated
 
 Date: 2026-11-26
 
@@ -23,7 +23,7 @@ reaches the canvas and the user still cannot see it. Reported on 2026-10-20 —
 nine template nodes applied to the correct bound tab at y 4850–5930, every
 apply successful, canvas visibly empty — and reproducible today.
 
-`ADR-CRDT-PLACEMENT-0035` deliberately exempts an empty canvas from
+`ADR-CRDT-PLACEMENT-agent-inserted-nodes-land-near-existing-content` deliberately exempts an empty canvas from
 repositioning so that an agent-inserted template keeps the layout its author
 baked in, "matching the human template flow". The exemption is right and the
 comparison is incomplete: the human template flow keeps that layout **and
@@ -58,7 +58,7 @@ actually started a camera move.
 
 Everything outside that intersection is unchanged. A batch landing beside
 content the user is already looking at does not move the camera:
-`ADR-CRDT-PLACEMENT-0035` has already parked it next to that content, and
+`ADR-CRDT-PLACEMENT-agent-inserted-nodes-land-near-existing-content` has already parked it next to that content, and
 taking the camera off what someone was working on is a worse defect than the
 one being fixed. An unmeasured camera does not frame either — an unknown
 viewport is not evidence that the batch is invisible, and a wrong move costs
@@ -114,7 +114,7 @@ graph retries.
 
 ## Alternatives considered
 
-### Reposition the batch instead: relax `ADR-CRDT-PLACEMENT-0035`'s empty-canvas exemption
+### Reposition the batch instead: relax `ADR-CRDT-PLACEMENT-agent-inserted-nodes-land-near-existing-content`'s empty-canvas exemption
 
 Rejected, and not merely because it reverses a ratified decision.
 
@@ -191,7 +191,7 @@ owns.
   camera is local, ephemeral, FE-owned view state, so no replication invariant
   is engaged; follow-up work in this class cannot cite this decision as
   precedent for writing layout from view state.
-- `ADR-CRDT-PLACEMENT-0035` keeps its exemption, and its rationale is now
+- `ADR-CRDT-PLACEMENT-agent-inserted-nodes-land-near-existing-content` keeps its exemption, and its rationale is now
   complete rather than half-implemented.
 - Proof is black-box and stays that way:
   `browser_tests/tests/agent/agentEmptyCanvasBatchIsFramed.spec.ts` asserts

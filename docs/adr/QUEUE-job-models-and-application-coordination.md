@@ -1,4 +1,4 @@
-# ADR-QUEUE-0057: Job models and application coordination
+# ADR-QUEUE-job-models-and-application-coordination: Job models and application coordination
 
 Date: 2026-11-14
 

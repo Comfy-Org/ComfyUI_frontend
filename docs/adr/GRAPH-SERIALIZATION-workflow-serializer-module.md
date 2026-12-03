@@ -1,4 +1,4 @@
-# ADR-GRAPH-SERIALIZATION-0065: Workflow serializer module
+# ADR-GRAPH-SERIALIZATION-workflow-serializer-module: Workflow serializer module
 
 Date: 2026-11-30
 
@@ -14,7 +14,7 @@ and wrote app-owned `extra` fields, such as link presentation, so app
 features accumulated in `LGraph.ts`.
 `graph.serialize()` itself is an extension contract: extensions patch it, and
 the per-workflow compatibility bridge
-([ADR-GRAPH-DOCUMENT-0045](GRAPH-DOCUMENT-0045-per-workflow-lgraph-instances.md))
+([ADR-GRAPH-DOCUMENT-per-workflow-lgraph-instances](GRAPH-DOCUMENT-per-workflow-lgraph-instances.md))
 re-applies those patches to every root graph.
 
 ## Decision
@@ -29,7 +29,7 @@ than its own document function, so extension patches still apply and
 
 The serializer never imports `LGraph`. It takes entity types from
 `@comfyorg/graph-model/entityRegistry`
-([ADR-TYPES-LITEGRAPH-0044](TYPES-LITEGRAPH-0044-exact-entity-types-without-import-cycles.md)),
+([ADR-TYPES-LITEGRAPH-exact-entity-types-without-import-cycles](TYPES-LITEGRAPH-exact-entity-types-without-import-cycles.md)),
 imports litegraph runtime values from their own modules rather than the
 barrel, and owns the schema version as `GRAPH_SCHEMA_VERSION`, which
 `LGraph.serialisedSchemaVersion` reads. This keeps the `LGraph` → serializer

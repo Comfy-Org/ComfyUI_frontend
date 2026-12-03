@@ -1,4 +1,4 @@
-# ADR-THEME-EXTENSIONS-0061: Extensions provide themes through four extension points
+# ADR-THEME-EXTENSIONS-extensions-provide-themes-through-four-extension-points: Extensions provide themes through four extension points
 
 Date: 2026-11-22
 
@@ -32,7 +32,7 @@ An extension cannot ship a theme of the same kind, for four reasons:
   Separate code draws the snapping animation shown when a link is released
   near a slot, so that animation ignores the style.
 
-ADR-THEME-DOMAIN-0055 already treats the palette file format and the legacy
+ADR-THEME-DOMAIN-theme-presets-and-runtime-targets already treats the palette file format and the legacy
 `colorPalette` API as extension contracts. This decision extends that contract.
 
 ## Decision
@@ -55,7 +55,7 @@ core is the first consumer of the API.
    `loadCustomThemePresets` for custom palettes. That write-back resets the
    setting to the default, which would erase the selection whenever an
    extension registers after startup, as late custom nodes do
-   (ADR-EXTENSION-LOADING-0048), or fails to load once.
+   (ADR-EXTENSION-LOADING-late-custom-nodes-turn-on-after-the-editor-opens), or fails to load once.
 
    Core rejects a provided id that matches a built-in palette. When two
    extensions provide the same id, the first registration wins. Each
@@ -75,7 +75,7 @@ core is the first consumer of the API.
 2. **Stylesheet by URL.** The URL sits beside the preset, in the
    `stylesheetUrl` of the extension's `themes` entry. The preset's
    `stylesheet` stays the id that becomes `data-theme`, so the palette format
-   from ADR-THEME-DOMAIN-0055 does not change, and exporting a provided theme
+   from ADR-THEME-DOMAIN-theme-presets-and-runtime-targets does not change, and exporting a provided theme
    writes no URL. While that theme is active, core imports the URL into the
    `presets` cascade layer. Core removes it when the next theme commits, not
    when the switch starts.
@@ -101,7 +101,7 @@ core is the first consumer of the API.
 
    `LINK_STYLE` becomes an open string that core looks up in the registry, and
    an unknown name draws solid links. This is the one change this decision
-   makes to the palette format from ADR-THEME-DOMAIN-0055: the key widens from
+   makes to the palette format from ADR-THEME-DOMAIN-theme-presets-and-runtime-targets: the key widens from
    a fixed set of names to any string, and every existing value stays valid.
    A frontend from before this change rejects a palette that names a
    registered style, so such a palette needs a current frontend.
@@ -120,7 +120,7 @@ hook contract, then the link registry.
   presets into user data, errors on every reload after the first, and outlives
   the extension.
 - Put the URL in the preset, with `stylesheet` taking `{ id, url }`. That
-  changes the palette format from ADR-THEME-DOMAIN-0055, older frontends
+  changes the palette format from ADR-THEME-DOMAIN-theme-presets-and-runtime-targets, older frontends
   reject the new shape, and exporting the palette writes a URL that only
   resolves while that extension is installed.
 - Reject a provided id that matches a saved user palette. An extension that

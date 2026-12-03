@@ -1,4 +1,4 @@
-# ADR-MESSAGING-ARBITER-0066: One pushed slot across tabs, and attempt events
+# ADR-MESSAGING-ARBITER-one-pushed-slot-across-tabs-and-attempt-events: One pushed slot across tabs, and attempt events
 
 Date: 2026-12-01
 
@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-ADR-MESSAGING-ARBITER-0061 decides one pushed message per moment inside one tab. Two open
+ADR-MESSAGING-ARBITER-one-pure-decision-for-pushed-messages decides one pushed message per moment inside one tab. Two open
 tabs can still each decide "show" from the same unspent daily push, and
 issue #22003 asks for lifecycle telemetry that separates eligibility from a
 real render, with an event ID and an attempt ID and one final outcome per

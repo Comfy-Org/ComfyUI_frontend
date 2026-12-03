@@ -1,4 +1,4 @@
-# ADR-MESSAGING-ARBITER-0069: Onboarding tours hold the pushed slot
+# ADR-MESSAGING-ARBITER-onboarding-tours-hold-the-pushed-slot: Onboarding tours hold the pushed slot
 
 Date: 2026-12-02
 
@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-ADR-MESSAGING-ARBITER-0066 adds one cross-tab pushed slot and attempt
+ADR-MESSAGING-ARBITER-one-pushed-slot-across-tabs-and-attempt-events adds one cross-tab pushed slot and attempt
 lifecycle events, with no callers. Issue #22003 lists the producer adapters
 in order; onboarding tours come first. Tours already decide for themselves
 when to start (trigger watchers in `onboardingTourStore`), and the release
