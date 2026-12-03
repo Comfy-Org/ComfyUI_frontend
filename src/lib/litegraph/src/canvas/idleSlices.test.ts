@@ -48,4 +48,43 @@ describe('idleSlices', () => {
 
     expect(work).not.toHaveBeenCalled()
   })
+
+  it('gives each slice at most 6 ms', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'performance'] })
+    vi.stubGlobal('requestIdleCallback', undefined)
+    let budget = 0
+    const slices = idleSlices((until) => {
+      budget = until - performance.now()
+      return false
+    })
+
+    slices.request()
+    vi.advanceTimersByTime(10)
+
+    expect(budget).toBeGreaterThanOrEqual(1)
+    expect(budget).toBeLessThanOrEqual(6)
+  })
+
+  it('stops when work cancels it, even if work was left', () => {
+    const work = vi.fn(() => {
+      slices.cancel()
+      return true
+    })
+    const slices = idleSlices(work)
+
+    slices.request()
+    vi.advanceTimersByTime(500)
+
+    expect(work).toHaveBeenCalledOnce()
+  })
+
+  it('checks again only every so often while work may not run', () => {
+    const ready = vi.fn(() => false)
+    const slices = idleSlices(() => false, ready)
+
+    slices.request()
+    vi.advanceTimersByTime(1000)
+
+    expect(ready.mock.calls.length).toBeLessThanOrEqual(11)
+  })
 })

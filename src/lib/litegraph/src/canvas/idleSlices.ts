@@ -1,5 +1,6 @@
 const SLICE_MS = 6
 const IDLE_TIMEOUT_MS = 50
+const NOT_READY_RETRY_MS = 100
 
 export interface IdleSlices {
   /** Asks for a slice of idle time; does nothing if one is already pending. */
@@ -20,15 +21,24 @@ export function idleSlices(
   ready: () => boolean = () => true
 ): IdleSlices {
   let pending: (() => void) | undefined
+  let generation = 0
 
   const run = (deadline?: IdleDeadline) => {
     pending = undefined
     if (!ready()) {
-      request()
+      retryLater()
       return
     }
+    const started = generation
     const budget = Math.min(SLICE_MS, deadline?.timeRemaining() ?? SLICE_MS)
-    if (work(performance.now() + Math.max(1, budget))) request()
+    const more = work(performance.now() + Math.max(1, budget))
+    if (more && started === generation) request()
+  }
+
+  function retryLater() {
+    if (pending) return
+    const handle = setTimeout(run, NOT_READY_RETRY_MS)
+    pending = () => clearTimeout(handle)
   }
 
   function request() {
@@ -45,6 +55,7 @@ export function idleSlices(
   return {
     request,
     cancel() {
+      generation++
       pending?.()
       pending = undefined
     }

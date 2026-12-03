@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { nodeLook } from '@/lib/litegraph/src/canvas/nodeLook'
+import { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
 import {
   createMockCanvasRenderingContext2D,
   createTestCanvas
@@ -15,6 +16,8 @@ function createNode(graph: LGraph): LGraphNode {
   node.addWidget('number', 'steps', 20, null)
   node.addInput('model', 'MODEL')
   node.addOutput('latent', 'LATENT')
+  node.addWidget('text', 'prompt', `${'a'.repeat(16)}X${'z'.repeat(16)}`, null)
+  node.badges.push(new LGraphBadge({ text: 'v1', fontSize: 12 }))
   graph.add(node)
   return node
 }
@@ -101,6 +104,18 @@ describe('nodeLook', () => {
       }
     },
     {
+      change: 'the middle of a long widget text',
+      apply: (node: LGraphNode) => {
+        node.widgets![1].value = `${'a'.repeat(16)}Y${'z'.repeat(16)}`
+      }
+    },
+    {
+      change: 'a badge font size',
+      apply: (node: LGraphNode) => {
+        node.badges[0] = new LGraphBadge({ text: 'v1', fontSize: 24 })
+      }
+    },
+    {
       change: 'execution progress',
       apply: (node: LGraphNode) => {
         node.progress = 0.5
@@ -111,5 +126,14 @@ describe('nodeLook', () => {
     const before = nodeLook(canvas, node)
     apply(node)
     expect(nodeLook(canvas, node)).not.toBe(before)
+  })
+
+  it('draws a node whose widget value cannot be serialized live, without throwing', () => {
+    const node = createNode(graph)
+    const cyclic: Record<string, unknown> = {}
+    cyclic.self = cyclic
+    node.widgets![1].value = cyclic
+
+    expect(nodeLook(canvas, node)).not.toBe(nodeLook(canvas, node))
   })
 })

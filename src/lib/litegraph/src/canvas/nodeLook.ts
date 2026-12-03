@@ -6,15 +6,58 @@ import type {
 import { lookSignature } from '@/lib/litegraph/src/canvas/renderSignature'
 import type { LookPart } from '@/lib/litegraph/src/canvas/renderSignature'
 import { LGraphBadge } from '@/lib/litegraph/src/LGraphBadge'
-import { badgeRows } from '@/lib/litegraph/src/nodeBadgeDraw'
+import { badgeDrawObjects, badgeRows } from '@/lib/litegraph/src/nodeBadgeDraw'
 
-const TEXT_ENDS = 16
+const textHashes = new WeakMap<object, { text: string; hash: number }>()
+let unserializable = 0
 
-function valueParts(value: unknown): LookPart[] {
+function textHash(owner: object, text: string): number {
+  const last = textHashes.get(owner)
+  if (last?.text === text) return last.hash
+  const hash = lookSignature([text])
+  textHashes.set(owner, { text, hash })
+  return hash
+}
+
+function serialized(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return undefined
+  }
+}
+
+function valueParts(owner: object, value: unknown): LookPart[] {
   if (value == null || typeof value === 'number' || typeof value === 'boolean')
     return [String(value)]
-  const text = typeof value === 'string' ? value : JSON.stringify(value)
-  return [text.length, text.slice(0, TEXT_ENDS), text.slice(-TEXT_ENDS)]
+  const text = typeof value === 'string' ? value : serialized(value)
+  if (text === undefined) return [`unserializable ${++unserializable}`]
+  return [text.length, textHash(owner, text)]
+}
+
+function badgeParts(badge: LGraphBadge): LookPart[] {
+  const { icon } = badge
+  return [
+    badge.text,
+    badge.fgColor,
+    badge.bgColor,
+    badge.fontSize,
+    badge.padding,
+    badge.height,
+    badge.cornerRadius,
+    badge.xOffset,
+    badge.yOffset,
+    icon?.unicode,
+    icon?.fontFamily,
+    icon?.image?.src,
+    icon?.color,
+    icon?.bgColor,
+    icon?.fontSize,
+    icon?.size,
+    icon?.circlePadding,
+    icon?.xOffset,
+    icon?.yOffset
+  ]
 }
 
 /**
@@ -52,15 +95,19 @@ export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
   ]
   for (const [key, style] of Object.entries(node.strokeStyles)) {
     const stroke = style.call(node)
-    parts.push(key, stroke && JSON.stringify(stroke))
+    parts.push(key, stroke && serialized(stroke))
   }
-  for (const row of badgeRows(node)) parts.push(row.text, row.fgColor)
+  for (const badge of badgeDrawObjects(node, badgeRows(node)))
+    parts.push(...badgeParts(badge))
   for (const entry of node.badges) {
-    const badge = entry instanceof LGraphBadge ? entry : entry()
-    parts.push(badge.text, badge.fgColor, badge.bgColor)
+    parts.push(...badgeParts(entry instanceof LGraphBadge ? entry : entry()))
   }
   for (const image of node.imgs ?? [])
-    parts.push(...valueParts(image.src), image.complete, image.naturalWidth)
+    parts.push(
+      ...valueParts(image, image.src),
+      image.complete,
+      image.naturalWidth
+    )
   for (const button of node.title_buttons) parts.push(button.visible)
   for (const widget of node.widgets ?? []) {
     parts.push(
@@ -69,7 +116,7 @@ export function nodeLook(lgCanvas: LGraphCanvas, node: LGraphNode): number {
       widget.hidden,
       widget.disabled,
       widget.computedDisabled,
-      ...valueParts(widget.value)
+      ...valueParts(widget, widget.value)
     )
   }
   node.inputs.forEach((input, slot) =>
