@@ -76,12 +76,12 @@ describe('claimPushedSlot', () => {
     )
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY)).toEqual({
       day: DAY,
       pushedMessageId: 'whatsnew'
     })
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
   })
 
   it('charges a render to its confirmation day', async () => {
@@ -94,7 +94,7 @@ describe('claimPushedSlot', () => {
       })
     )
 
-    expect(claim.confirmRender('2026-12-02')).toBe(true)
+    expect(claim.confirmRender('2026-12-02')).toBe('confirmed')
     expect(store.read()).toEqual({
       day: '2026-12-02',
       pushedMessageId: 'midnight-announcement'
@@ -114,7 +114,8 @@ describe('claimPushedSlot', () => {
       })
     )
 
-    expect(claim.confirmRender('2026-12-02')).toBe(false)
+    expect(claim.confirmRender('2026-12-02')).toBe('budget_used')
+    await expect(claim.released).resolves.toBe('released')
     expect(store.read()).toEqual({
       day: '2026-12-02',
       pushedMessageId: 'earlier-announcement'
@@ -195,7 +196,7 @@ describe('claimPushedSlot', () => {
 
     await vi.advanceTimersByTimeAsync(1_000)
     await expect(claim.released).resolves.toBe('render_timeout')
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     const next = await claimPushedSlot(locks, store, {
@@ -292,7 +293,7 @@ describe('claimPushedSlot with failing storage', () => {
         budget: 'none'
       })
     )
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
   })
 
   it('leaves the claim unconfirmed when the spend cannot be saved', async () => {
@@ -312,11 +313,11 @@ describe('claimPushedSlot with failing storage', () => {
         budget: 'daily'
       })
     )
-    expect(claim.confirmRender()).toBe(false)
+    expect(claim.confirmRender()).toBe('refused')
     expect(readBudget(store, DAY).pushedMessageId).toBeUndefined()
 
     failWrite = false
-    expect(claim.confirmRender()).toBe(true)
+    expect(claim.confirmRender()).toBe('confirmed')
     expect(readBudget(store, DAY).pushedMessageId).toBe('whatsnew')
   })
 })

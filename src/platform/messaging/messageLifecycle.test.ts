@@ -65,6 +65,7 @@ describe('createAttemptTracker', () => {
     )
     expect(t.canRecord(eligible.attemptId, 'shown')).toBe(false)
     expect(t.canRecord(eligible.attemptId, 'deferred')).toBe(false)
+    expect(t.canRecord(eligible.attemptId, 'completed')).toBe(false)
   })
 
   it('never emits a render outcome without a shown event', () => {

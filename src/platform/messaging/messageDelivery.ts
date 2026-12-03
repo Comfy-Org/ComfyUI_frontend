@@ -4,6 +4,7 @@ import { claimPushedSlot } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   BudgetStore,
+  RenderConfirmation,
   SlotLocks,
   SlotRequest,
   SlotResult
@@ -51,7 +52,7 @@ export type DeliveryResult =
     }
 
 interface HeldSlot {
-  confirmRender: (day: string) => boolean
+  confirmRender: (day: string) => RenderConfirmation
   release: () => void
   released: Promise<'released' | 'render_timeout'>
 }
@@ -85,7 +86,12 @@ function createDeliveryAttempt(
       slot?.release()
       return false
     }
-    if (slot && !slot.confirmRender(localDay(at))) return false
+    const confirmation = slot?.confirmRender(localDay(at)) ?? 'confirmed'
+    if (confirmation === 'budget_used') {
+      cancel(at, 'deferred', confirmation)
+      return false
+    }
+    if (confirmation === 'refused') return false
     let event: LifecycleEvent | null = null
     try {
       event = tracker.record(attemptId, 'shown', at)

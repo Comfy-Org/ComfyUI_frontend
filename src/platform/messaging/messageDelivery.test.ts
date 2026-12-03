@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MessageEnvelope } from './messageArbiter'
 import { prepareMessageDelivery } from './messageDelivery'
@@ -299,6 +299,27 @@ describe('prepareMessageDelivery', () => {
     failWrite = false
     expect(attempt.confirmShown(NOW + 2)).toBe(true)
     expect(events.map((event) => event.kind)).toEqual(['eligible', 'shown'])
+  })
+
+  it('frees the slot and defers when the render day is already spent', async () => {
+    const { tracker, events } = harness()
+    const store = memoryStore()
+    const result = await prepareMessageDelivery(
+      tracker,
+      createTabLocalLocks(),
+      store,
+      { message: message('announcement'), at: NOW, day: DAY, budget: 'daily' }
+    )
+    assert(result.ready)
+    store.write({ day: DAY, pushedMessageId: 'earlier-message' })
+
+    expect(result.attempt.confirmShown(NOW)).toBe(false)
+
+    await expect(result.attempt.released).resolves.toBe('released')
+    expect(events.at(-1)).toMatchObject({
+      kind: 'deferred',
+      reason: 'budget_used'
+    })
   })
 
   it('does not spend when another tracker path already ended the attempt', async () => {

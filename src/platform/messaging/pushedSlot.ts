@@ -38,9 +38,14 @@ export interface SlotRequest {
   renderTimeoutMs?: number
 }
 
+export type RenderConfirmation = 'confirmed' | 'budget_used' | 'refused'
+
 interface SlotClaim {
-  /** Spends the budget on the render day; false if ended or not saved. */
-  confirmRender: (day?: string) => boolean
+  /**
+   * Spends the budget on the render day. `budget_used` frees the slot;
+   * `refused` means the claim ended, was confirmed, or could not be saved.
+   */
+  confirmRender: (day?: string) => RenderConfirmation
   /** Frees the slot. Safe to call more than once. */
   release: () => void
   /** Resolves when the slot is freed, by `release` or the render timeout. */
@@ -148,11 +153,13 @@ function holdSlot(
 
   onClaim({
     confirmRender: (day = request.day) => {
-      if (ended || rendered) return false
-      if (!saveSpend(store, request, day)) return false
+      if (ended || rendered) return 'refused'
+      const saved = saveSpend(store, request, day)
+      if (saved === 'budget_used') endWith('released')
+      if (saved !== 'confirmed') return saved
       rendered = true
       clearTimeout(timer)
-      return true
+      return saved
     },
     release: () => endWith('released'),
     released
@@ -164,15 +171,15 @@ function saveSpend(
   store: BudgetStore,
   request: SlotRequest,
   day: string
-): boolean {
-  if (request.budget === 'none') return true
+): RenderConfirmation {
+  if (request.budget === 'none') return 'confirmed'
   try {
     const budget = readBudget(store, day)
-    if (budgetSpent(budget, request.budget)) return false
+    if (budgetSpent(budget, request.budget)) return 'budget_used'
     store.write(spend(budget, request.budget, request.messageId))
-    return true
+    return 'confirmed'
   } catch {
-    return false
+    return 'refused'
   }
 }
 
