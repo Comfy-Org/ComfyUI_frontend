@@ -362,7 +362,10 @@ export function useErrorGroups(
     const map = new Map<string, LGraphNode>()
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return map
-    for (const execId of executionErrorStore.allErrorExecutionIds) {
+    for (const execId of [
+      ...executionErrorStore.allErrorExecutionIds,
+      ...Object.keys(executionErrorStore.lastNodeWarnings ?? {})
+    ]) {
       const node = getNodeByExecutionId(rootGraph, execId)
       if (node) map.set(execId, node)
     }
