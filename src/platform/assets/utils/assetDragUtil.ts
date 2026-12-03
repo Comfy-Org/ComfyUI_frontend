@@ -21,13 +21,13 @@ import type { DraggedAssetInfo } from '@/platform/assets/integration/assetDrop'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { getOutputSubfolder } from '@comfyorg/assets-core/metadata'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   is3DResult,
   isAudioResult,
   isImageResult,
   isVideoResult
-} from '@/utils/resultItem'
+} from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { getAssetStoredFilename } from './assetStoragePolicy'
 import { resolvePreviewUrl } from './assetPreviewUtil'
