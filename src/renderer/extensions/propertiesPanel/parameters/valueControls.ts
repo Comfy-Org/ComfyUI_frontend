@@ -1,31 +1,25 @@
 import { widgetLinkedUpstream } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetControlLink } from '@/stores/widgetValueStore'
 import type { UUID } from '@/utils/uuid'
 import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
+export interface ValueControl {
+  targetId: WidgetId
+  controlId: WidgetId
+}
 
 function isOnNodeOf(targetId: WidgetId, controlId: WidgetId): boolean {
   return parseWidgetId(targetId).nodeId === parseWidgetId(controlId).nodeId
 }
 
-function targetsByControl(
-  links: readonly WidgetControlLink[]
-): Map<WidgetId, WidgetId[]> {
-  const targets = new Map<WidgetId, WidgetId[]>()
-  for (const { controlId, targetId } of links) {
-    targets.set(controlId, [...(targets.get(controlId) ?? []), targetId])
-  }
-  return targets
-}
-
 /**
- * One link per control widget in a root graph that changes a value when the
- * workflow runs, to the widget it drives on its own node.
+ * One entry per control widget in a root graph that changes a value when the
+ * workflow runs, with the widget it drives on its own node.
  */
-export function activeValueControls(graphId: UUID): WidgetControlLink[] {
-  const links = useWidgetValueStore().getWidgetControls(graphId)
-  return [...targetsByControl(links)].flatMap(([controlId, targetIds]) => {
+export function activeValueControls(graphId: UUID): ValueControl[] {
+  const controls = useWidgetValueStore().getWidgetControls(graphId)
+  return [...controls].flatMap(([controlId, targetIds]) => {
     const hasUnlinkedTarget = targetIds.some((id) => !widgetLinkedUpstream(id))
     if (!hasUnlinkedTarget) return []
     const targetId =

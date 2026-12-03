@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 import { useWidgetComponents } from './widgetComponents'
 
@@ -61,10 +61,9 @@ export interface WidgetRenderState {
   tooltip?: string
 }
 
-export interface WidgetControlLink {
-  targetId: WidgetId
-  controlId: WidgetId
-}
+type WidgetControlTargets = ReadonlyMap<WidgetId, readonly WidgetId[]>
+
+const NO_CONTROL_TARGETS: WidgetControlTargets = new Map()
 
 interface WidgetRestorationState {
   positional: readonly WidgetValue[]
@@ -397,14 +396,23 @@ export const useWidgetValueStore = defineStore('widgetValue', () => {
     return controlId && isOnItsNode(controlId) ? controlId : undefined
   }
 
-  /** Every widget in a root graph that a control widget drives, with that control. */
-  function getWidgetControls(graphId: UUID): WidgetControlLink[] {
-    const widgets = graphWidgets.value.get(graphId)
-    if (!widgets) return []
-    return [...widgets.keys()].flatMap((targetId) => {
-      const controlId = getWidgetControl(targetId)
-      return controlId ? [{ targetId, controlId }] : []
-    })
+  const controlTargets = computed(() => {
+    const byGraph = new Map<UUID, Map<WidgetId, WidgetId[]>>()
+    for (const [graphId, widgets] of graphWidgets.value) {
+      const targets = new Map<WidgetId, WidgetId[]>()
+      for (const targetId of widgets.keys()) {
+        const controlId = getWidgetControl(targetId)
+        if (!controlId) continue
+        targets.set(controlId, [...(targets.get(controlId) ?? []), targetId])
+      }
+      byGraph.set(graphId, targets)
+    }
+    return byGraph
+  })
+
+  /** The widgets each control widget in a root graph drives, keyed by control. */
+  function getWidgetControls(graphId: UUID): WidgetControlTargets {
+    return controlTargets.value.get(graphId) ?? NO_CONTROL_TARGETS
   }
 
   /** Writes the given render facts for a widget, skipping the write when none changed. */
