@@ -98,6 +98,15 @@ import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
+type QueueItems = {
+  Running: JobListItem[]
+  Pending: JobListItem[]
+}
+
+interface QueueSnapshot extends QueueItems {
+  complete?: boolean
+}
+
 interface QueuePromptRequestBody {
   client_id: string
   prompt: ComfyApiWorkflow
@@ -1654,22 +1663,38 @@ export class ComfyApi extends EventTarget {
   }
 
   /**
-   * Gets the current state of the queue
-   * @returns The currently running and queued items
+   * Gets the current state of the queue. Completeness metadata is opt-in
+   * because legacy consumers enumerate the returned job groups.
    */
-  async getQueue(options?: { throwOnError?: boolean }): Promise<{
-    Running: JobListItem[]
-    Pending: JobListItem[]
-  }> {
+  async getQueue(options?: {
+    throwOnError?: boolean
+    includeCompleteness?: false
+  }): Promise<QueueItems>
+  async getQueue(options: {
+    throwOnError?: boolean
+    includeCompleteness: true
+  }): Promise<QueueSnapshot>
+  async getQueue(options?: {
+    throwOnError?: boolean
+    includeCompleteness?: boolean
+  }): Promise<QueueSnapshot> {
     try {
-      return await fetchQueue(this.fetchApi.bind(this), {
-        ...options,
-        cappedTotal: this.ports.isCloud
-      })
+      const { Running, Pending, complete } = await fetchQueue(
+        this.fetchApi.bind(this),
+        {
+          throwOnError: options?.throwOnError,
+          cappedTotal: this.ports.isCloud
+        }
+      )
+      return options?.includeCompleteness
+        ? { Running, Pending, complete }
+        : { Running, Pending }
     } catch (error) {
       if (options?.throwOnError) throw error
       console.error('Failed to fetch queue:', error)
-      return { Running: [], Pending: [] }
+      return options?.includeCompleteness
+        ? { Running: [], Pending: [], complete: false }
+        : { Running: [], Pending: [] }
     }
   }
 
@@ -1707,9 +1732,12 @@ export class ComfyApi extends EventTarget {
    */
   async getJobDetail(
     jobId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: { reportMissing?: boolean }
   ): Promise<JobDetail | undefined> {
-    return fetchJobDetail(this.fetchApi.bind(this), jobId, signal)
+    return fetchJobDetail(this.fetchApi.bind(this), jobId, signal, {
+      reportMissing: options?.reportMissing && !this.ports.isCloud
+    })
   }
 
   /**
