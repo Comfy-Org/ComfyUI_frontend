@@ -2,7 +2,7 @@
 import { escape } from 'es-toolkit'
 import { Renderer, marked } from 'marked'
 import type { Token, Tokens } from 'marked'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
@@ -141,6 +141,40 @@ const segments = computed<Segment[]>(() => {
   return out
 })
 
+const streamRoot = useTemplateRef('streamRoot')
+
+function tableRegions() {
+  return streamRoot.value?.querySelectorAll<HTMLElement>(
+    '.agent-markdown-table-scroll'
+  )
+}
+
+let tableState: Array<{ region: HTMLElement; left: number; focused: boolean }> =
+  []
+
+// Updating a quote or list replaces its sanitized HTML, including its tables.
+onBeforeUpdate(() => {
+  tableState = Array.from(tableRegions() ?? [], (region) => ({
+    region,
+    left: region.scrollLeft,
+    focused: region === document.activeElement
+  }))
+})
+
+onUpdated(() => {
+  const regions = tableRegions()
+  tableState.forEach(({ region, left, focused }, index) => {
+    const replacement = regions?.[index]
+    if (region.isConnected || !replacement) return
+
+    if (focused && document.activeElement === document.body) {
+      replacement.focus({ preventScroll: true })
+    }
+    replacement.scrollLeft = left
+  })
+  tableState = []
+})
+
 const proseItems = ref<AugmentedResultItem[]>([])
 const proseIndex = ref(-1)
 
@@ -178,7 +212,11 @@ const proseClass = cn(
 </script>
 
 <template>
-  <div data-testid="markdown-stream" class="max-w-full min-w-0">
+  <div
+    ref="streamRoot"
+    data-testid="markdown-stream"
+    class="max-w-full min-w-0"
+  >
     <template v-for="(segment, index) in segments" :key="index">
       <CodeBlock
         v-if="segment.type === 'code'"
