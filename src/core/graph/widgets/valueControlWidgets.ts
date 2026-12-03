@@ -1,5 +1,4 @@
 import { t } from '@/i18n'
-import { asAutomaticWidgetWrite } from '@/core/graph/widgets/automaticWidgetWrite'
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
@@ -15,7 +14,7 @@ import {
 } from '@/core/graph/widgets/controlWidget'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-import { nextValueForLinkedTarget } from './valueControl'
+import { runWidgetControl } from './widgetControlSystem'
 
 function controlValueRunBefore() {
   return useSettingStore().get('Comfy.WidgetControlMode') === 'before'
@@ -28,8 +27,6 @@ export function updateControlWidgetLabel(widget: IBaseWidget) {
     widget.label = t('g.control_after_generate')
   }
 }
-
-const HAS_EXECUTED = Symbol()
 
 /**
  * `control_after_generate` is either a group-node widget name override or a
@@ -78,7 +75,6 @@ export function addValueControlWidgets(
   options: ValueControlWidgetOptions = {},
   inputData?: InputSpec
 ): [IComboWidget, ...IStringWidget[]] {
-  // `useIntWidget` forwards a group-node name override here as the mode.
   const specNameOverride = controlAfterGenerateNameOverride(
     inputData?.[1]?.control_after_generate
   )
@@ -114,7 +110,7 @@ export function addValueControlWidgets(
     function () {},
     {
       values: [...CONTROL_OPTIONS],
-      serialize: false, // Don't include this in prompt.
+      serialize: false,
       surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
     }
   ) as IComboWidget
@@ -141,7 +137,7 @@ export function addValueControlWidgets(
       '',
       function () {},
       {
-        serialize: false // Don't include this in prompt.
+        serialize: false
       }
     ) as IStringWidget
     updateControlWidgetLabel(comboFilter)
@@ -154,44 +150,9 @@ export function addValueControlWidgets(
     widgets.push(comboFilter)
   }
 
-  function applyWidgetControl() {
-    if (
-      node.inputs.some(
-        (input, index) =>
-          input.widget?.name === targetWidget.name &&
-          node.isInputConnected(index)
-      )
-    )
-      return
-
-    const next = nextValueForLinkedTarget({
-      target: targetWidget,
-      linkedWidgets: targetWidget.linkedWidgets,
-      nodeId: node.id
-    })
-    if (next === undefined) return
-
-    asAutomaticWidgetWrite(() => {
-      targetWidget.value = next
-      targetWidget.callback?.(next)
-    })
-  }
-
-  valueControl.beforeQueued = () => {
-    if (controlValueRunBefore()) {
-      // Don't run on first execution
-      if (valueControl[HAS_EXECUTED]) {
-        applyWidgetControl()
-      }
-    }
-    valueControl[HAS_EXECUTED] = true
-  }
-
-  valueControl.afterQueued = () => {
-    if (!controlValueRunBefore()) {
-      applyWidgetControl()
-    }
-  }
+  const control = { node, widget: valueControl, target: targetWidget }
+  valueControl.beforeQueued = () => runWidgetControl(control, 'beforeQueued')
+  valueControl.afterQueued = () => runWidgetControl(control, 'afterQueued')
 
   return widgets
 }
