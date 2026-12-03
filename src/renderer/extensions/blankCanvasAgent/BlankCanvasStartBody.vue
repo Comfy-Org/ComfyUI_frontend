@@ -1,43 +1,6 @@
 <template>
-  <div
-    :class="
-      cn(
-        'relative z-2 min-h-0 flex-1',
-        // B's Chips layout fits the window and scrolls only its list.
-        fitsWindow ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
-      )
-    "
-    data-blank-canvas-scroll
-  >
-    <div
-      :class="
-        cn(
-          'mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
-          // B passes double-clicks on the padding and gaps through to the
-          // canvas; only its sections take the pointer.
-          versionB
-            ? 'pointer-events-none *:pointer-events-auto'
-            : 'pointer-events-auto',
-          // Large is 32px wider than Compact, from less side padding.
-          // B's column matches the search bar's max-w-xl; content-box keeps
-          // the side padding outside it so the edges line up.
-          // In the fitting layout the parent is a flex column, where w-auto
-          // would shrink to the content, so the column is full width capped
-          // at max-w-xl plus its padding.
-          versionB
-            ? fitsWindow
-              ? 'w-full max-w-[calc(var(--container-xl)+--spacing(12))] px-6'
-              : cn('box-content w-auto px-6', START_SCREEN_COLUMN)
-            : large
-              ? 'px-2'
-              : 'px-6',
-          // B: even 24px between the search bar and each section.
-          versionB && 'gap-6 pt-6',
-          // About 24px below the list, which never scrolls the page.
-          fitsWindow && 'min-h-0 pb-6'
-        )
-      "
-    >
+  <div :class="outerClass" data-blank-canvas-scroll>
+    <div :class="columnClass">
       <BlankCanvasStartActions
         v-if="versionB && startList"
         :composing
@@ -49,12 +12,12 @@
       />
       <BlankCanvasEmptyWorkflow
         v-if="versionB && !startList"
-        :class="cn('shrink-0', emptyRowBelow && 'order-last')"
+        :class="emptyWorkflowClass"
         @select="emit('startBlank')"
       />
       <BlankCanvasRecentList
         v-if="versionB"
-        :limit="startList ? START_LIST_ROWS : CHIPS_ROWS"
+        :limit="rowLimit"
         :scrolls="fitsWindow"
         :loading-template-id="loadingTemplateId"
         @open-saved="emit('openSaved', $event)"
@@ -136,4 +99,45 @@ const emit = defineEmits<{
 const { emptyRow } = usePrototypeStates()
 const emptyRowBelow = computed(() => emptyRow.value === 'below')
 const fitsWindow = computed(() => versionB && !startList)
+const rowLimit = computed(() => (startList ? START_LIST_ROWS : CHIPS_ROWS))
+
+const outerClass = computed(() =>
+  cn(
+    'relative z-2 min-h-0 flex-1',
+    // B's Chips layout fits the window and scrolls only its list.
+    fitsWindow.value ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+  )
+)
+
+// Large is 32px wider than Compact, from less side padding. B's column
+// matches the search bar's max-w-xl; content-box keeps the side padding
+// outside it so the edges line up. In the fitting layout the parent is a
+// flex column, where w-auto would shrink to the content, so the column is
+// full width capped at max-w-xl plus its padding.
+function columnWidthClass(): string {
+  if (!versionB) return large ? 'px-2' : 'px-6'
+  if (fitsWindow.value)
+    return 'w-full max-w-[calc(var(--container-xl)+--spacing(12))] px-6'
+  return cn('box-content w-auto px-6', START_SCREEN_COLUMN)
+}
+
+const columnClass = computed(() =>
+  cn(
+    'mx-auto flex w-full max-w-3xl flex-col items-center gap-12 pt-8 pb-8',
+    // B passes double-clicks on the padding and gaps through to the
+    // canvas; only its sections take the pointer.
+    versionB
+      ? 'pointer-events-none *:pointer-events-auto'
+      : 'pointer-events-auto',
+    columnWidthClass(),
+    // B: even 24px between the search bar and each section.
+    versionB && 'gap-6 pt-6',
+    // About 24px below the list, which never scrolls the page.
+    fitsWindow.value && 'min-h-0 pb-6'
+  )
+)
+
+const emptyWorkflowClass = computed(() =>
+  cn('shrink-0', emptyRowBelow.value && 'order-last')
+)
 </script>
