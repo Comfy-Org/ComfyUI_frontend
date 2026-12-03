@@ -114,16 +114,15 @@ watch(open, (isOpen) => {
           @retry="emit('retryComfy')"
         />
       </template>
-      <div
-        data-testid="skills-submenu-footer"
-        class="sticky -bottom-1 -mx-1 bg-background px-1 pb-1"
-      >
-        <MenuSeparator />
-        <MenuItem @select="emit('manage')">
-          <i aria-hidden="true" class="icon-[lucide--settings-2]" />
-          <span>{{ t('agent.manageSkills') }}</span>
-        </MenuItem>
-      </div>
+      <template #footer>
+        <div data-testid="skills-submenu-footer">
+          <MenuSeparator class="mt-0" />
+          <MenuItem @select="emit('manage')">
+            <i aria-hidden="true" class="icon-[lucide--settings-2]" />
+            <span>{{ t('agent.manageSkills') }}</span>
+          </MenuItem>
+        </div>
+      </template>
     </MenuSubContent>
   </MenuSub>
 </template>
