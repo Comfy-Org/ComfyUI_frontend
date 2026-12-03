@@ -6,6 +6,8 @@ import { useDialogStore } from '@/stores/dialogStore'
 const guest = vi.hoisted(() => ({ admitted: false, leave: vi.fn() }))
 
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), () => ({
+  onSignedOutPreviewBlocked: () => {},
+  signedOutPreviewShareId: () => null,
   leaveForSignUp: () => {
     if (!guest.admitted) return false
     guest.leave()
