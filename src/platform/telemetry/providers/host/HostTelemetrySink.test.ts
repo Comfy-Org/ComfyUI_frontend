@@ -270,14 +270,29 @@ describe('HostTelemetrySink', () => {
     {
       name: TelemetryEvents.NEW_TAB_SCREEN_SHOWN,
       track: (sink: HostTelemetrySink) =>
-        sink.trackNewTabScreenShown({ has_recent: true }),
-      properties: { has_recent: true }
+        sink.trackNewTabScreenShown({
+          user_type: 'returning',
+          platform: 'local'
+        }),
+      properties: { user_type: 'returning', platform: 'local' }
     },
     {
       name: TelemetryEvents.NEW_TAB_ACTION,
       track: (sink: HostTelemetrySink) =>
-        sink.trackNewTabAction({ action: 'template' }),
-      properties: { action: 'template' }
+        sink.trackNewTabAction({
+          action: 'recent',
+          position: 1,
+          is_open_tab: false,
+          user_type: 'returning',
+          platform: 'local'
+        }),
+      properties: {
+        action: 'recent',
+        position: 1,
+        is_open_tab: false,
+        user_type: 'returning',
+        platform: 'local'
+      }
     },
     {
       name: TelemetryEvents.AGENT_PANEL_CLOSED,

@@ -16,8 +16,8 @@
         <StartScreenChips
           :composing
           :show-ask="canAskAgent && !isAgentPanelOpen"
-          @templates="track('template', browseTemplates)"
-          @open-file="track('file', () => openFile($event))"
+          @templates="track('templates', browseTemplates)"
+          @open-file="track('open_file', () => openFile($event))"
           @ask="toggleComposer"
         />
         <div
@@ -38,6 +38,7 @@
             @move="move"
             @send="sendToAgent"
             @exit-composer="exitComposer"
+            @search-input="tracking.searchInput"
           />
           <StartScreenResults
             v-if="showResults"
@@ -64,14 +65,14 @@
         >
           <StartScreenFromScratch
             class="shrink-0"
-            @select="track('node', dismiss)"
+            @select="track('empty_workflow', dismiss)"
           />
           <StartScreenRecentList
             :recent="recentRows"
             :popular
             :busy-template-id
-            @open-recent="track('recent', () => openRecentRow($event))"
-            @open-template="track('template', () => openTemplate($event))"
+            @open-recent="openRecentFromList"
+            @open-template="openPopularTemplate"
             @see-all-workflows="seeAllWorkflows"
           />
         </div>
@@ -93,8 +94,8 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { NewTabActionMetadata } from '@comfyorg/telemetry/types'
+import type { NewTabAction } from '@comfyorg/telemetry/types'
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -124,6 +125,7 @@ import { START_SCREEN_COLUMN } from './startScreenStyles'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenArea } from './useStartScreenArea'
 import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
+import { useStartScreenTracking } from './useStartScreenTracking'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
 
 const POPULAR_ROWS = 15
@@ -184,27 +186,63 @@ function onSearchFocusOut(event: FocusEvent): void {
 const shortcutHint = useStartScreenSearchHint()
 onStartScreenSearchFocusRequest(() => searchBoxRef.value?.focus())
 
+const tracking = useStartScreenTracking({
+  isFirstTime: () => recentRows.value.length === 0
+})
 const { markStartScreen } = useStartScreenShown()
 const screenId = Symbol('new tab start screen')
 watch(
   visible,
   (shown) => {
     markStartScreen(screenId, shown)
-    if (shown)
-      useTelemetry()?.trackNewTabScreenShown({
-        has_recent: recentRows.value.length > 0
-      })
+    if (shown) tracking.shown()
+    else tracking.closed()
   },
   { immediate: true }
 )
 
-function trackAction(action: NewTabActionMetadata['action']): void {
-  useTelemetry()?.trackNewTabAction({ action })
+function track<T>(action: NewTabAction, run: () => T): T {
+  tracking.action(action)
+  return run()
 }
 
-function track<T>(action: NewTabActionMetadata['action'], run: () => T): T {
-  trackAction(action)
-  return run()
+function positionOf<T>(list: readonly T[], item: T): number {
+  return list.indexOf(item) + 1
+}
+
+async function openRecentFromList(row: RecentRow): Promise<void> {
+  tracking.action('recent', {
+    position: positionOf(recentRows.value, row),
+    is_open_tab: row.open
+  })
+  await openRecentRow(row)
+}
+
+async function openPopularTemplate(template: TemplateInfo): Promise<void> {
+  tracking.action('popular_template', {
+    position: positionOf(popular.value, template)
+  })
+  await openTemplate(template)
+}
+
+function trackSearchPick(target: StartScreenTarget): void {
+  if (target.kind === 'agent') {
+    tracking.action('search_ask_agent')
+    return
+  }
+  tracking.action(
+    'search_result',
+    target.kind === 'recent'
+      ? {
+          section: 'recent',
+          position: positionOf(results.value.recent, target.row),
+          is_open_tab: target.row.open
+        }
+      : {
+          section: 'templates',
+          position: positionOf(results.value.templates, target.template)
+        }
+  )
 }
 onUnmounted(() => markStartScreen(screenId, false))
 
@@ -225,13 +263,14 @@ async function openRecentRow(row: RecentRow): Promise<void> {
 
 async function pick(target: StartScreenTarget | null): Promise<void> {
   if (!target || !showResults.value) return
-  trackAction(target.kind === 'agent' ? 'agent' : 'search')
+  trackSearchPick(target)
   if (target.kind === 'agent') await askAgent({ text: query.value })
   else if (target.kind === 'recent') await openRecentRow(target.row)
   else await openTemplate(target.template)
 }
 
 async function seeAllWorkflows(): Promise<void> {
+  tracking.action('see_all')
   await useCommandStore().execute('Workspace.ToggleSidebarTab.workflows')
 }
 
@@ -249,8 +288,12 @@ function enterComposer(): void {
 }
 
 function toggleComposer(): void {
-  if (composing.value) exitComposer()
-  else void withAgentConsent(enterComposer)
+  if (composing.value) {
+    exitComposer()
+    return
+  }
+  tracking.action('ask_agent')
+  void withAgentConsent(enterComposer)
 }
 
 function exitComposer(): void {
@@ -262,7 +305,7 @@ function exitComposer(): void {
 let handingOff = false
 async function sendToAgent(draft: AgentPromptDraft): Promise<void> {
   handingOff = true
-  trackAction('agent')
+  tracking.action('agent_sent')
   try {
     if (await askAgent(draft)) composing.value = false
   } finally {
@@ -305,13 +348,13 @@ useEventListener(
     event.preventDefault()
     event.stopPropagation()
     if (action === 'closeMenu') isListOpen.value = false
-    else track('close', leaveToCanvas)
+    else track('dismiss_esc', leaveToCanvas)
   },
   { capture: true }
 )
 
 useEventListener(window, 'dblclick', (event: MouseEvent) => {
   if (visible.value && event.target instanceof HTMLCanvasElement)
-    track('node', dismiss)
+    track('dismiss_double_click', dismiss)
 })
 </script>

@@ -677,12 +677,26 @@ describe('PostHogTelemetryProvider', () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
 
-      provider.trackNewTabScreenShown({ has_recent: false })
-      provider.trackNewTabAction({ action: 'search' })
+      const context = { user_type: 'first_time', platform: 'cloud' } as const
+      provider.trackNewTabScreenShown(context)
+      provider.trackNewTabAction({
+        action: 'search_result',
+        section: 'templates',
+        position: 2,
+        ...context
+      })
 
       expect(hoisted.mockCapture.mock.calls).toEqual([
-        [TelemetryEvents.NEW_TAB_SCREEN_SHOWN, { has_recent: false }],
-        [TelemetryEvents.NEW_TAB_ACTION, { action: 'search' }]
+        [TelemetryEvents.NEW_TAB_SCREEN_SHOWN, context],
+        [
+          TelemetryEvents.NEW_TAB_ACTION,
+          {
+            action: 'search_result',
+            section: 'templates',
+            position: 2,
+            ...context
+          }
+        ]
       ])
     })
 

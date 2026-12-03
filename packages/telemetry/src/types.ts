@@ -874,11 +874,37 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
-export interface NewTabScreenShownMetadata extends Record<string, unknown> {
-  has_recent: boolean
+/** Who sees the new-tab start screen and where: carried by every start-screen event. */
+export interface NewTabContext {
+  user_type: 'first_time' | 'returning'
+  platform: 'local' | 'cloud'
 }
-export interface NewTabActionMetadata extends Record<string, unknown> {
-  action: 'recent' | 'template' | 'file' | 'node' | 'agent' | 'search' | 'close'
+export interface NewTabScreenShownMetadata
+  extends Record<string, unknown>, NewTabContext {}
+export type NewTabAction =
+  | 'templates'
+  | 'open_file'
+  | 'ask_agent'
+  | 'agent_sent'
+  | 'empty_workflow'
+  | 'recent'
+  | 'popular_template'
+  | 'search_opened'
+  | 'search_result'
+  | 'search_ask_agent'
+  | 'search_abandoned'
+  | 'see_all'
+  | 'dismiss_esc'
+  | 'dismiss_double_click'
+/** Detail for a pick: its 1-based position, the search section it was in, and for a recent workflow whether it was an open tab. */
+export interface NewTabActionDetails {
+  position?: number
+  section?: 'recent' | 'templates'
+  is_open_tab?: boolean
+}
+export interface NewTabActionMetadata
+  extends Record<string, unknown>, NewTabContext, NewTabActionDetails {
+  action: NewTabAction
 }
 export interface AgentPanelOpenedMetadata extends Record<string, unknown> {
   source:

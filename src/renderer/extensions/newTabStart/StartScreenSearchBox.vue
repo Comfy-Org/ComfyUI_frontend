@@ -25,6 +25,7 @@
         ref="searchRef"
         v-model="query"
         :shortcut-hint
+        @update:model-value="emit('searchInput', $event)"
         @enter="emit('enter')"
         @move="emit('move', $event)"
       />
@@ -58,6 +59,7 @@ const emit = defineEmits<{
   move: [step: 1 | -1]
   send: [draft: AgentPromptDraft]
   exitComposer: []
+  searchInput: [text: string]
 }>()
 
 const searchRef = useTemplateRef<{ focus: () => void }>('searchRef')
