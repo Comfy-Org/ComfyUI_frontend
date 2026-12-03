@@ -10,6 +10,7 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { DEPLOYMENT_LISTING_FOCUS_RETRY_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -190,6 +191,67 @@ describe('DeploymentBuildActions', () => {
         '/profile/builds/build-7'
       )
       expect(link).toHaveAttribute('target', '_blank')
+    })
+  })
+
+  describe('while this deployment builds a new version', () => {
+    const building: FollowedBuild = {
+      kind: 'update',
+      buildId: 'build-7',
+      accountId: 'uid-ana',
+      workspaceId: 'ws-1',
+      deploymentId: 'dep-1',
+      deploymentName: 'production',
+      releaseId: 'rel-4',
+      version: 4,
+      previousReleaseId: 'rel-3',
+      previousVersion: 3,
+      stage: 'building',
+      progress: null,
+      startedAt: Date.now()
+    }
+
+    beforeEach(() => {
+      vi.spyOn(usePlatformFrameStore(), 'isAvailable').mockReturnValue(true)
+      vi.spyOn(usePlatformFrameStore(), 'open').mockReturnValue(true)
+    })
+
+    it('shows the build progress and opens the build on Platform instead of offering another change', async () => {
+      usePlatformFrameStore().build = building
+      const user = renderActions()
+
+      const link = screen.getByRole('link', { name: 'Building v4' })
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+        '/profile/builds/build-7/releases/rel-4'
+      )
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(screen.getByTestId('deployment-row-progress')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'Add missing items to Build' })
+      ).toBeNull()
+
+      await user.click(link)
+
+      expect(usePlatformFrameStore().open).not.toHaveBeenCalled()
+    })
+
+    it('opens the deployment on Platform once the build deploys', () => {
+      usePlatformFrameStore().build = { ...building, stage: 'deploying' }
+      renderActions()
+
+      const link = screen.getByRole('link', { name: 'Deploying v4' })
+      expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
+        '/profile/deployments/dep-1'
+      )
+    })
+
+    it('still offers the change while another deployment builds', () => {
+      usePlatformFrameStore().build = { ...building, deploymentId: 'dep-2' }
+      renderActions()
+
+      expect(
+        screen.getByRole('link', { name: 'Add missing items to Build' })
+      ).toBeInTheDocument()
     })
   })
 
