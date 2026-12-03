@@ -2,6 +2,7 @@ import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
 import { isComboInputSpec, zComfyNodeDef } from '@comfyorg/object-info-parser'
 import { transformNodeDefV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { z } from 'zod'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { TWidgetValue } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyNode,
@@ -17,6 +18,7 @@ import {
   isLegacyWidgetSpec
 } from '@/extensions/core/groupNode'
 import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { createUuidv4 } from '@/utils/uuid'
 import { getOrderedInputSpecs } from '@/workbench/utils/nodeDefOrderingUtil'
 
 const zPortConfig = z
@@ -292,7 +294,7 @@ function preparePlans(
   function prepare(name: string): Plan | Failure {
     const cached = plans.get(name)
     if (cached) return cached
-    const group = groups[name]
+    const group = Object.hasOwn(groups, name) ? groups[name] : undefined
     if (!group || visiting.has(name))
       return { kind: 'refused', reason: `Missing or cyclic group: ${name}` }
     visiting.add(name)
@@ -352,7 +354,13 @@ function storeMemberWidgets(
     )
   )
   if (member.type === 'PrimitiveNode') delete member.widgets_values_named
-  else if (groupName(member.type) === undefined) delete member.widgets_values
+  else if (groupName(member.type) === undefined) {
+    delete member.widgets_values
+    member.properties = {
+      ...member.properties,
+      legacyGroupWidgetNames: layout.flatMap((item) => item.names)
+    }
+  }
 }
 
 function instantiateMembers(
@@ -422,7 +430,7 @@ function connectInputs(
       return { kind: 'refused', reason: `Missing serialized input: ${name}` }
     const ids = [link(-10, outerSlot, member, innerSlot, slot.type)]
     inputs[outerSlot] = {
-      id: crypto.randomUUID(),
+      id: createUuidv4(),
       name: instance.inputs?.[outerSlot]?.name ?? name,
       type: String(slot.type),
       linkIds: ids
@@ -446,7 +454,7 @@ function connectOutputs(
     const slot = member.outputs?.[mapping.slot]
     if (!slot) return { kind: 'refused', reason: 'Missing serialized output' }
     outputs[Number(outerSlot)] = {
-      id: crypto.randomUUID(),
+      id: createUuidv4(),
       name: instance.outputs?.[Number(outerSlot)]?.name ?? slot.name,
       type: String(slot.type),
       linkIds: [link(member, mapping.slot, -20, Number(outerSlot), slot.type)]
@@ -492,7 +500,7 @@ function migrateContainers(
   >['subgraphs'] = [...(workflow.definitions?.subgraphs ?? [])]
   function convert(
     instance: ComfyNode,
-    parentLinks: Container['links']
+    parentLinks: NonNullable<Container['links']>
   ): ConvertedNode | Failure {
     const name = groupName(instance.type)
     if (name === undefined) return { kind: 'node', node: instance }
@@ -503,7 +511,7 @@ function migrateContainers(
         Object.values(mapping ?? {})
       )
     )
-    for (const link of parentLinks ?? []) {
+    for (const link of parentLinks) {
       const { origin_id, origin_slot, target_id, target_slot } = Array.isArray(
         link
       )
@@ -515,14 +523,17 @@ function migrateContainers(
           }
         : link
       if (
-        origin_id === instance.id &&
+        toNodeId(origin_id) === toNodeId(instance.id) &&
         !plan.config.newToOldOutputMap[origin_slot]
       )
         return {
           kind: 'refused',
           reason: `Unmapped parent output: ${name}:${origin_slot}`
         }
-      if (target_id === instance.id && !inputSlots.has(target_slot))
+      if (
+        toNodeId(target_id) === toNodeId(instance.id) &&
+        !inputSlots.has(target_slot)
+      )
         return {
           kind: 'refused',
           reason: `Unmapped parent input: ${name}:${target_slot}`
@@ -540,7 +551,7 @@ function migrateContainers(
       (n, item) => n + item.names.length,
       0
     )
-    const values = instance.widgets_values ?? (expected === 0 ? [] : undefined)
+    const values = instance.widgets_values ?? []
     if (!Array.isArray(values) || values.length !== expected)
       return { kind: 'refused', reason: `Ambiguous outer widgets: ${name}` }
     const members = instantiateMembers(plan, values, () => ++nextNode)
@@ -582,7 +593,7 @@ function migrateContainers(
       convert(member, links)
     )
     if (invalidNested) return invalidNested
-    const id = crypto.randomUUID()
+    const id = createUuidv4()
     definitions.push({
       id,
       name,
@@ -628,7 +639,7 @@ function migrateContainers(
   }
   for (const container of containers) {
     const failure = convertNodes(container.nodes, (node) =>
-      convert(node, container.links)
+      convert(node, container.links ?? [])
     )
     if (failure) return failure
   }

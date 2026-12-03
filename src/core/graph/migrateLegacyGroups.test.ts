@@ -159,6 +159,65 @@ function expectMigratedValues(host: LGraphNode | undefined) {
 }
 
 describe('serialized legacy migration', () => {
+  it('migrates legacy LoadImage upload values without creating an upload socket', () => {
+    const { workflow, member, instance } = fixture()
+    member.type = 'LoadImage'
+    member.inputs = []
+    member.widgets_values = ['template.png', 'image']
+    instance.inputs = []
+    instance.widgets_values = ['edited.png', 'image']
+    const defs = {
+      LoadImage: schema(
+        'LoadImage',
+        {
+          image: [['template.png', 'edited.png'], { image_upload: true }],
+          upload: [
+            'IMAGEUPLOAD',
+            { image_upload: true, imageInputName: 'image' }
+          ]
+        },
+        ['IMAGE']
+      )
+    }
+
+    const definition = subgraphs(converted(workflow, defs))[0]
+    expect(definition).toMatchObject({
+      inputs: [],
+      nodes: [
+        {
+          type: 'LoadImage',
+          widgets_values_named: { image: 'edited.png', upload: 'image' }
+        }
+      ]
+    })
+  })
+
+  it('converts groups when Web Crypto only provides getRandomValues', () => {
+    const { workflow, defs } = fixture()
+    vi.stubGlobal('crypto', {
+      getRandomValues: crypto.getRandomValues.bind(crypto)
+    })
+
+    const result = converted(workflow, defs)
+    expect(subgraphs(result)[0]).toMatchObject({
+      id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      inputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }],
+      outputs: [{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]
+    })
+  })
+
+  it('refuses an unavailable group whose name is inherited from Object', () => {
+    const { workflow, defs, instance } = fixture()
+    instance.type = 'workflow>constructor'
+    const before = structuredClone(workflow)
+
+    expect(migrateLegacyGroups(workflow, defs)).toEqual({
+      kind: 'refused',
+      reason: 'Missing or cyclic group: constructor'
+    })
+    expect(workflow).toEqual(before)
+  })
+
   it.for([false, true])(
     'preserves reordered widgets, Primitive and combo controls through real load, paste and reload with named restoration %s',
     async (named) => {
@@ -756,7 +815,7 @@ describe('serialized legacy migration', () => {
   it.for([
     {
       version: 0.4,
-      links: [[12, 1, 1, 2, 0, 'IMAGE']],
+      links: [[12, '1', 1, 2, 0, 'IMAGE']],
       reason: 'Unmapped parent output: Pair:1'
     },
     {
@@ -764,7 +823,7 @@ describe('serialized legacy migration', () => {
       links: [
         {
           id: 12,
-          origin_id: 1,
+          origin_id: '1',
           origin_slot: 1,
           target_id: 2,
           target_slot: 0,
@@ -775,7 +834,7 @@ describe('serialized legacy migration', () => {
     },
     {
       version: 0.4,
-      links: [[11, 2, 0, 1, 1, 'IMAGE']],
+      links: [[11, 2, 0, '1', 1, 'IMAGE']],
       reason: 'Unmapped parent input: Pair:1'
     },
     {
@@ -785,7 +844,7 @@ describe('serialized legacy migration', () => {
           id: 11,
           origin_id: 2,
           origin_slot: 0,
-          target_id: 1,
+          target_id: '1',
           target_slot: 1,
           type: 'IMAGE'
         }

@@ -34,7 +34,10 @@ extension callbacks and can fail; this decision does not make it transactional.
 
 Keep the existing deferred restoration for Primitive widgets. Ordinary migrated
 widgets use named values without a competing positional register, so changes
-in widget construction order do not reinterpret those values.
+in widget construction order do not reinterpret those values. Persist
+per-instance fallback widget names to opt migrated nodes into named restoration
+across save and reload. Ordinary nodes without that per-instance fallback retain
+the existing named-restoration flag behavior.
 
 ## Alternatives
 

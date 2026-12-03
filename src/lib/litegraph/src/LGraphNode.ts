@@ -307,8 +307,7 @@ export function createWidgetRestorationState(
     positional,
     named: named ? { ...named } : undefined,
     restoreNamed: Boolean(
-      named &&
-      (positional.length === 0 || LiteGraph.namedValuesRestore || fallbackNames)
+      named && (LiteGraph.namedValuesRestore || fallbackNames)
     )
   }
 }
@@ -1354,9 +1353,16 @@ export class LGraphNode
 
     realignGroupWidgetChildLinks(this, info)
 
+    const legacyGroupWidgetNames: unknown =
+      info.properties?.legacyGroupWidgetNames
     const restoration = createWidgetRestorationState(
       info,
-      this.constructor.nodeData?.fallbackWidgetsValuesNames
+      Array.isArray(legacyGroupWidgetNames) &&
+        legacyGroupWidgetNames.every(
+          (name): name is string => typeof name === 'string'
+        )
+        ? legacyGroupWidgetNames
+        : this.constructor.nodeData?.fallbackWidgetsValuesNames
     )
     const namedValues = restoration.named
     const graphId = this.graph?.rootGraph.id ?? zeroUuid

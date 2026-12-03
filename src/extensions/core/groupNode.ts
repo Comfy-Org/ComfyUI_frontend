@@ -9,7 +9,7 @@ export function isLegacyWidgetSpec(spec: InputSpec): boolean {
   return (
     !spec[1]?.forceInput &&
     (isComboInputSpec(spec) ||
-      ['INT', 'FLOAT', 'STRING', 'BOOLEAN'].includes(spec[0]))
+      ['INT', 'FLOAT', 'STRING', 'BOOLEAN', 'IMAGEUPLOAD'].includes(spec[0]))
   )
 }
 
