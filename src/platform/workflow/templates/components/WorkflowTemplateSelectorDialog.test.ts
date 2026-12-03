@@ -121,7 +121,9 @@ describe('template picker close lifecycle', () => {
 
     await screen.findByTestId('template-workflow-example')
     expect(screen.getByRole('heading', { name: 'All Templates' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Popular' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'All Templates' })
+    ).toHaveAttribute('aria-current', 'true')
   })
 
   it.for([

@@ -1630,6 +1630,8 @@ const { isLoading } = useAsyncState(
     if (selectedNavItem.value === initialCategory) {
       selectedNavItem.value =
         workflowTemplatesStore.resolveCategoryId(initialCategory)
+    } else if (selectedNavItem.value?.startsWith('skeleton-')) {
+      selectedNavItem.value = 'all'
     }
     return true
   },
