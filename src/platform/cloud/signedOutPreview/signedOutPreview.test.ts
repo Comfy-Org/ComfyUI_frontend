@@ -68,7 +68,8 @@ describe('admitSignedOutPreview', () => {
     expect(admitted).toBe(true)
     expect(preview.signedOutPreviewShareId()).toBe('abc')
     expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
-      credentials: 'omit'
+      credentials: 'omit',
+      signal: expect.any(AbortSignal)
     })
     expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
   })
@@ -110,6 +111,45 @@ describe('admitSignedOutPreview', () => {
     await preview.admitSignedOutPreview({ share: 'other', preview: '1' })
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends the visitor to sign-in when the server never answers', async () => {
+    const deadline = new AbortController()
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(deadline.signal)
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timed out', 'TimeoutError'))
+          )
+        })
+    )
+    const preview = await load()
+
+    const admission = preview.admitSignedOutPreview({
+      share: 'abc',
+      preview: '1'
+    })
+    deadline.abort()
+
+    expect(await admission).toBe(false)
+    expect(timeout).toHaveBeenCalledWith(10_000)
+    expect(preview.isSignedOutPreview()).toBe(false)
+  })
+
+  it('asks the server again after a probe that failed', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('network down'))
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(false)
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -226,6 +266,27 @@ describe('leaveForSignUp', () => {
     expect(preview.leaveForSignUp()).toBe(false)
     expect(assign).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('leaveForSignedInShare', () => {
+  it('reloads a guest into the signed-in share link', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+
+    expect(preview.leaveForSignedInShare()).toBe(true)
+    expect(assign).toHaveBeenCalledWith('/?share=abc')
+  })
+
+  it('does nothing for a visitor who is not a guest', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    const preview = await load()
+
+    expect(preview.leaveForSignedInShare()).toBe(false)
+    expect(assign).not.toHaveBeenCalled()
   })
 })
 

@@ -58,7 +58,8 @@ import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previ
 import { preserveLoggedOutShareAuthAttribution } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
 import {
   admitSignedOutPreview,
-  isSignedOutPreview
+  isSignedOutPreview,
+  leaveForSignedInShare
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 
 /**
@@ -282,6 +283,7 @@ function installCloudAuthGuards(router: Router): void {
         if (uid && lastUid && uid !== lastUid) rerouteEnabled = false
         if (uid) lastUid = uid
         if (state === 'signed_in') {
+          if (leaveForSignedInShare()) return
           hadAccount = true
           if (enabled || AUTHORITATIVE_CONFIG_STATES.has(configState))
             rerouteEnabled = enabled
