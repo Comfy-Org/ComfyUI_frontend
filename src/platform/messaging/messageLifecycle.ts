@@ -105,7 +105,12 @@ export function createAttemptTracker(
         shown: false
       }
       attempts.set(attemptId, attempt)
-      return event(attemptId, attempt, 'eligible', at)
+      try {
+        return event(attemptId, attempt, 'eligible', at)
+      } catch (error) {
+        attempts.delete(attemptId)
+        throw error
+      }
     },
     record(attemptId, kind, at, reason) {
       const attempt = attempts.get(attemptId)
