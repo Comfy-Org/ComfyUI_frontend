@@ -149,10 +149,8 @@ const versionOptions = [
   { value: 'b', label: label('versionB') }
 ] as const
 const actionsOptions = [
-  { value: 'chipsAbove', label: label('actionsChipsAbove') },
-  { value: 'chipsBelow', label: label('actionsChipsBelow') },
   { value: 'startList', label: label('actionsStartList') },
-  { value: 'textLinks', label: label('actionsTextLinks') }
+  { value: 'chips', label: label('actionsChips') }
 ] as const
 const chipTextOptions = [
   { value: 'default', label: label('chipTextDefault') },
@@ -250,7 +248,7 @@ const rows = computed(() =>
     if (version.value === 'a') return !VERSION_B_ONLY.has(row.key)
     if (VERSION_A_ONLY.has(row.key)) return false
     // Chip text only applies to the chip layouts.
-    return row.key !== 'chipText' || actions.value.startsWith('chips')
+    return row.key !== 'chipText' || actions.value === 'chips'
   })
 )
 </script>

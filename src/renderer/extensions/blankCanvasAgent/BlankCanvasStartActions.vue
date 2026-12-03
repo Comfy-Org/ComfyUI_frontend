@@ -3,9 +3,6 @@
     class="flex w-full flex-col gap-1"
     data-testid="blank-canvas-agent-start-actions"
   >
-    <div class="flex items-center px-2 pb-1">
-      <h2 :class="sectionLabelClass">{{ t('blankCanvasAgent.start') }}</h2>
-    </div>
     <div class="flex flex-col">
       <BlankCanvasResultRow
         data-testid="blank-canvas-start-templates"
@@ -20,24 +17,35 @@
         </template>
       </BlankCanvasResultRow>
       <BlankCanvasOpenFile as="row" @open="emit('openFile', $event)" />
+      <!-- A small version of version A's Blank canvas tile, so starting from
+           scratch stands apart from the other actions. -->
       <BlankCanvasResultRow
+        leading-class="border border-dashed border-border bg-transparent"
         data-testid="blank-canvas-start-blank"
         @select="emit('blank')"
       >
         <template #leading>
-          <i class="icon-[lucide--square-dashed]" />
+          <i class="icon-[lucide--plus]" />
         </template>
         <template #title>{{ t('blankCanvasAgent.startFromScratch') }}</template>
         <template #subtitle>
-          {{ t('blankCanvasAgent.doubleClickHint') }}
+          {{ t('blankCanvasAgent.startFromScratchRowHint') }}
         </template>
       </BlankCanvasResultRow>
       <BlankCanvasResultRow
+        :active="composing"
+        :aria-pressed="composing"
         data-testid="blank-canvas-start-ask"
         @select="emit('ask')"
       >
         <template #leading>
-          <i class="icon-[lucide--astroid]" />
+          <i
+            :class="
+              composing
+                ? 'icon-[comfy--astroid-filled]'
+                : 'icon-[lucide--astroid]'
+            "
+          />
         </template>
         <template #title>{{ t('blankCanvasAgent.askAgentChip') }}</template>
         <template #subtitle>
@@ -53,9 +61,10 @@ import { useI18n } from 'vue-i18n'
 
 import BlankCanvasOpenFile from './BlankCanvasOpenFile.vue'
 import BlankCanvasResultRow from './BlankCanvasResultRow.vue'
-import { useSectionLabelClass } from './sectionLabel'
 
-/** Version B's "Start list" actions: the chips as rows above Recent. */
+/** Version B's Start list: the actions as rows between the search bar and Recent. */
+const { composing = false } = defineProps<{ composing?: boolean }>()
+
 const emit = defineEmits<{
   templates: []
   openFile: [file: File]
@@ -64,5 +73,4 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const sectionLabelClass = useSectionLabelClass()
 </script>

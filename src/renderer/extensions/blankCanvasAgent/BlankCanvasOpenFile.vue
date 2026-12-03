@@ -1,7 +1,7 @@
 <template>
   <Button
     v-if="as === 'chip'"
-    :variant="chipVariant"
+    variant="secondary"
     :size="chipSize"
     :class="chipClass"
     data-testid="blank-canvas-agent-open-file"
@@ -65,13 +65,11 @@ const {
   as = 'card',
   highlighted = false,
   chipSize = 'md',
-  chipVariant = 'secondary',
   chipClass
 } = defineProps<{
   as?: 'card' | 'button' | 'chip' | 'row'
   highlighted?: boolean
   chipSize?: 'md' | 'sm'
-  chipVariant?: 'secondary' | 'muted-textonly'
   chipClass?: string
 }>()
 

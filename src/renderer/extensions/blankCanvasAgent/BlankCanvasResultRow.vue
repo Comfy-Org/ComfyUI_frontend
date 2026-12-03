@@ -19,7 +19,10 @@
     @click="emit('select')"
     @mouseenter="emit('hover')"
   >
-    <span :class="resultRowLeadingClass(plain)" aria-hidden="true">
+    <span
+      :class="cn(resultRowLeadingClass(plain), leadingClass)"
+      aria-hidden="true"
+    >
       <slot name="leading" />
     </span>
     <span class="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -72,12 +75,15 @@ const {
   busy = false,
   plain = false,
   followsPointer = false,
+  leadingClass,
   label
 } = defineProps<{
   active?: boolean
   busy?: boolean
   plain?: boolean
   followsPointer?: boolean
+  /** Overrides the leading tile's look, such as the dashed Start from scratch tile. */
+  leadingClass?: string
   label?: string
 }>()
 

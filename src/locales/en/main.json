@@ -6549,10 +6549,8 @@
       "chipTextDefault": "Default",
       "chipTextMuted": "Muted",
       "actions": "Actions",
-      "actionsChipsAbove": "Chips above",
-      "actionsChipsBelow": "Chips below",
       "actionsStartList": "Start list",
-      "actionsTextLinks": "Text links"
+      "actionsChips": "Chips"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",
@@ -6570,10 +6568,10 @@
     "openInTab": "Open",
     "placeholderVersionB": "Search workflows and templates",
     "doubleClickHint": "Double-click anywhere to add a node",
-    "start": "Start",
     "templatesRowHint": "Browse ready-made workflows",
-    "openFileRowHint": "Load a .json or image",
-    "askAgentRowHint": "Describe what you want to make"
+    "openFileRowHint": "Load a .json, image or video",
+    "askAgentRowHint": "Describe what you want to make",
+    "startFromScratchRowHint": "Build on an empty canvas"
   },
   "agent": {
     "previewAsset": "Preview {name}",

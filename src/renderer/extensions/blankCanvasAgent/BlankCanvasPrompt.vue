@@ -25,7 +25,7 @@
         </h1>
 
         <BlankCanvasChips
-          v-if="chipsPlacement === 'above'"
+          v-if="showChips"
           :composing
           @ask="toggleComposer"
           @templates="browseAllTemplates()"
@@ -83,15 +83,6 @@
             @browse-all="browseAllTemplates(query)"
           />
         </div>
-        <BlankCanvasChips
-          v-if="chipsPlacement === 'below'"
-          :look="chipsLook"
-          :composing
-          @ask="toggleComposer"
-          @templates="browseAllTemplates()"
-          @blank="startBlank"
-          @open-file="openFile($event, 'file_button')"
-        />
       </div>
 
       <BlankCanvasStartBody
@@ -103,6 +94,7 @@
         :start-list="
           isVersionB && prototypeStates.actions.value === 'startList'
         "
+        :composing
         @ask="toggleComposer"
         @open-saved="openSavedRow"
         @open-template="openTemplate"
@@ -251,17 +243,10 @@ useEventListener(window, 'dblclick', (event) => {
   if (event.target instanceof HTMLCanvasElement) startBlank()
 })
 
-// Where version B shows its actions: chips above or below the search bar,
-// text links below it, or a Start list in the body.
-const chipsPlacement = computed(() => {
-  if (!isVersionB.value) return null
-  const actions = prototypeStates.actions.value
-  if (actions === 'chipsAbove') return 'above'
-  if (actions === 'startList') return null
-  return 'below'
-})
-const chipsLook = computed(() =>
-  prototypeStates.actions.value === 'textLinks' ? 'links' : 'chips'
+// Version B shows its actions as chips above the search bar or as a Start
+// list in the body.
+const showChips = computed(
+  () => isVersionB.value && prototypeStates.actions.value === 'chips'
 )
 
 const showResults = computed(
