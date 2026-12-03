@@ -4976,6 +4976,50 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(session.notices.value).toEqual([])
   })
 
+  it('ignores an approval replay while its answer is still submitting after settlement', async () => {
+    const askId = 'turn-1:call-1'
+    let finishAnswer: (receipt: AgentAnswerReceipt) => void = () => {}
+    const rest = fakeRest({
+      answerAsk: vi.fn(
+        () =>
+          new Promise<AgentAnswerReceipt>((resolve) => {
+            finishAnswer = resolve
+          })
+      ),
+      getMessages: vi.fn(
+        async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
+        ]
+      )
+    })
+    const { source, emit, status } = fakeEvents()
+    const session = useAgentSession({ rest, events: source })
+    session.start({ restore: false })
+    status(true)
+    await session.sendMessage('go')
+    emit(runApproval('msg-1'))
+    const answering = session.answerAsk(askId, { selected: ['run'] })
+
+    status(false)
+    status(true)
+    await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
+    const store = useAgentConversationStore()
+    expect(store.submittedAskAnswer(askId)).toBeUndefined()
+    expect(store.isAskAnswerRequestInFlight(askId)).toBe(true)
+
+    emit(runApproval('msg-1'))
+    expect(reportError).not.toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        errorType: 'failure_delivering_agent_approval_ask'
+      })
+    )
+
+    finishAnswer({ status: 'answered', selected: ['run'] })
+    await expect(answering).resolves.toBe(true)
+  })
+
   it('(g5a) recovery preserves every persisted assistant row in a turn', async () => {
     const rest = fakeRest({
       getMessages: vi.fn(

@@ -2874,9 +2874,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const alreadyShown = conversationStore.isAskShown(turn, askId)
     const submittedOnDepartedTurn =
       !alreadyShown &&
-      (conversationStore.submittedAskAnswer(askId) !== undefined ||
-        conversationStore.isAskCompletionPending(askId)) &&
-      !isTurnLive(turn, ownedGeneration)
+      !isTurnLive(turn, ownedGeneration) &&
+      hasPendingAskAnswer(askId)
     withdrawLateAskReport(event.data.thread_id, askId)
     if (submittedOnDepartedTurn) return
     if (!deliveredAsks.has(askId) || !alreadyShown)
@@ -2884,6 +2883,14 @@ export function useAgentSession(deps: AgentSessionDeps) {
     if (!conversationStore.isAskShown(turn, askId)) return
 
     recordShownSocketAsk(askId)
+  }
+
+  function hasPendingAskAnswer(askId: string): boolean {
+    return (
+      conversationStore.isAskAnswerRequestInFlight(askId) ||
+      conversationStore.submittedAskAnswer(askId) !== undefined ||
+      conversationStore.isAskCompletionPending(askId)
+    )
   }
 
   function recordShownSocketAsk(askId: string): void {
