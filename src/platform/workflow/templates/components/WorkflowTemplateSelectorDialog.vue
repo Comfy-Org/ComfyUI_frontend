@@ -1638,11 +1638,12 @@ const { isLoading } = useAsyncState(
       loadTemplates(),
       workflowTemplatesStore.loadWorkflowTemplates()
     ])
-    if (selectedNavItem.value === initialCategory) {
+    // Placeholder first: its id can equal a stale requested category
+    if (selectedNavItem.value?.startsWith('skeleton-')) {
+      selectedNavItem.value = categoryForPlaceholder(selectedNavItem.value)
+    } else if (selectedNavItem.value === initialCategory) {
       selectedNavItem.value =
         workflowTemplatesStore.resolveCategoryId(initialCategory)
-    } else if (selectedNavItem.value?.startsWith('skeleton-')) {
-      selectedNavItem.value = categoryForPlaceholder(selectedNavItem.value)
     }
     return true
   },
