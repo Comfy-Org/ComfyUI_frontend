@@ -49,7 +49,7 @@ export function pinBox(anchor: ScreenPoint, size: number, gap = 4): Box {
 }
 
 /** Distance from a point to the nearest edge of a box; 0 when inside. */
-export function distanceToBox(box: Box, point: ScreenPoint): number {
+function distanceToBox(box: Box, point: ScreenPoint): number {
   const dx = Math.max(box.left - point.x, 0, point.x - (box.left + box.width))
   const dy = Math.max(box.top - point.y, 0, point.y - (box.top + box.height))
   return Math.hypot(dx, dy)

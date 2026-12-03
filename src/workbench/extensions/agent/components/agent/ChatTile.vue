@@ -10,7 +10,7 @@ import ChatNodeLine from './ChatNodeLine.vue'
 import ChatStatusMark from './ChatStatusMark.vue'
 
 /** The node line under a canvas chat's title. */
-export interface ChatTileNodes {
+interface ChatTileNodes {
   label: string
   onWorkflow: boolean
   nodeList: string

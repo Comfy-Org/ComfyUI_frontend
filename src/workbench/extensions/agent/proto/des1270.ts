@@ -65,7 +65,7 @@ if ('jumpZoom' in options.value) {
 /** What a canvas chat's pin shows. `seen` is finished and already opened. */
 export type PinStatus = 'working' | 'waiting' | 'done' | 'failed' | 'seen'
 
-export interface CanvasChatMessage {
+interface CanvasChatMessage {
   role: 'user' | 'assistant'
   text: string
   choices?: string[]
