@@ -6682,6 +6682,7 @@
     },
     "dismiss": "Dismiss",
     "latest": "Latest",
+    "scrollableTable": "Scrollable table",
     "copyUnavailable": "Only the current conversation can be copied in this version",
     "beta": "BETA",
     "takeTour": "Take the tour",
