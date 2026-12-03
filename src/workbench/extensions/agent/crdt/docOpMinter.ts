@@ -19,6 +19,7 @@ import type {
 } from '@comfyorg/comfy-multi-player'
 import { isEqual } from 'es-toolkit'
 
+import type { DocumentSlotNames } from '@/core/graph/widgets/documentSlots'
 import {
   documentInputIndex,
   documentInputSlot
@@ -1285,6 +1286,21 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     )
   }
 
+  function addressConnectInput(
+    target: LinkTarget,
+    docNames: DocumentSlotNames | null
+  ) {
+    return documentInputSlot(
+      docNames,
+      target.node,
+      target.input,
+      target.liveSlot,
+      (name) =>
+        deps.docPromotedWidgets(target.nodeId)?.declaredNames.includes(name) ??
+        false
+    )
+  }
+
   function addressLinkOperation(entry: PendingLinkOp): GraphOperation[] {
     const { target } = entry
     const docNames = deps.docInputNames(target.nodeId)
@@ -1292,12 +1308,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       const slot = documentInputIndex(docNames, target.input, target.liveSlot)
       if (slot !== undefined) return [{ ...entry.operation, to_slot: slot }]
     } else {
-      const address = documentInputSlot(
-        docNames,
-        entry.target.node,
-        entry.target.input,
-        target.liveSlot
-      )
+      const address = addressConnectInput(entry.target, docNames)
       if (address.kind === 'slot')
         return [{ ...entry.operation, to_slot: address.slot }]
       if (address.kind === 'grow')
@@ -1343,11 +1354,9 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
   ): boolean {
     const { target, operation } = entry
     const state = pendingGrownSlotOf(rootGraphId, entry)
-    const address = documentInputSlot(
-      deps.docInputNames(target.nodeId),
-      target.node,
-      target.input,
-      target.liveSlot
+    const address = addressConnectInput(
+      target,
+      deps.docInputNames(target.nodeId)
     )
     if (address.kind !== 'grow' || !target.input) return false
     if (

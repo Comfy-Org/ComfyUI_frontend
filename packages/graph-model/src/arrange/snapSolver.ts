@@ -54,8 +54,11 @@ export interface SnapOptions {
   edges: boolean
   gap: number
   spacing: boolean
+  horizontalSpacingOnly?: boolean
   wires: boolean
 }
+
+type SnapTarget = VisualBox & { horizontalSpacingOnly?: boolean }
 
 export interface SnapThreshold {
   enter: number
@@ -278,15 +281,15 @@ function nextAlong(
   }
 }
 
-function addSpacingLines(add: (line: SnapLine) => void, targets: VisualBox[]) {
-  for (const axis of ['x', 'y'] as const) {
-    const sorted = targets.toSorted(
-      axis === 'x' ? (a, b) => a.x - b.x : (a, b) => a.y - b.y
-    )
-    for (const [i, first] of sorted.entries()) {
-      const next = nextAlong(sorted, i, axis)
-      if (next) addSpacingLinesFor(add, first, next, axis)
-    }
+function addSpacingLines(
+  add: (line: SnapLine) => void,
+  targets: VisualBox[],
+  axis: Axis
+) {
+  const sorted = targets.toSorted((a, b) => a[axis] - b[axis])
+  for (const [i, first] of sorted.entries()) {
+    const next = nextAlong(sorted, i, axis)
+    if (next) addSpacingLinesFor(add, first, next, axis)
   }
 }
 
@@ -343,7 +346,7 @@ function wireLines(movingStart: VisualBox, wires: WireAnchor[]): SnapLine[] {
 
 /** Indexes snap lines for `targets`; `resize` adds lines that match the width or height of each of its `targets`. */
 export function buildSnapIndex(
-  targets: VisualBox[],
+  targets: SnapTarget[],
   options: SnapOptions,
   moving?: {
     movingStart: VisualBox
@@ -359,9 +362,16 @@ export function buildSnapIndex(
     if (sharing) sharing.push(line)
     else buckets.set(bucket, [line])
   }
+  const regularTargets = targets.filter(
+    (target) => !target.horizontalSpacingOnly
+  )
   if (options.edges)
-    for (const target of targets) addEdgeLines(add, target, options.gap)
-  if (options.spacing) addSpacingLines(add, targets)
+    for (const target of regularTargets) addEdgeLines(add, target, options.gap)
+  if (options.spacing) {
+    addSpacingLines(add, targets, 'x')
+    if (!options.horizontalSpacingOnly)
+      addSpacingLines(add, regularTargets, 'y')
+  }
   if (options.wires && moving?.wires)
     wireLines(moving.movingStart, moving.wires).forEach(add)
   const resize = moving?.resize

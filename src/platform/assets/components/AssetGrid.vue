@@ -24,6 +24,7 @@
       <p class="text-center text-sm whitespace-pre-wrap">
         {{ emptyMessage ?? $t('assetBrowser.tryAdjustingFilters') }}
       </p>
+      <slot name="emptyAction" />
     </div>
     <VirtualGrid
       v-else
