@@ -1878,8 +1878,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     )
       return false
     if (conversationStore.submittedAskAnswer(askId) !== undefined) {
-      conversationStore.setAskAnswering(askId, true)
-      return false
+      if (conversationStore.isAskCompletionPending(askId)) {
+        conversationStore.setAskAnswering(askId, true)
+        return false
+      }
+      conversationStore.takeSubmittedAskAnswer(askId)
     }
     const runApprovalAnswer = conversationStore.askKind(askId) === 'runApproval'
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)

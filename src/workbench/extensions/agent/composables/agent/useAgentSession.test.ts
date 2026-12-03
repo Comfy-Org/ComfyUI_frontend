@@ -6714,6 +6714,24 @@ describe('useAgentSession (v1 composition root)', () => {
     expect(rest.answerAsk).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the user answer when a submitted record has no request or watchdog', async () => {
+    const rest = fakeRest()
+    const session = useAgentSession({ rest, events: fakeEvents().source })
+    const store = useAgentConversationStore()
+    const askId = PARKED_ASK.ask_id
+    store.setThreadId('th-1')
+    store.recordAskAnswer(askId, { selected: ['cancel'] }, 'th-1')
+    store.hydrate([parkedRow()])
+
+    expect(store.answeringAskIds.has(askId)).toBe(false)
+    await expect(session.answerAsk(askId, { selected: ['run'] })).resolves.toBe(
+      true
+    )
+    expect(rest.answerAsk).toHaveBeenCalledWith('th-1', askId, {
+      selected: ['run']
+    })
+  })
+
   it('does not set an answering indicator for a request with no submitted record', async () => {
     const rest = fakeRest()
     const session = useAgentSession({ rest, events: fakeEvents().source })
