@@ -33,7 +33,10 @@ import {
   LiteGraph
 } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/LGraph'
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
+import type {
+  ExportedSubgraph,
+  ISerialisedGraph
+} from '@comfyorg/graph-model/serialisation'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -1799,6 +1802,36 @@ describe('ChangeTracker', () => {
         node: '2',
         group: 2
       })
+    })
+
+    it('keeps the node ids it already issued in the state a save writes right after Undo', async () => {
+      const graph = app.rootGraph
+      graph.clear()
+      const emptyGraph = graph.serialize()
+      const emptyState = await requireValidWorkflow(emptyGraph)
+      graph.add(new LGraphNode('Removed by undo'))
+      const tracker = createTracker(
+        await requireValidWorkflow(graph.serialize())
+      )
+      tracker.undoQueue.push(emptyState)
+      vi.mocked(app.loadGraphData).mockImplementationOnce(async () => {
+        graph.configure(emptyGraph)
+        tracker.reset(emptyState)
+        mockCanvasState(emptyState)
+        return true
+      })
+
+      await tracker.undo()
+      graph.clear()
+      graph.configure(
+        fromAny<ISerialisedGraph, ComfyWorkflowJSON>(
+          structuredClone(tracker.activeState)
+        )
+      )
+      const nextNode = new LGraphNode('Added after reload')
+      graph.add(nextNode)
+
+      expect(nextNode.id).toBe('2')
     })
 
     it('announces no restore when the load restores nothing', async () => {
