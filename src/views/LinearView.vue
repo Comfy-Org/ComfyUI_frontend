@@ -25,6 +25,8 @@ import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import LinearPreview from '@/renderer/extensions/linearMode/LinearPreview.vue'
 import LinearProgressBar from '@/renderer/extensions/linearMode/LinearProgressBar.vue'
 import MobileDisplay from '@/renderer/extensions/linearMode/MobileDisplay.vue'
+import SharedAppLanding from '@/platform/cloud/signedOutPreview/SharedAppLanding.vue'
+import { useSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { useAppMode } from '@/composables/useAppMode'
 import {
@@ -45,6 +47,7 @@ const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
 
 const mobileDisplay = useBreakpoints(breakpointsTailwind).smaller('md')
+const sharedAppLanding = useSharedAppLanding()
 
 const activeTab = computed(() => workspaceStore.sidebarTab.activeSidebarTab)
 const assetsPanelCoach = computed(() =>
@@ -137,7 +140,8 @@ function dragDrop(e: DragEvent) {
 }
 </script>
 <template>
-  <MobileDisplay v-if="mobileDisplay" />
+  <SharedAppLanding v-if="mobileDisplay && sharedAppLanding" />
+  <MobileDisplay v-else-if="mobileDisplay" />
   <div v-else class="absolute flex size-full flex-col">
     <div
       class="workflow-tabs-container pointer-events-auto h-(--workflow-tabs-height) w-full border-b border-border/50 shadow-md"

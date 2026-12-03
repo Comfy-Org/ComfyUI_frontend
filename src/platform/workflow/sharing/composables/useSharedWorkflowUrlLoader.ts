@@ -24,6 +24,7 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -224,12 +225,11 @@ export function useSharedWorkflowUrlLoader() {
             initiator: 'user'
           }
         )
+        const opening = { narrowScreen: narrowScreen.value, returningGuest }
         if (
           loaded !== false &&
-          opensAsAppForGuest(payload.workflowJson, {
-            narrowScreen: narrowScreen.value,
-            returningGuest
-          })
+          (openSharedAppLanding(payload, opening) ||
+            opensAsAppForGuest(payload.workflowJson, opening))
         )
           setMode('app')
       } catch (error) {

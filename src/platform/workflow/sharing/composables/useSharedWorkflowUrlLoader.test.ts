@@ -19,6 +19,7 @@ import {
   rememberGuestShareFiles,
   takeGuestReturn
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { openSharedAppLanding } from '@/platform/cloud/signedOutPreview/sharedAppLanding'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
 
@@ -47,6 +48,8 @@ vi.mock(import('@/composables/useAppMode'))
 vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'), {
   spy: true
 })
+
+vi.mock(import('@/platform/cloud/signedOutPreview/sharedAppLanding'))
 
 vi.mock(import('@/platform/workflow/sharing/services/workflowShareService'))
 
@@ -633,6 +636,34 @@ describe('useSharedWorkflowUrlLoader', () => {
       expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual([['app']])
     })
   })
+
+  it.for([
+    { title: 'a guest', guest: true, returningGuest: false },
+    { title: 'a guest back from sign-up', guest: false, returningGuest: true }
+  ])(
+    'opens the first screen for $title in app mode even with no app outputs',
+    async ({ guest, returningGuest }) => {
+      vi.mocked(isSignedOutPreview).mockReturnValue(guest)
+      vi.mocked(takeGuestReturn).mockReturnValue(returningGuest)
+      setRouteQuery({ share: 'share-id-1', preview: '1' })
+      vi.mocked(opensAsAppForGuest).mockReturnValue(false)
+      vi.mocked(openSharedAppLanding).mockReturnValue(true)
+      mockLoadGraphData.mockResolvedValue(true)
+      const payload = makePayload()
+      vi.mocked(useWorkflowShareService().getSharedWorkflow).mockResolvedValue(
+        payload
+      )
+
+      const { loadSharedWorkflowFromUrl } = useSharedWorkflowUrlLoader()
+      await loadSharedWorkflowFromUrl()
+
+      expect(openSharedAppLanding).toHaveBeenCalledWith(payload, {
+        narrowScreen: expect.any(Boolean),
+        returningGuest
+      })
+      expect(vi.mocked(useAppMode().setMode).mock.calls).toEqual([['app']])
+    }
+  )
 
   describe('for a signed-out preview guest', () => {
     beforeEach(() => {
