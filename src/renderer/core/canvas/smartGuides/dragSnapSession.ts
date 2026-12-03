@@ -13,7 +13,7 @@ import type {
 } from '@/lib/litegraph/src/canvas/gestureSnap'
 import { getLinkEndpointPositions } from '@/lib/litegraph/src/canvas/linkGeometry'
 import type { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { LGraphNode, LLink } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode, LLink, Subgraph } from '@/lib/litegraph/src/litegraph'
 import { containsRect, overlapBounding } from '@/lib/litegraph/src/measure'
 import { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
 import { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
@@ -44,13 +44,22 @@ export interface SmartGuidesConfig extends SnapOptions {
 function targetsIn(
   graph: LGraph,
   area: ReadOnlyRect,
-  excluded: ReadonlySet<unknown>
-): VisualBox[] {
-  return [...graph.nodes, ...graph.groups]
-    .filter(
-      (item) => !excluded.has(item) && overlapBounding(area, item.boundingRect)
-    )
+  excluded: ReadonlySet<unknown>,
+  includeIo = false
+) {
+  const isTarget = (item: Positionable) =>
+    !excluded.has(item) && overlapBounding(area, item.boundingRect)
+  const targets = [...graph.nodes, ...graph.groups]
+    .filter(isTarget)
     .map(positionableBox)
+  if (!includeIo || !(graph instanceof Subgraph)) return targets
+  return [
+    ...targets,
+    ...[graph.inputNode, graph.outputNode].filter(isTarget).map((node) => ({
+      ...positionableBox(node),
+      horizontalSpacingOnly: true
+    }))
+  ]
 }
 
 function toPoint(point: ArrayLike<number>): Point2D {
@@ -153,7 +162,9 @@ function moveSnap(
     ...ioNodes.flatMap((ioNode) => ioWiresOf(graph, ioNode, moving))
   ]
   const options =
-    ioNodes.length > 0 ? { ...config, edges: false, spacing: false } : config
+    ioNodes.length > 0
+      ? { ...config, edges: false, horizontalSpacingOnly: true }
+      : config
   function buildScene(
     graph: LGraph,
     start: VisualBox
@@ -161,10 +172,14 @@ function moveSnap(
     const area = snapSearchArea(canvas.visible_area)
     return {
       area,
-      index: buildSnapIndex(targetsIn(graph, area, moving), options, {
-        movingStart: start,
-        wires
-      })
+      index: buildSnapIndex(
+        targetsIn(graph, area, moving, options.spacing),
+        options,
+        {
+          movingStart: start,
+          wires
+        }
+      )
     }
   }
   let scene = buildScene(graph, start)
