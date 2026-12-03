@@ -454,7 +454,7 @@
 </template>
 
 <script setup lang="ts">
-import { useAsyncState } from '@vueuse/core'
+import { useAsyncState, whenever } from '@vueuse/core'
 import {
   computed,
   markRaw,
@@ -1653,22 +1653,27 @@ const { isLoading } = useAsyncState(
       loadTemplates(),
       workflowTemplatesStore.loadWorkflowTemplates()
     ])
-    const selected = selectedNavItem.value
-    if (selected && PLACEHOLDER_ID.test(selected)) {
-      selectedNavItem.value = categoryForPlaceholder(selected)
-    } else if (
-      workflowTemplatesStore.isLoaded &&
-      selected === initialCategory
-    ) {
-      selectedNavItem.value =
-        workflowTemplatesStore.resolveCategoryId(initialCategory)
-    }
     return true
   },
   false, // initial state
   {
     immediate: true // Start loading immediately
   }
+)
+
+// Waits for the catalog too: a load started elsewhere can succeed after ours
+whenever(
+  () => !isLoading.value && workflowTemplatesStore.isLoaded,
+  () => {
+    const selected = selectedNavItem.value
+    if (selected && PLACEHOLDER_ID.test(selected)) {
+      selectedNavItem.value = categoryForPlaceholder(selected)
+    } else if (selected === initialCategory) {
+      selectedNavItem.value =
+        workflowTemplatesStore.resolveCategoryId(initialCategory)
+    }
+  },
+  { once: true }
 )
 
 onBeforeUnmount(() => {

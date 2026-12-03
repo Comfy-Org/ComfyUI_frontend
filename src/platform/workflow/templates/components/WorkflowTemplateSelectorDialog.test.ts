@@ -106,25 +106,28 @@ describe('template picker close lifecycle', () => {
     }
   )
 
-  it('keeps the requested category when the catalog did not load', async () => {
-    const store = useWorkflowTemplatesStore()
-    store.isLoaded = false
+  it.for([{ requested: 'popular' }, { requested: 'removed-category' }])(
+    'resolves $requested when the catalog loads after the dialog gave up',
+    async ({ requested }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
 
-    renderPicker(undefined, 'popular')
-    // The skeleton-only Basics item goes away once the dialog's load settles
-    await screen.findByRole('button', { name: 'Basics' })
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
-    )
-    store.isLoaded = true
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
-        'aria-current',
-        'true'
+      renderPicker(undefined, requested)
+      // The skeleton-only Basics item goes away once the dialog's load settles
+      await screen.findByRole('button', { name: 'Basics' })
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
       )
-    )
-  })
+      store.isLoaded = true
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
 
   it.for(['All Templates', 'Basics'])(
     'keeps %s when picked while the catalog is loading',
