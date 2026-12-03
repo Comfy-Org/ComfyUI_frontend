@@ -36,12 +36,12 @@
     <MenuSeparator />
   </template>
   <template v-for="section in listedSections" :key="section.key">
-    <DropdownMenuLabel
+    <MenuLabel
       :id="section.labelId"
-      :class="cn('px-2 pb-1 text-xs text-muted-foreground', section.labelClass)"
+      :class="cn('px-2 pb-1', section.labelClass)"
     >
       {{ section.label }}
-    </DropdownMenuLabel>
+    </MenuLabel>
     <DropdownMenuRadioGroup
       :model-value="pickedValue"
       :aria-labelledby="section.labelId"
@@ -104,10 +104,11 @@
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
-import { DropdownMenuLabel, DropdownMenuRadioGroup } from 'reka-ui'
+import { DropdownMenuRadioGroup } from 'reka-ui'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import DeploymentSwitcherBuildAction from '@/platform/workspace/components/DeploymentSwitcherBuildAction.vue'
