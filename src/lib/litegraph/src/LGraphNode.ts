@@ -538,7 +538,7 @@ export class LGraphNode
   private readonly _inputs: INodeInputSlot[]
   private readonly _outputs: INodeOutputSlot[]
 
-  private _concreteInputs: NodeInputSlot[] = []
+  private _concreteInputs: (NodeInputSlot | undefined)[] = []
   private _concreteOutputs: NodeOutputSlot[] = []
 
   get properties(): Dictionary<NodeProperty | undefined> {
@@ -4430,7 +4430,7 @@ export class LGraphNode
    * When {@link LGraphNode.collapsed} is `true`, this method draws the node's collapsed slots.
    */
   drawCollapsedSlots(ctx: CanvasRenderingContext2D): void {
-    this._concreteInputs.find((slot) => slot.isConnected)?.drawCollapsed(ctx)
+    this._concreteInputs.find((slot) => slot?.isConnected)?.drawCollapsed(ctx)
     this._concreteOutputs.find((slot) => slot.isConnected)?.drawCollapsed(ctx)
   }
 
@@ -4459,6 +4459,7 @@ export class LGraphNode
     const slots: (NodeInputSlot | NodeOutputSlot)[] = []
 
     for (const [slotIndex, slot] of this._concreteInputs.entries()) {
+      if (!slot) continue
       // Unrecognized nodes (Nodes with error) has inputs but no widgets. Treat
       // converted inputs as normal inputs.
       /** Widget input slots are handled in {@link layoutWidgetInputSlots} */
@@ -4501,10 +4502,12 @@ export class LGraphNode
   getSlotFromWidget(
     widget: IBaseWidget | undefined
   ): INodeInputSlot | undefined {
-    if (widget)
-      return this.inputs.find(
-        (slot) => isWidgetInputSlot(slot) && slot.widget.name === widget.name
-      )
+    if (!widget) return
+    const inputs: (INodeInputSlot | undefined)[] = this.inputs
+    return inputs.find(
+      (slot) =>
+        slot && isWidgetInputSlot(slot) && slot.widget.name === widget.name
+    )
   }
 
   /**
@@ -4523,6 +4526,7 @@ export class LGraphNode
     { fromSlot, colorContext, editorAlpha, lowQuality }: DrawSlotsOptions
   ) {
     for (const slot of [...this._concreteInputs, ...this._concreteOutputs]) {
+      if (!slot) continue
       const isValidTarget = fromSlot && slot.isValidTarget(fromSlot)
       const isMouseOverSlot = this._isMouseOverSlot(slot)
 
@@ -4655,7 +4659,7 @@ export class LGraphNode
     // components (NodeSlots filters them out), so they have no DOM-registered
     // position. input.pos serves as the fallback for getSlotPosition().
     for (const [i, slot] of this._concreteInputs.entries()) {
-      if (!isWidgetInputSlot(slot)) continue
+      if (!slot || !isWidgetInputSlot(slot)) continue
 
       // Prefer the slot's direct _widget binding (1:1 for promoted inputs).
       // Fall back to name-map lookup for regular nodes without _widget set.
@@ -4680,8 +4684,10 @@ export class LGraphNode
    * invalidate slot-array subscribers.
    */
   _setConcreteSlots(): void {
-    const { inputs, outputs } = this
+    const { outputs } = this
+    const inputs: (INodeInputSlot | undefined)[] = this.inputs
     this._concreteInputs = inputs.map((slot, i) => {
+      if (!slot) return undefined
       const concrete = toClass(NodeInputSlot, slot, this)
       if (concrete !== slot) inputs[i] = concrete
       return concrete
