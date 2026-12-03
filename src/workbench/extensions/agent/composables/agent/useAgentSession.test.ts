@@ -3562,6 +3562,35 @@ describe('useAgentSession (v1 composition root)', () => {
       }
     )
 
+    // The watchdog lives in the store and outlives the session and thread
+    // that armed it. PR #24733 review r4781334141.
+    it.for(['newChat', 'stop'] as const)(
+      'does not warn about an expired status-only answer after %s',
+      async (leave) => {
+        vi.useFakeTimers()
+        try {
+          const { session, answerAsk } = await parkedOnApproval()
+          answerAsk.mockResolvedValueOnce({ status: 'answered', selected: [] })
+          await session.answerAsk('turn-1:call-1', { selected: ['run'] })
+          expect(session.notices.value).toEqual([])
+
+          if (leave === 'newChat') session.newChat()
+          else session.stop()
+          await vi.advanceTimersByTimeAsync(PAST_ASK_RESOLUTION_GRACE_MS)
+
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.any(Error),
+            expect.objectContaining({
+              errorType: 'agent_ask_answer_winner_unconfirmed'
+            })
+          )
+          expect(session.notices.value).toEqual([])
+        } finally {
+          vi.useRealTimers()
+        }
+      }
+    )
+
     // The server commits the FIRST answer and takes later ones with 202 while
     // replaying the stored selection, so another tab can decide this card. The
     // frame names the winner; a dismissal on someone else's choice must not
@@ -5048,6 +5077,72 @@ describe('useAgentSession (v1 composition root)', () => {
               }
             ]
       )
+    }
+  )
+
+  // A 409 naming another winner must use the in-scope answer when recovery
+  // dropped the submitted record mid-flight, as the 2xx path does.
+  // PR #24733 review r4781334144.
+  it.for(['run', 'cancel'] as const)(
+    'reports a late 409 that commits %s after settlement dropped the record',
+    async (selected) => {
+      const askId = 'turn-1:call-1'
+      let failAnswer: (error: unknown) => void = () => {}
+      const rest = fakeRest({
+        answerAsk: vi.fn(
+          () =>
+            new Promise<AgentAnswerReceipt>((_, reject) => {
+              failAnswer = reject
+            })
+        ),
+        getMessages: vi.fn(
+          async (): Promise<AgentMessages> => [
+            historyRow(1, 'user', 'msg-1', 'go'),
+            historyRow(2, 'assistant', 'msg-1', 'final answer', 'msg-1')
+          ]
+        )
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      session.start({ restore: false })
+      status(true)
+      await session.sendMessage('go')
+      emit(runApproval('msg-1'))
+      const answering = session.answerAsk(askId, { selected: ['run'] })
+
+      status(false)
+      status(true)
+      await vi.waitFor(() => expect(session.isStreaming.value).toBe(false))
+      expect(useAgentConversationStore().submittedAskAnswer(askId)).toBe(
+        undefined
+      )
+
+      failAnswer(
+        new AgentApiError('already answered', 409, {
+          error: 'already answered',
+          status: 'answered',
+          selected: [selected]
+        })
+      )
+      await expect(answering).resolves.toBe(selected === 'run')
+      expect(session.notices.value).toEqual(
+        selected === 'run'
+          ? []
+          : [
+              {
+                level: 'error',
+                text: enMessages.agent.runApproval.answerSuperseded
+              }
+            ]
+      )
+      if (selected === 'cancel')
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_ask_answer_superseded',
+            tags: expect.objectContaining({ ask_kind: 'run_approval' })
+          })
+        )
     }
   )
 

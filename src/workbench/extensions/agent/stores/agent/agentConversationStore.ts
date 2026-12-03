@@ -876,8 +876,16 @@ export const useAgentConversationStore = defineStore(
       return isAskAwaitingResolution(askId) || askResolutionWatchdogs.has(askId)
     }
 
-    function isAskAwaitingResolution(askId: string): boolean {
-      return submittedAskAnswers.get(askId)?.awaitingResolution !== undefined
+    function isAskAwaitingResolution(askId: string, owner?: string): boolean {
+      const submitted = submittedAskAnswers.get(askId)
+      return (
+        submitted?.awaitingResolution !== undefined &&
+        (owner === undefined || submitted.owner === threadKey(owner))
+      )
+    }
+
+    function submittedAskKind(askId: string): SubmittedAskAnswer['kind'] {
+      return submittedAskAnswers.get(askId)?.kind ?? 'unknown'
     }
 
     function takeSubmittedAskAnswer(
@@ -1989,6 +1997,7 @@ export const useAgentConversationStore = defineStore(
       setAskAnswering,
       recordAskAnswer,
       submittedAskAnswer,
+      submittedAskKind,
       isAskAwaitingResolution,
       isAskCompletionPending,
       socketAskDeliveryRevisions,

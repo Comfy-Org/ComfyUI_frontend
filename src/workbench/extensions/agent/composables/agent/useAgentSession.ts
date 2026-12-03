@@ -391,6 +391,12 @@ function isRetryableAnswerFailure(error: unknown): boolean {
 
 type CommittedAnswerSource = Parameters<typeof toAskResolution>[0]
 type SubmissionKind = 'runApproval' | 'askUser' | 'deleteApproval' | 'unknown'
+type SubmittedAnswer = NonNullable<
+  ReturnType<
+    ReturnType<typeof useAgentConversationStore>['takeSubmittedAskAnswer']
+  >
+>
+type SubmittedFallback = Pick<SubmittedAnswer, 'answer' | 'kind'>
 
 type AnswerReceiptSource =
   | AgentAnswerReceipt
@@ -1888,6 +1894,10 @@ export function useAgentSession(deps: AgentSessionDeps) {
     }
     const askKind = conversationStore.askKind(askId) ?? 'unknown'
     conversationStore.recordAskAnswer(askId, answer, currentThreadId)
+    const submission: SubmittedFallback = {
+      answer,
+      kind: conversationStore.submittedAskKind(askId)
+    }
     conversationStore.setAskAnswering(askId, true)
     const answerChannelEpoch = resolutionChannelEpoch
     const answerStartedBeforeFirstOpen = connection === 'initial'
@@ -1905,6 +1915,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
         currentThreadId,
         receipt,
         askKind,
+        submission,
         resolutionChannelDropped
       })
     } catch (error) {
@@ -1914,7 +1925,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
           askId,
           currentThreadId,
           askKind === 'runApproval',
-          resolutionChannelWasLost()
+          resolutionChannelWasLost(),
+          submission
         )
       return false
     } finally {
@@ -1928,6 +1940,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     currentThreadId,
     receipt,
     askKind,
+    submission,
     resolutionChannelDropped
   }: {
     askId: string
@@ -1935,6 +1948,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     currentThreadId: string
     receipt: AgentAnswerReceipt
     askKind: SubmissionKind
+    submission: SubmittedFallback
     resolutionChannelDropped: () => boolean
   }): boolean {
     if (!receiptNamesCommittedAnswer(receipt, askKind === 'runApproval'))
@@ -1949,7 +1963,11 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const superseded =
       committed.status === 'answered' &&
       isSupersededAnswer(answer, committed, Array.isArray(receipt.selected))
-    reportSupersededAnswer(askId, receipt, { answer, kind: askKind })
+    reportSupersededAnswer(
+      askId,
+      receipt,
+      submittedFallbackFor(currentThreadId, submission)
+    )
     conversationStore.clearSocketAskDelivery(askId)
     recordDeliveredAsk(askId)
     conversationStore.commitAsk(askId, currentThreadId, committed)
@@ -1992,7 +2010,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       currentThreadId,
       { status: 'retired' },
       awaitResolution
-        ? () => reportAcceptedRecoveredAnswer(askId, true)
+        ? () => reportExpiredResolution(askId, currentThreadId)
         : undefined
     )
     if (awaitResolution) {
@@ -2028,6 +2046,42 @@ export function useAgentSession(deps: AgentSessionDeps) {
     pushError(i18n.global.t('agent.runApproval.answerAcceptedUnconfirmed'))
   }
 
+  /**
+   * The resolution watchdog lives in the store and outlives this session, the
+   * thread and the submitted record. Only warn while this session still shows
+   * the thread that is waiting on that answer.
+   */
+  function reportExpiredResolution(askId: string, threadId: string): void {
+    if (
+      stopped ||
+      conversationStore.threadId !== threadId ||
+      !conversationStore.isAskAwaitingResolution(askId, threadId)
+    )
+      return
+    reportAcceptedRecoveredAnswer(askId, true)
+  }
+
+  /**
+   * The in-scope submission stands in for a submitted record that was dropped
+   * while the request was in flight, but only while this session still shows
+   * the thread that sent it: a stopped session or a deliberate thread switch
+   * must not report into the conversation the user is now viewing.
+   */
+  function submittedFallbackFor(
+    threadId: string,
+    submission: SubmittedFallback | undefined
+  ): SubmittedFallback | undefined {
+    if (stopped || conversationStore.threadId !== threadId) return undefined
+    return submission
+  }
+
+  function submittedAnswerOr(
+    askId: string,
+    fallback: SubmittedFallback | undefined
+  ): AgentAnswerRequest | undefined {
+    return conversationStore.submittedAskAnswer(askId) ?? fallback?.answer
+  }
+
   function reportUnconfirmedConflict(askId: string): void {
     if (!recordAnswerReport(conflictUnconfirmedReports, askId)) return
     reportError(new Error('restored approval conflict cannot be verified'), {
@@ -2042,7 +2096,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     askId: string,
     threadId: string,
     runApprovalAnswer: boolean,
-    resolutionChannelWasLost = connection === 'dropped'
+    resolutionChannelWasLost = connection === 'dropped',
+    submission?: SubmittedFallback
   ): boolean {
     conversationStore.clearAskAwaitingResolution(askId)
     if (error instanceof AgentApiError && error.status === 409) {
@@ -2051,7 +2106,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
         askId,
         threadId,
         runApprovalAnswer,
-        resolutionChannelWasLost
+        resolutionChannelWasLost,
+        submittedFallbackFor(threadId, submission)
       )
     }
     const failure = classifyAnswerFailure(error)
@@ -2089,7 +2145,8 @@ export function useAgentSession(deps: AgentSessionDeps) {
     askId: string,
     threadId: string,
     runApprovalAnswer: boolean,
-    resolutionChannelWasLost: boolean
+    resolutionChannelWasLost: boolean,
+    submittedFallback?: SubmittedFallback
   ): boolean {
     const conflict = zAgentAskConflict.safeParse(error.body)
     if (
@@ -2104,7 +2161,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
       )
       return false
     }
-    const submitted = conversationStore.submittedAskAnswer(askId)
+    const submitted = submittedAnswerOr(askId, submittedFallback)
     if (
       conflict.success &&
       receiptNamesCommittedAnswer(conflict.data, runApprovalAnswer)
@@ -2118,7 +2175,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
           committed,
           Array.isArray(conflict.data.selected)
         )
-      reportSupersededAnswer(askId, conflict.data)
+      reportSupersededAnswer(askId, conflict.data, submittedFallback)
       conversationStore.retireAsk(askId, committed, threadId)
       return !superseded
     }
@@ -2162,7 +2219,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
   function reportSupersededAnswer(
     askId: string,
     source: CommittedAnswerSource,
-    submittedFallback?: { answer: AgentAnswerRequest; kind: SubmissionKind }
+    submittedFallback?: SubmittedFallback
   ): void {
     if (!namesCommittedAnswer(source)) return
     const committed = toAskResolution(source)
