@@ -2,12 +2,13 @@ import { getActivePinia } from 'pinia'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useBottomPanelStore } from '@/stores/workspace/bottomPanelStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -268,5 +269,101 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
 
     expect(screen.getByRole('textbox', { hidden: true })).toHaveValue('draft')
+  })
+
+  it('reserves room for the properties panel alongside the sidebar when maximizing the Agent panel', async () => {
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return 'left'
+      return false
+    })
+    const agentPanelStore = useAgentPanelStore()
+    const sidebarTabStore = useSidebarTabStore()
+    const propertiesPanelStore = usePropertiesPanelStore()
+    propertiesPanelStore.isOpen = false
+
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      global: {
+        plugins: [getActivePinia()!, i18n]
+      }
+    })
+
+    window.innerWidth = 1100
+    window.dispatchEvent(new Event('resize'))
+    agentPanelStore.toggleMaximize()
+    await nextTick()
+    const widthWithoutProperties = agentPanelStore.width
+    expect(widthWithoutProperties).toBe(960)
+
+    propertiesPanelStore.isOpen = true
+    await nextTick()
+    const widthWithProperties = agentPanelStore.width
+    expect(widthWithProperties).toBe(1100 - 56 - 241)
+
+    sidebarTabStore.sidebarTabs = [
+      { id: 'probe', title: 'Probe' } as SidebarTabExtension
+    ]
+    sidebarTabStore.activeSidebarTabId = 'probe'
+    await nextTick()
+    expect(agentPanelStore.width).toBe(1100 - 56 - 313 - 241)
+
+    useCanvasStore().linearMode = true
+    await nextTick()
+    expect(agentPanelStore.width).toBe(1100 - 56 - 313)
+
+    useCanvasStore().linearMode = false
+    sidebarTabStore.activeSidebarTabId = null
+    propertiesPanelStore.isOpen = false
+    await nextTick()
+    expect(agentPanelStore.width).toBe(widthWithoutProperties)
+  })
+
+  it('flips agent dock side when sidebar moves to the right', async () => {
+    const location = ref<'left' | 'right'>('left')
+    vi.mocked(useSettingStore().get).mockImplementation((id) => {
+      if (id === 'Comfy.Sidebar.Location') return location.value
+      return false
+    })
+    const propertiesPanelStore = usePropertiesPanelStore()
+    propertiesPanelStore.isOpen = true
+
+    const i18n = createI18n({
+      legacy: false,
+      locale: 'en',
+      messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+    })
+
+    render(LiteGraphCanvasSplitterOverlay, {
+      slots: {
+        'agent-panel': `
+          <template #agent-panel="{ dockSide, hasOpaqueNeighbor }">
+            <div
+              data-testid="agent-slot-props"
+              :data-dock-side="dockSide"
+              :data-opaque="String(hasOpaqueNeighbor)"
+            />
+          </template>
+        `,
+        'right-side-panel': '<div data-testid="properties-probe" />'
+      },
+      global: {
+        plugins: [getActivePinia()!, i18n]
+      }
+    })
+
+    const probe = screen.getByTestId('agent-slot-props')
+    expect(probe).toHaveAttribute('data-dock-side', 'right')
+    expect(probe).toHaveAttribute('data-opaque', 'false')
+
+    location.value = 'right'
+    await nextTick()
+
+    expect(probe).toHaveAttribute('data-dock-side', 'left')
+    expect(probe).toHaveAttribute('data-opaque', 'false')
   })
 })

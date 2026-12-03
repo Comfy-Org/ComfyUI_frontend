@@ -87,8 +87,12 @@ function openPanel() {
   return store
 }
 
-function renderPanel() {
+function renderPanel(props?: {
+  hasOpaqueNeighbor?: boolean
+  dockSide?: 'left' | 'right'
+}) {
   return render(DockedAgentPanel, {
+    props,
     global: { plugins: [i18n] }
   })
 }
@@ -285,6 +289,64 @@ describe('DockedAgentPanel', () => {
     await fireEvent(handle, new Event('lostpointercapture'))
     await user.pointer({ coords: { x: 800, y: 10 } })
     expect(store.width).toBe(420)
+  })
+
+  it('places the resize handle on the right edge and widens rightward when docked on the left', async () => {
+    const realInnerWidth = window.innerWidth
+    onTestFinished(() => {
+      window.innerWidth = realInnerWidth
+    })
+    window.innerWidth = 1920
+    const store = openPanel()
+    const user = userEvent.setup()
+    renderPanel({ dockSide: 'left' })
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    const handle = screen.getByTestId('agent-panel-resize-handle')
+    expect(panel).toHaveAttribute('data-dock-side', 'left')
+    expect(handle).toHaveAttribute('data-handle-side', 'right')
+    expect(handle).toHaveClass('right-0')
+
+    handle.setPointerCapture = () => {}
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: { x: 600, y: 10 }
+    })
+    await user.pointer({ coords: { x: 660, y: 10 } })
+    expect(store.width).toBe(480)
+
+    await user.pointer({ coords: { x: 2000, y: 10 } })
+    expect(store.width).toBe(960)
+
+    await user.pointer({ coords: { x: 0, y: 10 } })
+    expect(store.width).toBe(420)
+  })
+
+  it('anchors overlay to the left and publishes zero right workspace inset when docked on the left', async () => {
+    const store = openPanel()
+    const { rerender } = renderPanel({ dockSide: 'left' })
+
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+    ).toBe('0px')
+
+    await rerender({ dockSide: 'right' })
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+    ).toBe(`${store.width}px`)
+
+    await rerender({ dockSide: 'left' })
+    window.innerWidth = 400
+    window.dispatchEvent(new Event('resize'))
+    await nextTick()
+
+    const panel = screen.getByTestId('docked-agent-panel')
+    expect(panel).toHaveClass('left-0')
+    expect(panel).not.toHaveClass('right-0')
+    expect(
+      document.documentElement.style.getPropertyValue(WORKSPACE_INSET_RIGHT)
+    ).toBe('0px')
   })
 
   it.for(['pointerup', 'pointercancel'] as const)(

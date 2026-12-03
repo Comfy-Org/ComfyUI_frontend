@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="!workspaceStore.focusMode"
-    class="ml-(--comfy-canvas-gutter) flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
+    class="flex flex-col gap-1 pt-(--comfy-canvas-gutter)"
     @mouseenter="isTopMenuHovered = true"
     @mouseleave="isTopMenuHovered = false"
   >
@@ -20,7 +20,9 @@
         <SubgraphBreadcrumb />
       </div>
 
-      <div class="ml-(--comfy-canvas-gutter) flex flex-col items-end gap-1">
+      <div
+        class="ml-(--comfy-canvas-gutter) flex max-w-[calc(100%-var(--comfy-canvas-gutter))] min-w-0 flex-col items-end gap-1"
+      >
         <div
           data-testid="top-menu-actionbars"
           :inert="isActionBarsHidden"

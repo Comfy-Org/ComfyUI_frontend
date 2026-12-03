@@ -465,14 +465,15 @@ export class AgentPanel {
       throw new Error('Agent panel and resize handle must be visible')
     }
 
+    const handleSide = await this.resizeHandle.getAttribute('data-handle-side')
     const handleCenterX = handleBox.x + handleBox.width / 2
     const handleY = handleBox.y + 20
+    const delta = width - panelBox.width
+    const targetX =
+      handleSide === 'right' ? handleCenterX + delta : handleCenterX - delta
     await this.page.mouse.move(handleCenterX, handleY)
     await this.page.mouse.down()
-    await this.page.mouse.move(
-      handleCenterX - (width - panelBox.width),
-      handleY
-    )
+    await this.page.mouse.move(targetX, handleY)
     await this.page.mouse.up()
     await expect(target).toHaveCSS('width', `${width}px`)
   }
