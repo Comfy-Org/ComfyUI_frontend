@@ -1,5 +1,6 @@
 import { expect, mergeTests } from '@playwright/test'
 
+import { TestIds } from '@e2e/fixtures/selectors'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
@@ -7,71 +8,107 @@ import {
   agentTest
 } from '@e2e/tests/agent/agentPanelMocks'
 
-// https://linear.app/comfyorg/issue/FRONT-4501
 const test = mergeTests(agentTest, webSocketFixture)
 
 test.describe('Agent reply tables', { tag: ['@cloud', '@ui'] }, () => {
   test.use({ connectWebSocketToServer: false })
 
-  test('scrolls wide tables without shifting reply text or the composer', async ({
-    agentPanel,
-    getAgentSocket,
-    postedMessages
-  }) => {
-    await agentPanel.open()
-    await agentPanel.resizeTo(420)
-    const socket = await getAgentSocket()
-    await agentPanel.sendMessage('Compare these workflow settings')
-    await expect.poll(() => postedMessages).toHaveLength(1)
+  test(
+    'scrolls wide tables without shifting reply text or the composer',
+    {
+      annotation: {
+        type: 'regression',
+        description: 'https://linear.app/comfyorg/issue/FRONT-4501'
+      }
+    },
+    async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
+      const socket =
+        await test.step('Stream a wide table into the narrow panel', async () => {
+          await agentPanel.open()
+          await agentPanel.resizeTo(420)
+          const socket = await getAgentSocket()
+          await agentPanel.sendMessage('Compare these workflow settings')
+          await expect.poll(() => postedMessages).toHaveLength(1)
 
-    const table = [
-      '| Input | Model | Steps | Sampler | Scheduler | Output |',
-      '| --- | --- | --- | --- | --- | --- |',
-      '| Portrait | Base | 24 | Euler | Normal | Preview |'
-    ].join('\n')
-    socket.send(
-      JSON.stringify(
-        agentMessageDeltaEvent(
-          `Workflow settings\n\n${table}\n\nReady to continue.`
-        )
+          const table = [
+            '| Input | Model | Steps | Sampler | Scheduler | Output |',
+            '| --- | --- | --- | --- | --- | --- |',
+            '| Portrait | Base | 24 | Euler | Normal | Preview |'
+          ].join('\n')
+          socket.send(
+            JSON.stringify(
+              agentMessageDeltaEvent(
+                `[Workflow settings](https://example.com)\n\n${table}\n\nReady to continue.`
+              )
+            )
+          )
+          return socket
+        })
+
+      const conversation = agentPanel.root.getByTestId(
+        TestIds.agent.conversationScroll
       )
-    )
-    socket.send(JSON.stringify(MESSAGE_DONE_EVENT))
-
-    const conversation = agentPanel.root.getByTestId(
-      'agent-conversation-scroll'
-    )
-    const reply = conversation.getByTestId('markdown-stream').last()
-    await expect(reply.getByRole('table')).toBeVisible()
-    const prose = reply.getByText('Ready to continue.', { exact: true })
-    await expect(prose).toBeVisible()
-    await expect
-      .poll(() =>
-        conversation.evaluate(
-          (element) => element.scrollWidth - element.clientWidth
+      const reply = conversation.getByTestId('markdown-stream').last()
+      await expect(reply.getByRole('table')).toBeVisible()
+      const prose = reply.getByText('Ready to continue.', { exact: true })
+      await expect(prose).toBeVisible()
+      await expect
+        .poll(() =>
+          conversation.evaluate(
+            (element) => element.scrollWidth - element.clientWidth
+          )
         )
-      )
-      .toBe(0)
+        .toBe(0)
 
-    const tableScroll = reply.getByRole('region', { name: 'Scrollable table' })
-    const proseBefore = await prose.boundingBox()
-    const composerBefore = await agentPanel.composer.boundingBox()
-    await tableScroll.press('ArrowRight')
-    await expect(tableScroll).toBeFocused()
-    await expect
-      .poll(() => tableScroll.evaluate((element) => element.scrollLeft))
-      .toBeGreaterThan(0)
-    expect(await prose.boundingBox()).toEqual(proseBefore)
-    expect(await agentPanel.composer.boundingBox()).toEqual(composerBefore)
+      const tableScroll = reply.getByRole('region', {
+        name: 'Scrollable table'
+      })
 
-    await agentPanel.resizeTo(700)
-    await expect
-      .poll(() =>
-        tableScroll.evaluate(
-          (element) => element.scrollWidth - element.clientWidth
+      await test.step('Reach and scroll the table with the keyboard', async () => {
+        const proseBefore = await prose.boundingBox()
+        const composerBefore = await agentPanel.composer.boundingBox()
+        await reply.getByRole('link', { name: 'Workflow settings' }).focus()
+        await page.keyboard.press('Tab')
+        await expect(tableScroll).toBeFocused()
+        await page.keyboard.press('ArrowRight')
+        await expect
+          .poll(() => tableScroll.evaluate((element) => element.scrollLeft))
+          .toBeGreaterThan(0)
+        expect(await prose.boundingBox()).toEqual(proseBefore)
+        expect(await agentPanel.composer.boundingBox()).toEqual(composerBefore)
+      })
+
+      await test.step('Keep table focus and position while more prose streams', async () => {
+        const scrollLeft = await tableScroll.evaluate((element) => {
+          element.scrollTo({ left: element.scrollWidth, behavior: 'instant' })
+          return element.scrollLeft
+        })
+        socket.send(
+          JSON.stringify(agentMessageDeltaEvent(' More settings follow.'))
         )
-      )
-      .toBe(0)
-    await expect(reply.getByRole('cell', { name: 'Preview' })).toBeInViewport()
-  })
+        await expect(
+          reply.getByText('Ready to continue. More settings follow.')
+        ).toBeVisible()
+        await expect(tableScroll).toBeFocused()
+        await expect
+          .poll(() => tableScroll.evaluate((element) => element.scrollLeft))
+          .toBe(scrollLeft)
+        socket.send(JSON.stringify(MESSAGE_DONE_EVENT))
+      })
+
+      await test.step('Fit all columns in the wider panel', async () => {
+        await agentPanel.resizeTo(700)
+        await expect
+          .poll(() =>
+            tableScroll.evaluate(
+              (element) => element.scrollWidth - element.clientWidth
+            )
+          )
+          .toBe(0)
+        await expect(
+          reply.getByRole('cell', { name: 'Preview' })
+        ).toBeInViewport()
+      })
+    }
+  )
 })
