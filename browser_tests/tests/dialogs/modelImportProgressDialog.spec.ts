@@ -85,7 +85,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
 
@@ -105,7 +105,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })
@@ -120,7 +120,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_id: 'asset-pm-1302',
         bytes_total: 1000,
         bytes_downloaded: 1000,
-        progress: 100,
+        progress: 1,
         status: 'completed'
       })
       await comfyPage.nextFrame()
@@ -157,7 +157,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
       await comfyPage.assets.dispatchDownload({
@@ -165,7 +165,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })
@@ -221,7 +221,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
     })
@@ -256,7 +256,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'cancelled'
       })
 
@@ -301,7 +301,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'running'
       })
 
@@ -362,7 +362,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       asset_name: assetName,
       bytes_total: 1000,
       bytes_downloaded: 200,
-      progress: 20,
+      progress: 0.2,
       status: 'running'
     })
 
@@ -402,7 +402,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
       asset_name: assetName,
       bytes_total: 1000,
       bytes_downloaded: 750,
-      progress: 75,
+      progress: 0.75,
       status: 'running'
     })
     await expect(toast).toBeHidden()
@@ -440,7 +440,7 @@ test.describe('Model import progress toast', { tag: ['@screenshot'] }, () => {
         asset_name: assetName,
         bytes_total: 1000,
         bytes_downloaded: 200,
-        progress: 20,
+        progress: 0.2,
         status: 'failed',
         error: 'Source server error'
       })
