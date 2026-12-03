@@ -55,6 +55,7 @@ function workflowV1(): SerialisableGraph {
 describe('workflowToClipboardItems', () => {
   it('returns no items for an unavailable legacy group without mutating the workflow', () => {
     const workflow = workflowV1()
+    workflow.extra = { groupNodes: {} }
     workflow.nodes = [
       {
         id: 1,
@@ -72,10 +73,13 @@ describe('workflowToClipboardItems', () => {
     expect(workflowToClipboardItems(workflow)).toBeUndefined()
 
     expect(workflow).toEqual(before)
-    expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
-      surface: 'graph',
-      errorType: 'failure_pasting_legacy_group'
-    })
+    expect(reportError).toHaveBeenCalledWith(
+      new Error('Legacy group migration refused'),
+      {
+        surface: 'graph',
+        errorType: 'failure_pasting_legacy_group'
+      }
+    )
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',

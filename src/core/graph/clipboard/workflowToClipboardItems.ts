@@ -25,7 +25,7 @@ export function workflowToClipboardItems(
     useNodeDefStore().nodeDefsByName
   )
   if (migration.kind === 'refused') {
-    reportError(new Error(migration.reason), {
+    reportError(new Error('Legacy group migration refused'), {
       surface: 'graph',
       errorType: 'failure_pasting_legacy_group'
     })

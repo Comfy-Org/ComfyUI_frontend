@@ -30,6 +30,7 @@ const definition: ComfyNodeDef = {
 
 function setup() {
   const attached: LGraphNode[] = []
+  const propertiesOnAdded: LGraphNode['properties'][] = []
   class Socket extends LGraphNode {
     constructor() {
       super('Socket')
@@ -39,6 +40,7 @@ function setup() {
 
     override onAdded() {
       attached.push(this)
+      propertiesOnAdded.push({ ...this.properties })
     }
   }
   LiteGraph.registerNodeType(definition.name, Socket)
@@ -50,8 +52,48 @@ function setup() {
   const canvas = createTestCanvas(graph, createMockCanvasRenderingContext2D())
   onTestFinished(() => canvas.unbindEvents())
   const member = new Socket().serialize()
-  return { graph, canvas, member, attached }
+  return { graph, canvas, member, attached, propertiesOnAdded }
 }
+
+it('exposes saved template properties to ordinary nodes when added', () => {
+  const { canvas, member, propertiesOnAdded } = setup()
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [{ ...member, properties: { savedSetting: 'restored' } }],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(propertiesOnAdded).toEqual([{ savedSetting: 'restored' }])
+})
+
+it('preserves relative link indices after an unknown template node', () => {
+  const { graph, canvas, member } = setup()
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, title: 'Target' },
+        { ...member, type: 'test/unavailable-vintage-node' },
+        { ...member, title: 'Source' },
+        { ...member, title: 'Unconnected' }
+      ],
+      links: [[2, 0, 0, 0]]
+    }),
+    canvas
+  )
+
+  expect(
+    [...graph.links.values()].map(({ origin_id, target_id }) => ({
+      source: graph.getNodeById(origin_id)?.title,
+      target: graph.getNodeById(target_id)?.title
+    }))
+  ).toEqual([{ source: 'Source', target: 'Target' }])
+  expect([...canvas.selectedItems]).toEqual(graph.nodes)
+  expect(graph.nodes).toHaveLength(3)
+})
 
 it('migrates a relative-index template before normal paste without temporary attachments', () => {
   const { graph, canvas, member, attached } = setup()

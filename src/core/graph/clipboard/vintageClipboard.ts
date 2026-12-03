@@ -1,9 +1,17 @@
 import { z } from 'zod'
-import { zComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import {
+  zClipboardItems,
+  zComfyNode
+} from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { ClipboardItems } from '@comfyorg/graph-model/serialisation'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type {
+  LGraph,
+  LGraphCanvas,
+  Vector2
+} from '@/lib/litegraph/src/litegraph'
+import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
 
 import { workflowToClipboardItems } from './workflowToClipboardItems'
@@ -23,6 +31,36 @@ const vintageClipboard = z.object({
   groupNodes: z.unknown().optional(),
   extra: z.object({ groupNodes: z.unknown().optional() }).optional()
 })
+
+function createOrdinaryTemplate(
+  nodes: NonNullable<ClipboardItems['nodes']>,
+  links: z.infer<typeof vintageClipboard>['links'],
+  graph: LGraph,
+  position: Readonly<Vector2>
+) {
+  const topLeft = nodes.reduce(
+    ([left, top], { pos }) => [Math.min(left, pos[0]), Math.min(top, pos[1])],
+    [Infinity, Infinity]
+  )
+  const created = nodes.map((info) => {
+    const node = LiteGraph.createNode(info.type)
+    if (!node) return
+    node.configure(info)
+    node.pos = [
+      node.pos[0] + position[0] - topLeft[0],
+      node.pos[1] + position[1] - topLeft[1]
+    ]
+    withNodeAddSource('paste', () => graph.add(node, true))
+    return node
+  })
+  for (const [origin, originSlot, target, targetSlot] of links) {
+    const outNode = origin != null ? created[origin] : undefined
+    const inNode = created[target]
+    if (outNode && inNode) outNode.connect(originSlot, inNode, targetSlot)
+    else console.warn('Warning, nodes missing on pasting')
+  }
+  return created.filter((node) => node !== undefined)
+}
 
 export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
   if (!data || !canvas.graph) return
@@ -46,6 +84,36 @@ export function deserialiseAndCreate(data: string, canvas: LGraphCanvas): void {
     return
   }
   const { nodes, links, groupNodes, extra } = parsed.data
+  if (
+    !nodes.some(
+      ({ type }) => type.startsWith('workflow>') || type.startsWith('workflow/')
+    )
+  ) {
+    const ordinary = zClipboardItems.safeParse({ nodes })
+    if (!ordinary.success) {
+      reportError(ordinary.error, {
+        surface: 'graph',
+        errorType: 'failure_parsing_node_template'
+      })
+      return
+    }
+    canvas.emitBeforeChange()
+    try {
+      canvas.graph.beforeChange()
+      canvas.selectNodes(
+        createOrdinaryTemplate(
+          ordinary.data.nodes ?? [],
+          links,
+          canvas.graph,
+          canvas.graph_mouse
+        )
+      )
+      canvas.graph.afterChange()
+    } finally {
+      canvas.emitAfterChange()
+    }
+    return
+  }
   const workflow: ComfyWorkflowJSON = {
     version: 1,
     state: {
