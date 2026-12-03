@@ -1,6 +1,6 @@
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -30,7 +30,8 @@ export function videoFailureMessageKey(errorCodes: (number | undefined)[]) {
 type MediaElement = HTMLImageElement | HTMLVideoElement
 
 interface NodePreviewOptions<T extends MediaElement> {
-  loadElement: (url: string) => Promise<T | null>
+  loadElement: (url: string, signal: AbortSignal) => Promise<T | null>
+  onLoadStart?: () => void
   onLoaded?: (elements: T[]) => void
   onFailedLoading?: () => void
   /** Which canvas surface this is, so the failure can be attributed. */
@@ -51,44 +52,102 @@ const createContainer = () => {
   return container
 }
 
-const createTimeout = (ms: number) =>
-  new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))
+const activePreviewLoads = new WeakMap<LGraphNode, AbortController>()
+const managedVideos = new WeakSet<HTMLVideoElement>()
 
-/** Distinguishes "the load stalled" from "the load was rejected"; both otherwise yield `null`. */
-const MEDIA_LOAD_TIMED_OUT = Symbol('media-load-timed-out')
+function releaseMediaElement(element: MediaElement) {
+  element.removeAttribute('src')
+  if (element instanceof HTMLVideoElement) element.load()
+}
+
+function releaseManagedVideo(container: HTMLElement) {
+  const video = container.firstElementChild
+  if (video instanceof HTMLVideoElement && managedVideos.delete(video)) {
+    releaseMediaElement(video)
+  }
+}
+
+function loadMediaElement<T extends MediaElement>(
+  element: T,
+  url: string,
+  signal: AbortSignal,
+  onError?: () => void
+): Promise<T | null> {
+  if (signal.aborted) return Promise.resolve(null)
+
+  return new Promise((resolve) => {
+    const video = element instanceof HTMLVideoElement ? element : undefined
+    const finish = (result: T | null) => {
+      element.onload = element.onerror = null
+      if (video) video.onloadeddata = null
+      signal.removeEventListener('abort', abort)
+      resolve(result)
+    }
+    const abort = () => {
+      finish(null)
+      releaseMediaElement(element)
+    }
+    const loaded = () => finish(element)
+    if (video) video.onloadeddata = loaded
+    else element.onload = loaded
+    element.onerror = () => {
+      onError?.()
+      finish(null)
+    }
+    signal.addEventListener('abort', abort, { once: true })
+    element.src = url
+  })
+}
 
 const useNodePreview = <T extends MediaElement>(
   node: LGraphNode,
   options: NodePreviewOptions<T>
 ) => {
-  const { loadElement, onLoaded, onFailedLoading, telemetrySource } = options
+  const {
+    loadElement,
+    onLoadStart,
+    onLoaded,
+    onFailedLoading,
+    telemetrySource
+  } = options
   const nodeOutputStore = useNodeOutputStore()
 
   const loadElementWithTimeout = async (
     url: string,
+    signal: AbortSignal,
     retryCount = 0
   ): Promise<T | null> => {
-    // A stalled load and a rejected one both arrive here as `null`, so the
-    // timeout resolves a sentinel instead: a 401 and an 8s hang are different
-    // problems and must not collapse into the same event. The sentinel is
-    // compared rather than a flag set from the timeout's callback — that flag
-    // would record "the timeout eventually fired", which is true even when the
-    // load lost the race by milliseconds.
-    const raced = await Promise.race([
-      loadElement(url),
-      createTimeout(MEDIA_LOAD_TIMEOUT).then(() => MEDIA_LOAD_TIMED_OUT)
-    ])
-    const timedOut = raced === MEDIA_LOAD_TIMED_OUT
-    const result: T | null = timedOut ? null : (raced as T | null)
+    const wasCancelled = () => signal.aborted
+    if (wasCancelled()) return null
+
+    const attempt = new AbortController()
+    const abort = () => attempt.abort()
+    signal.addEventListener('abort', abort, { once: true })
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      abort()
+    }, MEDIA_LOAD_TIMEOUT)
+    let result: T | null
+    try {
+      result = await loadElement(url, attempt.signal)
+    } finally {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
+    }
+
+    if (wasCancelled()) {
+      if (result) releaseMediaElement(result)
+      return null
+    }
 
     if (result === null && retryCount < MAX_RETRIES) {
-      return loadElementWithTimeout(url, retryCount + 1)
+      return loadElementWithTimeout(url, signal, retryCount + 1)
     }
 
     if (result === null) {
-      // Reported once per URL, after retries are spent — a report per attempt
-      // would inflate the count by exactly `MAX_RETRIES + 1`.
       void describeImageLoadFailure(url).then((diagnostics) => {
+        if (wasCancelled()) return
         useTelemetry()?.trackImageLoadFailed({
           ...diagnostics,
           source: telemetrySource,
@@ -101,8 +160,8 @@ const useNodePreview = <T extends MediaElement>(
     return result
   }
 
-  const loadElements = async (urls: string[]) =>
-    Promise.all(urls.map((url) => loadElementWithTimeout(url)))
+  const loadElements = async (urls: string[], signal: AbortSignal) =>
+    Promise.all(urls.map((url) => loadElementWithTimeout(url, signal)))
 
   /**
    * Displays media element(s) on the node.
@@ -111,29 +170,52 @@ const useNodePreview = <T extends MediaElement>(
     if (node.isLoading) return
 
     const outputUrls = nodeOutputStore.getNodeImageUrls(node)
+    activePreviewLoads.get(node)?.abort()
     if (!outputUrls?.length) return
 
+    const controller = new AbortController()
+    const { signal } = controller
+    activePreviewLoads.set(node, controller)
     if (options.block) node.isLoading = true
+    const graph: LGraph | null = node.graph
     const { images, preview } = node
+    const onRemoved = ({ detail }: CustomEvent<{ node: LGraphNode }>) => {
+      if (detail.node === node) controller.abort()
+    }
+    graph?.events.addEventListener('node:before-removed', onRemoved, {
+      signal
+    })
+    const isCurrent = () =>
+      !signal.aborted &&
+      node.graph === graph &&
+      node.images === images &&
+      node.preview === preview
 
-    loadElements(outputUrls)
+    onLoadStart?.()
+    loadElements(outputUrls, signal)
       .then((elements) => {
-        if (node.images !== images || node.preview !== preview) return
         const validElements = elements.filter(
           (el): el is NonNullable<Awaited<T>> => el !== null
         )
+        if (!isCurrent()) {
+          validElements.forEach(releaseMediaElement)
+          return
+        }
         if (validElements.length) {
           onLoaded?.(validElements)
         } else {
           onFailedLoading?.()
         }
-        node.graph?.setDirtyCanvas(true)
+        graph?.setDirtyCanvas(true)
       })
       .catch(() => {
-        onFailedLoading?.()
+        if (isCurrent()) onFailedLoading?.()
       })
       .finally(() => {
-        node.isLoading = false
+        graph?.events.removeEventListener('node:before-removed', onRemoved)
+        if (activePreviewLoads.get(node) !== controller) return
+        activePreviewLoads.delete(node)
+        if (options.block) node.isLoading = false
       })
   }
 
@@ -148,15 +230,12 @@ const useNodePreview = <T extends MediaElement>(
 export const useNodeImage = (node: LGraphNode, callback?: () => void) => {
   node.previewMediaType = 'image'
 
-  const loadElement = (url: string): Promise<HTMLImageElement | null> =>
-    new Promise((resolve) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => resolve(null)
-      const previewUrl = getHdrPreviewUrl(url)
-      if (previewUrl) img.dataset.fileUrl = url
-      img.src = previewUrl ?? url
-    })
+  const loadElement = (url: string, signal: AbortSignal) => {
+    const img = new Image()
+    const previewUrl = getHdrPreviewUrl(url)
+    if (previewUrl) img.dataset.fileUrl = url
+    return loadMediaElement(img, previewUrl ?? url, signal)
+  }
 
   const onLoaded = (elements: HTMLImageElement[]) => {
     node.imageIndex = null
@@ -203,21 +282,13 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
     minHeight = calculatedHeight
   }
 
-  const loadElement = (url: string): Promise<HTMLVideoElement | null> =>
-    new Promise((resolve) => {
-      const video = document.createElement('video')
-      Object.assign(video, VIDEO_DEFAULT_OPTIONS)
-
-      video.onloadeddata = () => {
-        setMinDimensions(video)
-        resolve(video)
-      }
-      video.onerror = () => {
-        errorCodes.push(video.error?.code)
-        resolve(null)
-      }
-      video.src = url
+  const loadElement = (url: string, signal: AbortSignal) => {
+    const video = document.createElement('video')
+    Object.assign(video, VIDEO_DEFAULT_OPTIONS)
+    return loadMediaElement(video, url, signal, () => {
+      errorCodes.push(video.error?.code)
     })
+  }
 
   const addVideoDomWidget = (container: HTMLElement) => {
     const hasWidget = node.widgets?.some((w) => w.name === VIDEO_PREVIEW_WIDGET)
@@ -242,6 +313,7 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
 
       widget.onRemove = useChainCallback(widget.onRemove, () => {
         controller.abort()
+        releaseManagedVideo(container)
       })
     }
   }
@@ -251,11 +323,15 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
       node.videoContainer = createContainer()
       addVideoDomWidget(node.videoContainer)
     }
+    releaseManagedVideo(node.videoContainer)
     node.videoContainer.replaceChildren(element)
   }
 
-  const onLoaded = (videoElements: HTMLVideoElement[]) => {
-    showInContainer(videoElements[0])
+  const onLoaded = ([video, ...unusedVideos]: HTMLVideoElement[]) => {
+    unusedVideos.forEach(releaseMediaElement)
+    setMinDimensions(video)
+    managedVideos.add(video)
+    showInContainer(video)
     const widget = findVideoWidget()
     if (widget) widget.computeLayoutSize = () => ({ minHeight, minWidth })
     errorCodes = []
@@ -264,6 +340,9 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
 
   return useNodePreview(node, {
     loadElement,
+    onLoadStart: () => {
+      errorCodes = []
+    },
     onLoaded,
     telemetrySource: 'canvas_node_video',
     onFailedLoading: () => {
