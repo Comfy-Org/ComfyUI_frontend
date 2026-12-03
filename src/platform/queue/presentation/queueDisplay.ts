@@ -246,6 +246,7 @@ export type JobListItem = {
   iconName?: string
   iconImageUrl?: string
   showClear?: boolean
+  canResume?: boolean
   taskRef?: TaskItemImpl
   progressTotalPercent?: number
   progressCurrentPercent?: number
