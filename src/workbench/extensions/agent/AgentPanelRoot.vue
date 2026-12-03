@@ -57,16 +57,14 @@ import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useAppMode } from '@/composables/useAppMode'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
 import { getDroppedAsset } from '@/platform/assets/integration/assetDrop'
-import { findServerPreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import type { DroppedAsset } from '@/platform/assets/integration/assetDrop'
 import { fetchDroppedFile } from '@/utils/eventUtils'
-import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   AGENT_ATTACH_ACCEPT,
   agentAttachRefVerdict,
-  agentAttachVerdict,
-  isValidAgentAttachment
+  agentAttachVerdict
 } from './utils/attachableFiles'
 import type { AgentAttachVerdict } from './utils/attachableFiles'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
@@ -118,11 +116,7 @@ import {
 } from './components/agent/agentBoundWorkflowId'
 import AgentGraphActivityBar from './components/AgentGraphActivityBar.vue'
 import OnboardingCoach from './components/agent/OnboardingCoach.vue'
-import {
-  MAX_ATTACHMENT_BYTES,
-  MAX_TURN_ATTACHMENTS,
-  useAttachment
-} from './composables/agent/useAttachment'
+import { MAX_TURN_ATTACHMENTS } from './composables/agent/useAttachment'
 import type { ActiveTab } from './types/activeTab'
 import type { SelectedNode } from './composables/agent/useCanvasSelection'
 import type { ComposerAttachment } from './types/composerAttachment'
@@ -3632,46 +3626,9 @@ function onSelectNodes(): void {
 }
 
 const assetsStore = useAssetsStore()
-let inputAssetRefresh: Promise<unknown> = Promise.resolve()
-
-const attachment = useAttachment({
-  validate: isValidAgentAttachment,
-  upload: async (file, signal) => {
-    const uploaded = await rest.uploadImage(file, file.name, signal)
-    const filename = uploaded.name ?? file.name
-    return {
-      ref: filename,
-      url: isHdrImageFilename(file.name)
-        ? undefined
-        : api.apiURL(
-            `/view?filename=${encodeURIComponent(filename)}&type=input`
-          )
-    }
-  },
-  resolveStoredPreview: async (file, ref) =>
-    isHdrImageFilename(file.name)
-      ? ((await findServerPreviewUrl(ref)) ?? undefined)
-      : undefined,
-  // The library caches input assets; without this refresh a just-uploaded file
-  // is neither listed in the Assets tab nor mentionable this session. One run
-  // per settled batch, chained, because the query queue coalesces an
-  // overlapping refresh into the in-flight one instead of scheduling a
-  // trailing pass.
-  onUploaded: () => {
-    inputAssetRefresh = inputAssetRefresh
-      .then(() => assetsStore.inputAssets.loadNew())
-      .catch(() => undefined)
-  },
-  maxBytes: () => flags.maxUploadSize ?? MAX_ATTACHMENT_BYTES,
-  onError: warnAttachment,
-  onDuplicate: notifyDuplicateAttachments,
+const { attachment } = useAgentAttachmentUploads({
   draftScope: () => chatDrafts.uploadScope(),
-  staged: () => composerStore.attachments,
-  stage: composerStore.addAttachment,
-  stagedForSource: composerStore.attachmentsOwning,
-  stageForSource: composerStore.addAttachmentForSource,
-  update: composerStore.updateAttachment,
-  remove: composerStore.removeAttachment
+  rest
 })
 
 watch(
