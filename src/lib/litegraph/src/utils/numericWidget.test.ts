@@ -1,0 +1,87 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  formatNumericWidgetValue,
+  precisionFor,
+  precisionOption,
+  snapToRound,
+  stepForPrecision
+} from '@/lib/litegraph/src/utils/numericWidget'
+
+describe('precisionFor', () => {
+  test.for<[string, { round?: unknown; step?: unknown }, number]>([
+    ['round wins over step', { round: 0.00001, step: 0.1 }, 5],
+    ['quarter round', { round: 0.25, step: 0.01 }, 2],
+    ['quarter step without round', { step: 0.25 }, 2],
+    ['coarse step', { step: 10 }, 0],
+    ['disabled round falls back to step', { round: false, step: 0.01 }, 2],
+    ['zero step uses the default step', { step: 0 }, 1],
+    ['nothing declared uses the default step', {}, 1]
+  ])('%s', ([_label, spec, expected]) => {
+    expect(precisionFor(spec)).toBe(expected)
+  })
+})
+
+describe('precisionOption', () => {
+  test.for<[unknown, number | undefined]>([
+    [2, 2],
+    [2.7, 2],
+    [-1, 0],
+    [1000, 100],
+    [Number.NaN, undefined],
+    ['2', undefined],
+    [undefined, undefined]
+  ])('reads %s as %s', ([value, expected]) => {
+    expect(precisionOption(value)).toBe(expected)
+  })
+})
+
+describe('stepForPrecision', () => {
+  test.for<[number, number]>([
+    [0, 1],
+    [2, 0.01],
+    [5, 0.00001]
+  ])('%s places step by %s', ([places, expected]) => {
+    expect(stepForPrecision(places)).toBe(expected)
+  })
+})
+
+describe('snapToRound', () => {
+  test.for<[number, number, number]>([
+    [0.26, 0.25, 0.25],
+    [0.75, 0.25, 0.75],
+    [0.1 + 0.2, 0.1, 0.3],
+    [7.257, 0.01, 7.26]
+  ])('snaps %s to the %s grid as %s', ([value, round, expected]) => {
+    expect(snapToRound(value, round)).toBe(expected)
+  })
+})
+
+describe('formatNumericWidgetValue', () => {
+  test.for<[string, unknown]>([
+    ['symbol', Symbol('legacy')],
+    ['object without primitive conversion', Object.create(null)]
+  ])('formats %s coercion failures as NaN', ([_label, value]) => {
+    expect(formatNumericWidgetValue(value)).toBe('NaN')
+  })
+
+  test.for<[string, number, number, string, boolean, string]>([
+    ['whole number', 1, 1, 'en-US', false, '1'],
+    ['all decimals used', 0.25, 2, 'en-US', false, '0.25'],
+    ['one trailing zero', 0.5, 2, 'en-US', false, '0.5'],
+    ['negative zero', -0.04, 1, 'en-US', false, '0'],
+    ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.3'],
+    ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346'],
+    ['decimal half-up', 2.55, 1, 'en-US', false, '2.6'],
+    ['integer precision', 7, 0, 'en-US', false, '7'],
+    ['localized', 1234.5, 2, 'de', false, '1234,5'],
+    ['grouped', 12345.5, 2, 'en-US', true, '12,345.5']
+  ])(
+    'trims trailing zeros from %s',
+    ([_label, value, precision, locale, useGrouping, expected]) => {
+      expect(
+        formatNumericWidgetValue(value, precision, { locale, useGrouping })
+      ).toBe(expected)
+    }
+  )
+})

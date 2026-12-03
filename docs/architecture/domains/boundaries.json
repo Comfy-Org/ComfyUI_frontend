@@ -1522,6 +1522,8 @@
           "src/lib/litegraph/src/utils/namedValuesShadowDiff.test.ts",
           "src/lib/litegraph/src/utils/namedValuesShadowDiffTelemetry.ts",
           "src/lib/litegraph/src/utils/namedValuesShadowDiffTelemetry.test.ts",
+          "src/lib/litegraph/src/utils/numericWidget.ts",
+          "src/lib/litegraph/src/utils/numericWidget.test.ts",
           "src/lib/litegraph/src/utils/restoredWidgetValue.ts",
           "src/lib/litegraph/src/utils/restoredWidgetValue.test.ts",
           "src/lib/litegraph/src/utils/widget.ts",

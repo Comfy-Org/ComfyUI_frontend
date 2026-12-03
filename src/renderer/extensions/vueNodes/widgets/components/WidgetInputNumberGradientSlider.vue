@@ -52,12 +52,12 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
-import { numericFormatOptions } from '@/lib/litegraph/src/utils/widget'
-
 import {
-  useNumberPrecision,
-  useNumberStepCalculation
-} from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+  numericFormatOptions,
+  precisionOption
+} from '@/lib/litegraph/src/utils/numericWidget'
+
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   widgetName,
   widgetOptions
@@ -89,7 +89,7 @@ const gradientStops = computed<ColorStop[]>(() => {
   return DEFAULT_GRADIENT_STOPS
 })
 
-const precision = useNumberPrecision(options)
+const precision = computed(() => precisionOption(options.value.precision))
 
 const step = useNumberStepCalculation(options, precision, true)
 </script>

@@ -21,57 +21,6 @@ export function getWidgetStep(options: IWidgetOptions): number {
   return options.step2 || (options.step || 10) * 0.1
 }
 
-/**
- * Coerces a numeric widget value for legacy canvas rendering.
- *
- * Persisted workflows and extension-provided widgets can contain values that do
- * not match the current numeric widget type. Keep coercion at this runtime
- * boundary so an invalid value cannot throw and stop the canvas render loop.
- */
-export function coerceNumericWidgetValue(value: unknown): number {
-  try {
-    return Number(value)
-  } catch {
-    return Number.NaN
-  }
-}
-
-const numberFormats = new Map<string, Intl.NumberFormat>()
-
-/** Intl options for at most `precision` decimals, without trailing zeros or -0. */
-export function numericFormatOptions(
-  precision?: number
-): Intl.NumberFormatOptions {
-  return { maximumFractionDigits: precision, signDisplay: 'negative' }
-}
-
-/** Formats to at most `precision` decimals without trailing zeros. */
-export function formatNumericWidgetValue(
-  value: unknown,
-  precision = 3,
-  { locale = 'en-US', useGrouping = false } = {}
-): string {
-  const number = coerceNumericWidgetValue(value)
-  if (!Number.isFinite(number)) return String(number)
-  const key = `${locale}|${precision}|${useGrouping}`
-  let format = numberFormats.get(key)
-  if (!format) {
-    format = new Intl.NumberFormat(locale, {
-      ...numericFormatOptions(precision),
-      useGrouping
-    })
-    numberFormats.set(key, format)
-  }
-  return format.format(number)
-}
-
-/** The fewest decimal places that represent `value` exactly. */
-export function decimalPlaces(value: number): number {
-  let digits = 0
-  while (digits < 20 && Number(value.toFixed(digits)) !== value) digits++
-  return digits
-}
-
 function localeNumberSymbols(locale: string) {
   const format = new Intl.NumberFormat(locale)
   const parts = format.formatToParts(-1111111.1)

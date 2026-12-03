@@ -4,7 +4,7 @@ import type { IGradientSliderWidget } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
   formatNumericWidgetValue
-} from '@/lib/litegraph/src/utils/widget'
+} from '@/lib/litegraph/src/utils/numericWidget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'

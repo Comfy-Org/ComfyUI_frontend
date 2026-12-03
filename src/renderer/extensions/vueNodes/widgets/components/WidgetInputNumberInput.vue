@@ -4,13 +4,11 @@ import { useI18n } from 'vue-i18n'
 
 import ScrubableNumberInput from '@/components/common/ScrubableNumberInput.vue'
 import {
-  evaluateInput,
-  formatNumericWidgetValue
-} from '@/lib/litegraph/src/utils/widget'
-import {
-  useNumberPrecision,
-  useNumberStepCalculation
-} from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+  formatNumericWidgetValue,
+  precisionOption
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { evaluateInput } from '@/lib/litegraph/src/utils/widget'
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
   widgetLabel,
@@ -82,7 +80,7 @@ const filteredProps = computed(() => {
 
 const disabled = computed(() => options.value.disabled ?? false)
 
-const precision = useNumberPrecision(options)
+const precision = computed(() => precisionOption(options.value.precision))
 
 const step = useNumberStepCalculation(options, precision)
 

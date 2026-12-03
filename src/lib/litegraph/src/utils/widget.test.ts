@@ -7,7 +7,6 @@ import {
   getWidgetStep,
   resolveNodeRootGraphId
 } from '@/lib/litegraph/src/litegraph'
-import { formatNumericWidgetValue } from '@/lib/litegraph/src/utils/widget'
 
 describe('getWidgetStep', () => {
   test('should return step2 when available', () => {
@@ -47,35 +46,6 @@ describe('getWidgetStep', () => {
 
     expect(getWidgetStep(optionsWithZeroStep)).toBe(1)
   })
-})
-
-describe('formatNumericWidgetValue', () => {
-  test.for<[string, unknown]>([
-    ['symbol', Symbol('legacy')],
-    ['object without primitive conversion', Object.create(null)]
-  ])('formats %s coercion failures as NaN', ([_label, value]) => {
-    expect(formatNumericWidgetValue(value)).toBe('NaN')
-  })
-
-  test.for<[string, number, number, string, boolean, string]>([
-    ['whole number', 1, 1, 'en-US', false, '1'],
-    ['all decimals used', 0.25, 2, 'en-US', false, '0.25'],
-    ['one trailing zero', 0.5, 2, 'en-US', false, '0.5'],
-    ['negative zero', -0.04, 1, 'en-US', false, '0'],
-    ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.3'],
-    ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346'],
-    ['decimal half-up', 2.55, 1, 'en-US', false, '2.6'],
-    ['integer precision', 7, 0, 'en-US', false, '7'],
-    ['localized', 1234.5, 2, 'de', false, '1234,5'],
-    ['grouped', 12345.5, 2, 'en-US', true, '12,345.5']
-  ])(
-    'trims trailing zeros from %s',
-    ([_label, value, precision, locale, useGrouping, expected]) => {
-      expect(
-        formatNumericWidgetValue(value, precision, { locale, useGrouping })
-      ).toBe(expected)
-    }
-  )
 })
 
 type GraphIdNode = Pick<LGraphNode, 'graph'>

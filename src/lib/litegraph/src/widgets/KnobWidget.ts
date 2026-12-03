@@ -6,9 +6,9 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import {
   coerceNumericWidgetValue,
-  formatNumericWidgetValue,
-  getWidgetStep
-} from '@/lib/litegraph/src/utils/widget'
+  formatNumericWidgetValue
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseWidget } from './BaseWidget'
 import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'

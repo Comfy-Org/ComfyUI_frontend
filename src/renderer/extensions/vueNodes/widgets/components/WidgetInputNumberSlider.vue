@@ -45,16 +45,16 @@ import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
-import { numericFormatOptions } from '@/lib/litegraph/src/utils/widget'
+import {
+  numericFormatOptions,
+  precisionOption
+} from '@/lib/litegraph/src/utils/numericWidget'
 import {
   STANDARD_EXCLUDED_PROPS,
   filterWidgetProps
 } from '@/utils/widgetPropFilter'
 
-import {
-  useNumberPrecision,
-  useNumberStepCalculation
-} from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   widgetName,
   widgetOptions
@@ -81,7 +81,7 @@ const filteredProps = computed(() =>
   filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS)
 )
 
-const precision = useNumberPrecision(options)
+const precision = computed(() => precisionOption(options.value.precision))
 
 const step = useNumberStepCalculation(options, precision, true)
 </script>
