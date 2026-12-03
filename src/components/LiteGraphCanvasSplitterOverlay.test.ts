@@ -2,11 +2,12 @@ import { getActivePinia } from 'pinia'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import LiteGraphCanvasSplitterOverlay from '@/components/LiteGraphCanvasSplitterOverlay.vue'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -272,14 +273,21 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
   })
 
   it('reserves room for the properties panel alongside the sidebar when maximizing the Agent panel', async () => {
-    vi.mocked(useSettingStore().get).mockImplementation((id) => {
-      if (id === 'Comfy.Sidebar.Location') return 'left'
-      return false
+    const settingStore = useSettingStore()
+    settingStore.$patch({
+      settingValues: {
+        'Comfy.Sidebar.Location': 'left',
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.RightSidePanel.IsOpen': false
+      }
+    })
+    vi.mocked(settingStore.set).mockImplementation(async (id, value) => {
+      settingStore.settingValues[id] = value
+      return { status: 'saved' }
     })
     const agentPanelStore = useAgentPanelStore()
     const sidebarTabStore = useSidebarTabStore()
     const propertiesPanelStore = usePropertiesPanelStore()
-    propertiesPanelStore.isOpen = false
 
     const i18n = createI18n({
       legacy: false,
@@ -300,8 +308,9 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     const widthWithoutProperties = agentPanelStore.width
     expect(widthWithoutProperties).toBe(960)
 
-    propertiesPanelStore.isOpen = true
+    expect(propertiesPanelStore.openPanel()).toBe(true)
     await nextTick()
+    expect(propertiesPanelStore.isOpen).toBe(true)
     const widthWithProperties = agentPanelStore.width
     expect(widthWithProperties).toBe(1100 - 56 - 241)
 
@@ -318,19 +327,21 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
 
     useCanvasStore().linearMode = false
     sidebarTabStore.activeSidebarTabId = null
-    propertiesPanelStore.isOpen = false
+    propertiesPanelStore.closePanel()
     await nextTick()
+    expect(propertiesPanelStore.isOpen).toBe(false)
     expect(agentPanelStore.width).toBe(widthWithoutProperties)
   })
 
   it('flips agent dock side when sidebar moves to the right', async () => {
-    const location = ref<'left' | 'right'>('left')
-    vi.mocked(useSettingStore().get).mockImplementation((id) => {
-      if (id === 'Comfy.Sidebar.Location') return location.value
-      return false
+    const settingStore = useSettingStore()
+    settingStore.$patch({
+      settingValues: {
+        'Comfy.Sidebar.Location': 'left',
+        'Comfy.UseNewMenu': 'Top',
+        'Comfy.RightSidePanel.IsOpen': true
+      }
     })
-    const propertiesPanelStore = usePropertiesPanelStore()
-    propertiesPanelStore.isOpen = true
 
     const i18n = createI18n({
       legacy: false,
@@ -360,10 +371,147 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(probe).toHaveAttribute('data-dock-side', 'right')
     expect(probe).toHaveAttribute('data-opaque', 'false')
 
-    location.value = 'right'
+    settingStore.$patch({
+      settingValues: { 'Comfy.Sidebar.Location': 'right' }
+    })
     await nextTick()
 
     expect(probe).toHaveAttribute('data-dock-side', 'left')
     expect(probe).toHaveAttribute('data-opaque', 'false')
+  })
+
+  it('clamps center panel minimum width to the remaining splitter space across sidebar sides and select mode', async () => {
+    const resizeCallbacks = new Map<Element, ResizeObserverCallback>()
+    class MockResizeObserver implements ResizeObserver {
+      readonly callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe(target: Element) {
+        resizeCallbacks.set(target, this.callback)
+      }
+      unobserve(target: Element) {
+        resizeCallbacks.delete(target)
+      }
+      disconnect() {
+        resizeCallbacks.clear()
+      }
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+
+    try {
+      const settingStore = useSettingStore()
+      settingStore.$patch({
+        settingValues: {
+          'Comfy.Sidebar.Location': 'left',
+          'Comfy.UseNewMenu': 'Top',
+          'Comfy.RightSidePanel.IsOpen': true
+        }
+      })
+      const sidebarTabStore = useSidebarTabStore()
+      sidebarTabStore.sidebarTabs = [
+        { id: 'probe', title: 'Probe' } as SidebarTabExtension
+      ]
+      sidebarTabStore.activeSidebarTabId = 'probe'
+      const agentPanelStore = useAgentPanelStore()
+      agentPanelStore.enabled = true
+      agentPanelStore.consentAccepted = true
+      agentPanelStore.isOpen = true
+
+      window.innerWidth = 1400
+      window.dispatchEvent(new Event('resize'))
+
+      const i18n = createI18n({
+        legacy: false,
+        locale: 'en',
+        messages: { en: { sideToolbar: { sidebar: 'Sidebar' } } }
+      })
+
+      render(LiteGraphCanvasSplitterOverlay, {
+        slots: {
+          'side-bar-panel': '<div>sidebar</div>',
+          'right-side-panel': '<div>properties</div>',
+          'agent-panel': '<div>agent</div>'
+        },
+        global: {
+          plugins: [getActivePinia()!, i18n]
+        }
+      })
+
+      const deliverSplitterWidth = (width: number) => {
+        for (const [target, callback] of resizeCallbacks) {
+          callback(
+            [
+              {
+                target,
+                contentRect: new DOMRect(0, 0, width, 800),
+                borderBoxSize: [{ inlineSize: width, blockSize: 800 }],
+                contentBoxSize: [{ inlineSize: width, blockSize: 800 }],
+                devicePixelContentBoxSize: [
+                  { inlineSize: width, blockSize: 800 }
+                ]
+              }
+            ],
+            new MockResizeObserver(() => {})
+          )
+        }
+      }
+
+      const separatorFor = (panelId: string) =>
+        screen
+          .getAllByRole('separator')
+          .find((el) => el.getAttribute('aria-controls') === panelId)
+
+      await nextTick()
+      deliverSplitterWidth(1000)
+      await nextTick()
+      await nextTick()
+
+      expect(separatorFor('first-side-panel')).toHaveAttribute(
+        'aria-valuemin',
+        '31'
+      )
+      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '45')
+
+      deliverSplitterWidth(1400)
+      await nextTick()
+      await nextTick()
+
+      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '41')
+
+      settingStore.$patch({
+        settingValues: { 'Comfy.Sidebar.Location': 'right' }
+      })
+      await nextTick()
+      deliverSplitterWidth(1000)
+      await nextTick()
+      await nextTick()
+
+      expect(separatorFor('first-side-panel')).toHaveAttribute(
+        'aria-valuemin',
+        '24'
+      )
+      expect(separatorFor('main-panel')).toHaveAttribute('aria-valuemin', '45')
+
+      const workflowStore = useWorkflowStore()
+      const workflow = workflowStore.createTemporary('select-mode.json')
+      workflow.activeMode = 'builder:inputs'
+      workflowStore.activeWorkflow = workflow
+      await nextTick()
+      deliverSplitterWidth(1000)
+      await nextTick()
+      await nextTick()
+
+      expect(separatorFor('first-side-panel')).toHaveAttribute(
+        'aria-valuemin',
+        '15'
+      )
+      expect(separatorFor('first-side-panel')).toHaveAttribute(
+        'aria-valuemax',
+        '58'
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

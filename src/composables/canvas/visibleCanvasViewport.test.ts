@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, nextTick } from 'vue'
 
 import { createTestDragAndScale } from '@/utils/__tests__/canvasTestUtils'
 import {
   measuredVisibleCanvasViewport,
+  useCanvasViewportObserver,
   visibleCanvasViewport
 } from './visibleCanvasViewport'
 
@@ -133,5 +135,41 @@ describe('visibleCanvasViewport', () => {
     mountCover({ selector: AGENT_PANEL, left: 0, right: 1000 })
 
     expect(measuredVisibleCanvasViewport(canvasAt(0))).toBeNull()
+  })
+
+  it('recomputes when the docked agent panel flips dock side without remounting', async () => {
+    const canvas = document.createElement('canvas')
+    document.body.append(canvas)
+    mountCover({
+      selector: AGENT_PANEL,
+      left: 580,
+      right: 1000,
+      dockSide: 'right'
+    })
+    const agentPanel = document.querySelector<HTMLElement>(AGENT_PANEL)!
+    const update = vi.fn()
+    const scope = effectScope()
+
+    try {
+      scope.run(() => {
+        useCanvasViewportObserver(() => canvas, update)
+      })
+      await nextTick()
+      update.mockClear()
+
+      agentPanel.dataset.dockSide = 'left'
+      await nextTick()
+      expect(update).toHaveBeenCalledTimes(1)
+
+      agentPanel.dataset.dockSide = 'left'
+      await nextTick()
+      expect(update).toHaveBeenCalledTimes(1)
+
+      agentPanel.dataset.other = 'ignored'
+      await nextTick()
+      expect(update).toHaveBeenCalledTimes(1)
+    } finally {
+      scope.stop()
+    }
   })
 })
