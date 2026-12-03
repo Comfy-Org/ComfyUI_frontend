@@ -12,7 +12,15 @@
         class="pointer-events-auto relative z-3 mx-auto flex w-full max-w-3xl shrink-0 flex-col items-center gap-4 px-6"
         data-testid="blank-canvas-agent-header"
       >
-        <h1 class="m-0 text-center text-2xl font-semibold text-foreground">
+        <!-- Version B leads with the chips; the heading stays for screen readers. -->
+        <h1
+          :class="
+            cn(
+              'm-0 text-center text-2xl font-semibold text-foreground',
+              isVersionB && 'sr-only'
+            )
+          "
+        >
           {{ t('agent.greetingQuestion') }}
         </h1>
 
@@ -34,10 +42,10 @@
           <!-- One box for search and composer, styled like the agent panel's
                composer, so switching reads as the same box growing. -->
           <div
-            class="rounded-lg border border-border/50 bg-secondary shadow-md transition-colors focus-within:border-muted-foreground"
+            :class="searchBoxClass"
             data-testid="blank-canvas-agent-search-box"
           >
-            <BlankCanvasGrow class="overflow-hidden">
+            <BlankCanvasGrow :class="isVersionB && 'overflow-hidden'">
               <BlankCanvasComposer
                 v-if="composing"
                 ref="composerRef"
@@ -50,6 +58,7 @@
                 v-else
                 ref="searchFieldRef"
                 v-model="query"
+                :boxed="isVersionB"
                 :shortcut-hint="visibleShortcutHint"
                 @enter="act(enterTarget)"
                 @move="moveActive"
@@ -60,6 +69,7 @@
           <BlankCanvasResults
             v-if="showResults"
             :query="trimmedQuery"
+            :square="isVersionB"
             :list
             :is-pending="isPending"
             :can-ask-agent="canAskAgent"
@@ -71,11 +81,6 @@
             @open="openTemplate"
             @open-saved="openSaved"
             @browse-all="browseAllTemplates(query)"
-          />
-          <BlankCanvasRecentDropdown
-            v-if="showRecentDropdown"
-            @mousedown.prevent
-            @open-saved="openSaved"
           />
         </div>
       </div>
@@ -126,7 +131,6 @@ import BlankCanvasChips from './BlankCanvasChips.vue'
 import BlankCanvasComposer from './BlankCanvasComposer.vue'
 import BlankCanvasDropZone from './BlankCanvasDropZone.vue'
 import BlankCanvasGrow from './BlankCanvasGrow.vue'
-import BlankCanvasRecentDropdown from './BlankCanvasRecentDropdown.vue'
 import BlankCanvasResults from './BlankCanvasResults.vue'
 import BlankCanvasSearchField from './BlankCanvasSearchField.vue'
 import BlankCanvasStartBody from './BlankCanvasStartBody.vue'
@@ -162,6 +166,10 @@ const {
   browseAllTemplates
 } = useBlankCanvasAgent()
 
+const prototypeStates = usePrototypeStates()
+// Version B: chips, a Recent list and an agent composer.
+const isVersionB = computed(() => prototypeStates.version.value === 'b')
+
 const query = ref('')
 const isDraggingFile = ref(false)
 const trimmedQuery = computed(() => query.value.trim())
@@ -187,7 +195,12 @@ function onSearchFocusOut(event: FocusEvent): void {
 
 const { saved } = useSavedWorkflows()
 const { list, isPending, isListShown, enterTarget, moveActive, highlight } =
-  useBlankCanvasSearch(query, canAskAgent, saved)
+  useBlankCanvasSearch(
+    query,
+    canAskAgent,
+    saved,
+    computed(() => !isVersionB.value)
+  )
 provide(HIGHLIGHT_TARGET, highlight)
 
 const searchFieldRef = useTemplateRef<{ focus: () => void }>('searchFieldRef')
@@ -200,11 +213,14 @@ onStartScreenSearchFocusRequest(focusSearch)
 const shortcutHint = useStartScreenSearchHint()
 const { focused: searchFocused } = useFocusWithin(searchRef)
 
-const prototypeStates = usePrototypeStates()
-// Version B: chips, a recent dropdown, a Recent list and an agent composer.
-const isVersionB = computed(() => prototypeStates.version.value === 'b')
 const composing = ref(false)
 watch([isVersionB, activePath], () => (composing.value = false))
+// Version B's box is styled like the agent composer; A keeps its pill bar.
+const searchBoxClass = computed(() =>
+  isVersionB.value
+    ? 'rounded-lg border border-border/50 bg-secondary shadow-md transition-colors focus-within:border-muted-foreground'
+    : undefined
+)
 const spacerClass = computed(() =>
   cn('shrink-0', isLarge.value ? 'h-1/8' : 'h-1/6')
 )
@@ -213,13 +229,6 @@ const visibleShortcutHint = computed(() =>
 )
 const showResults = computed(
   () => isListShown.value && isListOpen.value && !composing.value
-)
-const showRecentDropdown = computed(
-  () =>
-    isVersionB.value &&
-    !composing.value &&
-    !trimmedQuery.value &&
-    isListOpen.value
 )
 
 function toggleComposer(): void {

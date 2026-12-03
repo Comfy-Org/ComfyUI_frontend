@@ -47,12 +47,15 @@ export function buildResultList({
   templates,
   strong,
   saved,
-  canAskAgent
+  canAskAgent,
+  canSeeAll = true
 }: {
   templates: TemplateInfo[]
   strong: boolean
   saved: SavedWorkflowRow[]
   canAskAgent: boolean
+  /** Version B's menu has no See all results row. */
+  canSeeAll?: boolean
 }): BlankCanvasResultList {
   // Sections run Recent, then Workflows in match order. A strong match is
   // preselected in its own section; otherwise the first row is.
@@ -71,11 +74,8 @@ export function buildResultList({
     ...workflows.map(asTemplate)
   ]
   const agent: BlankCanvasTarget[] = canAskAgent ? [{ kind: 'agent' }] : []
-  const targets: BlankCanvasTarget[] = [
-    ...resultRows,
-    { kind: 'seeAll' },
-    ...agent
-  ]
+  const seeAll: BlankCanvasTarget[] = canSeeAll ? [{ kind: 'seeAll' }] : []
+  const targets: BlankCanvasTarget[] = [...resultRows, ...seeAll, ...agent]
   const topTemplate = strong ? workflows.at(0) : undefined
   return {
     workflows,
@@ -83,7 +83,7 @@ export function buildResultList({
     targets,
     enterDefault: topTemplate
       ? asTemplate(topTemplate)
-      : (resultRows.at(0) ?? agent.at(0) ?? { kind: 'seeAll' })
+      : (resultRows.at(0) ?? agent.at(0) ?? seeAll.at(0) ?? null)
   }
 }
 
@@ -109,7 +109,8 @@ const PENDING_LIST: BlankCanvasResultList = {
 export function useBlankCanvasSearch(
   query: Ref<string>,
   canAskAgent: Readonly<Ref<boolean>>,
-  savedWorkflows: Readonly<Ref<readonly SavedWorkflowRow[]>>
+  savedWorkflows: Readonly<Ref<readonly SavedWorkflowRow[]>>,
+  canSeeAll: Readonly<Ref<boolean>> = ref(true)
 ) {
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
@@ -158,7 +159,8 @@ export function useBlankCanvasSearch(
           templates: result.value.matches.map(({ template }) => template),
           strong: result.value.strong,
           saved: matchSavedWorkflows(savedWorkflows.value, query.value),
-          canAskAgent: canAskAgent.value
+          canAskAgent: canAskAgent.value,
+          canSeeAll: canSeeAll.value
         })
   )
   const targets = computed(() => list.value.targets)

@@ -13,6 +13,8 @@ type PrototypeLabels = 'sentence' | 'uppercase'
 type PrototypeSidePanel = 'hide' | 'show'
 type PrototypeThumbnailEdge = 'outline' | 'none'
 type PrototypeVersion = 'a' | 'b'
+type PrototypeChipSize = 'lg' | 'md'
+type PrototypeChipText = 'default' | 'muted'
 
 const prototypeUser = ref<PrototypeUser>('real')
 const prototypeExit = ref<PrototypeExit>('animated')
@@ -22,6 +24,8 @@ const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeSidePanel = ref<PrototypeSidePanel>('hide')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('a')
+const prototypeChipSize = ref<PrototypeChipSize>('lg')
+const prototypeChipText = ref<PrototypeChipText>('default')
 
 // The app swaps the address for a workflow hash after loading, so the flag
 // is remembered in safeLocalStorage. ?blankCanvasStates=off turns it off again.
@@ -46,6 +50,8 @@ export function usePrototypeStates() {
     labels: prototypeLabels,
     sidePanel: prototypeSidePanel,
     thumbnailEdge: prototypeThumbnailEdge,
-    version: prototypeVersion
+    version: prototypeVersion,
+    chipSize: prototypeChipSize,
+    chipText: prototypeChipText
   }
 }

@@ -6,6 +6,7 @@
       aria-hidden="true"
     />
     <BlankCanvasResultRow
+      v-if="showSeeAll"
       plain
       :active="seeAllActive"
       follows-pointer
@@ -53,6 +54,7 @@ const {
   divided,
   canAskAgent,
   isOpeningAgent,
+  showSeeAll = true,
   seeAllActive,
   agentActive
 } = defineProps<{
@@ -60,6 +62,7 @@ const {
   divided: boolean
   canAskAgent: boolean
   isOpeningAgent: boolean
+  showSeeAll?: boolean
   seeAllActive: boolean
   agentActive: boolean
 }>()

@@ -1,5 +1,11 @@
 <template>
-  <InputGroup class="h-12 rounded-none bg-transparent">
+  <InputGroup
+    :class="
+      boxed
+        ? 'h-12 rounded-none bg-transparent'
+        : 'h-12 rounded-full border border-border shadow-md'
+    "
+  >
     <InputGroupAddon class="pl-3.75">
       <i class="icon-[lucide--search]" aria-hidden="true" />
     </InputGroupAddon>
@@ -55,7 +61,11 @@ import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButt
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
 /** The start screen's search bar. The shortcut hint shows while it is empty. */
-const { shortcutHint } = defineProps<{ shortcutHint?: string }>()
+const { shortcutHint, boxed = false } = defineProps<{
+  shortcutHint?: string
+  /** Version B: the bar sits in the composer-style box, which draws its edge. */
+  boxed?: boolean
+}>()
 const query = defineModel<string>({ required: true })
 const emit = defineEmits<{ enter: []; move: [step: 1 | -1] }>()
 

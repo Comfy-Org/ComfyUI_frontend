@@ -95,6 +95,19 @@ describe('buildResultList', () => {
     expect(withoutRecent.workflows).toHaveLength(5)
   })
 
+  it('leaves out See all results when the version has none', () => {
+    const list = buildResultList({
+      templates: [],
+      strong: false,
+      saved: [],
+      canAskAgent: true,
+      canSeeAll: false
+    })
+
+    expect(names(list.targets)).toEqual(['agent'])
+    expect(names([list.enterDefault!])).toEqual(['agent'])
+  })
+
   it('sends Enter to the agent when nothing matches', () => {
     const list = buildResultList({
       templates: [],

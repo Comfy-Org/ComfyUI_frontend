@@ -1,8 +1,12 @@
 import { cn } from '@comfyorg/tailwind-utils'
 
-/** The popover that holds search results and the recent dropdown. */
-export const resultsMenuClass =
-  'absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-112 flex-col rounded-lg border border-border bg-popover p-1 text-left shadow-lg'
+/** The popover that holds search results. Version B squares it to match its search box. */
+export function resultsMenuClass(square: boolean): string {
+  return cn(
+    'absolute inset-x-0 top-full z-10 mt-1.5 flex max-h-112 flex-col border border-border bg-popover p-1 text-left shadow-lg',
+    square ? 'rounded-lg' : 'rounded-xl'
+  )
+}
 
 /** The layout every row in the start-screen results menu shares, buttons and status rows alike. */
 export const resultRowClass =

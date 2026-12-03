@@ -1,6 +1,6 @@
 <template>
   <div
-    :class="resultsMenuClass"
+    :class="resultsMenuClass(square)"
     role="region"
     :aria-label="t('blankCanvasAgent.results')"
     :aria-busy="isPending"
@@ -37,6 +37,7 @@
       :divided="hasRows"
       :can-ask-agent
       :is-opening-agent
+      :show-see-all="list.targets.some((target) => target.kind === 'seeAll')"
       :see-all-active="isActive(SEE_ALL)"
       :agent-active="isActive(AGENT)"
       @browse-all="emit('browseAll')"
@@ -71,7 +72,8 @@ const {
   isPending,
   canAskAgent,
   activeTarget,
-  loadingTemplateId = null
+  loadingTemplateId = null,
+  square = false
 } = defineProps<{
   query: string
   list: BlankCanvasResultList
@@ -80,6 +82,7 @@ const {
   isOpeningAgent: boolean
   activeTarget: BlankCanvasTarget | null
   loadingTemplateId?: string | null
+  square?: boolean
 }>()
 
 const emit = defineEmits<{

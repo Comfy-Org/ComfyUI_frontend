@@ -6544,7 +6544,13 @@
       "thumbnailEdgeNone": "None",
       "version": "Version",
       "versionA": "A · Current",
-      "versionB": "B · Recents first"
+      "versionB": "B · Recents first",
+      "chipSize": "Chip size",
+      "chipSizeLarge": "Large",
+      "chipSizeMedium": "Medium",
+      "chipText": "Chip text",
+      "chipTextDefault": "Default",
+      "chipTextMuted": "Muted"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",

@@ -89,7 +89,9 @@ const {
   labels,
   sidePanel,
   thumbnailEdge,
-  version
+  version,
+  chipSize,
+  chipText
 } = usePrototypeStates()
 const open = ref(true)
 const search = ref<SearchState>('empty')
@@ -146,8 +148,17 @@ const versionOptions = [
   { value: 'a', label: label('versionA') },
   { value: 'b', label: label('versionB') }
 ] as const
-// Options that only change version A's layout.
+const chipSizeOptions = [
+  { value: 'lg', label: label('chipSizeLarge') },
+  { value: 'md', label: label('chipSizeMedium') }
+] as const
+const chipTextOptions = [
+  { value: 'default', label: label('chipTextDefault') },
+  { value: 'muted', label: label('chipTextMuted') }
+] as const
+// Options that only change one version's layout.
 const VERSION_A_ONLY = new Set(['cards', 'openFile', 'thumbnailEdge'])
+const VERSION_B_ONLY = new Set(['chipSize', 'chipText'])
 
 const allRows = computed(() => [
   {
@@ -156,6 +167,20 @@ const allRows = computed(() => [
     value: version.value,
     options: versionOptions,
     pick: picker(versionOptions, (next) => (version.value = next))
+  },
+  {
+    key: 'chipSize',
+    label: label('chipSize'),
+    value: chipSize.value,
+    options: chipSizeOptions,
+    pick: picker(chipSizeOptions, (next) => (chipSize.value = next))
+  },
+  {
+    key: 'chipText',
+    label: label('chipText'),
+    value: chipText.value,
+    options: chipTextOptions,
+    pick: picker(chipTextOptions, (next) => (chipText.value = next))
   },
   {
     key: 'user',
@@ -219,8 +244,10 @@ const allRows = computed(() => [
 ])
 
 const rows = computed(() =>
-  allRows.value.filter(
-    (row) => version.value === 'a' || !VERSION_A_ONLY.has(row.key)
+  allRows.value.filter((row) =>
+    version.value === 'a'
+      ? !VERSION_B_ONLY.has(row.key)
+      : !VERSION_A_ONLY.has(row.key)
   )
 )
 </script>

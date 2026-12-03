@@ -2,7 +2,8 @@
   <Button
     v-if="as === 'chip'"
     variant="secondary"
-    size="lg"
+    :size="chipSize"
+    :class="chipClass"
     data-testid="blank-canvas-agent-open-file"
     @click="pickFile"
   >
@@ -48,9 +49,16 @@ import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
 import BlankCanvasActionCard from './BlankCanvasActionCard.vue'
 
-const { as = 'card', highlighted = false } = defineProps<{
+const {
+  as = 'card',
+  highlighted = false,
+  chipSize = 'lg',
+  chipClass
+} = defineProps<{
   as?: 'card' | 'button' | 'chip'
   highlighted?: boolean
+  chipSize?: 'lg' | 'md'
+  chipClass?: string
 }>()
 
 const emit = defineEmits<{ open: [file: File] }>()
