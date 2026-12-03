@@ -2,13 +2,10 @@
   <InputGroup
     class="h-12 rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0"
   >
-    <InputGroupAddon class="pl-3.75">
-      <i class="icon-[lucide--search]" aria-hidden="true" />
-    </InputGroupAddon>
     <InputGroupInput
       ref="inputRef"
       v-model="query"
-      class="text-sm"
+      :class="cn('text-sm', SEARCH_TEXT_INSET)"
       :placeholder="t('newTabStart.searchPlaceholder')"
       :aria-label="t('newTabStart.searchLabel')"
       autocomplete="off"
@@ -49,11 +46,15 @@
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { cn } from '@comfyorg/tailwind-utils'
+
 import Badge from '@comfyorg/design-system/badge/Badge'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
+
+import { SEARCH_TEXT_INSET } from './startScreenStyles'
 
 const { shortcutHint } = defineProps<{ shortcutHint?: string }>()
 const query = defineModel<string>({ required: true })

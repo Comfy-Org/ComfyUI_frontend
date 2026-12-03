@@ -32,6 +32,7 @@
             ref="searchBoxRef"
             v-model="query"
             :composing
+            :upload-scope
             :shortcut-hint="searchFocused ? undefined : shortcutHint"
             @enter="pick(activeTarget)"
             @move="move"
@@ -91,6 +92,7 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { NewTabActionMetadata } from '@comfyorg/telemetry/types'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -117,6 +119,7 @@ import { useStartScreenShown } from './startScreenShell'
 import { START_SCREEN_COLUMN } from './startScreenStyles'
 import { useStartScreenActions } from './useStartScreenActions'
 import { useStartScreenArea } from './useStartScreenArea'
+import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
 
 const POPULAR_ROWS = 5
@@ -133,7 +136,7 @@ const {
   dismiss,
   addNode,
   askAgent,
-  moveToAgentDraft,
+  withAgentConsent,
   browseTemplates,
   openRecent,
   openFile,
@@ -220,7 +223,7 @@ async function openRecentRow(row: RecentRow): Promise<void> {
 async function pick(target: StartScreenTarget | null): Promise<void> {
   if (!target || !showResults.value) return
   trackAction(target.kind === 'agent' ? 'agent' : 'search')
-  if (target.kind === 'agent') await askAgent(query.value)
+  if (target.kind === 'agent') await askAgent({ text: query.value })
   else if (target.kind === 'recent') await openRecentRow(target.row)
   else await openTemplate(target.template)
 }
@@ -229,23 +232,36 @@ async function seeAllWorkflows(): Promise<void> {
   await useCommandStore().execute('Workspace.ToggleSidebarTab.workflows')
 }
 
+const composerDraft = useStartScreenComposerDraft()
+const uploadScope = computed(
+  () => `new-tab-start:${workflowStore.activeWorkflow?.instanceId ?? ''}`
+)
+
+function enterComposer(): void {
+  const tab = workflowStore.activeWorkflow
+  if (!visible.value || !tab) return
+  composerDraft.bindToTab(tab)
+  composerDraft.carryText(query.value)
+  composing.value = true
+}
+
 function toggleComposer(): void {
   if (composing.value) exitComposer()
-  else composing.value = true
+  else void withAgentConsent(enterComposer)
 }
 
 function exitComposer(): void {
-  query.value = query.value.replace(/\s*\n\s*/g, ' ')
+  query.value = composerDraft.draftText().replace(/\s*\n\s*/g, ' ')
   composing.value = false
   void nextTick(() => searchBoxRef.value?.focus())
 }
 
 let handingOff = false
-async function sendToAgent(text: string): Promise<void> {
+async function sendToAgent(draft: AgentPromptDraft): Promise<void> {
   handingOff = true
   trackAction('agent')
   try {
-    if (await askAgent(text)) composing.value = false
+    if (await askAgent(draft)) composing.value = false
   } finally {
     handingOff = false
   }
@@ -253,7 +269,6 @@ async function sendToAgent(text: string): Promise<void> {
 
 watch(isAgentPanelOpen, (open) => {
   if (!open || !composing.value || handingOff) return
-  moveToAgentDraft(query.value)
   query.value = ''
   composing.value = false
 })

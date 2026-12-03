@@ -111,10 +111,12 @@ describe('useStartScreenActions', () => {
   it('sends the prompt to the agent panel and leaves the start screen', async () => {
     const { actions, startTab } = setup()
 
-    await expect(actions.askAgent('  a knitted octopus  ')).resolves.toBe(true)
+    await expect(
+      actions.askAgent({ text: '  a knitted octopus  ', attachments: [] })
+    ).resolves.toBe(true)
 
     expect(mocks.open).toHaveBeenCalledWith(
-      'a knitted octopus',
+      { text: 'a knitted octopus', attachments: [] },
       expect.any(Function),
       'send'
     )

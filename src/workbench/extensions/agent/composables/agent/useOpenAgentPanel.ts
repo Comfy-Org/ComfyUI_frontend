@@ -5,6 +5,7 @@ import type { AgentPanelOpenedMetadata } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
   const panel = useAgentPanelStore()
@@ -16,20 +17,21 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
   })
 
   async function open(
-    prompt?: string,
+    prompt?: string | AgentPromptDraft,
     isStillWanted: () => boolean = () => true,
     mode: 'prefill' | 'send' = 'prefill'
   ): Promise<boolean> {
     const askingTab = toRaw(useWorkflowStore().activeWorkflow)
-    const handOff = (text: string) => {
-      if (mode === 'send') panel.pendingSendPrompt = { text, tab: askingTab }
-      else panel.pendingCloudHandoff = text
+    const draft = typeof prompt === 'string' ? { text: prompt } : prompt
+    const handOff = (sent: AgentPromptDraft) => {
+      if (mode === 'send') panel.pendingSendPrompt = { ...sent, tab: askingTab }
+      else panel.pendingCloudHandoff = sent.text
     }
     const canOpen = () => isActive && enabled.value && isStillWanted()
     if (isOpening.value || !canOpen()) return false
     if (panel.isVisible) {
       panel.view = { screen: 'chat' }
-      if (prompt) handOff(prompt)
+      if (draft?.text) handOff(draft)
       return true
     }
     isOpening.value = true
@@ -42,7 +44,7 @@ export function useOpenAgentPanel(source: AgentPanelOpenedMetadata['source']) {
           if (!canOpen()) return
           panel.view = { screen: 'chat' }
           panel.open(source)
-          if (prompt) handOff(prompt)
+          if (draft?.text) handOff(draft)
           opened = true
         },
         { canShow: canOpen }

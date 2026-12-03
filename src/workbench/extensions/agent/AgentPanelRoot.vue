@@ -3588,7 +3588,13 @@ function sendPendingPrompt(): void {
     return
   agentPanelStore.pendingSendPrompt = null
   showBlankChatForVisibleWorkflow()
-  void nextTick(() => handleComposerSend(pending.text, []))
+  void nextTick(() =>
+    handleComposerSend(
+      pending.text,
+      pending.attachments ?? [],
+      pending.workflowReferences
+    )
+  )
 }
 watch(
   [() => agentPanelStore.pendingSendPrompt, () => workflowStore.activeWorkflow],

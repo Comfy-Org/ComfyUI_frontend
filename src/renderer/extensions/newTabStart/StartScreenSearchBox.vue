@@ -1,20 +1,29 @@
 <template>
   <div
-    class="rounded-lg border border-border bg-background transition-colors focus-within:border-muted-foreground"
+    class="relative rounded-lg border border-border bg-background transition-colors focus-within:border-muted-foreground"
     data-testid="new-tab-start-search-box"
   >
+    <i
+      :class="
+        cn(
+          'pointer-events-none absolute top-4 left-3.75 z-1 text-muted-foreground',
+          composing ? 'icon-[lucide--astroid]' : 'icon-[lucide--search]'
+        )
+      "
+      aria-hidden="true"
+    />
     <StartScreenGrow class="overflow-hidden">
       <StartScreenComposer
         v-if="composing"
         ref="composerRef"
-        v-model="text"
+        :upload-scope
         @send="emit('send', $event)"
         @exit="emit('exitComposer')"
       />
       <StartScreenSearchField
         v-else
         ref="searchRef"
-        v-model="text"
+        v-model="query"
         :shortcut-hint
         @enter="emit('enter')"
         @move="emit('move', $event)"
@@ -26,19 +35,28 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 
+import { cn } from '@comfyorg/tailwind-utils'
+
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
+
 import StartScreenComposer from './StartScreenComposer.vue'
 import StartScreenGrow from './StartScreenGrow.vue'
 import StartScreenSearchField from './StartScreenSearchField.vue'
 
-const { composing = false, shortcutHint } = defineProps<{
+const {
+  composing = false,
+  shortcutHint,
+  uploadScope
+} = defineProps<{
   composing?: boolean
   shortcutHint?: string
+  uploadScope: string
 }>()
-const text = defineModel<string>({ required: true })
+const query = defineModel<string>({ required: true })
 const emit = defineEmits<{
   enter: []
   move: [step: 1 | -1]
-  send: [text: string]
+  send: [draft: AgentPromptDraft]
   exitComposer: []
 }>()
 

@@ -19,7 +19,9 @@ import { extractTemplateModelRequirementDetails } from '@/platform/workflow/temp
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
+import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
 import type { RecentRow } from './search/useRecentWorkflows'
@@ -66,17 +68,16 @@ export function useStartScreenActions() {
     if (!searchBox.visible) searchBox.toggleVisible()
   }
 
-  async function askAgent(text: string): Promise<boolean> {
-    const prompt = text.trim()
-    if (!prompt) return false
-    const opened = await agentPanel.open(prompt, () => true, 'send')
+  async function askAgent(draft: AgentPromptDraft): Promise<boolean> {
+    const text = draft.text.trim()
+    if (!text) return false
+    const opened = await agentPanel.open({ ...draft, text }, () => true, 'send')
     if (opened) dismiss()
     return opened
   }
 
-  function moveToAgentDraft(text: string): void {
-    const draft = text.trim()
-    if (draft) agentPanelStore.pendingCloudHandoff = draft
+  async function withAgentConsent(onAccept: () => void): Promise<void> {
+    await useAgentConsent().withConsent('button_click', onAccept)
   }
 
   function browseTemplates(): void {
@@ -182,7 +183,7 @@ export function useStartScreenActions() {
     dismiss,
     addNode,
     askAgent,
-    moveToAgentDraft,
+    withAgentConsent,
     browseTemplates,
     openRecent,
     openFile,

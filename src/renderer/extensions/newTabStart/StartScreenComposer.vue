@@ -1,27 +1,25 @@
 <template>
-  <div class="flex flex-col" data-testid="new-tab-start-composer">
-    <textarea
-      ref="textareaRef"
-      v-model="text"
-      rows="2"
-      class="field-sizing-content max-h-40 min-h-16 resize-none bg-transparent px-4 pt-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+  <div data-testid="new-tab-start-composer" @keydown="exitOnEscape">
+    <Composer
+      ref="composerRef"
+      :framed="false"
+      :input-class="COMPOSER_TEXT_INSET"
       :placeholder="t('newTabStart.composerPlaceholder')"
-      :aria-label="t('newTabStart.composerLabel')"
-      data-testid="new-tab-start-composer-input"
-      @keydown.enter.exact="onEnter"
-      @keydown.escape.prevent="emit('exit')"
+      can-attach
+      @send="onSend"
+      @attach="fileInputRef?.click()"
+      @attach-files="attachment.addFiles"
+      @remove-attachment="attachment.cancelUpload"
     />
-    <div class="flex shrink-0 items-center justify-end px-3 py-2">
-      <ComposerSendCluster
-        :editing="false"
-        :show-stop="false"
-        :tooltip="t('agent.send')"
-        :label="t('agent.send')"
-        :disabled="!text.trim()"
-        data-testid="new-tab-start-composer-send"
-        @primary="send"
-      />
-    </div>
+    <input
+      ref="fileInputRef"
+      type="file"
+      class="hidden"
+      :accept="AGENT_ATTACH_ACCEPT"
+      multiple
+      data-testid="new-tab-start-composer-file-input"
+      @change="onFilesPicked"
+    />
   </div>
 </template>
 
@@ -29,29 +27,48 @@
 import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import ComposerSendCluster from '@/workbench/extensions/agent/components/agent/composer/ComposerSendCluster.vue'
+import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue'
+import { useAgentAttachmentUploads } from '@/workbench/extensions/agent/composables/agent/useAgentAttachmentUploads'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
+import { AGENT_ATTACH_ACCEPT } from '@/workbench/extensions/agent/utils/attachableFiles'
 
-const text = defineModel<string>({ required: true })
-const emit = defineEmits<{ send: [text: string]; exit: [] }>()
+import { COMPOSER_TEXT_INSET } from './startScreenStyles'
+
+const { uploadScope } = defineProps<{ uploadScope: string }>()
+const emit = defineEmits<{ send: [draft: AgentPromptDraft]; exit: [] }>()
 
 const { t } = useI18n()
-const textareaRef = useTemplateRef<HTMLTextAreaElement>('textareaRef')
+const composerRef = useTemplateRef<{ focus: () => void }>('composerRef')
+const fileInputRef = useTemplateRef<HTMLInputElement>('fileInputRef')
+const { attachment } = useAgentAttachmentUploads({
+  draftScope: () => uploadScope
+})
 
-function send(): void {
-  if (text.value.trim()) emit('send', text.value)
+function onSend(
+  text: string,
+  attachments: ComposerAttachment[],
+  workflowReferences?: WorkflowReference[]
+): void {
+  emit('send', { text, attachments, workflowReferences })
 }
 
-function onEnter(event: KeyboardEvent): void {
-  if (event.isComposing) return
+async function onFilesPicked(): Promise<void> {
+  const input = fileInputRef.value
+  if (!input?.files?.length) return
+  await attachment.addFiles([...input.files])
+  input.value = ''
+}
+
+function exitOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented) return
   event.preventDefault()
-  send()
+  emit('exit')
 }
 
 function focus(): void {
-  const el = textareaRef.value
-  if (!el) return
-  el.focus()
-  el.setSelectionRange(el.value.length, el.value.length)
+  composerRef.value?.focus()
 }
 
 onMounted(focus)

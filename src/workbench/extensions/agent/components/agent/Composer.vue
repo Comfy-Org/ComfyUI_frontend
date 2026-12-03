@@ -72,7 +72,10 @@ const {
   workflowSelecting = false,
   derivingWorkflow = false,
   openingChat = false,
-  getMentionNodes = () => []
+  getMentionNodes = () => [],
+  framed = true,
+  inputClass,
+  placeholder
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -90,6 +93,9 @@ const {
   derivingWorkflow?: boolean
   openingChat?: boolean
   getMentionNodes?: () => SelectedNode[]
+  framed?: boolean
+  inputClass?: string
+  placeholder?: string
 }>()
 const emit = defineEmits<{
   send: [
@@ -182,15 +188,13 @@ function withErrorContext(text: string): string {
   return context ? formatAgentErrorContext(context, text) : text
 }
 
-const placeholderLabel = computed(() =>
-  t(
-    openingChat
-      ? 'agent.openingChat'
-      : skills.enabled
-        ? 'agent.placeholder'
-        : 'agent.placeholderWithoutSkills'
+const placeholderLabel = computed(() => {
+  if (openingChat) return t('agent.openingChat')
+  if (placeholder) return placeholder
+  return t(
+    skills.enabled ? 'agent.placeholder' : 'agent.placeholderWithoutSkills'
   )
-)
+})
 const showPlaceholderHint = computed(
   () => !composer.draft.value && !composer.prompt.value.references.length
 )
@@ -695,7 +699,14 @@ defineExpose({
       @delete="promptQueue.deleteItem"
     />
 
-    <div class="relative rounded-lg border border-border/50 bg-background">
+    <div
+      :class="
+        cn(
+          'relative',
+          framed && 'rounded-lg border border-border/50 bg-background'
+        )
+      "
+    >
       <div
         v-if="mentionVisible"
         :id="REFERENCE_MENU_ID"
@@ -759,7 +770,13 @@ defineExpose({
 
       <div
         data-testid="composer-input-box"
-        class="relative -m-px flex max-h-[50dvh] min-h-28 min-w-0 flex-col rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground"
+        :class="
+          cn(
+            'relative flex max-h-[50dvh] min-w-0 flex-col',
+            framed &&
+              '-m-px min-h-28 rounded-lg border border-border/50 bg-secondary transition-colors focus-within:border-muted-foreground'
+          )
+        "
       >
         <slot name="insideInput" />
         <AssetTray
@@ -791,7 +808,12 @@ defineExpose({
 
         <div
           data-testid="composer-inline-input"
-          class="flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto"
+          :class="
+            cn(
+              'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
+              inputClass
+            )
+          "
         >
           <div
             v-if="workflowSelecting"

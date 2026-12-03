@@ -804,6 +804,33 @@ describe('useAgentConsent', () => {
     expect(panel.pendingCloudHandoff).toBeNull()
   })
 
+  it('hands the whole composer draft to the panel in send mode', async ({
+    onTestFinished
+  }) => {
+    fetchWithUnifiedRemint.mockResolvedValueOnce(settingResponse(true))
+    const panel = useAgentPanelStore()
+    panel.enabled = true
+    const scope = effectScope()
+    onTestFinished(() => scope.stop())
+    const opener = scope.run(() => useOpenAgentPanel('new_tab'))
+    assert.exists(opener)
+    const workflowReferences = [
+      { workflowId: 'wf-1', name: 'Street night' }
+    ] as never
+
+    await opener.open(
+      { text: 'Make it rain', attachments: [], workflowReferences },
+      () => true,
+      'send'
+    )
+
+    expect(panel.pendingSendPrompt).toMatchObject({
+      text: 'Make it rain',
+      attachments: [],
+      workflowReferences
+    })
+  })
+
   it('does not show consent when the panel becomes unavailable during the consent read', async ({
     onTestFinished
   }) => {
