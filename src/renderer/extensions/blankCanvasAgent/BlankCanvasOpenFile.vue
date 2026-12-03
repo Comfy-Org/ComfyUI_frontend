@@ -3,7 +3,6 @@
     v-if="as === 'chip'"
     variant="secondary"
     size="lg"
-    class="rounded-full"
     data-testid="blank-canvas-agent-open-file"
     @click="pickFile"
   >

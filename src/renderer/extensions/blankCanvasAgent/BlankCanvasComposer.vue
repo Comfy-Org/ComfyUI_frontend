@@ -1,37 +1,52 @@
 <template>
-  <InputGroup
-    class="h-auto min-h-12 items-end rounded-3xl border border-border py-1.5 shadow-md"
-    data-testid="blank-canvas-agent-composer"
-  >
-    <InputGroupAddon class="self-start pt-2.5 pl-3.75">
-      <i class="icon-[lucide--sparkles]" aria-hidden="true" />
-    </InputGroupAddon>
+  <!-- The agent panel composer's input and toolbar; the box around it is
+       shared with the search bar. -->
+  <div class="flex flex-col" data-testid="blank-canvas-agent-composer">
     <textarea
       ref="textareaRef"
       v-model="text"
-      data-slot="input-group-control"
-      rows="1"
-      class="field-sizing-content max-h-40 min-h-9 flex-1 resize-none bg-transparent py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
-      :placeholder="t('blankCanvasAgent.composerPlaceholder')"
+      rows="2"
+      class="field-sizing-content max-h-40 min-h-16 resize-none bg-transparent px-4 pt-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+      :placeholder="t('agent.placeholder')"
       :aria-label="t('blankCanvasAgent.composerLabel')"
       data-testid="blank-canvas-agent-composer-input"
       @keydown.enter.exact="onEnter"
       @keydown.escape.prevent="emit('exit')"
     />
-    <InputGroupAddon align="inline-end" class="pr-1.5 pb-0.5">
-      <Button
-        variant="inverted"
-        size="icon"
-        class="rounded-full"
+    <div class="flex shrink-0 items-center justify-between px-3 py-2">
+      <div class="flex items-center gap-1">
+        <!-- The agent panel owns attachments and references, so these hand
+             the draft over to it. -->
+        <Button
+          :tooltip="t('agent.addToPrompt')"
+          variant="muted-textonly"
+          size="icon"
+          :aria-label="t('agent.addToPrompt')"
+          @click="emit('handOff')"
+        >
+          <i aria-hidden="true" class="icon-[lucide--plus]" />
+        </Button>
+        <Button
+          :tooltip="t('agent.reference')"
+          variant="muted-textonly"
+          size="icon"
+          :aria-label="t('agent.reference')"
+          @click="emit('handOff')"
+        >
+          <span class="text-base/4 font-medium">@</span>
+        </Button>
+      </div>
+      <ComposerSendCluster
+        :editing="false"
+        :show-stop="false"
+        :tooltip="t('agent.send')"
+        :label="t('agent.send')"
         :disabled="!text.trim()"
-        :aria-label="t('blankCanvasAgent.send')"
         data-testid="blank-canvas-agent-composer-send"
-        @click="send"
-      >
-        <i class="icon-[lucide--arrow-up]" />
-      </Button>
-    </InputGroupAddon>
-  </InputGroup>
+        @primary="send"
+      />
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -39,11 +54,10 @@ import { onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
-import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
+import ComposerSendCluster from '@/workbench/extensions/agent/components/agent/composer/ComposerSendCluster.vue'
 
 const text = defineModel<string>({ required: true })
-const emit = defineEmits<{ send: [text: string]; exit: [] }>()
+const emit = defineEmits<{ send: [text: string]; exit: []; handOff: [] }>()
 
 const { t } = useI18n()
 const textareaRef = useTemplateRef<HTMLTextAreaElement>('textareaRef')

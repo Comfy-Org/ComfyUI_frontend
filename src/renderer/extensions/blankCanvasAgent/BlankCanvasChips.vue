@@ -6,7 +6,6 @@
     <Button
       :variant="composing ? 'inverted' : 'secondary'"
       size="lg"
-      class="rounded-full"
       :aria-pressed="composing"
       data-testid="blank-canvas-chip-ask"
       @click="emit('ask')"
@@ -17,7 +16,6 @@
     <Button
       variant="secondary"
       size="lg"
-      class="rounded-full"
       data-testid="blank-canvas-chip-templates"
       @click="emit('templates')"
     >
@@ -27,7 +25,6 @@
     <Button
       variant="secondary"
       size="lg"
-      class="rounded-full"
       data-testid="blank-canvas-chip-blank"
       @click="emit('blank')"
     >

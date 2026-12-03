@@ -1,5 +1,5 @@
 <template>
-  <InputGroup class="h-12 rounded-full border border-border shadow-md">
+  <InputGroup class="h-12 rounded-none bg-transparent">
     <InputGroupAddon class="pl-3.75">
       <i class="icon-[lucide--search]" aria-hidden="true" />
     </InputGroupAddon>

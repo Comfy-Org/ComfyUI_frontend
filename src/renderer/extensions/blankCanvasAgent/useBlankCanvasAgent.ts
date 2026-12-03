@@ -134,6 +134,13 @@ export function useBlankCanvasAgent() {
     return opened
   }
 
+  /** Opens the agent panel with the draft in its composer, not sent. */
+  async function draftToAgent(text: string): Promise<boolean> {
+    const opened = await agentPanel.open(text.trim(), () => true, 'prefill')
+    if (opened) dismiss()
+    return opened
+  }
+
   const checkingTemplateId = ref<string | null>(null)
   const busyTemplateId = computed(
     () => loadingTemplateId.value ?? checkingTemplateId.value
@@ -236,6 +243,7 @@ export function useBlankCanvasAgent() {
     canAskAgent: agentPanel.enabled,
     isOpeningAgent: agentPanel.isOpening,
     askAgent,
+    draftToAgent,
     startBlank: dismiss,
     openTemplate,
     openFile,

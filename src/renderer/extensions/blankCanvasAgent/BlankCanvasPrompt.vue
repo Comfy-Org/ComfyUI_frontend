@@ -31,21 +31,31 @@
           @focusin="isListOpen = true"
           @focusout="onSearchFocusOut"
         >
-          <BlankCanvasComposer
-            v-if="composing"
-            ref="composerRef"
-            v-model="query"
-            @send="sendToAgent"
-            @exit="exitComposer"
-          />
-          <BlankCanvasSearchField
-            v-else
-            ref="searchFieldRef"
-            v-model="query"
-            :shortcut-hint="visibleShortcutHint"
-            @enter="act(enterTarget)"
-            @move="moveActive"
-          />
+          <!-- One box for search and composer, styled like the agent panel's
+               composer, so switching reads as the same box growing. -->
+          <div
+            class="rounded-lg border border-border/50 bg-secondary shadow-md transition-colors focus-within:border-muted-foreground"
+            data-testid="blank-canvas-agent-search-box"
+          >
+            <BlankCanvasGrow class="overflow-hidden">
+              <BlankCanvasComposer
+                v-if="composing"
+                ref="composerRef"
+                v-model="query"
+                @send="sendToAgent"
+                @exit="exitComposer"
+                @hand-off="handOffToAgent"
+              />
+              <BlankCanvasSearchField
+                v-else
+                ref="searchFieldRef"
+                v-model="query"
+                :shortcut-hint="visibleShortcutHint"
+                @enter="act(enterTarget)"
+                @move="moveActive"
+              />
+            </BlankCanvasGrow>
+          </div>
 
           <BlankCanvasResults
             v-if="showResults"
@@ -115,6 +125,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import BlankCanvasChips from './BlankCanvasChips.vue'
 import BlankCanvasComposer from './BlankCanvasComposer.vue'
 import BlankCanvasDropZone from './BlankCanvasDropZone.vue'
+import BlankCanvasGrow from './BlankCanvasGrow.vue'
 import BlankCanvasRecentDropdown from './BlankCanvasRecentDropdown.vue'
 import BlankCanvasResults from './BlankCanvasResults.vue'
 import BlankCanvasSearchField from './BlankCanvasSearchField.vue'
@@ -142,6 +153,7 @@ const {
   canAskAgent,
   isOpeningAgent,
   askAgent,
+  draftToAgent,
   startBlank,
   openTemplate,
   openFile,
@@ -211,13 +223,19 @@ const showRecentDropdown = computed(
 )
 
 function toggleComposer(): void {
-  composing.value = !composing.value
-  if (!composing.value) void nextTick(focusSearch)
+  if (composing.value) exitComposer()
+  else composing.value = true
 }
 
 function exitComposer(): void {
+  // The search field is one line, so line breaks become spaces.
+  query.value = query.value.replace(/\s*\n\s*/g, ' ')
   composing.value = false
   void nextTick(focusSearch)
+}
+
+async function handOffToAgent(): Promise<void> {
+  if (await draftToAgent(query.value)) composing.value = false
 }
 
 async function sendToAgent(text: string): Promise<void> {
