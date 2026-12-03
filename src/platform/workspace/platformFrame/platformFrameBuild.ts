@@ -5,6 +5,7 @@ import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { FrameMessage } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 type BuildStarted = Extract<FrameMessage, { type: 'build-started' }>
+type BuildProgress = Extract<FrameMessage, { type: 'build-progress' }>
 
 export type BuildStage = 'building' | 'deploying' | 'finishing' | 'failed'
 
@@ -25,7 +26,7 @@ export interface FollowedBuild extends BuildOwner {
   previousReleaseId: string | null
   previousVersion: number | null
   stage: BuildStage
-  progress: { step: number; of: number } | null
+  progress: { step: number; of: number; at?: number } | null
   startedAt: number
 }
 
@@ -37,6 +38,8 @@ type RunningRelease = Pick<
 export const KEPT_BUILD_KEY = 'Comfy.Deployment.FollowedBuild'
 
 export const KEPT_BUILD_MAX_AGE_MS = 2 * 60 * 60 * 1000
+
+const KEPT_PARKED_KEY = 'Comfy.Deployment.ParkedBuilds'
 
 export function startFollowing(
   message: BuildStarted,
@@ -81,6 +84,50 @@ export function isInFlight(build: FollowedBuild | null): boolean {
   return build?.stage === 'building' || build?.stage === 'deploying'
 }
 
+export interface BuildRowProgress {
+  percent: number
+  minutesLeft: number | null
+  deploying: boolean
+}
+
+const MS_PER_MINUTE = 60_000
+
+interface StepCount {
+  finished: number
+  of: number
+  at: number | null
+}
+
+function stepCount(build: FollowedBuild): StepCount | null {
+  const progress = build.progress
+  if (!progress || !(progress.of >= 1)) return null
+  const of = Math.floor(progress.of)
+  const finished = Math.min(Math.max(Math.floor(progress.step) - 1, 0), of)
+  return { finished, of, at: progress.at ?? null }
+}
+
+function minutesLeft(build: FollowedBuild, now: number): number | null {
+  const steps = stepCount(build)
+  if (build.stage !== 'building' || !steps?.at || steps.finished < 1)
+    return null
+  const perStep = Math.max(0, steps.at - build.startedAt) / steps.finished
+  const intoStep = Math.max(0, now - steps.at)
+  const left = perStep * (steps.of - steps.finished) - intoStep
+  if (left <= 0) return null
+  return Math.max(1, Math.round(left / MS_PER_MINUTE))
+}
+
+export function buildRowProgress(
+  build: FollowedBuild,
+  now: number
+): BuildRowProgress {
+  if (build.stage !== 'building')
+    return { percent: 100, minutesLeft: null, deploying: true }
+  const steps = stepCount(build)
+  const percent = steps ? Math.round((steps.finished / steps.of) * 100) : 0
+  return { percent, minutesLeft: minutesLeft(build, now), deploying: false }
+}
+
 export function holdsFrame(build: FollowedBuild | null): boolean {
   return isInFlight(build) || build?.stage === 'finishing'
 }
@@ -107,6 +154,16 @@ function withDeploymentId(
   return deploymentId ? { ...build, deploymentId } : build
 }
 
+function stepProgress(
+  build: FollowedBuild,
+  message: BuildProgress
+): NonNullable<FollowedBuild['progress']> {
+  const kept = build.progress
+  const sameStep = kept?.step === message.step && kept.of === message.of
+  const keptAt = sameStep ? kept.at : undefined
+  return { step: message.step, of: message.of, at: keptAt ?? Date.now() }
+}
+
 export function advanceBuild(
   build: FollowedBuild,
   message: FrameMessage
@@ -115,7 +172,7 @@ export function advanceBuild(
   if (build.stage === 'finishing' && !isFailure(message)) return build
   switch (message.type) {
     case 'build-progress':
-      return { ...build, progress: { step: message.step, of: message.of } }
+      return { ...build, progress: stepProgress(build, message) }
     case 'deploy-sent':
       return {
         ...withDeploymentId(build, message.deploymentId),
@@ -175,12 +232,42 @@ export function readKeptBuild(): FollowedBuild | null {
     return null
   }
   const parsed = zKeptBuild.safeParse(kept)
-  if (
-    !parsed.success ||
-    Date.now() - parsed.data.startedAt > KEPT_BUILD_MAX_AGE_MS
-  ) {
+  if (!parsed.success || isStale(parsed.data)) {
     forgetBuild()
     return null
   }
   return parsed.data
+}
+
+export function isStale(build: FollowedBuild, now = Date.now()): boolean {
+  return now - build.startedAt > KEPT_BUILD_MAX_AGE_MS
+}
+
+export function keepParked(builds: FollowedBuild[]): void {
+  if (builds.length === 0) {
+    safeSessionStorage.removeItem(KEPT_PARKED_KEY)
+    return
+  }
+  try {
+    safeSessionStorage.setItem(
+      KEPT_PARKED_KEY,
+      JSON.stringify(builds.map((build) => ({ ...build, progress: null })))
+    )
+  } catch {
+    return
+  }
+}
+
+export function readParked(): FollowedBuild[] {
+  const outcome = safeSessionStorage.read(KEPT_PARKED_KEY)
+  if (!outcome.ok || outcome.value === null) return []
+  let kept: unknown
+  try {
+    kept = JSON.parse(outcome.value)
+  } catch {
+    return []
+  }
+  const parsed = z.array(zKeptBuild).safeParse(kept)
+  if (!parsed.success) return []
+  return parsed.data.filter((build) => !isStale(build))
 }

@@ -128,7 +128,7 @@ const {
   isSignedOut,
   isUnanswered,
   isHidden,
-  build
+  followsBuild
 } = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
@@ -139,7 +139,7 @@ const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !build.value)
+    (session.value?.request.step === 'update' && !followsBuild.value)
 )
 const PREINSTALL_OPENING_HEIGHT = '12rem'
 const fittedHeight = computed(() => {
