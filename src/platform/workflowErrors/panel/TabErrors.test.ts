@@ -535,9 +535,14 @@ describe('TabErrors.vue', () => {
     expect(screen.queryByText('KSampler')).not.toBeInTheDocument()
   })
 
-  it('calls copyToClipboard when a runtime error copy button is clicked', async () => {
+  it('copies the partial diagnostic report for a runtime error', async () => {
     const { useCopyToClipboard } =
       await import('@/composables/useCopyToClipboard')
+    const { api } = await import('@/scripts/api')
+    vi.spyOn(api, 'getSystemStats').mockRejectedValue(
+      new Error('System stats unavailable')
+    )
+    vi.spyOn(api, 'getLogs').mockResolvedValue('')
     const mockCopy = vi.fn()
     vi.mocked(useCopyToClipboard).mockReturnValue({ copyToClipboard: mockCopy })
 
@@ -554,11 +559,19 @@ describe('TabErrors.vue', () => {
       })
     })
 
+    await screen.findByText(/# ComfyUI Error Report/)
     await user.click(screen.getByTestId('error-card-copy'))
 
-    expect(mockCopy).toHaveBeenCalledWith(
-      'Node threw an error during execution.\n\nTest details'
+    expect(mockCopy).toHaveBeenCalledExactlyOnceWith(expect.any(String))
+    const [[report]] = mockCopy.mock.calls
+    expect(report).toContain(
+      '**Exception Message:** RuntimeError: Test message'
     )
+    expect(report).toContain(
+      '**Explanation:** Node threw an error during execution.'
+    )
+    expect(report).toMatch(/## Stack Trace[\s\S]*Test details/)
+    expect(report).toContain('## System Information\n_Source unavailable._')
   })
 
   it('renders a single runtime error in the normal execution group', async () => {

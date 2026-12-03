@@ -1,8 +1,11 @@
 import { render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createSharedComposable } from '@vueuse/core'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, onScopeDispose, ref } from 'vue'
+
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { i18n } from '@/i18n'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -14,6 +17,7 @@ import OwnerBudgetRefusalDialog from './OwnerBudgetRefusalDialog.vue'
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 
 const workspaceRefusal: OwnerBudgetRefusal = {
+  reason: 'workspace_cap_exceeded',
   cap: 'workspace',
   scopeKind: 'workspace',
   spentCredits: 5000,
@@ -43,7 +47,44 @@ function renderDialog(
   }
 }
 
+function recordBillingEvents() {
+  const trackBillingEvent = vi.fn()
+  const registry = new TelemetryRegistry()
+  registry.registerProvider({ trackBillingEvent })
+  setTelemetryRegistry(registry)
+  onTestFinished(() => setTelemetryRegistry(null))
+  return trackBillingEvent
+}
+
+function renderDialogRecordingLaterEvents(
+  ...args: Parameters<typeof renderDialog>
+) {
+  const trackBillingEvent = recordBillingEvents()
+  const rendered = renderDialog(...args)
+  trackBillingEvent.mockClear()
+  return { trackBillingEvent, ...rendered }
+}
+
 describe('OwnerBudgetRefusalDialog', () => {
+  it.for([true, false])(
+    'reports the refusal viewed with its denied_reason and the served can_set_budgets %s',
+    (served) => {
+      const trackBillingEvent = recordBillingEvents()
+
+      renderDialog(workspaceRefusal, vi.fn(), served)
+
+      expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+        operation: 'budget_refusal',
+        stage: 'viewed',
+        outcome: 'pending',
+        reason: 'workspace_cap_exceeded',
+        view: 'owner',
+        has_reset_date: true,
+        can_set_budgets: served
+      })
+    }
+  )
+
   it('names the amounts and the reset date the Owner was served', () => {
     renderDialog(workspaceRefusal)
 
@@ -84,6 +125,59 @@ describe('OwnerBudgetRefusalDialog', () => {
 
     await userEvent.click(link)
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('reports Raise budget as a platform handoff to Budgets carrying the link correlation id', async () => {
+    const { trackBillingEvent } =
+      renderDialogRecordingLaterEvents(workspaceRefusal)
+    const link = screen.getByRole('link', { name: 'Raise budget' })
+    link.addEventListener('click', (event) => event.preventDefault())
+    const correlationId = new URL(
+      link.getAttribute('href') ?? ''
+    ).searchParams.get('correlation_id')
+
+    await userEvent.click(link)
+
+    expect(correlationId).toBeTruthy()
+    expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+      operation: 'platform_handoff',
+      stage: 'opened',
+      outcome: 'pending',
+      correlation_id: correlationId,
+      target: 'budgets'
+    })
+  })
+
+  it('reports nothing more when the Owner closes without raising the budget', async () => {
+    const { trackBillingEvent } =
+      renderDialogRecordingLaterEvents(workspaceRefusal)
+
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
+    await userEvent.click(closeButtons[closeButtons.length - 1])
+
+    expect(trackBillingEvent).not.toHaveBeenCalled()
+  })
+
+  it('reports opening the other budgets once, and nothing when they collapse', async () => {
+    const { trackBillingEvent } = renderDialogRecordingLaterEvents({
+      ...workspaceRefusal,
+      otherBudgets: [
+        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 }
+      ]
+    })
+    const toggle = screen.getByRole('button', {
+      name: 'View 1 more budget at its limit'
+    })
+
+    await userEvent.click(toggle)
+    await userEvent.click(toggle)
+
+    expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+      operation: 'budget_refusal',
+      stage: 'other_budgets_expanded',
+      outcome: 'pending',
+      reason: 'workspace_cap_exceeded'
+    })
   })
 
   it('shows no other-budgets toggle when only one budget is at its limit', () => {
