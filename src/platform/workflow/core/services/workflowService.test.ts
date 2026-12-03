@@ -1053,6 +1053,32 @@ describe('useWorkflowService', () => {
   })
 
   describe('openWorkflow ordering', () => {
+    it.fails('does not transform the graph when the workflow cannot be loaded', async () => {
+      const workflow = createModeTestWorkflow({
+        path: 'workflows/unavailable.json',
+        loaded: false
+      })
+      Object.defineProperty(workflow, 'load', {
+        configurable: true,
+        value: vi.fn().mockResolvedValue(undefined)
+      })
+
+      await expect(useWorkflowService().openWorkflow(workflow)).resolves.toBe(
+        false
+      )
+
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+      expect(
+        useSubgraphNavigationStore().endWorkflowNavigation
+      ).toHaveBeenCalledWith(1)
+      expect(reportErrorMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: "Failed to load workflow 'workflows/unavailable.json'"
+        }),
+        { errorType: 'workflow_load_failure' }
+      )
+    })
+
     it('reloads canvas edits made after the reload was requested', async () => {
       const workflow = createModeTestWorkflow()
       workflow.changeTracker = new ChangeTracker(workflow, makeWorkflowData())
@@ -4357,6 +4383,23 @@ describe('useWorkflowService', () => {
   })
 
   describe('duplicateWorkflow', () => {
+    it.fails('does not duplicate a workflow that fails to load', async () => {
+      const workflowStore = useWorkflowStore()
+      const source = createModeTestWorkflow({
+        path: 'workflows/source.json',
+        loaded: false
+      })
+      Object.defineProperty(source, 'load', {
+        configurable: true,
+        value: vi.fn().mockResolvedValue(undefined)
+      })
+
+      await useWorkflowService().duplicateWorkflow(source)
+
+      expect(workflowStore.createNewTemporary).not.toHaveBeenCalled()
+      expect(app.loadGraphData).not.toHaveBeenCalled()
+    })
+
     it('opens a distinct temporary workflow when duplicating repeatedly', async () => {
       const workflowStore = useWorkflowStore()
       const source = createModeTestWorkflow({
@@ -5463,6 +5506,24 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
+    it.fails('shows an error and does not save when renaming fails', async () => {
+      const workflow = createTemporaryWorkflow()
+      Object.defineProperty(workflowStore, 'renameWorkflow', {
+        configurable: true,
+        value: vi.fn().mockResolvedValue(false)
+      })
+      const addToastSpy = vi.spyOn(useToast(), 'error')
+
+      await expect(
+        service.saveWorkflowAs(workflow, { filename: 'my-workflow' })
+      ).resolves.toBe(false)
+
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(addToastSpy).toHaveBeenCalledWith(
+        'Failed to rename workflow. Please try again.'
+      )
+    })
+
     it('asks before replacing a server file the store did not know, then overwrites', async () => {
       const workflow = createTemporaryWorkflow()
       workflow.path = 'workflows/image_z_image_turbo.json'
@@ -5972,6 +6033,23 @@ describe('useWorkflowService', () => {
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
     })
 
+    it.fails('does not save and shows an error when an extension rename fails', async () => {
+      const workflow = createSaveableWorkflow('workflows/test.json')
+      workflow.initialMode = 'app'
+      Object.defineProperty(workflowStore, 'renameWorkflow', {
+        configurable: true,
+        value: vi.fn().mockResolvedValue(false)
+      })
+      const addSpy = vi.spyOn(useToast(), 'error')
+
+      await expect(service.saveWorkflow(workflow)).resolves.toBe(false)
+
+      expect(workflowStore.saveWorkflow).not.toHaveBeenCalled()
+      expect(addSpy).toHaveBeenCalledWith(
+        'Failed to rename workflow. Please try again.'
+      )
+    })
+
     it('renames .app.json to .json when initialMode is graph', async () => {
       const workflow = createSaveableWorkflow('workflows/test.app.json')
       workflow.initialMode = 'graph'
@@ -6058,6 +6136,25 @@ describe('useWorkflowService', () => {
       expect(useDialogService().confirm).toHaveBeenCalled()
       expect(workflowStore.renameWorkflow).not.toHaveBeenCalled()
       expect(workflowStore.saveWorkflow).toHaveBeenCalledWith(workflow)
+    })
+  })
+
+  describe('deleteWorkflow', () => {
+    it.fails('does not report success when persistence fails', async () => {
+      const workflowStore = useWorkflowStore()
+      const workflow = createModeTestWorkflow()
+      vi.spyOn(useSettingStore(), 'get').mockReturnValue(false)
+      Object.defineProperty(workflowStore, 'deleteWorkflow', {
+        configurable: true,
+        value: vi.fn().mockResolvedValue(false)
+      })
+      const addSpy = vi.spyOn(useToast(), 'success')
+
+      await expect(useWorkflowService().deleteWorkflow(workflow)).resolves.toBe(
+        false
+      )
+
+      expect(addSpy).not.toHaveBeenCalled()
     })
   })
 
