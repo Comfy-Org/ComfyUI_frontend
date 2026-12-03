@@ -4,19 +4,6 @@
     data-testid="blank-canvas-agent-start-actions"
   >
     <div class="flex flex-col">
-      <BlankCanvasResultRow
-        data-testid="blank-canvas-start-templates"
-        @select="emit('templates')"
-      >
-        <template #leading>
-          <i class="icon-[lucide--layout-template]" />
-        </template>
-        <template #title>{{ t('blankCanvasAgent.templates') }}</template>
-        <template #subtitle>
-          {{ t('blankCanvasAgent.templatesRowHint') }}
-        </template>
-      </BlankCanvasResultRow>
-      <BlankCanvasOpenFile as="row" @open="emit('openFile', $event)" />
       <!-- A small version of version A's Blank canvas tile, so starting from
            scratch stands apart from the other actions. -->
       <BlankCanvasResultRow
@@ -32,6 +19,19 @@
           {{ t('blankCanvasAgent.startFromScratchRowHint') }}
         </template>
       </BlankCanvasResultRow>
+      <BlankCanvasResultRow
+        data-testid="blank-canvas-start-templates"
+        @select="emit('templates')"
+      >
+        <template #leading>
+          <i class="icon-[lucide--layout-template]" />
+        </template>
+        <template #title>{{ t('blankCanvasAgent.templates') }}</template>
+        <template #subtitle>
+          {{ t('blankCanvasAgent.templatesRowHint') }}
+        </template>
+      </BlankCanvasResultRow>
+      <BlankCanvasOpenFile as="row" @open="emit('openFile', $event)" />
       <BlankCanvasResultRow
         :active="composing"
         :aria-pressed="composing"
