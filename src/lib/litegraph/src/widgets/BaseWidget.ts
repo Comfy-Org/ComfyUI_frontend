@@ -492,7 +492,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       occupant &&
       occupant !== this._state &&
       (this._state.nodeId !== undefined ||
-        this.refusedWidgetId === id ||
+        this.refusedWidgetId !== undefined ||
         this.nodeBindsStateElsewhere(widgets, occupant))
     ) {
       return

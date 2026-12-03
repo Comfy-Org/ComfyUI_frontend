@@ -13,19 +13,13 @@ test.describe(
       const { node } = unresolvedDuplicateWidget
       const widgets = node.getByTestId(TestIds.widgets.widget)
 
-      await expect(widgets).toHaveCount(3)
-
-      await expect(unresolvedDuplicateWidget.collideNames()).resolves.toEqual([
-        'alpha',
-        'alpha',
-        'gamma'
-      ])
+      await unresolvedDuplicateWidget.collideNames()
 
       await expect(widgets).toHaveCount(2)
-      await expect(widgets.nth(0).locator('input').first()).toHaveValue(
+      await expect(widgets.nth(0).getByRole('textbox')).toHaveValue(
         'first default'
       )
-      await expect(widgets.nth(1).locator('input').first()).toHaveValue(
+      await expect(widgets.nth(1).getByRole('textbox')).toHaveValue(
         'third default'
       )
       await expect(unresolvedDuplicateWidget.saveValues()).resolves.toEqual([

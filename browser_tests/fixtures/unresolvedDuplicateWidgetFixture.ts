@@ -7,7 +7,7 @@ import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationF
 
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
-const NODE_TYPE = 'DevToolsNodeWithOutputList'
+const NODE_TYPE = 'DevToolsNodeWithUnresolvedDuplicateWidgets'
 
 class UnresolvedDuplicateWidgetScenario {
   private constructor(
@@ -22,23 +22,8 @@ class UnresolvedDuplicateWidgetScenario {
     testInfo: TestInfo
   ): Promise<UnresolvedDuplicateWidgetScenario> {
     await comfyPage.nodeOps.clearGraph()
-    await comfyPage.page.evaluate(
-      ({ nodeTypeName }) => {
-        const nodeType = window.LiteGraph!.registered_node_types[nodeTypeName]
-        const onNodeCreated = nodeType.prototype.onNodeCreated
-        nodeType.prototype.onNodeCreated = function (...args) {
-          onNodeCreated?.apply(this, args)
-          this.serialize_widgets = true
-          this.addWidget('string', 'alpha', 'first default', () => {})
-          this.addWidget('string', 'beta', 'second default', () => {})
-          this.addWidget('string', 'gamma', 'third default', () => {})
-        }
-      },
-      { nodeTypeName: NODE_TYPE }
-    )
-
     const nodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
-      'Node With Output List'
+      'Node With Unresolved Duplicate Widgets'
     )
     const node = comfyPage.vueNodes.getNodeLocator(nodeId)
     const workflowName = `renamable-duplicate-widget-${testInfo.parallelIndex}-${testInfo.retry}-${Date.now()}`
@@ -50,8 +35,8 @@ class UnresolvedDuplicateWidgetScenario {
     )
   }
 
-  async collideNames(): Promise<string[]> {
-    const names = await this.comfyPage.page.evaluate(
+  async collideNames(): Promise<void> {
+    await this.comfyPage.page.evaluate(
       ({ nodeId }) => {
         const graph = window.app!.graph
         const node = graph.nodes.find(
@@ -69,12 +54,10 @@ class UnresolvedDuplicateWidgetScenario {
           configurable: true
         })
         graph.add(node)
-        return (node.widgets ?? []).map(({ name }) => name)
       },
       { nodeId: this.nodeId }
     )
     await this.comfyPage.nextFrame()
-    return names
   }
 
   async saveValues(): Promise<unknown> {

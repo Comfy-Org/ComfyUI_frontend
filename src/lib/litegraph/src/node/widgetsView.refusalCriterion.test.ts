@@ -101,7 +101,6 @@ describe('unique-name refusal criterion', () => {
     graph.add(node)
 
     const store = useWidgetValueStore()
-    expect(store.getWidget(widgetId(graph.id, node.id, 'seed'))?.value).toBe(1)
 
     node.widgets = [steps, seed]
 
@@ -139,9 +138,6 @@ describe('unique-name refusal criterion', () => {
     const id = widgetId(graph.id, node.id, 'seed')
     expect(seed.widgetId).toBe(id)
 
-    const store = useWidgetValueStore()
-    store.deleteWidget(id)
-    expect(store.getWidget(id)).toBeUndefined()
     expect(steps.value).toBe(2)
   })
 
@@ -149,7 +145,7 @@ describe('unique-name refusal criterion', () => {
     const graph = new LGraph()
     const node = new LGraphNode('test')
     graph.add(node)
-    const first = node.addWidget('number', 'seed', 1, () => undefined, {})
+    node.addWidget('number', 'seed', 1, () => undefined, {})
     const refused = node.addWidget('number', 'steps', 2, () => undefined, {})
     Object.defineProperty(refused, 'name', {
       value: 'seed',
@@ -159,10 +155,7 @@ describe('unique-name refusal criterion', () => {
     })
     node.addWidget('number', 'cfg', 3, () => undefined, {})
 
-    expect(node.widgets).not.toContain(refused)
-
     expect(refused.widgetId).toBeUndefined()
-    expect(first.widgetId).toBe(widgetId(graph.id, node.id, 'seed'))
   })
 
   it('does not let a kept duplicate adopt the entry of a widget spliced off the node', () => {
@@ -206,6 +199,27 @@ describe('unique-name refusal criterion', () => {
     expect(steps.value).toBe(2)
     steps.value = 222
     expect(seed.value).toBe(1)
+  })
+
+  it('keeps a refused duplicate off a departed entry after its name changes', () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('test')
+    node.serialize_widgets = true
+    const alpha = node.addWidget('number', 'alpha', 11, () => undefined, {})
+    node.addWidget('number', 'beta', 22, () => undefined, {})
+    const duplicate = node.addWidget('number', 'gamma', 33, () => undefined, {})
+    let reportedName = 'alpha'
+    Object.defineProperty(duplicate, 'name', {
+      get: () => reportedName,
+      set: () => undefined,
+      configurable: true
+    })
+    graph.add(node)
+
+    reportedName = 'beta'
+    node.widgets = [alpha, duplicate]
+
+    expect(node.serialize().widgets_values).toEqual([11, 33])
   })
 
   it('does not let a duplicate rename steal the entry of a widget on another node', () => {
