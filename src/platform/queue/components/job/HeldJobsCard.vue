@@ -67,7 +67,7 @@ const visible = computed(
 )
 
 function dismiss() {
-  dismissedHeldJobIds.value = heldJobIds
+  if (!result) dismissedHeldJobIds.value = heldJobIds
   emit('dismiss')
 }
 
