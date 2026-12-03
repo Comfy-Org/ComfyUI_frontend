@@ -16,6 +16,7 @@ import {
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { isValidShareId } from '@/platform/workflow/sharing/utils/shareAuthAttribution'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -111,6 +112,19 @@ export function useSharedWorkflowUrlLoader() {
     })
   }
 
+  async function openForSignedOutVisitor(
+    shareId: string
+  ): Promise<DialogResult> {
+    try {
+      const payload = await workflowShareService.getSharedWorkflow(shareId)
+      return { action: 'open-only', payload }
+    } catch (error) {
+      console.error('[useSharedWorkflowUrlLoader] Failed to load share:', error)
+      toast.error(t('g.error'), { description: t('shareWorkflow.loadFailed') })
+      return { action: 'cancel' }
+    }
+  }
+
   async function loadSharedWorkflowFromUrl(): Promise<SharedWorkflowUrlLoadStatus> {
     const query = await ensureShareQueryFromIntent()
     const shareParam = query.share
@@ -140,7 +154,9 @@ export function useSharedWorkflowUrlLoader() {
       is_app_mode: isAppMode.value
     })
 
-    const result = await showOpenSharedWorkflowDialog(shareParam)
+    const result = isSignedOutPreview()
+      ? await openForSignedOutVisitor(shareParam)
+      : await showOpenSharedWorkflowDialog(shareParam)
 
     if (result.action === 'cancel') {
       clearPreservedQuery(PRESERVED_QUERY_NAMESPACES.SHARE_AUTH)

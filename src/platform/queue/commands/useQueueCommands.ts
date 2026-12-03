@@ -24,6 +24,7 @@ import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
 import { getExecutionIdsForSelectedNodes } from '@/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export function useQueueCommands(
   isPickingNodes: () => boolean
@@ -69,6 +70,7 @@ export function useQueueCommands(
   }
 
   async function blockRunWithoutSubscription(): Promise<boolean> {
+    if (blockForSignUp()) return true
     if (!isCloud) return false
     if (!isInitialized.value) await initialize().catch(() => undefined)
     if (billingType.value === 'unknown') return true

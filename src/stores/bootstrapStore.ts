@@ -9,6 +9,7 @@ import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
@@ -121,7 +122,9 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
         until(
           () =>
             !needsWorkspaceAccountChoice() &&
-            (authStore.isAuthenticated || apiKeyAuthStore.isAuthenticated)
+            (authStore.isAuthenticated ||
+              apiKeyAuthStore.isAuthenticated ||
+              isSignedOutPreview())
         ).toBe(true)
       )
     }

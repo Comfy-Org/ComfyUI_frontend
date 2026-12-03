@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LocationQuery } from 'vue-router'
+
+const state = vi.hoisted(() => ({ previewOn: true }))
+
+const mockApi = vi.hoisted(() => ({
+  apiURL: (route: string) => `/api${route}`,
+  fetchApi: vi.fn(),
+  init: vi.fn()
+}))
+
+vi.mock(import('@/scripts/api'), () => ({
+  api: mockApi as never
+}))
+
+vi.mock(import('@/composables/useFeatureFlags'), () => ({
+  useFeatureFlags: () =>
+    ({
+      flags: {
+        get signedOutSharePreviewEnabled() {
+          return state.previewOn
+        }
+      }
+    }) as never
+}))
+
+const fetchMock = vi.mocked(fetch)
+
+async function load() {
+  vi.resetModules()
+  return await import('@/platform/cloud/signedOutPreview/signedOutPreview')
+}
+
+beforeEach(() => {
+  state.previewOn = true
+  mockApi.fetchApi = vi.fn()
+  mockApi.init = vi.fn()
+  fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+})
+
+describe('previewShareIdFromQuery', () => {
+  const cases: { query: LocationQuery; want: string | null }[] = [
+    { query: { share: 'abc', preview: '1' }, want: 'abc' },
+    { query: { share: 'abc' }, want: null },
+    { query: { share: 'abc', preview: '0' }, want: null },
+    { query: { preview: '1' }, want: null },
+    { query: { share: '', preview: '1' }, want: null }
+  ]
+
+  it.for(cases)('reads $query as $want', async ({ query, want }) => {
+    const { previewShareIdFromQuery } = await load()
+    expect(previewShareIdFromQuery(query)).toBe(want)
+  })
+})
+
+describe('admitSignedOutPreview', () => {
+  it('admits a listed share and installs the guest api', async () => {
+    const preview = await load()
+    const admitted = await preview.admitSignedOutPreview({
+      share: 'abc',
+      preview: '1'
+    })
+
+    expect(admitted).toBe(true)
+    expect(preview.signedOutPreviewShareId()).toBe('abc')
+    expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
+      credentials: 'omit'
+    })
+    expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
+  })
+
+  it('sends everyone to sign-in while the flag is off', async () => {
+    state.previewOn = false
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    ).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(preview.isSignedOutPreview()).toBe(false)
+  })
+
+  it('does not admit a share the server does not list', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 404 }))
+    const preview = await load()
+
+    expect(
+      await preview.admitSignedOutPreview({ share: 'other', preview: '1' })
+    ).toBe(false)
+    expect(preview.isSignedOutPreview()).toBe(false)
+    expect(mockApi.fetchApi).not.toBe(preview.guestFetchApi)
+  })
+
+  it('does not admit a share link without the pilot marker', async () => {
+    const preview = await load()
+
+    expect(await preview.admitSignedOutPreview({ share: 'abc' })).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('asks the server once per share', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 404 }))
+    const preview = await load()
+
+    await preview.admitSignedOutPreview({ share: 'other', preview: '1' })
+    await preview.admitSignedOutPreview({ share: 'other', preview: '1' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('guestRoute', () => {
+  it.for([
+    {
+      route: '/object_info',
+      want: '/signed_out/object_info?share_id=abc'
+    },
+    { route: '/workflows/published/abc', want: '/signed_out/shares/abc' },
+    { route: '/system_stats', want: '/system_stats' }
+  ])('maps $route', async ({ route, want }) => {
+    const { guestRoute } = await load()
+    expect(guestRoute(route, 'abc')).toBe(want)
+  })
+})
+
+describe('guestFetchApi', () => {
+  it('blocks every write and asks the visitor to sign up', async () => {
+    const preview = await load()
+    const blocked = vi.fn()
+    preview.onSignedOutPreviewBlocked(blocked)
+
+    const response = await preview.guestFetchApi('/upload/image', {
+      method: 'POST'
+    })
+
+    expect(response.status).toBe(401)
+    expect(blocked).toHaveBeenCalledOnce()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.for(['/users', '/settings', '/i18n', '/userdata?dir=workflows'])(
+    'answers %s locally',
+    async (route) => {
+      const preview = await load()
+
+      const response = await preview.guestFetchApi(route)
+
+      expect(response.status).toBe(200)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps drafts off for a guest', async () => {
+    const preview = await load()
+
+    const settings = await (await preview.guestFetchApi('/settings')).json()
+
+    expect(settings['Comfy.Workflow.Persist']).toBe(false)
+  })
+
+  it('reads the node list through the signed-out route without credentials', async () => {
+    const preview = await load()
+    await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+    fetchMock.mockClear()
+
+    await preview.guestFetchApi('/object_info')
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/signed_out/object_info?share_id=abc',
+      { credentials: 'omit', signal: undefined }
+    )
+  })
+})
+
+describe('signUpPath', () => {
+  it('returns to the same share after sign-up', async () => {
+    const { signUpPath } = await load()
+    const url = new URL(signUpPath('abc'), 'https://cloud.example')
+
+    expect(url.pathname).toBe('/cloud/signup')
+    expect(decodeURIComponent(url.searchParams.get('previousFullPath')!)).toBe(
+      '/?share=abc'
+    )
+  })
+})
