@@ -276,7 +276,6 @@
     "entryStartingReason": "ComfyUI در حال راه‌اندازی عامل است: {reason}",
     "errorContext": {
       "allLabel": "همهٔ مشکلات",
-      "draftBlocked": "ابتدا پیام فعلی خود را ارسال یا پاک کنید، سپس دربارهٔ این خطاها از عامل بپرسید.",
       "noOriginWorkflow": "این خطاها از workflow باز ایجاد نشده‌اند؛ بنابراین چیزی پیوست نشد.",
       "problemCount": "{count} مشکل | {count} مشکل",
       "remove": "حذف مشکل پیوست‌شده",

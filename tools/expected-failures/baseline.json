@@ -1,9 +1,5 @@
 [
   {
-    "id": "playwright:browser_tests/tests/agent/agentJobReopenedAsWorkflow.spec.ts:says why it cannot, when the agent ran a graph it cannot rebuild:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "playwright:browser_tests/tests/agent/agentTwoSessionCrdtSubscription.spec.ts:returning to the displaced build shows it on the canvas:1",
     "classification": "live-defect"
   },

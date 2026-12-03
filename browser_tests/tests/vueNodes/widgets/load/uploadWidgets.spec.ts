@@ -77,6 +77,7 @@ test.describe('Vue Upload Widgets', { tag: '@vue-nodes' }, () => {
         comfyPage.page.getByRole('button', { name, exact: true })
       const width = async () => (await image.boundingBox())?.width ?? 0
 
+      await menu.getByRole('textbox').fill('example.png')
       await expect(image).toBeVisible()
       const standardWidth = await width()
       await sizeButton.click()

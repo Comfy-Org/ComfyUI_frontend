@@ -18,6 +18,7 @@ import { partition } from 'es-toolkit'
 import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
+import { getNodeMenuSource } from './canvas/nodeMenuSource'
 
 import { isMiddleButtonEvent } from '@/base/pointerUtils'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
@@ -104,7 +105,6 @@ import type { AnimationOptions } from './DragAndScale'
 import { LGraphGroup } from './LGraphGroup'
 
 import { LGraphNode } from './LGraphNode'
-import { markNodeMenuCallback } from './types/nodeMenu'
 import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import { LLink, slotFloatingLinks } from './LLink'
@@ -393,6 +393,27 @@ const cursors = {
 } as const
 
 const linkBadgePresses = new WeakSet<CanvasPointerEvent>()
+
+const reportedKeyboardFailures = new WeakMap<LGraphNode, Set<string>>()
+
+function reportKeyboardCallbackFailure(
+  cause: unknown,
+  node: LGraphNode,
+  event: KeyboardEvent
+) {
+  const reportedEvents = reportedKeyboardFailures.get(node) ?? new Set<string>()
+  if (reportedEvents.has(event.type)) {
+    console.error(cause)
+    return
+  }
+  reportedEvents.add(event.type)
+  reportedKeyboardFailures.set(node, reportedEvents)
+  reportError(cause, {
+    errorType: 'error_handling_node_keyboard_event',
+    surface: 'graph',
+    context: { nodeId: node.id, eventType: event.type }
+  })
+}
 
 // Optimised buffers used during rendering
 const temp = new Rectangle()
@@ -964,7 +985,18 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   /** The viewport of this canvas.  Tightly coupled with {@link ds}. */
   readonly viewport?: Rect
   autoresize: boolean
-  static active_canvas: LGraphCanvas
+  private static _activeCanvas: LGraphCanvas
+  /** The most recently constructed canvas, which global menu and extension callbacks act on. */
+  static get active_canvas(): LGraphCanvas {
+    return LGraphCanvas._activeCanvas
+  }
+
+  /** @deprecated The canvas sets this when it is constructed; assignments are ignored. */
+  static set active_canvas(_canvas: LGraphCanvas) {
+    warnDeprecated(
+      'Assigning LGraphCanvas.active_canvas is deprecated and has no effect. The canvas sets it when it is constructed.'
+    )
+  }
   frame = 0
   last_draw_time = 0
   render_time = 0
@@ -2366,6 +2398,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       throw "This browser doesn't support Canvas"
     }
     this.ctx = ctx
+    LGraphCanvas._activeCanvas = this
 
     if (!skip_events) this.bindEvents()
   }
@@ -2752,8 +2785,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!graph) return
 
     const ref_window = this.getCanvasWindow()
-    LGraphCanvas.active_canvas = this
-
     const x = e.clientX
     const y = e.clientY
     this.ds.viewport = this.viewport
@@ -3594,7 +3625,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, resizingGroup, linkConnector, pointer, subgraph } = this
     if (!graph) return
 
-    LGraphCanvas.active_canvas = this
     this.adjustMouseEvent(e)
     const mouse: Readonly<Point> = [e.clientX, e.clientY]
     this.mouse[0] = mouse[0]
@@ -4249,8 +4279,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     this._finishDragZoom()
 
-    LGraphCanvas.active_canvas = this
-
     this.adjustMouseEvent(e)
 
     const now = LiteGraph.getTime()
@@ -4421,9 +4449,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (e.target instanceof Element && e.target.localName == 'input') return
 
     if (e.type == 'keydown') {
-      // TODO: Switch
       if (e.key === ' ') {
-        // space
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
           readOnly: this.read_only
@@ -4449,19 +4475,25 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         }
       }
 
-      // TODO
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
-          node.onKeyDown?.(e)
+          try {
+            node.onKeyDown?.(e)
+          } catch (cause) {
+            reportKeyboardCallbackFailure(cause, node, e)
+          }
         }
       }
     } else if (e.type == 'keyup' && !this.selectOnly) {
       for (const node of selectedCanvasNodes(this)) {
-        node.onKeyUp?.(e)
+        try {
+          node.onKeyUp?.(e)
+        } catch (cause) {
+          reportKeyboardCallbackFailure(cause, node, e)
+        }
       }
     }
 
-    // TODO: Do we need to remeasure and recalculate everything on every key down/up?
     graph.change()
 
     if (block_default) {
@@ -8454,6 +8486,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   getNodeMenuOptions(node: LGraphNode) {
+    const source = getNodeMenuSource(this)
     let options: (
       | IContextMenuValue<string>
       | IContextMenuValue<string | null>
@@ -8464,14 +8497,13 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     )[]
     if (node.getMenuOptions) {
       options = node.getMenuOptions(this)
+    } else if (source) {
+      options = source()
     } else {
       options = [
         {
           content: 'Convert to Subgraph',
-          callback: markNodeMenuCallback(
-            () => this._graph.convertToSubgraph(this.selectedItems),
-            'convertSubgraph'
-          )
+          callback: () => this._graph.convertToSubgraph(this.selectedItems)
         },
         {
           content: 'Properties',
@@ -8480,7 +8512,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         },
         {
           content: 'Properties Panel',
-          callback: markNodeMenuCallback(function (
+          callback: function (
             _item: Positionable,
             _options: IContextMenuOptions | undefined,
             _e: MouseEvent | undefined,
@@ -8488,7 +8520,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             node: LGraphNode
           ) {
             LGraphCanvas.active_canvas.showShowNodePanel(node)
-          }, null)
+          }
         },
         null,
         {
@@ -8522,10 +8554,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.push(
         {
           content: node.pinned ? 'Unpin' : 'Pin',
-          callback: markNodeMenuCallback(() => {
+          callback: () => {
             for (const node of selectedCanvasNodes(this)) node.pin()
             this.setDirty(true, true)
-          }, null)
+          }
         },
         {
           content: 'Colors',
@@ -8546,6 +8578,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       extra.push(null)
       options = extra.concat(options)
     }
+
+    if (source) return options
 
     if (node.clonable !== false) {
       options.push({
