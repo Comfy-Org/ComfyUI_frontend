@@ -874,10 +874,9 @@ export type AgentPanelCloseSource =
   | 'workflow_switch'
   | 'topbar_button'
   | 'pagehide'
-/** Who sees the new-tab start screen and where: carried by every start-screen event. */
+/** Carried by every start-screen event: whether the Recent list had rows, rather than popular templates. */
 export interface NewTabContext {
-  user_type: 'first_time' | 'returning'
-  platform: 'local' | 'cloud'
+  has_recents: boolean
 }
 export interface NewTabScreenShownMetadata
   extends Record<string, unknown>, NewTabContext {}
@@ -896,11 +895,12 @@ export type NewTabAction =
   | 'see_all'
   | 'dismiss_esc'
   | 'dismiss_double_click'
-/** Detail for a pick: its 1-based position, the search section it was in, and for a recent workflow whether it was an open tab. */
+/** Detail for an action: a pick's 1-based position, search section and open-tab state, or for agent_sent whether agent consent came before the Ask agent click. */
 export interface NewTabActionDetails {
   position?: number
   section?: 'recent' | 'templates'
   is_open_tab?: boolean
+  already_consented?: boolean
 }
 export interface NewTabActionMetadata
   extends Record<string, unknown>, NewTabContext, NewTabActionDetails {

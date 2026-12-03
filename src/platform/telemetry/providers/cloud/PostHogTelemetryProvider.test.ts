@@ -677,7 +677,7 @@ describe('PostHogTelemetryProvider', () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
 
-      const context = { user_type: 'first_time', platform: 'cloud' } as const
+      const context = { has_recents: false }
       provider.trackNewTabScreenShown(context)
       provider.trackNewTabAction({
         action: 'search_result',

@@ -142,6 +142,7 @@ const {
   dismiss,
   askAgent,
   withAgentConsent,
+  isAgentConsented,
   browseTemplates,
   openRecent,
   openFile,
@@ -187,8 +188,9 @@ const shortcutHint = useStartScreenSearchHint()
 onStartScreenSearchFocusRequest(() => searchBoxRef.value?.focus())
 
 const tracking = useStartScreenTracking({
-  isFirstTime: () => recentRows.value.length === 0
+  hasRecents: () => recentRows.value.length > 0
 })
+let consentedBeforeAsk = false
 const { markStartScreen } = useStartScreenShown()
 const screenId = Symbol('new tab start screen')
 watch(
@@ -293,6 +295,7 @@ function toggleComposer(): void {
     return
   }
   tracking.action('ask_agent')
+  consentedBeforeAsk = isAgentConsented()
   void withAgentConsent(enterComposer)
 }
 
@@ -305,7 +308,7 @@ function exitComposer(): void {
 let handingOff = false
 async function sendToAgent(draft: AgentPromptDraft): Promise<void> {
   handingOff = true
-  tracking.action('agent_sent')
+  tracking.action('agent_sent', { already_consented: consentedBeforeAsk })
   try {
     if (await askAgent(draft)) composing.value = false
   } finally {

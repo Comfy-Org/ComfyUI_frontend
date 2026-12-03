@@ -4,7 +4,6 @@ import type {
   NewTabActionDetails,
   NewTabContext
 } from '@comfyorg/telemetry/types'
-import { isCloud } from '@/platform/distribution/types'
 
 const ENDS_SEARCH = new Set<NewTabAction>([
   'search_result',
@@ -14,17 +13,14 @@ const ENDS_SEARCH = new Set<NewTabAction>([
 
 /** The start screen's PostHog events, and the search session between its first keystroke and a pick, a clear or the screen closing. */
 export function useStartScreenTracking({
-  isFirstTime
+  hasRecents
 }: {
-  isFirstTime: () => boolean
+  hasRecents: () => boolean
 }) {
   let searching = false
 
   function context(): NewTabContext {
-    return {
-      user_type: isFirstTime() ? 'first_time' : 'returning',
-      platform: isCloud ? 'cloud' : 'local'
-    }
+    return { has_recents: hasRecents() }
   }
 
   function shown(): void {

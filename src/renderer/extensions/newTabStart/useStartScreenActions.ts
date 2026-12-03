@@ -73,6 +73,10 @@ export function useStartScreenActions() {
     await useAgentConsent().withConsent('button_click', onAccept)
   }
 
+  function isAgentConsented(): boolean {
+    return useAgentConsent().accepted.value
+  }
+
   function browseTemplates(): void {
     templateDialog.show('new_tab')
   }
@@ -176,6 +180,7 @@ export function useStartScreenActions() {
     dismiss,
     askAgent,
     withAgentConsent,
+    isAgentConsented,
     browseTemplates,
     openRecent,
     openFile,
