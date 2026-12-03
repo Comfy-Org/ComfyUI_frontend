@@ -25,7 +25,7 @@
       <li v-for="row in rows" :key="row.key">
         <StartScreenResultRow
           :show-enter="false"
-          leading-class="bg-secondary"
+          leading-class="bg-secondary group-hover/row:bg-foreground/10 group-data-active/row:bg-foreground/10"
           @select="emit('openRecent', row)"
         >
           <template #leading>

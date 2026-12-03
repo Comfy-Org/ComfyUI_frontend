@@ -2,7 +2,7 @@
   <StartScreenResultRow
     :active
     :data-testid="`new-tab-start-recent-${row.name}`"
-    leading-class="bg-secondary"
+    leading-class="bg-secondary group-hover/row:bg-foreground/10 group-data-active/row:bg-foreground/10"
     @hover="emit('hover')"
     @select="emit('select')"
   >
