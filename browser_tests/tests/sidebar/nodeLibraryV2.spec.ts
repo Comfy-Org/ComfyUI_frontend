@@ -207,7 +207,7 @@ test.describe('Node library sidebar V2', () => {
 
       await expect
         .poll(() =>
-          comfyPage.settings.getSetting<string[]>(
+          comfyPage.settings.getPersistedSetting<string[]>(
             'Comfy.NodeLibrary.Bookmarks.V2'
           )
         )
@@ -238,11 +238,11 @@ test.describe('Node library sidebar V2', () => {
 
       await expect
         .poll(() =>
-          comfyPage.settings.getSetting<string[]>(
-            'Comfy.NodeLibrary.Bookmarks.V2'
-          )
+          comfyPage.settings
+            .getPersistedSetting<string[]>('Comfy.NodeLibrary.Bookmarks.V2')
+            .then((bookmarks) => bookmarks?.length ?? 0)
         )
-        .not.toEqual([])
+        .toBeGreaterThan(0)
     })
   })
 })
