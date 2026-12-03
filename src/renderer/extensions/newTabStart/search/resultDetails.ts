@@ -34,27 +34,41 @@ export function formatDownloadSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / MEGABYTE))} MB`
 }
 
-/** A template result's second line: what it makes, what is left to download, Partner. */
+/** One part of a template result's second line; the download part arrives late, so it can fade in. */
+export interface ResultDetailPart {
+  kind: 'generation' | 'download' | 'partner'
+  text: string
+}
+
+type Translate = (key: string, values?: Record<string, string>) => string
+
+/** A template result's second line, in parts: what it makes, what is left to download, Partner. */
+export function templateResultDetailParts(
+  template: TemplateInfo,
+  { downloadBytes, t }: { downloadBytes?: number; t: Translate }
+): ResultDetailPart[] {
+  const generation = generationKey(template)
+  const parts: ResultDetailPart[] = []
+  if (generation)
+    parts.push({ kind: 'generation', text: t(`newTabStart.${generation}`) })
+  if (downloadBytes)
+    parts.push({
+      kind: 'download',
+      text: t('newTabStart.downloadSize', {
+        size: formatDownloadSize(downloadBytes)
+      })
+    })
+  if (template.openSource === false)
+    parts.push({ kind: 'partner', text: t('newTabStart.partner') })
+  return parts
+}
+
+/** A template result's second line as one string. */
 export function templateResultDetails(
   template: TemplateInfo,
-  {
-    downloadBytes,
-    t
-  }: {
-    downloadBytes?: number
-    t: (key: string, values?: Record<string, string>) => string
-  }
+  options: { downloadBytes?: number; t: Translate }
 ): string {
-  const generation = generationKey(template)
-  return [
-    generation ? t(`newTabStart.${generation}`) : undefined,
-    downloadBytes
-      ? t('newTabStart.downloadSize', {
-          size: formatDownloadSize(downloadBytes)
-        })
-      : undefined,
-    template.openSource === false ? t('newTabStart.partner') : undefined
-  ]
-    .filter(Boolean)
+  return templateResultDetailParts(template, options)
+    .map((part) => part.text)
     .join(' · ')
 }

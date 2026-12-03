@@ -34,12 +34,15 @@
             :composing
             :upload-scope
             :shortcut-hint="searchFocused ? undefined : shortcutHint"
+            :expanded="showResults"
+            :active-descendant="activeOptionId"
             @enter="pick(activeTarget)"
-            @move="move"
+            @move="moveOrReopen"
             @send="sendToAgent"
             @exit-composer="exitComposer"
             @search-input="tracking.searchInput"
           />
+          <p class="sr-only" aria-live="polite">{{ resultsAnnouncement }}</p>
           <StartScreenResults
             v-if="showResults"
             :query="query.trim()"
@@ -110,6 +113,8 @@ import StartScreenRecentList from './StartScreenRecentList.vue'
 import StartScreenResults from './StartScreenResults.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import type { StartScreenTarget } from './search/startScreenResults'
+import { sameTarget } from './search/startScreenResults'
+import { resultOptionId } from './startScreenIds'
 import type { RecentRow } from './search/useRecentWorkflows'
 import { useRecentWorkflows } from './search/useRecentWorkflows'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
@@ -157,6 +162,7 @@ watch(
   () => {
     query.value = ''
     composing.value = false
+    tracking.searchInput('')
   }
 )
 
@@ -166,6 +172,12 @@ const popular = computed(() =>
 )
 const { results, isPending, isShown, activeTarget, move, highlight } =
   useStartScreenSearch(query, { recentRows, canAskAgent })
+const activeOptionId = computed(() => {
+  const index = results.value.targets.findIndex((target) =>
+    sameTarget(activeTarget.value, target)
+  )
+  return index >= 0 ? resultOptionId(index) : undefined
+})
 
 const isListOpen = ref(false)
 const rootRef = useTemplateRef<HTMLElement>('rootRef')
@@ -177,6 +189,22 @@ watch(query, () => (isListOpen.value = true))
 const showResults = computed(
   () => isShown.value && isListOpen.value && !composing.value
 )
+
+const resultsAnnouncement = computed(() => {
+  if (!showResults.value || isPending.value) return ''
+  const count = results.value.recent.length + results.value.templates.length
+  return count
+    ? t('newTabStart.resultCount', { count }, count)
+    : t('newTabStart.noMatches')
+})
+
+function moveOrReopen(step: 1 | -1): void {
+  if (!showResults.value && isShown.value) {
+    isListOpen.value = true
+    return
+  }
+  move(step)
+}
 
 function onSearchFocusOut(event: FocusEvent): void {
   const next = event.relatedTarget
@@ -263,8 +291,13 @@ async function openRecentRow(row: RecentRow): Promise<void> {
   }
 }
 
+function isPickBusy(target: StartScreenTarget): boolean {
+  if (target.kind === 'agent') return isOpeningAgent.value
+  return target.kind === 'template' && busyTemplateId.value !== null
+}
+
 async function pick(target: StartScreenTarget | null): Promise<void> {
-  if (!target || !showResults.value) return
+  if (!target || !showResults.value || isPickBusy(target)) return
   trackSearchPick(target)
   if (target.kind === 'agent') await askAgent({ text: query.value })
   else if (target.kind === 'recent') await openRecentRow(target.row)
@@ -302,6 +335,7 @@ function toggleComposer(): void {
 function exitComposer(): void {
   query.value = composerDraft.draftText().replace(/\s*\n\s*/g, ' ')
   composing.value = false
+  tracking.searchInput(query.value)
   void nextTick(() => searchBoxRef.value?.focus())
 }
 

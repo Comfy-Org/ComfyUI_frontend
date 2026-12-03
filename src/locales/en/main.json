@@ -6634,6 +6634,7 @@
     "results": "Workflows and templates",
     "finding": "Finding…",
     "noMatches": "No matches",
+    "resultCount": "{count} result | {count} results",
     "recent": "Recent",
     "popularTemplates": "Popular templates",
     "seeAll": "See all",

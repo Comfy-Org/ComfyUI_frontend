@@ -136,6 +136,20 @@ describe('searchTemplates', () => {
     expect(searchTemplates(index, '   ')).toEqual([])
   })
 
+  it('drops any-word matches when every term must match', () => {
+    const index = buildIndex([
+      buildTemplate({ name: 'flux', title: 'Flux Dev' }),
+      buildTemplate({ name: 'drama', title: 'Fish Audio Drama' })
+    ])
+    expect(searchTemplates(index, 'flux drama')).not.toEqual([])
+    expect(searchTemplates(index, 'flux drama', { everyTerm: true })).toEqual(
+      []
+    )
+    expect(searchTemplates(index, 'flux dev', { everyTerm: true })).toEqual([
+      'flux'
+    ])
+  })
+
   it('matches a prefix ("vid" → "video")', () => {
     const index = buildIndex([
       buildTemplate({ name: 'video', title: 'Video Generator' }),

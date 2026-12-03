@@ -75,7 +75,9 @@ export function useStartScreenSearch(
         trimmed.value,
         RECENT_RESULT_ROWS
       ),
-      templates: searchTemplates(searchIndex.value, trimmed.value)
+      templates: searchTemplates(searchIndex.value, trimmed.value, {
+        everyTerm: true
+      })
         .map((name) => templatesStore.getTemplateByName(name))
         .filter((template) => template !== undefined),
       canAskAgent: canAskAgent.value
@@ -83,7 +85,7 @@ export function useStartScreenSearch(
   })
 
   const activeIndex = ref(0)
-  watch(trimmed, () => (activeIndex.value = 0))
+  watch(results, () => (activeIndex.value = 0))
   const activeTarget = computed<StartScreenTarget | null>(
     () => results.value.targets.at(activeIndex.value) ?? null
   )

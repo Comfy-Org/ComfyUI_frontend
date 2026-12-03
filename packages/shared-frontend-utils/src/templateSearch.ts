@@ -203,16 +203,19 @@ export function rankByRelevanceThenUsage(hits: SearchResult[]): SearchResult[] {
 }
 
 /** Ordered template names for a query: literal matches first, then dedup'd expansion matches. */
+/** With `everyTerm`, only templates that match every word of the query are returned, with no any-word fallback. */
 export function searchTemplates(
   index: MiniSearch<SearchableTemplate>,
-  query: string
+  query: string,
+  { everyTerm = false }: { everyTerm?: boolean } = {}
 ): string[] {
   const trimmed = query.trim()
   if (!trimmed) return []
 
   const andThenOr = (q: string): SearchResult[] => {
     const and = index.search(q, searchOptions('AND'))
-    const hits = and.length > 0 ? and : index.search(q, searchOptions('OR'))
+    const hits =
+      and.length > 0 || everyTerm ? and : index.search(q, searchOptions('OR'))
     return rankByRelevanceThenUsage(hits)
   }
 

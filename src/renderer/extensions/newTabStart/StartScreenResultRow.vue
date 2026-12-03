@@ -1,5 +1,6 @@
 <template>
   <Button
+    :id="optionId"
     variant="textonly"
     size="unset"
     :class="
@@ -14,8 +15,11 @@
     "
     :aria-busy="busy"
     :data-active="active || undefined"
+    :role="optionId ? 'option' : undefined"
+    :aria-selected="optionId ? active : undefined"
+    :tabindex="optionId ? -1 : undefined"
     @click="emit('select')"
-    @mouseenter="emit('hover')"
+    @mousemove="emit('hover')"
   >
     <span
       :class="
@@ -69,13 +73,15 @@ const {
   busy = false,
   plain = false,
   showEnter = true,
-  leadingClass
+  leadingClass,
+  optionId
 } = defineProps<{
   active?: boolean
   busy?: boolean
   plain?: boolean
   showEnter?: boolean
   leadingClass?: string
+  optionId?: string
 }>()
 
 const emit = defineEmits<{ select: []; hover: [] }>()

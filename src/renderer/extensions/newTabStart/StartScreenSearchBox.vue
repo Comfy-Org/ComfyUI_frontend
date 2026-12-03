@@ -25,6 +25,8 @@
         ref="searchRef"
         v-model="query"
         :shortcut-hint
+        :expanded
+        :active-descendant
         @update:model-value="emit('searchInput', $event)"
         @enter="emit('enter')"
         @move="emit('move', $event)"
@@ -48,10 +50,14 @@ import StartScreenSearchField from './StartScreenSearchField.vue'
 const {
   composing = false,
   shortcutHint,
+  expanded = false,
+  activeDescendant,
   uploadScope
 } = defineProps<{
   composing?: boolean
   shortcutHint?: string
+  expanded?: boolean
+  activeDescendant?: string
   uploadScope: string
 }>()
 const query = defineModel<string>({ required: true })

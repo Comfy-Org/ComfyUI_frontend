@@ -10,13 +10,17 @@ import type { StartScreenTarget } from './search/startScreenResults'
 import { groupStartScreenResults } from './search/startScreenResults'
 import type { RecentRow } from './search/useRecentWorkflows'
 
-function template(name: string, title: string): TemplateInfo {
+function template(
+  name: string,
+  title: string,
+  mediaType = 'image'
+): TemplateInfo {
   return {
     name,
     title,
     description: '',
-    mediaType: 'image',
-    mediaSubtype: 'webp',
+    mediaType,
+    mediaSubtype: mediaType === 'audio' ? 'mp3' : 'webp',
     sourceModule: 'default'
   }
 }
@@ -53,11 +57,44 @@ describe('StartScreenResults', () => {
   it('groups the rows under Recent and Templates, with the agent last', () => {
     renderResults()
 
-    expect(screen.getByRole('heading', { name: 'Recent' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Templates' })).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Recent' })).toBeVisible()
+    expect(screen.getByRole('group', { name: 'Templates' })).toBeVisible()
     expect(screen.getByTestId('new-tab-start-ask-agent-row')).toHaveTextContent(
       'Ask the agent “street”'
     )
+  })
+
+  it('is a listbox whose rows are options, the highlighted one selected', () => {
+    renderResults({
+      kind: 'template',
+      template: template('flux_street', 'Street photo')
+    })
+
+    const options = within(screen.getByRole('listbox')).getAllByRole('option')
+    expect(options).toHaveLength(3)
+    expect(
+      options.map((option) => option.getAttribute('aria-selected'))
+    ).toEqual(['false', 'true', 'false'])
+  })
+
+  it('shows an audio template on the default template image, not its audio file', () => {
+    render(StartScreenResults, {
+      props: {
+        query: 'ace',
+        results: groupStartScreenResults({
+          recent: [],
+          templates: [template('ace_step', 'ACE-Step', 'audio')],
+          canAskAgent: false
+        }),
+        activeTarget: null
+      },
+      global: { plugins: [i18n] }
+    })
+
+    expect(
+      screen.getByTestId('new-tab-start-audio-thumbnail')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('presentation')).toBeNull()
   })
 
   it('marks a workflow open in another tab as Open', () => {
@@ -80,6 +117,16 @@ describe('StartScreenResults', () => {
         screen.getByTestId('new-tab-start-template-flux_street')
       ).getByTestId('new-tab-start-enter-badge')
     ).toBeVisible()
+  })
+
+  it('does not move the highlight for a pointer that rests over a row', () => {
+    const { emitted } = renderResults()
+
+    screen
+      .getByTestId('new-tab-start-ask-agent-row')
+      .dispatchEvent(new MouseEvent('mouseenter'))
+
+    expect(emitted('highlight')).toBeUndefined()
   })
 
   it('picks the row that is clicked and highlights the row under the pointer', async () => {

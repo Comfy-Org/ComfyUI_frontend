@@ -10,9 +10,12 @@
       :aria-label="t('newTabStart.searchLabel')"
       autocomplete="off"
       data-testid="new-tab-start-search"
-      @keydown.enter.prevent="emit('enter')"
-      @keydown.down.prevent="emit('move', 1)"
-      @keydown.up.prevent="emit('move', -1)"
+      role="combobox"
+      aria-autocomplete="list"
+      :aria-expanded="expanded"
+      :aria-controls="RESULTS_LISTBOX_ID"
+      :aria-activedescendant="expanded ? activeDescendant : undefined"
+      @keydown="onKeydown"
       @keydown.escape="clearOnEscape"
     />
     <InputGroupAddon
@@ -54,9 +57,18 @@ import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 
+import { RESULTS_LISTBOX_ID } from './startScreenIds'
 import { SEARCH_TEXT_INSET } from './startScreenStyles'
 
-const { shortcutHint } = defineProps<{ shortcutHint?: string }>()
+const {
+  shortcutHint,
+  expanded = false,
+  activeDescendant
+} = defineProps<{
+  shortcutHint?: string
+  expanded?: boolean
+  activeDescendant?: string
+}>()
 const query = defineModel<string>({ required: true })
 const emit = defineEmits<{ enter: []; move: [step: 1 | -1] }>()
 
@@ -65,6 +77,23 @@ const inputRef = useTemplateRef<{ $el?: HTMLElement }>('inputRef')
 
 function focus(): void {
   inputRef.value?.$el?.focus()
+}
+
+const KEY_ACTIONS: Record<string, () => void> = {
+  Enter: () => emit('enter'),
+  ArrowDown: () => emit('move', 1),
+  ArrowUp: () => emit('move', -1)
+}
+
+function isComposing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const action = KEY_ACTIONS[event.key]
+  if (!action || isComposing(event)) return
+  event.preventDefault()
+  action()
 }
 
 function clearOnEscape(event: KeyboardEvent): void {

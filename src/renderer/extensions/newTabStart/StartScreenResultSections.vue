@@ -1,41 +1,50 @@
 <template>
   <div class="flex min-h-0 flex-col overflow-y-auto">
-    <p
-      v-if="!hasRows"
-      role="status"
-      :class="cn(SECTION_LABEL, 'pt-2 pr-2 pb-1 pl-1.5')"
+    <div
+      v-if="results.recent.length"
+      role="group"
+      :aria-labelledby="RECENT_LABEL_ID"
+      class="flex flex-col"
     >
-      {{ t('newTabStart.noMatches') }}
-    </p>
-    <section v-if="results.recent.length" class="flex flex-col">
-      <h2 :class="cn(MENU_GROUP_LABEL, 'pt-2 pr-2 pb-1.5 pl-1.5')">
+      <div
+        :id="RECENT_LABEL_ID"
+        :class="cn(MENU_GROUP_LABEL, 'pt-2 pr-2 pb-1.5 pl-1.5')"
+      >
         {{ t('newTabStart.recent') }}
-      </h2>
+      </div>
       <StartScreenRecentResult
         v-for="row in results.recent"
         :key="row.key"
         :row
+        :option-id="optionIdFor({ kind: 'recent', row })"
         :active="isActive({ kind: 'recent', row })"
         @hover="emit('highlight', { kind: 'recent', row })"
         @select="emit('pick', { kind: 'recent', row })"
       />
-    </section>
-    <section v-if="results.templates.length" class="flex flex-col">
-      <h2
+    </div>
+    <div
+      v-if="results.templates.length"
+      role="group"
+      :aria-labelledby="TEMPLATES_LABEL_ID"
+      class="flex flex-col"
+    >
+      <div
+        :id="TEMPLATES_LABEL_ID"
         :class="cn(MENU_GROUP_LABEL, 'pr-2 pb-1.5 pl-1.5', templatesLabelGap)"
       >
         {{ t('newTabStart.templates') }}
-      </h2>
+      </div>
       <StartScreenTemplateResult
         v-for="template in results.templates"
         :key="template.name"
         :template
+        :option-id="optionIdFor({ kind: 'template', template })"
         :active="isActive({ kind: 'template', template })"
         :loading="busyTemplateId === template.name"
         @hover="emit('highlight', { kind: 'template', template })"
         @select="emit('pick', { kind: 'template', template })"
       />
-    </section>
+    </div>
   </div>
 </template>
 
@@ -52,7 +61,8 @@ import type {
   StartScreenTarget
 } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
-import { MENU_GROUP_LABEL, SECTION_LABEL } from './startScreenStyles'
+import { resultOptionId } from './startScreenIds'
+import { MENU_GROUP_LABEL } from './startScreenStyles'
 
 const {
   results,
@@ -71,9 +81,14 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const hasRows = computed(
-  () => results.recent.length > 0 || results.templates.length > 0
-)
+const RECENT_LABEL_ID = 'new-tab-start-results-recent'
+const TEMPLATES_LABEL_ID = 'new-tab-start-results-templates'
+
+function optionIdFor(target: StartScreenTarget): string {
+  return resultOptionId(
+    results.targets.findIndex((candidate) => sameTarget(candidate, target))
+  )
+}
 const templatesLabelGap = computed(() =>
   results.recent.length ? 'pt-5' : 'pt-2'
 )

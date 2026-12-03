@@ -105,6 +105,21 @@ describe('useStartScreenSearch', () => {
     expect(search.activeTarget.value).toEqual({ kind: 'agent' })
   })
 
+  it('puts the highlight back on the first row when the results change', async () => {
+    const recentRows = ref<RecentRow[]>([])
+    const query = ref('street')
+    const search = effectScope().run(() =>
+      useStartScreenSearch(query, { recentRows, canAskAgent: ref(true) })
+    )!
+    await nextTick()
+    search.move(1)
+
+    recentRows.value = [recent('workflows/street-night.json')]
+    await nextTick()
+
+    expect(search.activeTarget.value?.kind).toBe('recent')
+  })
+
   it('puts the highlight back on the first row when the query changes', async () => {
     const { query, search } = setup()
     query.value = 'street'
