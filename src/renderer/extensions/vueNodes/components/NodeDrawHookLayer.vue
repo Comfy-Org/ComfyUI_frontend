@@ -6,21 +6,22 @@ import { onNodeFrame } from '@/lib/litegraph/src/canvas/nodeFrame'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useNodeDrawHooksEnabled } from '@/renderer/extensions/vueNodes/composables/useNodeDrawHooksEnabled'
 import {
   drawExtensionHooks,
-  hasExtensionDrawHooks
+  hasExtensionDrawHooks,
+  reportDrawHookFailure
 } from '@/renderer/extensions/vueNodes/utils/nodeDrawHooks'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const { node } = defineProps<{
   node: LGraphNode
 }>()
 
 const canvasStore = useCanvasStore()
+const drawHooksEnabled = useNodeDrawHooksEnabled()
 const drawsOnNode = ref(hasExtensionDrawHooks(node))
 const layer = useTemplateRef<HTMLCanvasElement>('layer')
 const { width, height } = useElementSize(layer)
-const reportedNodeTypes = new Set<string>()
 
 watch([width, height], () => canvasStore.canvas?.setDirty(true))
 
@@ -29,16 +30,6 @@ function fitBitmap(element: HTMLCanvasElement, pixelRatio: number) {
   const bitmapHeight = Math.ceil(height.value * pixelRatio)
   if (element.width !== bitmapWidth) element.width = bitmapWidth
   if (element.height !== bitmapHeight) element.height = bitmapHeight
-}
-
-function reportDrawFailure(node: LGraphNode, error: unknown) {
-  if (reportedNodeTypes.has(node.type)) return
-  reportedNodeTypes.add(node.type)
-  reportError(error, {
-    surface: 'graph',
-    errorType: 'failure_invoking_node_draw_hook',
-    tags: { node_type: node.type }
-  })
 }
 
 function draw(node: LGraphNode) {
@@ -63,11 +54,12 @@ function draw(node: LGraphNode) {
   try {
     drawExtensionHooks(node, ctx, canvas)
   } catch (error) {
-    reportDrawFailure(node, error)
+    reportDrawHookFailure(node, error)
   }
 }
 
 watchEffect((onCleanup) => {
+  if (!drawHooksEnabled.value) return
   const target = toRaw(node)
   onCleanup(onNodeFrame(target, () => draw(target)))
 })
@@ -75,7 +67,7 @@ watchEffect((onCleanup) => {
 
 <template>
   <canvas
-    v-if="drawsOnNode"
+    v-if="drawHooksEnabled && drawsOnNode"
     ref="layer"
     data-testid="node-draw-hook-layer"
     class="pointer-events-none absolute top-0 left-0 size-full"

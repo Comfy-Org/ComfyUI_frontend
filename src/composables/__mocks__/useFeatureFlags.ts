@@ -31,6 +31,7 @@ const defaultFlags: FeatureFlags = {
   comfyHubProfileGateEnabled: false,
   deploymentCompatibilityMarksEnabled: false,
   lateCustomNodesEnabled: false,
+  vueNodeDrawHooksEnabled: true,
   customDeploymentsEditorEnabled: false,
   runtimeLibraryModelsEnabled: false,
   modelUploadFolders: [],
