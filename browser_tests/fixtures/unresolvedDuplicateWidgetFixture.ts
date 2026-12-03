@@ -22,8 +22,6 @@ class UnresolvedDuplicateWidgetScenario {
     testInfo: TestInfo
   ): Promise<UnresolvedDuplicateWidgetScenario> {
     await comfyPage.nodeOps.clearGraph()
-    // Fuse finds no match for the full 38-character display name: its bitap
-    // matcher is limited to 32-character patterns. Search a distinctive part.
     const nodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
       'Unresolved Duplicate'
     )
