@@ -109,10 +109,12 @@ ${stack}
 ## System Information
 ${system}
 ## Devices
-${renderSource('devices', () =>
-  error.systemStats?.devices
-    .map(
-      (device) => `
+${renderSource(
+  'devices',
+  () =>
+    error.systemStats?.devices
+      .map(
+        (device) => `
 - **Name:** ${redactText(device.name)}
   - **Type:** ${redactText(device.type)}
   - **VRAM Total:** ${device.vram_total}
@@ -120,8 +122,8 @@ ${renderSource('devices', () =>
   - **Torch VRAM Total:** ${device.torch_vram_total}
   - **Torch VRAM Free:** ${device.torch_vram_free}
 `
-    )
-    .join('\n') ?? SOURCE_UNAVAILABLE
+      )
+      .join('\n') ?? SOURCE_UNAVAILABLE
 )}
 ## Logs
 ${logs}
