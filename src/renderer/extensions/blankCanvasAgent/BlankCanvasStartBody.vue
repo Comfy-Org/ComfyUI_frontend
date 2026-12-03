@@ -1,6 +1,12 @@
 <template>
   <div
-    class="relative z-2 min-h-0 flex-1 overflow-y-auto"
+    :class="
+      cn(
+        'relative z-2 min-h-0 flex-1',
+        // B's Chips layout fits the window and scrolls only its list.
+        fitsWindow ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
+      )
+    "
     data-blank-canvas-scroll
   >
     <div
@@ -15,13 +21,20 @@
           // Large is 32px wider than Compact, from less side padding.
           // B's column matches the search bar's max-w-xl; content-box keeps
           // the side padding outside it so the edges line up.
+          // In the fitting layout the parent is a flex column, where w-auto
+          // would shrink to the content, so the column is full width capped
+          // at max-w-xl plus its padding.
           versionB
-            ? cn('box-content w-auto px-6', START_SCREEN_COLUMN)
+            ? fitsWindow
+              ? 'w-full max-w-[calc(var(--container-xl)+--spacing(12))] px-6'
+              : cn('box-content w-auto px-6', START_SCREEN_COLUMN)
             : large
               ? 'px-2'
               : 'px-6',
           // B: even 24px between the search bar and each section.
-          versionB && 'gap-6 pt-6'
+          versionB && 'gap-6 pt-6',
+          // About 24px below the list, which never scrolls the page.
+          fitsWindow && 'min-h-0 pb-6'
         )
       "
     >
@@ -36,12 +49,13 @@
       />
       <BlankCanvasEmptyWorkflow
         v-if="versionB && !startList"
-        :class="emptyRowBelow && 'order-last'"
+        :class="cn('shrink-0', emptyRowBelow && 'order-last')"
         @select="emit('startBlank')"
       />
       <BlankCanvasRecentList
         v-if="versionB"
-        :limit="VERSION_B_RECENT_ROWS"
+        :limit="startList ? START_LIST_ROWS : CHIPS_ROWS"
+        :scrolls="fitsWindow"
         :loading-template-id="loadingTemplateId"
         @open-saved="emit('openSaved', $event)"
         @open-template="emit('openTemplate', $event)"
@@ -81,9 +95,10 @@ import { usePrototypeStates } from './prototype/prototypeStates'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
 
-// Five rows keep the empty workflow row or the Start list on screen in a
-// 1080-tall window; See all covers the rest.
-const VERSION_B_RECENT_ROWS = 5
+// The Start list shows five rows so the page fits a 1080-tall window. The
+// Chips layout lists up to 15 in a list that scrolls in the space left.
+const START_LIST_ROWS = 5
+const CHIPS_ROWS = 15
 
 /** The scrolling part of the start screen: version A's templates and Recents, or version B's Recent list. */
 const {
@@ -120,4 +135,5 @@ const emit = defineEmits<{
 
 const { emptyRow } = usePrototypeStates()
 const emptyRowBelow = computed(() => emptyRow.value === 'below')
+const fitsWindow = computed(() => versionB && !startList)
 </script>

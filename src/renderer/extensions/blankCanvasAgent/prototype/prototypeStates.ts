@@ -25,7 +25,7 @@ const prototypeLabels = ref<PrototypeLabels>('sentence')
 const prototypeThumbnailEdge = ref<PrototypeThumbnailEdge>('outline')
 const prototypeVersion = ref<PrototypeVersion>('b')
 const prototypeActions = ref<PrototypeActions>('chips')
-const prototypeEmptyRow = ref<PrototypeEmptyRow>('below')
+const prototypeEmptyRow = ref<PrototypeEmptyRow>('above')
 const prototypeEmptyWorkflow = ref<PrototypeEmptyWorkflow>('section')
 const prototypeRowStates = ref<PrototypeRowStates>('tint')
 

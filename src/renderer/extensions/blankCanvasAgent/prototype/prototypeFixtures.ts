@@ -17,7 +17,12 @@ export const SAMPLE_RECENTS: readonly {
   { name: 'terraces-i2v-cloud', editedAgo: 9 * DAY, folder: 'travel' },
   { name: 'portrait-upscale', editedAgo: 12 * DAY },
   { name: 'logo-vectorize', editedAgo: 16 * DAY, folder: 'client/acme' },
-  { name: 'music-loop-sketch', editedAgo: 21 * DAY, folder: 'experiments' }
+  { name: 'music-loop-sketch', editedAgo: 21 * DAY, folder: 'experiments' },
+  { name: 'sneaker-turntable', editedAgo: 25 * DAY, folder: 'client/acme' },
+  { name: 'storyboard-frames', editedAgo: 28 * DAY },
+  { name: 'tea-label-mockup', editedAgo: 33 * DAY, folder: 'experiments' },
+  { name: 'night-city-depth', editedAgo: 40 * DAY, folder: 'travel' },
+  { name: 'voice-over-draft', editedAgo: 47 * DAY }
 ]
 
 /** A query for each search state the selector can jump to. */

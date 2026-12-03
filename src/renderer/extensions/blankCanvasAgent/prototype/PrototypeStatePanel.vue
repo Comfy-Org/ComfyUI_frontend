@@ -150,8 +150,8 @@ const actionsOptions = [
   { value: 'startList', label: label('actionsStartList') }
 ] as const
 const emptyRowOptions = [
-  { value: 'below', label: label('emptyRowBelow') },
-  { value: 'above', label: label('emptyRowAbove') }
+  { value: 'above', label: label('emptyRowAbove') },
+  { value: 'below', label: label('emptyRowBelow') }
 ] as const
 const rowStatesOptions = [
   { value: 'tint', label: label('rowStatesTint') },
