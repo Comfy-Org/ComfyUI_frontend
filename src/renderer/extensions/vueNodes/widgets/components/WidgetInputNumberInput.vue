@@ -7,7 +7,10 @@ import {
   evaluateInput,
   formatNumericWidgetValue
 } from '@/lib/litegraph/src/utils/widget'
-import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import {
+  useNumberPrecision,
+  useNumberStepCalculation
+} from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   useWidgetBorderStyle,
   widgetLabel,
@@ -41,10 +44,6 @@ const displayValue = computed(() => {
   const value = modelValue.value
   if ((value as unknown) === '' || !isFinite(value)) return `${value}`
 
-  if (precision.value === undefined)
-    return new Intl.NumberFormat(locale.value, {
-      useGrouping: useGrouping.value
-    }).format(value)
   return formatNumericWidgetValue(value, precision.value, {
     locale: locale.value,
     useGrouping: useGrouping.value
@@ -83,10 +82,7 @@ const filteredProps = computed(() => {
 
 const disabled = computed(() => options.value.disabled ?? false)
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = useNumberPrecision(options)
 
 const step = useNumberStepCalculation(options, precision)
 

@@ -278,6 +278,7 @@ describe('Primitive numeric widget options', () => {
 
       expect(widget.options.step2).toBe(0.25)
       expect(getWidgetStep(widget.options)).toBe(0.25)
+      expect(widget.options.precision).toBe(2)
     })
 
     it('keeps the stepper usable when the definition declares a zero step', () => {

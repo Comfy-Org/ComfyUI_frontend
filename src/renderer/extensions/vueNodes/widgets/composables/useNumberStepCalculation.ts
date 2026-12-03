@@ -7,6 +7,18 @@ interface NumberWidgetOptions {
   precision?: number
 }
 
+/** The widget's `precision` option, or undefined when it is not a usable decimal count. */
+export function useNumberPrecision(
+  optionsArg: MaybeRefOrGetter<NumberWidgetOptions | undefined>
+) {
+  return computed(() => {
+    const precision = toValue(optionsArg)?.precision
+    return typeof precision === 'number' && precision >= 0
+      ? precision
+      : undefined
+  })
+}
+
 export function useNumberStepCalculation(
   optionsArg: MaybeRefOrGetter<NumberWidgetOptions | undefined>,
   precisionArg: MaybeRefOrGetter<number | undefined>,

@@ -36,34 +36,40 @@ export function coerceNumericWidgetValue(value: unknown): number {
   }
 }
 
-function shownFractionDigits(value: number, precision: number): number {
-  const shown = Number(value.toFixed(precision))
-  let digits = 0
-  while (digits < precision && Number(value.toFixed(digits)) !== shown) digits++
-  return digits
+const numberFormats = new Map<string, Intl.NumberFormat>()
+
+/** Intl options for at most `precision` decimals, without trailing zeros or -0. */
+export function numericFormatOptions(
+  precision?: number
+): Intl.NumberFormatOptions {
+  return { maximumFractionDigits: precision, signDisplay: 'negative' }
 }
 
 /** Formats to at most `precision` decimals without trailing zeros. */
 export function formatNumericWidgetValue(
   value: unknown,
   precision = 3,
-  intl?: { locale: string; useGrouping: boolean }
+  { locale = 'en-US', useGrouping = false } = {}
 ): string {
   const number = coerceNumericWidgetValue(value)
   if (!Number.isFinite(number)) return String(number)
-  if (intl)
-    return new Intl.NumberFormat(intl.locale, {
-      maximumFractionDigits: precision,
-      signDisplay: 'negative',
-      useGrouping: intl.useGrouping
-    }).format(number)
-  const digits = shownFractionDigits(number, precision)
-  return (Number(number.toFixed(digits)) + 0).toFixed(digits)
+  const key = `${locale}|${precision}|${useGrouping}`
+  let format = numberFormats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      ...numericFormatOptions(precision),
+      useGrouping
+    })
+    numberFormats.set(key, format)
+  }
+  return format.format(number)
 }
 
 /** The fewest decimal places that represent `value` exactly. */
 export function decimalPlaces(value: number): number {
-  return shownFractionDigits(value, 20)
+  let digits = 0
+  while (digits < 20 && Number(value.toFixed(digits)) !== value) digits++
+  return digits
 }
 
 function localeNumberSymbols(locale: string) {

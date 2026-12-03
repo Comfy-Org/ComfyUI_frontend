@@ -57,41 +57,23 @@ describe('formatNumericWidgetValue', () => {
     expect(formatNumericWidgetValue(value)).toBe('NaN')
   })
 
-  test.for<
-    [
-      string,
-      number,
-      number,
-      { locale: string; useGrouping: boolean } | undefined,
-      string
-    ]
-  >([
-    ['whole number', 1, 1, undefined, '1'],
-    ['all decimals used', 0.25, 2, undefined, '0.25'],
-    ['one trailing zero', 0.5, 2, undefined, '0.5'],
-    ['negative zero', -0.04, 1, undefined, '0'],
-    ['float error', 0.1 + 0.2, 2, undefined, '0.3'],
-    ['rounded at precision', 0.123456, 5, undefined, '0.12346'],
-    ['integer precision', 7, 0, undefined, '7'],
-    ['localized', 1234.5, 2, { locale: 'de', useGrouping: false }, '1234,5'],
-    [
-      'localized half-up',
-      2.55,
-      1,
-      { locale: 'en-US', useGrouping: false },
-      '2.6'
-    ],
-    [
-      'localized negative zero',
-      -0.04,
-      1,
-      { locale: 'en-US', useGrouping: false },
-      '0'
-    ]
+  test.for<[string, number, number, string, boolean, string]>([
+    ['whole number', 1, 1, 'en-US', false, '1'],
+    ['all decimals used', 0.25, 2, 'en-US', false, '0.25'],
+    ['one trailing zero', 0.5, 2, 'en-US', false, '0.5'],
+    ['negative zero', -0.04, 1, 'en-US', false, '0'],
+    ['float error', 0.1 + 0.2, 2, 'en-US', false, '0.3'],
+    ['rounded at precision', 0.123456, 5, 'en-US', false, '0.12346'],
+    ['decimal half-up', 2.55, 1, 'en-US', false, '2.6'],
+    ['integer precision', 7, 0, 'en-US', false, '7'],
+    ['localized', 1234.5, 2, 'de', false, '1234,5'],
+    ['grouped', 12345.5, 2, 'en-US', true, '12,345.5']
   ])(
     'trims trailing zeros from %s',
-    ([_label, value, precision, intl, expected]) => {
-      expect(formatNumericWidgetValue(value, precision, intl)).toBe(expected)
+    ([_label, value, precision, locale, useGrouping, expected]) => {
+      expect(
+        formatNumericWidgetValue(value, precision, { locale, useGrouping })
+      ).toBe(expected)
     }
   )
 })

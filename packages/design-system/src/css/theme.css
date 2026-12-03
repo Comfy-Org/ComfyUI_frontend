@@ -14,6 +14,10 @@
   ::after {
     border-color: var(--border);
   }
+
+  body {
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 /* Safelist dynamic comfy icons for node library folders */

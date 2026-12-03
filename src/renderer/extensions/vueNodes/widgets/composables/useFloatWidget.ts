@@ -58,9 +58,7 @@ export const useFloatWidget = () => {
         : undefined
     const precision =
       settingStore.get('Comfy.FloatRoundingPrecision') ||
-      (declaredRound === undefined
-        ? Math.max(0, -Math.floor(Math.log10(step)))
-        : decimalPlaces(declaredRound))
+      decimalPlaces(declaredRound ?? (step > 0 ? step : 0.5))
     const enableRounding = !settingStore.get('Comfy.DisableFloatRounding')
 
     /** Assertion {@link inputSpec.default} */

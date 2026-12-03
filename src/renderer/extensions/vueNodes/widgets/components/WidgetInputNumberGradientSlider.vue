@@ -26,13 +26,13 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="{ maximumFractionDigits: precision }"
+        :format-options="numericFormatOptions(precision)"
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
       >
         <NumberFieldInput
           :id="inputId"
           :aria-label="widgetName(widgetId)"
-          class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs tabular-nums"
+          class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs"
         />
       </NumberField>
     </div>
@@ -52,8 +52,12 @@ import type {
 } from '@comfyorg/graph-model/widgets'
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
+import { numericFormatOptions } from '@/lib/litegraph/src/utils/widget'
 
-import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import {
+  useNumberPrecision,
+  useNumberStepCalculation
+} from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import {
   widgetName,
   widgetOptions
@@ -85,10 +89,7 @@ const gradientStops = computed<ColorStop[]>(() => {
   return DEFAULT_GRADIENT_STOPS
 })
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = useNumberPrecision(options)
 
 const step = useNumberStepCalculation(options, precision, true)
 </script>
