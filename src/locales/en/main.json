@@ -6552,10 +6552,7 @@
       "emptyRowBelow": "Below list",
       "rowStates": "Row states",
       "rowStatesTint": "Foreground tint",
-      "rowStatesMuted": "Muted",
-      "tile": "Workflow tile",
-      "tileSecondary": "Secondary",
-      "tileTint": "Foreground tint"
+      "rowStatesMuted": "Muted"
     },
     "seeAllResults": "See all results",
     "recent": "Recent",

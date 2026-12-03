@@ -11,12 +11,12 @@ import { usePrototypeStates } from './prototypeStates'
  * light-mode contrast at the 50% scrim, but at 20% its hover sits only a few
  * grey levels off the surface. Version A keeps Muted.
  *
- * The workflow tile defaults to bg-secondary in version B, the fill Job
- * History and Assets use for row thumbnails. The other option, and version A,
- * use the foreground/10 tint from resultRowLeadingClass.
+ * Version B's workflow tile is bg-secondary, the fill Job History and Assets
+ * use for row thumbnails. Version A keeps the foreground/10 tint from
+ * resultRowLeadingClass.
  */
 export function useRowStates() {
-  const { version, rowStates, tile } = usePrototypeStates()
+  const { version, rowStates } = usePrototypeStates()
   return computed(() => {
     const isB = version.value === 'b'
     const fills =
@@ -28,7 +28,7 @@ export function useRowStates() {
         : { hover: 'hover:bg-muted/50', active: 'bg-muted hover:bg-muted' }
     return {
       ...fills,
-      tile: isB && tile.value === 'secondary' ? 'bg-secondary' : undefined
+      tile: isB ? 'bg-secondary' : undefined
     }
   })
 }

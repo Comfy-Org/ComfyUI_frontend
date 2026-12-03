@@ -17,7 +17,7 @@ export const resultRowClass =
  * The tile is bg-foreground/10 so it stays a step apart from the row at rest,
  * hovered and active, in light and dark. It tints the foreground, like the
  * row states, so it reads over any surface. Version B's rows default to
- * bg-secondary instead (see useRowStates in prototype/rowStates.ts).
+ * bg-secondary instead, set in useRowStates (prototype/rowStates.ts).
  */
 export function resultRowLeadingClass(plain: boolean): string {
   return cn(
