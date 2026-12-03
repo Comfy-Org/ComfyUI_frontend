@@ -13,6 +13,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getGraphLoadGeneration,
@@ -449,13 +450,20 @@ export class QueueSubmission {
                 retryAfterSeconds: outageRetryAfterSeconds,
                 onTryAgain: () => {
                   if (
-                    hasQueueingScopeChanged(this.app.rootGraph, queueingScope)
+                    hasQueueingScopeChanged(
+                      this.app.rootGraph,
+                      queueingScope
+                    ) ||
+                    teamWorkspaceStore.workspaceTransitionGeneration !==
+                      executionWorkspaceGeneration
                   )
                     return
-                  void this.app.queuePrompt(number, remainingBatchCount, {
-                    queueNodeIds,
-                    intent: workflowQueueIntent
-                  })
+                  this.app
+                    .queuePrompt(number, remainingBatchCount, {
+                      queueNodeIds,
+                      intent: workflowQueueIntent
+                    })
+                    .catch(useErrorHandling().toastErrorHandler)
                 }
               })
               reportError(error, {
