@@ -17,6 +17,7 @@ Extensions are the primary way to add functionality to ComfyUI. They can be cust
   - Hook execution sequence
   - Best practices for extension development
 - **[Frontend migration guides](https://docs.comfy.org/custom-nodes/js/node-id-migration)** - Node ID, link registration, widget, connection and serialization callback, node geometry, and PrimeVue removal changes, on docs.comfy.org
+- **[Node menu compatibility](./node-menu-compatibility.md)** - Preserve extension mutations and run legacy callbacks in the Vue menu
 
 ## Quick Links
 
