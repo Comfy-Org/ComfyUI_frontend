@@ -801,8 +801,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         return
       }
 
-      // A subscription checkout shows its own success step in the pricing dialog,
-      // so leave it open. Top-ups have no such step: close and surface settings.
       if (operation.type === 'topup') {
         useDialogStore().closeDialog({ key: 'top-up-credits' })
         useSettingsDialog().show(isCloud ? 'workspace' : 'credits')
@@ -820,7 +818,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         errorType: 'failure_handling_billing_operation_success',
         context: { billing_op_id: opId }
       })
-      // pollOnce's catch ignores stale operations, so this rethrow is inert.
       throw error
     } finally {
       resolveTerminal(opId)
@@ -860,10 +857,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         billing_op_id: opId,
         duration_ms: durationMs
       })
-      // Also fires the legacy event for providers (Mixpanel, GTM) that don't
-      // implement trackBillingEvent. Gated to actual new/upgraded
-      // subscriptions — a downgrade-to-personal is churn, not a conversion,
-      // and this event drives a GA4 "subscription succeeded" conversion goal.
       if (!operation.downgradeToPersonal) {
         telemetry?.trackMonthlySubscriptionSucceeded({
           tier: operation.tier,
@@ -886,8 +879,6 @@ export const useBillingOperationStore = defineStore('billingOperation', () => {
         duration_ms: now - operation.businessAttemptStartedAt
       })
     }
-    // Mirrors handleFailure's structure: not gated on businessAttemptStartedAt,
-    // since a downgrade always has its own startedAt for duration_ms below.
     if (operation.downgradeToPersonal) {
       trackLegacyBillingEvent({
         operation: 'downgrade_to_personal',
