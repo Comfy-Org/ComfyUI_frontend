@@ -15,6 +15,10 @@ import { i18n } from '@/i18n'
 import enMessages from '@/locales/en/main.json'
 import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import {
+  servedBillingNoticeAudience,
+  servedEndingNoticeStartsAt
+} from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
@@ -165,6 +169,14 @@ function arrange(scenario: Scenario = {}) {
       resubscribe
     })
   )
+  function servedNoticePlan() {
+    return {
+      isTeamPlan: false,
+      ...(scenario.subscription === undefined
+        ? activeSubscription
+        : scenario.subscription)
+    }
+  }
   vi.mocked(useBillingCapabilities).mockReturnValue(
     fromPartial({
       canSubscribeSelfServe: computed(
@@ -176,8 +188,17 @@ function arrange(scenario: Scenario = {}) {
       planKind: computed(() =>
         receiveServerFact('plan_kind', scenario.planKind ?? null)
       ),
+      billingNoticeAudience: computed(() =>
+        receiveServerFact(
+          'billing_notice_audience',
+          servedBillingNoticeAudience(servedNoticePlan())
+        )
+      ),
       endingNoticeStartsAt: computed(() =>
-        receiveServerFact('ending_notice_starts_at', null)
+        receiveServerFact(
+          'ending_notice_starts_at',
+          servedEndingNoticeStartsAt(servedNoticePlan())
+        )
       ),
       canRevertScheduledChange: computed(
         () => scenario.canRevertScheduledChange ?? false

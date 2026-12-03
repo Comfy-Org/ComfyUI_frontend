@@ -57,7 +57,6 @@ export const OPTIONAL_ENTRY_FIELDS: readonly OptionalEntryField[] = [
     param: 'team_credit_stop_id',
     code: 'INVALID_TEAM_CREDIT_STOP_ID'
   },
-  /** Prefills checkout's promo field; billing applies it on the customer's Apply, or on load when Cloud serves it as an auto-applying promotion. */
   { key: 'promotionCode', param: 'promo', code: 'INVALID_PROMOTION_CODE' },
   /** An unfinished operation checkout resumes instead of whatever the status reports pending. */
   {

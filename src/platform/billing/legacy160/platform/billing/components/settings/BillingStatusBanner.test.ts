@@ -4,7 +4,8 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   canManageBillingFact,
   endingNoticeStartsAtFact,
-  runDeniedPaymentPastDueFact
+  runDeniedPaymentPastDueFact,
+  serveBillingNotices
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import userEvent from '@testing-library/user-event'
@@ -327,6 +328,10 @@ describe('BillingStatusBanner', () => {
     useBillingCapabilities().canReactivate = computed(() => true)
     state.canReactivatePlan = true
     state.shouldUseWorkspaceBilling = true
+    serveBillingNotices(() => ({
+      isTeamPlan: state.isTeamPlan,
+      ...state.subscription
+    }))
   })
 
   describe('on the Billing tab', () => {
@@ -1163,8 +1168,6 @@ describe('BillingStatusBanner', () => {
       vi.setSystemTime(NOW)
     })
 
-    // The server serves the notice start (cancel_at - 14 days) only for a
-    // canceled Enterprise plan.
     function enterpriseEndingIn(days: number) {
       state.isTeamPlan = false
       state.subscription = {
@@ -1173,10 +1176,16 @@ describe('BillingStatusBanner', () => {
         endDate: new Date(NOW.getTime() + days * DAY).toISOString(),
         tier: 'ENTERPRISE'
       }
-      useBillingCapabilities().endingNoticeStartsAt = endingNoticeStartsAtFact(
-        new Date(NOW.getTime() + (days - 14) * DAY).toISOString()
-      )
     }
+
+    it('shows no banner when the server serves no ending-notice start', () => {
+      enterpriseEndingIn(10)
+      useBillingCapabilities().endingNoticeStartsAt =
+        endingNoticeStartsAtFact(null)
+      renderBanner()
+
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
 
     it('shows no banner while the end date is beyond the notice window', () => {
       enterpriseEndingIn(30)

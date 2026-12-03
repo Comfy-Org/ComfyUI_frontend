@@ -157,10 +157,6 @@ const { isSalesManagedPlan, isEnterprisePlan: isEndedEnterprisePlan } =
   usePlanEnded()
 
 const canManage = computed(() => permissions.value.canManageSubscription)
-// Strictly ENTERPRISE: an unrecognized tier must not borrow Enterprise copy
-// (isUnknownTier's contract) nor lose its Reactivate path. The server serves
-// an ending-notice start only for a canceled Enterprise plan, which is the
-// only plan that reaches the Enterprise ending view.
 const isEnterprisePlan = computed(() => endingNoticeStartsAt.value !== null)
 const refillDate = computed(() => longDate(nextCreditRefillAt.value))
 const planEndDate = computed(() => longDate(subscription.value?.endDate))

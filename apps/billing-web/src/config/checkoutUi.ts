@@ -3,6 +3,9 @@
  * it once, and a remount (a workspace switch) must settle to the same answer
  * rather than risk showing the customer the other checkout.
  */
+import type { BillingPromotion } from '@comfyorg/ingest-types'
+import { zBillingPromotion } from '@comfyorg/ingest-types/zod'
+
 import { CLOUD_BASE_URL } from '@/config/env'
 import type { HandoffSession } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
@@ -234,21 +237,22 @@ export function awaitTopupHostedMethods(): Promise<boolean> {
 
 const PROMOTION_URL = `${CLOUD_BASE_URL}/api/billing/promotion`
 
-/** The offer Cloud serves on `GET /api/billing/promotion`. */
 export interface ServedPromotion {
-  readonly promotionCode: string
-  readonly autoApply: boolean
+  readonly promotionCode: NonNullable<BillingPromotion>['promotion_code']
+  readonly autoApply: NonNullable<BillingPromotion>['auto_apply']
 }
+
+const zOffer = zBillingPromotion
+  .unwrap()
+  .pick({ promotion_code: true, auto_apply: true })
 
 function parseServedPromotion(body: unknown): ServedPromotion | null {
   if (typeof body !== 'object' || body === null) return null
-  const promotion: unknown = Reflect.get(body, 'promotion')
-  if (typeof promotion !== 'object' || promotion === null) return null
-  const code: unknown = Reflect.get(promotion, 'promotion_code')
-  const autoApply: unknown = Reflect.get(promotion, 'auto_apply')
-  const promotionCode = typeof code === 'string' ? code.trim() : ''
+  const offer = zOffer.safeParse(Reflect.get(body, 'promotion'))
+  if (!offer.success) return null
+  const promotionCode = offer.data.promotion_code.trim()
   if (promotionCode === '') return null
-  return { promotionCode, autoApply: autoApply === true }
+  return { promotionCode, autoApply: offer.data.auto_apply }
 }
 
 /**

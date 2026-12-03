@@ -1,11 +1,7 @@
 import {
   autoAppliesCode,
-  awaitPromotion,
   createAutoApplyClaim
 } from '@/checkout/promoAutoApply'
-import { awaitServedPromotion } from '@/config/checkoutUi'
-
-vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 function memoryStorage(): Storage {
   const items = new Map<string, string>()
@@ -20,17 +16,6 @@ function memoryStorage(): Storage {
     setItem: (key, value) => void items.set(key, value)
   }
 }
-
-describe('awaitPromotion', () => {
-  it.for([
-    { served: { promotionCode: 'BLACKFRIDAY26', autoApply: true } },
-    { served: null }
-  ])('passes through what Cloud serves: $served', async ({ served }) => {
-    vi.mocked(awaitServedPromotion).mockResolvedValue(served)
-
-    expect(await awaitPromotion()).toEqual(served)
-  })
-})
 
 describe('autoAppliesCode', () => {
   const promotion = { promotionCode: 'BLACKFRIDAY26', autoApply: true }

@@ -1,19 +1,10 @@
 import type { ServedPromotion } from '@/config/checkoutUi'
-import { awaitServedPromotion } from '@/config/checkoutUi'
 
 const STORAGE_KEY = 'comfy.billing-web.checkout-promo-auto-applied.v1'
 
-/** The offer Cloud serves on `GET /api/billing/promotion`. */
-export type Promotion = ServedPromotion
-
-/** Never rejects. The promotion on offer, or `null` for none. */
-export function awaitPromotion(): Promise<Promotion | null> {
-  return awaitServedPromotion()
-}
-
 /** Whether checkout applies the link's `code` itself: it is the promotion's own code and the promotion auto-applies. */
 export function autoAppliesCode(
-  promotion: Promotion | null,
+  promotion: ServedPromotion | null,
   code: string | undefined
 ): boolean {
   return (
