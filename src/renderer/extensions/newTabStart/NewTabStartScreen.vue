@@ -106,6 +106,11 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
+import {
+  isTemplateVisibleForDistributions,
+  templateDistributions
+} from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 import StartScreenChips from './StartScreenChips.vue'
 import StartScreenFromScratch from './StartScreenFromScratch.vue'
@@ -117,6 +122,7 @@ import { sameTarget } from './search/startScreenResults'
 import { resultOptionId } from './startScreenIds'
 import type { RecentRow } from './search/useRecentWorkflows'
 import { useRecentWorkflows } from './search/useRecentWorkflows'
+import { forgetRemainingDownloads } from './search/useRemainingDownload'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
 import { startScreenEscape } from './startScreenEscape'
 import { startScreenExitClasses } from './startScreenExit'
@@ -167,9 +173,25 @@ watch(
 )
 
 const { rows: recentRows } = useRecentWorkflows()
-const popular = computed(() =>
-  resolveCuratedTemplates(templatesStore, POPULAR_ROWS)
-)
+const systemStatsStore = useSystemStatsStore()
+const popular = computed(() => {
+  const distributions = templateDistributions(
+    () => systemStatsStore.systemStats?.system.os
+  )
+  const opens = (template: TemplateInfo) =>
+    !template.isApp &&
+    isTemplateVisibleForDistributions(template, distributions)
+  return resolveCuratedTemplates(
+    {
+      getTemplateByName: (name) => {
+        const template = templatesStore.getTemplateByName(name)
+        return template && opens(template) ? template : undefined
+      },
+      enhancedTemplates: templatesStore.enhancedTemplates.filter(opens)
+    },
+    POPULAR_ROWS
+  )
+})
 const { results, isPending, isShown, activeTarget, move, highlight } =
   useStartScreenSearch(query, { recentRows, canAskAgent })
 const activeOptionId = computed(() => {
@@ -225,8 +247,10 @@ watch(
   visible,
   (shown) => {
     markStartScreen(screenId, shown)
-    if (shown) tracking.shown()
-    else tracking.closed()
+    if (shown) {
+      forgetRemainingDownloads()
+      tracking.shown()
+    } else tracking.closed()
   },
   { immediate: true }
 )
@@ -297,7 +321,8 @@ function isPickBusy(target: StartScreenTarget): boolean {
 }
 
 async function pick(target: StartScreenTarget | null): Promise<void> {
-  if (!target || !showResults.value || isPickBusy(target)) return
+  if (!target || !showResults.value || isPending.value || isPickBusy(target))
+    return
   trackSearchPick(target)
   if (target.kind === 'agent') await askAgent({ text: query.value })
   else if (target.kind === 'recent') await openRecentRow(target.row)
@@ -329,7 +354,10 @@ function toggleComposer(): void {
   }
   tracking.action('ask_agent')
   consentedBeforeAsk = isAgentConsented()
-  void withAgentConsent(enterComposer)
+  const askingTab = workflowStore.activeWorkflow
+  void withAgentConsent(() => {
+    if (workflowStore.activeWorkflow === askingTab) enterComposer()
+  })
 }
 
 function exitComposer(): void {

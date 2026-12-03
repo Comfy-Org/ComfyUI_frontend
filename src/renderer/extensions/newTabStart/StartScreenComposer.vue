@@ -5,6 +5,7 @@
       :framed="false"
       :input-class="COMPOSER_TEXT_INSET"
       can-attach
+      has-workflow-target
       @send="onSend"
       @attach="fileInputRef?.click()"
       @attach-files="attachment.addFiles"

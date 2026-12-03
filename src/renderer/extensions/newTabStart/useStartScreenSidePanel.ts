@@ -92,10 +92,11 @@ export function useStartScreenSidePanel({
   }
 
   async function slideIn(run: number): Promise<void> {
-    const shouldFit = fitOnReturn
-    fitOnReturn = false
     hidden.value = false
-    if (!panelOpen.value) return
+    if (!panelOpen.value) {
+      fitOnReturn = false
+      return
+    }
     await nextTick()
     const found = panelParts(panelElementId())
     if (!found || run !== generation) return
@@ -105,7 +106,10 @@ export function useStartScreenSidePanel({
     for (const el of found.parts) el.style.visibility = 'hidden'
     afterLayout(() => {
       if (run !== generation) return
-      if (shouldFit) useLitegraphService().fitView()
+      if (fitOnReturn) {
+        fitOnReturn = false
+        useLitegraphService().fitView()
+      }
       const parts = panelParts(panelElementId())
       for (const el of found.parts) el.style.visibility = ''
       if (!parts || !slides()) return

@@ -91,18 +91,21 @@ describe('useStartScreenTracking', () => {
     expect(actions()).toEqual(['search_opened', 'search_abandoned'])
   })
 
-  it.for(['search_result', 'search_ask_agent', 'agent_sent'] as const)(
-    'does not abandon a search that ended in %s',
-    (picked) => {
-      const tracking = useStartScreenTracking({ hasRecents: () => true })
+  it.for([
+    'search_result',
+    'search_ask_agent',
+    'agent_sent',
+    'recent',
+    'popular_template'
+  ] as const)('does not abandon a search that ended in %s', (picked) => {
+    const tracking = useStartScreenTracking({ hasRecents: () => true })
 
-      tracking.searchInput('flux')
-      tracking.action(picked)
-      tracking.closed()
+    tracking.searchInput('flux')
+    tracking.action(picked)
+    tracking.closed()
 
-      expect(actions()).toEqual(['search_opened', picked])
-    }
-  )
+    expect(actions()).toEqual(['search_opened', picked])
+  })
 
   it('does nothing on close when no search was open', () => {
     const tracking = useStartScreenTracking({ hasRecents: () => true })

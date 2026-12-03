@@ -39,6 +39,11 @@ async function resolveRemainingBytes(name: string): Promise<number | null> {
   return total.isComplete ? total.bytes : null
 }
 
+/** Drops the cached totals, so they are worked out again against the current model inventory. */
+export function forgetRemainingDownloads(): void {
+  remainingByTemplate.clear()
+}
+
 function remainingBytes(name: string): Promise<number | null> {
   let pending = remainingByTemplate.get(name)
   if (!pending) {

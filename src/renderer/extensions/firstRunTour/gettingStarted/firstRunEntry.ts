@@ -172,8 +172,11 @@ export const useFirstRunEntry = createSharedComposable(() => {
       return
     }
 
+    const workflowStore = useWorkflowStore()
+    const startupTab = workflowStore.activeWorkflow
     if (decision === 'complete') await markTutorialCompleted()
-    useNewTabStartStore().offer(useWorkflowStore().activeWorkflow)
+    if (workflowStore.activeWorkflow === startupTab)
+      useNewTabStartStore().offer(startupTab)
   }
 
   async function handleUrlWorkflow(

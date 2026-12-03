@@ -64,8 +64,9 @@ export function useStartScreenActions() {
   async function askAgent(draft: AgentPromptDraft): Promise<boolean> {
     const text = draft.text.trim()
     if (!text) return false
+    const startTab = workflowStore.activeWorkflow
     const opened = await agentPanel.open({ ...draft, text }, () => true, 'send')
-    if (opened) dismiss()
+    if (opened) startStore.dismiss(startTab)
     return opened
   }
 

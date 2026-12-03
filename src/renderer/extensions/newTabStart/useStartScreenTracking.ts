@@ -8,7 +8,9 @@ import type {
 const ENDS_SEARCH = new Set<NewTabAction>([
   'search_result',
   'search_ask_agent',
-  'agent_sent'
+  'agent_sent',
+  'recent',
+  'popular_template'
 ])
 
 /** The start screen's PostHog events, and the search session between its first keystroke and a pick, a clear or the screen closing. */
