@@ -24,13 +24,13 @@ import {
   createTestNode,
   createTestWidgetNode
 } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import type { reportError } from '@/platform/telemetry/reportError'
+import type { reportError } from '@comfyorg/telemetry/reportError'
 import { useLinkStore } from '@/stores/linkStore'
 import { useRerouteStore } from '@/stores/rerouteStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@/types/graphScopeId'
-import { toNodeId } from '@/types/nodeId'
-import { toRerouteId } from '@/types/rerouteId'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
 import {
   createTestRootGraph,
@@ -42,7 +42,7 @@ import {
 } from './__fixtures__/subgraphHelpers'
 
 const mockReportError = vi.hoisted(() => vi.fn<typeof reportError>())
-vi.mock(import('@/platform/telemetry/reportError'), () => ({
+vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
   reportError: mockReportError
 }))
 
@@ -72,6 +72,7 @@ function expectUnresolvableLinkReported(
   expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
     new Error('Cannot unpack subgraph: unresolvable inner link'),
     {
+      surface: 'graph',
       errorType: 'error_unpacking_subgraph_link',
       context: {
         subgraphNodeId: subgraphNode.id,
@@ -566,6 +567,38 @@ describe('SubgraphConversion', () => {
         )
       ).toBeNull()
     })
+    it('reconnects each nested widget input to its own subgraph input after unpacking', () => {
+      const graph = createTestRootGraph()
+      onTestFinished(enableSubgraphNodeCreation(graph))
+      const seed = createTestNode(graph)
+      const { subgraph: outer } = graph.convertToSubgraph(
+        new Set<Positionable>([seed])
+      )
+      const plainTarget = createTestNode(outer, ['number'])
+      outer
+        .addInput('plain', 'number')
+        .connect(plainTarget.inputs[0], plainTarget)
+      const widgetNodes = ['first', 'second'].map((name) => {
+        const node = createTestWidgetNode(outer)
+        node.title = name
+        node.inputs[0].widget = { name: 'text_widget' }
+        outer.addInput(name, 'number').connect(node.inputs[0], node)
+        return node
+      })
+      const { node: nestedNode } = outer.convertToSubgraph(
+        new Set<Positionable>(widgetNodes)
+      )
+
+      outer.unpackSubgraph(nestedNode)
+
+      expect(
+        ['first', 'second'].map((title) => {
+          const node = outer.nodes.find((n) => n.title === title)
+          const link = node?.getInputLink(0)
+          return link && outer.inputs[link.origin_slot]?.name
+        })
+      ).toEqual(['first', 'second'])
+    })
     it('preserves output-boundary targets when earlier links shift inputs', () => {
       const graph = createTestRootGraph()
       onTestFinished(enableSubgraphNodeCreation(graph))
@@ -906,6 +939,7 @@ describe('SubgraphConversion', () => {
             message: 'Missing host input when unpacking subgraph'
           }),
           {
+            surface: 'graph',
             errorType: 'subgraph_unpack_missing_host_input',
             context: {
               linkId: link.id,
@@ -923,6 +957,7 @@ describe('SubgraphConversion', () => {
             { name: 'second', type: 'number' }
           ]
         })
+        const slots = [...subgraph.inputNode.slots]
         const subgraphNode = createTestSubgraphNode(subgraph)
         const graph = subgraph.rootGraph
         graph.add(subgraphNode)
@@ -933,7 +968,7 @@ describe('SubgraphConversion', () => {
           const widget = inner.getWidgetFromSlot(inner.inputs[0])
           assert(widget)
           widget.value = `interior ${slot}`
-          subgraph.inputNode.slots[slot].connect(inner.inputs[0], inner)
+          slots[slot].connect(inner.inputs[0], inner)
         }
 
         const secondWidgetId = subgraphNode.inputs[1].widgetId

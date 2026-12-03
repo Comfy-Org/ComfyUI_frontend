@@ -2,7 +2,7 @@ import type { UserCredential } from 'firebase/auth'
 import { onScopeDispose } from 'vue'
 
 import { useAuthActions } from '@/composables/auth/useAuthActions'
-import { reportError } from '@/platform/telemetry/reportError'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import type { SocialSignInOptions } from '@/stores/authStore'
 
 type SocialSignIn = (
@@ -39,7 +39,10 @@ export function useSocialSignIn(options: {
       popup: {
         onResumed: (credential) => {
           signInWith(provider, credential).catch((error: unknown) =>
-            reportError(error, { errorType: 'auth_late_sign_in_failed' })
+            reportError(error, {
+              surface: 'auth',
+              errorType: 'auth_late_sign_in_failed'
+            })
           )
         },
         keepLateResult: wanted

@@ -4,9 +4,9 @@ import type {
   BillingOperationState,
   BillingRecoveryAction,
   PendingBillingOperation
-} from './operationState.js'
-import type { HostPaymentStep, PaymentProjection } from './paymentProjection.js'
-import { awaitsHostedAction, projectPaymentStep } from './paymentProjection.js'
+} from './operationState'
+import type { HostPaymentStep, PaymentProjection } from './paymentProjection'
+import { awaitsHostedAction, projectPaymentStep } from './paymentProjection'
 
 const IDENTITY = {
   id: 'op-1',
@@ -121,6 +121,19 @@ const ROWS: readonly Row[] = [
       authenticationState: 'failed_retryable'
     }),
     expected: { step: 'declined', reasonKey: 'authentication_failed' }
+  },
+  {
+    name: 'pending on a payment the customer did not approve is declined as not completed',
+    operation: pending({
+      authenticationState: 'failed_retryable',
+      declineReason: 'payment_not_completed',
+      recoveryAction: 'retry'
+    }),
+    expected: {
+      step: 'declined',
+      reasonKey: 'payment_not_completed',
+      recoveryAction: 'retry'
+    }
   },
   {
     name: 'pending with a retryable decline is declined with the coded reason',

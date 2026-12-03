@@ -1,9 +1,9 @@
-import { useAgentComposerStore } from '../../stores/agent/agentComposerStore'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { getActivePinia } from 'pinia'
-import { render, screen, within } from '@testing-library/vue'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { defineComponent, nextTick, ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The node preview constructs its observer at import time; jsdom omits this API.
 vi.hoisted(() => {
@@ -14,15 +14,26 @@ vi.hoisted(() => {
   }
 })
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return distribution.isCloud
+  }
+}))
+
 import { i18n } from '@/i18n'
-import type { ComposerAttachment } from '../../composables/agent/useComposer'
-import { toTurnId } from '../../schemas/agentApiSchema'
-import type { WorkflowReference } from '../../types/workflowReference'
+import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
+import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
+import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 
 import AgentPanel from './AgentPanel.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
+
+vi.mock(import('@/composables/auth/useCurrentUser'))
 
 function createHistoryGroups() {
   return {
@@ -33,21 +44,54 @@ function createHistoryGroups() {
   }
 }
 
-function mount(isMaximized = false) {
+function mountHistory(
+  selectHistory: (id: string, isCurrent: () => boolean) => Promise<boolean>
+) {
+  return render(AgentPanel, {
+    props: {
+      entries: [],
+      sessionId: 'previous',
+      historyGroups: {
+        ...createHistoryGroups(),
+        today: [
+          {
+            id: 'first',
+            title: 'First chat',
+            updatedAt: 1,
+            titleSource: 'server'
+          },
+          {
+            id: 'second',
+            title: 'Second chat',
+            updatedAt: 2,
+            titleSource: 'server'
+          },
+          {
+            id: 'previous',
+            title: 'Previous chat',
+            updatedAt: 3,
+            titleSource: 'server'
+          }
+        ]
+      },
+      selectHistory
+    },
+    global: { plugins: [i18n], stubs: { Composer: true, EmptyState: true } }
+  })
+}
+
+function mountTargetlessPanel() {
+  const pinia = getActivePinia()
+  assert.exists(pinia)
   return render(AgentPanel, {
     props: {
       entries: [],
       historyGroups: createHistoryGroups(),
-      isMaximized,
-      activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
+      workflowDetached: true
     },
     global: {
-      plugins: [i18n],
-      stubs: {
-        Composer: true,
-        EmptyState: true,
-        PanelHeader: true
-      }
+      plugins: [pinia, i18n],
+      directives: { tooltip: {} }
     }
   })
 }
@@ -68,7 +112,7 @@ const chatHistoryStub = defineComponent({
 type AddAttachmentArgs = [attachment: ComposerAttachment]
 type UpdateAttachmentArgs = [id: string, patch: Partial<ComposerAttachment>]
 type RemoveAttachmentArgs = [id: string]
-type InsertArgs = [text: string]
+type InsertArgs = [text: string, prompt?: AgentStarterPromptAttribution]
 type ReplaceDraftArgs = [text: string]
 
 const attachmentCalls: {
@@ -90,6 +134,14 @@ const draftCalls: {
 }
 
 const suggestedPrompt = 'Generate a yellow duck with a hockey mask'
+const suggestedPromptAttribution: AgentStarterPromptAttribution = {
+  promptId: 'slot_1',
+  promptIndex: 0,
+  promptCount: 5,
+  visiblePromptCount: 5,
+  promptTextHash: 'a62d17a3',
+  locale: 'en'
+}
 const editedPrompt = 'Generate a yellow duck at sunrise'
 
 const attachment: ComposerAttachment = {
@@ -176,9 +228,12 @@ const eventComposerStub = defineComponent({
 
 const eventEmptyStateStub = defineComponent({
   emits: ['insert'],
+  setup() {
+    return { suggestedPromptAttribution }
+  },
   template: `
     <div>
-      <button type="button" @click="$emit('insert', '${suggestedPrompt}')">Empty state suggestion</button>
+      <button type="button" @click="$emit('insert', '${suggestedPrompt}', suggestedPromptAttribution)">Empty state suggestion</button>
     </div>
   `
 })
@@ -205,6 +260,7 @@ const eventPanelHeaderStub = defineComponent({
 
 describe('AgentPanel', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     vi.useRealTimers()
     localStorage.clear()
     attachmentCalls.add.length = 0
@@ -214,26 +270,581 @@ describe('AgentPanel', () => {
     draftCalls.replaceDraft.length = 0
   })
 
-  it('passes the editable workflow into the minimized run notice', () => {
-    mount()
+  it('locks immediately but only shows the conversation veil for a slow opening', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const { rerender } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        openingWorkflowName: 'portrait'
+      },
+      global: { plugins: [i18n], stubs: { Composer: true, EmptyState: true } }
+    })
 
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit portrait. It works on 1 workflow at a time, and you can switch workflows during chat.'
+    expect(screen.getByTestId('agent-panel-footer')).toHaveAttribute('inert')
+    expect(screen.queryByRole('status')).toBeNull()
+    await vi.advanceTimersByTimeAsync(100)
+    await rerender({ openingWorkflowName: undefined })
+    await vi.advanceTimersByTimeAsync(20)
+
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
+      'inert'
     )
+
+    await rerender({ openingWorkflowName: 'portrait' })
+    await vi.advanceTimersByTimeAsync(119)
+    expect(screen.queryByRole('status')).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
     expect(
-      screen.getByRole('button', { name: 'Share feedback' })
-    ).toBeInTheDocument()
+      screen.getByRole('status', {
+        name: i18n.global.t('agent.openingWorkflowChat', {
+          workflowName: 'portrait'
+        })
+      })
+    ).toBeVisible()
+
+    await rerender({ openingWorkflowName: undefined })
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
+      'inert'
+    )
   })
 
-  it('passes the editable workflow into the expanded run notice', () => {
-    mount(true)
+  describe('landing state for the visible workflow', () => {
+    function mountLanding(props: Record<string, unknown> = {}) {
+      return render(AgentPanel, {
+        props: {
+          entries: [],
+          historyGroups: createHistoryGroups(),
+          landing: { workflowName: 'portrait', status: 'loading' as const },
+          ...props
+        },
+        global: { plugins: [i18n], stubs: { Composer: true } }
+      })
+    }
 
-    expect(screen.getByRole('note')).toHaveTextContent(
-      'The agent can now edit portrait. It works on 1 workflow at a time, and you can switch workflows during chat.'
+    it('hides starter prompts while loading or failed, keeps the composer usable, and emits retryLanding', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const { emitted, rerender } = mountLanding()
+
+      expect(screen.queryByTestId('suggested-prompts')).toBeNull()
+      expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
+        'inert'
+      )
+
+      await vi.advanceTimersByTimeAsync(120)
+      expect(
+        screen.getByRole('status', {
+          name: i18n.global.t('agent.loadingWorkflowChats', {
+            workflowName: 'portrait'
+          })
+        })
+      ).toBeVisible()
+
+      await rerender({
+        landing: { workflowName: 'portrait', status: 'failed' as const }
+      })
+      expect(screen.queryByTestId('suggested-prompts')).toBeNull()
+      expect(screen.getByTestId('agent-panel-footer')).not.toHaveAttribute(
+        'inert'
+      )
+
+      vi.useRealTimers()
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: i18n.global.t('agent.retryFollowedChat', {
+            workflowName: 'portrait'
+          })
+        })
+      )
+
+      expect(emitted('retryLanding')).toHaveLength(1)
+    })
+
+    it('shows only a loading state while the chat of the tab opens', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      mountLanding({ landing: null, openingWorkflowName: 'portrait' })
+
+      expect(screen.queryByTestId('suggested-prompts')).toBeNull()
+      expect(screen.queryByTestId('workflow-chat-landing')).toBeNull()
+      expect(screen.getByTestId('agent-panel-footer')).toHaveAttribute('inert')
+      await vi.advanceTimersByTimeAsync(120)
+      expect(
+        screen.getByRole('status', {
+          name: i18n.global.t('agent.openingWorkflowChat', {
+            workflowName: 'portrait'
+          })
+        })
+      ).toBeVisible()
+    })
+  })
+
+  it('renders the winning static Cloud starter prompts', () => {
+    distribution.isCloud = true
+    render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups()
+      },
+      global: {
+        plugins: [i18n]
+      }
+    })
+
+    expect(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.suggestedPrompts.treatment.cloud.0')
+      })
+    ).toBeVisible()
+  })
+
+  it('shows a recoverable workflow sync failure and emits retry', async () => {
+    const { emitted } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        syncRetryAvailable: true
+      },
+      global: {
+        plugins: [i18n],
+        stubs: { Composer: true, EmptyState: true, PanelHeader: true }
+      }
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      i18n.global.t('agent.workflowSyncFailedTitle')
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('g.retry')
+      })
+    )
+
+    expect(emitted('retrySync')).toHaveLength(1)
+  })
+
+  it('keeps a failed opening in history and lets the user retry that row', async () => {
+    const select = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true)
+    mountHistory(select)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show chat history' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      i18n.global.t('agent.historyOpenFailed')
+    )
+    expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
     )
     expect(
-      screen.getByRole('button', { name: 'Share feedback' })
-    ).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Show chat history' })
+    ).toBeVisible()
+  })
+
+  it('leaves history on Back even when reopening the previous chat keeps failing', async () => {
+    const select = vi.fn().mockResolvedValue(false)
+    mountHistory(select)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show chat history' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      i18n.global.t('agent.historyOpenFailed')
+    )
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to previous chat' })
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
+    )
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['first', 'previous'])
+    expect(
+      screen.getByRole('button', { name: 'Show chat history' })
+    ).toBeVisible()
+  })
+
+  it.for([true, false])(
+    'ignores an older opening that resolves to %s',
+    async (result) => {
+      let finishFirst = (_ready: boolean) => {}
+      const first = new Promise<boolean>((resolve) => {
+        finishFirst = resolve
+      })
+      let finishSecond = (_ready: boolean) => {}
+      const second = new Promise<boolean>((resolve) => {
+        finishSecond = resolve
+      })
+      const select = vi
+        .fn()
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(second)
+      mountHistory(select)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show chat history' })
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+      expect(screen.getByRole('button', { name: 'First chat' })).toBeDisabled()
+      await userEvent.click(screen.getByRole('button', { name: 'Second chat' }))
+      finishFirst(result)
+      await first
+      await nextTick()
+
+      expect(
+        screen.getByRole('button', { name: 'Second chat' })
+      ).toHaveAttribute('aria-busy', 'true')
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(
+        screen.getByRole('heading', { name: 'Chat history' })
+      ).toBeVisible()
+      finishSecond(true)
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('heading', { name: 'Chat history' })
+        ).toBeNull()
+      )
+      expect(
+        screen.getByRole('button', { name: 'Show chat history' })
+      ).toBeVisible()
+    }
+  )
+
+  it('invalidates opening when the user starts a new chat', async () => {
+    let finish = (_ready: boolean) => {}
+    const pending = new Promise<boolean>((resolve) => {
+      finish = resolve
+    })
+    let isCurrent = () => false
+    const { emitted } = mountHistory((_id, current) => {
+      isCurrent = current
+      return pending
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show chat history' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    expect(isCurrent()).toBe(true)
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+    )
+    expect(isCurrent()).toBe(false)
+    finish(false)
+    await pending
+    await nextTick()
+
+    expect(emitted().newChat).toEqual([['new_chat_button']])
+    expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Show chat history' })
+    ).toBeVisible()
+  })
+
+  it.for([true, false])(
+    'keeps the original chat after Back and an obsolete %s result',
+    async (result) => {
+      let finish = (_ready: boolean) => {}
+      const pending = new Promise<boolean>((resolve) => {
+        finish = resolve
+      })
+      const select = vi.fn((id: string) =>
+        id === 'first' ? pending : Promise.resolve(true)
+      )
+      mountHistory(select)
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Show chat history' })
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Back to previous chat' })
+      )
+      await screen.findByRole('button', { name: 'Show chat history' })
+      finish(result)
+      await pending
+      await nextTick()
+
+      expect(select.mock.calls.map(([id]) => id)).toEqual(['first', 'previous'])
+      expect(
+        screen.getByRole('button', { name: 'Show chat history' })
+      ).toBeVisible()
+      expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
+    }
+  )
+
+  it('does not return to a chat deleted while another chat is opening', async () => {
+    let finish = (_ready: boolean) => {}
+    const pending = new Promise<boolean>((resolve) => {
+      finish = resolve
+    })
+    const select = vi.fn((id: string) =>
+      id === 'first' ? pending : Promise.resolve(true)
+    )
+    const { emitted } = mountHistory(select)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show chat history' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'First chat' }))
+    await userEvent.click(
+      screen.getAllByRole('button', {
+        name: i18n.global.t('agent.chatOptions')
+      })[2]
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: i18n.global.t('g.delete') })
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to previous chat' })
+    )
+    finish(false)
+    await pending
+    await nextTick()
+
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['first'])
+    expect(emitted().newChat).toEqual([['history_back']])
+    expect(
+      screen.getByRole('button', { name: 'Show chat history' })
+    ).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Chat history' })).toBeNull()
+  })
+
+  it.for([false, true])(
+    'P7-01: shows no edit notice naming the bound workflow for isMaximized=%s even after composer focus',
+    async (isMaximized) => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const pinia = getActivePinia()
+      assert.exists(pinia)
+      render(AgentPanel, {
+        props: {
+          entries: [],
+          historyGroups: createHistoryGroups(),
+          isMaximized,
+          activeTab: { path: 'workflows/portrait.json', name: 'portrait' }
+        },
+        global: {
+          plugins: [pinia, i18n],
+          directives: { tooltip: {} }
+        }
+      })
+
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(screen.queryByText(/The agent can now edit/i)).toBeNull()
+
+      await user.click(screen.getByRole('textbox'))
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(screen.queryByRole('note')).toBeNull()
+      expect(
+        localStorage.getItem('Comfy.AgentPanel.runNoticeDismissed')
+      ).toBeNull()
+    }
+  )
+
+  it('does not render a workflow selector chip and still attaches @ workflow references', async () => {
+    const pinia = getActivePinia()
+    assert.exists(pinia)
+    const { emitted } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
+        availableWorkflows: [
+          {
+            id: 'wf-ref',
+            name: 'Lighting Reference'
+          }
+        ],
+        selectWorkflowReference: async (workflow) => ({
+          id: workflow.id ?? 'wf-ref',
+          name: workflow.name
+        })
+      },
+      global: { plugins: [pinia, i18n] }
+    })
+
+    expect(screen.queryByRole('button', { name: 'Switch workflow' })).toBeNull()
+    expect(
+      screen.queryByText('Select a workflow for agent to work in')
+    ).toBeNull()
+
+    const textbox = screen.getByRole('textbox')
+    await userEvent.click(textbox)
+    await userEvent.paste('@')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Lighting Reference' })
+    )
+    await userEvent.paste('use this')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(emitted().send).toEqual([
+      [
+        ' use this',
+        [],
+        [{ id: 'wf-ref', name: 'Lighting Reference', textOffset: 0 }]
+      ]
+    ])
+  })
+
+  it('disables sending when the target workflow is unavailable and starts a new chat from the notice', async () => {
+    const pinia = getActivePinia()
+    assert.exists(pinia)
+    const { emitted } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        workflowDetached: true,
+        targetUnavailable: true
+      },
+      global: { plugins: [pinia, i18n] }
+    })
+
+    expect(
+      screen.getByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+    ).toBeVisible()
+    const textbox = screen.getByRole('textbox')
+    await userEvent.click(textbox)
+    await userEvent.type(textbox, 'draft while unavailable{Enter}')
+
+    expect(textbox).toHaveTextContent('draft while unavailable')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    expect(emitted().send).toBeUndefined()
+
+    await userEvent.click(
+      within(screen.getByRole('note')).getByRole('button', {
+        name: i18n.global.t('agent.startNewChat')
+      })
+    )
+    expect(emitted().newChat).toEqual([['new_chat_button']])
+  })
+
+  it('shows the unavailable notice with New chat when an existing chat is detached from a closed tab, but not while restoring', async () => {
+    const pinia = getActivePinia()
+    assert.exists(pinia)
+    const { rerender, emitted } = render(AgentPanel, {
+      props: {
+        entries: [],
+        sessionId: 'th-closed-tab',
+        historyGroups: createHistoryGroups(),
+        workflowDetached: true,
+        targetRestoring: true
+      },
+      global: { plugins: [pinia, i18n] }
+    })
+
+    expect(
+      screen.queryByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+    ).toBeNull()
+
+    await rerender({ targetRestoring: false })
+
+    expect(
+      screen.getByText(i18n.global.t('agent.targetWorkflowUnavailable'))
+    ).toBeVisible()
+    await userEvent.click(
+      within(screen.getByRole('note')).getByRole('button', {
+        name: i18n.global.t('agent.startNewChat')
+      })
+    )
+    expect(emitted().newChat).toEqual([['new_chat_button']])
+  })
+
+  it('shows the mismatch notice and emits showTarget when viewing a different workflow', async () => {
+    const { emitted } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
+        visibleTabPath: 'workflows/other.json'
+      },
+      global: {
+        plugins: [i18n],
+        stubs: { Composer: true, EmptyState: true, PanelHeader: true }
+      }
+    })
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      i18n.global.t('agent.viewingDifferentWorkflow')
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show target workflow: portrait' })
+    )
+    expect(emitted().showTarget).toHaveLength(1)
+  })
+
+  it('shows the targetless run notice 500ms after the first composer focus, and a refocus does not restart that deadline', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mountTargetlessPanel()
+
+    expect(screen.queryByRole('note')).toBeNull()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(screen.queryByRole('note')).toBeNull()
+
+    await user.click(screen.getByRole('textbox'))
+    await vi.advanceTimersByTimeAsync(300)
+    await user.click(document.body)
+    await user.click(screen.getByRole('textbox'))
+    await vi.advanceTimersByTimeAsync(199)
+    expect(screen.queryByRole('note')).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      i18n.global.t('agent.runNotice')
+    )
+  })
+
+  it('keeps the first-focus deadline through a chat-history round trip', async () => {
+    vi.useFakeTimers()
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    mountTargetlessPanel()
+
+    await user.click(screen.getByRole('textbox'))
+    await vi.advanceTimersByTimeAsync(300)
+    await user.click(
+      screen.getByRole('button', {
+        name: i18n.global.t('agent.showChatHistory')
+      })
+    )
+    await vi.advanceTimersByTimeAsync(200)
+    await user.click(
+      screen.getByRole('button', { name: 'Back to previous chat' })
+    )
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      i18n.global.t('agent.runNotice')
+    )
+  })
+
+  it('prioritizes an empty-canvas correction over target availability', () => {
+    render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        activeTab: { path: 'workflows/portrait.json', name: 'portrait' },
+        canvasEmptyAfterTurn: true,
+        targetUnavailable: true
+      },
+      global: {
+        plugins: [i18n],
+        stubs: { Composer: true, EmptyState: true, PanelHeader: true }
+      }
+    })
+
+    expect(screen.getByRole('note')).toHaveTextContent(
+      i18n.global.t('agent.canvasIsEmptyAfterTurn')
+    )
+    expect(screen.getByRole('note')).not.toHaveTextContent(
+      i18n.global.t('agent.targetWorkflowUnavailable')
+    )
   })
 
   it('groups chat options with the title and separates history navigation', () => {
@@ -277,14 +888,10 @@ describe('AgentPanel', () => {
     render(AgentPanel, {
       props: { entries: [], historyGroups: createHistoryGroups() },
       global: {
-        plugins: [pinia, i18n],
-        directives: { tooltip: {} },
-        stubs: {
-          WorkflowSelectorChip: true
-        }
+        plugins: [pinia, i18n]
       }
     })
-    const prompt = 'Generate a yellow duck with a hockey mask'
+    const prompt = i18n.global.t('agent.suggestedPrompts.local.0')
     const suggestion = screen.getByRole('button', { name: prompt })
     const textarea = screen.getByRole('textbox')
 
@@ -330,9 +937,7 @@ describe('AgentPanel', () => {
           historyGroups: createHistoryGroups()
         },
         global: {
-          plugins: [pinia, i18n],
-          directives: { tooltip: {} },
-          stubs: { WorkflowSelectorChip: true }
+          plugins: [pinia, i18n]
         }
       })
       const textarea = screen.getByRole('textbox')
@@ -376,8 +981,13 @@ describe('AgentPanel', () => {
 
   it('switches into history mode and routes history actions', async () => {
     const user = userEvent.setup()
+    const selectHistory = vi.fn(async () => true)
     const { emitted } = render(AgentPanel, {
-      props: { entries: [], historyGroups: createHistoryGroups() },
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        selectHistory
+      },
       global: {
         plugins: [i18n],
         stubs: {
@@ -425,8 +1035,13 @@ describe('AgentPanel', () => {
     expect(emitted().renameHistory).toEqual([
       ['history-1', 'Renamed saved chat']
     ])
-    expect(emitted().selectHistory).toEqual([['history-1']])
-    expect(screen.queryByTestId('chat-history')).not.toBeInTheDocument()
+    expect(selectHistory).toHaveBeenCalledExactlyOnceWith(
+      'history-1',
+      expect.any(Function)
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId('chat-history')).not.toBeInTheDocument()
+    )
   })
 
   it('renames the current chat from the title button', async () => {
@@ -460,6 +1075,47 @@ describe('AgentPanel', () => {
     expect(emitted().renameChat).toHaveLength(1)
     expect(emitted().renameChat[0]).toEqual(['After title'])
     expect(screen.getByRole('button', { name: 'Before title' })).toHaveFocus()
+  })
+
+  it('cancels an active title edit without renaming when switching to another chat or blank tab', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = render(AgentPanel, {
+      props: {
+        entries: [],
+        historyGroups: createHistoryGroups(),
+        sessionId: null,
+        chatKey: 'blank:tab-a',
+        customTitle: 'Tab A title'
+      },
+      global: {
+        plugins: [i18n],
+        stubs: {
+          Composer: true,
+          EmptyState: true,
+          PanelHeader: true
+        }
+      }
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Tab A title' }))
+    await nextTick()
+    const renameInput = screen.getByRole('textbox', {
+      name: i18n.global.t('g.rename')
+    })
+    await user.clear(renameInput)
+    await user.type(renameInput, 'Edited A title')
+
+    await rerender({
+      sessionId: null,
+      chatKey: 'blank:tab-b',
+      customTitle: 'Tab B title'
+    })
+    await nextTick()
+
+    expect(
+      screen.queryByRole('textbox', { name: i18n.global.t('g.rename') })
+    ).not.toBeInTheDocument()
+    expect(emitted().renameChat).toBeUndefined()
   })
 
   it('cancels chat rename without emitting a rename', async () => {
@@ -630,8 +1286,7 @@ describe('AgentPanel', () => {
           ChatHistoryScreen: chatHistoryStub,
           Composer: eventComposerStub,
           EmptyState: true,
-          PanelHeader: eventPanelHeaderStub,
-          WorkflowSelectorChip: true
+          PanelHeader: eventPanelHeaderStub
         }
       }
     })
@@ -717,7 +1372,9 @@ describe('AgentPanel', () => {
       screen.getByRole('button', { name: 'Empty state suggestion' })
     )
 
-    expect(draftCalls.insert).toEqual([[suggestedPrompt]])
+    expect(draftCalls.insert).toEqual([
+      [suggestedPrompt, suggestedPromptAttribution]
+    ])
     expect(draftCalls.replaceDraft).toEqual([])
   })
 
@@ -745,4 +1402,31 @@ describe('AgentPanel', () => {
     expect(draftCalls.replaceDraft).toEqual([[editedPrompt]])
     expect(draftCalls.insert).toEqual([])
   })
+})
+
+it('restores the intro once the greeting is no longer visible even if its prop remains', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: false })
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const view = render(AgentPanel, {
+    props: {
+      entries: [],
+      historyGroups: createHistoryGroups(),
+      workflowDetached: true,
+      greeting: { variant: 'B', canvas: 'workflow' }
+    },
+    global: { plugins: [i18n] }
+  })
+  await user.click(screen.getByRole('textbox'))
+  await vi.advanceTimersByTimeAsync(500)
+  expect(screen.queryByRole('note')).not.toBeInTheDocument()
+
+  await view.rerender({
+    entries: [{ id: toTurnId('sent-message'), role: 'user', text: 'Help me' }]
+  })
+  expect(
+    screen.queryByRole('heading', { name: 'A little help to get you started!' })
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('note')).toHaveTextContent(
+    i18n.global.t('agent.runNotice')
+  )
 })

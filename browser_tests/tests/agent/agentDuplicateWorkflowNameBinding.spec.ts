@@ -7,7 +7,7 @@ import type {
 } from '@comfyorg/ingest-types'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { UserDataFullInfo } from '@/platform/remote/comfyui/types'
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 
 import {
@@ -150,7 +150,7 @@ test(
       ],
       pagination: { offset: 0, limit: 100, total: 1, has_more: false }
     }
-    await page.route('**/api/agent/threads', (route) =>
+    await page.route('**/api/agent/threads?*', (route) =>
       route.fulfill(jsonRoute(threads))
     )
     await page.route('**/api/agent/threads/*/messages', (route) =>
@@ -159,14 +159,6 @@ test(
 
     const topbar = new Topbar(page)
     await expect(topbar.getActiveTab()).toContainText('Unsaved Workflow')
-    await page.evaluate(async (path) => {
-      const store = (window.app!.extensionManager as WorkspaceStore).workflow
-      await store.syncWorkflows()
-      const portrait = store.getWorkflowByPath(path)
-      if (!portrait) throw new Error('Portrait workflow was not indexed')
-      await store.openWorkflow(portrait)
-    }, PORTRAIT_PATH)
-    await expect(topbar.getActiveTab()).toContainText('Portrait')
     expect(
       await page.evaluate(
         ([key, workflowId]) => {
@@ -178,18 +170,27 @@ test(
         [BINDING_KEY, TARGET_ID] as const
       )
     ).toBe(PORTRAIT_PATH)
+    await page.evaluate(async (path) => {
+      const store = (window.app!.extensionManager as WorkspaceStore).workflow
+      await store.syncWorkflows()
+      const portrait = store.getWorkflowByPath(path)
+      if (!portrait) throw new Error('Portrait workflow was not indexed')
+      await store.openWorkflow(portrait)
+    }, PORTRAIT_PATH)
+    await expect(topbar.getActiveTab()).toContainText('Portrait')
 
-    await new AgentPanel(page).open()
-    const panel = page.locator('#agent-panel-root')
-    await expect(panel).toBeVisible()
+    const panel = await new AgentPanel(page).open()
     await expect(panel.getByTestId('user-message-bubble')).toHaveText([
       'Earlier request'
     ])
 
     await expect(topbar.getActiveTab()).toContainText('Portrait')
+    await panel
+      .getByRole('textbox', { includeHidden: true })
+      .fill('Check workflow target')
     await expect(
-      panel.getByText(enMessages.agent.selectWorkflowForAgent)
-    ).toBeVisible()
+      panel.getByRole('button', { name: enMessages.agent.send })
+    ).toBeDisabled()
     await expect
       .poll(() =>
         page.evaluate(

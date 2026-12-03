@@ -1,6 +1,6 @@
 import { isEqual } from 'es-toolkit'
 
-import type { IBaseWidget } from '../types/widgets'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 export interface NamedValuesShadowDiffResult {
   mismatchWidgetCount: number
@@ -17,7 +17,8 @@ export interface LegacyWidgetShadowEntry {
  * Pairs each serialised widget with the value the positional legacy walk in
  * `LGraphNode.configure()` would give it. Mirrors `configure()`: the input is
  * normalised with `Array.from()`, so sparse slots and array-likes without an
- * index are read positionally as `undefined` rather than ending the walk.
+ * index are read positionally as `undefined` rather than ending the walk, and
+ * a fractional `length` is truncated.
  */
 export function computeLegacyWidgetShadow(
   widgets: readonly IBaseWidget[],
