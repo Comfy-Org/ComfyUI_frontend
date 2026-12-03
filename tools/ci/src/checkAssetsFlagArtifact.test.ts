@@ -35,11 +35,11 @@ describe('assertWidgetAssetPickerGate', () => {
     }
   )
 
-  it('accepts a Cloud gate that excludes selected deployments', () => {
+  it('accepts a Cloud gate that excludes selected deployments and signed-out guests', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment;\n}'
+          'function isWidgetAssetPickerEnabled() {\n  return !useDeploymentPickStore().bootDeployment && !isSignedOutPreview();\n}'
         ],
         'cloud'
       )
@@ -50,7 +50,7 @@ describe('assertWidgetAssetPickerGate', () => {
     expect(() =>
       assertWidgetAssetPickerGate(
         [
-          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment}'
+          'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment&&!isSignedOutPreview()}'
         ],
         'cloud'
       )
@@ -61,9 +61,11 @@ describe('assertWidgetAssetPickerGate', () => {
     'function isWidgetAssetPickerEnabled() {\n  track();\n  return true;\n}',
     'function isWidgetAssetPickerEnabled() {\n  return isCloud;\n}',
     'function isWidgetAssetPickerEnabled(){return!0}',
-    'function isWidgetAssetPickerEnabled(){return useDeploymentPickStore().bootDeployment}'
+    'function isWidgetAssetPickerEnabled(){return useDeploymentPickStore().bootDeployment}',
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment}',
+    'function isWidgetAssetPickerEnabled(){return!useDeploymentPickStore().bootDeployment||!isSignedOutPreview()}'
   ])(
-    'rejects a Cloud gate that ignores the selected deployment: %s',
+    'rejects a Cloud gate that ignores the selected deployment or a signed-out guest: %s',
     (gate) => {
       expect(() => assertWidgetAssetPickerGate([gate], 'cloud')).toThrow(
         'Built widget asset-picker gate is invalid for cloud'
