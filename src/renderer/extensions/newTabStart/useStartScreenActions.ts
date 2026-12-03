@@ -18,7 +18,6 @@ import {
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import { useApp } from '@/scripts/appInstance'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
@@ -60,12 +59,6 @@ export function useStartScreenActions() {
     await useWorkflowService().closeWorkflow(startTab, {
       warnIfUnsaved: false
     })
-  }
-
-  function addNode(): void {
-    dismiss()
-    const searchBox = useSearchBoxStore()
-    if (!searchBox.visible) searchBox.toggleVisible()
   }
 
   async function askAgent(draft: AgentPromptDraft): Promise<boolean> {
@@ -181,7 +174,6 @@ export function useStartScreenActions() {
     isAgentPanelOpen,
     busyTemplateId,
     dismiss,
-    addNode,
     askAgent,
     withAgentConsent,
     browseTemplates,

@@ -5,7 +5,9 @@
     :class="
       cn(
         'group/row flex h-auto w-full items-center justify-start gap-3 rounded-lg py-1.5 pr-2 pl-1.5 text-left text-sm font-normal whitespace-normal',
-        active ? 'bg-muted hover:bg-muted' : 'hover:bg-muted/50',
+        active
+          ? 'bg-foreground/10 hover:bg-foreground/10'
+          : 'hover:bg-foreground/5',
         busy && 'pointer-events-none opacity-60'
       )
     "

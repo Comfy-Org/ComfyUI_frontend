@@ -7,7 +7,6 @@ import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkfl
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 
 import { useStartScreenActions } from './useStartScreenActions'
 
@@ -99,15 +98,6 @@ beforeEach(() => {
 })
 
 describe('useStartScreenActions', () => {
-  it('leaves the start screen and opens node search from Add a node', () => {
-    const { actions, startTab } = setup()
-
-    actions.addNode()
-
-    expect(useNewTabStartStore().isOffered(startTab)).toBe(false)
-    expect(useSearchBoxStore().toggleVisible).toHaveBeenCalledOnce()
-  })
-
   it('sends the prompt to the agent panel and leaves the start screen', async () => {
     const { actions, startTab } = setup()
 

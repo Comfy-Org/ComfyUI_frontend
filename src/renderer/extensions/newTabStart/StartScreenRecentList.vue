@@ -65,7 +65,7 @@ import { workflowFolder } from './search/recentWorkflows'
 import type { RecentRow } from './search/useRecentWorkflows'
 import { SECTION_LABEL } from './startScreenStyles'
 
-const RECENT_ROWS = 10
+const RECENT_ROWS = 5
 
 const {
   recent,

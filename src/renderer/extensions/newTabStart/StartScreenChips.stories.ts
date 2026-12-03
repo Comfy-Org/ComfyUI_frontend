@@ -12,7 +12,6 @@ const meta: Meta<typeof StartScreenChips> = {
     showAsk: true,
     onTemplates: fn(),
     onOpenFile: fn(),
-    onAddNode: fn(),
     onAsk: fn()
   }
 }

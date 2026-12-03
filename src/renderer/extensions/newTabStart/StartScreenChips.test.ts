@@ -16,7 +16,7 @@ describe('StartScreenChips', () => {
 
     expect(
       screen.getAllByRole('button').map((button) => button.textContent.trim())
-    ).toEqual(['Templates', 'Open a file', 'Add a node', 'Ask agent'])
+    ).toEqual(['Templates', 'Open a file', 'Ask agent'])
   })
 
   it.for([
@@ -25,7 +25,6 @@ describe('StartScreenChips', () => {
       chip: 'Open a file',
       hint: 'Load a workflow from a .json, image, or video'
     },
-    { chip: 'Add a node', hint: 'Double-click anywhere to add a node' },
     { chip: 'Ask agent', hint: 'Describe what you want to make' }
   ])(
     'explains $chip in a tooltip on keyboard focus',
@@ -62,13 +61,5 @@ describe('StartScreenChips', () => {
     await userEvent.upload(screen.getByTestId('new-tab-start-file-input'), file)
 
     expect(emitted('openFile')).toEqual([[file]])
-  })
-
-  it('asks for node search from Add a node', async () => {
-    const { emitted } = renderChips()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Add a node' }))
-
-    expect(emitted('addNode')).toHaveLength(1)
   })
 })

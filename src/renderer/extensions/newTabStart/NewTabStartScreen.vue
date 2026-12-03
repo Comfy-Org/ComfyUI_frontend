@@ -1,5 +1,4 @@
 <template>
-  <StartScreenScrim :shown="visible" />
   <Transition v-bind="exitClasses">
     <div
       v-if="visible"
@@ -19,7 +18,6 @@
           :show-ask="canAskAgent && !isAgentPanelOpen"
           @templates="track('template', browseTemplates)"
           @open-file="track('file', () => openFile($event))"
-          @add-node="track('node', addNode)"
           @ask="toggleComposer"
         />
         <div
@@ -57,7 +55,7 @@
         <div
           :class="
             cn(
-              'pointer-events-auto mx-auto box-content flex w-auto flex-col items-center px-6 pt-8 pb-8',
+              'pointer-events-auto mx-auto box-content flex w-auto flex-col items-center gap-6 px-6 pt-8 pb-8',
               START_SCREEN_COLUMN
             )
           "
@@ -71,6 +69,7 @@
             @see-all-workflows="seeAllWorkflows"
             @browse-templates="track('template', browseTemplates)"
           />
+          <StartScreenEmptyWorkflowRow @select="track('node', dismiss)" />
         </div>
       </div>
     </div>
@@ -100,9 +99,9 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 
 import StartScreenChips from './StartScreenChips.vue'
+import StartScreenEmptyWorkflowRow from './StartScreenEmptyWorkflowRow.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
 import StartScreenResults from './StartScreenResults.vue'
-import StartScreenScrim from './StartScreenScrim.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
 import type { StartScreenTarget } from './search/startScreenResults'
 import type { RecentRow } from './search/useRecentWorkflows'
@@ -134,7 +133,6 @@ const {
   isAgentPanelOpen,
   busyTemplateId,
   dismiss,
-  addNode,
   askAgent,
   withAgentConsent,
   browseTemplates,

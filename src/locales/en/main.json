@@ -6625,7 +6625,7 @@
     "clearSearch": "Clear search",
     "templates": "Templates",
     "openFile": "Open a file",
-    "addNode": "Add a node",
+    "startEmptyWorkflow": "Start with an empty workflow",
     "addNodeHint": "Double-click anywhere to add a node",
     "templatesHint": "Browse ready-made workflows",
     "openFileHint": "Load a workflow from a .json, image, or video",

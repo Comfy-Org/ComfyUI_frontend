@@ -27,15 +27,6 @@
       {{ t('newTabStart.openFile') }}
     </Button>
     <Button
-      variant="secondary"
-      size="md"
-      :tooltip="t('newTabStart.addNodeHint')"
-      @click="emit('addNode')"
-    >
-      <i class="icon-[comfy--node]" />
-      {{ t('newTabStart.addNode') }}
-    </Button>
-    <Button
       v-if="showAsk"
       :variant="composing ? 'inverted' : 'secondary'"
       size="md"
@@ -81,7 +72,6 @@ const { composing = false, showAsk = true } = defineProps<{
 const emit = defineEmits<{
   templates: []
   openFile: [file: File]
-  addNode: []
   ask: []
 }>()
 
