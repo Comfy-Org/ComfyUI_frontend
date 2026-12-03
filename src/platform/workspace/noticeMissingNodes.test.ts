@@ -152,10 +152,10 @@ describe(noticeMissingNodes, () => {
       },
       {
         finds:
-          'a deployment that stays unknown after its re-checks and none that runs it',
+          'a deployment still unknown after a re-check and none that runs it',
         marks: {
           'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown', final: true }
+          'dep-stopped': { kind: 'unknown', rechecked: true }
         }
       }
     ] satisfies {

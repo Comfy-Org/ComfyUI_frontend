@@ -24,11 +24,11 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-/** Whether a deployment, or Comfy Cloud, can run the open workflow; an unknown mark is final once its re-checks are done. */
+/** Whether a deployment, or Comfy Cloud, can run the open workflow; an unknown mark is rechecked once a re-check still could not answer. */
 export type DeploymentCompatibilityMark =
   | { kind: 'runs' }
   | { kind: 'missing'; nodeTypes: string[] }
-  | { kind: 'unknown'; final?: true }
+  | { kind: 'unknown'; rechecked?: true }
 
 function isSkippedByExecution(mode: LGraphEventMode | undefined): boolean {
   return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
@@ -142,7 +142,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   const answer = shallowRef<{
     key: string
     compatibility: DeploymentCompatibility
-    rechecking: boolean
+    rechecked: boolean
   } | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
@@ -166,11 +166,11 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             current.nodeTypes
           )
           if (check !== latestCheck) return
-          const rechecking =
+          answer.value = { key, compatibility, rechecked: attempt > 0 }
+          if (
             hasUnknownDeployment(compatibility) &&
             attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          answer.value = { key, compatibility, rechecking }
-          if (rechecking) {
+          ) {
             recheck = setTimeout(
               () => void ask(attempt + 1),
               UNKNOWN_RECHECK_DELAYS_MS[attempt]
@@ -213,9 +213,9 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     )
     if (!entry) return null
     if (entry.unknown) {
-      return currentAnswer.value?.rechecking
-        ? { kind: 'unknown' }
-        : { kind: 'unknown', final: true }
+      return currentAnswer.value?.rechecked
+        ? { kind: 'unknown', rechecked: true }
+        : { kind: 'unknown' }
     }
     return missingMark(entry.missing_node_types)
   }

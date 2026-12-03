@@ -580,15 +580,26 @@ describe('useDeploymentCompatibility', () => {
     vi.useFakeTimers()
     const { markFor } = setup()
 
-    await vi.advanceTimersByTimeAsync(5_000 + 10_000)
+    await vi.advanceTimersByTimeAsync(0)
     expect(markFor('dep-building')).toEqual({ kind: 'unknown' })
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(markFor('dep-building')).toEqual({
+      kind: 'unknown',
+      rechecked: true
+    })
+
+    await vi.advanceTimersByTimeAsync(10_000)
 
     await vi.advanceTimersByTimeAsync(20_000)
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
 
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     expect(workspaceApi.checkDeploymentCompatibility).toHaveBeenCalledTimes(4)
-    expect(markFor('dep-building')).toEqual({ kind: 'unknown', final: true })
+    expect(markFor('dep-building')).toEqual({
+      kind: 'unknown',
+      rechecked: true
+    })
   })
 
   it('starts the rechecks over for a new request and drops the old request’s pending recheck', async () => {

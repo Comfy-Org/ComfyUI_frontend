@@ -29,9 +29,9 @@ const MISSING: DeploymentCompatibilityMark = {
   nodeTypes: ['BiRefNet']
 }
 const UNKNOWN: DeploymentCompatibilityMark = { kind: 'unknown' }
-const STAYS_UNKNOWN: DeploymentCompatibilityMark = {
+const UNKNOWN_AFTER_RECHECK: DeploymentCompatibilityMark = {
   kind: 'unknown',
-  final: true
+  rechecked: true
 }
 
 interface OfferCase {
@@ -81,19 +81,19 @@ const CASES: OfferCase[] = [
     offer: { kind: 'noneRunIt' }
   },
   {
-    when: 'none runs it and one is still being checked again',
+    when: 'none runs it and one is unknown before its first re-check',
     marks: { a: MISSING, b: UNKNOWN },
     offer: { kind: 'unchecked' }
   },
   {
-    when: 'none runs it and one stays unknown after its re-checks',
-    marks: { a: MISSING, b: STAYS_UNKNOWN },
+    when: 'none runs it and one is still unknown after a re-check',
+    marks: { a: MISSING, b: UNKNOWN_AFTER_RECHECK },
     offer: { kind: 'noneRunIt' }
   },
   {
-    when: 'every deployment stays unknown after its re-checks',
-    marks: { a: STAYS_UNKNOWN, b: STAYS_UNKNOWN },
-    offer: { kind: 'unchecked' }
+    when: 'every deployment is still unknown after a re-check',
+    marks: { a: UNKNOWN_AFTER_RECHECK, b: UNKNOWN_AFTER_RECHECK },
+    offer: { kind: 'noneRunIt' }
   },
   {
     when: 'the answer leaves a deployment out',
