@@ -1,30 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { ErrorCardData } from './types'
-import type { collectReportInputs } from './useErrorReport'
-
-const mocks = vi.hoisted(() => ({
-  collectReportInputs: vi.fn<typeof collectReportInputs>(),
-  generateErrorReport: vi.fn(),
-  reportError: vi.fn()
-}))
-
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
-}))
-
-vi.mock(import('./useErrorReport'), () => ({
-  collectReportInputs: mocks.collectReportInputs,
-  useErrorReport: vi.fn()
-}))
-
-vi.mock<unknown>(import('@/utils/errorReportUtil'), () => ({
-  generateErrorReport: mocks.generateErrorReport
-}))
+import { generateErrorReport } from '@/utils/errorReportUtil'
 
 import { buildErrorReportForHandoff } from './buildErrorReportForHandoff'
+import type { ErrorCardData } from './types'
+import { collectReportInputs } from './useErrorReport'
+
+vi.mock(import('./useErrorReport'))
+
+vi.mock(import('@/utils/errorReportUtil'))
 
 const INPUTS = {
   systemStats: {
@@ -58,9 +45,9 @@ function card(errors: ErrorCardData['errors']): ErrorCardData {
 
 describe('buildErrorReportForHandoff', () => {
   beforeEach(() => {
-    mocks.collectReportInputs.mockResolvedValue(INPUTS)
-    mocks.generateErrorReport.mockImplementation(
-      (d: { exceptionMessage: string }) => `REPORT(${d.exceptionMessage})`
+    vi.mocked(collectReportInputs).mockResolvedValue(INPUTS)
+    vi.mocked(generateErrorReport).mockImplementation(
+      (d) => `REPORT(${d.exceptionMessage})`
     )
   })
 
@@ -77,7 +64,7 @@ describe('buildErrorReportForHandoff', () => {
     ])
 
     expect(report).toEqual({ status: 'ready', text: 'REPORT(boom)' })
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+    expect(generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
         exceptionMessage: 'boom',
         displayMessage: 'Your plan limits run time',
@@ -85,7 +72,7 @@ describe('buildErrorReportForHandoff', () => {
         workflow: INPUTS.workflow
       })
     )
-    expect(mocks.reportError).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
   })
 
   it('attaches nothing when no error is a runtime error', async () => {
@@ -94,7 +81,7 @@ describe('buildErrorReportForHandoff', () => {
     ])
 
     expect(report).toEqual({ status: 'not_needed' })
-    expect(mocks.collectReportInputs).not.toHaveBeenCalled()
+    expect(collectReportInputs).not.toHaveBeenCalled()
   })
 
   it('separates one section per runtime error', async () => {
@@ -112,7 +99,7 @@ describe('buildErrorReportForHandoff', () => {
   })
 
   it('still reports when the inputs are only partial', async () => {
-    mocks.collectReportInputs.mockResolvedValue({
+    vi.mocked(collectReportInputs).mockResolvedValue({
       systemStats: null,
       workflow: null
     })
@@ -125,7 +112,7 @@ describe('buildErrorReportForHandoff', () => {
   })
 
   it('marks a section that throws instead of dropping it silently', async () => {
-    mocks.generateErrorReport
+    vi.mocked(generateErrorReport)
       .mockImplementationOnce(() => {
         throw new TypeError('bad workflow')
       })
@@ -147,7 +134,7 @@ describe('buildErrorReportForHandoff', () => {
         '## Report unavailable\n\nThe report for KSampler (node 3) could not be generated: TypeError.' +
         '\n\n---\n\nREPORT(second)'
     })
-    expect(mocks.reportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledWith(
       new Error('Error report sections unavailable'),
       expect.objectContaining({
         errorType: 'agent_error_report_partial',
@@ -157,7 +144,7 @@ describe('buildErrorReportForHandoff', () => {
   })
 
   it('marks a report whose every section throws as unavailable, not as not needed', async () => {
-    mocks.generateErrorReport.mockImplementation(() => {
+    vi.mocked(generateErrorReport).mockImplementation(() => {
       throw new Error('bad workflow synthetic-section-secret')
     })
 
@@ -166,7 +153,7 @@ describe('buildErrorReportForHandoff', () => {
     ])
 
     expect(report).toEqual({ status: 'unavailable' })
-    expect(mocks.reportError.mock.calls).toStrictEqual([
+    expect(vi.mocked(reportError).mock.calls).toStrictEqual([
       [
         new Error('Error report sections unavailable'),
         {

@@ -4,11 +4,13 @@ import { nextTick, ref } from 'vue'
 
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 
 import type { ErrorCardData } from './types'
 import { useErrorReport } from './useErrorReport'
 import { app } from '@/scripts/app'
+import { generateErrorReport } from '@/utils/errorReportUtil'
 import { api } from '@/scripts/api'
 
 async function flushPromises() {
@@ -16,17 +18,7 @@ async function flushPromises() {
   await nextTick()
 }
 
-const mocks = vi.hoisted(() => {
-  return {
-    serialize: vi.fn(),
-    generateErrorReport: vi.fn(),
-    reportError: vi.fn()
-  }
-})
-
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mocks.reportError
-}))
+const serialize = vi.fn()
 
 vi.mock(import('@/scripts/api'))
 
@@ -36,9 +28,7 @@ beforeEach(() => {
 
 vi.mock(import('@/scripts/app'))
 
-vi.mock(import('@/utils/errorReportUtil'), () => ({
-  generateErrorReport: mocks.generateErrorReport
-}))
+vi.mock(import('@/utils/errorReportUtil'))
 
 const sampleSystemStats = {
   system: {
@@ -66,7 +56,7 @@ function makeCard(overrides: Partial<ErrorCardData> = {}): ErrorCardData {
 
 describe('useErrorReport', () => {
   beforeEach(async () => {
-    vi.spyOn(app.rootGraph, 'serialize').mockImplementation(mocks.serialize)
+    vi.spyOn(app.rootGraph, 'serialize').mockImplementation(serialize)
     const store = useSystemStatsStore()
     await until(() => store.isInitialized).toBe(true)
     store.systemStats = null
@@ -82,7 +72,7 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(api.getLogs).not.toHaveBeenCalled()
-    expect(mocks.generateErrorReport).not.toHaveBeenCalled()
+    expect(generateErrorReport).not.toHaveBeenCalled()
     expect(displayedDetailsMap.value).toEqual({ 0: 'details' })
   })
 
@@ -90,8 +80,8 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockResolvedValue('server logs')
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockImplementation(
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionType }: { exceptionType: string }) =>
         `report:${exceptionType}`
     )
@@ -121,8 +111,8 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(api.getLogs).toHaveBeenCalledTimes(1)
-    expect(mocks.generateErrorReport).toHaveBeenCalledTimes(2)
-    expect(mocks.generateErrorReport).toHaveBeenNthCalledWith(1, {
+    expect(generateErrorReport).toHaveBeenCalledTimes(2)
+    expect(generateErrorReport).toHaveBeenNthCalledWith(1, {
       exceptionType: 'RuntimeError',
       exceptionMessage: 'CUDA oom',
       displayMessage: 'The server ran out of memory.',
@@ -133,7 +123,7 @@ describe('useErrorReport', () => {
       serverLogs: 'server logs',
       workflow: { nodes: [] }
     })
-    expect(mocks.generateErrorReport).toHaveBeenNthCalledWith(
+    expect(generateErrorReport).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
         exceptionType: 'Runtime Error',
@@ -153,8 +143,8 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.isLoading = true
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockReturnValue('report')
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockReturnValue('report')
 
     const card = makeCard({
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
@@ -183,8 +173,8 @@ describe('useErrorReport', () => {
       }
     )
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockReturnValue('report')
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockReturnValue('report')
 
     const card = makeCard({
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
@@ -194,7 +184,7 @@ describe('useErrorReport', () => {
     await flushPromises()
 
     expect(useSystemStatsStore().refetchSystemStats).toHaveBeenCalledTimes(1)
-    expect(mocks.generateErrorReport).toHaveBeenCalledTimes(1)
+    expect(generateErrorReport).toHaveBeenCalledTimes(1)
   })
 
   it('still generates a report when the system stats fetch fails', async () => {
@@ -206,17 +196,17 @@ describe('useErrorReport', () => {
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
     })
 
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockReturnValue('partial report')
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockReturnValue('partial report')
     const { displayedDetailsMap } = useErrorReport(card)
     await flushPromises()
 
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+    expect(generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ systemStats: null, serverLogs: 'logs' })
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
-    expect(mocks.reportError).toHaveBeenCalledOnce()
-    expect(mocks.reportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
       new Error('Error report input unavailable: system_stats'),
       expect.objectContaining({
         errorType: 'error_report_system_stats_unavailable',
@@ -229,7 +219,7 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.serialize.mockImplementation(() => {
+    serialize.mockImplementation(() => {
       throw new Error('serialize failed')
     })
 
@@ -237,15 +227,15 @@ describe('useErrorReport', () => {
       errors: [{ message: 'runtime', details: 'trace', isRuntimeError: true }]
     })
 
-    mocks.generateErrorReport.mockReturnValue('partial report')
+    vi.mocked(generateErrorReport).mockReturnValue('partial report')
     const { displayedDetailsMap } = useErrorReport(card)
     await flushPromises()
 
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+    expect(generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ workflow: null, serverLogs: 'logs' })
     )
-    expect(mocks.reportError).toHaveBeenCalledOnce()
-    expect(mocks.reportError).toHaveBeenCalledWith(
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledWith(
       new Error('Error report input unavailable: workflow'),
       expect.objectContaining({
         errorType: 'error_report_workflow_unavailable'
@@ -260,8 +250,8 @@ describe('useErrorReport', () => {
     vi.mocked(api.getLogs).mockRejectedValue(
       new Error('GET /logs failed: synthetic-log-secret')
     )
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockReturnValue('partial report')
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockReturnValue('partial report')
 
     const { displayedDetailsMap } = useErrorReport(
       makeCard({
@@ -270,12 +260,12 @@ describe('useErrorReport', () => {
     )
     await flushPromises()
 
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+    expect(generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ serverLogs: 'Failed to retrieve server logs' })
     )
     expect(displayedDetailsMap.value).toEqual({ 0: 'partial report' })
-    expect(mocks.reportError).toHaveBeenCalledOnce()
-    expect(mocks.reportError.mock.calls).toStrictEqual([
+    expect(reportError).toHaveBeenCalledOnce()
+    expect(vi.mocked(reportError).mock.calls).toStrictEqual([
       [
         new Error('Error report input unavailable: server_logs'),
         {
@@ -292,9 +282,9 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.isLoading = true
     let activeGraph = { nodes: ['errored workflow'] }
-    mocks.serialize.mockImplementation(() => activeGraph)
+    serialize.mockImplementation(() => activeGraph)
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.generateErrorReport.mockReturnValue('report')
+    vi.mocked(generateErrorReport).mockReturnValue('report')
 
     useErrorReport(
       makeCard({
@@ -307,7 +297,7 @@ describe('useErrorReport', () => {
     store.isLoading = false
     await flushPromises()
 
-    expect(mocks.generateErrorReport).toHaveBeenCalledWith(
+    expect(generateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({ workflow: { nodes: ['errored workflow'] } })
     )
   })
@@ -316,8 +306,8 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockImplementation(() => {
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockImplementation(() => {
       throw new Error('generate failed')
     })
 
@@ -338,8 +328,8 @@ describe('useErrorReport', () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
     vi.mocked(api.getLogs).mockResolvedValue('logs')
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockImplementation(
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionMessage }: { exceptionMessage: string }) =>
         `report:${exceptionMessage}`
     )
@@ -394,8 +384,8 @@ describe('useErrorReport', () => {
   it('drops stale results when the card changes mid-flight', async () => {
     const store = useSystemStatsStore()
     store.systemStats = sampleSystemStats
-    mocks.serialize.mockReturnValue({ nodes: [] })
-    mocks.generateErrorReport.mockImplementation(
+    serialize.mockReturnValue({ nodes: [] })
+    vi.mocked(generateErrorReport).mockImplementation(
       ({ exceptionMessage }: { exceptionMessage: string }) =>
         `report:${exceptionMessage}`
     )
