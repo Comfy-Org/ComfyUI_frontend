@@ -34,10 +34,12 @@ const canvasActions = vi.mockObject<
   Pick<
     RealComfyApp['canvas'],
     | '_deserializeItems'
+    | 'adjustMouseEvent'
     | 'copyToClipboard'
     | 'deleteSelected'
     | 'emitAfterChange'
     | 'emitBeforeChange'
+    | 'finalizeGhostPlacement'
     | 'getWidgetAtCursor'
     | 'pasteFromClipboard'
     | 'processMouseDown'
@@ -58,6 +60,7 @@ const canvasActions = vi.mockObject<
     _deserializeItems() {
       assert.fail('Configure app.canvas._deserializeItems for this test')
     },
+    adjustMouseEvent() {},
     copyToClipboard: () => '',
     pasteFromClipboard() {},
     selectItems() {},
@@ -69,6 +72,7 @@ const canvasActions = vi.mockObject<
     processMouseWheel() {},
     emitBeforeChange() {},
     emitAfterChange() {},
+    finalizeGhostPlacement() {},
     getWidgetAtCursor: () => undefined
   },
   { spy: true }

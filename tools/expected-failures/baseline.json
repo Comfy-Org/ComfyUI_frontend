@@ -1,13 +1,5 @@
 [
   {
-    "id": "playwright:browser_tests/tests/agent/agentJobReopenedAsWorkflow.spec.ts:says why it cannot, when the agent ran a graph it cannot rebuild:1",
-    "classification": "live-defect"
-  },
-  {
-    "id": "playwright:browser_tests/tests/agent/agentTurnProgressIsLegible.spec.ts:names how long the finished turn took:1",
-    "classification": "live-defect"
-  },
-  {
     "id": "playwright:browser_tests/tests/agent/agentTwoSessionCrdtSubscription.spec.ts:returning to the displaced build shows it on the canvas:1",
     "classification": "live-defect"
   },
@@ -81,10 +73,6 @@
   },
   {
     "id": "vitest:src/platform/assets/stores/assetDownloadStore.test.ts:excludes a failed-then-actually-completed task from activeDownloads (PM-1302):1",
-    "classification": "live-defect"
-  },
-  {
-    "id": "vitest:src/workbench/extensions/agent/crdt/docOpMinter.test.ts:applies a human edit of a dotted dynamic child the pinned catalog does not list:1",
     "classification": "live-defect"
   },
   {

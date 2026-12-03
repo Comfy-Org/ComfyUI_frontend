@@ -29,6 +29,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { UnifiedAuthRefreshOutcome } from '@comfyorg/telemetry/types'
+import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { prepareWorkflowWorkspaceTransition } from '@/platform/workflow/persistence/base/storageIO'
 import {
   MAX_SCHEDULED_REFRESH_RETRIES,
@@ -98,7 +99,7 @@ function sessionErrorMessageKey(
 // Workspace auth has no Firebase fallback, so surface permanent failures.
 function readTabWorkspaceId(): string | null {
   try {
-    const stored = sessionStorage.getItem(
+    const stored = safeSessionStorage.getItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
     )
     if (!stored) return null
@@ -111,7 +112,17 @@ function readTabWorkspaceId(): string | null {
   }
 }
 
-function surfacePermanentAuthError(err: WorkspaceAuthError): void {
+/**
+ * `stage` names the rail and moment that produced the failure, so stage-based
+ * queries can tell a unified login refusal from a legacy recovery one. Omit it
+ * where the caller has already reported the same failure itself: this function
+ * is shared by paths that do and paths that do not, and reporting here
+ * unconditionally emitted two error events for one lost session.
+ */
+function surfacePermanentAuthError(
+  err: WorkspaceAuthError,
+  stage?: string
+): void {
   if (
     err.code === 'SSO_REQUIRED' &&
     presentSsoRequired('session_refused', {
@@ -120,6 +131,11 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
   ) {
     return
   }
+  // Below the early return on purpose: an SSO_REQUIRED that `presentSsoRequired`
+  // handled is a normal sign-in prompt the user can complete, not a lost
+  // session, so it is not reported. One that nothing handled falls through to
+  // here and is, because then nothing surfaced it either.
+  if (stage) reportPermanentAuthFailure(err, stage)
   console.error('Unified workspace auth revoked or invalid:', err)
   useToast().error(t('g.error'), {
     description: t(
@@ -127,6 +143,49 @@ function surfacePermanentAuthError(err: WorkspaceAuthError): void {
         isSessionErrorCode(err.code) ? err.code : 'TOKEN_EXCHANGE_FAILED'
       )
     )
+  })
+}
+
+/**
+ * Reports a PERMANENT workspace auth failure: a revoked or invalid session, a
+ * refresh that failed for a reason retrying cannot fix, and a refresh that
+ * exhausted its retries without a token left to keep.
+ *
+ * These were the one class of auth failure with no telemetry. The unified rail
+ * already reports refresh-exhausted, refresh-permanent and transient login
+ * mints, and #22546 added transient legacy recovery, which left the most
+ * actionable failure of all -- the one the user is shown a toast for -- visible
+ * only in a console the user's browser never sends anywhere.
+ *
+ * `level` is `error`, not the transient path's `warning`: retrying does not
+ * clear these, so each one is a session a person actually lost. One report per
+ * event is enough; every call site is already guarded against firing twice for
+ * the same request, so this needs no once-per-streak bounding.
+ */
+function reportPermanentAuthFailure(err: unknown, stage: string): void {
+  // An `SSO_REQUIRED` refusal is routed to the SSO screen wherever SSO is
+  // enabled, which makes it a prompt the user can complete rather than a
+  // session they lost. `surfacePermanentAuthError` returns before reporting for
+  // the same reason, but the legacy refresh path reports without going through
+  // it and never asks about SSO, so the rule lives here too. `presentSsoRequired`
+  // declines only when the flag is off, so the flag is the whole of that decision.
+  if (
+    err instanceof WorkspaceAuthError &&
+    err.code === 'SSO_REQUIRED' &&
+    useFeatureFlags().flags.ssoEnabled
+  ) {
+    return
+  }
+  reportError(err, {
+    surface: 'auth',
+    errorType: 'workspace_auth_permanent_failure',
+    level: 'error',
+    tags: {
+      failure_stage: stage,
+      failure_code:
+        (err instanceof WorkspaceAuthError && err.code) || 'unclassified'
+    },
+    logToConsole: false
   })
 }
 
@@ -191,7 +250,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     persistWorkspaceIdentity,
     clearSessionStorage,
     surfacePermanentAuthError,
-    reportTransientRecoveryFailure
+    reportTransientRecoveryFailure,
+    reportPermanentAuthFailure
   })
 
   // Getters
@@ -208,25 +268,20 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   }
 
   function persistWorkspaceIdentity(workspace: WorkspaceIdentity): void {
-    try {
-      sessionStorage.setItem(
-        WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-        JSON.stringify(workspace)
-      )
-    } catch {
+    const result = safeSessionStorage.setItem(
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
+      JSON.stringify(workspace)
+    )
+    if (result !== 'ok') {
       console.warn('Failed to persist workspace identity to sessionStorage')
     }
   }
 
   function clearSessionStorage(): void {
-    try {
-      sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
-      sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.TOKEN)
-      sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
-      sessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)
-    } catch {
-      console.warn('Failed to clear workspace context from sessionStorage')
-    }
+    safeSessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE)
+    safeSessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.TOKEN)
+    safeSessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.EXPIRES_AT)
+    safeSessionStorage.removeItem(WORKSPACE_STORAGE_KEYS.OWNER_UID)
   }
 
   // Actions
@@ -366,11 +421,15 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   // Guard the toast on a one-shot flag reset by the next successful mint, so
   // concurrent permanent failures across the proactive + reactive paths alarm
   // the user once, not once per caller.
-  function surfaceUnifiedPermanentFailure(code: SessionErrorCode): void {
+  function surfaceUnifiedPermanentFailure(
+    code: SessionErrorCode,
+    stage?: string
+  ): void {
     if (unifiedPermanentFailureSurfaced) return
     unifiedPermanentFailureSurfaced = true
     surfacePermanentAuthError(
-      new WorkspaceAuthError(t(sessionErrorMessageKey(code)), code)
+      new WorkspaceAuthError(t(sessionErrorMessageKey(code)), code),
+      stage
     )
   }
 
@@ -433,6 +492,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
         logToConsole: false
       }
     )
+    // No stage: the `failure_refreshing_unified_auth_permanent` report above is
+    // this failure's one report. Same reason as `logToConsole: false` there.
     surfaceUnifiedPermanentFailure(code)
     endWorkspaceSession(
       unifiedSelectionInvalid(code)
@@ -617,7 +678,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     }
     if (result?.status === 'error') {
       if (isPermanentSessionError(result.code)) {
-        surfaceUnifiedPermanentFailure(result.code)
+        // The transient branch below reports; this one reported nothing.
+        surfaceUnifiedPermanentFailure(result.code, 'unified_login_refused')
       } else {
         reportError(new Error(`Unified login mint failed: ${result.code}`), {
           surface: 'auth',
@@ -668,7 +730,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return getUnifiedToken() ?? null
     }
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
-      surfaceUnifiedPermanentFailure(result.code)
+      surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
       endWorkspaceSession(
         unifiedSelectionInvalid(result.code)
           ? (currentWorkspace.value?.id ?? undefined)
@@ -702,7 +764,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     refusalCode?: string
   ): boolean {
     const hadContext = currentWorkspace.value !== null
-    const cancelWorkflowTransition =
+    const workflowFence =
       isCloud && hadContext ? prepareWorkflowWorkspaceTransition() : undefined
     // A reload would take down the SSO-required screen this refusal opens.
     if (
@@ -712,7 +774,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       })
     ) {
       clearWorkspaceContext()
-      cancelWorkflowTransition?.()
+      workflowFence?.release()
       return false
     }
     const revokedWorkspaceHandled = revokedWorkspaceId
@@ -728,7 +790,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       window.location.reload()
       return false
     }
-    cancelWorkflowTransition?.()
+    workflowFence?.release()
     return !isCloud && revokedWorkspaceHandled
   }
 
