@@ -73,8 +73,10 @@ import { useSavedWorkflows } from './useSavedWorkflows'
 const LIST_ROWS = 10
 const POPULAR_ROWS = 5
 
-const { loadingTemplateId = null } = defineProps<{
+const { loadingTemplateId = null, limit = LIST_ROWS } = defineProps<{
   loadingTemplateId?: string | null
+  /** The Start list layout shows 5 so the page fits a 1080-tall window. */
+  limit?: number
 }>()
 
 const emit = defineEmits<{
@@ -87,7 +89,7 @@ const { t } = useI18n()
 
 const sectionLabelClass = useSectionLabelClass()
 const { saved } = useSavedWorkflows()
-const rows = computed(() => saved.value.slice(0, LIST_ROWS))
+const rows = computed(() => saved.value.slice(0, limit))
 const templatesStore = useWorkflowTemplatesStore()
 const popular = computed(() =>
   resolveCuratedTemplates(templatesStore, POPULAR_ROWS)

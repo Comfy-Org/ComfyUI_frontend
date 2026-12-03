@@ -30,6 +30,7 @@
       />
       <BlankCanvasRecentList
         v-if="versionB"
+        :limit="startList ? START_LIST_RECENT_ROWS : undefined"
         :loading-template-id="loadingTemplateId"
         @open-saved="emit('openSaved', $event)"
         @open-template="emit('openTemplate', $event)"
@@ -64,6 +65,8 @@ import BlankCanvasRecents from './BlankCanvasRecents.vue'
 import BlankCanvasTemplateRow from './BlankCanvasTemplateRow.vue'
 import { START_SCREEN_COLUMN } from './startScreenColumn'
 import type { SavedWorkflowRow } from './useBlankCanvasSearch'
+
+const START_LIST_RECENT_ROWS = 5
 
 /** The scrolling part of the start screen: version A's templates and Recents, or version B's Recent list. */
 const {

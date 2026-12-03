@@ -2,7 +2,10 @@
   <InputGroup
     :class="
       boxed
-        ? 'h-12 rounded-none bg-transparent'
+        ? // The box around it draws the edge and the focus state, so the
+          // input's own focus ring is off; it would show as a second
+          // outline while the box shrinks back from composer mode.
+          'h-12 rounded-none bg-transparent has-[[data-slot=input-group-control]:focus-visible]:ring-0'
         : 'h-12 rounded-full border border-border shadow-md'
     "
   >
