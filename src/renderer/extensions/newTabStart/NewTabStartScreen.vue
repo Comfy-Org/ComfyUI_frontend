@@ -53,15 +53,19 @@
           />
         </div>
       </div>
-      <div class="relative z-2 min-h-0 flex-1 overflow-y-auto">
+      <div class="relative z-2 flex min-h-0 flex-1 flex-col px-6">
         <div
           :class="
             cn(
-              'mx-auto box-content flex w-auto flex-col items-center gap-6 px-6 pt-6 pb-8 *:pointer-events-auto',
+              'mx-auto flex min-h-0 w-full flex-col gap-6 pt-6 pb-6 *:pointer-events-auto',
               START_SCREEN_COLUMN
             )
           "
         >
+          <StartScreenFromScratch
+            class="shrink-0"
+            @select="track('node', dismiss)"
+          />
           <StartScreenRecentList
             :recent="recentRows"
             :popular
@@ -70,7 +74,6 @@
             @open-template="track('template', () => openTemplate($event))"
             @see-all-workflows="seeAllWorkflows"
           />
-          <StartScreenEmptyWorkflowRow @select="track('node', dismiss)" />
         </div>
       </div>
     </div>
@@ -101,7 +104,7 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { resolveCuratedTemplates } from '@/renderer/extensions/firstRunTour/gettingStarted/tutorialCards'
 
 import StartScreenChips from './StartScreenChips.vue'
-import StartScreenEmptyWorkflowRow from './StartScreenEmptyWorkflowRow.vue'
+import StartScreenFromScratch from './StartScreenFromScratch.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
 import StartScreenResults from './StartScreenResults.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
@@ -123,7 +126,7 @@ import { useStartScreenArea } from './useStartScreenArea'
 import { useStartScreenComposerDraft } from './useStartScreenComposerDraft'
 import { useStartScreenVisibility } from './useStartScreenVisibility'
 
-const POPULAR_ROWS = 5
+const POPULAR_ROWS = 15
 
 const { t } = useI18n()
 const workflowStore = useWorkflowStore()
