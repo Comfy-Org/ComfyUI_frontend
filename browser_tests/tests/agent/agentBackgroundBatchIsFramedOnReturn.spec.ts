@@ -113,8 +113,16 @@ test.describe(
 
       await returnToBoundTab(page)
       await expect
-        .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
-        .toBeGreaterThan(0)
+        .poll(() =>
+          page.evaluate(
+            (ids) =>
+              ids.every((id) =>
+                window.app!.graph.nodes.some((node) => Number(node.id) === id)
+              ),
+            TEMPLATE_NODE_IDS
+          )
+        )
+        .toBe(true)
       await nextFrame(page)
       await nextFrame(page)
       await waitForCanvasViewToSettle(page)

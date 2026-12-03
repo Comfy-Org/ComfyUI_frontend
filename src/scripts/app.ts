@@ -969,6 +969,7 @@ export class ComfyApp implements IComfyApp {
       )
     }
     if (previous) unregisterDomWidgets(previous)
+    this.emptyWorkflowReturn?.dispose()
     this.rootGraphInternal = graph
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
