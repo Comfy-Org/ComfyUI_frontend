@@ -20,6 +20,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
+import { useAgentConsent } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { useOpenAgentPanel } from '@/workbench/extensions/agent/composables/agent/useOpenAgentPanel'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
@@ -29,6 +30,7 @@ import {
   fitWhenSidePanelReturns,
   holdSidePanelWhileLoading
 } from './prototype/startScreenSidePanel'
+import { runWithAgentConsent } from './agentConsentGate'
 import { createTabDismissals } from './tabDismissals'
 import { isTabInUse } from './tabUse'
 import { useDismissOnSend } from './useDismissOnSend'
@@ -141,6 +143,25 @@ export function useBlankCanvasAgent() {
   function dismiss(): void {
     if (workflowStore.activeWorkflow)
       dismissals.dismiss(workflowStore.activeWorkflow)
+  }
+
+  const agentConsent = useAgentConsent()
+
+  /**
+   * Runs `onAccept` once the user has agent consent, showing main's consent
+   * dialog first when they have not given it. Declining or closing the
+   * dialog runs nothing, and the agent panel is left alone either way.
+   */
+  function withAgentConsent(onAccept: () => void): Promise<void> {
+    return runWithAgentConsent(
+      {
+        enabled: agentPanel.enabled.value,
+        accepted: agentConsent.accepted.value,
+        withConsent: (accept) =>
+          agentConsent.withConsent('button_click', accept)
+      },
+      onAccept
+    )
   }
 
   /** Leaves the start screen and opens node search on the blank canvas. */
@@ -331,6 +352,7 @@ export function useBlankCanvasAgent() {
     draftToAgent,
     startBlank: dismiss,
     addNode,
+    withAgentConsent,
     openTemplate,
     openFile,
     openSaved,

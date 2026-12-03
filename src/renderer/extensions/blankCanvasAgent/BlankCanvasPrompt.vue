@@ -176,6 +176,7 @@ const {
   draftToAgent,
   startBlank,
   addNode,
+  withAgentConsent,
   openTemplate,
   openFile,
   openSaved,
@@ -298,9 +299,11 @@ const showResults = computed(
   () => isListShown.value && isListOpen.value && !composing.value
 )
 
+// Users without agent consent see main's consent dialog first; composer
+// mode starts only when they accept.
 function toggleComposer(): void {
   if (composing.value) exitComposer()
-  else composing.value = true
+  else void withAgentConsent(() => (composing.value = true))
 }
 
 function exitComposer(): void {
