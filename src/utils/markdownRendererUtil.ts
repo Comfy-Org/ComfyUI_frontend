@@ -57,7 +57,10 @@ export function resolveMarkdownUrl(href: string, baseUrl: string): string {
 }
 
 // Create a marked Renderer that prefixes relative URLs with base
-function createMarkdownRenderer(baseUrl?: string): Renderer {
+function createMarkdownRenderer(
+  baseUrl?: string,
+  scrollableTableLabel?: string
+): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
   renderer.image = ({ href, title, text }) => {
@@ -77,17 +80,24 @@ function createMarkdownRenderer(baseUrl?: string): Renderer {
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<a href="${escapeHtml(target)}" ${titleAttr} target="_blank" rel="noopener noreferrer">${linkText}</a>`
   }
+  if (scrollableTableLabel) {
+    const renderTable = renderer.table
+    renderer.table = function (table) {
+      return `<div class="agent-markdown-table-scroll" role="region" aria-label="${escapeHtml(scrollableTableLabel)}" tabindex="0">${renderTable.call(this, table)}</div>\n`
+    }
+  }
   return renderer
 }
 
 export function renderMarkdownToHtml(
   markdown: string,
-  baseUrl?: string
+  baseUrl?: string,
+  scrollableTableLabel?: string
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
-    renderer: createMarkdownRenderer(baseUrl),
+    renderer: createMarkdownRenderer(baseUrl, scrollableTableLabel),
     gfm: true // Enable GitHub Flavored Markdown (including autolinks)
   }) as string
 

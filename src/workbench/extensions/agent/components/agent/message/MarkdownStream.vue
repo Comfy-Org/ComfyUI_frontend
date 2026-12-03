@@ -2,6 +2,7 @@
 import { marked } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -32,6 +33,7 @@ const { text } = defineProps<{
 const apiBaseUrl = new URL(api.apiURL(''), window.location.origin).href
 const normalizedBase = apiBaseUrl.replace(/\/+$/, '')
 
+const { t } = useI18n()
 const resolveShortcutKeys = useCanvasActionShortcutKeys()
 
 interface ProseSegment {
@@ -75,7 +77,9 @@ const segments = computed<Segment[]>(() => {
     out.push({
       type: 'prose',
       html: renderShortcutKeycaps(
-        rewriteAgentAssetHtml(renderMarkdownToHtml(prose, apiBaseUrl)),
+        rewriteAgentAssetHtml(
+          renderMarkdownToHtml(prose, apiBaseUrl, t('agent.scrollableTable'))
+        ),
         resolveShortcutKeys
       )
     })
@@ -134,7 +138,8 @@ const proseClass = cn(
   '[&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:border [&_:not(pre)>code]:border-border [&_:not(pre)>code]:bg-accent [&_:not(pre)>code]:px-1.5 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.875em]',
   '[&_kbd]:rounded-sm [&_kbd]:border [&_kbd]:border-border [&_kbd]:bg-accent [&_kbd]:px-1.5 [&_kbd]:py-0.5 [&_kbd]:font-mono [&_kbd]:text-[0.875em] [&_kbd]:font-medium [&_kbd]:whitespace-nowrap',
   '[&_blockquote]:my-2 [&_blockquote]:border-l-[3px] [&_blockquote]:border-border [&_blockquote]:py-1.5 [&_blockquote]:pl-3.5 [&_blockquote]:text-muted-foreground',
-  '[&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_table]:overflow-hidden [&_table]:rounded-lg [&_table]:bg-secondary',
+  '[&_.agent-markdown-table-scroll]:my-2 [&_.agent-markdown-table-scroll]:overflow-x-auto',
+  '[&_table]:w-full [&_table]:border-collapse [&_table]:overflow-hidden [&_table]:rounded-lg [&_table]:bg-secondary',
   '[&_th]:border-b [&_th]:border-border [&_th]:bg-accent [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-left [&_th]:font-semibold',
   '[&_td]:border-b [&_td]:border-border [&_td]:px-4 [&_td]:py-2.5'
 )
