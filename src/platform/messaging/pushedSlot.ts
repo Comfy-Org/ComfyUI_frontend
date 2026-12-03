@@ -38,9 +38,9 @@ export interface SlotRequest {
   renderTimeoutMs?: number
 }
 
-export type RenderConfirmation = 'confirmed' | 'budget_used' | 'refused'
+type RenderConfirmation = 'confirmed' | 'budget_used' | 'refused'
 
-interface SlotClaim {
+export interface SlotClaim {
   /**
    * Spends the budget on the render day. `budget_used` frees the slot;
    * `refused` means the claim ended, was confirmed, or could not be saved.

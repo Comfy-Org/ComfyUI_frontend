@@ -237,7 +237,15 @@ describe('claimPushedSlot', () => {
         renderTimeoutMs: Number.MAX_SAFE_INTEGER
       })
     )
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(59_999)
+    expect(
+      await claimPushedSlot(locks, memoryStore(), {
+        messageId: 'bounded-still-held',
+        day: DAY,
+        budget: 'daily'
+      })
+    ).toEqual({ claimed: false, reason: 'slot_held' })
+    await vi.advanceTimersByTimeAsync(1)
     await expect(bounded.released).resolves.toBe('render_timeout')
   })
 

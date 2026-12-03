@@ -1,23 +1,25 @@
+import { usesBudget } from './messageArbiter'
 import type { MessageEnvelope } from './messageArbiter'
-import type { AttemptTracker, LifecycleEvent } from './messageLifecycle'
+import type {
+  AfterShownKind,
+  AttemptTracker,
+  BeforeShownKind,
+  LifecycleEvent
+} from './messageLifecycle'
 import { claimPushedSlot } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   BudgetStore,
-  RenderConfirmation,
+  SlotClaim,
   SlotLocks,
   SlotRequest,
   SlotResult
 } from './pushedSlot'
+import { dateKey } from '@/utils/dateTimeUtil'
 
-type BeforeShownKind = 'collision' | 'deferred' | 'suppressed'
-
-type AfterShownKind =
-  | 'dismissed'
-  | 'actioned'
-  | 'completed'
-  | 'expired'
-  | 'displaced'
+type DeliveryRefusal =
+  | Extract<SlotResult, { claimed: false }>['reason']
+  | 'slot_error'
 
 export interface DeliveryRequest {
   message: MessageEnvelope
@@ -29,7 +31,7 @@ export interface DeliveryRequest {
 
 interface DeliveryAttempt {
   attemptId: string
-  released: Promise<'released' | 'render_timeout'>
+  released: SlotClaim['released']
   confirmShown: (at: number) => boolean
   cancel: (
     at: number,
@@ -47,20 +49,14 @@ export type DeliveryResult =
   | { ready: true; attempt: DeliveryAttempt }
   | {
       ready: false
-      reason: 'slot_held' | 'budget_used' | 'budget_unreadable' | 'slot_error'
+      reason: DeliveryRefusal
       event: LifecycleEvent | null
     }
-
-interface HeldSlot {
-  confirmRender: (day: string) => RenderConfirmation
-  release: () => void
-  released: Promise<'released' | 'render_timeout'>
-}
 
 function createDeliveryAttempt(
   tracker: AttemptTracker,
   attemptId: string,
-  slot?: HeldSlot
+  slot?: SlotClaim
 ): DeliveryAttempt {
   let phase: 'ready' | 'shown' | 'ended' = 'ready'
 
@@ -86,12 +82,13 @@ function createDeliveryAttempt(
       slot?.release()
       return false
     }
-    const confirmation = slot?.confirmRender(localDay(at)) ?? 'confirmed'
+    const confirmation = slot?.confirmRender(dateKey(at)) ?? 'confirmed'
     if (confirmation === 'budget_used') {
       cancel(at, 'deferred', confirmation)
       return false
     }
     if (confirmation === 'refused') return false
+    phase = 'shown'
     let event: LifecycleEvent | null = null
     try {
       event = tracker.record(attemptId, 'shown', at)
@@ -101,9 +98,7 @@ function createDeliveryAttempt(
         slot?.release()
       }
     }
-    if (!event) return false
-    phase = 'shown'
-    return true
+    return event !== null
   }
 
   function cancel(
@@ -143,21 +138,8 @@ function createDeliveryAttempt(
   }
 }
 
-function localDay(at: number): string {
-  const date = new Date(at)
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
 function deliveryBudget(request: DeliveryRequest): SlotRequest['budget'] {
-  if (
-    request.message.class === 'critical' ||
-    request.message.class === 'onboarding' ||
-    request.message.class === 'recommended_update'
-  ) {
-    return 'none'
-  }
+  if (!usesBudget(request.message)) return 'none'
   if (request.budget === 'tester' && request.message.testerFeedback) {
     return 'tester'
   }
@@ -168,7 +150,7 @@ function failedSlotEvent(
   tracker: AttemptTracker,
   attemptId: string,
   at: number,
-  reason: Exclude<DeliveryResult, { ready: true }>['reason']
+  reason: DeliveryRefusal
 ): LifecycleEvent | null {
   const kind = reason === 'slot_held' ? 'collision' : 'deferred'
   return tracker.record(attemptId, kind, at, reason)

@@ -1,4 +1,4 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { MessageEnvelope } from './messageArbiter'
 import { prepareMessageDelivery } from './messageDelivery'
@@ -7,10 +7,6 @@ import type { LifecycleEvent } from './messageLifecycle'
 import { createTabLocalLocks } from './pushedSlot'
 import type { BudgetStore, DailyBudget, SlotLocks } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
-
-vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
-}))
 
 const NOW = Date.UTC(2026, 11, 2, 12)
 const DAY = '2026-12-02'
@@ -70,11 +66,32 @@ async function ready(
   return result.attempt
 }
 
-describe('prepareMessageDelivery', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
+async function readyWithSubscriber(emit: (event: LifecycleEvent) => void) {
+  const tracker = createAttemptTracker({ installId: 'install-1' }, emit)
+  const locks = createTabLocalLocks()
+  const attempt = await ready(tracker, locks, memoryStore())
+  return { tracker, locks, attempt }
+}
 
+async function expectSlotFree(
+  tracker: ReturnType<typeof harness>['tracker'],
+  locks: SlotLocks
+) {
+  const successor = await prepareMessageDelivery(
+    tracker,
+    locks,
+    memoryStore(),
+    {
+      message: message('critical', { class: 'critical' }),
+      at: NOW + 10,
+      day: DAY,
+      budget: 'none'
+    }
+  )
+  expect(successor.ready).toBe(true)
+}
+
+describe('prepareMessageDelivery', () => {
   it('spends the budget and records a complete pushed-message attempt', async () => {
     const { tracker, events } = harness()
     const locks = createTabLocalLocks()
@@ -302,24 +319,106 @@ describe('prepareMessageDelivery', () => {
   })
 
   it('frees the slot and defers when the render day is already spent', async () => {
+    const beforeMidnight = new Date(2026, 11, 2, 23, 59, 59).getTime()
+    const afterMidnight = new Date(2026, 11, 3, 0, 0, 1).getTime()
     const { tracker, events } = harness()
     const store = memoryStore()
     const result = await prepareMessageDelivery(
       tracker,
       createTabLocalLocks(),
       store,
-      { message: message('announcement'), at: NOW, day: DAY, budget: 'daily' }
+      {
+        message: message('announcement'),
+        at: beforeMidnight,
+        day: DAY,
+        budget: 'daily'
+      }
     )
     assert(result.ready)
-    store.write({ day: DAY, pushedMessageId: 'earlier-message' })
+    store.write({ day: '2026-12-03', pushedMessageId: 'earlier-message' })
 
-    expect(result.attempt.confirmShown(NOW)).toBe(false)
+    expect(result.attempt.confirmShown(afterMidnight)).toBe(false)
 
     await expect(result.attempt.released).resolves.toBe('released')
     expect(events.at(-1)).toMatchObject({
       kind: 'deferred',
       reason: 'budget_used'
     })
+    expect(store.read()).toEqual({
+      day: '2026-12-03',
+      pushedMessageId: 'earlier-message'
+    })
+  })
+
+  it('lets a shown subscriber finish the delivery', async () => {
+    let finished: LifecycleEvent | null = null
+    const { tracker, attempt, locks } = await readyWithSubscriber((event) => {
+      if (event.kind === 'shown') {
+        finished = attempt.finish(NOW + 1, 'completed')
+      }
+    })
+
+    expect(attempt.confirmShown(NOW + 1)).toBe(true)
+
+    expect(finished).toMatchObject({ kind: 'completed' })
+    await expect(attempt.released).resolves.toBe('released')
+    await expectSlotFree(tracker, locks)
+  })
+
+  it('keeps the slot when a shown subscriber tries to cancel', async () => {
+    let cancelled: LifecycleEvent | null | undefined
+    const { tracker, attempt, locks } = await readyWithSubscriber((event) => {
+      if (event.kind === 'shown') {
+        cancelled = attempt.cancel(NOW + 1, 'deferred')
+      }
+    })
+
+    expect(attempt.confirmShown(NOW + 1)).toBe(true)
+
+    expect(cancelled).toBeNull()
+    await vi.advanceTimersByTimeAsync(0)
+    const contender = await prepareMessageDelivery(
+      tracker,
+      locks,
+      memoryStore(),
+      {
+        message: message('critical', { class: 'critical' }),
+        at: NOW + 2,
+        day: DAY,
+        budget: 'none'
+      }
+    )
+    expect(contender).toMatchObject({ ready: false, reason: 'slot_held' })
+    expect(attempt.finish(NOW + 3, 'completed')).toMatchObject({
+      kind: 'completed'
+    })
+  })
+
+  it('releases the slot when the cancellation emitter throws', async () => {
+    const { tracker, attempt, locks } = await readyWithSubscriber((event) => {
+      if (event.kind === 'deferred') throw new Error('telemetry unavailable')
+    })
+
+    expect(() => attempt.cancel(NOW + 1, 'deferred')).toThrow(
+      'telemetry unavailable'
+    )
+
+    await expect(attempt.released).resolves.toBe('released')
+    await expectSlotFree(tracker, locks)
+  })
+
+  it('releases the slot when the completion emitter throws', async () => {
+    const { tracker, attempt, locks } = await readyWithSubscriber((event) => {
+      if (event.kind === 'completed') throw new Error('telemetry unavailable')
+    })
+    expect(attempt.confirmShown(NOW + 1)).toBe(true)
+
+    expect(() => attempt.finish(NOW + 2, 'completed')).toThrow(
+      'telemetry unavailable'
+    )
+
+    await expect(attempt.released).resolves.toBe('released')
+    await expectSlotFree(tracker, locks)
   })
 
   it('does not spend when another tracker path already ended the attempt', async () => {

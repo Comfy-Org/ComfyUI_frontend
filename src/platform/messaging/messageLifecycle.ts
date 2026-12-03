@@ -1,24 +1,22 @@
 import type { MessageEnvelope, MessageExposure } from './messageArbiter'
 
-type LifecycleKind =
-  | 'eligible'
-  | 'shown'
-  | 'deferred'
-  | 'suppressed'
-  | 'collision'
-  | 'dismissed'
-  | 'actioned'
-  | 'completed'
-  | 'expired'
-  | 'displaced'
+const BEFORE_SHOWN_KINDS = ['collision', 'deferred', 'suppressed'] as const
 
-const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set([
+const AFTER_SHOWN_KINDS = [
   'dismissed',
   'actioned',
   'completed',
   'expired',
   'displaced'
-])
+] as const
+
+export type BeforeShownKind = (typeof BEFORE_SHOWN_KINDS)[number]
+
+export type AfterShownKind = (typeof AFTER_SHOWN_KINDS)[number]
+
+type LifecycleKind = 'eligible' | 'shown' | BeforeShownKind | AfterShownKind
+
+const AFTER_SHOWN: ReadonlySet<LifecycleKind> = new Set(AFTER_SHOWN_KINDS)
 
 function stepAllowed(shown: boolean, kind: LifecycleKind): boolean {
   if (kind === 'shown') return !shown
