@@ -265,6 +265,81 @@ describe('useQueueStore', () => {
       expect(store.heldTasks.map((task) => task.jobId)).toEqual(['still-held'])
     })
 
+    it('drops a held job once history lists it, even when the held read fails', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+      vi.mocked(api.getHistory).mockResolvedValueOnce([])
+      vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
+        createJob('cancelled', 'held_budget'),
+        createJob('still-held', 'held_budget')
+      ])
+      await store.update()
+      await settle()
+      vi.mocked(api.getHistory).mockResolvedValueOnce([
+        createJob('cancelled', 'cancelled')
+      ])
+      vi.mocked(api.getHeldJobs).mockRejectedValueOnce(new Error('held down'))
+
+      await store.update()
+      await settle()
+
+      expect(store.heldTasks.map((task) => task.jobId)).toEqual(['still-held'])
+    })
+
+    it('reads held jobs again after an update that came in during a held read', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      let finishFirstRead: (jobs: JobListItem[]) => void = () => {}
+      vi.mocked(api.getHeldJobs)
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            finishFirstRead = resolve
+          })
+        )
+        .mockResolvedValueOnce([])
+      await store.update()
+      await store.update()
+
+      finishFirstRead([createJob('cancelled', 'held_budget')])
+      await settle()
+
+      expect(api.getHeldJobs).toHaveBeenCalledTimes(2)
+      expect(store.heldTasks).toEqual([])
+    })
+
+    it('shows a job that moved from pending to held when the held read lands first', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      vi.mocked(api.getQueue).mockResolvedValueOnce({
+        Running: [],
+        Pending: [createJob('job-1', 'pending')]
+      })
+      vi.mocked(api.getHeldJobs).mockResolvedValueOnce([])
+      await store.update()
+      await settle()
+      vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
+        createJob('job-1', 'held_budget')
+      ])
+      let finishQueue: (queue: {
+        Running: JobListItem[]
+        Pending: JobListItem[]
+      }) => void = () => {}
+      vi.mocked(api.getQueue).mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishQueue = resolve
+        })
+      )
+
+      const update = store.update()
+      await settle()
+      finishQueue({ Running: [], Pending: [] })
+      await update
+
+      expect(store.pendingTasks).toEqual([])
+      expect(store.heldTasks.map((task) => task.jobId)).toEqual(['job-1'])
+    })
+
     it('should clear loading state even if the queue fetch fails', async () => {
       vi.mocked(api.getQueue).mockRejectedValue(new Error('API error'))
       vi.mocked(api.getHistory).mockResolvedValue([])
