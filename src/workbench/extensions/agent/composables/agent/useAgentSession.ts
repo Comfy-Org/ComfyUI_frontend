@@ -2043,6 +2043,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     const settle: Record<AnswerFailure, () => void> = {
       rejected: () => {
         deliveredAsks.delete(askId)
+        socketDeliveredAsks.delete(askId)
         conversationStore.takeSubmittedAskAnswer(askId)
         conversationStore.setAskAnswering(askId, false)
         pushError(i18n.global.t('agent.askUser.answerRejected'))
