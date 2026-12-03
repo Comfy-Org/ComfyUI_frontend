@@ -1256,6 +1256,7 @@ const {
   entries,
   editableTurnId,
   isStreaming,
+  sendDismissesAsk,
   status,
   notices,
   threadId,
@@ -2679,7 +2680,8 @@ async function sendTurn(
   meta: SubmissionMeta,
   releaseGate?: () => void,
   isCurrent: () => boolean = () => true,
-  stagedTarget?: ComfyWorkflow
+  stagedTarget?: ComfyWorkflow,
+  dismissAsk = false
 ): Promise<DraftSendOutcome> {
   const submissionId = composerStore.gateHold?.id
   try {
@@ -2732,7 +2734,8 @@ async function sendTurn(
             onAccepted()
           },
           targetTabPath,
-          targetTabInstanceId
+          targetTabInstanceId,
+          dismissAsk
         )
       )
       return sent ? 'sent' : 'failed'
@@ -2786,7 +2789,8 @@ const {
       meta,
       releaseGate,
       undefined,
-      stagedTarget
+      stagedTarget,
+      sendDismissesAsk.value
     )
 })
 
@@ -2856,6 +2860,27 @@ const { handleComposerSend, settleActiveAndPump } = useAgentPromptQueue({
     consumeSelection()
   }
 })
+function onComposerSend(
+  text: string,
+  attachments: ComposerAttachment[],
+  references: WorkflowReference[] = []
+): void {
+  if (
+    sendDismissesAsk.value &&
+    promptQueueStore.editingId === null &&
+    !promptQueueStore.hasWaiting &&
+    !isSending.value
+  ) {
+    void submitDraft(text, attachments, references).catch((error) =>
+      reportError(error, {
+        surface: 'agent',
+        errorType: 'agent_send_message_failed'
+      })
+    )
+    return
+  }
+  handleComposerSend(text, attachments, references)
+}
 watch(
   [promptQueueBusy, chatDrafts.draftKey],
   ([busy, key], [wasBusy, previousKey]) => {
@@ -3920,7 +3945,7 @@ watch(
       :free-use-placement="freeUsePlacement"
       :show-agent-cost-notice="showAgentCostNotice"
       @free-use-notice="onFreeUseNotice"
-      @send="handleComposerSend"
+      @send="onComposerSend"
       @stop="onStop"
       @attach="onAttach"
       @attach-files="onAttachFiles"
