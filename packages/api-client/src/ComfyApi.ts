@@ -88,10 +88,10 @@ import type { RetryPolicy } from './retryPolicy'
 import {
   fetchHistory,
   fetchJobAssets,
+  fetchHeldJobs,
   fetchJobDetail,
   fetchQueue
 } from './jobs/fetchJobs'
-import type { FetchQueueOptions, QueueJobs } from './jobs/fetchJobs'
 import { resumeHeldJobs } from './resumeHeldJobs'
 import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
@@ -1646,9 +1646,10 @@ export class ComfyApi extends EventTarget {
    * Gets the current state of the queue
    * @returns The currently running and queued items
    */
-  async getQueue(
-    options?: Omit<FetchQueueOptions, 'cappedTotal'>
-  ): Promise<QueueJobs> {
+  async getQueue(options?: { throwOnError?: boolean }): Promise<{
+    Running: JobListItem[]
+    Pending: JobListItem[]
+  }> {
     try {
       return await fetchQueue(this.fetchApi.bind(this), {
         ...options,
@@ -1659,6 +1660,11 @@ export class ComfyApi extends EventTarget {
       console.error('Failed to fetch queue:', error)
       return { Running: [], Pending: [] }
     }
+  }
+
+  /** Gets the jobs a hard budget cap holds; rejects when the read fails. */
+  async getHeldJobs(): Promise<JobListItem[]> {
+    return fetchHeldJobs(this.fetchApi.bind(this))
   }
 
   /**

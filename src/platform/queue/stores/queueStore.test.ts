@@ -60,6 +60,8 @@ type QueueResolver = (value: QueueResponse) => void
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/composables/useFeatureFlags'))
 
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
+
 describe('useQueuePendingTaskCountStore', () => {
   it.for([
     { name: 'null status', status: null },
@@ -181,32 +183,87 @@ describe('useQueueStore', () => {
     })
 
     it.for([
-      { hardCaps: true, heldIds: ['held-1'] },
-      { hardCaps: false, heldIds: [] }
+      { hardCaps: true, heldIds: ['held-1'], heldReads: 1 },
+      { hardCaps: false, heldIds: [], heldReads: 0 }
     ])(
       'requests held jobs only when hard caps are on ($hardCaps)',
-      async ({ hardCaps, heldIds }) => {
+      async ({ hardCaps, heldIds, heldReads }) => {
         vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
           hardCaps
-        vi.mocked(api.getQueue).mockImplementation(async (options) => ({
-          Running: [],
-          Pending: [],
-          Held: options?.includeHeld
-            ? [createJob('held-1', 'held_budget')]
-            : undefined
-        }))
+        vi.mocked(api.getQueue).mockResolvedValue({ Running: [], Pending: [] })
+        vi.mocked(api.getHeldJobs).mockResolvedValue([
+          createJob('held-1', 'held_budget')
+        ])
         vi.mocked(api.getHistory).mockResolvedValue([])
 
         await store.update()
+        await settle()
 
-        expect(api.getQueue).toHaveBeenCalledWith({
-          throwOnError: true,
-          includeHeld: hardCaps
-        })
+        expect(api.getQueue).toHaveBeenCalledWith({ throwOnError: true })
+        expect(api.getHeldJobs).toHaveBeenCalledTimes(heldReads)
         expect(store.heldTasks.map((task) => task.jobId)).toEqual(heldIds)
         expect(store.pendingTasks).toHaveLength(0)
       }
     )
+
+    it('applies live jobs while a held read is still pending', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getHeldJobs).mockReturnValue(new Promise(() => {}))
+      vi.mocked(api.getQueue).mockResolvedValue({
+        Running: [],
+        Pending: [createJob('live-1', 'pending')]
+      })
+      vi.mocked(api.getHistory).mockResolvedValue([])
+
+      await store.update()
+
+      expect(store.pendingTasks.map((task) => task.jobId)).toEqual(['live-1'])
+    })
+
+    it('lists a job resumed between the two reads only in the live queue', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      vi.mocked(api.getQueue).mockResolvedValue({
+        Running: [],
+        Pending: [createJob('resumed', 'pending')]
+      })
+      vi.mocked(api.getHeldJobs).mockResolvedValue([
+        createJob('resumed', 'held_budget'),
+        createJob('still-held', 'held_budget')
+      ])
+
+      await store.update()
+      await settle()
+
+      expect(store.pendingTasks.map((task) => task.jobId)).toEqual(['resumed'])
+      expect(store.heldTasks.map((task) => task.jobId)).toEqual(['still-held'])
+    })
+
+    it('keeps the previous held list, minus resumed jobs, when a held read fails', async () => {
+      vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled = true
+      vi.mocked(api.getHistory).mockResolvedValue([])
+      vi.mocked(api.getQueue).mockResolvedValueOnce({
+        Running: [],
+        Pending: []
+      })
+      vi.mocked(api.getHeldJobs).mockResolvedValueOnce([
+        createJob('resumed', 'held_budget'),
+        createJob('still-held', 'held_budget')
+      ])
+      await store.update()
+      await settle()
+      vi.mocked(api.getQueue).mockResolvedValueOnce({
+        Running: [],
+        Pending: [createJob('resumed', 'pending')]
+      })
+      vi.mocked(api.getHeldJobs).mockRejectedValueOnce(new Error('held down'))
+
+      await store.update()
+      await settle()
+
+      expect(store.pendingTasks.map((task) => task.jobId)).toEqual(['resumed'])
+      expect(store.heldTasks.map((task) => task.jobId)).toEqual(['still-held'])
+    })
 
     it('should clear loading state even if the queue fetch fails', async () => {
       vi.mocked(api.getQueue).mockRejectedValue(new Error('API error'))
