@@ -1,8 +1,9 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -70,5 +71,28 @@ describe('ProjectCreateBlockedDialogContent', () => {
 
     expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
     expect(useDialogStore().closeDialog).toHaveBeenCalled()
+  })
+})
+
+describe('opening the plans from the blocked dialog', () => {
+  it('keeps the dialog and says so when the plans do not open', async () => {
+    vi.mocked(useSubscriptionDialog().showPricingTable).mockResolvedValueOnce(
+      false
+    )
+    vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
+    const user = renderDialog('limit_reached')
+
+    await user.click(
+      screen.getByRole('button', { name: 'projects.limit.upgrade' })
+    )
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({
+          title: 'The plans could not be opened. Try again.'
+        })
+      ])
+    )
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
 })

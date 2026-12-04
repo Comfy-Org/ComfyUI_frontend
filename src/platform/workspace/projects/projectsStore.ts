@@ -6,12 +6,13 @@ import type {
 } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 export type ProjectOutcome =
   | { ok: true; project: Project }
@@ -26,10 +27,23 @@ const unavailable: ProjectOutcome = {
 
 export const useProjectsStore = defineStore('projects', () => {
   const { flags } = useFeatureFlags()
+  const workspaceStore = useTeamWorkspaceStore()
 
   const projects = shallowRef<Project[]>([])
   const projectsInUse = ref(false)
   const quota = shallowRef<ProjectQuota | null>(null)
+
+  let latestRequest = 0
+
+  watch(
+    () => workspaceStore.activeWorkspaceId,
+    () => {
+      latestRequest++
+      projects.value = []
+      projectsInUse.value = false
+      quota.value = null
+    }
+  )
 
   const createEntry = computed<CreateEntry>(() => {
     if (!flags.projectsEnabled || !quota.value) return 'hidden'
@@ -46,8 +60,10 @@ export const useProjectsStore = defineStore('projects', () => {
 
   async function load(): Promise<void> {
     if (!flags.projectsEnabled) return
+    const request = ++latestRequest
     try {
       const response = await projectsApi.list()
+      if (request !== latestRequest) return
       projects.value = response.projects
       projectsInUse.value = response.projects_in_use
       quota.value = response.quota

@@ -11,15 +11,21 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { watch } from 'vue'
 
 import Button from '@comfyorg/design-system/button/Button'
 
 import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const projectsStore = useProjectsStore()
+const workspaceStore = useTeamWorkspaceStore()
 const { showCreateProjectDialog } = useProjectDialogs()
 
-onMounted(() => void projectsStore.load())
+watch(
+  () => workspaceStore.activeWorkspaceId,
+  () => void projectsStore.load(),
+  { immediate: true }
+)
 </script>

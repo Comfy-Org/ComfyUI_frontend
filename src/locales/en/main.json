@@ -4472,8 +4472,9 @@
       "permissionDenied": "You don't have permission to do this in this workspace.",
       "nameTaken": "A project with this name already exists. Choose another name.",
       "invalidRequest": "Check the project details and try again.",
-      "notWorkspaceMember": "These people are no longer in the workspace: {names}. Remove them and try again.",
-      "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Remove them and try again.",
+      "notWorkspaceMember": "These people are no longer in the workspace and were removed from the list: {names}. Review the members and try again.",
+      "notWorkspaceMemberUnknown": "Some of the selected people are no longer in the workspace. Review the members and try again.",
+      "plansUnavailable": "The plans could not be opened. Try again.",
       "notFound": "This project can't be found. It may have been removed, or you may no longer have access.",
       "unknown": "Something went wrong. Try again."
     }

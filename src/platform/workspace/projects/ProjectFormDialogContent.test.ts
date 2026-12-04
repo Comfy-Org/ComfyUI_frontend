@@ -1,3 +1,4 @@
+import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -88,6 +89,7 @@ beforeEach(() => {
     ]
   })
   vi.mocked(useTeamWorkspaceStore().ensureMembersLoaded).mockResolvedValue()
+  vi.mocked(useTeamWorkspaceStore().fetchMembers).mockResolvedValue([])
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
 
@@ -253,6 +255,15 @@ describe('ProjectFormDialogContent create', () => {
     )
     expect(projectsApi.create).not.toHaveBeenCalled()
 
+    name.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        keyCode: 229,
+        bubbles: true
+      })
+    )
+    expect(projectsApi.create).not.toHaveBeenCalled()
+
     await userEvent.type(name, '{Enter}')
     await waitFor(() => expect(projectsApi.create).toHaveBeenCalled())
   })
@@ -306,8 +317,57 @@ describe('ProjectFormDialogContent create refusals', () => {
       screen.getByRole('button', { name: 'projects.create.submit' })
     )
 
-    await screen.findByRole('alert')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'projects.errors.notWorkspaceMember'
+    )
     expect(screen.queryByText('cara.singh@example.com')).not.toBeInTheDocument()
+    expect(useTeamWorkspaceStore().fetchMembers).toHaveBeenCalled()
+  })
+
+  it.for<[string, Record<string, unknown>]>([
+    ['permission_denied', {}],
+    ['project_limit_reached', { max_active: 3 }],
+    ['projects_not_available', {}]
+  ])('stops offering Create after a %s refusal', async ([code, details]) => {
+    const status = code === 'project_limit_reached' ? 409 : 403
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      refuse(status, code, details)
+    )
+    const { user } = renderForm()
+    await user.type(screen.getByLabelText('projects.form.name'), 'Studio')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'projects.create.submit' })
+      ).toBeDisabled()
+    )
+  })
+
+  it('does not close a reopened form when an abandoned save finishes', async () => {
+    let finish: (project: Project) => void = () => {}
+    vi.mocked(projectsApi.create).mockReturnValueOnce(
+      new Promise<Project>((resolve) => {
+        finish = resolve
+      })
+    )
+    const first = renderForm()
+    await first.user.type(screen.getByLabelText('projects.form.name'), 'Brand')
+    await first.user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+    first.unmount()
+
+    finish(projectAsOwner)
+
+    await waitFor(() =>
+      expect(useToast().toasts).toEqual([
+        expect.objectContaining({ title: 'projects.create.created' })
+      ])
+    )
+    expect(useDialogStore().closeDialog).not.toHaveBeenCalled()
   })
 
   it('names the people who left the workspace', async () => {
@@ -456,7 +516,7 @@ describe('ProjectFormDialogContent edit', () => {
     ).toBeDisabled()
   })
 
-  it('shows the frozen message when the server refuses the save', async () => {
+  it('turns read-only when the server says the project is frozen', async () => {
     vi.mocked(projectsApi.update).mockRejectedValueOnce(
       refuse(403, 'project_frozen')
     )
@@ -467,9 +527,22 @@ describe('ProjectFormDialogContent edit', () => {
       screen.getByRole('button', { name: 'projects.edit.submit' })
     )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'projects.frozen.message'
-    )
+    expect(await screen.findByText('projects.frozen.title')).toBeVisible()
+    expect(screen.getByLabelText('projects.form.name')).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'projects.edit.submit' })
+    ).toBeDisabled()
+  })
+
+  it('does not treat stored whitespace or a missing machines setting as a change', () => {
+    const { shared_cloud_allowed: _omitted, ...withoutSetting } = projectAsOwner
+    renderForm({
+      project: { ...withoutSetting, name: ' Studio ', description: ' notes ' }
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'projects.edit.submit' })
+    ).toBeDisabled()
   })
 
   it('does not let someone without write access edit', () => {

@@ -106,7 +106,14 @@ import type {
   ProjectMemberInput,
   UpdateProjectRequest
 } from '@comfyorg/ingest-types'
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useTemplateRef,
+  watch
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -129,7 +136,14 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
+const IME_KEY_CODE = 229
 const ERROR_ID = 'project-form-error'
+const BLOCKING_FAILURES: ProjectFailure['kind'][] = [
+  'project_frozen',
+  'limit_reached',
+  'not_available',
+  'permission_denied'
+]
 const SHARED = 'shared'
 const OWN = 'own'
 
@@ -155,6 +169,8 @@ const runOn = ref<typeof SHARED | typeof OWN>(
 const members = ref<ProjectMemberInput[]>([])
 const saving = ref(false)
 const failure = ref<ProjectFailure | null>(null)
+const departedNames = ref<string[]>([])
+let disposed = false
 
 const workspaceName = computed(() => workspaceStore.workspaceName)
 const ownerName = computed(() => userDisplayName.value ?? userEmail.value ?? '')
@@ -186,11 +202,18 @@ const candidateIds = computed(
   () => new Set(candidates.value.map(({ id }) => id))
 )
 
-const isFrozen = computed(() => project !== undefined && !project.writable)
+const isFrozen = computed(
+  () =>
+    project !== undefined &&
+    (!project.writable || failure.value?.kind === 'project_frozen')
+)
+const isBlocked = computed(
+  () => failure.value !== null && BLOCKING_FAILURES.includes(failure.value.kind)
+)
 const canEdit = computed(
   () =>
     project === undefined ||
-    (project.writable &&
+    (!isFrozen.value &&
       !project.is_default &&
       project.permissions.project === 'write')
 )
@@ -201,18 +224,21 @@ const canEditRunOn = computed(
       project.permissions['project.deployments'] === 'write')
 )
 const changes = computed<UpdateProjectRequest>(() => ({
-  ...(name.value.trim() !== project?.name && { name: name.value.trim() }),
-  ...(description.value.trim() !== (project?.description ?? '') && {
+  ...(name.value.trim() !== project?.name.trim() && {
+    name: name.value.trim()
+  }),
+  ...(description.value.trim() !== (project?.description ?? '').trim() && {
     description: description.value.trim()
   }),
   ...(canEditRunOn.value &&
-    (runOn.value === SHARED) !== project?.shared_cloud_allowed && {
+    (runOn.value === SHARED) !== (project?.shared_cloud_allowed !== false) && {
       shared_cloud_allowed: runOn.value === SHARED
     })
 }))
 const canSubmit = computed(
   () =>
     canEdit.value &&
+    !isBlocked.value &&
     !saving.value &&
     name.value.trim() !== '' &&
     (project === undefined || Object.keys(changes.value).length > 0)
@@ -233,9 +259,7 @@ const failureMessage = computed(() => {
     case 'invalid_request':
       return t('projects.errors.invalidRequest')
     case 'not_workspace_member':
-      return namesOf(current.userIds)
-    case 'project_frozen':
-      return t('projects.frozen.message')
+      return notWorkspaceMemberMessage()
     case 'not_found':
       return t('projects.errors.notFound')
     case 'unknown':
@@ -250,14 +274,21 @@ function dropMembers(shouldDrop: (userId: string) => boolean) {
   if (kept.length !== members.value.length) members.value = kept
 }
 
-function namesOf(userIds: string[]): string {
-  const names = userIds.flatMap(
-    (id) =>
-      workspaceStore.members.find((member) => member.id === id)?.name ?? []
-  )
-  return names.length > 0
-    ? t('projects.errors.notWorkspaceMember', { names: names.join(', ') })
+function notWorkspaceMemberMessage(): string {
+  return departedNames.value.length > 0
+    ? t('projects.errors.notWorkspaceMember', {
+        names: departedNames.value.join(', ')
+      })
     : t('projects.errors.notWorkspaceMemberUnknown')
+}
+
+function dropDepartedMembers(userIds: string[]) {
+  const gone = new Set(userIds)
+  departedNames.value = workspaceStore.members.flatMap((member) =>
+    gone.has(member.id) ? member.name : []
+  )
+  dropMembers((id) => gone.has(id))
+  void workspaceStore.fetchMembers().catch(() => [])
 }
 
 function close() {
@@ -265,7 +296,7 @@ function close() {
 }
 
 function onNameEnter(event: KeyboardEvent) {
-  if (!event.isComposing) void submit()
+  if (!event.isComposing && event.keyCode !== IME_KEY_CODE) void submit()
 }
 
 async function submit() {
@@ -284,10 +315,10 @@ async function submit() {
       })
   saving.value = false
   if (!outcome.ok) {
+    if (disposed) return
     failure.value = outcome.failure
     if (outcome.failure.kind === 'not_workspace_member') {
-      const gone = new Set(outcome.failure.userIds)
-      dropMembers((id) => gone.has(id))
+      dropDepartedMembers(outcome.failure.userIds)
     }
     return
   }
@@ -295,8 +326,12 @@ async function submit() {
   toast.success(
     project ? t('projects.edit.saved') : t('projects.create.created')
   )
-  close()
+  if (!disposed) close()
 }
+
+onBeforeUnmount(() => {
+  disposed = true
+})
 
 onMounted(() => {
   nameInput.value?.focus()

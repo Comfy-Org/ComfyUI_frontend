@@ -1,6 +1,7 @@
 import type { ListProjectsResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
@@ -10,6 +11,7 @@ import {
   listProjectsByRole,
   projectAsOwner
 } from '@/platform/workspace/api/__fixtures__/projects'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
 
@@ -58,6 +60,48 @@ describe('useProjectsStore load', () => {
       expect.objectContaining({ errorType: 'failure_loading_projects' })
     )
     expect(store.projects).toEqual(listProjectsByRole.owner.projects)
+  })
+})
+
+describe('useProjectsStore across requests and workspaces', () => {
+  it('keeps the newest response when an older one arrives late', async () => {
+    let finishOlder: (response: ListProjectsResponse) => void = () => {}
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((resolve) => {
+        finishOlder = resolve
+      })
+    )
+    const store = useProjectsStore()
+    const older = store.load()
+
+    await store.load()
+    finishOlder(listProjectsAtLimit)
+    await older
+
+    expect(store.quota).toEqual(listProjectsByRole.owner.quota)
+  })
+
+  it('forgets the previous workspace and ignores its late response', async () => {
+    let finishLate: (response: ListProjectsResponse) => void = () => {}
+    const store = useProjectsStore()
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
+    await store.load()
+    vi.mocked(projectsApi.list).mockReturnValueOnce(
+      new Promise<ListProjectsResponse>((resolve) => {
+        finishLate = resolve
+      })
+    )
+    const late = store.load()
+
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-b' })
+    await nextTick()
+    expect(store.quota).toBeNull()
+    expect(store.projects).toEqual([])
+    finishLate(listProjectsAtLimit)
+    await late
+
+    expect(store.quota).toBeNull()
+    expect(store.createEntry).toBe('hidden')
   })
 })
 
