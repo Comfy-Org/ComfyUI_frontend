@@ -788,7 +788,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
     return this.restoreChain
   }
 
-  private keepIssuedIds(issued: LGraphState | null) {
+  /** Raises the workflow graph's id counters, and the active state's, to at least `issued`. */
+  keepIssuedIds(issued: LGraphState | null) {
     const { graph } = this.workflow
     if (!graph || !issued) return
     keepIssuedIds(graph, issued)
