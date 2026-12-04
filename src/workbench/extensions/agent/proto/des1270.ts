@@ -97,7 +97,7 @@ export interface CanvasChat {
 }
 
 /** What a finished task changed, in one line, and whether it was undone. */
-export interface TaskChange {
+interface TaskChange {
   summary: string
   undone?: boolean
 }
