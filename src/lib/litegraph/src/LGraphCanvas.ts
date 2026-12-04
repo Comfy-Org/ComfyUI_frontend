@@ -154,11 +154,13 @@ import {
   setOutputName
 } from './canvas/namedOutputs'
 import type { SlotPickerEntry } from './canvas/namedOutputs'
-import type { IFoundSlot,
+import type {
+  IFoundSlot,
   ConnectingLink,
   INodeInputSlot,
   INodeOutputSlot,
-  INodeSlotContextItem } from '@comfyorg/graph-model/slots'
+  INodeSlotContextItem
+} from '@comfyorg/graph-model/slots'
 import { t } from '@/i18n'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
