@@ -310,12 +310,13 @@ function useFirstRunTourControllerInternal() {
     restoreRenderer: boolean,
     shouldCancel: () => boolean
   ): Promise<void> {
+    let enabled = false
     try {
       if (restoreRenderer && !settingStore.get('Comfy.VueNodes.Enabled'))
         await writeRenderer(ownership, true, restoreRenderer)
-    } catch (error) {
-      await cleanUpFailedTourStart(ownership, shouldCancel)
-      throw error
+      enabled = true
+    } finally {
+      if (!enabled) await cleanUpFailedTourStart(ownership, shouldCancel)
     }
   }
 
@@ -399,6 +400,7 @@ function useFirstRunTourControllerInternal() {
       () => firstRunTourSteps(templateId, runState),
       tourContextHolds
     )
+    let settled = false
     try {
       await delay(INTRO_PREVIEW_MS)
       const started =
@@ -411,10 +413,10 @@ function useFirstRunTourControllerInternal() {
       } else {
         releaseTourStart(ownership)
       }
+      settled = true
       return started
-    } catch (error) {
-      await cleanUpFailedTourStart(ownership, shouldCancel)
-      throw error
+    } finally {
+      if (!settled) await cleanUpFailedTourStart(ownership, shouldCancel)
     }
   }
 
