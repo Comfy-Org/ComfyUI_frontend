@@ -31,6 +31,34 @@ onBeforeUnmount(() => {
   if (rootContext.open.value) providerContext.onClose()
 })
 
+function isCoveredAt(heading: HTMLElement, x: number, y: number) {
+  const topmost = document.elementFromPoint(x, y)
+  return !!topmost && !heading.contains(topmost)
+}
+
+function isHeadingHidden(heading: HTMLElement) {
+  if (heading.scrollWidth > heading.clientWidth) return true
+  const text = document.createRange()
+  text.selectNodeContents(heading)
+  const { left, right, top, bottom } = text.getBoundingClientRect()
+  const y = (top + bottom) / 2
+  return [left + 1, (left + right) / 2, right - 1].some((x) =>
+    isCoveredAt(heading, x, y)
+  )
+}
+
+function syncHiddenHeading(scope: HTMLElement) {
+  const heading = scope.querySelector<HTMLElement>(
+    '[data-node-tooltip-heading]'
+  )
+  if (!heading) return
+  if (isHeadingHidden(heading)) {
+    scope.dataset.nodeTooltipTitle = heading.textContent.trim()
+  } else {
+    delete scope.dataset.nodeTooltipTitle
+  }
+}
+
 function findTarget(event: Event): HTMLElement | null {
   if (!(event.target instanceof Element)) return null
   const found = event.target.closest<HTMLElement>(
@@ -72,6 +100,23 @@ useEventListener(
     if (providerContext.isPointerInTransitRef.value) return
     setTarget(next)
     rootContext.onTriggerEnter()
+  },
+  { capture: true, passive: true }
+)
+useEventListener(
+  () => container,
+  'pointerover',
+  (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return
+    if (!(event.target instanceof Element)) return
+    const scope = event.target.closest<HTMLElement>('[data-node-tooltip]')
+    if (!scope || !container?.contains(scope)) return
+    if (
+      event.relatedTarget instanceof Node &&
+      scope.contains(event.relatedTarget)
+    )
+      return
+    syncHiddenHeading(scope)
   },
   { capture: true, passive: true }
 )

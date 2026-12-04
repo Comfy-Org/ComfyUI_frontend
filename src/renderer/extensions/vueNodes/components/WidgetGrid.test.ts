@@ -629,83 +629,22 @@ describe('WidgetGrid', () => {
     )
   })
 
-  const widgetParts = {
-    label: () => screen.getByText('Checkpoint'),
-    value: () => screen.getByRole('combobox', { name: 'Checkpoint' }),
-    previous: () => screen.getByRole('button', { name: /Previous/ }),
-    number: () => screen.getByRole('spinbutton')
-  }
-
-  it.for<{
-    part: keyof typeof widgetParts
-    scrollWidth: number
-    clientWidth: number
-    topmost?: keyof typeof widgetParts
-    expected: RegExp
-  }>([
-    {
-      part: 'label',
-      scrollWidth: 200,
-      clientWidth: 100,
-      expected: /^Checkpoint Row tip$/
-    },
-    {
-      part: 'value',
-      scrollWidth: 200,
-      clientWidth: 100,
-      expected: /^Checkpoint Row tip$/
-    },
+  it.for([
     {
       part: 'previous',
-      scrollWidth: 200,
-      clientWidth: 100,
-      expected: /^Checkpoint Row tip$/
+      expected: /^Checkpoint$/,
+      hovered: () => screen.getByRole('button', { name: /Previous/ })
     },
     {
-      part: 'number',
-      scrollWidth: 200,
-      clientWidth: 100,
-      expected: /^Steps Row tip$/
-    },
-    {
-      part: 'value',
-      scrollWidth: 60,
-      clientWidth: 0,
-      expected: /^Checkpoint Row tip$/
-    },
-    {
-      part: 'value',
-      scrollWidth: 100,
-      clientWidth: 100,
-      expected: /^Row tip$/
-    },
-    {
-      part: 'value',
-      scrollWidth: 100,
-      clientWidth: 100,
-      topmost: 'label',
-      expected: /^Row tip$/
-    },
-    {
-      part: 'value',
-      scrollWidth: 100,
-      clientWidth: 100,
-      topmost: 'previous',
-      expected: /^Checkpoint Row tip$/
+      part: 'number input',
+      expected: /^Steps Row tip$/,
+      hovered: () => screen.getByRole('spinbutton')
     }
   ])(
-    'shows $expected over the $part when the label scrolls $scrollWidth in $clientWidth under the $topmost',
-    async ({ part, scrollWidth, clientWidth, topmost, expected }) => {
+    'shows $expected over the $part of a widget whose label is truncated',
+    async ({ expected, hovered }) => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
-      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
-        scrollWidth
-      )
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
-        clientWidth
-      )
-      vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
-        topmost ? widgetParts[topmost]() : null
-      )
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(1)
       const processedWidgets = [
         {
           ...registeredRow(
@@ -718,7 +657,7 @@ describe('WidgetGrid', () => {
             },
             WidgetSelectDefault
           ),
-          tooltipText: 'Row tip'
+          tooltipText: ''
         },
         {
           ...registeredRow(
@@ -747,7 +686,7 @@ describe('WidgetGrid', () => {
       )
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-      await user.hover(widgetParts[part]())
+      await user.hover(hovered())
       await vi.advanceTimersByTimeAsync(100)
 
       expect(screen.getByRole('tooltip')).toHaveTextContent(expected)

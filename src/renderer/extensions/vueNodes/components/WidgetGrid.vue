@@ -72,7 +72,6 @@
               data-node-tooltip-side="top"
               :data-content-key="row.controlContentKey"
               :class="row.controlClass"
-              @pointerenter="showHiddenLabelInTooltip"
             >
               <component
                 :is="row.widget.vueComponent"
@@ -396,32 +395,6 @@ const rawRows = computed(() =>
     ]
   })
 )
-
-function isCoveredAt(label: HTMLElement, x: number, y: number) {
-  const topmost = document.elementFromPoint(x, y)
-  return !!topmost && !label.contains(topmost)
-}
-
-function isLabelHidden(label: HTMLElement) {
-  if (label.scrollWidth > label.clientWidth) return true
-  const text = document.createRange()
-  text.selectNodeContents(label)
-  const { left, right, top, bottom } = text.getBoundingClientRect()
-  const y = (top + bottom) / 2
-  return [left + 1, (left + right) / 2, right - 1].some((x) =>
-    isCoveredAt(label, x, y)
-  )
-}
-
-function showHiddenLabelInTooltip({ currentTarget: el }: PointerEvent) {
-  if (!(el instanceof HTMLElement)) return
-  const label = el.querySelector<HTMLElement>('[data-part="widget-label"]')
-  if (label && isLabelHidden(label)) {
-    el.dataset.nodeTooltipTitle = label.textContent.trim()
-  } else {
-    delete el.dataset.nodeTooltipTitle
-  }
-}
 
 function shortFieldLabel(
   widget: WidgetGridItem,
