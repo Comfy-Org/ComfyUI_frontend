@@ -1,6 +1,7 @@
 import { cloneDeep } from 'es-toolkit'
 import { vi } from 'vitest'
 
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   listProjectsAtLimit,
@@ -12,20 +13,24 @@ import {
   workspaceMember
 } from '@/platform/workspace/api/__fixtures__/projects'
 
+function projectNotFound() {
+  return new WorkspaceApiError('Not Found', 404, 'not_found', undefined, 'get')
+}
+
 export const projectsApi = vi.mockObject<typeof realProjectsApi>(
   {
     list: async () => cloneDeep(listProjectsByRole.owner),
-    get: async (id) =>
-      cloneDeep(
-        listProjectsAtLimit.projects.find((project) => project.id === id) ??
-          projectAsOwner
-      ),
-    create: async ({ name }) => ({ ...projectAsOwner, name }),
-    update: async (id, payload) => ({
-      ...projectAsOwner,
-      id,
-      ...payload
-    }),
+    get: async (id) => {
+      const found = listProjectsAtLimit.projects.find(
+        (project) => project.id === id
+      )
+      if (!found) throw projectNotFound()
+      return cloneDeep(found)
+    },
+    create: async ({ name }) =>
+      cloneDeep({ ...projectAsOwner, id: 'proj-created', name }),
+    update: async (id, payload) =>
+      cloneDeep({ ...projectAsOwner, id, ...payload }),
     listMembers: async () => cloneDeep(projectMembers),
     listMemberCandidates: async () => cloneDeep(projectMemberCandidates),
     listAccessEvents: async () => ({

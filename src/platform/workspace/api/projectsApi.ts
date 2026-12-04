@@ -41,10 +41,11 @@ export const projectsApi = {
     }
   },
   async get(projectId: string): Promise<Project> {
+    const projectIdPath = pathId(projectId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.get<Project>(
-        ingestApiUrl(`/projects/${pathId(projectId)}`),
+        ingestApiUrl(`/projects/${projectIdPath}`),
         auth
       )
       return response.data
@@ -69,10 +70,11 @@ export const projectsApi = {
     projectId: string,
     payload: UpdateProjectRequest
   ): Promise<Project> {
+    const projectIdPath = pathId(projectId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.patch<Project>(
-        ingestApiUrl(`/projects/${pathId(projectId)}`),
+        ingestApiUrl(`/projects/${projectIdPath}`),
         payload,
         auth
       )
@@ -82,10 +84,11 @@ export const projectsApi = {
     }
   },
   async listMembers(projectId: string): Promise<ListProjectMembersResponse> {
+    const projectIdPath = pathId(projectId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.get<ListProjectMembersResponse>(
-        ingestApiUrl(`/projects/${pathId(projectId)}/members`),
+        ingestApiUrl(`/projects/${projectIdPath}/members`),
         auth
       )
       return response.data
@@ -96,11 +99,12 @@ export const projectsApi = {
   async listMemberCandidates(
     projectId: string
   ): Promise<ListProjectMemberCandidatesResponse> {
+    const projectIdPath = pathId(projectId)
     const auth = await requestAuth()
     try {
       const response =
         await ingestApiClient.get<ListProjectMemberCandidatesResponse>(
-          ingestApiUrl(`/projects/${pathId(projectId)}/member-candidates`),
+          ingestApiUrl(`/projects/${projectIdPath}/member-candidates`),
           auth
         )
       return response.data
@@ -113,12 +117,12 @@ export const projectsApi = {
     userId: UserId,
     payload: SetProjectMemberRequest
   ): Promise<ProjectMember> {
+    const projectIdPath = pathId(projectId)
+    const userIdPath = pathId(userId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.put<ProjectMember>(
-        ingestApiUrl(
-          `/projects/${pathId(projectId)}/members/${pathId(userId)}`
-        ),
+        ingestApiUrl(`/projects/${projectIdPath}/members/${userIdPath}`),
         payload,
         auth
       )
@@ -128,12 +132,12 @@ export const projectsApi = {
     }
   },
   async removeMember(projectId: string, userId: UserId): Promise<void> {
+    const projectIdPath = pathId(projectId)
+    const userIdPath = pathId(userId)
     const auth = await requestAuth()
     try {
       await ingestApiClient.delete(
-        ingestApiUrl(
-          `/projects/${pathId(projectId)}/members/${pathId(userId)}`
-        ),
+        ingestApiUrl(`/projects/${projectIdPath}/members/${userIdPath}`),
         auth
       )
     } catch (err) {
@@ -155,10 +159,11 @@ export const projectsApi = {
     }
   },
   async grantWorkspaceAdmin(userId: UserId): Promise<Member> {
+    const userIdPath = pathId(userId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.put<Member>(
-        ingestApiUrl(`/workspace/members/${pathId(userId)}/admin`),
+        ingestApiUrl(`/workspace/members/${userIdPath}/admin`),
         null,
         auth
       )
@@ -168,10 +173,11 @@ export const projectsApi = {
     }
   },
   async revokeWorkspaceAdmin(userId: UserId): Promise<Member> {
+    const userIdPath = pathId(userId)
     const auth = await requestAuth()
     try {
       const response = await ingestApiClient.delete<Member>(
-        ingestApiUrl(`/workspace/members/${pathId(userId)}/admin`),
+        ingestApiUrl(`/workspace/members/${userIdPath}/admin`),
         auth
       )
       return response.data
