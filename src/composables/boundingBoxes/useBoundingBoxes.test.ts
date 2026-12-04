@@ -152,17 +152,17 @@ const flush = async () => {
 type Api = ReturnType<typeof useBoundingBoxes>
 interface Captured extends Api {
   canvasEl: ShallowRef<HTMLCanvasElement | null>
-  modelValue: Ref<BoundingBox[]>
+  modelValue: Ref<unknown>
 }
 
-const modelBoxes = (c: Captured) => c.modelValue.value
+const modelBoxes = (c: Captured) => c.modelValue.value as BoundingBox[]
 
 function bboxesWidget(name: string): WidgetId {
   return registerTestWidget({ name, nodeId: toNodeId('1'), value: [] })
 }
 
 function setup(
-  initial: BoundingBox[] = [],
+  initial: unknown = [],
   widgetId: WidgetId = bboxesWidget('bboxes'),
   maxBoxes?: number
 ) {
@@ -242,7 +242,7 @@ describe('useBoundingBoxes initialization', () => {
     ['an object', { x: 0, y: 0, width: 10, height: 10 }],
     ['a string', '[{"x":0}]']
   ])('opens empty and keeps a saved value that is %s', ([, saved]) => {
-    const c = setup(saved as unknown as BoundingBox[])
+    const c = setup(saved)
     expect(c.hasRegions.value).toBe(false)
     expect(c.modelValue.value).toEqual(saved)
   })
@@ -300,7 +300,7 @@ describe('useBoundingBoxes after the graph is reloaded', () => {
 
   it('keeps a saved value that is not a list when the size changes', async () => {
     const saved = '[{"x":0}]'
-    const c = setup(saved as unknown as BoundingBox[])
+    const c = setup(saved)
     reloadGraphWithWidth(1024)
     await flush()
 

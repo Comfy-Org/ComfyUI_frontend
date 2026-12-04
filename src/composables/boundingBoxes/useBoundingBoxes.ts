@@ -69,7 +69,7 @@ interface InlineEditorState {
 interface UseBoundingBoxesOptions {
   canvasEl: Readonly<ShallowRef<HTMLCanvasElement | null>>
   inlineEditorEl: Readonly<ShallowRef<HTMLTextAreaElement | null>>
-  modelValue: Ref<BoundingBox[]>
+  modelValue: Ref<unknown, BoundingBox[]>
   widgetId: MaybeRefOrGetter<WidgetId>
   alwaysShowActive?: boolean
   maxBoxes?: number
@@ -115,7 +115,7 @@ export function useBoundingBoxes(
   const widthValue = computed(() => dimWidget('width') ?? 1024)
   const heightValue = computed(() => dimWidget('height') ?? 1024)
 
-  function regionsWithinLimit(boxes: readonly unknown[]) {
+  function regionsWithinLimit(boxes: unknown) {
     return fromBoundingBoxes(boxes, widthValue.value, heightValue.value).slice(
       0,
       maxBoxes
@@ -695,7 +695,7 @@ export function useBoundingBoxes(
     inlineEditor.value = null
   }
 
-  function adoptExternalValue(boxes: BoundingBox[]) {
+  function adoptExternalValue(boxes: unknown) {
     if (drawing.value) return
     const current = toBoundingBoxes(
       state.value.regions,
