@@ -254,7 +254,7 @@ describe('golden fixture pipeline', () => {
       'Comfy.Templates.SelectedRunsOn': [],
       'Comfy.Templates.SortBy': 'newest'
     }
-    vi.spyOn(settingStore, 'set').mockResolvedValue(undefined)
+    vi.spyOn(settingStore, 'set').mockResolvedValue({ status: 'saved' })
   })
 
   it.for([
