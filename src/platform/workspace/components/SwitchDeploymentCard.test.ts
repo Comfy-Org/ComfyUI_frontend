@@ -130,17 +130,24 @@ describe('SwitchDeploymentCard', () => {
     )
   })
 
-  it('puts focus on its title, so a stray key press switches nothing', () => {
-    renderCard()
+  it('puts focus on its title, so a stray key press switches nothing', async () => {
+    const { pick, user } = renderCard()
+    const title = screen.getByRole('heading', {
+      name: 'Run this workflow on a Custom Build'
+    })
 
-    expect(
-      screen.getByRole('heading', {
-        name: 'Run this workflow on a Custom Build'
-      })
-    ).toHaveAttribute('autofocus')
+    expect(title).toHaveAttribute('autofocus')
     expect(screen.getByRole('button', { name: 'Switch' })).not.toHaveAttribute(
       'autofocus'
     )
+
+    title.focus()
+    expect(title).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await user.keyboard(' ')
+
+    expect(confirmUnsavedWorkBeforeSwitch).not.toHaveBeenCalled()
+    expect(pick).not.toHaveBeenCalled()
   })
 
   it('switches to the chosen deployment once unsaved work is settled', async () => {
