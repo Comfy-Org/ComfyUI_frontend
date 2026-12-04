@@ -1,7 +1,9 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { buildFailureLine } from '@/platform/workspace/platformFrame/buildFailureLine'
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { forgetBuildModels } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
@@ -70,6 +72,7 @@ export function noticeBuildReady(
   { switchTo, reload }: ReadyActions
 ) {
   const toast = useToast()
+  forgetBuildModels(build.releaseId)
   if (build.kind === 'new') {
     toast.success(
       t('platformFrame.readyNew', named(build), { escapeParameter: false }),
@@ -142,7 +145,10 @@ export function noticeBuildFailed(
 ) {
   useToast().error(failureTitle(build, failure.failed), {
     id,
-    description: failure.reason || undefined,
+    description:
+      failure.failed === 'build-failed'
+        ? buildFailureLine(failure.reason)
+        : failure.reason || undefined,
     action: { label: t('platformFrame.viewDetails'), onClick: viewDetails }
   })
 }

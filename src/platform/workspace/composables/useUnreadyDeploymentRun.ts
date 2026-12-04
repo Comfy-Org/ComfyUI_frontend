@@ -83,5 +83,5 @@ export function useUnreadyDeploymentRun() {
     return true
   }
 
-  return { unreadyReason, openSwitcherInsteadOfRun }
+  return { isSwitcherOnScreen, unreadyReason, openSwitcherInsteadOfRun }
 }
