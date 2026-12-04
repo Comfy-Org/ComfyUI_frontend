@@ -115,12 +115,14 @@ import {
   usePlatformFrameStore
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
+const pickStore = useDeploymentPickStore()
 const {
   session,
   contentHeight,
@@ -176,9 +178,14 @@ watch(
 watch(
   () => store.isResumable(),
   (resumable) => {
-    if (resumable) store.resume()
+    if (resumable) store.followListed()
   },
   { immediate: true }
+)
+
+watch(
+  () => pickStore.deployments,
+  () => store.followListed()
 )
 
 function dismissWhenClosed(open: boolean) {

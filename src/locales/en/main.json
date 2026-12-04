@@ -2156,6 +2156,7 @@
     "autoregressive": "autoregressive",
     "z-image": "z-image",
     "shader": "shader",
+    "model_state": "model_state",
     "trellis": "trellis",
     "mesh": "mesh",
     "texturing": "texturing",
@@ -2219,6 +2220,7 @@
     "VEED": "VEED",
     "Veo": "Veo",
     "Vidu": "Vidu",
+    "Viggle": "Viggle",
     "Wan": "Wan",
     "WaveSpeed": "WaveSpeed",
     "testing": "testing"
@@ -2302,6 +2304,7 @@
     "MHR_POSE_DATA": "MHR_POSE_DATA",
     "MODEL": "MODEL",
     "MODEL_PATCH": "MODEL_PATCH",
+    "MODEL_STATE": "MODEL_STATE",
     "MODEL_TASK_ID": "MODEL_TASK_ID",
     "MOGE_GEOMETRY": "MOGE_GEOMETRY",
     "MOGE_MODEL": "MOGE_MODEL",
@@ -2787,6 +2790,7 @@
     "dropFileError": "Unable to process dropped item: {error}",
     "failedToRegisterSubgraph": "Failed to register subgraph",
     "assetDropFailed": "Unable to load the dropped asset",
+    "altDropHint": "Tip: hold Alt (Option on Mac) while dropping to add the file as a Load node instead of opening its workflow.",
     "missingMediaVerificationFailed": "Failed to verify missing media. Some inputs may not be shown in the Issues tab.",
     "missingModelVerificationFailed": "Failed to verify missing models. Some models may not be shown in the Issues tab.",
     "interrupted": "Execution has been interrupted",
@@ -4596,6 +4600,20 @@
     "nothingChanged": "Nothing changed: {deployment} still runs v{version}.",
     "nothingChangedNoVersion": "Nothing changed: {deployment} still runs as before.",
     "updateUnfinished": "{deployment} didn't finish updating to v{version}.",
+    "buildFailure": {
+      "repositoryNotFound": "Couldn't find {repository}. Check the address and that the repository is public.",
+      "versionNotFound": "{pack} has no version {version}.",
+      "packUnavailable": "Couldn't fetch {pack}.",
+      "repositoryPrivate": "A custom node's GitHub repository is missing or private.",
+      "commitMissing": "A custom node is pinned to a commit its repository doesn't have.",
+      "dependencies": "The custom nodes' dependencies couldn't be installed together.",
+      "download": "A custom node or model couldn't be downloaded.",
+      "comfyuiStart": "ComfyUI didn't start with these custom nodes.",
+      "nodeTest": "A custom node failed its test.",
+      "packageIndex": "The Python package index was down. Try again in a few minutes.",
+      "tooLong": "The build took too long and was stopped.",
+      "stopped": "The build was stopped."
+    },
     "viewDetails": "View details",
     "updateShortcut": "Press E to update it."
   },
@@ -4752,11 +4770,6 @@
       "placeholderUnknown": "Select media...",
       "maxSelectionReached": "Maximum selection limit reached",
       "thumbnailSize": "Thumbnail size",
-      "thumbnailSizes": {
-        "compact": "Compact",
-        "standard": "Standard",
-        "large": "Large"
-      },
       "topResult": "Top result: {result}"
     },
     "valueControl": {
@@ -5315,6 +5328,8 @@
     "feedbackTooltip": "Feedback",
     "freeTierRuns": "{available} / {MAX_AVAILABLE} runs left",
     "freeTierPartner": "Partner nodes need a paid plan",
+    "freeTierMaxDuration": "max @:subscription.maxDuration.free each",
+    "freeTierMaxDurationHint": "Each run stops after @:subscription.maxDuration.free and still counts as a run",
     "partnerRunGate": {
       "signInCaption": "Partner nodes require an account",
       "signInToRun": "Sign in to run"
@@ -5717,6 +5732,8 @@
     "addToDeploymentBuild": "Add these to {deployment}'s build on Platform, then deploy a new version.",
     "editBuildOnPlatform": "Edit build on Platform",
     "addMissingItems": "Add missing items to Build",
+    "buildingVersion": "Building v{version}",
+    "deployingVersion": "Deploying v{version}",
     "openBuildsOnPlatform": "Open Builds on Platform",
     "addMissingModelsToBuild": "Add the missing models to the build",
     "severityCountsStatus": "{errors} blocking, {setup} setup required",

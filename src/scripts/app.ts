@@ -27,6 +27,7 @@ import { setBackendNodeText, st, t } from '@/i18n'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
 import { registerApp } from '@/scripts/appRegistry'
+import { markAltDropUsed, showAltDropHint } from '@/scripts/altDropHint'
 import {
   clipspace,
   copyToClipspace,
@@ -729,6 +730,15 @@ export class ComfyApp implements IComfyApp {
           }
 
           this.positionNodes(createdNodes)
+          if (dropAsMedia) {
+            markAltDropUsed()
+          } else if (
+            activatedByDrop &&
+            files.length === 1 &&
+            totalMedia === 1
+          ) {
+            showAltDropHint()
+          }
         } finally {
           workspace.spinner = false
           reportActiveWorkflowIfCurrent(activatedByDrop)
@@ -960,6 +970,7 @@ export class ComfyApp implements IComfyApp {
       )
     }
     if (previous) unregisterDomWidgets(previous)
+    this.emptyWorkflowReturn?.dispose()
     this.rootGraphInternal = graph
     registerDomWidgets(graph)
     this.canvas.setGraph(graph)
@@ -1008,6 +1019,48 @@ export class ComfyApp implements IComfyApp {
       fit: () => this.fitViewUnlessGraphInView(graph)
     })
     this.scheduleCameraRestore(graph)
+  }
+
+  private emptyWorkflowReturn?: { dispose: () => void }
+
+  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
+  frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
+    this.emptyWorkflowReturn?.dispose()
+    const { ds } = this.canvas
+    const scale = ds.scale
+    const [x, y] = ds.offset
+    const cameraMoved = () =>
+      ds.scale !== scale || ds.offset[0] !== x || ds.offset[1] !== y
+    const isCurrent = () =>
+      this.emptyWorkflowReturn === armed &&
+      this.rootGraphInternal === graph &&
+      this.canvas.graph === graph
+    const frame = () =>
+      useCanvasScheduler().schedule({
+        key: 'empty-workflow-return-camera',
+        element: this.canvasEl,
+        isCurrent,
+        run: () => {
+          armed.dispose()
+          if (cameraMoved()) return
+          this.fitViewUnlessGraphInView(graph)
+          this.canvas.setDirty(true, true)
+        }
+      })
+    const onNodeAdded = () => {
+      if (!isCurrent()) return armed.dispose()
+      requestAnimationFrame(frame)
+    }
+    const armed = {
+      dispose: () => {
+        graph.events.removeEventListener('node:added', onNodeAdded)
+        if (this.emptyWorkflowReturn === armed)
+          this.emptyWorkflowReturn = undefined
+      }
+    }
+    this.emptyWorkflowReturn = armed
+    graph.events.addEventListener('node:added', onNodeAdded)
+    if (graph.nodes.length > 0) requestAnimationFrame(frame)
   }
 
   private fitViewUnlessGraphInView(graph: LGraph): void {

@@ -141,11 +141,13 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
+import { markAltDropUsed, showAltDropHint } from './altDropHint'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/scripts/altDropHint'))
 
 const {
   mockExtensionService,
@@ -2902,6 +2904,29 @@ describe('ComfyApp', () => {
       assert(node && 'subgraph' in node)
       expect(node.subgraph).toBe(firstSubgraph)
       expect(node.subgraph).not.toBe(secondSubgraph)
+    })
+
+    it('cancels framing an empty workflow once the user leaves it', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      const left = new LGraph()
+      left.add(new LGraphNode('Note'))
+      Reflect.set(app, 'rootGraphInternal', left)
+      Reflect.set(mockCanvas, 'graph', left)
+      const schedule = vi.spyOn(useCanvasScheduler(), 'schedule')
+      onTestFinished(() => schedule.mockRestore())
+
+      app.frameNodesArrivingInEmptyWorkflow(left)
+      app.activateRootGraph(new LGraph())
+      app.activateRootGraph(left)
+      Reflect.set(mockCanvas, 'graph', left)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      const framing = schedule.mock.calls
+        .map(([task]) => task)
+        .filter((task) => task.key === 'empty-workflow-return-camera')
+      expect(framing).toHaveLength(1)
+      expect(framing[0].isCurrent?.()).toBe(false)
     })
 
     it('lets the set-graph hash publish when an API import replaces an owned root', async () => {
@@ -8392,6 +8417,89 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => {
         expect(calls).toEqual(['file:workflow.json', 'media:plain.png'])
+      })
+    })
+
+    describe('Alt-drop hint', () => {
+      function openWorkflowFromDrop() {
+        return vi
+          .spyOn(app, 'handleFile')
+          .mockImplementation(async (_file, _source, options) => {
+            const collect = Object.getOwnPropertySymbols(options ?? {})
+              .map((key) => Reflect.get(options ?? {}, key))
+              .find((value) => typeof value === 'function')
+            collect?.(
+              new ComfyWorkflow({
+                path: 'workflows/ComfyUI_00001_.json',
+                modified: 0,
+                size: 0
+              })
+            )
+          })
+      }
+
+      beforeEach(() => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        vi.spyOn(app, 'handleFileList').mockResolvedValue()
+        addScopedDropHandler()
+      })
+
+      it('hints at Alt after a dropped image opens its workflow', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(showAltDropHint).toHaveBeenCalledOnce())
+        expect(handleFile).toHaveBeenCalledOnce()
+        expect(markAltDropUsed).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a dropped workflow JSON opens', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('workflow.json', 'application/json')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a plain image becomes a Load node', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('photo.png', 'image/png')
+        ])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('retires the hint once the user Alt-drops', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+
+        document.dispatchEvent(createDropEvent({ altKey: true }))
+
+        await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
+        expect(showAltDropHint).not.toHaveBeenCalled()
       })
     })
 
