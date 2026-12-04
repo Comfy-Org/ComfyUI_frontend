@@ -78,12 +78,13 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     deploymentId: string,
     status: WorkspaceDeployment['status']
   ) {
-    const isNewHold = !isHeld(deploymentId)
+    const now = Date.now()
+    const isNewHold = !isHeldAt(heldStatuses.value, deploymentId, now)
     heldStatuses.value = withHeldStatus(
       heldStatuses.value,
       deploymentId,
       status,
-      Date.now()
+      now
     )
     if (!isNewHold) return
     clearTimeout(holdTimers.get(deploymentId))
@@ -91,6 +92,7 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
       deploymentId,
       setTimeout(() => {
         holdTimers.delete(deploymentId)
+        heldStatuses.value = releaseHeldStatuses(heldStatuses.value, Date.now())
         void load()
       }, DEPLOYMENT_LISTING_CACHE_MS)
     )

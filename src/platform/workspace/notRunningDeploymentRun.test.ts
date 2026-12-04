@@ -197,15 +197,16 @@ describe('handledNotRunningDeployment', () => {
     })
   })
 
-  it('stops showing the hold once its window has passed, even before a listing answers', async () => {
+  it('stops showing the hold once its window has passed, even when the listing then fails', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
-
-    vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS)
+    expect(statusOf(PICKED)).toBe('stopped')
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
       new Error('offline')
     )
-    await useDeploymentPickStore().load()
+
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_CACHE_MS)
 
     expect(statusOf(PICKED)).toBe('ready')
     expect(useDeploymentPickStore().isHeld(PICKED)).toBe(false)
