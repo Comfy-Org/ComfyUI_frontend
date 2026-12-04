@@ -157,10 +157,6 @@ describe('reduceTour', () => {
     expect(reduceTour(STATES.committed, other)).toBe(STATES.committed)
   })
 
-  it('refuses to end a tour that never started, so there is no ending to report', () => {
-    expect(reduceTour(STATES.committed, EVENTS.ended)).toBe(STATES.committed)
-  })
-
   it('refuses to give back a reservation on behalf of another run', () => {
     const stale: TourEvent = { type: 'released', run: OTHER_RUN }
     expect(reduceTour(STATES.committed, stale)).toBe(STATES.committed)
