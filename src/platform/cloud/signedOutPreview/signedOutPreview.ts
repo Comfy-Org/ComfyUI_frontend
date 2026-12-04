@@ -9,12 +9,17 @@ import { ref } from 'vue'
 import type { LocationQuery } from 'vue-router'
 
 import { safeSessionStorage } from '@/base/storage/safeStorage'
+import {
+  SIGNED_IN_RETURN_KEY,
+  markGuestReturn,
+  sharePath,
+  signUpPath
+} from '@/platform/cloud/signedOutPreview/guestHandoff'
 import { api } from '@/scripts/api'
 
 const PREVIEW_MARKER = 'preview'
 const ADMISSION_TIMEOUT_MS = 10_000
 const ADMITTED_SHARE_KEY = 'Comfy.SignedOutPreview.ShareId'
-const SIGNED_IN_RETURN_KEY = 'Comfy.SignedOutPreview.ReturnShareId'
 
 type ProbeOutcome = 'listed' | 'unlisted' | 'failed'
 
@@ -117,14 +122,6 @@ export function guestShareFileUrl(filename: string): string | undefined {
   return isSignedOutPreview() ? guestShareFiles.get(filename) : undefined
 }
 
-function sharePath(shareId: string): string {
-  return `/?share=${encodeURIComponent(shareId)}`
-}
-
-export function signUpPath(shareId: string): string {
-  return `/cloud/signup?previousFullPath=${encodeURIComponent(encodeURIComponent(sharePath(shareId)))}`
-}
-
 export function opensAsAppForGuest(
   workflow: ComfyWorkflowJSON,
   {
@@ -140,7 +137,7 @@ function leaveGuestViewFor(path: (shareId: string) => string): boolean {
   const shareId = admittedShareId.value
   if (!shareId) return false
   safeSessionStorage.removeItem(ADMITTED_SHARE_KEY)
-  safeSessionStorage.setItem(SIGNED_IN_RETURN_KEY, shareId)
+  markGuestReturn(shareId)
   window.location.assign(path(shareId))
   return true
 }

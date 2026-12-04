@@ -10,9 +10,14 @@ import { z } from 'zod'
 import { safeSessionStorage } from '@/base/storage/safeStorage'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
+  LANDING_DRAFT_KEY,
+  storeLandingDraft
+} from '@/platform/cloud/signedOutPreview/guestHandoff'
+import {
   guestReturnPending,
   isSignedOutPreview
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { workflowExampleSource } from '@/platform/cloud/signedOutPreview/workflowExamples'
 import type { LinearInput } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
@@ -21,20 +26,10 @@ import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp, useAppModeStore } from '@/stores/appModeStore'
 import { getWidgetIdForNode } from '@/utils/litegraphUtil'
 
-const DRAFT_KEY = 'Comfy.SharedAppLanding.Draft'
 const TEXT_WIDGET_TYPES = new Set(['customtext', 'textarea'])
 const SETTING_NAMES = ['duration', 'aspect_ratio', 'ratio', 'resolution']
 const MAX_SETTINGS = 2
 const UPLOAD_NODE = /^Load(Image|Video)/
-
-const WORKFLOW_EXAMPLES: Readonly<
-  Record<string, { template: string; model: string }>
-> = {
-  'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e': {
-    template: 'video_minimax_h3_i2v',
-    model: 'MiniMax H3'
-  }
-}
 
 const zDraft = z.object({
   shareId: z.string(),
@@ -97,12 +92,9 @@ export function releaseSplash() {
 export function workflowExample(
   workflowId: string | undefined
 ): WorkflowExample | undefined {
-  const example = workflowId ? WORKFLOW_EXAMPLES[workflowId] : undefined
-  if (!example) return undefined
-  return {
-    src: api.fileURL(`/templates/${example.template}-1.webp`),
-    model: example.model
-  }
+  const source = workflowExampleSource(workflowId)
+  if (!source) return undefined
+  return { src: api.fileURL(source.path), model: source.model }
 }
 
 function shortName(widget: IBaseWidget): string {
@@ -158,12 +150,11 @@ export function saveLandingDraft() {
       return widget ? [[id, widget.value]] : []
     })
   )
-  const draft: Draft = { shareId, values }
-  safeSessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  storeLandingDraft({ shareId, values })
 }
 
 function readDraft(): Draft | null {
-  const raw = safeSessionStorage.getItem(DRAFT_KEY)
+  const raw = safeSessionStorage.getItem(LANDING_DRAFT_KEY)
   if (!raw) return null
   try {
     const parsed = zDraft.safeParse(JSON.parse(raw))
@@ -175,7 +166,7 @@ function readDraft(): Draft | null {
 
 function takeDraft(shareId: string): Draft | null {
   const draft = readDraft()
-  safeSessionStorage.removeItem(DRAFT_KEY)
+  safeSessionStorage.removeItem(LANDING_DRAFT_KEY)
   return draft?.shareId === shareId ? draft : null
 }
 

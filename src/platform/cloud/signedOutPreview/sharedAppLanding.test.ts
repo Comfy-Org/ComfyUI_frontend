@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { storeLandingDraft } from '@/platform/cloud/signedOutPreview/guestHandoff'
 import {
   guestReturnPending,
   isSignedOutPreview
@@ -314,6 +315,22 @@ describe('the draft kept across sign-up', () => {
     })
 
     expect(promptWidget(again)?.value).toBe('a mouse')
+  })
+  it('restores an edit the lite page kept before sign-up', () => {
+    storeLandingDraft({
+      shareId: 'share1',
+      values: { [idOf(2, 'prompt')]: 'a mouse from the lite page' }
+    })
+    vi.mocked(isSignedOutPreview).mockReturnValue(false)
+    const signedInNode = makeNode(2, 'MiniMaxH3ImageToVideo', [prompt])
+    graph.nodes = [signedInNode]
+
+    openSharedAppLanding(payload(), {
+      narrowScreen: true,
+      returningGuest: true
+    })
+
+    expect(promptWidget(signedInNode)?.value).toBe('a mouse from the lite page')
   })
 })
 

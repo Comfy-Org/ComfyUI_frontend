@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#171718" />
+  </head>
+  <body class="lite-body-root">
+    <main class="lite-page" hidden>
+      <header class="lite-header">
+        <h1 class="lite-title"></h1>
+      </header>
+      <div class="lite-example" data-testid="lite-example">
+        <img class="lite-fill" alt="" />
+        <span class="lite-badge"></span>
+      </div>
+      <div class="lite-fields"></div>
+      <footer class="lite-footer">
+        <button type="button" class="lite-run" data-testid="lite-run">
+          <svg class="lite-run-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 3l14 9-14 9z" />
+          </svg>
+          Run
+        </button>
+      </footer>
+    </main>
+    <template data-input="text">
+      <label class="lite-field">
+        <span class="lite-label"></span>
+        <textarea class="lite-text"></textarea>
+      </label>
+    </template>
+    <template data-input="image">
+      <div class="lite-field">
+        <span class="lite-label"></span>
+        <img class="lite-media" alt="" />
+      </div>
+    </template>
+    <template data-input="video">
+      <div class="lite-field">
+        <span class="lite-label"></span>
+        <video class="lite-media" muted playsinline preload="metadata"></video>
+      </div>
+    </template>
+    <template data-input="value">
+      <div class="lite-field">
+        <span class="lite-label"></span>
+        <span class="lite-value"></span>
+      </div>
+    </template>
+    <script
+      type="module"
+      src="/src/platform/cloud/signedOutPreview/lite/main.ts"
+    ></script>
+  </body>
+</html>

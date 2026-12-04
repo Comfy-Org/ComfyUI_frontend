@@ -1,0 +1,180 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Mock } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import {
+  LANDING_DRAFT_KEY,
+  SIGNED_IN_RETURN_KEY
+} from '@/platform/cloud/signedOutPreview/guestHandoff'
+import { openLite } from '@/platform/cloud/signedOutPreview/lite/liteLandingView'
+
+const GRAPH_ID = 'e3f2b845-8f2c-4b5a-9caf-eac1029d3e7e'
+const PROMPT_ID = `${GRAPH_ID}:105:prompt`
+
+const SHARE = {
+  share_id: 'share1',
+  name: 'Mouse to video',
+  assets: [
+    { name: 'mouse.png', preview_url: 'https://storage.example/b/7a83.png' }
+  ],
+  workflow_json: {
+    id: GRAPH_ID,
+    nodes: [
+      {
+        id: 114,
+        type: 'LoadImage',
+        inputs: [{ name: 'image', type: 'COMBO', widget: { name: 'image' } }],
+        widgets_values: ['7a83.png']
+      },
+      {
+        id: 105,
+        type: 'MiniMaxH3',
+        inputs: [
+          { name: 'prompt', type: 'STRING', widget: { name: 'prompt' } }
+        ],
+        widgets_values: ['a mouse']
+      }
+    ],
+    extra: {
+      linearData: {
+        inputs: [
+          [114, 'image'],
+          [105, 'prompt']
+        ]
+      }
+    }
+  }
+}
+
+function server({ share = 200, session = 401, body = SHARE as unknown } = {}) {
+  return vi.fn<typeof fetch>(async (input) => {
+    if (String(input) === '/api/auth/session')
+      return new Response('{}', { status: session })
+    return new Response(share === 200 ? JSON.stringify(body) : '{}', {
+      status: share
+    })
+  })
+}
+
+const LITE_HTML = readFileSync(join(process.cwd(), 'lite.html'), 'utf8')
+
+function loadLitePage() {
+  const page = new DOMParser().parseFromString(LITE_HTML, 'text/html')
+  document.body.replaceChildren(
+    ...[...page.body.children]
+      .filter((node) => node.tagName !== 'SCRIPT')
+      .map((node) => document.importNode(node, true))
+  )
+}
+
+function litePage() {
+  return document.querySelector<HTMLElement>('.lite-page')!
+}
+
+let replace: Mock<(url: string) => void>
+let assign: Mock<(url: string) => void>
+
+beforeEach(() => {
+  sessionStorage.clear()
+  document.title = ''
+  loadLitePage()
+  replace = vi.fn<(url: string) => void>()
+  assign = vi.fn<(url: string) => void>()
+  vi.stubGlobal('location', { replace, assign })
+})
+
+describe('openLite', () => {
+  it('sends a link without a share to the app with its campaign', async () => {
+    const fetchImpl = server()
+
+    await openLite(document, '?utm_source=tiktok', fetchImpl)
+
+    expect(replace).toHaveBeenCalledWith('/?utm_source=tiktok')
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it.for([404, 403, 500])(
+    "sends the visitor to the app's share link when the share read answers %i",
+    async (status) => {
+      await openLite(
+        document,
+        '?share=share1&utm_source=tiktok',
+        server({ share: status })
+      )
+
+      expect(replace).toHaveBeenCalledWith('/?share=share1&utm_source=tiktok')
+      expect(litePage().hidden).toBe(true)
+    }
+  )
+
+  it('sends a signed-in visitor to the app with the share', async () => {
+    await openLite(
+      document,
+      '?share=share1&utm_campaign=h3',
+      server({ session: 200 })
+    )
+
+    expect(replace).toHaveBeenCalledWith('/?share=share1&utm_campaign=h3')
+    expect(litePage().hidden).toBe(true)
+  })
+
+  it('draws the title, the example, the picture and the prompt', async () => {
+    await openLite(document, '?share=share1', server())
+
+    expect(replace).not.toHaveBeenCalled()
+    expect(litePage().hidden).toBe(false)
+    expect(document.querySelector('h1')?.textContent).toBe('Mouse to video')
+    expect(document.title).toBe('Mouse to video')
+    expect(
+      document
+        .querySelector('[data-testid="lite-example"] img')
+        ?.getAttribute('src')
+    ).toBe('/templates/video_minimax_h3_i2v-1.webp')
+    expect(litePage().textContent).toContain('Made with MiniMax H3')
+    expect(document.querySelector('.lite-media')?.getAttribute('src')).toBe(
+      'https://storage.example/b/7a83.png'
+    )
+    expect(document.querySelector('textarea')?.value).toBe('a mouse')
+  })
+
+  it('draws no example for a workflow without one', async () => {
+    const body = {
+      ...SHARE,
+      workflow_json: { ...SHARE.workflow_json, id: 'another-workflow' }
+    }
+
+    await openLite(document, '?share=share1', server({ body }))
+
+    expect(litePage().hidden).toBe(false)
+    expect(
+      document.querySelector('[data-testid="lite-example"] img')
+    ).toBeNull()
+    expect(litePage().textContent).not.toContain('Made with')
+  })
+
+  it('keeps the edit and goes to sign-up on Run', async () => {
+    await openLite(document, '?share=share1&utm_source=tiktok', server())
+    const prompt = document.querySelector('textarea')!
+    prompt.value = 'a glowing mouse'
+    prompt.dispatchEvent(new Event('input'))
+
+    document
+      .querySelector<HTMLButtonElement>('[data-testid="lite-run"]')!
+      .click()
+
+    expect(JSON.parse(sessionStorage.getItem(LANDING_DRAFT_KEY)!)).toEqual({
+      shareId: 'share1',
+      values: { [PROMPT_ID]: 'a glowing mouse' }
+    })
+    expect(sessionStorage.getItem(SIGNED_IN_RETURN_KEY)).toBe('share1')
+    expect(assign).toHaveBeenCalledOnce()
+    const url = new URL(
+      assign.mock.lastCall?.[0] ?? '',
+      'https://cloud.example'
+    )
+    expect(url.pathname).toBe('/cloud/signup')
+    expect(url.searchParams.get('share')).toBe('share1')
+    expect(url.searchParams.get('utm_source')).toBe('tiktok')
+  })
+})

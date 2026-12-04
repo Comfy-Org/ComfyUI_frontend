@@ -791,6 +791,12 @@ export default defineConfig({
       }
     },
     rolldownOptions: {
+      ...(DISTRIBUTION === 'cloud' && {
+        input: {
+          index: resolve(import.meta.dirname, 'index.html'),
+          lite: resolve(import.meta.dirname, 'lite.html')
+        }
+      }),
       treeshake: {
         manualPureFunctions: [
           'console.clear',
