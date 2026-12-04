@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
+
 import { badgeShows, useCanvasSnippetStore } from './canvasSnippetStore'
 
 const SAMPLER = [{ id: '3', title: 'KSampler' }]
@@ -114,4 +116,43 @@ describe('canvas snippets of the main chat', () => {
       expect(badgeShows(store.snippets[0])).toBe(true)
     }
   )
+
+  it('queues a send while the chat is busy, in the panel queue, and starts it when the chat is free', () => {
+    const store = useCanvasSnippetStore()
+    const queue = useAgentPromptQueueStore()
+    store.ask('Make it sharper', SAMPLER)
+    const queued = store.ask('Tighten the output', OUTPUT)
+
+    expect(queued.status).toBe('queued')
+    expect(badgeShows(queued)).toBe(true)
+    expect(queue.items.map((item) => item.text)).toEqual(['Tighten the output'])
+    expect(queue.items[0].nodes.map((node) => node.title)).toEqual([
+      'VAE Decode',
+      'Save Image'
+    ])
+    expect(store.exchangeOf(queued).question).toBe('Tighten the output')
+    expect(store.entries).toHaveLength(2)
+
+    vi.advanceTimersByTime(2500)
+
+    const started = store.snippets.find((s) => s.nodeIds[0] === '8')!
+    expect(started.status).toBe('working')
+    expect(queue.items).toHaveLength(0)
+    expect(store.entries.at(-2)).toMatchObject({ text: 'Tighten the output' })
+  })
+
+  it('takes a queued message out of the queue and its badge off the canvas, from the card or the panel', () => {
+    const store = useCanvasSnippetStore()
+    const queue = useAgentPromptQueueStore()
+    store.ask('Make it sharper', SAMPLER)
+    const fromCard = store.ask('One', OUTPUT)
+    const fromPanel = store.ask('Two', [{ id: '6', title: 'Prompt' }])
+
+    store.removeQueued(fromCard.id)
+    queue.deleteItem(queue.items[0].id)
+
+    expect(queue.items).toHaveLength(0)
+    expect(store.snippets.map((s) => s.id)).not.toContain(fromCard.id)
+    expect(store.snippets.map((s) => s.id)).not.toContain(fromPanel.id)
+  })
 })

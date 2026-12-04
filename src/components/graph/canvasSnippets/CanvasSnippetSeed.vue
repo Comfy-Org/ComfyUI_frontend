@@ -22,24 +22,33 @@ const SEEDS: { status: SnippetStatus; question: string }[] = [
   { status: 'failed', question: 'Why is this failing?' }
 ]
 
-function seedAll(): void {
+const asSnippetNodes = (group: readonly LGraphNode[]) =>
+  group.map((node) => ({ id: String(node.id), title: node.title || node.type }))
+
+function frame(groups: readonly LGraphNode[][]): void {
   const lg = canvasStore.getCanvas()
-  const nodes: LGraphNode[] = lg.graph?.nodes ?? []
-  const groups = seedGroups(nodes, SEEDS.length)
-  store.clear()
-  groups.forEach((group, i) =>
-    store.seed(
-      SEEDS[i].question,
-      group.map((node) => ({
-        id: String(node.id),
-        title: node.title || node.type
-      })),
-      SEEDS[i].status
-    )
-  )
   lg.deselectAll()
   const bounds = createBounds(groups.flat())
   if (bounds) lg.animateToBounds(bounds)
+}
+
+function seedQueued(): void {
+  const nodes: LGraphNode[] = canvasStore.getCanvas().graph?.nodes ?? []
+  const [working, queued] = seedGroups(nodes, 2)
+  if (!working || !queued) return
+  store.clear()
+  store.seedQueued(asSnippetNodes(working), asSnippetNodes(queued))
+  frame([working, queued])
+}
+
+function seedAll(): void {
+  const nodes: LGraphNode[] = canvasStore.getCanvas().graph?.nodes ?? []
+  const groups = seedGroups(nodes, SEEDS.length)
+  store.clear()
+  groups.forEach((group, i) =>
+    store.seed(SEEDS[i].question, asSnippetNodes(group), SEEDS[i].status)
+  )
+  frame(groups)
 }
 </script>
 
@@ -53,6 +62,9 @@ function seedAll(): void {
     }}</span>
     <Button size="sm" variant="secondary" @click="seedAll">
       {{ t('agent.canvasSnippets.seedStates') }}
+    </Button>
+    <Button size="sm" variant="secondary" @click="seedQueued">
+      {{ t('agent.canvasSnippets.seedQueued') }}
     </Button>
     <Button size="sm" variant="muted-textonly" @click="store.clear()">
       {{ t('agent.canvasSnippets.clear') }}

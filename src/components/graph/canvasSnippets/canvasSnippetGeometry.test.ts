@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { badgePoint, clusterBadges } from './canvasSnippetGeometry'
+import { badgePoint, clusterBadges, placeCard } from './canvasSnippetGeometry'
 
 const VIEW = { scale: 2, offset: [10, 0] as const, origin: { x: 100, y: 50 } }
 
@@ -33,5 +33,27 @@ describe('canvas snippet badges', () => {
       { ids: ['a', 'b'], x: 0, y: 0 },
       { ids: ['c'], x: 200, y: 0 }
     ])
+  })
+
+  it.for([
+    {
+      name: 'right of its badge when there is room',
+      others: [],
+      at: { x: 440, y: 100 }
+    },
+    {
+      name: 'below its badge when the right would cover another badge',
+      others: [{ x: 600, y: 110, width: 32, height: 32 }],
+      at: { x: 132, y: 140 }
+    }
+  ])('opens the card $name', ({ others, at }) => {
+    expect(
+      placeCard(
+        { x: 400, y: 100, width: 32, height: 32 },
+        { width: 300, height: 200 },
+        { width: 2000, height: 1000 },
+        others
+      )
+    ).toEqual(at)
   })
 })

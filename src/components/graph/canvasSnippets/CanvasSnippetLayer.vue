@@ -2,9 +2,10 @@
 import {
   useElementBounding,
   useEventListener,
+  useElementSize,
   useIntervalFn
 } from '@vueuse/core'
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
@@ -23,9 +24,9 @@ import CanvasSnippetBadge from './CanvasSnippetBadge.vue'
 import CanvasSnippetCard from './CanvasSnippetCard.vue'
 import CanvasSnippetSeed from './CanvasSnippetSeed.vue'
 import type { ScreenPoint } from './canvasSnippetGeometry'
-import { badgePoint, clusterBadges } from './canvasSnippetGeometry'
+import { badgePoint, clusterBadges, placeCard } from './canvasSnippetGeometry'
 
-const BADGE = 28
+const BADGE = 32
 const CARD_GAP = 8
 const CARD_WIDTH = 320
 const CLUSTER_BELOW_SCALE = 0.5
@@ -34,7 +35,14 @@ const READ_POLL_MS = 400
 const READ_MARGIN = 24
 const FIND_RETRY_MS = 16
 const PANEL_SETTLE_MS = 250
-const STATUS_ORDER = ['needsYou', 'failed', 'working', 'done'] as const
+const STATUS_ORDER = [
+  'needsYou',
+  'failed',
+  'working',
+  'queued',
+  'done'
+] as const
+const CARD_HEIGHT_GUESS = 220
 
 const { t } = useI18n()
 const store = useCanvasSnippetStore()
@@ -119,21 +127,25 @@ function onBadge(snippets: readonly CanvasSnippet[]): void {
   store.openId = store.openId === snippet.id ? null : snippet.id
 }
 
+const cardEl = useTemplateRef<HTMLElement>('cardEl')
+const { height: cardHeight } = useElementSize(cardEl)
+
 const open = computed(() => {
   const snippet = store.snippets.find((s) => s.id === store.openId)
   const point = snippet && placed.value.find((p) => p.snippet === snippet)
   if (!snippet || !point) return undefined
-  const right = point.point.x + BADGE + CARD_GAP
-  const left =
-    right + CARD_WIDTH + CARD_GAP <= window.innerWidth
-      ? right
-      : point.point.x - CARD_WIDTH - CARD_GAP
-  return {
-    snippet,
-    x: left,
-    y: point.point.y,
-    ...store.exchangeOf(snippet)
-  }
+  const box = (at: ScreenPoint) => ({ ...at, width: BADGE, height: BADGE })
+  const others = badges.value
+    .filter((badge) => !badge.ids.includes(snippet.id))
+    .map(box)
+  const at = placeCard(
+    box(point.point),
+    { width: CARD_WIDTH, height: cardHeight.value || CARD_HEIGHT_GUESS },
+    { width: window.innerWidth, height: window.innerHeight },
+    others,
+    CARD_GAP
+  )
+  return { snippet, ...at, ...store.exchangeOf(snippet) }
 })
 
 watch(
@@ -240,15 +252,18 @@ async function openInChat(snippet: CanvasSnippet): Promise<void> {
     </CanvasSnippetAnchor>
 
     <CanvasSnippetAnchor v-if="open" :x="open.x" :y="open.y">
-      <CanvasSnippetCard
-        :snippet="open.snippet"
-        :question="open.question"
-        :reply="open.reply"
-        @close="close"
-        @open-in-chat="openInChat(open.snippet)"
-        @follow-up="(text) => open && store.followUp(open.snippet.id, text)"
-        @answer="(askId, optionId) => store.answer(askId, [optionId])"
-      />
+      <div ref="cardEl">
+        <CanvasSnippetCard
+          :snippet="open.snippet"
+          :question="open.question"
+          :reply="open.reply"
+          @close="close"
+          @open-in-chat="openInChat(open.snippet)"
+          @follow-up="(text) => open && store.followUp(open.snippet.id, text)"
+          @answer="(askId, optionId) => store.answer(askId, [optionId])"
+          @remove="store.removeQueued(open.snippet.id)"
+        />
+      </div>
     </CanvasSnippetAnchor>
     <CanvasSnippetSeed />
   </div>

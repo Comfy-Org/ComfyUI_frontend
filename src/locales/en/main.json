@@ -7117,6 +7117,7 @@
       "badge": "Agent reply about {nodes}: {status}",
       "cluster": "{count} agent replies here",
       "status": {
+        "queued": "queued",
         "working": "working",
         "done": "finished, not read",
         "needsYou": "needs your answer",
@@ -7127,6 +7128,8 @@
       "reply": "Reply in the chat",
       "thinking": "Thinking…",
       "youChose": "You chose {choice}",
+      "queuedNote": "Queued. It sends when the agent is free.",
+      "seedQueued": "A working, B queued",
       "devSeed": "Snippets (dev)",
       "seedStates": "Seed 4 states",
       "clear": "Clear"

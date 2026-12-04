@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   openInChat: []
   followUp: [text: string]
   answer: [askId: string, optionId: string]
+  remove: []
 }>()
 
 const { t } = useI18n()
@@ -43,7 +45,8 @@ const chosen = computed(() => {
   const options = ask.value.type === 'askUser' ? ask.value.options : []
   return options.find((o) => o.id === resolution.selected[0])?.label ?? ''
 })
-const busy = computed(() => snippet.status === 'working')
+const queued = computed(() => snippet.status === 'queued')
+const busy = computed(() => snippet.status === 'working' || queued.value)
 
 function send(): void {
   if (!draft.value.trim() || busy.value) return
@@ -99,12 +102,37 @@ onUnmounted(() => unregisterEscape?.())
 
     <p
       data-testid="canvas-snippet-question"
-      class="m-0 self-end rounded-lg bg-secondary px-2.5 py-1.5 text-sm"
+      :class="
+        cn(
+          'm-0 self-end rounded-lg bg-secondary px-2.5 py-1.5 text-sm',
+          queued && 'text-muted-foreground'
+        )
+      "
     >
       {{ question }}
     </p>
 
     <div
+      v-if="queued"
+      data-testid="canvas-snippet-queued"
+      class="flex items-center gap-1.5 text-xs text-muted-foreground"
+    >
+      <i aria-hidden="true" class="icon-[lucide--clock] size-3.5" />
+      <span class="flex-1">{{ t('agent.canvasSnippets.queuedNote') }}</span>
+      <Button
+        type="button"
+        variant="muted-textonly"
+        size="icon-sm"
+        :tooltip="t('agent.queue.delete')"
+        :aria-label="t('agent.queue.delete')"
+        @click="emit('remove')"
+      >
+        <i aria-hidden="true" class="icon-[lucide--trash-2] size-3.5" />
+      </Button>
+    </div>
+
+    <div
+      v-if="!queued"
       data-testid="canvas-snippet-reply"
       class="flex max-h-60 flex-col gap-2 overflow-y-auto"
     >

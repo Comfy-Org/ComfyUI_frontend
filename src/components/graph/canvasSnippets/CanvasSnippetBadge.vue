@@ -19,18 +19,27 @@ const {
 const emit = defineEmits<{ open: [] }>()
 
 const ICON: Record<SnippetStatus, string> = {
+  queued: 'icon-[lucide--clock] text-muted-foreground',
   working:
     'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin',
   done: 'icon-[lucide--check] text-success',
   needsYou: 'icon-[lucide--circle-help] text-warning',
   failed: 'icon-[lucide--circle-alert] text-destructive'
 }
+
+const DOT: Record<SnippetStatus, string> = {
+  queued: 'bg-muted-foreground',
+  working: 'bg-muted-foreground',
+  done: 'bg-success',
+  needsYou: 'bg-warning',
+  failed: 'bg-destructive'
+}
 </script>
 
 <template>
   <Button
     variant="secondary"
-    size="unset"
+    size="md"
     data-testid="canvas-snippet-badge"
     :data-status="status"
     :data-count="count"
@@ -38,7 +47,7 @@ const ICON: Record<SnippetStatus, string> = {
     :aria-expanded="expanded"
     :class="
       cn(
-        'pointer-events-auto relative size-7 rounded-full rounded-bl-none border border-border shadow-md motion-safe:animate-in motion-safe:fade-in',
+        'pointer-events-auto relative min-w-8 border border-border shadow-lg motion-safe:animate-in motion-safe:fade-in',
         expanded && 'ring-2 ring-primary'
       )
     "
@@ -52,10 +61,7 @@ const ICON: Record<SnippetStatus, string> = {
       :class="
         cn(
           'absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background',
-          status === 'needsYou' && 'bg-warning',
-          status === 'failed' && 'bg-destructive',
-          status === 'done' && 'bg-success',
-          status === 'working' && 'bg-muted-foreground'
+          DOT[status]
         )
       "
     />

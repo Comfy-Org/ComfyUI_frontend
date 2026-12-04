@@ -3,6 +3,7 @@ import { computed, shallowRef } from 'vue'
 
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { SelectedNode } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 
@@ -110,6 +111,24 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     references: WorkflowReference[]
   ): PromptQueueItem {
     const item = captureItem(allocateId(), text, attachments, references)
+    dispatch({ type: 'enqueued', item })
+    return item
+  }
+
+  /** Queues a message asked from the canvas, with the nodes it is about. */
+  function enqueueNodeAsk(
+    text: string,
+    nodes: SelectedNode[]
+  ): PromptQueueItem {
+    const item: PromptQueueItem = {
+      id: allocateId(),
+      text,
+      attachments: [],
+      prompt: { text, references: [] },
+      references: [],
+      nodes: [...nodes],
+      target: panel.selectedWorkflow
+    }
     dispatch({ type: 'enqueued', item })
     return item
   }
@@ -245,6 +264,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     editingId,
     nextItem,
     enqueueFromComposer,
+    enqueueNodeAsk,
     begin,
     release,
     finish,

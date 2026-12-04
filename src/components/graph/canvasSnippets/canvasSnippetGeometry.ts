@@ -64,3 +64,49 @@ export function clusterBadges(
   }
   return clusters
 }
+
+/** A box on screen, in CSS px. */
+export interface ScreenBox {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const overlaps = (a: ScreenBox, b: ScreenBox) =>
+  a.x < b.x + b.width &&
+  b.x < a.x + a.width &&
+  a.y < b.y + b.height &&
+  b.y < a.y + a.height
+
+/**
+ * Where a snippet card goes next to its badge: right of it, else below it,
+ * left of it, then above it, taking the first place that stays on screen and
+ * covers no other badge.
+ */
+export function placeCard(
+  badge: ScreenBox,
+  card: { width: number; height: number },
+  viewport: { width: number; height: number },
+  otherBadges: readonly ScreenBox[],
+  gap = 8
+): ScreenPoint {
+  const candidates: ScreenPoint[] = [
+    { x: badge.x + badge.width + gap, y: badge.y },
+    { x: badge.x + badge.width - card.width, y: badge.y + badge.height + gap },
+    { x: badge.x - card.width - gap, y: badge.y },
+    { x: badge.x + badge.width - card.width, y: badge.y - gap - card.height }
+  ]
+  const onScreen = (p: ScreenPoint) =>
+    p.x >= gap &&
+    p.y >= gap &&
+    p.x + card.width <= viewport.width - gap &&
+    p.y + card.height <= viewport.height - gap
+  const clear = (p: ScreenPoint) =>
+    !otherBadges.some((other) => overlaps({ ...p, ...card }, other))
+  return (
+    candidates.find((p) => onScreen(p) && clear(p)) ??
+    candidates.find(onScreen) ??
+    candidates[0]
+  )
+}

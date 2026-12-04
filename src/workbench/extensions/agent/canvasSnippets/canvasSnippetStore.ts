@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -9,6 +9,7 @@ import type {
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { createAssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import type { ConversationEntry } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 
 import type { FakeOutcome } from './fakeSnippetAgent'
 import {
@@ -18,7 +19,12 @@ import {
 } from './fakeSnippetAgent'
 
 /** Where a snippet's exchange stands. */
-export type SnippetStatus = 'working' | 'done' | 'needsYou' | 'failed'
+export type SnippetStatus =
+  | 'queued'
+  | 'working'
+  | 'done'
+  | 'needsYou'
+  | 'failed'
 
 /** A node a snippet is about. */
 export interface SnippetNode {
@@ -35,6 +41,8 @@ export interface CanvasSnippet {
   replyTurnId: TurnId
   status: SnippetStatus
   read: boolean
+  queueItemId?: string
+  queuedText?: string
 }
 
 const THINK_MS = 700
@@ -46,6 +54,7 @@ const setKey = (ids: readonly string[]) => [...ids].sort().join(',')
 /** Whether a snippet's badge shows: while working or waiting on you, and until its result is read. */
 export function badgeShows(snippet: Pick<CanvasSnippet, 'status' | 'read'>) {
   return (
+    snippet.status === 'queued' ||
     snippet.status === 'working' ||
     snippet.status === 'needsYou' ||
     !snippet.read
@@ -62,6 +71,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   const openId = ref<string | null>(null)
   const highlightedTurnIds = ref<TurnId[]>([])
   const timers = new Set<ReturnType<typeof setTimeout>>()
+  const queue = useAgentPromptQueueStore()
   let counter = 0
   let highlightToken = 0
 
@@ -93,6 +103,8 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     const question = entries.value.find(
       (entry) => entry.role === 'user' && entry.id === snippet.userTurnId
     )
+    if (snippet.status === 'queued')
+      return { question: snippet.queuedText ?? '', reply: undefined }
     return {
       question: question?.role === 'user' ? question.text : '',
       reply: replyOf(snippet)
@@ -129,7 +141,77 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     if (!live || !message) return
     message.streaming = false
     live.status = status
+    pump()
   }
+
+  const busy = () =>
+    snippets.value.some((snippet) => snippet.status === 'working')
+
+  function upsert(next: CanvasSnippet): CanvasSnippet {
+    snippets.value = [
+      ...snippets.value.filter((snippet) => snippet.id !== next.id),
+      next
+    ]
+    return find(next.id) ?? next
+  }
+
+  function enqueue(text: string, nodes: readonly SnippetNode[]): CanvasSnippet {
+    const item = queue.enqueueNodeAsk(
+      text,
+      nodes.map((node) => ({ id: node.id, title: node.title }))
+    )
+    const nodeIds = nodes.map((node) => node.id)
+    const sameNodes = snippets.value.find(
+      (snippet) =>
+        setKey(snippet.nodeIds) === setKey(nodeIds) &&
+        snippet.status !== 'working'
+    )
+    return upsert({
+      id: sameNodes?.id ?? `snippet-${item.id}`,
+      nodeIds,
+      nodeTitles: nodes.map((node) => node.title),
+      userTurnId: nextTurnId('queued'),
+      replyTurnId: nextTurnId('queued-reply'),
+      status: 'queued',
+      read: false,
+      queueItemId: item.id,
+      queuedText: text
+    })
+  }
+
+  function pump(): void {
+    if (busy()) return
+    const next = queue.nextItem
+    const owner = next
+      ? snippets.value.find((snippet) => snippet.queueItemId === next.id)
+      : undefined
+    if (!next || !owner) return
+    queue.begin(next.id)
+    queue.finish(next.id)
+    start(next.text, next.nodes)
+  }
+
+  /** Takes a queued message out of the main chat's queue, and its snippet off the canvas. */
+  function removeQueued(id: string): void {
+    const snippet = find(id)
+    if (snippet?.status !== 'queued' || !snippet.queueItemId) return
+    queue.deleteItem(snippet.queueItemId)
+    snippets.value = snippets.value.filter((s) => s.id !== id)
+    if (openId.value === id) openId.value = null
+  }
+
+  watch(
+    () => queue.items.map((item) => item.id).join(),
+    () => {
+      const queued = new Set(queue.items.map((item) => item.id))
+      snippets.value = snippets.value.filter(
+        (snippet) =>
+          snippet.status !== 'queued' ||
+          (snippet.queueItemId !== undefined && queued.has(snippet.queueItemId))
+      )
+    },
+    { flush: 'sync' }
+  )
 
   function play(snippet: CanvasSnippet, outcome: FakeOutcome): void {
     later(THINK_MS, () =>
@@ -182,7 +264,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     const existing = snippets.value.find(
       (snippet) => setKey(snippet.nodeIds) === setKey(nodeIds)
     )
-    const next: CanvasSnippet = {
+    return upsert({
       id: existing?.id ?? `snippet-${userTurnId}`,
       nodeIds,
       nodeTitles,
@@ -190,16 +272,18 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
       replyTurnId,
       status: 'working',
       read: false
-    }
-    snippets.value = [
-      ...snippets.value.filter((snippet) => snippet.id !== next.id),
-      next
-    ]
-    return find(next.id) ?? next
+    })
   }
 
-  /** Sends a question about these nodes into the main chat; the fake agent answers it. */
+  /**
+   * Sends a question about these nodes into the main chat; the fake agent
+   * answers it. While the chat is busy it waits in the chat's prompt queue.
+   */
   function ask(text: string, nodes: readonly SnippetNode[]): CanvasSnippet {
+    return busy() ? enqueue(text, nodes) : start(text, nodes)
+  }
+
+  function start(text: string, nodes: readonly SnippetNode[]): CanvasSnippet {
     const snippet = startExchange(text, nodes)
     play(
       snippet,
@@ -259,11 +343,7 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
   /** Counts a snippet's result as read, so its badge goes. */
   function markRead(id: string): void {
     const snippet = find(id)
-    if (
-      snippet &&
-      snippet.status !== 'working' &&
-      snippet.status !== 'needsYou'
-    )
+    if (snippet && (snippet.status === 'done' || snippet.status === 'failed'))
       snippet.read = true
   }
 
@@ -322,8 +402,19 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     snippet.status = status
   }
 
+  /** Seeds one snippet working and a second waiting behind it in the queue, for review. */
+  function seedQueued(
+    working: readonly SnippetNode[],
+    queued: readonly SnippetNode[]
+  ): void {
+    seed('Make it sharper', working, 'working')
+    enqueue('Tighten the prompt', queued)
+  }
+
   /** Drops the prototype chat and every snippet. */
   function clear(): void {
+    for (const snippet of snippets.value)
+      if (snippet.queueItemId) queue.deleteItem(snippet.queueItemId)
     for (const timer of timers) clearTimeout(timer)
     timers.clear()
     entries.value = []
@@ -344,7 +435,9 @@ export const useCanvasSnippetStore = defineStore('canvasSnippets', () => {
     answer,
     markRead,
     highlight,
+    removeQueued,
     seed,
+    seedQueued,
     clear
   }
 })
