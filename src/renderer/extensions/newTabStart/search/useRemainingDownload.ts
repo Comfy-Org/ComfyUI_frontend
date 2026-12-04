@@ -33,6 +33,7 @@ function requirementsFailed(
     surface: 'graph',
     errorType: 'new_tab_template_requirements_failed',
     level: 'warning',
+    sentryMode: 'once_per_page',
     tags: { reason },
     context: { template: name }
   })

@@ -90,7 +90,8 @@ describe('useRemainingDownload', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'new_tab_template_requirements_failed'
+        errorType: 'new_tab_template_requirements_failed',
+        sentryMode: 'once_per_page'
       })
     )
   })
