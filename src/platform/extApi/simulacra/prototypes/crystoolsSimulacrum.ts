@@ -1,8 +1,11 @@
+import { t } from '@/platform/extApi/schema'
+import { defineCommand, defineSetting } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   DocumentUid,
   ExtensionActivate,
   JsonValue,
+  NodeId,
   ThemeTokens,
   TopBarBadgePatch,
   WidgetBinding
@@ -388,14 +391,21 @@ async function fetchBackendTelemetry(
   }
 }
 
-function setupTelemetryMonitor(ctx: ComfyExtensionContext): void {
-  ctx.settings.declare({
-    id: 'crystools.monitor.simulate',
+const SIMULATE_MONITOR_SETTING = defineSetting(
+  'crystools.monitor.simulate',
+  t.boolean({
     name: 'Simulate Telemetry When Backend Monitor Is Offline',
-    type: 'boolean',
-    defaultValue: true,
-    category: ['Crystools (Sim)', 'Monitor']
+    category: ['Crystools (Sim)', 'Monitor'],
+    default: true
   })
+)
+
+const REFRESH_MONITOR_CMD = defineCommand('crystools.refreshMonitor', {
+  label: 'Crystools: Refresh Telemetry Monitor'
+})
+
+function setupTelemetryMonitor(ctx: ComfyExtensionContext): void {
+  ctx.settings.register(SIMULATE_MONITOR_SETTING)
 
   let simStep = 0
   let lastLiveAt = 0
@@ -448,15 +458,11 @@ function setupTelemetryMonitor(ctx: ComfyExtensionContext): void {
     }
   })
 
-  ctx.commands.register({
-    id: 'crystools.refreshMonitor',
-    label: 'Crystools: Refresh Telemetry Monitor',
-    run: runManualRefresh
-  })
+  ctx.commands.register(REFRESH_MONITOR_CMD, runManualRefresh)
 
   const tick = () => {
     if (ctx.signal.aborted) return
-    const allowSim = ctx.settings.get('crystools.monitor.simulate') !== false
+    const allowSim = ctx.settings.get(SIMULATE_MONITOR_SETTING)
     if (!allowSim || Date.now() - lastLiveAt < LIVE_FRESHNESS_MS) return
     simStep += 1
     applySample(nextSimulatedTelemetry(simStep))
@@ -471,22 +477,46 @@ function setupTelemetryMonitor(ctx: ComfyExtensionContext): void {
 
 function setupExecutionTimingOverlays(ctx: ComfyExtensionContext): void {
   const lastMarkByDoc = new Map<DocumentUid, number>()
+  const startedAtByNode = new Map<NodeId, number>()
 
   ctx.queue.onAfterRun(({ docUid }) => {
     lastMarkByDoc.set(docUid, Date.now())
   })
 
-  ctx.queue.onNodeExecuted(({ docUid, nodeId, output }) => {
-    const now = Date.now()
+  ctx.queue.onNodeExecuting(({ nodeId, at }, present) => {
+    startedAtByNode.set(nodeId, at)
+    present.setBadge(nodeId, 'exec-time', {
+      text: '…',
+      tone: 'active',
+      slot: 'header'
+    })
+  })
+
+  ctx.queue.onNodeExecuted(({ docUid, nodeId, at, output }, present) => {
+    const now = at ?? Date.now()
     const reported = extractReportedDurationMs(output)
+    const nodeStart = startedAtByNode.get(nodeId)
+    startedAtByNode.delete(nodeId)
     const previousMark = lastMarkByDoc.get(docUid)
     const durationMs =
-      reported ?? (previousMark !== undefined ? now - previousMark : 0)
+      reported ??
+      (nodeStart !== undefined
+        ? now - nodeStart
+        : previousMark !== undefined
+          ? now - previousMark
+          : 0)
     lastMarkByDoc.set(docUid, now)
 
-    ctx.nodes.setStatus(docUid, nodeId, {
-      level: durationMs >= SLOW_NODE_WARNING_MS ? 'warning' : 'info',
-      text: formatDurationMs(durationMs)
+    const formatted = formatDurationMs(durationMs)
+    const isSlow = durationMs >= SLOW_NODE_WARNING_MS
+    present.setStatus(nodeId, {
+      level: isSlow ? 'warning' : 'info',
+      text: formatted
+    })
+    present.setBadge(nodeId, 'exec-time', {
+      text: formatted,
+      tone: isSlow ? 'warn' : 'ok',
+      slot: 'header'
     })
   })
 
@@ -505,18 +535,24 @@ function setupExecutionTimingOverlays(ctx: ComfyExtensionContext): void {
     }
   })
 
-  ctx.signal.addEventListener('abort', () => lastMarkByDoc.clear(), {
-    once: true
-  })
+  ctx.signal.addEventListener(
+    'abort',
+    () => {
+      lastMarkByDoc.clear()
+      startedAtByNode.clear()
+    },
+    { once: true }
+  )
 }
 
-/** Simulacrum of ComfyUI-Crystools built strictly on `@comfyorg/ext`. */
+/** Simulacrum of ComfyUI-Crystools built on Proposal H (`@comfyorg/ext`). */
 export const activateCrystoolsSimulacrum: ExtensionActivate = (ctx) => {
   setupTelemetryMonitor(ctx)
   setupExecutionTimingOverlays(ctx)
 
   ctx.widgets.defineType('CRYSTOOLS_IMAGE_COMPARE', {
     sizing: { minHeight: 168, grow: true },
+    interaction: { captureDrag: true },
     serialize: false,
     defaultValue: serializeCompareState(DEFAULT_COMPARE_STATE),
     render: renderImageCompareWidget

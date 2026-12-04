@@ -1,3 +1,4 @@
+import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   AssetMetadata,
   CompletionItem,
@@ -246,13 +247,41 @@ function resolveCatalogMetadata(filename: string): AssetMetadata | undefined {
   }
 }
 
-/** Simulacrum of ComfyUI-Lora-Manager built strictly on `@comfyorg/ext`. */
+const INSERT_DEFAULT_LORA_CMD = defineCommand('loraManager.insertDefault', {
+  label: 'LoRA Manager: Notify Active Catalog'
+})
+
+/** Simulacrum of ComfyUI-Lora-Manager built on Proposal H (`@comfyorg/ext`). */
 export const activateLoraManagerSimulacrum: ExtensionActivate = (ctx) => {
+  ctx.defs.setTypeColor('LORA_STACK', '#a855f7')
+
   ctx.widgets.defineType('LORA_STACK', {
     sizing: { minHeight: 108, grow: true },
+    interaction: { captureDrag: true },
     serialize: false,
     defaultValue: serializeStack(DEFAULT_STACK),
     render: renderLoraStackWidget
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const stackWidget = node.widgets.find((w) => w.type === 'LORA_STACK')
+    if (!stackWidget) return undefined
+    const activeCount = readStack(stackWidget.value).filter(
+      (entry) => entry.enabled
+    ).length
+    return {
+      slots: {
+        lora_stack: { color: '#a855f7', shape: 'box' }
+      },
+      badges: [
+        {
+          id: 'active-loras',
+          text: `${activeCount} LoRA${activeCount === 1 ? '' : 's'}`,
+          tone: activeCount > 0 ? 'info' : 'neutral',
+          slot: 'header'
+        }
+      ]
+    }
   })
 
   ctx.editors.registerCompletionProvider({
@@ -263,12 +292,36 @@ export const activateLoraManagerSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
+  ctx.editors.registerTextCommand({
+    id: 'lora-quick-insert',
+    keybinding: 'Ctrl+Shift+L',
+    inputTypes: ['STRING'],
+    apply(input) {
+      const first = CATALOG_LORAS[0]
+      const tag = `<lora:${first.alias}:${first.defaultStrength}>`
+      const next =
+        input.text.slice(0, input.selectionStart) +
+        tag +
+        input.text.slice(input.selectionEnd)
+      const caret = input.selectionStart + tag.length
+      return { text: next, selectionStart: caret, selectionEnd: caret }
+    }
+  })
+
   ctx.assets.registerMetadataProvider({
     id: 'lora-metadata',
     folders: ['loras', 'checkpoints'],
     async getMetadata(_folder, filename) {
       return resolveCatalogMetadata(filename)
     }
+  })
+
+  ctx.commands.register(INSERT_DEFAULT_LORA_CMD, () => {
+    ctx.ui.notify({
+      severity: 'info',
+      summary: 'LoRA Manager Catalog',
+      detail: `${CATALOG_LORAS.length} catalog LoRAs available (Ctrl+Shift+L to insert).`
+    })
   })
 
   ctx.ui.addSidebarTab({
@@ -301,6 +354,17 @@ export const activateLoraManagerSimulacrum: ExtensionActivate = (ctx) => {
       signal.addEventListener('abort', () => wrap.remove(), { once: true })
     }
   })
+
+  ctx.present.appChrome(() => ({
+    topBarBadges: [
+      {
+        id: 'lora-manager-chrome',
+        text: `${CATALOG_LORAS.length} LoRAs`,
+        tone: 'info',
+        tooltip: 'LoRA Manager Proposal H presentation chrome'
+      }
+    ]
+  }))
 
   ctx.ui.addTopBarBadge({
     id: 'lora-manager-sim',

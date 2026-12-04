@@ -1,3 +1,5 @@
+import { t } from '@/platform/extApi/schema'
+import { defineComponent } from '@/platform/extApi/tokens'
 import type {
   DocumentReader,
   ExtensionActivate,
@@ -12,8 +14,6 @@ interface AudioRegionValue {
   readonly endSec: number
   readonly durationSec: number
 }
-
-type AudioSourceMeta = Readonly<Record<string, string | number>>
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
 const WAVEFORM_WIDTH = 240
@@ -357,17 +357,15 @@ function isAudioFile(file: {
   return AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext))
 }
 
-function parseAudioSourceMeta(raw: unknown): AudioSourceMeta | undefined {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return undefined
-  }
-  const record = raw as Record<string, unknown>
-  if (typeof record.filename !== 'string') return undefined
-  const out: Record<string, string | number> = { filename: record.filename }
-  if (typeof record.mimeType === 'string') out.mimeType = record.mimeType
-  if (typeof record.bytes === 'number') out.bytes = record.bytes
-  return out
-}
+const AUDIO_SOURCE_COMPONENT = defineComponent('audioRegion.source', {
+  target: 'node',
+  persist: true,
+  schema: t.object({
+    filename: t.string(),
+    mimeType: t.string(),
+    bytes: t.number({ min: 0 })
+  })
+})
 
 function estimateAudioDurationSec(byteLength: number): number {
   const estimated = Math.max(1, byteLength / 16_000)
@@ -395,19 +393,31 @@ function buildDroppedWidgetPatch(
   return patch
 }
 
-/** Simulacrum of audio trim & drop workflows built strictly on `@comfyorg/ext`. */
+/** Simulacrum of audio trim & drop workflows built on Proposal H (`@comfyorg/ext`). */
 export const activateAudioRegionSimulacrum: ExtensionActivate = (ctx) => {
-  const audioSource = ctx.components.define({
-    key: 'audioRegion.source',
-    target: 'node',
-    parse: parseAudioSourceMeta,
-    persist: true
-  })
+  ctx.components.register(AUDIO_SOURCE_COMPONENT)
 
   ctx.widgets.defineType('AUDIO_REGION_TRIM', {
     sizing: { minHeight: 142, grow: true },
+    interaction: { captureDrag: true },
     defaultValue: serializeAudioRegion(DEFAULT_REGION),
     render: renderAudioRegionWidget
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const trimWidget = node.widgets.find((w) => w.type === 'AUDIO_REGION_TRIM')
+    if (!trimWidget) return undefined
+    const region = readAudioRegion(trimWidget.value)
+    return {
+      badges: [
+        {
+          id: 'audio-span',
+          text: `${region.startSec.toFixed(1)}–${region.endSec.toFixed(1)}s`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
   })
 
   ctx.rules.registerNodeDropHandler({
@@ -417,7 +427,7 @@ export const activateAudioRegionSimulacrum: ExtensionActivate = (ctx) => {
       const widgetPatch = buildDroppedWidgetPatch(doc, nodeId, file)
       const hasWidgetPatch = Object.keys(widgetPatch).length > 0
       const result = doc.edit((tx) => {
-        const draft = tx.node(nodeId).set(audioSource, {
+        const draft = tx.node(nodeId).set(AUDIO_SOURCE_COMPONENT, {
           filename: file.name,
           mimeType: file.type || 'audio/octet-stream',
           bytes: file.size

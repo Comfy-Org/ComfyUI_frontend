@@ -1,3 +1,5 @@
+import { t } from '@/platform/extApi/schema'
+import { defineComponent, defineNodeSpec } from '@/platform/extApi/tokens'
 import type {
   ExtensionActivate,
   JsonValue,
@@ -117,9 +119,29 @@ function migrateLegacyKvState(
   return parseKvState(legacy.vhs_kv)
 }
 
-/** Simulacrum of ComfyUI-VideoHelperSuite built strictly on `@comfyorg/ext`. */
+const VHS_KV_STATE = defineComponent('vhs.kvState', {
+  target: 'node',
+  persist: true,
+  schema: t.custom<Record<string, string>>(parseKvState),
+  migrateLegacy: migrateLegacyKvState
+})
+
+const VHS_VIDEO_COMBINE_SPEC = defineNodeSpec('VHS_VideoCombine', {
+  widgets: {
+    format: t.enum(['video/h264-mp4', 'image/gif', 'image/webp'], {
+      default: 'video/h264-mp4'
+    }),
+    crf: t.number({ min: 0, max: 51, default: 19 }),
+    loop_count: t.number({ min: 0, max: 100, default: 0 })
+  },
+  outputs: ['VHS_FILENAMES']
+})
+
+/** Simulacrum of ComfyUI-VideoHelperSuite built on Proposal H (`@comfyorg/ext`). */
 export const activateVhsSimulacrum: ExtensionActivate = (ctx) => {
   const activeAnalyses = new Set<string>()
+  ctx.components.register(VHS_KV_STATE)
+  ctx.defs.setTypeColor('VHS_FILENAMES', '#22c55e')
 
   ctx.widgets.defineType('VHS_VIDEO_INFO', {
     sizing: { minHeight: 72 },
@@ -132,12 +154,31 @@ export const activateVhsSimulacrum: ExtensionActivate = (ctx) => {
     render: renderVideoInfoWidget
   })
 
-  ctx.components.define({
-    key: 'vhs.kvState',
-    target: 'node',
-    parse: parseKvState,
-    migrateLegacy: migrateLegacyKvState,
-    persist: true
+  ctx.present.forNode(VHS_VIDEO_COMBINE_SPEC, (node) => {
+    const { format } = node.widgets
+    return {
+      slots: {
+        VHS_FILENAMES: { color: '#22c55e', shape: 'box' }
+      },
+      widgets: {
+        crf:
+          format === 'image/gif' ? { state: 'hidden' } : { state: 'visible' },
+        loop_count:
+          format === 'video/h264-mp4'
+            ? { state: 'disabled', reason: 'MP4 containers ignore loop_count' }
+            : { state: 'visible' }
+      }
+    }
+  })
+
+  ctx.queue.onNodeExecuted((event, present) => {
+    const gifs = event.output.gifs
+    if (!Array.isArray(gifs) || gifs.length === 0) return
+    present.setBadge(event.nodeId, 'vhs-output', {
+      text: `${gifs.length} clip${gifs.length === 1 ? '' : 's'}`,
+      tone: 'ok',
+      slot: 'header'
+    })
   })
 
   ctx.documents.registerImporter({

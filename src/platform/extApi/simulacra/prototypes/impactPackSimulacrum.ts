@@ -1,3 +1,4 @@
+import { defineCommand } from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   CompletionItem,
@@ -290,9 +291,29 @@ function handleDetectorProgressPayload(
   }
 }
 
-/** Simulacrum of ComfyUI-Impact-Pack built strictly on `@comfyorg/ext`. */
+const REFRESH_WILDCARDS_CMD = defineCommand('impact.refreshWildcards', {
+  label: 'Impact Pack: Refresh Wildcards',
+  scope: 'global'
+})
+
+function expandWildcardTokens(
+  text: string,
+  catalog: readonly WildcardCatalogEntry[]
+): string {
+  return text.replace(/__([a-z0-9_-]+)__/gi, (full, name: string) => {
+    const match = catalog.find(
+      (entry) => entry.name.toLowerCase() === name.toLowerCase()
+    )
+    if (!match) return full
+    const firstChoice = match.sample.split(',')[0]?.trim()
+    return firstChoice || full
+  })
+}
+
+/** Simulacrum of ComfyUI-Impact-Pack built on Proposal H (`@comfyorg/ext`). */
 export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
   const catalog: WildcardCatalogEntry[] = [...DEFAULT_WILDCARDS]
+  ctx.defs.setTypeColor('SEGS', '#f97316')
 
   async function refreshWildcards(): Promise<void> {
     const refreshed = await ctx.defs.refresh()
@@ -319,6 +340,15 @@ export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
+  ctx.queue.registerPromptTransform({
+    id: 'impact-wildcard-expand',
+    stage: 'expand',
+    transform({ value }) {
+      if (typeof value !== 'string' || !value.includes('__')) return value
+      return expandWildcardTokens(value, catalog)
+    }
+  })
+
   ctx.widgets.defineType('IMPACT_WILDCARD_PICKER', {
     sizing: { minHeight: 96, grow: true },
     serialize: false,
@@ -326,12 +356,7 @@ export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
     render: createWildcardPickerRenderer(ctx, catalog, refreshWildcards)
   })
 
-  ctx.commands.register({
-    id: 'impact.refreshWildcards',
-    label: 'Impact Pack: Refresh Wildcards',
-    scope: 'global',
-    run: refreshWildcards
-  })
+  ctx.commands.register(REFRESH_WILDCARDS_CMD, refreshWildcards)
 
   ctx.menus.addAction({
     id: 'impact-refresh-wildcards',
@@ -356,13 +381,19 @@ export const activateImpactPackSimulacrum: ExtensionActivate = (ctx) => {
     }
   })
 
-  ctx.queue.onNodeExecuted((event) => {
+  ctx.queue.onNodeExecuted((event, present) => {
     const count = readSegsCount(event.output)
     if (count === undefined) return
-    ctx.nodes.setProgress(event.docUid, event.nodeId, null)
-    ctx.nodes.setStatus(event.docUid, event.nodeId, {
+    const label = count === 1 ? '1 SEGS detected' : `${count} SEGS detected`
+    present.setProgress(event.nodeId, null)
+    present.setStatus(event.nodeId, {
       level: count > 0 ? 'info' : 'warning',
-      text: count === 1 ? '1 SEGS detected' : `${count} SEGS detected`
+      text: label
+    })
+    present.setBadge(event.nodeId, 'segs-count', {
+      text: `${count} SEGS`,
+      tone: count > 0 ? 'ok' : 'warn',
+      slot: 'header'
     })
   })
 

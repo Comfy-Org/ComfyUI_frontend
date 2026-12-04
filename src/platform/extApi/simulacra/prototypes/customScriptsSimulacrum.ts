@@ -1,3 +1,9 @@
+import { t } from '@/platform/extApi/schema'
+import {
+  defineCommand,
+  defineSetting,
+  defineStorage
+} from '@/platform/extApi/tokens'
 import type {
   ComfyExtensionContext,
   CompletionItem,
@@ -15,7 +21,7 @@ interface TagEntry {
   readonly detail: string
 }
 
-interface TextPreset {
+type TextPreset = {
   readonly name: string
   readonly text: string
 }
@@ -28,11 +34,37 @@ interface FeedImageItem {
   readonly url: string
 }
 
-const GRID_SIZE_SETTING = 'pysssss.gridSize'
-const FEED_MAX_ITEMS_SETTING = 'pysssss.imageFeed.maxItems'
-const PRESETS_STORAGE_KEY = 'presets.json'
 const DEFAULT_GRID_SIZE = 20
 const DEFAULT_FEED_MAX_ITEMS = 24
+
+const GRID_SIZE_TOKEN = defineSetting(
+  'pysssss.gridSize',
+  t.number({
+    name: 'Snap Grid Size (px)',
+    category: ['Custom Scripts', 'Canvas'],
+    min: 5,
+    max: 100,
+    step: 5,
+    default: DEFAULT_GRID_SIZE
+  })
+)
+
+const FEED_MAX_ITEMS_TOKEN = defineSetting(
+  'pysssss.imageFeed.maxItems',
+  t.number({
+    name: 'Image Feed Max Items',
+    category: ['Custom Scripts', 'Image Feed'],
+    min: 4,
+    max: 100,
+    step: 4,
+    default: DEFAULT_FEED_MAX_ITEMS
+  })
+)
+
+const SNAP_GRID_CMD = defineCommand('pysssss.snapSelectedToGrid', {
+  label: 'Custom Scripts: Snap Selected Nodes to Grid',
+  scope: 'canvas'
+})
 
 const TAG_CATALOG: readonly TagEntry[] = [
   { tag: 'masterpiece', category: 'danbooru', detail: 'Danbooru (2.4M)' },
@@ -72,50 +104,31 @@ const DEFAULT_PRESETS: readonly TextPreset[] = [
   }
 ]
 
+const PRESETS_STORAGE = defineStorage(
+  'presets.json',
+  t.array(
+    t.object({
+      name: t.string(),
+      text: t.string()
+    })
+  ),
+  { default: DEFAULT_PRESETS }
+)
+
 function isJsonObject(
   value: JsonValue | undefined
 ): value is Readonly<Record<string, JsonValue>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function parsePresetEntry(item: JsonValue): TextPreset | undefined {
-  if (!isJsonObject(item)) return undefined
-  if (typeof item.name !== 'string' || typeof item.text !== 'string') {
-    return undefined
-  }
-  return { name: item.name, text: item.text }
-}
-
-function parsePresetsJson(raw: string | undefined): TextPreset[] {
-  if (!raw) return [...DEFAULT_PRESETS]
-  try {
-    const parsed = JSON.parse(raw) as JsonValue
-    if (!Array.isArray(parsed)) return [...DEFAULT_PRESETS]
-    const valid: TextPreset[] = []
-    for (const item of parsed) {
-      const entry = parsePresetEntry(item)
-      if (entry) valid.push(entry)
-    }
-    return valid.length > 0 ? valid : [...DEFAULT_PRESETS]
-  } catch {
-    return [...DEFAULT_PRESETS]
-  }
-}
-
 function readGridSize(ctx: ComfyExtensionContext): number {
-  const value = ctx.settings.get(GRID_SIZE_SETTING)
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 5) {
-    return Math.round(value)
-  }
-  return DEFAULT_GRID_SIZE
+  const value = ctx.settings.get(GRID_SIZE_TOKEN)
+  return Math.max(5, Math.round(value))
 }
 
 function readFeedLimit(ctx: ComfyExtensionContext): number {
-  const value = ctx.settings.get(FEED_MAX_ITEMS_SETTING)
-  if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
-    return Math.round(value)
-  }
-  return DEFAULT_FEED_MAX_ITEMS
+  const value = ctx.settings.get(FEED_MAX_ITEMS_TOKEN)
+  return Math.max(1, Math.round(value))
 }
 
 function snapCoordinate(value: number, gridSize: number): number {
@@ -330,7 +343,7 @@ async function handleSavePreset(
   } else {
     presets.push({ name: trimmed, text: currentText })
   }
-  await ctx.storage.set(PRESETS_STORAGE_KEY, JSON.stringify(presets))
+  await ctx.storage.set(PRESETS_STORAGE, presets)
   onSaved()
   ctx.ui.notify({
     severity: 'success',
@@ -494,33 +507,17 @@ function createImageFeedPanelRenderer(
   }
 }
 
-/** Simulacrum of ComfyUI-Custom-Scripts (pysssss) built strictly on `@comfyorg/ext`. */
+/** Simulacrum of ComfyUI-Custom-Scripts (pysssss) built on Proposal H (`@comfyorg/ext`). */
 export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
   const presets: TextPreset[] = [...DEFAULT_PRESETS]
   const feedItems: FeedImageItem[] = []
   const feedListeners = new Set<() => void>()
 
-  ctx.settings.declare({
-    id: GRID_SIZE_SETTING,
-    name: 'Snap Grid Size (px)',
-    type: 'number',
-    defaultValue: DEFAULT_GRID_SIZE,
-    category: ['Custom Scripts', 'Canvas'],
-    attrs: { min: 5, max: 100, step: 5 }
-  })
+  ctx.settings.register(GRID_SIZE_TOKEN)
+  ctx.settings.register(FEED_MAX_ITEMS_TOKEN)
 
-  ctx.settings.declare({
-    id: FEED_MAX_ITEMS_SETTING,
-    name: 'Image Feed Max Items',
-    type: 'number',
-    defaultValue: DEFAULT_FEED_MAX_ITEMS,
-    category: ['Custom Scripts', 'Image Feed'],
-    attrs: { min: 4, max: 100, step: 4 }
-  })
-
-  void ctx.storage.get(PRESETS_STORAGE_KEY).then((raw) => {
-    if (ctx.signal.aborted) return
-    const loaded = parsePresetsJson(raw)
+  void ctx.storage.get(PRESETS_STORAGE).then((loaded) => {
+    if (ctx.signal.aborted || loaded.length === 0) return
     presets.splice(0, presets.length, ...loaded)
   })
 
@@ -540,7 +537,7 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     render: createPresetWidgetRenderer(ctx, presets)
   })
 
-  ctx.queue.onNodeExecuted((event) => {
+  ctx.queue.onNodeExecuted((event, present) => {
     const incoming = extractOutputImages(event.output, event.nodeId, (route) =>
       ctx.backend.assetUrl(route)
     )
@@ -550,6 +547,11 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     if (feedItems.length > limit) {
       feedItems.length = limit
     }
+    present.setBadge(event.nodeId, 'image-feed', {
+      text: `+${incoming.length} img`,
+      tone: 'ok',
+      slot: 'header'
+    })
     for (const listener of feedListeners) listener()
   })
 
@@ -557,6 +559,12 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     id: 'pysssss-image-feed',
     title: 'Image Feed (Sim)',
     render: createImageFeedPanelRenderer(ctx, feedItems, feedListeners)
+  })
+
+  ctx.commands.register(SNAP_GRID_CMD, () => {
+    const doc = ctx.documents.active()
+    if (!doc) return
+    snapSelectedNodes(ctx, doc, doc.getSelection())
   })
 
   ctx.menus.addAction({
@@ -568,17 +576,6 @@ export const activateCustomScriptsSimulacrum: ExtensionActivate = (ctx) => {
     when: (menuCtx) => menuCtx.selectedNodeIds.length > 0,
     run(menuCtx) {
       snapSelectedNodes(ctx, menuCtx.doc, menuCtx.selectedNodeIds)
-    }
-  })
-
-  ctx.commands.register({
-    id: 'pysssss.snapSelectedToGrid',
-    label: 'Custom Scripts: Snap Selected Nodes to Grid',
-    scope: 'canvas',
-    run() {
-      const doc = ctx.documents.active()
-      if (!doc) return
-      snapSelectedNodes(ctx, doc, doc.getSelection())
     }
   })
 }

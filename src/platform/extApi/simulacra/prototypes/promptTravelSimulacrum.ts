@@ -346,7 +346,13 @@ function renderScheduleWidget(
   )
 }
 
-/** Simulacrum of FizzNodes / AnimateDiff prompt-travel schedule editor on `@comfyorg/ext`. */
+function formatSchedulePromptString(rows: readonly KeyframeRow[]): string {
+  return rows
+    .map((row) => `"${row.frame}": ${JSON.stringify(row.prompt)}`)
+    .join(',\n')
+}
+
+/** Simulacrum of FizzNodes / AnimateDiff prompt-travel schedule editor on Proposal H (`@comfyorg/ext`). */
 export const activatePromptTravelSimulacrum: ExtensionActivate = (ctx) => {
   const stepCursors = new Map<string, number>()
 
@@ -356,6 +362,41 @@ export const activatePromptTravelSimulacrum: ExtensionActivate = (ctx) => {
     render(container, binding, signal) {
       renderScheduleWidget(ctx, stepCursors, container, binding, signal)
     }
+  })
+
+  ctx.present.forAllNodes((node) => {
+    const scheduleWidget = node.widgets.find(
+      (w) => w.type === 'FIZZ_PROMPT_SCHEDULE'
+    )
+    if (!scheduleWidget) return undefined
+    const rows = parseSchedule(scheduleWidget.value)
+    return {
+      badges: [
+        {
+          id: 'keyframe-count',
+          text: `${rows.length} KF`,
+          tone: 'info',
+          slot: 'header'
+        }
+      ]
+    }
+  })
+
+  ctx.queue.registerPromptTransform({
+    id: 'fizz-schedule-serialize',
+    stage: 'template',
+    transform({ widget, value }) {
+      if (widget.type !== 'FIZZ_PROMPT_SCHEDULE') return value
+      const rows = parseSchedule(value)
+      return rows.length > 0 ? formatSchedulePromptString(rows) : value
+    }
+  })
+
+  ctx.rules.onNodeDoubleClick(({ doc, nodeId }) => {
+    const node = doc.getNode(nodeId)
+    if (!node?.widgets.some((w) => w.type === 'FIZZ_PROMPT_SCHEDULE')) return
+    const rows = resolveScheduleRows(doc, nodeId)
+    applyKeyframeStepOverlay(ctx, stepCursors, doc.info.uid, nodeId, rows)
   })
 
   ctx.menus.addAction({
