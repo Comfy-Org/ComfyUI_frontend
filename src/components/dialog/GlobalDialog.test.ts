@@ -350,6 +350,37 @@ describe('GlobalDialog', () => {
     await waitFor(() => expect(overClose).toHaveFocus())
   })
 
+  it('keeps focus in the dialog underneath when it closes from the top of a stack', async () => {
+    const outside = document.createElement('button')
+    outside.textContent = 'Hand focus here'
+    document.body.append(outside)
+    onTestFinished(() => outside.remove())
+    mountDialog()
+    const store = useDialogStore()
+    const user = userEvent.setup()
+
+    store.showDialog({
+      key: 'reka-return-focus-below',
+      title: 'Settings',
+      component: Body
+    })
+    await screen.findByRole('dialog', { name: 'Settings' })
+    store.showDialog({
+      key: 'reka-return-focus-top',
+      title: 'Return focus',
+      component: Body,
+      dialogComponentProps: { returnFocusTo: () => outside }
+    })
+    await screen.findByRole('dialog', { name: 'Return focus' })
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
+    )
+    expect(outside).not.toHaveFocus()
+  })
+
   it('keeps the default focus return when returnFocusTo has nothing on screen', async () => {
     const opener = document.createElement('button')
     opener.textContent = 'Opener'

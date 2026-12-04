@@ -137,6 +137,7 @@ const NON_TEXT_INPUT_TYPES = new Set([
 function isTextField(element: Element | null): element is HTMLElement {
   return (
     element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement ||
     (element instanceof HTMLInputElement &&
       !NON_TEXT_INPUT_TYPES.has(element.type)) ||
     (element instanceof HTMLElement && element.isContentEditable)

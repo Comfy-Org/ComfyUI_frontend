@@ -11,7 +11,7 @@
       :modal="false"
       :side-offset="8"
       :class="cn(switcherMenuWidthClass, switcherMenuMotionClass)"
-      @keydown.tab="closeToTrigger"
+      @keydown.tab.prevent="closeToTrigger"
     >
       <template #trigger>
         <Button
@@ -367,15 +367,14 @@ const triggerBuildName = computed(() =>
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 
-function focusTrigger(): boolean {
-  const trigger = switcher.value?.querySelector('button')
-  trigger?.focus()
-  return !!trigger && document.activeElement === trigger
+function focusTrigger() {
+  switcher.value?.querySelector('button')?.focus()
 }
 
-function closeToTrigger(event: KeyboardEvent) {
+function closeToTrigger() {
+  if (isSwitching.value) return
   isOpen.value = false
-  if (focusTrigger()) event.preventDefault()
+  focusTrigger()
 }
 
 function createCustomDeployment() {
