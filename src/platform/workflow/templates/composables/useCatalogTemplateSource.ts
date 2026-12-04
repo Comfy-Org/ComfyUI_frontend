@@ -36,7 +36,8 @@ export async function watchCatalogTemplatesFlag(): Promise<void> {
 export function useCatalogTemplateSource() {
   function source(): TemplateSource {
     if (sessionSource) return sessionSource
-    sessionSource = isCloud && flagEnabled ? 'catalog' : 'static'
+    const forced = import.meta.env.VITE_FORCE_CATALOG_TEMPLATES === 'true'
+    sessionSource = isCloud && (flagEnabled || forced) ? 'catalog' : 'static'
     if (sessionSource === 'catalog')
       useTelemetry()?.trackCatalogTemplatesSessionStarted()
     return sessionSource
