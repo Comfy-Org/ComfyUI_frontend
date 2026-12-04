@@ -2,6 +2,9 @@ import { toRaw } from 'vue'
 import { z } from 'zod'
 import { fromZodError } from 'zod-validation-error'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
+
 import {
   BUILT_IN_THEME_PRESETS,
   DEFAULT_THEME_PRESET
@@ -23,12 +26,27 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import { applyTheme } from './applyTheme'
 import { useThemeStore } from './themeStore'
-import type { ProvidedTheme } from './themeStore'
 
 const providedThemeSchema = z.object({
   preset: themePresetSchema,
-  stylesheetUrl: z.string().optional()
+  stylesheetUrl: z
+    .string()
+    .refine((url) => parseUrl(url, document.baseURI) !== null, 'Invalid URL')
+    .optional()
 })
+
+function reportRejectedTheme(
+  source: string,
+  reason: 'invalid' | 'duplicate_id',
+  detail: string
+) {
+  reportError(new Error(`${source} provided ${detail}`), {
+    errorType: 'error_registering_provided_theme',
+    surface: 'platform',
+    level: 'warning',
+    tags: { extension: source, reason }
+  })
+}
 
 let latestThemeSwitch = 0
 let activeStylesheet: HTMLStyleElement | undefined
@@ -206,24 +224,29 @@ export const useThemeService = () => {
     }
   }
 
-  async function registerProvidedThemes(
-    source: string,
-    themes: readonly ProvidedTheme[]
-  ) {
-    const accepted = themes.flatMap((theme) => {
+  async function registerProvidedThemes(source: string, themes: unknown) {
+    const list = z.array(z.unknown()).safeParse(themes)
+    if (!list.success) {
+      reportRejectedTheme(source, 'invalid', 'themes must be an array')
+      return
+    }
+    const accepted = list.data.flatMap((theme) => {
       const parsed = providedThemeSchema.safeParse(theme)
       if (!parsed.success) {
-        console.warn(
-          `${source} provided an invalid theme`,
-          fromZodError(parsed.error).message
+        reportRejectedTheme(
+          source,
+          'invalid',
+          `invalid theme: ${fromZodError(parsed.error).message}`
         )
         return []
       }
       const { id } = parsed.data.preset
       const result = themeStore.addProvidedTheme(source, parsed.data)
       if (!result.added) {
-        console.warn(
-          `${source} provided theme ${id}, which ${result.owner} already provides`
+        reportRejectedTheme(
+          source,
+          'duplicate_id',
+          `theme ${id}, which ${result.owner} already provides`
         )
         return []
       }

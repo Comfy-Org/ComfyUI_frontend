@@ -1,10 +1,10 @@
-import { fromAny } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
 import { themeSchema } from '@comfyorg/theme-core/themePresetSchema'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -509,11 +509,29 @@ describe('useThemeService', () => {
     expect(useThemeStore().presetsLookup.dark?.name).toBe(
       BUILT_IN_THEME_PRESETS.dark.name
     )
-    expect(vi.mocked(console.warn).mock.calls).toEqual([
+    expect(vi.mocked(reportError).mock.calls).toEqual([
       [
-        'Second.Extension provided theme chalk, which First.Extension already provides'
+        new Error(
+          'Second.Extension provided theme chalk, which First.Extension already provides'
+        ),
+        {
+          errorType: 'error_registering_provided_theme',
+          surface: 'platform',
+          level: 'warning',
+          tags: { extension: 'Second.Extension', reason: 'duplicate_id' }
+        }
       ],
-      ['Second.Extension provided theme dark, which core already provides']
+      [
+        new Error(
+          'Second.Extension provided theme dark, which core already provides'
+        ),
+        {
+          errorType: 'error_registering_provided_theme',
+          surface: 'platform',
+          level: 'warning',
+          tags: { extension: 'Second.Extension', reason: 'duplicate_id' }
+        }
+      ]
     ])
   })
 
@@ -608,22 +626,60 @@ describe('useThemeService', () => {
     })
   })
 
-  it('rejects a provided theme whose stylesheet URL is not a string', async () => {
-    await useThemeService().registerProvidedThemes('Chalk.Extension', [
-      fromAny({
-        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
-        stylesheetUrl: 42
-      })
-    ])
+  it.for([
+    {
+      problem: 'a stylesheet URL that is not a string',
+      themes: [
+        {
+          preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+          stylesheetUrl: 42
+        }
+      ]
+    },
+    {
+      problem: 'a stylesheet URL that cannot be parsed',
+      themes: [
+        {
+          preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS },
+          stylesheetUrl: 'http://['
+        }
+      ]
+    },
+    {
+      problem: 'a preset without colors',
+      themes: [{ preset: { id: 'chalk', name: 'Chalk' } }]
+    },
+    {
+      problem: 'themes that are not an array',
+      themes: {
+        preset: { id: 'chalk', name: 'Chalk', colors: EMPTY_COLORS }
+      }
+    }
+  ])(
+    'leaves a theme out of the palette list and reports a warning for $problem',
+    async ({ themes }) => {
+      await useThemeService().registerProvidedThemes('Chalk.Extension', themes)
 
-    expect({
-      listed: Object.hasOwn(useThemeStore().presetsLookup, 'chalk'),
-      warned: vi.mocked(console.warn).mock.calls[0]?.[0]
-    }).toEqual({
-      listed: false,
-      warned: 'Chalk.Extension provided an invalid theme'
-    })
-  })
+      expect({
+        listed: Object.hasOwn(useThemeStore().presetsLookup, 'chalk'),
+        reports: vi
+          .mocked(reportError)
+          .mock.calls.map(([, options]) => options),
+        toasts: useToast().toasts
+      }).toEqual({
+        listed: false,
+        reports: [
+          {
+            errorType: 'error_registering_provided_theme',
+            surface: 'platform',
+            level: 'warning',
+            tags: { extension: 'Chalk.Extension', reason: 'invalid' }
+          }
+        ],
+        toasts: []
+      })
+    }
+  )
 
   it('removes a custom palette legacy shadow once the next palette omits it', async () => {
     clearRootThemeAfterTest()
