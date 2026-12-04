@@ -12,10 +12,7 @@ import { DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS } from '@/platform/workspace/a
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { waitForDeploymentListing } from '@/platform/workspace/composables/waitForDeploymentPick'
-import {
-  missingNodeTypeName,
-  nodesNeedingDeployment
-} from '@/platform/workspace/missingForDeployment'
+import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
 import {
   openWorkflowNeedsDeploymentDialog,
   preloadWorkflowNeedsDeploymentDialog
@@ -35,12 +32,6 @@ import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 /** How long the dialog waits for the compatibility check before it stays closed. */
 export const COMPATIBILITY_WAIT_MS = 3000
-
-function firstOfferFor(missingNodes: readonly MissingNodeType[]): boolean {
-  return useCustomDeploymentOfferStore().offerOnce(
-    missingNodes.map(missingNodeTypeName)
-  )
-}
 
 async function compatibilityAnswered(
   markFor: MarkFor,
@@ -99,16 +90,17 @@ async function offerCustomDeployment(
     return
   }
   if (opening === 'reopened' && !offersSwitch(markFor, checkedWorkflow)) return
-  if (!firstOfferFor(missingNodes)) return
-  await openWorkflowNeedsDeploymentDialog()
+  const offerStore = useCustomDeploymentOfferStore()
+  if (!offerStore.offerOnce()) return
+  let opened = false
+  try {
+    opened = await openWorkflowNeedsDeploymentDialog()
+  } finally {
+    if (!opened) offerStore.withdrawOffer()
+  }
 }
 
-/**
- * Shows the error overlay for the open workflow's missing nodes and, the first
- * time this page offers for them, the deployment dialog over it when it has an
- * offer. A reopened workflow gets the dialog only to switch to a build that runs
- * it; otherwise the error overlay alone makes the offer.
- */
+/** Shows the error overlay for missing nodes and, once per page, the Custom Build dialog when it has an offer. */
 export async function noticeMissingNodes(
   nodeTypes: readonly MissingNodeType[],
   markFor: MarkFor,

@@ -8,8 +8,8 @@ import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMet
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
 import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
-import type { TaskItemImpl } from '@/stores/queueStore'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import {
   getMediaTypeFromFilename,
@@ -17,6 +17,7 @@ import {
   parseFilePath
 } from '@/utils/formatUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
+import { findLast } from '@/utils/arrayUtil'
 
 /**
  * Extract asset type from tags array
@@ -135,11 +136,9 @@ export function unflattenOutputAssets(
   const grouped = [...assetsByJob.entries()].map(([job_id, assets]) => {
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
-      [...ordered]
-        .sort(byIsTemp)
-        .findLast((asset) =>
-          isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
-        ) ?? ordered.at(-1)!
+      findLast([...ordered].sort(byIsTemp), (asset) =>
+        isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
+      ) ?? ordered.at(-1)!
     return {
       ...representative,
       id: job_id,

@@ -1,16 +1,9 @@
 import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
-import type { ControlOptions } from '@/types/simplifiedWidget'
-import { isControlOption } from '@/types/simplifiedWidget'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
-
-type ValueControlMode = ControlOptions | 'increment-wrap'
-
-export function isValueControlMode(value: unknown): value is ValueControlMode {
-  return isControlOption(value) || value === 'increment-wrap'
-}
 
 export function nextValueForLinkedTarget(params: {
   target: IBaseWidget

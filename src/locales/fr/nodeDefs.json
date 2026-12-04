@@ -2350,6 +2350,156 @@
       }
     }
   },
+  "ByteDanceSeedAudio15": {
+    "description": "Générez de la parole, des dialogues avec plusieurs intervenants et des chansons avec paroles, accompagnés d'ambiance, d'effets sonores et de musique, à partir d'un seul prompt avec ByteDance Seed Audio 1.5. Clonez jusqu'à 6 voix à partir d'extraits, utilisez une voix prédéfinie ou laissez une image de personnage choisir la voix. Jusqu'à 6 minutes d'audio.",
+    "display_name": "ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Décalage de hauteur en demi-tons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Écrivez entre guillemets les mots exacts à prononcer ou à chanter ; le modèle refuse les prompts sans paroles, donc les prompts ne contenant que des effets sonores ou de la musique échouent. Décrivez les voix, l'émotion et les sons en dehors des guillemets. Référez-vous aux extraits vocaux sous la forme @Audio1, @Audio2, ... dans l'ordre des sockets. Pour définir une durée, utilisez des horodatages tels que [0.0s:5.0s] ou indiquez ce qui remplit le reste (par exemple « la musique continue jusqu'à la fin »), sinon le modèle risque de bafouiller. Jusqu'à 6 minutes."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La seed contrôle si le nœud doit être réexécuté ; les résultats sont non déterministes, quelle que soit la seed."
+      },
+      "speech_rate": {
+        "name": "speech_rate",
+        "tooltip": "Accélère (valeur positive) ou ralentit (valeur négative) la parole finale."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "name": "sous-titres",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15StemSeparation": {
+    "description": "Sépare l'audio (de 2 s à 6 min) en voix, effets sonores et musique avec ByteDance Seed Audio 1.5. Fonctionne mieux avec les dialogues, les films et les vidéos ; les chansons sont souvent refusées par le filtre de contenu de ByteDance.",
+    "display_name": "Séparation des pistes ByteDance Seed Audio 1.5",
+    "inputs": {
+      "audio": {
+        "name": "audio"
+      },
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La seed contrôle si le nœud doit être réexécuté ; les résultats sont non déterministes, quelle que soit la seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "voix",
+        "tooltip": null
+      },
+      "1": {
+        "name": "effets",
+        "tooltip": null
+      },
+      "2": {
+        "name": "musique",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoToAudio": {
+    "description": "Sonorisez une vidéo avec ByteDance Seed Audio 1.5 : parole synchronisée avec l'image, avec une ambiance, des effets sonores et une musique correspondants. Clonez jusqu'à 6 voix à partir d'extraits ou utilisez une voix prédéfinie. Renvoie la vidéo avec sa nouvelle bande-son, la bande-son seule et les sous-titres.",
+    "display_name": "Conversion vidéo en audio ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après génération"
+      },
+      "pitch_rate": {
+        "name": "pitch_rate",
+        "tooltip": "Décalage de hauteur en demi-tons."
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Écrivez entre guillemets les mots exacts à prononcer ou à chanter ; le modèle refuse les prompts sans paroles, donc les prompts ne contenant que des effets sonores ou de la musique échouent. Décrivez les voix, l'émotion et les sons en dehors des guillemets. Référez-vous aux extraits vocaux sous la forme @Audio1, @Audio2, ... dans l'ordre des sockets. Dans une vidéo où quelqu'un parle, écrivez ce que cette personne dit ; elle conserve sa propre voix. L'audio a la même durée que la vidéo."
+      },
+      "reference_mode": {
+        "name": "reference_mode"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "La seed contrôle si le nœud doit être réexécuté ; les résultats sont non déterministes, quelle que soit la seed."
+      },
+      "video": {
+        "name": "vidéo",
+        "tooltip": "De 4 secondes à 6 minutes. Les vidéos plus grandes que 1920x1080 sont redimensionnées vers le bas, et la vidéo de sortie conserve cette taille."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "sous-titres",
+        "tooltip": null
+      }
+    }
+  },
+  "ByteDanceSeedAudio15VideoTranslation": {
+    "description": "Traduisez la parole d'une vidéo dans une autre langue avec ByteDance Seed Audio 1.5, en conservant les voix des intervenants, la musique de fond et les effets sonores. Renvoie la vidéo doublée, sa nouvelle bande-son et les sous-titres dans les langues cible et d'origine.",
+    "display_name": "Traduction vidéo ByteDance Seed Audio 1.5",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "dialogue_enhancement": {
+        "name": "amélioration des dialogues",
+        "tooltip": "Augmente le volume de la voix doublée par rapport à la musique de fond."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "La graine détermine si le nœud doit être réexécuté ; les résultats ne sont pas déterministes, quelle que soit la graine."
+      },
+      "target_language": {
+        "name": "target_language"
+      },
+      "translation": {
+        "name": "traduction"
+      },
+      "video": {
+        "name": "vidéo",
+        "tooltip": "De 4 secondes à 6 minutes, avec de la parole audible. Les vidéos plus grandes que 1920x1080 sont redimensionnées vers le bas, et la vidéo de sortie conserve cette taille."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      },
+      "1": {
+        "tooltip": null
+      },
+      "2": {
+        "name": "sous-titres",
+        "tooltip": null
+      },
+      "3": {
+        "name": "sous-titres source",
+        "tooltip": null
+      }
+    }
+  },
   "ByteDanceSeedNode": {
     "description": "Générez des réponses textuelles avec les modèles Seed 2.0 de ByteDance. Fournissez une invite textuelle et, en option, une ou plusieurs images ou vidéos pour un contexte multimodal.",
     "display_name": "ByteDance Seed",
@@ -14769,6 +14919,125 @@
       }
     }
   },
+  "Magi2ImageToVideoApi": {
+    "description": "Anime une première image, ou passe d’une première image à une dernière image, pour créer une vidéo 1080p de 4 à 30 secondes avec audio natif.",
+    "display_name": "MAGI-2 Image vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio",
+        "tooltip": "auto choisit le ratio le plus proche de celui de la première image. MAGI-2 étire les images au ratio choisi."
+      },
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "first_frame": {
+        "name": "first_frame"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "last_frame": {
+        "name": "last_frame"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Modifier le seed relance le nœud ; les résultats de MAGI-2 varient même avec le même seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2ReferenceToVideoApi": {
+    "description": "Génère une vidéo 1080p de 4 à 30 secondes avec audio natif, guidée par des images, vidéos et fichiers audio de référence afin de conserver la cohérence des personnages, lieux, mouvements de caméra ou voix.",
+    "display_name": "MAGI-2 Référence vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt",
+        "tooltip": "Référez-vous aux références en tant que @Image1, @Video1, @Audio1 (numérotées par type, dans l’ordre des entrées ; chaque image d’un lot compte)."
+      },
+      "reference_audios": {
+        "name": "reference_audios",
+        "tooltip": "Les clips de plus de 30 s sont tronqués à leurs 30 premières secondes, et chaque type est limité à 30 s au total. Les fichiers audio de moins de 2 s sont complétés par du silence ; les vidéos doivent durer au moins 2 s."
+      },
+      "reference_images": {
+        "name": "reference_images",
+        "tooltip": "Jusqu’à 10 images au total."
+      },
+      "reference_videos": {
+        "name": "reference_videos",
+        "tooltip": "Les clips de plus de 30 s sont tronqués à leurs 30 premières secondes, et chaque type est limité à 30 s au total. Les fichiers audio de moins de 2 s sont complétés par du silence ; les vidéos doivent durer au moins 2 s."
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Modifier le seed relance le nœud ; les résultats de MAGI-2 varient même avec le même seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
+  "Magi2TextToVideoApi": {
+    "description": "Génère une vidéo 1080p de 4 à 30 secondes avec audio natif à partir d’un prompt textuel.",
+    "display_name": "MAGI-2 Texte vers vidéo",
+    "inputs": {
+      "aspect_ratio": {
+        "name": "aspect_ratio"
+      },
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "duration": {
+        "name": "duration"
+      },
+      "generate_audio": {
+        "name": "generate_audio"
+      },
+      "prompt": {
+        "name": "prompt"
+      },
+      "resolution": {
+        "name": "resolution"
+      },
+      "seed": {
+        "name": "seed",
+        "tooltip": "Modifier le seed relance le nœud ; les résultats de MAGI-2 varient même avec le même seed."
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": null
+      }
+    }
+  },
   "MagnificImageRelightNode": {
     "description": "Reluminez une image avec des ajustements de lumière et un transfert de lumière basé sur une référence en option.",
     "display_name": "Magnific Relumination d’Image",
@@ -20073,11 +20342,11 @@
       },
       "custom_height": {
         "name": "hauteur_personnalisée",
-        "tooltip": "Utilisé uniquement lorsque `size` est défini sur « Personnalisé ». Doit être un multiple de 16 (GPT Image 2 uniquement)."
+        "tooltip": "Utilisé uniquement lorsque `size` est « Custom ». Doit être un multiple de 16."
       },
       "custom_width": {
         "name": "largeur_personnalisée",
-        "tooltip": "Utilisé uniquement lorsque `size` est défini sur « Personnalisé ». Doit être un multiple de 16 (GPT Image 2 uniquement)."
+        "tooltip": "Utilisé uniquement lorsque `size` est « Custom ». Doit être un multiple de 16."
       },
       "image": {
         "name": "image",
@@ -20108,7 +20377,7 @@
       },
       "size": {
         "name": "taille",
-        "tooltip": "Taille de l'image"
+        "tooltip": "Taille de l’image. Sélectionnez « Custom » pour utiliser la largeur et la hauteur personnalisées."
       }
     },
     "outputs": {
@@ -27676,6 +27945,137 @@
       }
     }
   },
+  "TencentHunyuan3D36ImageToModelNode": {
+    "display_name": "Hunyuan3D 3.6 : Image(s) vers modèle",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "face_count": {
+        "name": "nombre de faces",
+        "tooltip": "Cible approximative ; le résultat peut différer."
+      },
+      "generate_type": {
+        "name": "type de génération",
+        "tooltip": "Geometry renvoie un maillage non texturé au format GLB uniquement."
+      },
+      "generate_type_bake_lighting": {
+        "name": "pré-calculer l’éclairage"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "résolution de texture"
+      },
+      "image": {
+        "name": "image",
+        "tooltip": "Vue de face."
+      },
+      "image_back": {
+        "name": "image arrière"
+      },
+      "image_left": {
+        "name": "image gauche"
+      },
+      "image_right": {
+        "name": "image droite"
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "La graine détermine si le nœud doit être réexécuté ; les résultats ne sont pas déterministes, quelle que soit la graine."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "image de texture",
+        "tooltip": null
+      },
+      "3": {
+        "name": "métallique",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normale",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosité",
+        "tooltip": null
+      }
+    }
+  },
+  "TencentHunyuan3D36TextToModelNode": {
+    "display_name": "Hunyuan3D 3.6 : Texte vers modèle",
+    "inputs": {
+      "control_after_generate": {
+        "name": "contrôle après la génération"
+      },
+      "face_count": {
+        "name": "nombre de faces",
+        "tooltip": "Cible approximative ; le résultat peut différer."
+      },
+      "generate_type": {
+        "name": "generate_type",
+        "tooltip": "Géométrie renvoie un maillage sans texture uniquement au format GLB."
+      },
+      "generate_type_bake_lighting": {
+        "name": "bake_lighting"
+      },
+      "generate_type_pbr": {
+        "name": "pbr"
+      },
+      "generate_type_texture_resolution": {
+        "name": "texture_resolution"
+      },
+      "prompt": {
+        "name": "invite",
+        "tooltip": "Jusqu’à 1 024 caractères."
+      },
+      "seed": {
+        "name": "graine",
+        "tooltip": "La graine détermine si le nœud doit être réexécuté ; les résultats ne sont pas déterministes, quelle que soit la graine."
+      },
+      "style": {
+        "name": "style",
+        "tooltip": "qinghuaci est une porcelaine bleue et blanche."
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "GLB",
+        "tooltip": null
+      },
+      "1": {
+        "name": "OBJ",
+        "tooltip": null
+      },
+      "2": {
+        "name": "texture_image",
+        "tooltip": null
+      },
+      "3": {
+        "name": "métallique",
+        "tooltip": null
+      },
+      "4": {
+        "name": "normale",
+        "tooltip": null
+      },
+      "5": {
+        "name": "rugosité",
+        "tooltip": null
+      }
+    }
+  },
   "TencentHyNode": {
     "description": "Générez des réponses textuelles avec le modèle Hy4 de Tencent. Fournissez un prompt textuel et, éventuellement, une ou plusieurs images comme contexte.",
     "display_name": "Tencent HY",
@@ -29297,7 +29697,7 @@
       },
       "face_limit": {
         "name": "limite_faces",
-        "tooltip": "Nombre maximal de faces. -1 laisse Tripo choisir de manière adaptative (environ 1,4 M de faces sur v3.x standard, 2 M en détaillé). Tripo limite silencieusement les maillages quadrilatères à 150 000."
+        "tooltip": "Nombre maximal de faces. -1 permet à Tripo de choisir de manière adaptative (environ 1,4 M de faces avec v3.1, 1,9 M avec v3.5 ; avec une géométrie détaillée, 2 M et 4,7 M). Tripo limite silencieusement les maillages quadrilatères à 150 000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29344,6 +29744,10 @@
       },
       "texture_seed": {
         "name": "graine_texture"
+      },
+      "upscale": {
+        "name": "agrandissement",
+        "tooltip": "Agrandit l'image d'entrée avant la génération (pour Texte vers modèle, l'image de concept générée). Gain important pour les images de moins d'environ 256 px, faible au-delà. Uniquement avec model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29374,7 +29778,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Nombre maximal de faces. -1 laisse Tripo choisir de manière adaptative (environ 1,4 M de faces sur v3.x standard, 2 M en détaillé). Tripo limite silencieusement les maillages quadrilatères à 150 000."
+        "tooltip": "Nombre maximal de faces. -1 permet à Tripo de choisir de manière adaptative (environ 1,4 M de faces avec v3.1, 1,9 M avec v3.5 ; avec une géométrie détaillée, 2 M et 4,7 M). Tripo limite silencieusement les maillages quadrilatères à 150 000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29417,6 +29821,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "agrandissement",
+        "tooltip": "Agrandit l'image d'entrée avant la génération (pour Texte vers modèle, l'image de concept générée). Gain important pour les images de moins d'environ 256 px, faible au-delà. Uniquement avec model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -29517,7 +29925,7 @@
       },
       "face_limit": {
         "name": "limite_visage",
-        "tooltip": "Nombre maximal de faces. -1 laisse Tripo choisir de manière adaptative (environ 1,4 M de faces sur v3.x standard, 2 M en détaillé). Tripo limite silencieusement les maillages quadrilatères à 150 000."
+        "tooltip": "Nombre maximal de faces. -1 permet à Tripo de choisir de manière adaptative (environ 1,4 M de faces avec v3.1, 1,9 M avec v3.5 ; avec une géométrie détaillée, 2 M et 4,7 M). Tripo limite silencieusement les maillages quadrilatères à 150 000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -29569,6 +29977,10 @@
       },
       "texture_seed": {
         "name": "graine_texture"
+      },
+      "upscale": {
+        "name": "agrandissement",
+        "tooltip": "Agrandit l'image d'entrée avant la génération (pour Texte vers modèle, l'image de concept générée). Gain important pour les images de moins d'environ 256 px, faible au-delà. Uniquement avec model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30289,7 +30701,7 @@
       },
       "face_limit": {
         "name": "limite_visage",
-        "tooltip": "Nombre maximal de faces. -1 laisse Tripo choisir de manière adaptative (environ 1,4 M de faces sur v3.x standard, 2 M en détaillé). Tripo limite silencieusement les maillages quadrilatères à 150 000."
+        "tooltip": "Nombre maximal de faces. -1 permet à Tripo de choisir de manière adaptative (environ 1,4 M de faces avec v3.1, 1,9 M avec v3.5 ; avec une géométrie détaillée, 2 M et 4,7 M). Tripo limite silencieusement les maillages quadrilatères à 150 000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30336,6 +30748,10 @@
       },
       "texture_seed": {
         "name": "texture_graine"
+      },
+      "upscale": {
+        "name": "agrandissement",
+        "tooltip": "Agrandit l'image d'entrée avant la génération (pour Texte vers modèle, l'image de concept générée). Gain important pour les images de moins d'environ 256 px, faible au-delà. Uniquement avec model_version v3.5-20261108."
       }
     },
     "outputs": {
@@ -30366,7 +30782,7 @@
       },
       "face_limit": {
         "name": "face_limit",
-        "tooltip": "Nombre maximal de faces. -1 laisse Tripo choisir de manière adaptative (environ 1,4 M de faces sur v3.x standard, 2 M en détaillé). Tripo limite silencieusement les maillages quadrilatères à 150 000."
+        "tooltip": "Nombre maximal de faces. -1 permet à Tripo de choisir de manière adaptative (environ 1,4 M de faces avec v3.1, 1,9 M avec v3.5 ; avec une géométrie détaillée, 2 M et 4,7 M). Tripo limite silencieusement les maillages quadrilatères à 150 000."
       },
       "geometry_quality": {
         "name": "geometry_quality"
@@ -30409,6 +30825,10 @@
       },
       "texture_seed": {
         "name": "texture_seed"
+      },
+      "upscale": {
+        "name": "agrandissement",
+        "tooltip": "Agrandit l'image d'entrée avant la génération (pour Texte vers modèle, l'image de concept générée). Gain important pour les images de moins d'environ 256 px, faible au-delà. Uniquement avec model_version v3.5-20261108."
       }
     },
     "outputs": {
