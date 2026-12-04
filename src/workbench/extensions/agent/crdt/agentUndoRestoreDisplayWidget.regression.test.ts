@@ -101,6 +101,7 @@ describe('PM-2165: undo restores a deleted node that has a display-only DOM widg
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => graph,
       docInputNames: () => null,
+      docHasSubgraphDefinition: () => false,
       isRestoringState: () => true
     })
   })

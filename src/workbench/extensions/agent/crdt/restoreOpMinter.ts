@@ -9,16 +9,22 @@
  * extension's `beforeLoadGraph` and `afterConfigureGraph` hooks and the
  * difference is expressed as semantic ops: node deletions with the links they
  * severed, node additions, changed values of widget keys present after the
- * restore, and link additions. Removed widget keys and standalone link
- * removals have no wire op; a standalone removal is surfaced, not dropped
- * silently (FE-2229).
+ * restore, and link additions, plus a `define_subgraph` for every subgraph
+ * host the restore brings back whose definition the document lacks. Removed
+ * widget keys and standalone link removals have no wire op; a standalone
+ * removal is surfaced, not dropped silently (FE-2229).
  */
 import type { WorkflowNode } from '@comfyorg/comfy-multi-player'
 
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LLink } from '@/lib/litegraph/src/LLink'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 
-import { docInputIndex, wireNodeSnapshot } from './docOpMinter'
+import {
+  docInputIndex,
+  mintMissingSubgraphDefinitions,
+  wireNodeSnapshot
+} from './docOpMinter'
 import type { GraphOperation } from './graphOperations'
 
 export interface RestoreOpMinterDeps {
@@ -31,6 +37,8 @@ export interface RestoreOpMinterDeps {
   isRestoringState(): boolean
   /** Input names in the bound document's stable order. */
   docInputNames(nodeId: string): readonly (string | undefined)[] | null
+  /** Whether the bound document holds a subgraph definition by this id. */
+  docHasSubgraphDefinition(definitionId: string): boolean
 }
 
 export interface RestoreOpMinter {
@@ -175,6 +183,29 @@ function addedLinkOperations(
   })
 }
 
+/**
+ * A hand-added subgraph host that undo/redo brings back must carry its
+ * definition, as `docOpMinter` sends it for a live add: without it the
+ * document stores the host with `declared inputs []` and refuses every later
+ * promoted write on it.
+ */
+function addedHostDefinitionOperations(
+  graph: LGraph,
+  before: RestoreSnapshot,
+  after: RestoreSnapshot,
+  deps: RestoreOpMinterDeps
+): GraphOperation[] {
+  const hosts: SubgraphNode[] = []
+  for (const node of graph._nodes) {
+    const id = String(node.id)
+    if (!after.nodes.has(id) || before.nodes.has(id)) continue
+    if (node.isSubgraphNode()) hosts.push(node)
+  }
+  return mintMissingSubgraphDefinitions(hosts, (definitionId) =>
+    deps.docHasSubgraphDefinition(definitionId)
+  )
+}
+
 function reportDetachedLinks(
   before: RestoreSnapshot,
   after: RestoreSnapshot
@@ -200,6 +231,7 @@ function reportDetachedLinks(
  * failure has no op either, so the whole diff is skipped loudly.
  */
 function diffRestore(
+  graph: LGraph,
   before: RestoreSnapshot,
   after: RestoreSnapshot,
   deps: RestoreOpMinterDeps
@@ -222,7 +254,8 @@ function diffRestore(
     ...removedNodeOperations(before, after),
     ...addedNodeOperations(before, after),
     ...changedWidgetOperations(before, after),
-    ...addedLinkOperations(before, after, deps)
+    ...addedLinkOperations(before, after, deps),
+    ...addedHostDefinitionOperations(graph, before, after, deps)
   ]
 }
 
@@ -245,7 +278,7 @@ export function attachRestoreOpMinter(
       if (!before) return
       const graph = deps.getGraph()
       if (!graph) return
-      const operations = diffRestore(before, snapshotGraph(graph), deps)
+      const operations = diffRestore(graph, before, snapshotGraph(graph), deps)
       if (operations.length > 0) deps.enqueue(operations)
     },
     onGraphLoadError() {
