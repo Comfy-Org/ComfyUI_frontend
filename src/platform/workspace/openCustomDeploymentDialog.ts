@@ -122,11 +122,34 @@ export function isWorkflowNeedsDeploymentDialogOpen(): boolean {
   return useDialogStore().isDialogOpen(WORKFLOW_NEEDS_DEPLOYMENT_KEY)
 }
 
-function issuesToastBuildOfferWhenNothingElseIsOpen(): HTMLElement | null {
-  return usePlatformFrameStore().isShown ||
-    useDialogStore().dialogStack.length > 0
-    ? null
-    : issuesToastBuildOfferButton.value
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit'
+])
+
+function isTextField(element: Element | null): element is HTMLElement {
+  return (
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement &&
+      !NON_TEXT_INPUT_TYPES.has(element.type)) ||
+    (element instanceof HTMLElement && element.isContentEditable)
+  )
+}
+
+function issuesToastBuildOfferUnlessTyping(): () => HTMLElement | null {
+  const focusedAtOpen = document.activeElement
+  return () => {
+    if (isTextField(focusedAtOpen) && focusedAtOpen.isConnected) return null
+    if (usePlatformFrameStore().isShown) return null
+    return issuesToastBuildOfferButton.value
+  }
 }
 
 /** Opens the workflow deployment dialog, replacing an earlier one. Opened on its own, it hands focus to the issues toast's offer when it closes. */
@@ -144,7 +167,7 @@ export async function openWorkflowNeedsDeploymentDialog(
     { entry },
     undefined,
     entry === 'workflow_dialog'
-      ? issuesToastBuildOfferWhenNothingElseIsOpen
+      ? issuesToastBuildOfferUnlessTyping()
       : undefined
   )
 }

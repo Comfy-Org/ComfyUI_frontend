@@ -102,13 +102,16 @@ describe('custom deployment dialogs', () => {
       expect(returnFocusTo?.()).toBeNull()
     })
 
-    it('stays with another dialog that is still open', async () => {
+    it('goes back to a text field the user was typing in when it opened', async () => {
       issuesToastBuildOfferButton.value = document.createElement('button')
+      const prompt = document.createElement('textarea')
+      document.body.append(prompt)
+      prompt.focus()
+
       const returnFocusTo = await returnFocusAfterClosing()
 
-      await openCreateCustomDeploymentDialog()
-
       expect(returnFocusTo?.()).toBeNull()
+      prompt.remove()
     })
 
     it.for(['issues_toast', 'errors_panel'] as const)(

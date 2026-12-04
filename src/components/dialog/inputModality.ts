@@ -7,7 +7,13 @@ let isTracking = false
 export function trackInputModality() {
   if (isTracking) return
   isTracking = true
-  window.addEventListener('keydown', () => (lastInput = 'keyboard'), true)
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (!event.repeat) lastInput = 'keyboard'
+    },
+    true
+  )
   window.addEventListener('pointerdown', () => (lastInput = 'pointer'), true)
 }
 
