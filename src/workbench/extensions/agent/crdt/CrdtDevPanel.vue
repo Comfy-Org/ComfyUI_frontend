@@ -235,7 +235,11 @@ function setOpen(value: boolean) {
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!open.value || event.key !== 'Escape') return
   event.stopPropagation()
-  if (event.target instanceof HTMLSelectElement) return
+  if (
+    event.target instanceof Element &&
+    event.target.closest('select, [role="combobox"], [role="listbox"]')
+  )
+    return
   setOpen(false)
 }
 

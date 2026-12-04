@@ -177,6 +177,10 @@ describe('CrdtDevPanel', () => {
     expect(sheet()).toBeTruthy()
     expect(escapedToWindow).not.toHaveBeenCalled()
 
+    verbosity.focus()
+    await user.keyboard('{Escape}')
+    expect(sheet()).toBeTruthy()
+
     verbosity.blur()
 
     await user.keyboard('{Escape}')
