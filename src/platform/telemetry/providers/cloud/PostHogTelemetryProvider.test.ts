@@ -802,6 +802,48 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures version update surface impressions with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackVersionUpdateSurfaceShown({
+        surface: 'whats_new_popup',
+        release_version: '1.2.0',
+        current_version: '1.1.0',
+        attention: 'high'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN,
+        {
+          surface: 'whats_new_popup',
+          release_version: '1.2.0',
+          current_version: '1.1.0',
+          attention: 'high'
+        }
+      )
+    })
+
+    it('captures version update surface resolutions with metadata', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+
+      provider.trackVersionUpdateSurfaceResolved({
+        surface: 'release_toast',
+        release_version: '1.2.0',
+        action: 'update_clicked'
+      })
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED,
+        {
+          surface: 'release_toast',
+          release_version: '1.2.0',
+          action: 'update_clicked'
+        }
+      )
+    })
+
     it('captures auth failure events with metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -1184,21 +1226,61 @@ describe('PostHogTelemetryProvider', () => {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_SHOWN,
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentRunApprovalShown({
+            ask_id: 'ask-1',
             turn_id: 'turn-1',
             workflow_id: null
           }),
-        properties: { turn_id: 'turn-1', workflow_id: null }
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1', workflow_id: null }
       },
       {
         event: TelemetryEvents.AGENT_RUN_APPROVAL_RESOLVED,
         track: (provider: PostHogTelemetryProvider) =>
           provider.trackAgentRunApprovalResolved({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
             decision: 'open_workflow',
             time_to_decide_ms: 500
           }),
         properties: {
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
           decision: 'open_workflow',
           time_to_decide_ms: 500
+        }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_ANSWER_FAILED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalAnswerFailed({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1'
+          }),
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1' }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_ATTEMPTED,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalRecoveryAttempted({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
+            cause: 'reconnect'
+          }),
+        properties: { ask_id: 'ask-1', turn_id: 'turn-1', cause: 'reconnect' }
+      },
+      {
+        event: TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_OUTCOME,
+        track: (provider: PostHogTelemetryProvider) =>
+          provider.trackAgentRunApprovalRecoveryOutcome({
+            ask_id: 'ask-1',
+            turn_id: 'turn-1',
+            cause: 'reconnect',
+            outcome: 'restored'
+          }),
+        properties: {
+          ask_id: 'ask-1',
+          turn_id: 'turn-1',
+          cause: 'reconnect',
+          outcome: 'restored'
         }
       },
       {
@@ -1641,6 +1723,43 @@ describe('PostHogTelemetryProvider', () => {
       )
     })
 
+    it('captures prompt editor experiment events with the arm', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const opened = {
+        surface: 'panel' as const,
+        trigger: 'expand_button' as const,
+        '$feature/prompt-editor-surface': 'panel' as const
+      }
+      const closed = {
+        ...opened,
+        end_reason: 'close' as const,
+        duration_ms: 1200,
+        input_count: 4,
+        node_switch_count: 2
+      }
+
+      provider.trackPromptEditorExposure({
+        variant: 'panel',
+        '$feature/prompt-editor-surface': 'panel'
+      })
+      provider.trackPromptEditorOpened(opened)
+      provider.trackPromptEditorClosed(closed)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_EXPOSURE,
+        { variant: 'panel', '$feature/prompt-editor-surface': 'panel' }
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_OPENED,
+        opened
+      )
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_CLOSED,
+        closed
+      )
+    })
+
     it('captures begin_checkout with intent metadata', async () => {
       const provider = createProvider()
       await vi.dynamicImportSettled()
@@ -1878,6 +1997,27 @@ describe('PostHogTelemetryProvider', () => {
       expect(hoisted.mockCapture).toHaveBeenCalledWith(
         TelemetryEvents.AGENT_PANEL_CLOSED,
         { source: 'pagehide', open_duration_ms: 5000 },
+        { transport: 'sendBeacon', send_instantly: true }
+      )
+    })
+
+    it('captures a pagehide prompt editor close with an immediate sendBeacon send', async () => {
+      const provider = createProvider()
+      await vi.dynamicImportSettled()
+      const closed = {
+        surface: 'panel',
+        trigger: 'expand_button',
+        end_reason: 'pagehide',
+        duration_ms: 5000,
+        input_count: 2,
+        node_switch_count: 1
+      } as const
+
+      provider.trackPromptEditorClosed(closed)
+
+      expect(hoisted.mockCapture).toHaveBeenCalledWith(
+        TelemetryEvents.PROMPT_EDITOR_CLOSED,
+        closed,
         { transport: 'sendBeacon', send_instantly: true }
       )
     })

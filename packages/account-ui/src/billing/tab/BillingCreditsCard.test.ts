@@ -150,7 +150,7 @@ describe('BillingCreditsCard', () => {
       date: 'Refills October 1, 2026',
       used: '100% used',
       inUse: false,
-      note: 'Your runs used 211 more credits than you had.'
+      note: 'You used 211 more credits than you had. Add credits to keep running.'
     },
     {
       case: 'no plan',
@@ -176,6 +176,19 @@ describe('BillingCreditsCard', () => {
       screen.queryByText(/more credits? than you had/)?.textContent.trim() ??
         null
     ).toBe(row.note)
+  })
+
+  it('shows the pending usage deducted from Available', () => {
+    renderCard({ ...PLAN, availableCents: 564.5, pendingChargesCents: 135.5 })
+
+    expect(textOf('billing-credits-available')).toBe('1,191')
+    expect(screen.getByText('Pending usage deducted: 286 credits')).toBeTruthy()
+  })
+
+  it('omits the deduction when pending usage is zero', () => {
+    renderCard({ ...PLAN, pendingChargesCents: 0 })
+
+    expect(screen.queryByText(/Pending usage deducted/)).toBeNull()
   })
 
   it('shows the served plan credit note', () => {

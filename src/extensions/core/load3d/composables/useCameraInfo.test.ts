@@ -2,8 +2,12 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { ref, shallowRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+vi.mock(import('@comfyorg/telemetry/reportError'))
 
 interface ViewportInstance {
   ctorArgs: unknown[]
@@ -11,6 +15,7 @@ interface ViewportInstance {
   setGizmosVisible: ReturnType<typeof vi.fn>
   setTransformGizmoMode: ReturnType<typeof vi.fn>
   setLookThrough: ReturnType<typeof vi.fn>
+  showSubjectModel: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   viewport: {
     updateStatusMouseOnScene: ReturnType<typeof vi.fn>
@@ -28,6 +33,7 @@ const { ViewportMock, instances } = vi.hoisted(() => {
       setGizmosVisible: vi.fn(),
       setTransformGizmoMode: vi.fn(),
       setLookThrough: vi.fn(),
+      showSubjectModel: vi.fn(async () => {}),
       remove: vi.fn(),
       viewport: {
         updateStatusMouseOnScene: vi.fn(),
@@ -229,5 +235,64 @@ describe('useCameraInfo', () => {
 
     expect(instances).toHaveLength(2)
     expect(instances[1].applyState).toHaveBeenCalled()
+  })
+
+  it('shows the model file in the viewport', async () => {
+    const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
+    camera.initialize(document.createElement('div'))
+
+    await camera.showSubjectModel('3d/frog.obj [output]')
+
+    expect(instances[0].showSubjectModel).toHaveBeenCalledWith(
+      expect.anything(),
+      { rootFolder: 'output', subfolder: '3d', filename: 'frog.obj' }
+    )
+  })
+
+  it('clears the viewport model when there is no model file', async () => {
+    const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
+    camera.initialize(document.createElement('div'))
+
+    await camera.showSubjectModel(undefined)
+
+    expect(instances[0].showSubjectModel).toHaveBeenCalledWith(
+      expect.anything(),
+      null
+    )
+  })
+
+  it('reports a failed model load once and warns the user', async () => {
+    const cause = new Error('Failed to fetch model: 500')
+    const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
+    camera.initialize(document.createElement('div'))
+    instances[0].showSubjectModel.mockResolvedValue({ status: 'failed', cause })
+
+    await camera.showSubjectModel('3d/frog.obj')
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(cause, {
+      errorType: 'error_loading_camera_info_model',
+      surface: 'graph'
+    })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'warning', title: 'Error loading model' })
+    ])
+  })
+
+  it.for([
+    'shown',
+    'cleared',
+    'cancelled',
+    'unsupported',
+    'empty',
+    'not-found'
+  ])('stays quiet when the outcome is %s', async (status) => {
+    const camera = useCameraInfo(nodeRef(makeNode({ mode: 'orbit' })))
+    camera.initialize(document.createElement('div'))
+    instances[0].showSubjectModel.mockResolvedValue({ status })
+
+    await camera.showSubjectModel('3d/frog.obj')
+
+    expect(reportError).not.toHaveBeenCalled()
+    expect(useToast().toasts).toEqual([])
   })
 })

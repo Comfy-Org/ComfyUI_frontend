@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/scripts/api'
 
 // Tests for api.cancelJob and api.cancelJobs; fetchApi is stubbed.
-const okResponse = () => ({ ok: true, status: 200 }) as Response
+const okResponse = (body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), {
+    status: 200
+  })
 const errorResponse = (status: number, body = '') =>
   fromPartial<Response>({
     ok: false,
@@ -35,6 +38,20 @@ describe('api jobs-namespace cancel', () => {
         method: 'POST'
       })
     })
+
+    it.for([
+      ['a dispatched cancel', { cancelled: true }, { cancelled: true }],
+      ['an idempotent no-op', { cancelled: false }, { cancelled: false }],
+      ['a body that is not a cancel response', { ok: true }, undefined],
+      ['an empty body', undefined, undefined]
+    ] as const)(
+      'returns the validated response for %s',
+      async ([, body, expected]) => {
+        fetchApiSpy.mockResolvedValueOnce(okResponse(body))
+
+        await expect(api.cancelJob('abc-123')).resolves.toEqual(expected)
+      }
+    )
 
     it('throws when the request fails', async () => {
       fetchApiSpy.mockResolvedValueOnce(errorResponse(500))
@@ -67,9 +84,37 @@ describe('api jobs-namespace cancel', () => {
     })
 
     it('does not call the API for an empty list', async () => {
-      await api.cancelJobs([])
+      await expect(api.cancelJobs([])).resolves.toEqual({ cancelled: [] })
 
       expect(fetchApiSpy).not.toHaveBeenCalled()
+    })
+
+    it.for([
+      [
+        'every requested job',
+        ['id-1', 'id-2'],
+        { cancelled: ['id-1', 'id-2'] }
+      ],
+      ['a subset of requested jobs', ['id-2'], { cancelled: ['id-2'] }],
+      ['no jobs', [], { cancelled: [] }]
+    ] as const)(
+      'returns the validated response when the server cancelled %s',
+      async ([, cancelled, expected]) => {
+        fetchApiSpy.mockResolvedValueOnce(okResponse({ cancelled }))
+
+        await expect(api.cancelJobs(['id-1', 'id-2'])).resolves.toEqual(
+          expected
+        )
+      }
+    )
+
+    it.for([
+      ['a body that is not a cancel response', { cancelled: false }],
+      ['an empty body', undefined]
+    ] as const)('returns undefined for %s', async ([, body]) => {
+      fetchApiSpy.mockResolvedValueOnce(okResponse(body))
+
+      await expect(api.cancelJobs(['id-1'])).resolves.toBeUndefined()
     })
 
     it('throws when the batch request fails', async () => {

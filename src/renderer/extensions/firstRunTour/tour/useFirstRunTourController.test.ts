@@ -175,10 +175,11 @@ function deferRendererEnable(): () => void {
   let finishRendererSetup: (() => void) | undefined
   vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
     Object.assign(useSettingStore().settingValues, { [key]: value })
-    if (value !== true) return
-    await new Promise<void>((resolve) => {
-      finishRendererSetup = resolve
-    })
+    if (value === true)
+      await new Promise<void>((resolve) => {
+        finishRendererSetup = resolve
+      })
+    return { status: 'saved' }
   })
   return () => {
     assert.exists(finishRendererSetup)
@@ -220,7 +221,7 @@ describe('useFirstRunTourController', () => {
     useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = true
     vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
-      return Promise.resolve()
+      return { status: 'saved' }
     })
     mocks.steps = []
     useOnboardingTourStore().activeTour = null
@@ -421,8 +422,8 @@ describe('useFirstRunTourController', () => {
       let finishRendererSetup: (() => void) | undefined
       vi.mocked(useSettingStore().set).mockImplementation(
         () =>
-          new Promise<void>((resolve) => {
-            finishRendererSetup = resolve
+          new Promise((resolve) => {
+            finishRendererSetup = () => resolve({ status: 'saved' })
           })
       )
       let cancelled = false

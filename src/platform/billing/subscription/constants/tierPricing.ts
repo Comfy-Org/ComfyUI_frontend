@@ -1,3 +1,4 @@
+import { productLink } from '@/platform/links/productLink'
 import type { BillingTierKey } from '@comfyorg/account-core/billing'
 import { TIER_CATALOG } from '@comfyorg/account-ui/billing/catalog'
 import type { SubscriptionTier as IngestSubscriptionTier } from '@comfyorg/ingest-types'
@@ -114,7 +115,10 @@ export function isUnknownTier(tier: unknown): boolean {
 // Enterprise and unrecognized tiers share one presentation: no catalog price,
 // benefits, or pricing surfaces. The server hides their lifecycle capabilities
 // (billing-api hideLifecycleCapabilities); this helper only drives rendering.
-export const ENTERPRISE_URL = 'https://comfy.org/cloud/enterprise/'
+export const ENTERPRISE_URL = productLink(
+  'https://comfy.org/cloud/enterprise/',
+  'contact_sales'
+)
 
 export function isSalesManagedTier(tier: unknown): boolean {
   return tier === 'ENTERPRISE' || isUnknownTier(tier)

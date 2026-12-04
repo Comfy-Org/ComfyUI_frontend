@@ -563,7 +563,9 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       expect(screen.getByText('Enterprise')).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /subscribe|resume subscription/i })
+        screen.queryByRole('button', {
+          name: /subscribe|resume subscription/i
+        })
       ).not.toBeInTheDocument()
     })
 
@@ -654,7 +656,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       it.for([
         { enabled: true, startsInFuture: true, showsEndDate: false },
-        { enabled: false, startsInFuture: true, showsEndDate: true },
+        { enabled: false, startsInFuture: true, showsEndDate: false },
         { enabled: true, startsInFuture: false, showsEndDate: true },
         { enabled: false, startsInFuture: false, showsEndDate: true }
       ])(
@@ -773,7 +775,7 @@ describe('SubscriptionPanelContentWorkspace', () => {
 
       it.for([
         { enabled: true, showsCancelled: true },
-        { enabled: false, showsCancelled: false }
+        { enabled: false, showsCancelled: true }
       ])(
         'selects Enterprise treatment with new UX $enabled when no notice start is served',
         ({ enabled, showsCancelled }) => {

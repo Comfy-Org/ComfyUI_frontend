@@ -78,6 +78,52 @@ describe('LGraphNode', () => {
     Object.assign(LiteGraph, origLiteGraph)
   })
 
+  test.each([
+    { requestedId: 7, nextId: 41 },
+    { requestedId: 83, nextId: 84 }
+  ])(
+    'honours requested link $requestedId and next mints $nextId',
+    ({ requestedId, nextId }) => {
+      const graph = new LGraph()
+      const target = new LGraphNode('Target')
+      node.addOutput('image', 'IMAGE')
+      target.addInput('image', 'IMAGE')
+      target.addInput('other', 'IMAGE')
+      graph.add(node)
+      graph.add(target)
+      graph.state.lastLinkId = toLinkId(40)
+
+      const link = node.connect(0, target, 0, undefined, {
+        requestedId: toLinkId(requestedId)
+      })
+
+      expect(link?.id).toBe(toLinkId(requestedId))
+      expect(target.getInputLink(0)).toBe(link)
+      expect(node.connect(0, target, 1)?.id).toBe(toLinkId(nextId))
+    }
+  )
+
+  test('refuses an occupied requested link id without replacing either connection', () => {
+    const graph = new LGraph()
+    const target = new LGraphNode('Target')
+    node.addOutput('image', 'IMAGE')
+    target.addInput('first', 'IMAGE')
+    target.addInput('second', 'IMAGE')
+    graph.add(node)
+    graph.add(target)
+    const first = node.connect(0, target, 0)
+    const second = node.connect(0, target, 1)
+
+    expect(
+      node.connect(0, target, 1, undefined, { requestedId: toLinkId(1) })
+    ).toBeNull()
+
+    expect(target.getInputLink(0)).toBe(first)
+    expect(target.getInputLink(1)).toBe(second)
+    expect([...graph.links.keys()]).toEqual([toLinkId(1), toLinkId(2)])
+    expect(node.connect(0, target, 1)?.id).toBe(toLinkId(3))
+  })
+
   test.for([
     LGraphEventMode.ALWAYS,
     LGraphEventMode.ON_EVENT,
@@ -748,6 +794,43 @@ describe('LGraphNode', () => {
 
       expect(node.widgets![0].value).toBe(1)
       expect(node.widgets![1].value).toBe(100)
+    })
+
+    test('should serialize a widget that only options.serialize excludes', () => {
+      const node = new LGraphNode('TestNode')
+      node.serialize_widgets = true
+
+      node.addWidget('number', 'seed', 42, null)
+      node.addWidget('combo', 'control_after_generate', 'fixed', null, {
+        values: ['fixed', 'increment'],
+        serialize: false
+      })
+      node.addWidget('number', 'steps', 20, null)
+      expect(node.widgets![1].serialize).toBeUndefined()
+
+      const serialized = node.serialize()
+
+      expect(serialized.widgets_values).toEqual([42, 'fixed', 20])
+      expect(serialized.widgets_values_named).toEqual({
+        seed: 42,
+        control_after_generate: 'fixed',
+        steps: 20
+      })
+    })
+
+    test('should compact a non-trailing widget.serialize === false', () => {
+      const node = new LGraphNode('TestNode')
+      node.serialize_widgets = true
+
+      node.addWidget('number', 'steps', 20, null)
+      node.addWidget('button', 'action', 'Click', null)
+      node.widgets![1].serialize = false
+      node.addWidget('number', 'seed', 12345, null)
+
+      const serialized = node.serialize()
+
+      expect(serialized.widgets_values_named).not.toHaveProperty('action')
+      expect(serialized.widgets_values).toStrictEqual([20, 12345])
     })
   })
 
