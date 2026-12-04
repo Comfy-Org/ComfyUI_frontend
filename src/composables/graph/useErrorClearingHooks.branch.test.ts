@@ -222,6 +222,7 @@ describe('missing model rescan when the graph changes', () => {
         }
       ])
       let finishVerification = () => {}
+      const filter = vi.spyOn(missingModelScan, 'withoutUnpickedBranches')
       const verify = vi
         .spyOn(missingModelScan, 'verifyAssetSupportedCandidates')
         .mockImplementation(async (candidates) => {
@@ -241,9 +242,10 @@ describe('missing model rescan when the graph changes', () => {
         newValue: LGraphEventMode.ALWAYS
       })
       pickBranch(branch, switchTo)
+      const scanned = filter.mock.calls.length
       finishVerification()
       await vi.waitFor(() => expect(verify).toHaveResolved())
-      await new Promise((resolve) => setTimeout(resolve))
+      await vi.waitFor(() => expect(filter).toHaveBeenCalledTimes(scanned + 1))
 
       const names = (useMissingModelStore().missingModelCandidates ?? []).map(
         (candidate) => candidate.name

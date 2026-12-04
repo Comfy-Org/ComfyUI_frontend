@@ -106,7 +106,7 @@ function reachedFromOutputs(
   return reached
 }
 
-/** None when the prompt has a loop: core also runs an End Loop's inputs that no output reaches. */
+/** None when the prompt holds a StartLoop or EndLoop node. */
 export function findUnpickedBranchNodes(
   prompt: Prompt,
   outputs: ReadonlySet<string>
@@ -216,7 +216,7 @@ function graphNodesOnlyIn(
   return new Set([...pruned].filter((node) => !kept.has(node)))
 }
 
-/** Empty when the graph can't be resolved, so callers keep every candidate. */
+/** Empty when the graph can't be resolved. */
 export function findBranchPrunedNodes(graph: LGraph): BranchPrunedNodes {
   const none = {
     executionIds: new Set<string>(),
@@ -383,7 +383,7 @@ function removeLinksToMissingNodes(output: ComfyApiWorkflow): void {
   }
 }
 
-/** Judges the prompt's own values, not the live graph, which may have changed since it was built. */
+/** Judges the prompt's own values, not the live graph. */
 export function dropUnpickedBranches(output: ComfyApiWorkflow): void {
   const nodes = Object.entries(output)
   if (!nodes.some(([, node]) => node.class_type === BRANCH_NODE_TYPE)) return
