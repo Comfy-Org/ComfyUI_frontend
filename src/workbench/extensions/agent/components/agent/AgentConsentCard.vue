@@ -237,7 +237,7 @@ onMounted(() => {
         <section :class="sectionClass">
           <CreditBadge
             data-testid="agent-consent-paid-badge"
-            class="w-fit"
+            class="w-fit text-foreground"
             :text="$t('agent.consent.paidBadge')"
           />
           <DialogTitle :class="headingClass">
