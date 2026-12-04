@@ -116,20 +116,23 @@ function updateSkill(part: ToolPart, skill: string | null | undefined): void {
   if (skill) part.skill = skill
 }
 
+/** Applies the frame's download name and progress; true when the part changed. */
 function updateDownload(
   part: ToolPart,
   data: AgentToolCallEvent['data']
-): void {
+): boolean {
+  const before = [part.download, part.downloadBytes, part.downloadTotalBytes]
   if (data.download) part.download = data.download
   if (data.status !== 'running') {
     delete part.downloadBytes
     delete part.downloadTotalBytes
-    return
+  } else if (data.download_bytes !== undefined) {
+    part.downloadBytes = data.download_bytes
+    if (data.download_total_bytes === undefined) delete part.downloadTotalBytes
+    else part.downloadTotalBytes = data.download_total_bytes
   }
-  if (data.download_bytes === undefined) return
-  part.downloadBytes = data.download_bytes
-  if (data.download_total_bytes === undefined) delete part.downloadTotalBytes
-  else part.downloadTotalBytes = data.download_total_bytes
+  const after = [part.download, part.downloadBytes, part.downloadTotalBytes]
+  return after.some((value, index) => value !== before[index])
 }
 
 export function createAgentEventTransport(
