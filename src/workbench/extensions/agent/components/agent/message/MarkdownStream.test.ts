@@ -248,6 +248,45 @@ describe('MarkdownStream', () => {
     ).toBeInTheDocument()
   })
 
+  it('renders indented prose after a split asset line as a paragraph instead of a code block', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    const { html } = renderMarkdownStream({
+      props: {
+        text: `Video: ${videoUrl}\n    Duration: 5s`
+      }
+    })
+
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(
+      screen.getByText('Duration: 5s', { selector: 'p' })
+    ).toBeInTheDocument()
+    expect(html()).not.toContain('<pre')
+    expect(html()).not.toContain('<code')
+  })
+
+  it('renders an intro above an indented labeled asset line as prose and preview', () => {
+    const videoUrl =
+      'https://cloud.comfy.org/api/view?filename=clip.mp4&type=output'
+    const { html } = renderMarkdownStream({
+      props: {
+        text: `Intro:\n    Video: ${videoUrl}`
+      }
+    })
+
+    expect(screen.getByText('Intro:', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getByTestId('reply-video-preview')).toHaveAttribute(
+      'src',
+      videoUrl.replace('https://cloud.comfy.org', window.location.origin)
+    )
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(html()).not.toContain('<pre')
+    expect(html()).not.toContain('<code')
+  })
+
   it('keeps asset previews when the message re-renders', () => {
     const assetUrl = 'https://cloud.comfy.org/api/view?filename=a.png'
     const text = `![gen](${assetUrl})`

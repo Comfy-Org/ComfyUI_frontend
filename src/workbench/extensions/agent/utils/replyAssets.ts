@@ -414,7 +414,7 @@ function flushProseLines(acc: ParagraphAccumulator, suffix = ''): void {
   if (!acc.proseLines.length) return
   acc.parts.push({
     type: 'prose',
-    raw: `${joinProseLines(acc.proseLines)}${suffix}`
+    raw: `${joinProseLines(acc.proseLines).replace(/^[ \t]+/, '')}${suffix}`
   })
   acc.proseLines = []
 }

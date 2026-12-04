@@ -828,6 +828,42 @@ describe('splitReplyParagraph', () => {
     ])
   })
 
+  it('trims leading indentation from prose split after an asset line', () => {
+    expect(
+      firstTokenParts(`Video: ${view('clip.mp4')}\n    Duration: 5s`)
+    ).toEqual([
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      },
+      { type: 'prose', raw: 'Duration: 5s' }
+    ])
+  })
+
+  it('splits an intro above an indented labeled asset line', () => {
+    expect(firstTokenParts(`Intro:\n    Video: ${view('clip.mp4')}`)).toEqual([
+      { type: 'prose', raw: 'Intro:' },
+      {
+        type: 'assets',
+        assets: [
+          {
+            url: view('clip.mp4'),
+            filename: 'clip.mp4',
+            kind: 'video',
+            label: 'Video'
+          }
+        ]
+      }
+    ])
+  })
+
   it.for([
     {
       name: 'single-newline intro above a bare lone image link',
