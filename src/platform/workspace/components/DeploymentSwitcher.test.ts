@@ -2747,23 +2747,36 @@ describe('DeploymentSwitcher with Platform in the editor', () => {
     })
   }
 
-  it('drops the Build name while the spinner follows a build', async () => {
-    mockWorkspaceApi.listDeployments.mockResolvedValue({
-      ...listing,
-      picked_deployment_id: D2
-    })
-    following('building', null)
-    renderSwitcher()
+  it.for([
+    { stage: 'building', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'deploying', buildFor: 'the picked deployment', deploymentId: D2 },
+    { stage: 'building', buildFor: 'another deployment', deploymentId: D1 },
+    { stage: 'deploying', buildFor: 'another deployment', deploymentId: D1 }
+  ] as const)(
+    'keeps the Build name and its ready status beside the spinner while $stage $buildFor',
+    async ({ stage, deploymentId }) => {
+      mockWorkspaceApi.listDeployments.mockResolvedValue({
+        ...listing,
+        picked_deployment_id: D2
+      })
+      following(stage, null)
+      Object.assign(usePlatformFrameStore().build ?? {}, { deploymentId })
+      renderSwitcher()
 
-    const trigger = await screen.findByTestId('deployment-switcher-trigger')
-    await waitFor(() => expect(trigger).toHaveAccessibleName(/Studio Build/))
-    expect(
-      screen.getByTestId('deployment-switcher-building')
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByTestId('deployment-switcher-build-name')
-    ).not.toBeInTheDocument()
-  })
+      const trigger = await screen.findByTestId('deployment-switcher-trigger')
+      await waitFor(() =>
+        expect(
+          within(trigger).getByTestId('deployment-switcher-build-name')
+        ).toHaveTextContent(/^Studio Build$/)
+      )
+      expect(
+        within(trigger).getByTestId('deployment-switcher-building')
+      ).toBeInTheDocument()
+      expect(trigger).toHaveAccessibleName(
+        'Running on Studio Build · production. Choose where this editor runs'
+      )
+    }
+  )
 
   it.for([
     {
