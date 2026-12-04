@@ -17149,14 +17149,59 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  function holdNextOpen(): () => void {
+    const openWorkflow = vi.mocked(useWorkflowService().openWorkflow)
+    const open = openWorkflow.getMockImplementation()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    openWorkflow.mockImplementationOnce(async (...args) => {
+      await held
+      return (await open?.(...args)) ?? false
+    })
+    return release
+  }
+
+  it('does not bind a queued active tab to a chat started after it arrived', async () => {
+    makeTab('wf-42')
+    mockMessagesEndpoint('wf-42')
+    await renderAndSend('work here')
+    agentSocket.open()
+    const releaseOpen = holdNextOpen()
+    dispatchApiEvent('agent_active_tab', {
+      workflow_id: 'wf-new',
+      thread_id: 'th-1'
+    })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: i18n.global.t('agent.newChat') })
+    )
+    releaseOpen()
+
+    await vi.waitFor(
+      () =>
+        expect(useTelemetry()!.trackAgentWorkflowApplied).toHaveBeenCalledWith({
+          workflow_id: 'wf-new',
+          target: 'active_tab_open'
+        }),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    expect(subscribedDocumentIds()).not.toContain('wf-new')
+  })
+
   it('keeps both result tabs when a second result arrives while the first is being created', async () => {
     const { releaseFirstAck } = await sendThenStartNewChat()
+    const releaseOpen = holdNextOpen()
     await sendFromComposer('edit the second attachment')
     await vi.waitFor(() =>
       expect(useAgentConversationStore().activeTurnId).toBe('m-2')
     )
 
     releaseFirstAck()
+    await settleFollow()
+    releaseOpen()
 
     await vi.waitFor(
       () => {

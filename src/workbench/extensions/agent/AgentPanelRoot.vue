@@ -1804,9 +1804,10 @@ let activeTabChain: Promise<void> = Promise.resolve()
 
 function enqueueActiveTab(data: AgentActiveTabData): Promise<boolean> {
   const generation = ++activeTabGeneration
+  const chat = threadId.value
   return chainActiveTab(data, {
     stale: () => generation !== activeTabGeneration,
-    ownsSession: () => true
+    ownsSession: () => chat === null || threadId.value === chat
   })
 }
 
