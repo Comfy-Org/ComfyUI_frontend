@@ -6635,6 +6635,8 @@
     "finding": "Finding…",
     "noMatches": "No matches",
     "resultCount": "{count} result | {count} results",
+    "resultCountOrAskAgent": "{count} result, or ask the agent | {count} results, or ask the agent",
+    "noMatchesAskAgent": "No matches. You can ask the agent instead.",
     "recent": "Recent",
     "popularTemplates": "Popular templates",
     "seeAll": "See all",

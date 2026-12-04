@@ -42,7 +42,7 @@
             @exit-composer="exitComposer"
             @search-input="tracking.searchInput"
           />
-          <p class="sr-only" aria-live="polite">{{ resultsAnnouncement }}</p>
+          <p class="sr-only" aria-live="polite">{{ announcement }}</p>
           <StartScreenResults
             v-if="showResults"
             :query="query.trim()"
@@ -117,6 +117,7 @@ import StartScreenFromScratch from './StartScreenFromScratch.vue'
 import StartScreenRecentList from './StartScreenRecentList.vue'
 import StartScreenResults from './StartScreenResults.vue'
 import StartScreenSearchBox from './StartScreenSearchBox.vue'
+import { resultsAnnouncement } from './search/resultsAnnouncement'
 import type { StartScreenTarget } from './search/startScreenResults'
 import { sameTarget } from './search/startScreenResults'
 import { resultOptionId } from './startScreenIds'
@@ -211,13 +212,11 @@ const showResults = computed(
   () => isShown.value && isListOpen.value && !composing.value
 )
 
-const resultsAnnouncement = computed(() => {
-  if (!showResults.value || isPending.value) return ''
-  const count = results.value.recent.length + results.value.templates.length
-  return count
-    ? t('newTabStart.resultCount', { count }, count)
-    : t('newTabStart.noMatches')
-})
+const announcement = computed(() =>
+  showResults.value && !isPending.value
+    ? resultsAnnouncement(results.value, t)
+    : ''
+)
 
 function moveOrReopen(step: 1 | -1): void {
   if (!showResults.value && isShown.value) {
