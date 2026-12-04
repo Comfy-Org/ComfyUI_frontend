@@ -1,7 +1,7 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
@@ -20,56 +20,81 @@ function painterScope(nodeId: number): WidgetHistoryScope {
 
 const scope = painterScope(1)
 
-interface PixelCanvas {
+interface PixelData {
   width: number
   height: number
   pixels: number[]
-  getContext: () => CanvasRenderingContext2D
-  toBlob: (done: (blob: Blob | null) => void) => void
 }
 
-const encoded = new Map<Blob, PixelCanvas>()
+const encoded = new Map<Blob, PixelData>()
+const canvasPixels = new WeakMap<HTMLCanvasElement, number[]>()
+const bitmapPixels = new WeakMap<CanvasImageSource, PixelData>()
+const createElement = document.createElement.bind(document)
 
-function createPixelCanvas(): PixelCanvas {
-  const canvas: PixelCanvas = {
-    width: 0,
-    height: 0,
-    pixels: [],
-    getContext: () => ctx,
-    toBlob: (done) => {
-      const png = new Blob(['png'])
-      encoded.set(png, { ...canvas, pixels: [...canvas.pixels] })
-      done(png)
-    }
-  }
+function createPixelCanvas() {
+  const canvas = createElement('canvas')
+  const pixels: number[] = []
+  canvasPixels.set(canvas, pixels)
   const at = (x: number, y: number) => y * canvas.width + x
-  const ctx = fromPartial<CanvasRenderingContext2D>({
-    canvas: fromAny<HTMLCanvasElement, unknown>(canvas),
-    save: vi.fn(),
-    restore: vi.fn(),
+  const context = createMockCanvasRenderingContext2D({
+    canvas,
     clearRect: (x: number, y: number, w: number, h: number) => {
       for (let row = y; row < y + h; row++)
-        canvas.pixels.fill(0, at(x, row), at(x + w, row))
+        pixels.fill(0, at(x, row), at(x + w, row))
     },
-    drawImage: fromAny<CanvasRenderingContext2D['drawImage'], unknown>(
-      (source: PixelCanvas, ...args: number[]) => {
-        const [sx, sy, w, h, dx, dy] =
-          args.length === 2
-            ? [0, 0, source.width, source.height, args[0], args[1]]
-            : args
-        for (let row = 0; row < h; row++)
-          for (let col = 0; col < w; col++)
-            canvas.pixels[at(dx + col, dy + row)] =
-              source.pixels[(sy + row) * source.width + sx + col] ?? 0
-      }
-    )
+    drawImage: (source, ...args: number[]) => {
+      const data =
+        source instanceof HTMLCanvasElement
+          ? {
+              width: source.width,
+              height: source.height,
+              pixels: canvasPixels.get(source)
+            }
+          : bitmapPixels.get(source)
+      if (!data?.pixels) throw new Error('Unexpected pixel fixture')
+      const [sx, sy, w, h, dx, dy] =
+        args.length === 2
+          ? [0, 0, data.width, data.height, args[0], args[1]]
+          : args
+      for (let row = 0; row < h; row++)
+        for (let col = 0; col < w; col++)
+          pixels[at(dx + col, dy + row)] =
+            data.pixels[(sy + row) * data.width + sx + col] ?? 0
+    }
   })
-  return canvas
+  vi.spyOn<
+    { getContext(kind: '2d'): CanvasRenderingContext2D | null },
+    'getContext'
+  >(canvas, 'getContext').mockImplementation((kind: string) =>
+    kind === '2d' ? context : null
+  )
+  vi.spyOn(canvas, 'toBlob').mockImplementation((done) => {
+    const png = new Blob(['png'])
+    encoded.set(png, {
+      width: canvas.width,
+      height: canvas.height,
+      pixels: [...pixels]
+    })
+    done(png)
+  })
+  return { canvas, pixels, context }
+}
+
+function decodePixelBitmap(png: Blob): ImageBitmap {
+  const data = encoded.get(png)
+  if (!data) throw new Error('Unexpected encoded pixel fixture')
+  const bitmap: ImageBitmap = {
+    width: data.width,
+    height: data.height,
+    close: vi.fn()
+  }
+  bitmapPixels.set(bitmap, data)
+  return bitmap
 }
 
 beforeEach(() => {
-  vi.spyOn(document, 'createElement').mockImplementation(() =>
-    fromAny<HTMLCanvasElement, unknown>(createPixelCanvas())
+  vi.spyOn(document, 'createElement').mockImplementation((tag, options) =>
+    tag === 'canvas' ? createPixelCanvas().canvas : createElement(tag, options)
   )
 })
 
@@ -83,7 +108,7 @@ beforeEach(() => {
   )
   vi.stubGlobal(
     'createImageBitmap',
-    vi.fn(async (png: Blob) => ({ ...encoded.get(png), close: vi.fn() }))
+    vi.fn(async (png: Blob) => decodePixelBitmap(png))
   )
 })
 
@@ -99,25 +124,24 @@ function setup(
     canRestore?: () => boolean
   } = {}
 ) {
-  const canvas = createPixelCanvas()
+  const { canvas, pixels, context } = createPixelCanvas()
   canvas.width = 4
   canvas.height = 4
-  canvas.pixels = Array.from({ length: 16 }, () => 0)
-  const source = fromAny<HTMLCanvasElement, unknown>(canvas)
+  pixels.push(...Array<number>(16).fill(0))
   const onRestore = vi.fn()
   const history = usePainterHistory({
     scope: () => target,
-    context: () => canvas.getContext(),
+    context: () => context,
     onRestore,
     ...options
   })
   const stroke = (x: number, y: number, value: number) => {
     history.record(() =>
-      captureCanvasRegion(source, { x, y, width: 1, height: 1 })
+      captureCanvasRegion(canvas, { x, y, width: 1, height: 1 })
     )
-    canvas.pixels[y * 4 + x] = value
+    pixels[y * 4 + x] = value
   }
-  const pixel = (x: number, y: number) => canvas.pixels[y * 4 + x]
+  const pixel = (x: number, y: number) => pixels[y * 4 + x]
   return { history, onRestore, stroke, pixel }
 }
 
@@ -288,10 +312,8 @@ describe(usePainterHistory, () => {
     })
     vi.mocked(createImageBitmap).mockImplementationOnce(async (png) => {
       await decoded
-      return fromAny<ImageBitmap, unknown>({
-        ...encoded.get(fromAny<Blob, unknown>(png)),
-        close: vi.fn()
-      })
+      if (!(png instanceof Blob)) throw new Error('Expected a PNG blob')
+      return decodePixelBitmap(png)
     })
 
     const undoing = history.undo()
@@ -327,9 +349,9 @@ describe(usePainterHistory, () => {
   })
 
   it('records nothing when a region cannot be captured', () => {
-    vi.mocked(document.createElement).mockImplementation(() =>
-      fromPartial<HTMLCanvasElement>({ getContext: () => null })
-    )
+    const canvas = createElement('canvas')
+    vi.spyOn(canvas, 'getContext').mockReturnValue(null)
+    vi.mocked(document.createElement).mockReturnValue(canvas)
     const { history, stroke } = setup()
     stroke(0, 0, 100)
 

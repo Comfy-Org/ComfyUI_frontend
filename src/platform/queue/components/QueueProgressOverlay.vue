@@ -18,6 +18,7 @@
         :queued-count="queuedCount"
         :displayed-job-groups="displayedJobGroups"
         :has-failed-jobs="hasFailedJobs"
+        :has-held-jobs="hasHeldJobs"
         @show-assets="toggleAssetsSidebar"
         @clear-history="onClearHistoryFromMenu"
         @clear-queued="cancelQueuedWorkflows"
@@ -179,6 +180,7 @@ const {
   selectedWorkflowFilter,
   selectedSortMode,
   hasFailedJobs,
+  hasHeldJobs,
   filteredTasks,
   groupedJobItems,
   currentNodeName

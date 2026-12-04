@@ -2,6 +2,7 @@ import { useCurrentUser } from '@/composables/auth/useCurrentUser'
 import { clearOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
 import { isCloud, isNightly } from '@/platform/distribution/types'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { chatExtension } from '@/renderer/extensions/embeddedChat/chatExtension'
 import type { ComfyExtension } from '@/types/comfy'
 import type { Surface } from '@comfyorg/telemetry/reportError'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -40,6 +41,7 @@ import { webcamCaptureExtension } from './webcamCapture'
 import { widgetInputsExtension } from './widgetInputs'
 
 const baseCoreExtensions: ComfyExtension[] = [
+  chatExtension,
   clipspaceExtension,
   contextMenuFilterExtension,
   createBoundingBoxesExtension,

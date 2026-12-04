@@ -3,6 +3,11 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestRootGraph,
+  createTestSubgraph
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { app } from '@/scripts/app'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
@@ -93,6 +98,75 @@ it('preserves relative link indices after an unknown template node', () => {
   ).toEqual([{ source: 'Source', target: 'Target' }])
   expect([...canvas.selectedItems]).toEqual(graph.nodes)
   expect(graph.nodes).toHaveLength(3)
+})
+
+it('keeps template links when the receiving graph refuses a foreign subgraph', () => {
+  const { graph, canvas, member } = setup()
+  const activeRoot = createTestRootGraph()
+  const definition = createTestSubgraph().asSerialisable()
+  const foreignSubgraph = activeRoot.createSubgraph(definition)
+  useSubgraphService().registerNewSubgraph(foreignSubgraph, definition)
+  Reflect.set(app, 'rootGraph', activeRoot)
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, title: 'Source' },
+        { ...member, type: definition.id },
+        { ...member, title: 'Target' }
+      ],
+      links: [
+        [0, 0, 2, 0],
+        [0, 0, 1, 0],
+        [1, 0, 2, 0]
+      ]
+    }),
+    canvas
+  )
+
+  expect(graph.nodes.map(({ title }) => title)).toEqual(['Source', 'Target'])
+  expect(
+    [...graph.links.values()].map(({ origin_id, target_id }) => ({
+      source: graph.getNodeById(origin_id)?.title,
+      target: graph.getNodeById(target_id)?.title
+    }))
+  ).toEqual([{ source: 'Source', target: 'Target' }])
+})
+
+it('configures detached template nodes before attachment and preserves relative placement', () => {
+  const { graph, canvas, member } = setup()
+  class ExtensionNode extends LGraphNode {
+    override onConfigure() {
+      this.properties.configuredDetached = this.graph === null
+    }
+
+    override onAdded() {
+      this.properties.observedConfiguration = this.properties.configuredDetached
+    }
+  }
+  const type = 'test/vintage-configure-before-add'
+  LiteGraph.registerNodeType(type, ExtensionNode)
+  canvas.graph_mouse[0] = 60
+  canvas.graph_mouse[1] = 90
+
+  deserialiseAndCreate(
+    JSON.stringify({
+      nodes: [
+        { ...member, type, pos: [10, 20] },
+        { ...member, type, pos: [130, 70] }
+      ],
+      links: []
+    }),
+    canvas
+  )
+
+  expect(
+    graph.nodes.map((node) => node.properties.observedConfiguration)
+  ).toEqual([true, true])
+  expect(graph.nodes.map((node) => [...node.pos])).toEqual([
+    [60, 90],
+    [180, 140]
+  ])
 })
 
 it('migrates a relative-index template before normal paste without temporary attachments', () => {

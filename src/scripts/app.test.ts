@@ -141,11 +141,13 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { graphsAwaitingNodeTypes } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import type { importA1111 } from './pnginfo'
+import { markAltDropUsed, showAltDropHint } from './altDropHint'
 
 type WorkflowService = ReturnType<typeof useWorkflowService>
 type WorkflowValidation = ReturnType<typeof useWorkflowValidation>
 
 vi.mock(import('firebase/auth'))
+vi.mock(import('@/scripts/altDropHint'))
 
 const {
   mockExtensionService,
@@ -2931,6 +2933,29 @@ describe('ComfyApp', () => {
       expect(node.subgraph).not.toBe(secondSubgraph)
     })
 
+    it('cancels framing an empty workflow once the user leaves it', async () => {
+      app.canvasElRef.value = document.createElement('canvas')
+      Reflect.set(mockCanvas, 'ds', createTestDragAndScale())
+      const left = new LGraph()
+      left.add(new LGraphNode('Note'))
+      Reflect.set(app, 'rootGraphInternal', left)
+      Reflect.set(mockCanvas, 'graph', left)
+      const schedule = vi.spyOn(useCanvasScheduler(), 'schedule')
+      onTestFinished(() => schedule.mockRestore())
+
+      app.frameNodesArrivingInEmptyWorkflow(left)
+      app.activateRootGraph(new LGraph())
+      app.activateRootGraph(left)
+      Reflect.set(mockCanvas, 'graph', left)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+
+      const framing = schedule.mock.calls
+        .map(([task]) => task)
+        .filter((task) => task.key === 'empty-workflow-return-camera')
+      expect(framing).toHaveLength(1)
+      expect(framing[0].isCurrent?.()).toBe(false)
+    })
+
     it('lets the set-graph hash publish when an API import replaces an owned root', async () => {
       app.canvasElRef.value = document.createElement('canvas')
       const owner = new ComfyWorkflow({
@@ -3328,6 +3353,184 @@ describe('ComfyApp', () => {
       vi.spyOn(api, 'dispatchCustomEvent').mockImplementation(() => true)
       return workflow
     }
+
+    it('only runs independent outputs when the workflow also contains Chat', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs(
+        ['Chat', 'ChatInput'].map((name) => ({
+          name,
+          display_name: name,
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: name === 'Chat',
+          input: {}
+        }))
+      )
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          '1': { class_type: 'ChatInput', inputs: {} },
+          '2': { class_type: 'TextGenerateV2', inputs: { prompt: ['1', 0] } },
+          '3': { class_type: 'Chat', inputs: { text: ['2', 0] } },
+          '4': { class_type: 'SaveImage', inputs: { images: ['2', 0] } },
+          '5': { class_type: 'SaveImage', inputs: {} }
+        }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        0,
+        expect.objectContaining({
+          workflow: expect.anything(),
+          output: { '5': { class_type: 'SaveImage', inputs: {} } }
+        }),
+        expect.objectContaining({ partialExecutionTargets: undefined })
+      )
+
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [createNodeExecutionId([toNodeId(4)])]
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+    })
+
+    it('keeps an unrelated custom Chat output in an ordinary run', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'Chat',
+          display_name: 'Chat',
+          python_module: 'custom_nodes.example',
+          category: 'test',
+          description: '',
+          output: [],
+          output_node: true,
+          input: {}
+        }
+      ])
+      const output = { '1': { class_type: 'Chat', inputs: {} } }
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+      expect(post).toHaveBeenCalledWith(
+        0,
+        expect.objectContaining({ output }),
+        expect.objectContaining({ partialExecutionTargets: undefined })
+      )
+    })
+
+    it.for([
+      { status: undefined, outcome: 'unknown' },
+      { status: 400, outcome: 'rejected' },
+      { status: 503, outcome: 'unknown' }
+    ])(
+      'settles a failed Chat POST with status $status as $outcome without retrying',
+      async ({ status, outcome }) => {
+        prepareEmptyPromptQueue()
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const post = vi
+          .spyOn(api, 'queuePrompt')
+          .mockRejectedValue(
+            status === undefined
+              ? new TypeError('Connection lost')
+              : new PromptExecutionError({ error: null }, status)
+          )
+        const settle = vi.fn()
+
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+
+        expect(settle).toHaveBeenCalledExactlyOnceWith(outcome)
+        expect(post).toHaveBeenCalledOnce()
+      }
+    )
+
+    it('rejects Chat without posting when preparation declines', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      const post = vi.spyOn(api, 'queuePrompt')
+      const settle = vi.fn()
+
+      await app.queuePrompt(0, 1, {
+        submission: {
+          promptId: 'chat-job',
+          prepare: () => undefined,
+          settle
+        }
+      })
+
+      expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('submits a targeted Chat run after the current Run finishes posting', async () => {
+      prepareEmptyPromptQueue()
+      const clientId = api.clientId
+      api.clientId = 'chat-client'
+      onTestFinished(() => {
+        api.clientId = clientId
+      })
+      let resolveFirst!: (response: { prompt_id: string }) => void
+      const first = new Promise<{ prompt_id: string }>((resolve) => {
+        resolveFirst = resolve
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockReturnValueOnce(first)
+        .mockResolvedValueOnce({ prompt_id: 'chat-job' })
+      const ordinary = app.queuePrompt(0)
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce())
+      const target = createNodeExecutionId([toNodeId(3)])
+      const settle = vi.fn()
+      await expect(
+        app.queuePrompt(0, 1, {
+          queueNodeIds: [target],
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+      ).resolves.toBe(false)
+      expect(post).toHaveBeenCalledOnce()
+      resolveFirst({ prompt_id: 'ordinary-job' })
+      await ordinary
+      expect(post).toHaveBeenCalledTimes(2)
+      expect(post).toHaveBeenLastCalledWith(
+        0,
+        expect.anything(),
+        expect.objectContaining({
+          promptId: 'chat-job',
+          partialExecutionTargets: [target]
+        })
+      )
+      expect(settle).toHaveBeenCalledExactlyOnceWith('accepted')
+    })
 
     it('submits concurrent requests in LIFO order while enqueueing callers return false', async () => {
       prepareEmptyPromptQueue()
@@ -4196,7 +4399,7 @@ describe('ComfyApp', () => {
       }
     })
 
-    it('tracks a resolved prompt rejection at the submission stage', async () => {
+    it('tracks a missing prompt acknowledgment as a submission failure', async () => {
       prepareEmptyPromptQueue()
       const trackExecutionOutcome = vi.fn()
       const registry = new TelemetryRegistry()
@@ -4215,7 +4418,7 @@ describe('ComfyApp', () => {
           startTime: 42,
           endTime: 62,
           success: false,
-          failureReason: 'submission_rejected',
+          failureReason: 'submission_failed',
           trigger_source: 'unknown',
           workflowContext: {
             workflow_type: 'custom',
@@ -4938,8 +5141,13 @@ describe('ComfyApp', () => {
         response: Record<string, unknown>,
         {
           onCloud,
-          hardCapsEnabled
-        }: { onCloud: boolean; hardCapsEnabled: boolean },
+          hardCapsEnabled,
+          newUxEnabled = true
+        }: {
+          onCloud: boolean
+          hardCapsEnabled: boolean
+          newUxEnabled?: boolean
+        },
         status = 402
       ) {
         distribution.isCloud = onCloud
@@ -4949,7 +5157,7 @@ describe('ComfyApp', () => {
         })
         useRemoteConfigStore().acceptConfig(
           {
-            billing_new_ux_enabled: true,
+            billing_new_ux_enabled: newUxEnabled,
             workspace_budgets_hard_caps_enabled: hardCapsEnabled
           },
           false
@@ -4962,6 +5170,17 @@ describe('ComfyApp', () => {
 
       const budgetRefusalDialogOpen = () =>
         useDialogStore().isDialogOpen('budget-refusal')
+
+      function recordBillingEvents() {
+        const trackBillingEvent = vi.fn()
+        const registry = new TelemetryRegistry()
+        registry.registerProvider({ trackBillingEvent })
+        setTelemetryRegistry(registry)
+        onTestFinished(() => setTelemetryRegistry(null))
+        return trackBillingEvent
+      }
+
+      const memberCapRefusal = { ...ownerCapRefusal, budget: undefined }
 
       it('opens the Owner budget dialog on Cloud with the hard-caps flag on', async () => {
         refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
@@ -5000,6 +5219,292 @@ describe('ComfyApp', () => {
           expect(useBillingCapabilities).not.toHaveBeenCalled()
           expect(useExecutionErrorStore().lastPromptError).toStrictEqual(
             runError
+          )
+        }
+      )
+
+      const budgetCheckOutage = {
+        error_type: 'budget_check_unavailable',
+        denied_reason: 'budget_check_unavailable',
+        error: {
+          type: 'SERVICE_UNAVAILABLE',
+          message: 'Budget check unavailable',
+          details: ''
+        },
+        node_errors: {}
+      }
+
+      it('rejects a Chat run when Cloud could not check the budget', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const clientId = api.clientId
+        api.clientId = 'chat-client'
+        onTestFinished(() => {
+          api.clientId = clientId
+        })
+        const settle = vi.fn()
+        await app.queuePrompt(0, 1, {
+          submission: {
+            promptId: 'chat-job',
+            prepare: (output) => output,
+            settle
+          }
+        })
+        expect(settle).toHaveBeenCalledExactlyOnceWith('rejected')
+      })
+
+      it('opens the budget check outage dialog on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(useExecutionErrorStore().lastPromptError).toBeNull()
+      })
+
+      it('leaves the Owner refusal view to the dialog and reports no member view', async () => {
+        refuseRun(ownerCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(true)
+        expect(trackBillingEvent).not.toHaveBeenCalled()
+      })
+
+      it('reports the member refusal viewed when Cloud serves no budget amounts', async () => {
+        refuseRun(memberCapRefusal, { onCloud: true, hardCapsEnabled: true })
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(budgetRefusalDialogOpen()).toBe(false)
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_refusal',
+          stage: 'viewed',
+          outcome: 'pending',
+          reason: 'workspace_cap_exceeded',
+          view: 'member',
+          has_reset_date: false
+        })
+      })
+
+      it('reports a budget check outage viewed on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        const trackBillingEvent = recordBillingEvents()
+
+        await app.queuePrompt(0)
+
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith({
+          operation: 'budget_check_unavailable',
+          stage: 'viewed',
+          outcome: 'pending'
+        })
+      })
+
+      it.for(
+        (
+          [
+            [
+              'with the hard-caps flag off',
+              { onCloud: true, hardCapsEnabled: false }
+            ],
+            ['off Cloud', { onCloud: false, hardCapsEnabled: true }]
+          ] as const
+        ).flatMap(([gateName, gate]) =>
+          (
+            [
+              ['an Owner refusal', ownerCapRefusal, 402],
+              ['a member refusal', memberCapRefusal, 402],
+              ['a budget check outage', budgetCheckOutage, 503]
+            ] as const
+          ).map(
+            ([refusalName, response, status]) =>
+              [`${refusalName} ${gateName}`, gate, response, status] as const
+          )
+        )
+      )(
+        'reports no billing event for %s',
+        async ([, gate, response, status]) => {
+          refuseRun(response, gate, status)
+          const trackBillingEvent = recordBillingEvents()
+
+          await app.queuePrompt(0)
+
+          expect(trackBillingEvent).not.toHaveBeenCalled()
+        }
+      )
+
+      const budgetCheckOutageReport = {
+        surface: 'billing',
+        errorType: 'error_checking_workspace_budget'
+      }
+
+      it('reports the budget check outage once on Cloud with the hard-caps flag on', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+
+        await app.queuePrompt(0)
+
+        expect(reportError).toHaveBeenCalledExactlyOnceWith(
+          expect.any(PromptExecutionError),
+          budgetCheckOutageReport
+        )
+      })
+
+      const queueNodeIds = [createNodeExecutionId([7])]
+
+      function clickTryAgain() {
+        const onTryAgain = useDialogStore().dialogStack.find(
+          (dialog) => dialog.key === 'budget-refusal'
+        )?.contentProps.onTryAgain
+        if (typeof onTryAgain !== 'function')
+          throw new Error('The outage dialog offers no Try again')
+        onTryAgain()
+      }
+
+      it('retries only the runs the outage refused, with the original intent, on Try again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        vi.mocked(api.queuePrompt).mockResolvedValueOnce({
+          prompt_id: 'accepted-run',
+          node_errors: {}
+        })
+        const intent = { trigger_source: 'keybinding' } as const
+        await app.queuePrompt(0, 3, { queueNodeIds, intent })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
+
+        clickTryAgain()
+
+        expect(retry).toHaveBeenCalledExactlyOnceWith(0, 2, {
+          queueNodeIds,
+          intent
+        })
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ stage: 'retried', result: 'resubmitted' })
+        )
+      })
+
+      it('does not retry on Try again after the signed-in identity changed', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0, 3, { queueNodeIds })
+        Object.assign(useTeamWorkspaceStore(), {
+          workspaceTransitionGeneration: 1
+        })
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+      })
+
+      it('shows a failed retry once without reporting it again', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        await app.queuePrompt(0)
+        vi.mocked(reportError).mockClear()
+        vi.spyOn(app, 'queuePrompt').mockRejectedValue(
+          new Error('Prompt build failed')
+        )
+
+        clickTryAgain()
+
+        await vi.waitFor(() =>
+          expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
+            expect.any(String),
+            { description: 'Prompt build failed' }
+          )
+        )
+        expect(reportError).not.toHaveBeenCalled()
+      })
+
+      it('does not run another workflow on Try again after switching away while the refused request was pending', async () => {
+        refuseRun(
+          budgetCheckOutage,
+          { onCloud: true, hardCapsEnabled: true },
+          503
+        )
+        let refuseWorkflowA!: (reason: unknown) => void
+        vi.mocked(api.queuePrompt).mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              refuseWorkflowA = reject
+            })
+        )
+        const runWorkflowA = app.queuePrompt(0, 3, { queueNodeIds })
+        await vi.waitFor(() => expect(api.queuePrompt).toHaveBeenCalledOnce())
+        useWorkflowStore().activeWorkflow = markLoaded(
+          new ComfyWorkflow({
+            path: 'workflows/b.json',
+            modified: 0,
+            size: 0
+          })
+        )
+        refuseWorkflowA(new PromptExecutionError(budgetCheckOutage, 503))
+        await runWorkflowA
+        const retry = vi.spyOn(app, 'queuePrompt').mockResolvedValue(true)
+        const trackBillingEvent = recordBillingEvents()
+
+        clickTryAgain()
+
+        expect(retry).not.toHaveBeenCalled()
+        expect(trackBillingEvent).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            stage: 'retried',
+            result: 'workflow_changed'
+          })
+        )
+      })
+
+      it.for([
+        [
+          'with the hard-caps flag off',
+          { onCloud: true, hardCapsEnabled: false }
+        ],
+        ['off Cloud', { onCloud: false, hardCapsEnabled: true }],
+        [
+          'with the new billing UX off',
+          { onCloud: true, hardCapsEnabled: true, newUxEnabled: false }
+        ]
+      ] as const)(
+        'keeps a budget check outage in the run error %s',
+        async ([, gate]) => {
+          refuseRun(budgetCheckOutage, gate, 503)
+
+          await app.queuePrompt(0)
+
+          expect(budgetRefusalDialogOpen()).toBe(false)
+          expect(useExecutionErrorStore().lastPromptError).toMatchObject({
+            type: 'SERVICE_UNAVAILABLE'
+          })
+          expect(reportError).not.toHaveBeenCalledWith(
+            expect.anything(),
+            budgetCheckOutageReport
           )
         }
       )
@@ -8139,6 +8644,89 @@ describe('ComfyApp', () => {
 
       await vi.waitFor(() => {
         expect(calls).toEqual(['file:workflow.json', 'media:plain.png'])
+      })
+    })
+
+    describe('Alt-drop hint', () => {
+      function openWorkflowFromDrop() {
+        return vi
+          .spyOn(app, 'handleFile')
+          .mockImplementation(async (_file, _source, options) => {
+            const collect = Object.getOwnPropertySymbols(options ?? {})
+              .map((key) => Reflect.get(options ?? {}, key))
+              .find((value) => typeof value === 'function')
+            collect?.(
+              new ComfyWorkflow({
+                path: 'workflows/ComfyUI_00001_.json',
+                modified: 0,
+                size: 0
+              })
+            )
+          })
+      }
+
+      beforeEach(() => {
+        app.canvas = fromPartial<LGraphCanvas>({
+          ...createMockCanvas(),
+          graph_mouse: [0, 0],
+          adjustMouseEvent: vi.fn()
+        })
+        vi.spyOn(app, 'handleFileList').mockResolvedValue()
+        addScopedDropHandler()
+      })
+
+      it('hints at Alt after a dropped image opens its workflow', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(showAltDropHint).toHaveBeenCalledOnce())
+        expect(handleFile).toHaveBeenCalledOnce()
+        expect(markAltDropUsed).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a dropped workflow JSON opens', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('workflow.json', 'application/json')
+        ])
+        const handleFile = openWorkflowFromDrop()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('does not hint when a plain image becomes a Load node', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('photo.png', 'image/png')
+        ])
+        const handleFile = vi.spyOn(app, 'handleFile').mockResolvedValue()
+
+        document.dispatchEvent(createDropEvent({ altKey: false }))
+
+        await vi.waitFor(() => expect(handleFile).toHaveBeenCalledOnce())
+        await vi.waitFor(() =>
+          expect(mockWorkflowService.showPendingWarnings).toHaveBeenCalled()
+        )
+        expect(showAltDropHint).not.toHaveBeenCalled()
+      })
+
+      it('retires the hint once the user Alt-drops', async () => {
+        vi.mocked(extractFilesFromDragEvent).mockResolvedValue([
+          createTestFile('ComfyUI_00001_.png', 'image/png')
+        ])
+
+        document.dispatchEvent(createDropEvent({ altKey: true }))
+
+        await vi.waitFor(() => expect(markAltDropUsed).toHaveBeenCalledOnce())
+        expect(showAltDropHint).not.toHaveBeenCalled()
       })
     })
 

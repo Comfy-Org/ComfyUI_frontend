@@ -43,7 +43,9 @@ function createOrdinaryTemplate(
     [Infinity, Infinity]
   )
   const created = nodes.map((info) => {
-    const node = LiteGraph.createNode(info.type)
+    const node = LiteGraph.createNode(info.type, undefined, {
+      targetGraph: graph
+    })
     if (!node) return
     node.configure(info)
     node.pos = [

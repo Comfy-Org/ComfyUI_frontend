@@ -29,12 +29,15 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker(askAgentPort?: AskAgentPort) {
+function renderPicker(askAgentPort?: AskAgentPort, initialCategory?: string) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
   const afterClose = vi.fn()
-  useWorkflowTemplateSelectorDialog().show('appbuilder', { afterClose })
+  useWorkflowTemplateSelectorDialog().show('appbuilder', {
+    afterClose,
+    initialCategory
+  })
   render(
     defineComponent({
       setup() {
@@ -83,6 +86,84 @@ beforeEach(() => {
 })
 
 describe('template picker close lifecycle', () => {
+  it.for([
+    { state: 'cold', isLoaded: false },
+    { state: 'warm', isLoaded: true }
+  ])(
+    'falls back when the requested category was removed ($state store)',
+    async ({ isLoaded }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = isLoaded
+      vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
+        store.isLoaded = true
+      })
+
+      renderPicker(undefined, 'removed-category')
+
+      expect(
+        await screen.findByRole('heading', { name: 'Popular' })
+      ).toBeVisible()
+    }
+  )
+
+  it.for([{ requested: 'popular' }, { requested: 'removed-category' }])(
+    'resolves $requested when the catalog loads after the dialog gave up',
+    async ({ requested }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+
+      renderPicker(undefined, requested)
+      await screen.findByRole('button', { name: 'Basics' })
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+      )
+      store.isLoaded = true
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
+
+  it.for(['All Templates', 'Basics'])(
+    'keeps %s when picked while the catalog is loading',
+    async (category) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+      Object.assign(store, {
+        navGroupedTemplates: [
+          { id: 'all', label: 'All Templates', icon: '' },
+          { id: 'popular', label: 'Popular', icon: '' },
+          { id: 'basics-basics', label: 'Basics', icon: '' }
+        ]
+      })
+      const catalogLoad = deferred<void>()
+      vi.mocked(store.loadWorkflowTemplates).mockReturnValue(
+        catalogLoad.promise
+      )
+      renderPicker(undefined, 'removed-category')
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: category })
+      )
+      store.isLoaded = true
+      catalogLoad.resolve()
+
+      expect(
+        await screen.findByRole('heading', { name: category })
+      ).toBeVisible()
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: category })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
+
   it.for([
     {
       outcome: 'success',

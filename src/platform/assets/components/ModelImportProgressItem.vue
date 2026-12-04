@@ -82,11 +82,10 @@ const runningLabel = computed(() => {
         v-if="(isRunning || isPending) && !isBuildModel"
         variant="muted-textonly"
         size="sm"
-        :aria-label="t('electronFileDownload.cancel')"
         :disabled="isCancelling"
         @click="emit('cancel', job.taskId)"
       >
-        {{ t('g.cancel') }}
+        {{ t('electronFileDownload.cancel') }}
       </Button>
     </div>
   </div>
