@@ -27,6 +27,7 @@ const MISSING: DeploymentCompatibilityMark = {
 const needsDeployment = ref(true)
 const marks = ref<Record<string, DeploymentCompatibilityMark | null>>({})
 const checking = ref(false)
+const checkFailed = ref(false)
 
 function loadDeployments(names: string[]) {
   useDeploymentPickStore().state = reduceDeploymentPick(
@@ -49,6 +50,7 @@ beforeEach(() => {
   needsDeployment.value = true
   marks.value = { cloud: MISSING }
   checking.value = false
+  checkFailed.value = false
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
     computed(() => needsDeployment.value)
   )
@@ -56,6 +58,10 @@ beforeEach(() => {
     compatibility: computed(() => null),
     markFor: (id: string | null) => marks.value[id ?? 'cloud'] ?? null,
     isChecking: computed(() => checking.value),
+    failedCheckNodeTypes: computed(() =>
+      checkFailed.value ? ['ApplyInstantID', 'SaveImage'] : null
+    ),
+    retryPending: computed(() => checkFailed.value && checking.value),
     deploymentsThatRunIt: computed(() => null)
   })
   vi.mocked(openWorkflowForCheck).mockReturnValue({
@@ -69,7 +75,10 @@ describe('useIssuesToastBuildOffer', () => {
   it('offers to create a Custom Build when the workspace has none', () => {
     loadDeployments([])
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'no_builds'
+    })
   })
 
   it('offers to switch to the first build that runs the workflow', () => {
@@ -90,7 +99,10 @@ describe('useIssuesToastBuildOffer', () => {
     loadDeployments(['Sketch Lab'])
     marks.value = { ...marks.value, 'Sketch Lab': MISSING }
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'check'
+    })
   })
 
   it('offers to create a Custom Build when a build comes back unknown and none runs the workflow', () => {
@@ -101,7 +113,10 @@ describe('useIssuesToastBuildOffer', () => {
       'Portrait Studio': { kind: 'unknown' }
     }
 
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({
+      kind: 'create',
+      basis: 'check'
+    })
   })
 
   it('shows the offer checking while the check has not answered for every build', () => {
@@ -134,6 +149,24 @@ describe('useIssuesToastBuildOffer', () => {
 
     expect(useIssuesToastBuildOffer().offer.value).toBeNull()
   })
+
+  it.for([
+    { while: 'a retry is still pending', checking: true },
+    { while: 'every retry has failed', checking: false }
+  ])(
+    'offers to create a Custom Build from the editor’s missing list when the check fails and $while',
+    ({ checking: stillChecking }) => {
+      loadDeployments(['Sketch Lab'])
+      checking.value = stillChecking
+      checkFailed.value = true
+      marks.value = {}
+
+      expect(useIssuesToastBuildOffer().offer.value).toEqual({
+        kind: 'create',
+        basis: 'editor_missing_list'
+      })
+    }
+  )
 
   it('offers nothing until the check answers for every build', () => {
     loadDeployments(['Sketch Lab'])

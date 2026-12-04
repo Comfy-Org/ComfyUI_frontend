@@ -81,7 +81,9 @@ function addNodes(target: LGraph | Subgraph, root: LGraph, fakes: FakeNode[]) {
     if (fake.subgraphNodes) {
       const subgraph = createTestSubgraph({ rootGraph: root })
       addNodes(subgraph, root, fake.subgraphNodes)
-      const instance = createTestSubgraphNode(subgraph, { parentGraph: target })
+      const instance = createTestSubgraphNode(subgraph, {
+        parentGraph: target
+      })
       instance.mode = fake.mode ?? LGraphEventMode.ALWAYS
       target.add(instance)
       continue
@@ -140,6 +142,8 @@ const answer: DeploymentCompatibility = {
   ],
   cloud: { missing_node_types: ['Power Lora Loader (rgthree)'] }
 }
+
+const NODE_TYPES = ['KSampler', 'Power Lora Loader (rgthree)']
 
 function rgthreeWorkflow(): LGraph {
   return graph({ type: 'KSampler' }, { type: 'Power Lora Loader (rgthree)' })
@@ -627,6 +631,81 @@ describe('useDeploymentCompatibility', () => {
     expect(isChecking.value).toBe(false)
   })
 
+  it('could not check, with a retry pending, from the first failure until a retry answers', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+    expect(failedCheckNodeTypes.value).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(failedCheckNodeTypes.value).toBeNull()
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('has no retry pending once every retry of a failed check has failed', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValue(
+      new Error('500')
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+
+    await vi.advanceTimersByTimeAsync(35_000)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('could not check once a check runs past the backstop without an answer', async () => {
+    vi.useFakeTimers()
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValue(
+      new Promise(() => {})
+    )
+    const { failedCheckNodeTypes, retryPending } = setup()
+
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS - 1)
+    expect(failedCheckNodeTypes.value).toBeNull()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(failedCheckNodeTypes.value).toEqual(NODE_TYPES)
+    expect(retryPending.value).toBe(false)
+  })
+
+  it('has a retry pending when a check past the backstop then fails', async () => {
+    vi.useFakeTimers()
+    let reject: (error: Error) => void = () => {}
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockReturnValueOnce(
+      new Promise((_resolve, rejectCheck) => {
+        reject = rejectCheck
+      })
+    )
+    const { retryPending, isChecking } = setup()
+    await vi.advanceTimersByTimeAsync(CHECKING_BACKSTOP_MS)
+    expect(retryPending.value).toBe(false)
+
+    reject(new Error('500'))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(retryPending.value).toBe(true)
+    expect(isChecking.value).toBe(true)
+  })
+
+  it('keeps the answer, not could-not-check, when a later re-check fails', async () => {
+    vi.useFakeTimers()
+    const { failedCheckNodeTypes } = setup()
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(workspaceApi.checkDeploymentCompatibility).mockRejectedValueOnce(
+      new Error('500')
+    )
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(failedCheckNodeTypes.value).toBeNull()
+  })
+
   it('stays settled when a later re-check fails', async () => {
     vi.useFakeTimers()
     const { isChecking } = setup()
@@ -777,7 +856,11 @@ describe('useDeploymentCompatibility', () => {
     vi.mocked(workspaceApi.checkDeploymentCompatibility)
       .mockResolvedValue({
         deployments: [
-          { deployment_id: 'dep-plain', missing_node_types: [], unknown: false }
+          {
+            deployment_id: 'dep-plain',
+            missing_node_types: [],
+            unknown: false
+          }
         ],
         cloud: { missing_node_types: [] }
       })

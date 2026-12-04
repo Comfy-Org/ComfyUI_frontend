@@ -37,6 +37,7 @@ import type {
   FollowedBuild
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -1268,6 +1269,27 @@ describe('DeploymentSwitcher', () => {
       follow: 'workspace'
     })
     expect(mockWorkspaceApi.pickDeployment).not.toHaveBeenCalled()
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D2
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
+
+  it('counts a Run on switch when an owner moves the default this browser follows', async () => {
+    asOwner()
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
+    const user = renderSwitcher()
+    await openList(user)
+    await openDefaultMenu(user)
+
+    await user.click(screen.getByTestId(`default-row-${D1}`))
+
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D1
+    )
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 

@@ -139,6 +139,7 @@ import {
 } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { canSwitchTo } from '@/platform/workspace/workflowDeploymentOffer'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
@@ -151,6 +152,8 @@ const { choices, missing } = defineProps<{
 const emit = defineEmits<{
   done: []
   dismiss: []
+  createClicked: []
+  switchClicked: []
 }>()
 
 const { t } = useI18n()
@@ -196,6 +199,7 @@ const isSettling = ref(false)
 const isSwitching = computed(() => isSettling.value || isPicking.value)
 
 function createOnPlatform(event: MouseEvent) {
+  if (!isSwitching.value) emit('createClicked')
   if (
     !isSwitching.value &&
     !openPlatformFrameOnClick(
@@ -211,6 +215,8 @@ function createOnPlatform(event: MouseEvent) {
 async function switchDeployment() {
   const deployment = selected.value?.deployment
   if (!deployment || isSwitching.value) return
+  emit('switchClicked')
+  trackDeploymentSwitchClicked('build_offer', deployment.deployment_id)
   isSettling.value = true
   try {
     const confirmed = await confirmUnsavedWorkBeforeSwitch(
