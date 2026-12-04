@@ -2,6 +2,8 @@ import type {
   GetEmbeddingsResponse,
   GetExtensionsResponse,
   GetI18nResponse,
+  JobCancelResponse,
+  JobsCancelResponse,
   ModelDownloadData,
   ModelFile,
   PostAssetsFromWorkflowResponse,
@@ -10,6 +12,8 @@ import type {
 import {
   zGetEmbeddingsResponse,
   zGetExtensionsResponse,
+  zJobCancelResponse,
+  zJobsCancelResponse,
   zPostAssetsFromWorkflowResponse
 } from '@comfyorg/ingest-types/zod'
 import type { PromptWorkflowMetadata } from '@comfyorg/comfyui-api-types'
@@ -76,7 +80,7 @@ import type {
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { JobAssetsResult, JobDetail, JobListItem } from './jobTypes'
+import type { JobAssetsResult, JobDetail, JobListItem } from './jobs/jobTypes'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { AuthCredential, AuthHeader, AuthScheme } from './authTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
@@ -88,15 +92,19 @@ import type { RetryPolicy } from './retryPolicy'
 import {
   fetchHistory,
   fetchJobAssets,
+  fetchHeldJobs,
   fetchJobDetail,
   fetchQueue
-} from './fetchJobs'
+} from './jobs/fetchJobs'
+import { resumeHeldJobs } from './resumeHeldJobs'
+import type { HeldJobsResumeOutcome } from './resumeHeldJobs'
 
 const SERVER_FEATURE_FLAGS_TIMEOUT_MS = 5_000
 const POLICY_VIOLATION_CLOSE_CODE = 1008
 
 interface QueuePromptRequestBody {
   client_id: string
+  prompt_id?: string
   prompt: ComfyApiWorkflow
   partial_execution_targets?: NodeExecutionId[]
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
@@ -165,6 +173,7 @@ interface FetchApiOptions extends RequestInit {
  * Options for queuePrompt method
  */
 interface QueuePromptOptions {
+  promptId?: string
   /**
    * Optional list of node execution IDs to execute (partial execution).
    * Each ID represents a node's position in nested subgraphs.
@@ -391,11 +400,18 @@ export interface ComfyApi extends EventTarget {
 export class PromptExecutionError extends Error {
   response: PromptFailureResponse
   status?: number
+  /** The `Retry-After` header the refusal was served with, as received. */
+  retryAfter?: string
 
-  constructor(response: PromptFailureResponse, status?: number) {
+  constructor(
+    response: PromptFailureResponse,
+    status?: number,
+    retryAfter?: string
+  ) {
     super('Prompt execution failed')
     this.response = response
     this.status = status
+    this.retryAfter = retryAfter
   }
 
   override toString() {
@@ -1490,6 +1506,7 @@ export class ComfyApi extends EventTarget {
 
     const body: QueuePromptRequestBody = {
       client_id: this.clientId ?? '', // TODO: Unify clientId access
+      ...(options?.promptId && { prompt_id: options.promptId }),
       prompt,
       ...(options?.partialExecutionTargets && {
         partial_execution_targets: options.partialExecutionTargets
@@ -1541,7 +1558,11 @@ export class ComfyApi extends EventTarget {
           }
         }
       }
-      throw new PromptExecutionError(errorResponse, res.status)
+      throw new PromptExecutionError(
+        errorResponse,
+        res.status,
+        res.headers.get('Retry-After') ?? undefined
+      )
     }
 
     return await res.json()
@@ -1659,6 +1680,11 @@ export class ComfyApi extends EventTarget {
     }
   }
 
+  /** Gets the jobs a hard budget cap holds; rejects when the read fails. */
+  async getHeldJobs(): Promise<JobListItem[]> {
+    return fetchHeldJobs(this.fetchApi.bind(this))
+  }
+
   /**
    * Gets the prompt execution history
    * @returns Prompt history including node outputs
@@ -1740,8 +1766,8 @@ export class ComfyApi extends EventTarget {
    * Clears the specified list
    * @param {string} type The type of list to clear, queue or history
    */
-  async clearItems(type: string) {
-    await this._postItem(type, { clear: true })
+  async clearItems(type: string): Promise<boolean> {
+    return this._postItem(type, { clear: true })
   }
 
   /**
@@ -1762,8 +1788,9 @@ export class ComfyApi extends EventTarget {
    * runtime exposes this endpoint yet; do not merge callers before parity lands.
    *
    * @param {string} jobId The id of the job to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJob(jobId: string) {
+  async cancelJob(jobId: string): Promise<JobCancelResponse | undefined> {
     const res = await this.fetchApi(
       `/jobs/${encodeURIComponent(jobId)}/cancel`,
       {
@@ -1776,6 +1803,10 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel job ${jobId}: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
   }
 
   /**
@@ -1784,9 +1815,10 @@ export class ComfyApi extends EventTarget {
    * parity requirement as {@link cancelJob}.
    *
    * @param {string[]} jobIds The ids of the jobs to cancel
+   * @returns The validated response, or `undefined` when the body is not one
    */
-  async cancelJobs(jobIds: string[]) {
-    if (!jobIds.length) return
+  async cancelJobs(jobIds: string[]): Promise<JobsCancelResponse | undefined> {
+    if (!jobIds.length) return { cancelled: [] }
     const res = await this.fetchApi('/jobs/cancel', {
       method: 'POST',
       headers: {
@@ -1800,6 +1832,18 @@ export class ComfyApi extends EventTarget {
         `Failed to cancel jobs: ${res.status}${body ? ` — ${body}` : ''}`
       )
     }
+    const parsed = zJobsCancelResponse.safeParse(
+      await res.json().catch(() => undefined)
+    )
+    return parsed.success ? parsed.data : undefined
+  }
+
+  /**
+   * Resumes budget-held jobs via `POST /api/billing/budgets/held-jobs/resume`.
+   * With no ids the server picks every held job the caller may resume.
+   */
+  async resumeHeldJobs(jobIds?: string[]): Promise<HeldJobsResumeOutcome> {
+    return resumeHeldJobs(this.fetchApi.bind(this), jobIds)
   }
 
   /**

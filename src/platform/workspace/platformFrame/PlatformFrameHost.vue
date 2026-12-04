@@ -115,12 +115,14 @@ import {
   usePlatformFrameStore
 } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   platformLinkRel,
   platformSurfaceLink
 } from '@/platform/workspace/utils/platformLink'
 
 const store = usePlatformFrameStore()
+const pickStore = useDeploymentPickStore()
 const {
   session,
   contentHeight,
@@ -128,7 +130,7 @@ const {
   isSignedOut,
   isUnanswered,
   isHidden,
-  build
+  followsBuild
 } = storeToRefs(store)
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 const { t } = useI18n()
@@ -139,7 +141,7 @@ const fitsContentHeight = computed(
   () =>
     isLimitShown.value ||
     isPreinstall.value ||
-    (session.value?.request.step === 'update' && !build.value)
+    (session.value?.request.step === 'update' && !followsBuild.value)
 )
 const PREINSTALL_OPENING_HEIGHT = '12rem'
 const fittedHeight = computed(() => {
@@ -176,9 +178,14 @@ watch(
 watch(
   () => store.isResumable(),
   (resumable) => {
-    if (resumable) store.resume()
+    if (resumable) store.followListed()
   },
   { immediate: true }
+)
+
+watch(
+  () => pickStore.deployments,
+  () => store.followListed()
 )
 
 function dismissWhenClosed(open: boolean) {

@@ -41,7 +41,7 @@ import { isBoundsObject } from '@/renderer/core/layout/utils/geometry'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
 import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -2523,6 +2523,20 @@ describe('ChangeTracker', () => {
 
       expect(app.rootGraph.serialize).not.toHaveBeenCalled()
       expect(useNodeOutputStore().snapshotOutputs).toHaveBeenCalled()
+    })
+
+    it('records whether the user left the workflow with no nodes', () => {
+      const tracker = createTracker(createState(1))
+      const nodes = vi.spyOn(app.rootGraph, 'nodes', 'get')
+      onTestFinished(() => nodes.mockRestore())
+
+      nodes.mockReturnValue([])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(true)
+
+      nodes.mockReturnValue([new LGraphNode('Note')])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(false)
     })
 
     it('is a full no-op and calls assert when called on inactive tracker', () => {

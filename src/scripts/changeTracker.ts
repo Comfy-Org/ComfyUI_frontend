@@ -34,7 +34,7 @@ import {
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
@@ -428,6 +428,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when this tracker last stored its view. */
+  leftEmpty = false
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
 
   private subgraphState?: {
@@ -465,6 +467,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       graph && app.hasPendingCamera(graph)
         ? undefined
         : { scale: ds.scale, offset: [ds.offset[0], ds.offset[1]] }
+    this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
     // Always store the navigation state, even if empty (root level)

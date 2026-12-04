@@ -338,7 +338,24 @@ describe('PlatformFrameHost', () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
-    store.build = KEPT
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'build-started',
+          kind: 'update',
+          buildId: 'b-1',
+          releaseId: 'r-2',
+          version: 2,
+          deploymentId: 'dep-1',
+          deploymentName: 'portrait-upscale'
+        },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    store.reveal()
     store.contentHeight = 786
     await nextTick()
 
@@ -469,7 +486,10 @@ describe('PlatformFrameHost', () => {
     const runOn = screen.getByRole('button', { name: 'Run on' })
     runOn.focus()
 
-    usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+    usePlatformFrameStore().open(
+      { step: 'update', deploymentId: KEPT.deploymentId },
+      'pencil'
+    )
     await vi.waitFor(() => expect(frame).toHaveFocus())
     await user.keyboard('{Escape}')
 
@@ -494,7 +514,10 @@ describe('PlatformFrameHost', () => {
         setup: () => ({
           cardOpen,
           create: () => {
-            usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+            usePlatformFrameStore().open(
+              { step: 'update', deploymentId: KEPT.deploymentId },
+              'pencil'
+            )
             cardOpen.value = false
           }
         }),
