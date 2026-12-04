@@ -1,6 +1,8 @@
 import type { UserId } from '@comfyorg/api-client/authTypes'
 import type {
   CreateProjectRequest,
+  ListAccessEventsResponse,
+  ListProjectMemberCandidatesResponse,
   ListProjectMembersResponse,
   ListProjectsResponse,
   Member,
@@ -83,6 +85,21 @@ export const projectsApi = {
       handleAxiosError(err, 'listMembers')
     }
   },
+  async listMemberCandidates(
+    projectId: string
+  ): Promise<ListProjectMemberCandidatesResponse> {
+    const auth = await requestAuth()
+    try {
+      const response =
+        await ingestApiClient.get<ListProjectMemberCandidatesResponse>(
+          ingestApiUrl(`/projects/${projectId}/member-candidates`),
+          auth
+        )
+      return response.data
+    } catch (err) {
+      handleAxiosError(err, 'listMemberCandidates')
+    }
+  },
   async setMember(
     projectId: string,
     userId: UserId,
@@ -109,6 +126,20 @@ export const projectsApi = {
       )
     } catch (err) {
       handleAxiosError(err, 'removeMember')
+    }
+  },
+  async listAccessEvents(
+    params: { project_id?: string; after?: string; limit?: number } = {}
+  ): Promise<ListAccessEventsResponse> {
+    const auth = await requestAuth()
+    try {
+      const response = await ingestApiClient.get<ListAccessEventsResponse>(
+        ingestApiUrl('/workspace/access-events'),
+        { ...auth, params }
+      )
+      return response.data
+    } catch (err) {
+      handleAxiosError(err, 'listAccessEvents')
     }
   },
   async grantWorkspaceAdmin(userId: UserId): Promise<Member> {

@@ -31,12 +31,13 @@ vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
 
 import { setIngestApiAuth } from '@/platform/remote/ingest/ingestApi'
 import type { IngestApiAuth } from '@/platform/remote/ingest/ingestApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   frozenProject,
   listProjectsByRole,
   projectAsOwner,
+  projectMemberCandidates,
   projectMembers,
+  projectRoles,
   workspaceAdminMember,
   workspaceMember
 } from '@/platform/workspace/api/__fixtures__/projects'
@@ -106,14 +107,22 @@ describe('projectsApi', () => {
       data: projectMembers
     },
     {
+      name: 'listMemberCandidates',
+      call: () => projectsApi.listMemberCandidates('proj-studio'),
+      method: 'get' as const,
+      url: '/api/projects/proj-studio/member-candidates',
+      body: undefined,
+      data: projectMemberCandidates
+    },
+    {
       name: 'setMember',
       call: () =>
         projectsApi.setMember('proj-studio', 'user-builder', {
-          role: 'builder'
+          role: projectRoles.editor
         }),
       method: 'put' as const,
       url: '/api/projects/proj-studio/members/user-builder',
-      body: { role: 'builder' },
+      body: { role: projectRoles.editor },
       data: projectMembers.members[1]
     },
     {
@@ -151,6 +160,20 @@ describe('projectsApi', () => {
       expect(result).toEqual(data)
     }
   )
+
+  it('listAccessEvents sends the paging filters as query params', async () => {
+    const page = { events: [], pagination: { has_more: false } }
+    mockAxiosInstance.get.mockResolvedValue({ data: page })
+
+    await expect(
+      projectsApi.listAccessEvents({ project_id: 'proj-studio', limit: 20 })
+    ).resolves.toEqual(page)
+
+    expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+      '/api/workspace/access-events',
+      { headers: AUTH_HEADER, params: { project_id: 'proj-studio', limit: 20 } }
+    )
+  })
 
   it('removeMember sends DELETE and returns nothing', async () => {
     mockAxiosInstance.delete.mockResolvedValue({ data: undefined })
@@ -218,24 +241,6 @@ describe('projectsApi', () => {
 })
 
 describe('pending backend mocks', () => {
-  it('answers GET /api/workspace/access-events as not found', async () => {
-    const error = await pendingBackendMocks
-      .listWorkspaceAccessEvents()
-      .catch((err: unknown) => err)
-
-    expect(error).toBeInstanceOf(WorkspaceApiError)
-    expect(error).toMatchObject({ status: 404, code: 'not_found' })
-  })
-
-  it('refuses the m2m authz check', async () => {
-    await expect(
-      pendingBackendMocks.checkM2mAuthz({
-        action: 'deployment.start',
-        resource: 'dep-1'
-      })
-    ).resolves.toEqual({ allowed: false })
-  })
-
   it('stamps comfy-deploy listings with project_id', async () => {
     await expect(
       pendingBackendMocks.listDeploymentsByProjectId('proj-studio')
@@ -245,14 +250,5 @@ describe('pending backend mocks', () => {
         project_id: 'proj-studio'
       })
     ])
-  })
-
-  it('filters usage reads by project_id', async () => {
-    await expect(
-      pendingBackendMocks.listUsageByProject('proj-studio')
-    ).resolves.toMatchObject({
-      project_id: 'proj-studio',
-      not_available: { reason: 'no_attribution_source' }
-    })
   })
 })

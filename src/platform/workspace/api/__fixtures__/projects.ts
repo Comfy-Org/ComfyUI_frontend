@@ -1,4 +1,5 @@
 import type {
+  ListProjectMemberCandidatesResponse,
   ListProjectMembersResponse,
   ListProjectsResponse,
   Member,
@@ -11,6 +12,13 @@ import type {
 
 const NOW = '2026-01-01T00:00:00Z'
 const WORKSPACE_ID = 'workspace-1'
+
+// The only place project role names appear; a backend rename is one edit here.
+export const projectRoles = {
+  viewer: 'runner',
+  editor: 'builder',
+  admin: 'project_admin'
+} as const satisfies Record<string, ProjectRole>
 
 const runnerPermissions = {
   project: 'read',
@@ -52,6 +60,7 @@ function project(
     create_time: NOW,
     update_time: NOW,
     permissions,
+    ...(extras.is_default ? {} : { member_count: 3 }),
     ...extras
   }
 }
@@ -66,7 +75,8 @@ function member(
     name,
     email: `${userId}@example.com`,
     role,
-    create_time: NOW
+    create_time: NOW,
+    capabilities: { can_change_role: true, can_remove: true }
   }
 }
 
@@ -79,7 +89,8 @@ const quotaUnderLimit: ProjectQuota = {
 const quotaAtLimit: ProjectQuota = {
   active: 25,
   max_active: 25,
-  can_create: false
+  can_create: false,
+  denied_reasons: { can_create: 'limit_reached' }
 }
 
 function defaultProject(from: ProjectPermissions): Project {
@@ -98,18 +109,18 @@ function defaultProject(from: ProjectPermissions): Project {
 }
 
 const projectAsRunner = project('proj-studio', 'Studio', runnerPermissions, {
-  my_role: 'runner'
+  my_role: projectRoles.viewer
 })
 
 const projectAsBuilder = project('proj-studio', 'Studio', builderPermissions, {
-  my_role: 'builder'
+  my_role: projectRoles.editor
 })
 
 const projectAsProjectAdmin = project(
   'proj-studio',
   'Studio',
   adminPermissions,
-  { my_role: 'project_admin' }
+  { my_role: projectRoles.admin }
 )
 
 const projectAsWorkspaceAdmin = project(
@@ -124,20 +135,53 @@ export const frozenProject = project(
   'proj-frozen',
   'Archived campaign',
   adminPermissions,
-  { writable: false, my_role: 'project_admin' }
+  { writable: false, my_role: projectRoles.admin }
 )
 
 export const projectMembers: ListProjectMembersResponse = {
   members: [
-    member('user-runner', 'Rina Runner', 'runner'),
-    member('user-builder', 'Bea Builder', 'builder'),
-    member('user-project-admin', 'Pat Admin', 'project_admin')
+    member('user-runner', 'Rina Runner', projectRoles.viewer),
+    member('user-builder', 'Bea Builder', projectRoles.editor),
+    member('user-project-admin', 'Pat Admin', projectRoles.admin)
+  ],
+  workspace_access: [
+    {
+      user_id: 'user-owner',
+      name: 'Olive Owner',
+      email: 'user-owner@example.com',
+      access: 'workspace_owner'
+    },
+    {
+      user_id: 'user-workspace-admin',
+      name: 'Wes Admin',
+      email: 'user-workspace-admin@example.com',
+      access: 'workspace_admin'
+    }
+  ]
+}
+
+export const projectMemberCandidates: ListProjectMemberCandidatesResponse = {
+  candidates: [
+    {
+      user_id: 'user-member',
+      name: 'Ada Member',
+      email: 'ada@example.com',
+      roles: [projectRoles.viewer, projectRoles.editor, projectRoles.admin]
+    },
+    {
+      user_id: 'user-workspace-admin',
+      name: 'Wes Admin',
+      email: 'user-workspace-admin@example.com',
+      roles: [projectRoles.viewer, projectRoles.editor, projectRoles.admin],
+      workspace_access: 'workspace_admin'
+    }
   ]
 }
 
 const quotaMemberCannotCreate: ProjectQuota = {
   ...quotaUnderLimit,
-  can_create: false
+  can_create: false,
+  denied_reasons: { can_create: 'permission_denied' }
 }
 
 function listFor(viewed: Project, quota: ProjectQuota): ListProjectsResponse {

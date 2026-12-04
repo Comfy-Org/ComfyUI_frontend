@@ -4,6 +4,7 @@ import type { projectsApi as realProjectsApi } from '@/platform/workspace/api/pr
 import {
   listProjectsAtLimit,
   listProjectsByRole,
+  projectMemberCandidates,
   projectAsOwner,
   projectMembers,
   workspaceAdminMember,
@@ -23,6 +24,11 @@ export const projectsApi = vi.mockObject<typeof realProjectsApi>(
       ...payload
     }),
     listMembers: async () => projectMembers,
+    listMemberCandidates: async () => projectMemberCandidates,
+    listAccessEvents: async () => ({
+      events: [],
+      pagination: { has_more: false }
+    }),
     setMember: async (_projectId, userId, { role }) => ({
       user_id: userId,
       name: 'Member',
