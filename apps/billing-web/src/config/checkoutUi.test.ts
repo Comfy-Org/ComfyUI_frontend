@@ -382,6 +382,114 @@ describe('awaitPlanChangeCardChoice', () => {
   })
 })
 
+describe('awaitServedPromotion', () => {
+  const PROMOTION_URL = 'https://testcloud.comfy.org/api/billing/promotion'
+
+  it.for<{ name: string; reply: () => Promise<Response>; expected: unknown }>([
+    {
+      name: 'a running promotion',
+      reply: async () =>
+        answer({
+          promotion: {
+            promotion_code: 'BLACKFRIDAY26',
+            auto_apply: true,
+            ends_at: '2026-12-01T08:00:00Z'
+          }
+        }),
+      expected: { promotionCode: 'BLACKFRIDAY26', autoApply: true }
+    },
+    {
+      name: 'a promotion that does not auto-apply',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: false } }),
+      expected: { promotionCode: 'X', autoApply: false }
+    },
+    {
+      name: 'a padded served promotion code',
+      reply: async () =>
+        answer({
+          promotion: { promotion_code: ' SPRING27 ', auto_apply: true }
+        }),
+      expected: { promotionCode: 'SPRING27', autoApply: true }
+    },
+    {
+      name: 'a non-boolean auto_apply',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: 'true' } }),
+      expected: null
+    },
+    {
+      name: 'no promotion',
+      reply: async () => answer({ promotion: null }),
+      expected: null
+    },
+    {
+      name: 'a promotion without a code',
+      reply: async () => answer({ promotion: { auto_apply: true } }),
+      expected: null
+    },
+    {
+      name: 'a server error',
+      reply: async () =>
+        answer({ promotion: { promotion_code: 'X', auto_apply: true } }, 500),
+      expected: null
+    },
+    {
+      name: 'a refused request',
+      reply: () => Promise.reject(new TypeError('Failed to fetch')),
+      expected: null
+    }
+  ])('answers $expected for $name', async ({ reply, expected }) => {
+    respondToFetch(PROMOTION_URL, reply)
+    const { awaitServedPromotion } = await freshCheckoutUi()
+
+    expect(await awaitServedPromotion()).toEqual(expected)
+  })
+
+  it('gives up on a stalled read after 4 seconds', async () => {
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    vi.mocked(fetch).mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError'))
+          )
+        })
+    )
+    const { awaitServedPromotion } = await freshCheckoutUi()
+    const settled = vi.fn()
+
+    void awaitServedPromotion().then(settled)
+    await vi.advanceTimersByTimeAsync(4000)
+
+    expect(settled).toHaveBeenCalledExactlyOnceWith(null)
+  })
+
+  it('asks anonymously, without minting a session', async () => {
+    h.phase = 'signed-out'
+    respondToFetch(PROMOTION_URL, async () => answer({ promotion: null }))
+    const { awaitServedPromotion } = await freshCheckoutUi()
+
+    await awaitServedPromotion()
+
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      PROMOTION_URL,
+      expect.not.objectContaining({ headers: expect.anything() })
+    )
+  })
+
+  it('never auto-applies in a billing handoff tab', async () => {
+    const { awaitServedPromotion } = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+
+    expect(await awaitServedPromotion()).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
 describe('settleCheckoutUi', () => {
   it.for<{ variant: 'embedded' | 'full_page' }>([
     { variant: 'embedded' },
@@ -497,6 +605,109 @@ describe('in a billing handoff tab', () => {
     )
 
     await expect(awaitUnifiedBillingSettings()).resolves.toBe(false)
+    expect(h.ensureFresh).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('hosted top-up methods', () => {
+  function liveHostedMethodsHandoff(userId = 'uid-1') {
+    return {
+      kind: 'session' as const,
+      session: {
+        token: 'scoped-' + userId,
+        expiresAt: Date.parse('2099-01-01T00:00:00Z'),
+        userId,
+        email: userId + '@example.com',
+        workspace: { id: 'ws-team', name: 'Team', type: 'team' as const },
+        role: 'owner' as const
+      }
+    }
+  }
+
+  it.for([true, false])(
+    'keeps the normal-session flag decision %s',
+    async (on) => {
+      const checkoutUi = await freshCheckoutUi()
+      respondToFetch(FEATURES_URL, () =>
+        answer({ billing_web_topup_hosted_methods: on })
+      )
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(on)
+    }
+  )
+
+  it.for([
+    { name: 'enabled', served: true, expected: true },
+    { name: 'disabled', served: false, expected: false },
+    { name: 'absent', served: undefined, expected: false }
+  ])(
+    'uses the handoff actor capability when $name',
+    async ({ served, expected }) => {
+      const checkoutUi = await freshCheckoutUi()
+      const { handoffTab } = await import('@/handoff/handoffTab')
+      handoffTab.value = liveHostedMethodsHandoff()
+      const read = vi.fn(async () => served)
+      checkoutUi.provideHandoffTopupHostedMethodsRead(read)
+
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(expected)
+      expect(read).toHaveBeenCalledOnce()
+      expect(h.ensureFresh).not.toHaveBeenCalled()
+      expect(fetch).not.toHaveBeenCalled()
+    }
+  )
+
+  it('reads a replacement handoff instead of reusing the previous actor decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(
+      vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('discards an allowed decision that arrives after the handoff changes', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    let resolve = (_allowed: boolean) => {}
+    const promise = new Promise<boolean>((settle) => {
+      resolve = settle
+    })
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() => promise)
+
+    const decision = checkoutUi.awaitTopupHostedMethods()
+    handoffTab.value = liveHostedMethodsHandoff('uid-2')
+    resolve(true)
+
+    await expect(decision).resolves.toBe(false)
+  })
+
+  it('hides hosted methods when the handoff ends after an allowed decision', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(async () => true)
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(true)
+    handoffTab.value = { kind: 'ended', ending: 'unconfirmed' }
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
+  })
+
+  it('fails closed on handoff capability errors without another auth rail', async () => {
+    const checkoutUi = await freshCheckoutUi()
+    const { handoffTab } = await import('@/handoff/handoffTab')
+    handoffTab.value = liveHostedMethodsHandoff()
+    checkoutUi.provideHandoffTopupHostedMethodsRead(() =>
+      Promise.reject(new Error('capabilities unavailable'))
+    )
+
+    await expect(checkoutUi.awaitTopupHostedMethods()).resolves.toBe(false)
     expect(h.ensureFresh).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
   })

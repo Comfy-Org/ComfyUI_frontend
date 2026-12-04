@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -32,8 +32,8 @@ type WorkflowResolverDeps = {
   getWorkflowSidebarFile: AgentRestClient['getWorkflowSidebarFile']
 }
 
-export type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
-type CloudWorkflowRow = CloudWorkflowRecord | 'gone' | 'unknown'
+type CloudWorkflowLifecycle = 'live' | 'gone' | 'unknown'
+export type CloudWorkflowRow = CloudWorkflowRecord | 'gone' | 'unknown'
 export type ServerWorkflowContent =
   | { outcome: 'found'; content: Record<string, unknown> }
   | { outcome: 'none' }
@@ -69,7 +69,9 @@ export function useAgentWorkflowResolver({
   const ambiguousCloudNames = ref<ReadonlySet<string>>(new Set())
   const listingComplete = ref(false)
   let refreshGeneration = 0
+  let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
+  let disposed = false
   const cloudIdsByName = computed(() => {
     const counts = new Map<string, number>()
     for (const { name } of cloudIndex.value)
@@ -83,13 +85,29 @@ export function useAgentWorkflowResolver({
     )
   })
 
+  /**
+   * A run that lost to a newer refresh reports the newer run's outcome. Once
+   * the panel is gone there is no newer run, and waiting on the latest promise
+   * could be waiting on itself, so a cancelled run settles as `incomplete`.
+   */
+  async function supersededOutcome(): Promise<CloudWorkflowRefreshOutcome> {
+    if (disposed) return 'incomplete'
+    return await (latestRefreshPromise ?? Promise.resolve('failed'))
+  }
+
   function refreshCloudWorkflowListing(): Promise<CloudWorkflowRefreshOutcome> {
+    if (disposed) return Promise.resolve('incomplete')
     const generation = ++refreshGeneration
+    // A newer refresh supersedes this one: stop walking its remaining pages.
+    refreshController?.abort()
+    const controller = new AbortController()
+    refreshController = controller
     const run = (async (): Promise<CloudWorkflowRefreshOutcome> => {
       try {
-        const { entries, complete } = await listCloudWorkflows()
-        if (generation !== refreshGeneration)
-          return await (latestRefreshPromise ?? Promise.resolve('failed'))
+        const { entries, complete } = await listCloudWorkflows({
+          signal: controller.signal
+        })
+        if (generation !== refreshGeneration) return await supersededOutcome()
         listedCloudIds.value = new Set(entries.map(({ id }) => id))
         listingComplete.value = complete
         const nextIndex = entries.flatMap(({ id, name }) =>
@@ -111,8 +129,7 @@ export function useAgentWorkflowResolver({
         cloudIndex.value = nextIndex
         return complete ? 'complete' : 'incomplete'
       } catch (error) {
-        if (generation !== refreshGeneration)
-          return await (latestRefreshPromise ?? Promise.resolve('failed'))
+        if (generation !== refreshGeneration) return await supersededOutcome()
         reportError(error, {
           surface: 'agent',
           errorType: 'agent_cloud_workflow_ids_refresh_failed'
@@ -123,6 +140,16 @@ export function useAgentWorkflowResolver({
     latestRefreshPromise = run
     return run
   }
+
+  // Closing the panel cancels its page walk. Known identities stay as they are.
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true
+      refreshGeneration++
+      refreshController?.abort()
+      refreshController = null
+      latestRefreshPromise = null
+    })
 
   async function refreshCloudWorkflowIds(): Promise<boolean> {
     return (await refreshCloudWorkflowListing()) !== 'failed'
@@ -161,23 +188,39 @@ export function useAgentWorkflowResolver({
       : undefined
   }
 
-  function namedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+  function nonStaleBoundCloudIdFor(
+    workflow: ComfyWorkflow
+  ): string | undefined {
+    const bound = boundCloudIdFor(workflow)
+    return bound !== undefined && !bindingIsStale(bound, workflow)
+      ? bound
+      : undefined
+  }
+
+  function uniqueSavedCloudIdFor(
+    workflow: ComfyWorkflow,
+    candidates: ComfyWorkflow[]
+  ): string | undefined {
+    if (workflow.isTemporary) return undefined
     const name = cloudWorkflowName(workflow)
-    return !workflow.isTemporary &&
-      savedMatches(name, workflows.openWorkflows).length === 1
+    const matches = savedMatches(name, candidates)
+    return matches.length === 1 && matches[0].path === workflow.path
       ? cloudIdsByName.value.get(name)
       : undefined
   }
 
   function cloudIdFor(workflow: ComfyWorkflow): string | undefined {
-    return namedCloudIdFor(workflow) ?? boundCloudIdFor(workflow)
+    return (
+      uniqueSavedCloudIdFor(workflow, workflows.openWorkflows) ??
+      boundCloudIdFor(workflow)
+    )
   }
 
   function authoritativeCloudIdFor(
     workflow: ComfyWorkflow
   ): string | undefined {
     if (listingComplete.value) {
-      const saved = namedCloudIdFor(workflow)
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.openWorkflows)
       if (saved !== undefined) return saved
     }
     return boundCloudIdFor(workflow)
@@ -195,6 +238,14 @@ export function useAgentWorkflowResolver({
       (cloudMatches > 0 &&
         savedMatches(name, workflows.openWorkflows).length > 1)
     )
+  }
+
+  function persistedCloudIdFor(workflow: ComfyWorkflow): string | undefined {
+    if (listingComplete.value) {
+      const saved = uniqueSavedCloudIdFor(workflow, workflows.workflows)
+      if (saved !== undefined) return saved
+    }
+    return boundCloudIdFor(workflow)
   }
 
   function indexedNameFor(workflowId: string): string | undefined {
@@ -229,9 +280,20 @@ export function useAgentWorkflowResolver({
     for (const [name, id] of cloudIdsByName.value) {
       if (id !== workflowId) continue
       const matches = savedMatches(name, nameCandidates)
-      return matches.length === 1 ? matches[0] : null
+      return matches.length === 1 && !boundElsewhere(matches[0], workflowId)
+        ? matches[0]
+        : null
     }
     return null
+  }
+
+  function boundElsewhere(
+    workflow: ComfyWorkflow,
+    workflowId: string
+  ): boolean {
+    if (!workflows.openWorkflows.includes(workflow)) return false
+    const bound = nonStaleBoundCloudIdFor(workflow)
+    return bound !== undefined && bound !== workflowId
   }
 
   function boundOrOpenWorkflowFor(workflowId: string): ComfyWorkflow | null {
@@ -405,7 +467,9 @@ export function useAgentWorkflowResolver({
     forgetCloudWorkflowId,
     cloudIdFor,
     authoritativeCloudIdFor,
+    nonStaleBoundCloudIdFor,
     cloudIdAmbiguous,
+    persistedCloudIdFor,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
     cachedOpenWorkflowFor,

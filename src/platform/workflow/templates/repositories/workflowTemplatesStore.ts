@@ -521,6 +521,17 @@ export const useWorkflowTemplatesStore = defineStore(
     let staticIndexRequested = false
     const loadingStaticTemplates = ref(false)
 
+    function resolveCategoryId(
+      categoryId: string,
+      sidebar: (NavItemData | NavGroupData)[] = navGroupedTemplates.value
+    ) {
+      const categoryIds = sidebar.flatMap((item) =>
+        'id' in item ? item.id : item.items.map(({ id }) => id)
+      )
+      if (categoryIds.includes(categoryId)) return categoryId
+      return categoryIds.includes('popular') ? 'popular' : 'all'
+    }
+
     async function fetchCoreTemplates() {
       const locale = i18n.global.locale.value
       const useStatic = useCatalogTemplateSource().source() === 'static'
@@ -670,6 +681,7 @@ export const useWorkflowTemplatesStore = defineStore(
       extensionNavGroup,
       enhancedTemplates,
       filterTemplatesByCategory,
+      resolveCategoryId,
       isLoaded,
       loadWorkflowTemplates,
       loadingTemplateId,

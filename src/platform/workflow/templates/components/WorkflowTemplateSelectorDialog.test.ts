@@ -2,7 +2,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 
 import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates/composables/useWorkflowTemplateSelectorDialog'
 import { i18n } from '@/i18n'
@@ -44,12 +47,15 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-function renderPicker() {
+function renderPicker(askAgentPort?: AskAgentPort, initialCategory?: string) {
   const pinia = getActivePinia()
   assert.exists(pinia)
   const dialogStore = useDialogStore()
   const afterClose = vi.fn()
-  useWorkflowTemplateSelectorDialog().show('appbuilder', { afterClose })
+  useWorkflowTemplateSelectorDialog().show('appbuilder', {
+    afterClose,
+    initialCategory
+  })
   render(
     defineComponent({
       setup() {
@@ -62,7 +68,8 @@ function renderPicker() {
     {
       global: {
         plugins: [pinia, i18n],
-        stubs: { ProgressSpinner: true }
+        stubs: { ProgressSpinner: true },
+        provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {}
       }
     }
   )
@@ -98,6 +105,84 @@ beforeEach(() => {
 })
 
 describe('template picker close lifecycle', () => {
+  it.for([
+    { state: 'cold', isLoaded: false },
+    { state: 'warm', isLoaded: true }
+  ])(
+    'falls back when the requested category was removed ($state store)',
+    async ({ isLoaded }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = isLoaded
+      vi.mocked(store.loadWorkflowTemplates).mockImplementation(async () => {
+        store.isLoaded = true
+      })
+
+      renderPicker(undefined, 'removed-category')
+
+      expect(
+        await screen.findByRole('heading', { name: 'Popular' })
+      ).toBeVisible()
+    }
+  )
+
+  it.for([{ requested: 'popular' }, { requested: 'removed-category' }])(
+    'resolves $requested when the catalog loads after the dialog gave up',
+    async ({ requested }) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+
+      renderPicker(undefined, requested)
+      await screen.findByRole('button', { name: 'Basics' })
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Basics' })).toBeNull()
+      )
+      store.isLoaded = true
+
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Popular' })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
+
+  it.for(['All Templates', 'Basics'])(
+    'keeps %s when picked while the catalog is loading',
+    async (category) => {
+      const store = useWorkflowTemplatesStore()
+      store.isLoaded = false
+      Object.assign(store, {
+        navGroupedTemplates: [
+          { id: 'all', label: 'All Templates', icon: '' },
+          { id: 'popular', label: 'Popular', icon: '' },
+          { id: 'basics-basics', label: 'Basics', icon: '' }
+        ]
+      })
+      const catalogLoad = deferred<void>()
+      vi.mocked(store.loadWorkflowTemplates).mockReturnValue(
+        catalogLoad.promise
+      )
+      renderPicker(undefined, 'removed-category')
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: category })
+      )
+      store.isLoaded = true
+      catalogLoad.resolve()
+
+      expect(
+        await screen.findByRole('heading', { name: category })
+      ).toBeVisible()
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: category })).toHaveAttribute(
+          'aria-current',
+          'true'
+        )
+      )
+    }
+  )
+
   it.for([
     {
       outcome: 'success',
@@ -250,6 +335,76 @@ describe('template tags', () => {
   })
 })
 
+describe('template search with no results', () => {
+  function askAgentPort(canAskAgent = true) {
+    return {
+      canAskAgent: ref(canAskAgent),
+      askAgentAboutIssues: vi.fn(async () => {})
+    }
+  }
+
+  async function searchFor(query: string) {
+    await userEvent.type(await screen.findByRole('textbox'), query)
+    await screen.findByText('No templates found', {}, { timeout: 3000 })
+  }
+
+  it('offers the agent and asks about the search, closing the picker', async () => {
+    const port = askAgentPort()
+    const { afterClose } = renderPicker(port)
+    await searchFor('gguf')
+
+    expect(screen.getByText(/Try other words, or/)).toBeVisible()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'ask agent for help' })
+    )
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryPoint: 'template_search',
+        label: 'gguf',
+        problems: [
+          expect.objectContaining({
+            category: 'search_no_results',
+            message: expect.stringContaining('gguf')
+          })
+        ]
+      })
+    )
+    await waitFor(() => expect(afterClose).toHaveBeenCalled())
+  })
+
+  it('tells the agent which filters were on', async () => {
+    useSettingStore().settingValues['Comfy.Templates.SelectedRunsOn'] = [
+      'ComfyUI'
+    ]
+    const port = askAgentPort()
+    renderPicker(port)
+    await searchFor('gguf')
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'ask agent for help' })
+    )
+
+    expect(port.askAgentAboutIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        problems: [expect.objectContaining({ details: 'Runs on: ComfyUI' })]
+      })
+    )
+  })
+
+  it('keeps the plain hint when the agent is not available', async () => {
+    renderPicker(askAgentPort(false))
+    await searchFor('gguf')
+
+    expect(
+      screen.getByText('Try adjusting your search or filters')
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('button', { name: 'ask agent for help' })
+    ).toBeNull()
+  })
+})
+
 const catalogItem = {
   name: 'from-catalog',
   title: 'From catalog',
@@ -285,6 +440,77 @@ describe('template source', () => {
     await vi.advanceTimersByTimeAsync(1000)
 
     expect(catalogCalls()).toEqual([])
+  })
+
+  it('opens on the requested catalog category once the catalog sidebar loads', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? Response.json({
+            snapshot_id: 's',
+            total: 1,
+            items: [catalogItem],
+            facets: {
+              categories: [
+                { key: 'all', count: 1 },
+                { key: 'popular', count: 1 },
+                { key: 'foundation-image', title: 'Image', count: 1 }
+              ],
+              models: [],
+              tags: [],
+              runs_on: []
+            }
+          })
+        : Response.json({})
+    )
+    renderPicker(undefined, 'foundation-image')
+    await screen.findByTestId('template-workflow-from-catalog')
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      catalogCalls().map((url) =>
+        new URL(url, 'https://x').searchParams.get('category')
+      )
+    ).toEqual(['foundation-image'])
+  })
+
+  it('moves a Basics click made while loading to the catalog Basics category', async () => {
+    sourceMocks.source = 'catalog'
+    const firstAnswer = deferred<Response>()
+    const pageWithBasics = () =>
+      Response.json({
+        snapshot_id: 's',
+        total: 1,
+        items: [catalogItem],
+        facets: {
+          categories: [
+            { key: 'all', count: 1 },
+            { key: 'basics-product-&-ads', title: 'Product & Ads', count: 1 }
+          ],
+          models: [],
+          tags: [],
+          runs_on: []
+        }
+      })
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (!String(input).includes('/api/v1/catalog/templates'))
+        return Response.json({})
+      return catalogCalls().length === 1
+        ? firstAnswer.promise
+        : pageWithBasics()
+    })
+    const user = userEvent.setup()
+    renderPicker()
+    await user.click(await screen.findByText('Basics'))
+    firstAnswer.resolve(pageWithBasics())
+
+    await waitFor(() =>
+      expect(
+        catalogCalls().map((url) =>
+          new URL(url, 'https://x').searchParams.get('category')
+        )
+      ).toContain('basics-product-&-ads')
+    )
   })
 
   it('keeps the Extensions group in catalog mode and shows its local templates', async () => {

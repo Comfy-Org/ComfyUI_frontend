@@ -455,6 +455,37 @@ describe('ErrorOverlay', () => {
     expect(context.label).toBe('Media input missing')
   })
 
+  it('labels the chip without a number when several issues are found', async () => {
+    mockAllErrorGroups.value = [
+      {
+        type: 'missing_media',
+        severity: 'missing',
+        groupKey: 'missing_media',
+        displayTitle: 'Missing media',
+        count: 1,
+        priority: 0,
+        blockedLastRun: false
+      },
+      {
+        type: 'missing_model',
+        severity: 'missing',
+        groupKey: 'missing_model',
+        displayTitle: 'Missing models',
+        count: 1,
+        priority: 0,
+        blockedLastRun: false
+      }
+    ]
+    renderOverlay()
+    useExecutionErrorStore().showErrorOverlay()
+    await nextTick()
+
+    await userEvent.click(screen.getByTestId('error-overlay-ask-agent'))
+
+    const [context] = askAgentMock.askAgentAboutIssues.mock.calls.at(-1)!
+    expect(context.label).toBe('All issues')
+  })
+
   it('omits the Ask agent toast action when the agent is unavailable', async () => {
     mockAllErrorGroups.value = [
       {

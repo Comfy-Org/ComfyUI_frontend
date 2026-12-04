@@ -105,6 +105,7 @@ describe('useFirstRunEntry', () => {
     useSettingStore().settingValues = {}
     vi.mocked(useSettingStore().set).mockImplementation(async (key, value) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
+      return { status: 'saved' }
     })
     sharedComposable.reset()
     mocks.beginTour.mockResolvedValue(true)
@@ -763,6 +764,7 @@ describe('useFirstRunEntry', () => {
         async (key, value) => {
           captured = entry.isLocalFirstRun.value
           Object.assign(useSettingStore().settingValues, { [key]: value })
+          return { status: 'saved' }
         }
       )
 
@@ -868,8 +870,8 @@ describe('useFirstRunEntry', () => {
       let finishDismissal: (() => void) | undefined
       vi.mocked(useSettingStore().set).mockImplementation(
         () =>
-          new Promise<void>((resolve) => {
-            finishDismissal = resolve
+          new Promise((resolve) => {
+            finishDismissal = () => resolve({ status: 'saved' })
           })
       )
       const entry = useFirstRunEntry()
