@@ -315,6 +315,17 @@ describe('useFirstRunTourController', () => {
       ).toBe(true)
     })
 
+    it('leaves a tour that took the screen while the start was being claimed', async () => {
+      mocks.steps = [runStep()]
+      const controller = await freshController()
+
+      const starting = controller.beginTour('image_z_image_turbo')
+      tourStarts('appMode')
+
+      await expect(starting).resolves.toBe(false)
+      expect(useOnboardingTourStore().activeTour).toBe('appMode')
+    })
+
     it('starts nothing over a tour that is already running', async () => {
       tourStarts('appMode')
       mocks.steps = [runStep()]
