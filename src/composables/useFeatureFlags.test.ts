@@ -1005,6 +1005,103 @@ describe('useFeatureFlags', () => {
     })
   })
 
+  describe('asset management flags', () => {
+    function serveFlags(served: Record<string, boolean>) {
+      vi.mocked(api.getServerFeature).mockImplementation(
+        (path, defaultValue) => served[path] ?? defaultValue
+      )
+    }
+
+    function overrideFlags(overrides: Record<string, boolean>) {
+      vi.mocked(getSessionOverride).mockImplementation(
+        (flagKey) => overrides[flagKey]
+      )
+    }
+
+    function assetFlags() {
+      const { flags } = useFeatureFlags()
+      return {
+        management: flags.assetManagementEnabled,
+        folders: flags.assetFoldersEnabled,
+        search: flags.assetSearchEnabled
+      }
+    }
+
+    it('is off when the server sends none of the flags', () => {
+      serveFlags({ assets: true })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false
+      })
+    })
+
+    it('follows what the server reports', () => {
+      serveFlags({
+        assets: true,
+        asset_management: true,
+        asset_folders: true,
+        asset_search: false
+      })
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: true,
+        search: false
+      })
+    })
+
+    it('uses the remote config on cloud, where assets is always on', () => {
+      vi.mocked(distributionTypes).isCloud = true
+      serveFlags({})
+      useRemoteConfigStore().acceptConfig(
+        { asset_management: true, asset_search: true },
+        false
+      )
+
+      expect(assetFlags()).toEqual({
+        management: true,
+        folders: false,
+        search: true
+      })
+    })
+
+    it('keeps the root flag off without assets, even when overridden on', () => {
+      serveFlags({ assets: false })
+      overrideFlags({ asset_management: true })
+
+      expect(assetFlags().management).toBe(false)
+    })
+
+    it('keeps folders and search off when an override turns them on without the root flag', () => {
+      serveFlags({ assets: true, asset_management: false })
+      overrideFlags({ asset_folders: true, asset_search: true })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false
+      })
+    })
+
+    it('turns folders and search off when an override turns the root flag off', () => {
+      serveFlags({
+        assets: true,
+        asset_management: true,
+        asset_folders: true,
+        asset_search: true
+      })
+      overrideFlags({ asset_management: false })
+
+      expect(assetFlags()).toEqual({
+        management: false,
+        folders: false,
+        search: false
+      })
+    })
+  })
+
   describe('feature flag telemetry', () => {
     it('synchronizes resolved values when their sources change', async () => {
       vi.mocked(distributionTypes).isCloud = true
