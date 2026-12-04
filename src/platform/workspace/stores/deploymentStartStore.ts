@@ -70,10 +70,17 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     (deployments) => dispatch({ type: 'listed', deployments })
   )
 
+  const startAskedAt = new Map<string, number>()
+
+  function lastStartAskedAt(deploymentId: string): number | null {
+    return startAskedAt.get(deploymentId) ?? null
+  }
+
   async function start(deploymentId: string): Promise<void> {
     const workspaceId = workspaceStore.workspaceId
     if (!workspaceId) return
     if (starts.value.get(deploymentId)?.phase === 'requested') return
+    startAskedAt.set(deploymentId, Date.now())
     dispatch({ type: 'requested', deploymentId })
     let answered: string
     try {
@@ -95,5 +102,5 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     dispatch({ type: 'taken', deploymentId })
   }
 
-  return { starts, start }
+  return { starts, start, lastStartAskedAt }
 })

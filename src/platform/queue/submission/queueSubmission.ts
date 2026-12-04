@@ -378,6 +378,7 @@ export class QueueSubmission {
           const queuedRunErrorKey = executionErrorStore.captureRunErrorKey()
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
+          const runSentAt = Date.now()
           const p = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
@@ -535,7 +536,7 @@ export class QueueSubmission {
             }
             if (
               handledReleaseChange(error) ||
-              handledNotRunningDeployment(error)
+              handledNotRunningDeployment(error, runSentAt)
             ) {
               queueResultOverride = false
               break

@@ -5,7 +5,6 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
-import { isStartingStatus } from '@/platform/workspace/heldDeploymentStatus'
 
 type NotRunningStatus = Extract<
   WorkspaceDeployment['status'],
@@ -52,22 +51,23 @@ export function notRunningRefusal(error: unknown): NotRunningRefusal | null {
   }
 }
 
-function startedSinceRun(deploymentId: string): boolean {
-  if (useDeploymentStartStore().starts.get(deploymentId)?.phase === 'requested')
-    return true
-  const held = useDeploymentPickStore().heldStatus(deploymentId)
-  return held !== null && isStartingStatus(held)
+function startedSinceRun(deploymentId: string, runSentAt: number): boolean {
+  const startAskedAt = useDeploymentStartStore().lastStartAskedAt(deploymentId)
+  return startAskedAt !== null && startAskedAt >= runSentAt
 }
 
 /** Shows a Run refused because its deployment is not running on Run on's row, with Start, in place of the raw error. */
-export function handledNotRunningDeployment(error: unknown): boolean {
+export function handledNotRunningDeployment(
+  error: unknown,
+  runSentAt: number
+): boolean {
   if (!isCloud) return false
   const refusal = notRunningRefusal(error)
   if (!refusal) return false
   const store = useDeploymentPickStore()
   if (refusal.deploymentId !== store.pickedDeploymentId) return false
   if (!useUnreadyDeploymentRun().isSwitcherOnScreen.value) return false
-  if (startedSinceRun(refusal.deploymentId)) {
+  if (startedSinceRun(refusal.deploymentId, runSentAt)) {
     store.requestSwitcherOpen()
     return true
   }

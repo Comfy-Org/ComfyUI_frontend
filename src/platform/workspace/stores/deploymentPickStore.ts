@@ -125,11 +125,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     )
   }
 
-  function heldStatus(
-    deploymentId: string
-  ): WorkspaceDeployment['status'] | null {
-    return heldStatuses.value.get(deploymentId)?.status ?? null
-  }
   const pickedDeploymentId = computed(() =>
     'pickedDeploymentId' in state.value ? state.value.pickedDeploymentId : null
   )
@@ -708,7 +703,6 @@ export const useDeploymentPickStore = defineStore('deploymentPick', () => {
     loadOnce,
     followStart,
     holdStatus,
-    heldStatus,
     holdStarted,
     bootOnComfyCloud,
     forgetGonePick,

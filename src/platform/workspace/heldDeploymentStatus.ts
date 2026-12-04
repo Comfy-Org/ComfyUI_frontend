@@ -28,7 +28,7 @@ const SETTLED_STATUSES: ReadonlySet<DeploymentStatus> = new Set([
   'failed'
 ])
 
-export function isStartingStatus(status: DeploymentStatus): boolean {
+function isStartingStatus(status: DeploymentStatus): boolean {
   return STARTING_STATUSES.has(status)
 }
 
