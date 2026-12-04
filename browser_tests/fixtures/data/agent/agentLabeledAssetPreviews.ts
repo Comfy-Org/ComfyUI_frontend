@@ -17,7 +17,7 @@ const viewUrl = (filename: string) =>
   `${CLOUD_VIEW_BASE}?filename=${filename}&subfolder=agent%2Foutputs&type=output`
 
 export const LABELED_ASSETS_INTRO = 'Here are your generated assets:'
-export const LABELED_ASSETS_USER_PROMPT =
+const LABELED_ASSETS_USER_PROMPT =
   'Generate a short video clip and preview frame.'
 
 export const LABELED_ASSETS_RUN_MODE: AgentRunMode = {
