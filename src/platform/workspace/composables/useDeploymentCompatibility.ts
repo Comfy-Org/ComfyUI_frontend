@@ -24,11 +24,11 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-/** Whether a deployment, or Comfy Cloud, can run the open workflow; an unknown mark is rechecked once the answer before it could not answer either, or no re-check is left. */
+/** Whether a deployment, or Comfy Cloud, can run the open workflow. */
 export type DeploymentCompatibilityMark =
   | { kind: 'runs' }
   | { kind: 'missing'; nodeTypes: string[] }
-  | { kind: 'unknown'; rechecked?: true }
+  | { kind: 'unknown' }
 
 function isSkippedByExecution(mode: LGraphEventMode | undefined): boolean {
   return mode === LGraphEventMode.NEVER || mode === LGraphEventMode.BYPASS
@@ -54,16 +54,10 @@ export function workflowNodeTypes(graph: LGraph): string[] {
   return [...types].sort()
 }
 
-export const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [
-  5_000, 10_000, 20_000
-]
+const UNKNOWN_RECHECK_DELAYS_MS: readonly number[] = [5_000, 10_000, 20_000]
 
-function unknownDeploymentIds(
-  compatibility: DeploymentCompatibility
-): string[] {
-  return compatibility.deployments
-    .filter((d) => d.unknown)
-    .map((d) => d.deployment_id)
+function hasUnknownDeployment(compatibility: DeploymentCompatibility): boolean {
+  return compatibility.deployments.some((d) => d.unknown)
 }
 
 function missingMark(missing: string[]): DeploymentCompatibilityMark {
@@ -148,7 +142,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
   const answer = shallowRef<{
     key: string
     compatibility: DeploymentCompatibility
-    stillUnknown: ReadonlySet<string>
   } | null>(null)
   let checkFailureReported = false
   let latestCheck = 0
@@ -165,16 +158,6 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         latestCheck++
         clearTimeout(recheck)
       })
-      let unknownInLastAnswer: ReadonlySet<string> = new Set()
-      const countRemainingUnknownsAsRechecked = () => {
-        if (answer.value?.key !== key) return
-        answer.value = {
-          ...answer.value,
-          stillUnknown: new Set(
-            unknownDeploymentIds(answer.value.compatibility)
-          )
-        }
-      }
       const scheduleRecheck = (attempt: number) => {
         if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
         recheck = setTimeout(
@@ -189,27 +172,10 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
             current.nodeTypes
           )
           if (check !== latestCheck) return
-          const unknownNow = unknownDeploymentIds(compatibility)
-          const rechecksLeft = attempt < UNKNOWN_RECHECK_DELAYS_MS.length
-          answer.value = {
-            key,
-            compatibility,
-            stillUnknown: new Set(
-              rechecksLeft
-                ? unknownNow.filter((id) => unknownInLastAnswer.has(id))
-                : unknownNow
-            )
-          }
-          unknownInLastAnswer = new Set(unknownNow)
-          if (unknownNow.length > 0) scheduleRecheck(attempt)
+          answer.value = { key, compatibility }
+          if (hasUnknownDeployment(compatibility)) scheduleRecheck(attempt)
         } catch (error) {
-          if (check === latestCheck) {
-            if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
-              scheduleRecheck(attempt)
-            } else {
-              countRemainingUnknownsAsRechecked()
-            }
-          }
+          if (check === latestCheck) scheduleRecheck(attempt)
           if (checkFailureReported) return
           checkFailureReported = true
           reportError(error, {
@@ -224,13 +190,10 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
     { immediate: true }
   )
 
-  const currentAnswer = computed(() =>
+  const compatibility = computed(() =>
     answer.value !== null && answer.value.key === requestKey.value
-      ? answer.value
+      ? answer.value.compatibility
       : null
-  )
-  const compatibility = computed(
-    () => currentAnswer.value?.compatibility ?? null
   )
 
   function markFor(
@@ -245,11 +208,7 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
       (d) => d.deployment_id === deploymentId
     )
     if (!entry) return null
-    if (entry.unknown) {
-      return currentAnswer.value?.stillUnknown.has(deploymentId)
-        ? { kind: 'unknown', rechecked: true }
-        : { kind: 'unknown' }
-    }
+    if (entry.unknown) return { kind: 'unknown' }
     return missingMark(entry.missing_node_types)
   }
 

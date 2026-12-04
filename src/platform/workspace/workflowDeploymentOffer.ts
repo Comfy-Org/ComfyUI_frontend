@@ -59,7 +59,7 @@ export function canSwitchTo(choice: DeploymentChoice): boolean {
   return runs(choice) && switchableNow(choice.deployment)
 }
 
-/** What the dialog for a workflow Comfy Cloud lacks nodes for offers, from the compatibility check's answer; a switch lists the deployments it can pick first, and a deployment the check still answers unknown for after a re-check counts as one that does not run it. */
+/** What the dialog for a workflow Comfy Cloud lacks nodes for offers, from the compatibility check's answer; a switch lists the deployments it can pick first, and it offers a new build once no deployment is confirmed to run the workflow, so an unknown deployment does not hold the offer back. */
 export function workflowDeploymentOffer(
   deployments: readonly WorkspaceDeployment[],
   markFor: MarkFor,
@@ -86,12 +86,8 @@ export function workflowDeploymentOffer(
     }
   }
   if (choices.some(runs)) return { kind: 'unchecked' }
-  const eachLacksNodesOrStaysUnknown = choices.every(
-    ({ mark }) =>
-      mark?.kind === 'missing' ||
-      (mark?.kind === 'unknown' && mark.rechecked === true)
-  )
-  return choices.length > 0 && eachLacksNodesOrStaysUnknown
+  const everyDeploymentAnswered = choices.every(({ mark }) => mark !== null)
+  return choices.length > 0 && everyDeploymentAnswered
     ? { kind: 'noneRunIt' }
     : { kind: 'unchecked' }
 }

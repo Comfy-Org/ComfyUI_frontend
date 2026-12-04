@@ -90,18 +90,7 @@ describe('useIssuesToastBuildOffer', () => {
     expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
   })
 
-  it('offers to create a Custom Build when a build is still unknown after a re-check and none runs the workflow', () => {
-    loadDeployments(['Sketch Lab', 'Portrait Studio'])
-    marks.value = {
-      ...marks.value,
-      'Sketch Lab': MISSING,
-      'Portrait Studio': { kind: 'unknown', rechecked: true }
-    }
-
-    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
-  })
-
-  it('offers nothing while a build that came back unknown waits for its first re-check', () => {
+  it('offers to create a Custom Build when a build comes back unknown and none runs the workflow', () => {
     loadDeployments(['Sketch Lab', 'Portrait Studio'])
     marks.value = {
       ...marks.value,
@@ -109,7 +98,7 @@ describe('useIssuesToastBuildOffer', () => {
       'Portrait Studio': { kind: 'unknown' }
     }
 
-    expect(useIssuesToastBuildOffer().offer.value).toBeNull()
+    expect(useIssuesToastBuildOffer().offer.value).toEqual({ kind: 'create' })
   })
 
   it('offers nothing until the check answers for every build', () => {
