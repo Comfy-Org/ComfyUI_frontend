@@ -13434,17 +13434,24 @@ describe('AgentPanelRoot workflow binding', () => {
     })
   })
 
-  it('does not resolve two same-named open saved tabs to one cloud id', async () => {
+  it('refuses to send when two open saved tabs match the same cloud workflow', async () => {
     const current = makeTab()
     const archived = addTab('workflows/archive/current.json')
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-cloud-current', name: 'current' }
     ])
 
-    await renderAndSend('first message')
+    const telemetry = vi.mocked(useTelemetry())!
+    telemetry.trackAgentMessageSent.mockClear()
+    renderWithSelectedTarget()
+    await userEvent.type(screen.getByRole('textbox'), 'first message')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(
+      await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    ).toBeVisible()
+    expect(bodies).toHaveLength(0)
+    expect(telemetry.trackAgentMessageSent).not.toHaveBeenCalled()
     expect(
       useAgentWorkflowTabBindingStore().workflowIdFor(current.path)
     ).toBeUndefined()
@@ -13453,7 +13460,7 @@ describe('AgentPanelRoot workflow binding', () => {
     ).toBeUndefined()
   })
 
-  it('excludes ambiguous and nameless cloud records from resolution', async () => {
+  it('refuses to send when two named cloud records match the selected tab', async () => {
     makeTab()
     const bodies = mockMessagesEndpoint('wf-fresh', [
       { id: 'wf-a', name: 'current' },
@@ -13461,10 +13468,14 @@ describe('AgentPanelRoot workflow binding', () => {
       { id: 'wf-nameless' } as { id: string; name: string }
     ])
 
-    await renderAndSend('first message')
+    renderWithSelectedTarget()
+    await userEvent.type(screen.getByRole('textbox'), 'first message')
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
 
-    expect(bodies[0]).not.toHaveProperty('workflow_id')
-    expect(bodies[0]).not.toHaveProperty('open_tabs')
+    expect(
+      await screen.findByText(i18n.global.t('agent.ambiguousWorkflowTarget'))
+    ).toBeVisible()
+    expect(bodies).toHaveLength(0)
   })
 
   it('falls back to bindings when the cloud index request fails', async () => {

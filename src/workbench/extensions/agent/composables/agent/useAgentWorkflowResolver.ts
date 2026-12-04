@@ -112,6 +112,18 @@ export function useAgentWorkflowResolver({
       : undefined
   }
 
+  function cloudIdAmbiguous(workflow: ComfyWorkflow): boolean {
+    if (!listingComplete.value || workflow.isTemporary) return false
+    if (cloudIdFor(workflow) !== undefined) return false
+    const name = cloudWorkflowName(workflow)
+    const cloudMatches = cloudIndex.value.filter((entry) => entry.name === name)
+    return (
+      cloudMatches.length > 1 ||
+      (cloudMatches.length === 1 &&
+        savedMatches(name, workflows.openWorkflows).length > 1)
+    )
+  }
+
   function indexedNameFor(workflowId: string): string | undefined {
     return cloudIndex.value.find(({ id }) => id === workflowId)?.name
   }
@@ -254,6 +266,7 @@ export function useAgentWorkflowResolver({
     refreshCloudWorkflowIds,
     forgetCloudWorkflowId,
     cloudIdFor,
+    cloudIdAmbiguous,
     cloudWorkflowName,
     boundOrOpenWorkflowFor,
     cachedOpenWorkflowFor,

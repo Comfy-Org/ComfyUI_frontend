@@ -153,7 +153,9 @@ export interface AgentSessionDeps {
       workflowId: string | undefined,
       isCurrent: () => boolean
     ): Promise<boolean> | boolean
-    prepare?(): Promise<void>
+    /** Refresh workflow identity and return true when the originating tab is ambiguous. */
+    prepare?(origin: TurnOrigin): Promise<boolean | void>
+    onPrepared?(ambiguous: boolean): void
     /** The server refused this workflow id; forget every cached trace of it. */
     disowned?(workflowId: string): void
     tabs?(origin?: TurnOrigin): OpenTabsSnapshot | undefined
@@ -1169,12 +1171,22 @@ export function useAgentSession(deps: AgentSessionDeps) {
     })
   }
 
-  async function prepareWorkflow(): Promise<void> {
-    if (!workflow?.prepare) return
-    await Promise.race([
-      workflow.prepare().catch(() => undefined),
-      new Promise<void>((resolve) => setTimeout(resolve, PREPARE_TIMEOUT_MS))
+  async function prepareSendTarget(
+    text: string,
+    origin: TurnOrigin,
+    generation: number
+  ): Promise<boolean> {
+    const result = await Promise.race([
+      workflow?.prepare?.(origin).catch(() => false),
+      new Promise<false>((resolve) =>
+        setTimeout(() => resolve(false), PREPARE_TIMEOUT_MS)
+      )
     ])
+    if (generation !== loadGeneration) return false
+    const ambiguous = result === true
+    workflow?.onPrepared?.(ambiguous)
+    if (ambiguous) recordRefusedSend(text, 'agent.ambiguousWorkflowTarget')
+    return !ambiguous
   }
 
   function recordRefusedSend(text: string, noticeKey: string): void {
@@ -1619,8 +1631,7 @@ export function useAgentSession(deps: AgentSessionDeps) {
     let sentContext: WorkflowTurnContext | undefined
     let accepted = false
     try {
-      await prepareWorkflow()
-      if (generation !== loadGeneration) return false
+      if (!(await prepareSendTarget(text, origin, generation))) return false
       const wfContext = workflow?.current(origin)
       const draft = workflow?.draft?.(origin)
       if (refusesTarget(text, originContext, wfContext, draft)) return false
