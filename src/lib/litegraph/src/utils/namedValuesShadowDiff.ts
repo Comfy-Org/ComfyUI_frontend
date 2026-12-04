@@ -13,13 +13,7 @@ export interface LegacyWidgetShadowEntry {
   value: unknown
 }
 
-/**
- * Pairs each serialised widget with the value the positional legacy walk in
- * `LGraphNode.configure()` would give it. Mirrors `configure()`: the input is
- * normalised with `Array.from()`, so sparse slots and array-likes without an
- * index are read positionally as `undefined` rather than ending the walk, and
- * a fractional `length` is truncated.
- */
+/** Pairs each serialised widget with the value `configure()` assigns it positionally. */
 export function computeLegacyWidgetShadow(
   widgets: readonly IBaseWidget[],
   widgetsValues: ArrayLike<unknown> | undefined
