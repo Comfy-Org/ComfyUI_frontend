@@ -637,6 +637,9 @@ describe('useFirstRunTourController', () => {
       await vi.advanceTimersByTimeAsync(INTRO_PREVIEW_MS)
 
       await expect(retrying).resolves.toBe(false)
+      expect(useOnboardingTourStore().startTour).toHaveBeenCalledWith(
+        'firstRun'
+      )
       expect(useSettingStore().settingValues['Comfy.VueNodes.Enabled']).toBe(
         false
       )
