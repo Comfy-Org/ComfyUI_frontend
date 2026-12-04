@@ -28,6 +28,7 @@ export function useCopyToClipboard({
   const toast = useToast()
   const copied = ref(false)
   let copiedReset: ReturnType<typeof setTimeout> | undefined
+  let disposed = false
 
   async function copyToClipboard(
     text: string,
@@ -48,7 +49,7 @@ export function useCopyToClipboard({
     if (success) {
       clearTimeout(copiedReset)
       copied.value = true
-      if (copiedDuring !== undefined) {
+      if (copiedDuring !== undefined && !disposed) {
         copiedReset = setTimeout(() => (copied.value = false), copiedDuring)
       }
       if (toastOnSuccess) {
@@ -66,7 +67,11 @@ export function useCopyToClipboard({
     return success
   }
 
-  if (getCurrentScope()) onScopeDispose(() => clearTimeout(copiedReset))
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      disposed = true
+      clearTimeout(copiedReset)
+    })
 
   return {
     copied,

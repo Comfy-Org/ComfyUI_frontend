@@ -1,4 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
+import { effectScope } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
@@ -43,6 +52,9 @@ describe('useCopyToClipboard', () => {
         new Error('denied')
       )
       document.execCommand = vi.fn(() => false)
+      onTestFinished(() => {
+        Reflect.deleteProperty(document, 'execCommand')
+      })
       const { copied, copyToClipboard } = useCopyToClipboard()
 
       await expect(copyToClipboard('hello', { toastOnSuccess })).resolves.toBe(
@@ -118,6 +130,29 @@ describe('useCopyToClipboard', () => {
       expect(copied.value).toBe(true)
       await vi.advanceTimersByTimeAsync(400)
       expect(copied.value).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('schedules no copied reset once its scope is disposed mid-write', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.mocked(navigator.clipboard.writeText).mockImplementationOnce(
+        () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+      )
+      const scope = effectScope()
+      const clipboard = scope.run(() =>
+        useCopyToClipboard({ copiedDuring: 1600, showSuccessToast: false })
+      )
+      assert.exists(clipboard)
+
+      const copy = clipboard.copyToClipboard('hello')
+      scope.stop()
+      await vi.advanceTimersByTimeAsync(100)
+      await copy
+
+      expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
     }
