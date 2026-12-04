@@ -328,6 +328,7 @@ test.describe(
         test('keeps the release popup behind the tour during preview', async ({
           comfyPage
         }) => {
+          test.slow()
           const { page } = comfyPage
           const screen = page.getByRole('dialog', {
             name: GETTING_STARTED_TITLE
@@ -352,10 +353,13 @@ test.describe(
           })
 
           await test.step('make the release eligible during the preview', async () => {
-            await comfyPage.settings.setSetting(
-              'Comfy.Release.Status',
-              'skipped'
+            await page.evaluate(() =>
+              window.app!.extensionManager.setting.set(
+                'Comfy.Release.Status',
+                'skipped'
+              )
             )
+            await page.clock.runFor(100)
 
             await expect(spotlight).toBeHidden()
             await expect(popup).toBeHidden()
