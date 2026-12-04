@@ -15,6 +15,13 @@ import { useApp } from '@/scripts/appInstance'
 import type { ComfyApp } from '@/types/comfy'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
+  getFilesFromItems,
+  hasAudioType,
+  hasImageType,
+  hasVideoType,
+  isSyntheticImageBmpPlaceholder
+} from '@/utils/eventUtils'
+import {
   isAudioNode,
   isImageNode,
   isSelectOnly,
@@ -98,32 +105,71 @@ function isWorkflow(
   )
 }
 
+type MediaFiles = {
+  image: File[]
+  video: File[]
+  audio: File[]
+}
+
+function pasteIntoSelectedMediaNode(
+  canvas: LGraphCanvas,
+  items: DataTransferItemList,
+  selectedNode: LGraphNode | undefined,
+  media: MediaFiles
+): Promise<LGraphNode | null> | undefined {
+  if (isImageNode(selectedNode) && media.image.length > 0) {
+    return pasteImageNode(canvas, items, selectedNode, media.image)
+  }
+  if (isVideoNode(selectedNode) && media.video.length > 0) {
+    return pasteVideoNode(canvas, items, selectedNode, media.video)
+  }
+  if (isAudioNode(selectedNode) && media.audio.length > 0) {
+    return pasteAudioNode(canvas, items, selectedNode, media.audio)
+  }
+}
+
+function pasteAsNewMediaNode(
+  canvas: LGraphCanvas,
+  items: DataTransferItemList,
+  files: File[],
+  media: MediaFiles
+): Promise<LGraphNode | null> | undefined {
+  const first = files.find(
+    (file) => hasImageType(file) || hasVideoType(file) || hasAudioType(file)
+  )
+  if (!first) return undefined
+  if (hasImageType(first)) {
+    return pasteImageNode(canvas, items, null, media.image)
+  }
+  if (hasVideoType(first)) {
+    return pasteVideoNode(canvas, items, null, media.video)
+  }
+  return pasteAudioNode(canvas, items, null, media.audio)
+}
+
 function pasteMediaFile(
   canvas: LGraphCanvas,
   items: DataTransferItemList,
-  selectedNode: LGraphNode | undefined
+  selectedNode: LGraphNode | undefined,
+  files: File[]
 ): Promise<LGraphNode | null> | undefined {
-  for (const item of items) {
-    if (item.type.startsWith('image/')) {
-      return pasteImageNode(
-        canvas,
-        items,
-        isImageNode(selectedNode) ? selectedNode : null
-      )
-    } else if (item.type.startsWith('video/')) {
-      return pasteVideoNode(
-        canvas,
-        items,
-        isVideoNode(selectedNode) ? selectedNode : null
-      )
-    } else if (item.type.startsWith('audio/')) {
-      return pasteAudioNode(
-        canvas,
-        items,
-        isAudioNode(selectedNode) ? selectedNode : null
-      )
-    }
+  const media: MediaFiles = {
+    image: files.filter(hasImageType),
+    video: files.filter(hasVideoType),
+    audio: files.filter(hasAudioType)
   }
+  return (
+    pasteIntoSelectedMediaNode(canvas, items, selectedNode, media) ??
+    pasteAsNewMediaNode(canvas, items, files, media)
+  )
+}
+
+function isMediaNode(node: LGraphNode | undefined): boolean {
+  return isImageNode(node) || isVideoNode(node) || isAudioNode(node)
+}
+
+function shouldSkipPaste(e: ClipboardEvent, shiftDown: boolean): boolean {
+  return e.defaultPrevented || shouldIgnoreCopyPaste(e.target) || shiftDown
 }
 
 async function pasteText(
@@ -173,11 +219,7 @@ export const usePaste = () => {
   const canvasStore = useCanvasStore()
 
   useEventListener(document, 'paste', async (e) => {
-    if (e.defaultPrevented) return
-    if (shouldIgnoreCopyPaste(e.target)) {
-      return
-    }
-    if (workspaceStore.shiftDown) return
+    if (shouldSkipPaste(e, workspaceStore.shiftDown)) return
 
     const { canvas } = canvasStore
     if (!canvas || isSelectOnly(canvas)) return
@@ -186,20 +228,20 @@ export const usePaste = () => {
       console.error('No clipboard data on clipboard event')
       return
     }
+    const files = getFilesFromItems(e.clipboardData.items).filter(
+      (file) => !isSyntheticImageBmpPlaceholder(file)
+    )
     const data = cloneDataTransfer(e.clipboardData)
     const selectedNode = canvas.current_node?.is_selected
       ? canvas.current_node
       : undefined
-    const mediaPaste = pasteMediaFile(canvas, data.items, selectedNode)
+    const mediaPaste = pasteMediaFile(canvas, data.items, selectedNode, files)
     if (mediaPaste) {
       await mediaPaste
       return
     }
 
-    const isMediaNodeSelected =
-      isImageNode(selectedNode) ||
-      isVideoNode(selectedNode) ||
-      isAudioNode(selectedNode)
+    const isMediaNodeSelected = isMediaNode(selectedNode)
     const html = data.getData('text/html')
     if (
       (!isMediaNodeSelected || holdsLatestCanvasCopy(html)) &&
