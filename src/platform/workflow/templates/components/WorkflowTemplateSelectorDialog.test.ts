@@ -442,6 +442,77 @@ describe('template source', () => {
     expect(catalogCalls()).toEqual([])
   })
 
+  it('opens on the requested catalog category once the catalog sidebar loads', async () => {
+    sourceMocks.source = 'catalog'
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).includes('/api/v1/catalog/templates')
+        ? Response.json({
+            snapshot_id: 's',
+            total: 1,
+            items: [catalogItem],
+            facets: {
+              categories: [
+                { key: 'all', count: 1 },
+                { key: 'popular', count: 1 },
+                { key: 'foundation-image', title: 'Image', count: 1 }
+              ],
+              models: [],
+              tags: [],
+              runs_on: []
+            }
+          })
+        : Response.json({})
+    )
+    renderPicker(undefined, 'foundation-image')
+    await screen.findByTestId('template-workflow-from-catalog')
+    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+    expect(
+      catalogCalls().map((url) =>
+        new URL(url, 'https://x').searchParams.get('category')
+      )
+    ).toEqual(['foundation-image'])
+  })
+
+  it('moves a Basics click made while loading to the catalog Basics category', async () => {
+    sourceMocks.source = 'catalog'
+    const firstAnswer = deferred<Response>()
+    const pageWithBasics = () =>
+      Response.json({
+        snapshot_id: 's',
+        total: 1,
+        items: [catalogItem],
+        facets: {
+          categories: [
+            { key: 'all', count: 1 },
+            { key: 'basics-product-&-ads', title: 'Product & Ads', count: 1 }
+          ],
+          models: [],
+          tags: [],
+          runs_on: []
+        }
+      })
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (!String(input).includes('/api/v1/catalog/templates'))
+        return Response.json({})
+      return catalogCalls().length === 1
+        ? firstAnswer.promise
+        : pageWithBasics()
+    })
+    const user = userEvent.setup()
+    renderPicker()
+    await user.click(await screen.findByText('Basics'))
+    firstAnswer.resolve(pageWithBasics())
+
+    await waitFor(() =>
+      expect(
+        catalogCalls().map((url) =>
+          new URL(url, 'https://x').searchParams.get('category')
+        )
+      ).toContain('basics-product-&-ads')
+    )
+  })
+
   it('keeps the Extensions group in catalog mode and shows its local templates', async () => {
     sourceMocks.source = 'catalog'
     const store = useWorkflowTemplatesStore()
