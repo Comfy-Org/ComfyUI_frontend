@@ -91,6 +91,7 @@ import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/st
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { WorkflowReference } from '@/workbench/extensions/agent/types/workflowReference'
 import { serializeWorkflowReferences } from '@/workbench/extensions/agent/utils/workflowReferenceText'
+import { findLast } from '@/utils/arrayUtil'
 
 export interface AgentEventSource {
   subscribe(listener: (raw: unknown) => void): () => void
@@ -303,7 +304,8 @@ function isTerminalTurnStatus(
 function pendingApprovalFromStreamingRows(
   rows: AgentMessages
 ): PendingAsk | undefined {
-  const row = rows.findLast(
+  const row = findLast(
+    rows,
     (row) => isTerminalTurnStatus(row.status) || row.pending_ask !== undefined
   )
   return row?.status === 'streaming' ? row.pending_ask : undefined
