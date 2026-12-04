@@ -70,8 +70,6 @@ const TRANSITIONS: Record<PhaseName, Record<EventName, PhaseName | null>> = {
   committed: {
     committed: null,
     released: 'idle',
-    // A request naming another run, so refused: the matching one is its own
-    // test below, and it is the whole point of the phase.
     requested: null,
     resolved: null,
     resolvedEmpty: null,
