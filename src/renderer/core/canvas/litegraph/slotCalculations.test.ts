@@ -165,6 +165,31 @@ describe('calculateInputSlotPosFromSlot', () => {
       expect(position).toEqual([100, 200])
     })
 
+    it('skips empty entries in a sparse inputs array', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [makeInput({ name: 'first' })] as INodeInputSlot[]
+      inputs[2] = regular
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
+    it('does not throw when an earlier input is undefined', () => {
+      const regular = makeInput({ name: 'regular' })
+      const inputs = [
+        undefined as unknown as INodeInputSlot,
+        makeInput({ name: 'second' }),
+        regular
+      ]
+      const ctx = makeContext({ inputs })
+
+      const [, y] = calculateInputSlotPosFromSlot(ctx, regular)
+
+      expect(y).toBeCloseTo(200 + 1.7 * SLOT_HEIGHT)
+    })
+
     it('excludes slots with hard-coded positions from vertical ordering', () => {
       const fixed = makeInput({ name: 'fixed', pos: [0, 50] })
       const regular = makeInput({ name: 'regular' })
@@ -251,6 +276,26 @@ describe('Vue slot geometry', () => {
     node.pos[0] = 450
     node.pos[1] = 500
     expect(getSlotPosition(node, 0, true)).toEqual([450, 573])
+  })
+
+  it('skips empty input entries when placing unanchored Vue slots', () => {
+    const inputs = [
+      undefined as unknown as INodeInputSlot,
+      makeInput({ name: 'a' }),
+      makeInput({ name: 'b' })
+    ]
+    const node = makeNode({ inputs, position: [300, 400] })
+    const dense = makeNode({
+      inputs: [makeInput({ name: 'a' }), makeInput({ name: 'b' })],
+      position: [300, 400]
+    })
+
+    expect(getSlotPosition(node, 1, true)).toEqual(
+      getSlotPosition(dense, 0, true)
+    )
+    expect(getSlotPosition(node, 2, true)).toEqual(
+      getSlotPosition(dense, 1, true)
+    )
   })
 
   it('derives slot positions from the current node layout', () => {

@@ -26,6 +26,24 @@ describe('LGraphNode widget input slot arrangement', () => {
     expect(node.widgets?.[0].computedHeight).toBeGreaterThan(0)
   })
 
+  it('arranges and positions inputs around an empty entry', () => {
+    const node = createTestWidgetNode(new LGraph())
+    node.pos = [0, 0]
+    node.size = [200, 120]
+    node.addInput('second', 'number')
+    const [, second] = node.inputs
+    node.inputs.length = 1
+    node.inputs[2] = second
+
+    expect(() => {
+      node._setConcreteSlots()
+      node.arrange()
+    }).not.toThrow()
+    expect(node.getSlotFromWidget(node.widgets?.[0])).toBeUndefined()
+    const [x0, y0] = node.getInputPos(0)
+    expect(node.getInputPos(2)).toEqual([x0, y0 + LiteGraph.NODE_SLOT_HEIGHT])
+  })
+
   it('keeps the same pos array when the widget row has not moved', () => {
     const node = createWidgetInputNode()
     node.arrange()
