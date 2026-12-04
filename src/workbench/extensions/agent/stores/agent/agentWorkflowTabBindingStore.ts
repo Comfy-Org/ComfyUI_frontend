@@ -1,6 +1,6 @@
 import { useEventListener } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { toRaw, watch } from 'vue'
+import { shallowReactive, toRaw, watch } from 'vue'
 
 import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -116,8 +116,8 @@ export const useAgentWorkflowTabBindingStore = defineStore(
     )
     tabByWorkflow.value = liveBindings(tabByWorkflow.value, Date.now())
     const workflows = useWorkflowStore()
-    const boundInstances = new Map<string, ComfyWorkflow>()
-    const refusedInstances = new Map<string, ComfyWorkflow>()
+    const boundInstances = shallowReactive(new Map<string, ComfyWorkflow>())
+    const refusedInstances = shallowReactive(new Map<string, ComfyWorkflow>())
 
     function isStorageEventForBindings(event: StorageEvent): boolean {
       return (
@@ -318,8 +318,11 @@ export const useAgentWorkflowTabBindingStore = defineStore(
         const before = previous.find((entry) => entry.tab === tab)
         if (before === undefined || before.path === path) continue
         const workflowId = recordIdFor(path)
-        if (workflowId !== undefined && !isVerifiedOwner(workflowId, tab))
+        if (workflowId === undefined || isVerifiedOwner(workflowId, tab))
+          continue
+        if (open.some((entry) => isVerifiedOwner(workflowId, entry.tab)))
           refusedInstances.set(workflowId, toRaw(tab))
+        else unbindWorkflow(workflowId)
       }
     }
 
