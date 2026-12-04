@@ -822,7 +822,10 @@ export const useAgentConversationStore = defineStore(
     }
 
     function setThreadId(id: string | null): void {
-      if (id !== threadId.value) forgetAllApprovals()
+      if (id !== threadId.value) {
+        forgetAllApprovals()
+        latestWorkflowId.value = undefined
+      }
       threadId.value = id
     }
 

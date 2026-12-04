@@ -6483,5 +6483,24 @@ describe('useAgentConversationStore', () => {
       expect(store.liveTurns()).toEqual([])
       expect(store.turnTabs).toEqual([])
     })
+
+    it('clears latestWorkflowId when setThreadId switches to another thread', () => {
+      const store = useAgentConversationStore()
+      store.setThreadId('th-first')
+      store.recordAcceptedTurn({
+        threadId: 'th-first',
+        turnId: toTurnId('msg-1'),
+        createdHere: true,
+        workflowId: 'wf-first',
+        text: 'hello'
+      })
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-first')
+      expect(store.latestWorkflowId).toBe('wf-first')
+
+      store.setThreadId('th-second')
+      expect(store.latestWorkflowId).toBeUndefined()
+    })
   })
 })
