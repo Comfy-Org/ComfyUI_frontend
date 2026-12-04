@@ -202,9 +202,9 @@ import { useI18n } from 'vue-i18n'
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
 import PartnerNodesRunCaption from '@/components/actionbar/PartnerNodesRunCaption.vue'
 import SubgraphBreadcrumb from '@/components/breadcrumb/SubgraphBreadcrumb.vue'
-import QueueInlineProgressSummary from '@/components/queue/QueueInlineProgressSummary.vue'
-import QueueNotificationBannerHost from '@/components/queue/QueueNotificationBannerHost.vue'
-import QueueProgressOverlay from '@/components/queue/QueueProgressOverlay.vue'
+import QueueInlineProgressSummary from '@/platform/queue/components/QueueInlineProgressSummary.vue'
+import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
+import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
 import ErrorOverlay from '@/platform/workflowErrors/overlay/ErrorOverlay.vue'
 import { useViewErrorsInGraph } from '@/composables/useViewErrorsInGraph'
 import ActionBarButtons from '@/components/topbar/ActionBarButtons.vue'
@@ -213,7 +213,7 @@ import LoginButton from '@/components/topbar/LoginButton.vue'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useQueueFeatureFlags } from '@/composables/queue/useQueueFeatureFlags'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import FreeTierQuota from '@/platform/billing/subscription/components/FreeTierQuota.vue'
@@ -225,12 +225,13 @@ import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useActionBarButtonStore } from '@/stores/actionBarButtonStore'
-import { useQueueUIStore } from '@/stores/queueStore'
+import { useQueueUIStore } from '@/platform/queue/stores/queueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { isCloud } from '@/platform/distribution/types'
 import CloudButton from '@/components/CloudButton.vue'
 import { canHandOffToCloud } from '@/platform/openOnCloud/localHandoffProtocol'
+import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import { openDeployToComfyApiDialog } from '@/platform/workflow/deploy/composables/lazyDeployToComfyApiDialog'
 import {
@@ -243,6 +244,7 @@ import { useManagerState } from '@/platform/customNodes/manager/composables/useM
 import { useManagerSurveyDialog } from '@/platform/customNodes/manager/composables/dialogs/useManagerSurveyDialog'
 import { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import { cn } from '@comfyorg/tailwind-utils'
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
 const settingStore = useSettingStore()
 const workspaceStore = useWorkspaceStore()
@@ -255,8 +257,15 @@ const { isLoggedIn } = useCurrentUser()
 const { t } = useI18n()
 const { toastErrorHandler } = useErrorHandling()
 const { flags } = useFeatureFlags()
+const cloudWorkflowCheck = isCloud ? undefined : useCloudWorkflowCheckStore()
 const isCloudButtonShown = computed(
-  () => !isCloud && flags.openOnCloudEnabled && canHandOffToCloud()
+  () =>
+    !isCloud &&
+    pendingServerFact(
+      'BE-27740',
+      flags.openOnCloudEnabled && !cloudWorkflowCheck?.isSwitchedOffOnCloud
+    ) &&
+    canHandOffToCloud()
 )
 const localModelUploads = isCloud ? undefined : useLocalModelUploadStore()
 const hasCloudUploadRecovery = computed(

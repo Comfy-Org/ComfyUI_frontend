@@ -3,8 +3,10 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   inputLink,
   inputLinkId,
@@ -47,7 +49,7 @@ interface ReplacementGroup {
 
 function originalTypeOf(node: LGraphNode): string | undefined {
   if (node.last_serialization) return node.last_serialization.type
-  return node.constructor.nodeData?.deprecated ? node.type : undefined
+  return nodeDefinition(node)?.deprecated ? node.type : undefined
 }
 
 interface ReplacementTopologyPlan {
@@ -452,6 +454,7 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
@@ -474,7 +477,9 @@ function replacePlaceholder(
   const idx = nodeGraph._nodes.indexOf(node)
   if (idx === -1) return false
 
-  const newNode = LiteGraph.createNode(replacement.new_node_id)
+  const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
+    targetGraph: nodeGraph
+  })
   if (!newNode) return false
 
   const hasMapping =
