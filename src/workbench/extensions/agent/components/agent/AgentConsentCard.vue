@@ -11,6 +11,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import Video from '@comfyorg/design-system/media/Video'
 import Button from '@comfyorg/design-system/button/Button'
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import Message from '@comfyorg/design-system/message/Message'
 import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
@@ -234,6 +235,11 @@ onMounted(() => {
 
       <div :class="layout.contentWrap">
         <section :class="sectionClass">
+          <CreditBadge
+            data-testid="agent-consent-paid-badge"
+            class="w-fit"
+            :text="$t('agent.consent.paidBadge')"
+          />
           <DialogTitle :class="headingClass">
             {{ title }}
           </DialogTitle>
