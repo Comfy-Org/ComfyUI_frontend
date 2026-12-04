@@ -32,7 +32,8 @@ function makeDeps(): LegacyWorkspaceTokenRailDeps {
     persistWorkspaceIdentity: vi.fn(),
     clearSessionStorage: vi.fn(),
     surfacePermanentAuthError: vi.fn(),
-    reportTransientRecoveryFailure: vi.fn()
+    reportTransientRecoveryFailure: vi.fn(),
+    reportPermanentAuthFailure: vi.fn()
   }
 }
 

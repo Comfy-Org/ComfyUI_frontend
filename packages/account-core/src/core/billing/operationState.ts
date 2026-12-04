@@ -52,6 +52,11 @@ export const BillingOpStatusSchema = zBillingOpStatusResponse.extend({
   credits_added: wireCents.optional(),
   charge_breakdown: ChargeBreakdownSchema.optional(),
   plan: ReceiptPlanSchema.optional(),
+  topup_checkout_recovery:
+    zBillingOpStatusResponse.shape.topup_checkout_recovery
+      .unwrap()
+      .extend({ amount_cents: wireCents })
+      .optional(),
   topup_purchase_amount: zTopUpPurchaseAmount
     .extend({ amount_cents: wireCents })
     .optional()

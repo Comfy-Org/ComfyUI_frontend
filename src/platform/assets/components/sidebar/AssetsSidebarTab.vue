@@ -158,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { unrefElement, useAsyncState, useStorage } from '@vueuse/core'
+import { unrefElement, useAsyncState } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   computed,
@@ -212,12 +212,12 @@ import {
   getAssetSubfolder
 } from '@comfyorg/assets-core/metadata'
 import {
-  getAssetFileUrl,
   getAssetInlineMediaUrl,
   getAssetViewUrl
 } from '@/platform/assets/utils/assetUrlUtil'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
 import { isCloud } from '@/platform/distribution/types'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
@@ -227,9 +227,9 @@ import {
   getMediaTypeFromFilename,
   isPreviewableMediaType
 } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { detectNodeTypeFromFilename } from '@/platform/assets/integration/loaderNodeUtil'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { WrappedList } from '@/utils/pagedList'
 
 const Load3dViewerContent = defineAsyncComponent(
@@ -258,7 +258,7 @@ const tabPanelAttrs = computed(() =>
         'aria-labelledby': `tab-${activeTab.value}`
       }
 )
-const viewMode = useStorage<MediaAssetViewMode>(
+const viewMode = useSafeLocalStorage<MediaAssetViewMode>(
   'Comfy.Assets.Sidebar.ViewMode',
   MEDIA_ASSET_VIEW_MODE.grid
 )
@@ -653,7 +653,7 @@ const handleZoomClick = (asset: AssetItem) => {
       title: getAssetDisplayName(asset),
       component: Load3dViewerContent,
       props: {
-        modelUrl: getAssetFileUrl(asset)
+        modelUrl: getAssetViewUrl(asset)
       },
       dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
     })
