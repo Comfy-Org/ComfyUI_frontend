@@ -227,13 +227,6 @@ describe('onboardingTourStore', () => {
     expect(skipped?.[1]).toMatchObject({ skip_reason: 'user' })
   })
 
-  /**
-   * A tour is decided on before it is asked for: whoever opens one registers
-   * its steps and then leaves the canvas undimmed for a moment so the user can
-   * see what they chose. Without a phase for that window the only record of the
-   * decision is a local variable inside the opener, and everything else is told
-   * no tour is active over a screen the tour already has.
-   */
   describe('a tour committed but not yet started', () => {
     it('is named by activeTour before any of it is on screen', () => {
       const store = mountStore()
