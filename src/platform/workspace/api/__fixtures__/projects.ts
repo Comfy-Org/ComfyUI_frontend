@@ -10,15 +10,12 @@ import type {
   ProjectRole
 } from '@comfyorg/ingest-types'
 
+import { projectRoles } from '@/platform/workspace/api/projectRoles'
+
 const NOW = '2026-01-01T00:00:00Z'
 const WORKSPACE_ID = 'workspace-1'
 
-// The only place project role names appear; a backend rename is one edit here.
-export const projectRoles = {
-  viewer: 'runner',
-  editor: 'builder',
-  admin: 'project_admin'
-} as const satisfies Record<string, ProjectRole>
+export { projectRoles }
 
 const runnerPermissions = {
   project: 'read',
