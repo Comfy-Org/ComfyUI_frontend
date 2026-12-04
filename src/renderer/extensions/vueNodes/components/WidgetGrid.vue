@@ -164,7 +164,7 @@ provide(AdvancedWidgetRingKey, true)
 function rowSpacingClass(showsControl: boolean) {
   return showsControl
     ? 'lg-node-widget my-[calc((var(--node-widget-gap)-var(--spacing))/2)]'
-    : '-my-0.5'
+    : '-my-(--node-socket-row-overlap)'
 }
 
 function rowEdgeClass(sectionIndex: number, rowIndex: number) {
@@ -188,6 +188,7 @@ function rowSizing(
       growable,
       sizing,
       userHeight: undefined,
+      fills: false,
       flexClass: 'flex-none',
       style: { minHeight },
       controlClass: 'grid min-w-0 grid-cols-1 self-center'
@@ -200,6 +201,7 @@ function rowSizing(
     sizing,
     userHeight,
     floorHeight: sizing && minRowHeight(sizing),
+    fills,
     maxHeight,
     flexClass: fills ? 'grow shrink-0' : 'flex-none',
     style: fills
@@ -467,7 +469,7 @@ async function restoreRowFocus(name: string) {
 }
 
 const expands = computed(
-  () => renderedRows.value.some((row) => row.growable) || undefined
+  () => renderedRows.value.some((row) => row.fills) || undefined
 )
 
 const layoutKey = computed(() =>

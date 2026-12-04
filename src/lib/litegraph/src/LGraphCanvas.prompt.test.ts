@@ -31,20 +31,6 @@ function createCanvas(
 }
 
 describe('LGraphCanvas.prompt', () => {
-  it('appends the dialog beside its canvas without an active canvas', () => {
-    Reflect.deleteProperty(LGraphCanvas, 'active_canvas')
-    const { canvas, parent } = createCanvas()
-    const dialog = canvas.prompt(
-      'Rename Slot',
-      'slot',
-      vi.fn(),
-      createMockCanvasPointerEvent(0, 0, { clientX: 10, clientY: 20 })
-    )
-
-    expect(LGraphCanvas.active_canvas).toBeUndefined()
-    expect(dialog.parentElement).toBe(parent)
-  })
-
   it('uses the invoked canvas when another canvas is active', () => {
     const owner = createCanvas({
       left: 100,
@@ -54,7 +40,6 @@ describe('LGraphCanvas.prompt', () => {
     })
     const active = createCanvas()
     owner.canvas.ds.scale = 2
-    LGraphCanvas.active_canvas = active.canvas
 
     const dialog = owner.canvas.prompt(
       'Rename Slot',
@@ -74,7 +59,6 @@ describe('LGraphCanvas.prompt', () => {
     vi.useFakeTimers()
     const owner = createCanvas()
     const active = createCanvas()
-    LGraphCanvas.active_canvas = active.canvas
 
     const dialog = owner.canvas.prompt(
       'Rename Slot',

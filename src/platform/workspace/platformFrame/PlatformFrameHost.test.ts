@@ -232,7 +232,7 @@ describe('PlatformFrameHost', () => {
 
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
     expect(screen.getByTestId('platform-frame').getAttribute('src')).toMatch(
@@ -247,7 +247,7 @@ describe('PlatformFrameHost', () => {
     await nextTick()
     expect(
       screen.getByRole('dialog', {
-        name: 'Pre-install models to run this workflow'
+        name: 'Install models to run this workflow'
       })
     ).toBeInTheDocument()
 
@@ -277,11 +277,146 @@ describe('PlatformFrameHost', () => {
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
   })
 
-  it('keeps the full frame for the other steps', async () => {
+  it('opens the pre-install frame at its smallest until Platform asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('304px')
+
+    store.contentHeight = null
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('12rem')
+  })
+
+  it('lets a build limit screen during pre-install keep the full frame until it asks for a height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    store.isLimitShown = true
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('gives the pre-install frame its full size while Platform asks the person to sign in', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'ready', signedIn: false },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('fits the full frame to the height Platform asks for, within the viewport', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.contentHeight = 786
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('786px')
+  })
+
+  it('fits the frame to the progress Platform shows once a build starts from the update step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'build-started',
+          kind: 'update',
+          buildId: 'b-1',
+          releaseId: 'r-2',
+          version: 2,
+          deploymentId: 'dep-1',
+          deploymentName: 'portrait-upscale'
+        },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    await nextTick()
+
+    const host = screen.getByTestId('platform-frame-host')
+    expect(host.style.height).toBe('12rem')
+    expect(host.className).toContain('max-w-180')
+    expect(host.className).toContain('max-h-[min(64rem,calc(100dvh-3rem))]')
+
+    store.contentHeight = 540
+    await nextTick()
+
+    expect(host.style.height).toBe('540px')
+  })
+
+  it('keeps the full frame for steps that do not fit their content', async () => {
     renderHost()
     const store = usePlatformFrameStore()
     store.open({ step: 'new' }, 'extensions')
     store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('fits the frame to the build limit screen while Platform shows it', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    store.isLimitShown = true
+    store.contentHeight = 546
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('546px')
+
+    store.isLimitShown = false
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame once pre-install moves to the models step', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'preinstall')
+    const platformPage = fromPartial<Window>({ postMessage: vi.fn() })
+    store.attach(platformPage)
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'step-shown', step: 'models' },
+        origin: 'https://platform.comfy.org',
+        source: platformPage
+      })
+    )
+    store.contentHeight = 304
+    await nextTick()
+
+    expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
+  })
+
+  it('keeps the full frame when Platform asks for no height', async () => {
+    renderHost()
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
     await nextTick()
 
     expect(screen.getByTestId('platform-frame-host').style.height).toBe('')
@@ -357,7 +492,10 @@ describe('PlatformFrameHost', () => {
     const runOn = screen.getByRole('button', { name: 'Run on' })
     runOn.focus()
 
-    usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+    usePlatformFrameStore().open(
+      { step: 'update', deploymentId: KEPT.deploymentId },
+      'pencil'
+    )
     await vi.waitFor(() => expect(frame).toHaveFocus())
     await user.keyboard('{Escape}')
 
@@ -382,7 +520,10 @@ describe('PlatformFrameHost', () => {
         setup: () => ({
           cardOpen,
           create: () => {
-            usePlatformFrameStore().open({ step: 'new' }, 'extensions')
+            usePlatformFrameStore().open(
+              { step: 'update', deploymentId: KEPT.deploymentId },
+              'pencil'
+            )
             cardOpen.value = false
           }
         }),

@@ -21,6 +21,7 @@ import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 
 import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 
 import ErrorOverlay from './ErrorOverlay.vue'
 
@@ -455,6 +456,37 @@ describe('ErrorOverlay', () => {
     expect(context.label).toBe('Media input missing')
   })
 
+  it('labels the chip without a number when several issues are found', async () => {
+    mockAllErrorGroups.value = [
+      {
+        type: 'missing_media',
+        severity: 'missing',
+        groupKey: 'missing_media',
+        displayTitle: 'Missing media',
+        count: 1,
+        priority: 0,
+        blockedLastRun: false
+      },
+      {
+        type: 'missing_model',
+        severity: 'missing',
+        groupKey: 'missing_model',
+        displayTitle: 'Missing models',
+        count: 1,
+        priority: 0,
+        blockedLastRun: false
+      }
+    ]
+    renderOverlay()
+    useExecutionErrorStore().showErrorOverlay()
+    await nextTick()
+
+    await userEvent.click(screen.getByTestId('error-overlay-ask-agent'))
+
+    const [context] = askAgentMock.askAgentAboutIssues.mock.calls.at(-1)!
+    expect(context.label).toBe('All issues')
+  })
+
   it('omits the Ask agent toast action when the agent is unavailable', async () => {
     mockAllErrorGroups.value = [
       {
@@ -609,6 +641,20 @@ describe('ErrorOverlay', () => {
       expect(
         screen.getByTestId('error-overlay-custom-build')
       ).not.toHaveAttribute('title')
+    })
+
+    it('lets the Custom Build dialog hand focus back to the offer until the toast goes', async () => {
+      buildOffer.value = { kind: 'create' }
+      await showMissingNodesToast()
+
+      expect(issuesToastBuildOfferButton.value).toBe(
+        screen.getByTestId('error-overlay-custom-build')
+      )
+
+      useExecutionErrorStore().dismissErrorOverlay()
+      await nextTick()
+
+      expect(issuesToastBuildOfferButton.value).toBeNull()
     })
 
     it('offers no Custom Build on a toast that shows no missing nodes', async () => {

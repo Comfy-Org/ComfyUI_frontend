@@ -31,7 +31,7 @@ import type {
 } from '@comfyorg/assets-core/schema'
 import {
   useAssetsQuery,
-  invalidateAll,
+  invalidateAll as invalidateAllQueries,
   loadNewAll
 } from '@/platform/assets/composables/useAssetsQuery'
 import { useJobOutputHistory } from '@/platform/assets/composables/useJobOutputHistory'
@@ -52,7 +52,7 @@ import type { PagedList } from '@/utils/pagedList'
 
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { useQueueStore } from '@/stores/queueStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 
 /**
  * Fetch input files from the internal API (OSS version)
@@ -226,19 +226,23 @@ export const useAssetsStore = defineStore('assets', () => {
     }
     return hasAsset()
   }
+
+  async function invalidateAll(): Promise<void> {
+    if (flags.assetsEnabled) return invalidateAllQueries()
+    await outputAssets.value.invalidate()
+    await inputAssets.value.invalidate()
+  }
+
   useEventListener(
     api,
     'assets.seed.completed',
     async ({ detail }: CustomEvent<AssetSeedCompletedWsMessage>) => {
+      if (detail.phase !== 'fast') return invalidateAll()
       if (flags.assetsEnabled) {
-        if (detail.phase !== 'fast') await invalidateAll()
-        else if (detail.created) await loadNewAll()
+        if (detail.created) await loadNewAll()
         return
       }
-      if (detail.phase !== 'fast') {
-        await outputAssets.value.invalidate()
-        await inputAssets.value.invalidate()
-      } else if (detail.created) {
+      if (detail.created) {
         await outputAssets.value.loadNew()
         await inputAssets.value.loadNew()
       }

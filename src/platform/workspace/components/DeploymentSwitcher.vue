@@ -11,6 +11,7 @@
       :modal="false"
       :side-offset="8"
       :class="cn(switcherMenuWidthClass, switcherMenuMotionClass)"
+      @keydown.tab.prevent="closeToTrigger"
     >
       <template #trigger>
         <Button
@@ -24,14 +25,7 @@
           data-testid="deployment-switcher-trigger"
         >
           <span class="relative flex">
-            <i
-              v-if="buildStatus"
-              class="icon-[lucide--loader-circle] animate-spin"
-              aria-hidden="true"
-              data-testid="deployment-switcher-building"
-            />
             <DeploymentStatusIcon
-              v-else
               :tone="currentTone"
               icon-class="size-4"
               ring-class="ring-2 ring-secondary group-hover:ring-accent group-data-[state=open]:ring-accent"
@@ -49,6 +43,12 @@
             data-testid="deployment-switcher-build-name"
             >{{ triggerBuildName }}</span
           >
+          <i
+            v-if="buildStatus"
+            class="icon-[lucide--loader-circle] size-3 animate-spin text-muted-foreground"
+            aria-hidden="true"
+            data-testid="deployment-switcher-building"
+          />
           <i
             class="icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
             aria-hidden="true"
@@ -121,6 +121,7 @@ import {
 } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import type { UnsavedWorkPrompt } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { openCreateCustomDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
+import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type { BuildStage } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FROM_NODES } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
@@ -339,26 +340,38 @@ const SHOWN_STAGES: ReadonlySet<BuildStage> = new Set(['building', 'deploying'])
 const buildStatus = computed(() => {
   const current = build.value
   if (!current || !SHOWN_STAGES.has(current.stage)) return null
-  const stage = t(
+  const stage =
     current.stage === 'building'
-      ? 'platformFrame.building'
-      : 'platformFrame.deploying',
-    { deployment: current.deploymentName },
-    { escapeParameter: false }
-  )
+      ? t(
+          'platformFrame.buildingBuild',
+          {
+            build:
+              buildingName(current) || t('deploymentSwitcher.newDeploymentName')
+          },
+          { escapeParameter: false }
+        )
+      : t(
+          'platformFrame.deploying',
+          { deployment: current.deploymentName },
+          { escapeParameter: false }
+        )
   const progress = current.stage === 'building' ? current.progress : null
   const step = progress ? t('platformFrame.buildStep', progress) : null
   return { stage, step, text: step ? `${stage} ${step}` : stage }
 })
 
-const triggerBuildName = computed(() =>
-  buildStatus.value ? null : pickedDeployment.value?.build_name
-)
+const triggerBuildName = computed(() => pickedDeployment.value?.build_name)
 
 const switcher = useTemplateRef<HTMLElement>('switcher')
 
 function focusTrigger() {
   switcher.value?.querySelector('button')?.focus()
+}
+
+function closeToTrigger() {
+  if (isSwitching.value) return
+  isOpen.value = false
+  focusTrigger()
 }
 
 function createCustomDeployment() {
