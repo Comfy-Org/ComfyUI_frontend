@@ -228,7 +228,9 @@ class AgentEmptyCanvasFramingHarness {
   private async emptyTheCanvas(): Promise<void> {
     await this.page.evaluate(() => {
       const app = window.app!
+      const { id } = app.graph
       app.graph.clear()
+      app.graph.id = id
       app.canvas.ds.offset[0] = 0
       app.canvas.ds.offset[1] = 0
       app.canvas.ds.scale = 1

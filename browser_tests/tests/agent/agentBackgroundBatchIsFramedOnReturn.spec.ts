@@ -15,6 +15,9 @@ const ISSUE = 'https://github.com/Comfy-Org/cloud/issues/21455'
 const ALL_VISIBLE = Object.fromEntries(
   TEMPLATE_NODE_IDS.map((id) => [String(id), true])
 )
+const OFF_SCREEN = Object.fromEntries(
+  TEMPLATE_NODE_IDS.map((id) => [String(id), false])
+)
 
 function camera(page: Page): Promise<number[]> {
   return page.evaluate(() => {
@@ -113,8 +116,10 @@ test.describe(
 
       await returnToBoundTab(page)
       await expect
-        .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
-        .toBeGreaterThan(0)
+        .poll(() => nodeVisibility(page, TEMPLATE_NODE_IDS), {
+          message: 'the background batch must reach the panned workflow'
+        })
+        .toEqual(OFF_SCREEN)
       await nextFrame(page)
       await nextFrame(page)
       await waitForCanvasViewToSettle(page)
