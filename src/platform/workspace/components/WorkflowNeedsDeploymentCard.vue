@@ -98,7 +98,9 @@ function withCurrentDeployments(
   if (saved.kind !== 'switch') return saved
   const choices = saved.choices.flatMap(({ deployment, mark }) => {
     const listed = deploymentPickStore.deployments.find(
-      (d) => d.deployment_id === deployment.deployment_id
+      (d) =>
+        d.deployment_id === deployment.deployment_id &&
+        d.release_id === deployment.release_id
     )
     return listed ? [{ deployment: listed, mark }] : []
   })
