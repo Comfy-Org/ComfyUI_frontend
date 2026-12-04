@@ -1,3 +1,5 @@
+import { uniqBy } from 'es-toolkit'
+
 import { t } from '@/i18n'
 import type { CloudWorkflowGaps } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import type { MissingItemsRow } from '@/platform/workspace/customDeploymentPitch'
@@ -38,8 +40,11 @@ export function cloudGapRows(
     ...gapRow('deploymentSwitcher.workflowNeedsDeployment.missingNodes', [
       ...unpacked
     ]),
-    ...gapRow('deploymentSwitcher.workflowNeedsDeployment.missingModels', [
-      ...new Set(models.map((model) => model.name))
-    ])
+    ...gapRow(
+      'deploymentSwitcher.workflowNeedsDeployment.missingModels',
+      uniqBy(models, (model) => `${model.folder}/${model.name}`).map(
+        (model) => model.name
+      )
+    )
   ]
 }

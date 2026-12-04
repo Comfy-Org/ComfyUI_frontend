@@ -66,18 +66,26 @@ describe('cloudGapRows', () => {
     ])
   })
 
-  it('names a model in two folders once', () => {
+  it('names a model once per folder', () => {
     expect(
       cloudGapRows(
         {
           nodePacks: [],
           models: [
             { folder: 'loras', name: 'detail.safetensors' },
-            { folder: 'loras_xl', name: 'detail.safetensors' }
+            { folder: 'loras', name: 'detail.safetensors' },
+            { folder: 'checkpoints', name: 'detail.safetensors' }
           ]
         },
         packOf
       )
-    ).toEqual([{ label: '1 missing model', name: 'detail.safetensors' }])
+    ).toEqual([
+      {
+        label: '2 missing models',
+        name: 'detail.safetensors',
+        more: '+1 more',
+        others: 'detail.safetensors'
+      }
+    ])
   })
 })
