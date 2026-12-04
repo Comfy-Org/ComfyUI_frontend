@@ -2,6 +2,7 @@ import type { MockInstance } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 import type { DraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import {
@@ -20,7 +21,7 @@ import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 vi.mock(import('@/scripts/api'))
-vi.mock(import('@/scripts/app'))
+vi.mock(import('@/scripts/appInstance'), () => ({ useApp: vi.fn() }))
 
 const WORKSPACE = 'personal'
 const PATH_A = 'workflows/alpha.json'
@@ -165,12 +166,11 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
 
     expect(store.getDraft(PATH_B)).toBeNull()
 
-    const { app } = await import('@/scripts/app')
-    vi.mocked(app.loadGraphData).mockClear()
+    vi.mocked(useApp).mockClear()
     expect(await store.loadPersistedWorkflow({ preferredPath: PATH_B })).toBe(
       false
     )
-    expect(app.loadGraphData).not.toHaveBeenCalled()
+    expect(useApp).not.toHaveBeenCalled()
   })
 
   it('does not claim a renamed draft slot when renaming the old path', () => {
