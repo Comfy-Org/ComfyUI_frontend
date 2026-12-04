@@ -240,6 +240,21 @@ function splitTextLines(
   }
 }
 
+function rawOf(token: InlineToken): string {
+  return token.raw ?? token.text ?? ''
+}
+
+function flushInlineLine(
+  lines: InlineLine[],
+  tokens: InlineToken[],
+  raw: string,
+  breakAfter: string
+): void {
+  if (tokens.some((token) => !isWhitespaceToken(token))) {
+    lines.push({ tokens, raw, breakAfter })
+  }
+}
+
 function splitInlineLines(tokens: InlineToken[] | undefined): InlineLine[] {
   const lines: InlineLine[] = []
   let currentTokens: InlineToken[] = []
@@ -251,9 +266,7 @@ function splitInlineLines(tokens: InlineToken[] | undefined): InlineLine[] {
   }
 
   const flush = (breakAfter: string) => {
-    if (currentTokens.some((token) => !isWhitespaceToken(token))) {
-      lines.push({ tokens: currentTokens, raw: currentRaw, breakAfter })
-    }
+    flushInlineLine(lines, currentTokens, currentRaw, breakAfter)
     currentTokens = []
     currentRaw = ''
   }
@@ -263,12 +276,12 @@ function splitInlineLines(tokens: InlineToken[] | undefined): InlineLine[] {
       flush(token.raw ?? '\n')
       continue
     }
-    const text = token.type === 'text' ? (token.raw ?? token.text ?? '') : ''
-    if (text && /[\r\n]/.test(text)) {
-      splitTextLines(text, append, flush)
+    const raw = rawOf(token)
+    if (token.type === 'text' && /[\r\n]/.test(raw)) {
+      splitTextLines(raw, append, flush)
       continue
     }
-    append(token, token.raw ?? token.text ?? '')
+    append(token, raw)
   }
   flush('')
   return lines
