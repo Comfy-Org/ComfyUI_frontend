@@ -19,10 +19,13 @@ const i18n = createI18n({
   fallbackWarn: false
 })
 
-function renderDialog(reason: 'limit_reached' | 'frozen') {
+function renderDialog(
+  reason: 'limit_reached' | 'frozen',
+  maxActive: number | undefined = 3
+) {
   const user = userEvent.setup()
   render(ProjectCreateBlockedDialogContent, {
-    props: { reason, maxActive: 3 },
+    props: { reason, maxActive },
     global: { plugins: [i18n] }
   })
   return user
@@ -42,6 +45,12 @@ describe('ProjectCreateBlockedDialogContent', () => {
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
       key: 'project-create-blocked'
     })
+  })
+
+  it('never shows a zero limit', () => {
+    renderDialog('limit_reached', 0)
+
+    expect(screen.getByText('projects.limit.messageNoCount')).toBeVisible()
   })
 
   it('explains that projects are read-only on a plan without them', () => {

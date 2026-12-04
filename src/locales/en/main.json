@@ -4442,13 +4442,12 @@
     "members": {
       "searchPlaceholder": "Invite by email",
       "searchLabel": "Search workspace members",
-      "invite": "Invite",
       "owner": "Owner",
       "noMatches": "No matching members",
       "remove": "Remove {name}",
       "roleFor": "Role for {name}",
       "inviteRole": "Role for invited members",
-      "removeStaged": "Remove {name} from the invite",
+      "clearSearch": "Clear search",
       "roles": {
         "admin": "Project admin",
         "editor": "Editor",
@@ -4458,6 +4457,7 @@
     "limit": {
       "title": "You've reached your project limit",
       "message": "Your plan includes one project. Upgrade to create more. | Your plan includes {count} projects. Upgrade to create more.",
+      "messageNoCount": "Your plan's project limit has been reached. Upgrade to create more.",
       "notNow": "Not now",
       "upgrade": "Upgrade plan"
     },

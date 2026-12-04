@@ -2,17 +2,21 @@
   <ProjectPlanNotice
     icon="icon-[lucide--info]"
     :title="$t('projects.limit.title')"
-    :message="$t('projects.limit.message', maxActive)"
+    :message="
+      maxActive
+        ? $t('projects.limit.message', maxActive)
+        : $t('projects.limit.messageNoCount')
+    "
     :action-label="$t('projects.limit.upgrade')"
-    @action="showPricingTable()"
+    @action="openPlans"
   />
 </template>
 
 <script setup lang="ts">
 import ProjectPlanNotice from '@/platform/workspace/projects/ProjectPlanNotice.vue'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import { useProjectUpgrade } from '@/platform/workspace/projects/useProjectUpgrade'
 
-defineProps<{ maxActive: number }>()
+defineProps<{ maxActive?: number }>()
 
-const { showPricingTable } = useSubscriptionDialog()
+const { openPlans } = useProjectUpgrade()
 </script>

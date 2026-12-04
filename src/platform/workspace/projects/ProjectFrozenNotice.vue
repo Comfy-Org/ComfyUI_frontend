@@ -12,15 +12,15 @@
         : $t('projects.frozen.message')
     "
     :action-label="$t('projects.frozen.manage')"
-    @action="showPricingTable()"
+    @action="openPlans"
   />
 </template>
 
 <script setup lang="ts">
 import ProjectPlanNotice from '@/platform/workspace/projects/ProjectPlanNotice.vue'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import { useProjectUpgrade } from '@/platform/workspace/projects/useProjectUpgrade'
 
 const { scope = 'project' } = defineProps<{ scope?: 'project' | 'workspace' }>()
 
-const { showPricingTable } = useSubscriptionDialog()
+const { openPlans } = useProjectUpgrade()
 </script>

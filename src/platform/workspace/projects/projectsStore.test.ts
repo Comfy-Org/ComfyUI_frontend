@@ -158,6 +158,21 @@ describe('useProjectsStore create', () => {
   })
 })
 
+describe('useProjectsStore when projects are off', () => {
+  it('refuses to create or update without calling the server', async () => {
+    vi.mocked(useFeatureFlags().flags).projectsEnabled = false
+    const store = useProjectsStore()
+
+    const created = await store.create({ name: 'Brand' })
+    const updated = await store.update('proj-studio', { name: 'x' })
+
+    expect(created).toEqual({ ok: false, failure: { kind: 'not_available' } })
+    expect(updated).toEqual(created)
+    expect(projectsApi.create).not.toHaveBeenCalled()
+    expect(projectsApi.update).not.toHaveBeenCalled()
+  })
+})
+
 describe('useProjectsStore update', () => {
   it('sends only the changed fields to that project', async () => {
     const store = useProjectsStore()

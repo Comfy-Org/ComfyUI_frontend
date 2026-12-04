@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -75,39 +75,48 @@ beforeEach(() => {
   vi.mocked(useFeatureFlags().flags).projectsEnabled = true
   Object.assign(useCurrentUser(), {
     userDisplayName: computed(() => 'Alice C'),
-    userEmail: computed(() => 'alice@coach.com')
+    userEmail: computed(() => 'alice@example.com'),
+    resolvedUserInfo: computed(() => ({ id: 'u-alice' }))
   })
   Object.assign(useTeamWorkspaceStore(), {
     workspaceName: 'COACH',
+    membersLoaded: true,
     members: [
-      member('u-alice', 'Alice C', 'alice@coach.com'),
-      member('u-ben', 'Ben Ortiz', 'ben@coach.com'),
-      member('u-cara', 'Cara Singh', 'cara.singh@coach.com')
+      member('u-alice', 'Alice C', 'alice@example.com'),
+      member('u-ben', 'Ben Ortiz', 'ben@example.com'),
+      member('u-cara', 'Cara Singh', 'cara.singh@example.com')
     ]
   })
   vi.mocked(useTeamWorkspaceStore().ensureMembersLoaded).mockResolvedValue()
   vi.mocked(useDialogStore().closeDialog).mockImplementation(() => {})
 })
 
+async function pickMember(
+  user: ReturnType<typeof userEvent.setup>,
+  query: string,
+  name: RegExp
+) {
+  await user.type(
+    screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
+    query
+  )
+  await user.click(await screen.findByRole('option', { name }))
+}
+
 describe('ProjectFormDialogContent create', () => {
-  it('names the project Untitled when the name is left empty', async () => {
+  it('needs a name before it can create', async () => {
     const { user } = renderForm()
+    const create = screen.getByRole('button', {
+      name: 'projects.create.submit'
+    })
 
-    await user.click(
-      screen.getByRole('button', { name: 'projects.create.submit' })
-    )
+    expect(create).toBeDisabled()
+    await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
 
-    await waitFor(() =>
-      expect(projectsApi.create).toHaveBeenCalledWith({
-        name: 'Untitled',
-        description: '',
-        shared_cloud_allowed: true,
-        members: []
-      })
-    )
+    expect(create).toBeEnabled()
   })
 
-  it('creates with the typed name, an invited member and own machines only', async () => {
+  it('creates with the typed name, a picked member and own machines only', async () => {
     const onSaved = vi.fn()
     const { user } = renderForm({ onSaved })
 
@@ -115,14 +124,7 @@ describe('ProjectFormDialogContent create', () => {
       screen.getByLabelText('projects.form.name'),
       ' Product shots '
     )
-    await user.type(
-      screen.getByLabelText('projects.members.searchLabel'),
-      'ben'
-    )
-    await user.click(screen.getByRole('button', { name: /Ben Ortiz/ }))
-    await user.click(
-      screen.getByRole('button', { name: 'projects.members.invite' })
-    )
+    await pickMember(user, 'ben', /Ben Ortiz/)
     await user.click(
       screen.getByRole('combobox', { name: 'projects.form.runOn' })
     )
@@ -152,44 +154,107 @@ describe('ProjectFormDialogContent create', () => {
     ])
   })
 
+  it('keeps focus in the search field after a pick', async () => {
+    const { user } = renderForm()
+
+    await pickMember(user, 'cara', /Cara Singh/)
+
+    expect(
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' })
+    ).toHaveFocus()
+  })
+
   it('lists the current user as owner and offers only other members', async () => {
     const { user } = renderForm()
 
     expect(screen.getByText('projects.members.owner')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('projects.members.searchLabel'), 'a')
-
-    expect(
-      screen.queryByRole('button', { name: /alice@coach.com/ })
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Cara Singh/ })).toBeVisible()
-  })
-
-  it('keeps Invite disabled until someone is picked', () => {
-    renderForm()
-
-    expect(
-      screen.getByRole('button', { name: 'projects.members.invite' })
-    ).toBeDisabled()
-  })
-
-  it('removes an invited member from the list', async () => {
-    const { user } = renderForm()
     await user.type(
-      screen.getByLabelText('projects.members.searchLabel'),
-      'cara'
-    )
-    await user.click(screen.getByRole('button', { name: /Cara Singh/ }))
-    await user.click(
-      screen.getByRole('button', { name: 'projects.members.invite' })
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
+      'a'
     )
 
-    expect(screen.getByText('cara.singh@coach.com')).toBeVisible()
+    expect(
+      await screen.findByRole('option', { name: /Cara Singh/ })
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('option', { name: /Alice C/ })
+    ).not.toBeInTheDocument()
+  })
+
+  it('announces when nobody matches', async () => {
+    const { user } = renderForm()
+
+    await user.type(
+      screen.getByRole('combobox', { name: 'projects.members.searchLabel' }),
+      'zzz'
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'projects.members.noMatches'
+    )
+  })
+
+  it('removes a picked member from the list', async () => {
+    const { user } = renderForm()
+    await pickMember(user, 'cara', /Cara Singh/)
+
+    expect(screen.getByText('cara.singh@example.com')).toBeVisible()
 
     await user.click(
       screen.getByRole('button', { name: 'projects.members.remove' })
     )
 
-    expect(screen.queryByText('cara.singh@coach.com')).not.toBeInTheDocument()
+    expect(screen.queryByText('cara.singh@example.com')).not.toBeInTheDocument()
+  })
+
+  it('never sends the creator as a member', async () => {
+    const { user } = renderForm()
+    Object.assign(useTeamWorkspaceStore(), {
+      members: [member('u-alice', 'Alice C', 'alice@example.com')]
+    })
+    await user.type(screen.getByLabelText('projects.form.name'), 'Brand')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.create).toHaveBeenCalledWith(
+        expect.objectContaining({ members: [] })
+      )
+    )
+  })
+
+  it('drops a picked member who leaves the workspace', async () => {
+    const { user } = renderForm()
+    await pickMember(user, 'cara', /Cara Singh/)
+
+    Object.assign(useTeamWorkspaceStore(), {
+      members: [member('u-ben', 'Ben Ortiz', 'ben@example.com')]
+    })
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('cara.singh@example.com')
+      ).not.toBeInTheDocument()
+    )
+  })
+
+  it('does not submit while an input method is composing', async () => {
+    renderForm()
+    const name = screen.getByLabelText('projects.form.name')
+    await userEvent.type(name, 'Brand')
+
+    name.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true
+      })
+    )
+    expect(projectsApi.create).not.toHaveBeenCalled()
+
+    await userEvent.type(name, '{Enter}')
+    await waitFor(() => expect(projectsApi.create).toHaveBeenCalled())
   })
 })
 
@@ -221,12 +286,28 @@ describe('ProjectFormDialogContent create refusals', () => {
     }
   )
 
-  it('marks the name field invalid when the name is taken', async () => {
+  it('marks the name field invalid and links it to the error', async () => {
     await submitRefused(refuse(409, 'project_name_taken'))
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('projects.form.name')).toBeInvalid()
+    await screen.findByRole('alert')
+    const name = screen.getByLabelText('projects.form.name')
+    expect(name).toBeInvalid()
+    expect(name).toHaveAccessibleDescription('projects.errors.nameTaken')
+  })
+
+  it('drops people who left the workspace from the members', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      refuse(422, 'not_workspace_member', { user_ids: ['u-cara'] })
     )
+    const { user } = renderForm()
+    await user.type(screen.getByLabelText('projects.form.name'), 'Studio')
+    await pickMember(user, 'cara', /Cara Singh/)
+    await user.click(
+      screen.getByRole('button', { name: 'projects.create.submit' })
+    )
+
+    await screen.findByRole('alert')
+    expect(screen.queryByText('cara.singh@example.com')).not.toBeInTheDocument()
   })
 
   it('names the people who left the workspace', async () => {
@@ -239,23 +320,28 @@ describe('ProjectFormDialogContent create refusals', () => {
     )
   })
 
-  it('shows the project limit with an upgrade action', async () => {
-    const { user } = await submitRefused(refuse(409, 'project_limit_reached'))
-
-    const notice = await screen.findByRole('status')
-    expect(within(notice).getByText('projects.limit.title')).toBeVisible()
-    await user.click(
-      within(notice).getByRole('button', { name: 'projects.limit.upgrade' })
+  it('shows the project limit and closes the form before opening the plans', async () => {
+    const { user } = await submitRefused(
+      refuse(409, 'project_limit_reached', { max_active: 3 })
     )
+
+    const notice = await screen.findByText('projects.limit.title')
+    expect(notice).toBeVisible()
+    await user.click(
+      screen.getByRole('button', { name: 'projects.limit.upgrade' })
+    )
+
+    expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
+      key: 'project-form'
+    })
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalled()
   })
 
   it('shows the frozen state when the plan no longer includes projects', async () => {
     await submitRefused(refuse(403, 'projects_not_available'))
 
-    const notice = await screen.findByRole('status')
     expect(
-      within(notice).getByText('projects.frozen.workspaceTitle')
+      await screen.findByText('projects.frozen.workspaceTitle')
     ).toBeVisible()
   })
 
@@ -265,6 +351,7 @@ describe('ProjectFormDialogContent create refusals', () => {
     )
     const { user } = renderForm()
 
+    await user.type(screen.getByLabelText('projects.form.name'), 'Studio')
     await user.click(
       screen.getByRole('button', { name: 'projects.create.submit' })
     )
@@ -275,7 +362,7 @@ describe('ProjectFormDialogContent create refusals', () => {
 })
 
 describe('ProjectFormDialogContent edit', () => {
-  it('saves the changed name and settings on that project', async () => {
+  it('sends only the changed name', async () => {
     const onSaved = vi.fn()
     const { user } = renderForm({ project: projectAsOwner, onSaved })
 
@@ -288,15 +375,65 @@ describe('ProjectFormDialogContent edit', () => {
 
     await waitFor(() =>
       expect(projectsApi.update).toHaveBeenCalledWith('proj-studio', {
-        name: 'Renamed',
-        description: '',
-        shared_cloud_allowed: true
+        name: 'Renamed'
       })
     )
     expect(onSaved).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Renamed' })
     )
     expect(screen.queryByText('projects.form.members')).not.toBeInTheDocument()
+  })
+
+  it('sends the machines setting when the deployments permission allows it', async () => {
+    const { user } = renderForm({ project: projectAsOwner })
+
+    await user.click(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    )
+    await user.click(
+      await screen.findByRole('option', { name: 'projects.form.runOnOwn' })
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'projects.edit.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.update).toHaveBeenCalledWith('proj-studio', {
+        shared_cloud_allowed: false
+      })
+    )
+  })
+
+  it('lets someone without deployments write rename but not change the machines', async () => {
+    const { 'project.deployments': _omitted, ...withoutDeployments } =
+      projectAsOwner.permissions
+    const { user } = renderForm({
+      project: { ...projectAsOwner, permissions: withoutDeployments }
+    })
+
+    expect(
+      screen.getByRole('combobox', { name: 'projects.form.runOn' })
+    ).toBeDisabled()
+    const name = screen.getByLabelText('projects.form.name')
+    await user.clear(name)
+    await user.type(name, 'Renamed')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.edit.submit' })
+    )
+
+    await waitFor(() =>
+      expect(projectsApi.update).toHaveBeenCalledWith('proj-studio', {
+        name: 'Renamed'
+      })
+    )
+  })
+
+  it('keeps Save disabled until something changes', () => {
+    renderForm({ project: projectAsOwner })
+
+    expect(
+      screen.getByRole('button', { name: 'projects.edit.submit' })
+    ).toBeDisabled()
   })
 
   it('does not save an empty name', async () => {
@@ -325,6 +462,7 @@ describe('ProjectFormDialogContent edit', () => {
     )
     const { user } = renderForm({ project: projectAsOwner })
 
+    await user.type(screen.getByLabelText('projects.form.name'), '2')
     await user.click(
       screen.getByRole('button', { name: 'projects.edit.submit' })
     )

@@ -1,7 +1,7 @@
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 
 export type ProjectFailure =
-  | { kind: 'limit_reached' }
+  | { kind: 'limit_reached'; maxActive?: number }
   | { kind: 'not_available' }
   | { kind: 'permission_denied' }
   | { kind: 'project_frozen' }
@@ -18,13 +18,18 @@ function userIdsFrom(error: WorkspaceApiError): string[] {
     : []
 }
 
+function maxActiveFrom(error: WorkspaceApiError): number | undefined {
+  const maxActive = error.details?.max_active
+  return typeof maxActive === 'number' && maxActive > 0 ? maxActive : undefined
+}
+
 export function projectFailureFrom(error: unknown): ProjectFailure {
   if (!(error instanceof WorkspaceApiError)) {
     return { kind: 'unknown', cause: error }
   }
   switch (error.code) {
     case 'project_limit_reached':
-      return { kind: 'limit_reached' }
+      return { kind: 'limit_reached', maxActive: maxActiveFrom(error) }
     case 'projects_not_available':
       return { kind: 'not_available' }
     case 'permission_denied':

@@ -28,13 +28,6 @@ export function useProjectDialogs() {
     })
   }
 
-  function showEditProjectDialog(
-    project: Project,
-    onSaved?: (project: Project) => void
-  ) {
-    showProjectFormDialog(project, onSaved)
-  }
-
   function showCreateProjectDialog(onSaved?: (project: Project) => void) {
     const entry = projectsStore.createEntry
     if (entry === 'hidden') return
@@ -50,5 +43,5 @@ export function useProjectDialogs() {
     })
   }
 
-  return { showCreateProjectDialog, showEditProjectDialog }
+  return { showCreateProjectDialog, showProjectFormDialog }
 }

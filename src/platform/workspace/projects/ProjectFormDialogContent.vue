@@ -11,13 +11,13 @@
     <ProjectFrozenNotice v-if="isFrozen" />
     <ProjectLimitNotice
       v-else-if="failure?.kind === 'limit_reached'"
-      :max-active="maxActive"
+      :max-active="limitMaxActive"
     />
     <ProjectFrozenNotice
       v-else-if="failure?.kind === 'not_available'"
       scope="workspace"
     />
-    <Message v-else-if="failureMessage" severity="error">
+    <Message v-else-if="failureMessage" :id="ERROR_ID" severity="error">
       {{ failureMessage }}
     </Message>
 
@@ -38,7 +38,8 @@
         :maxlength="NAME_MAX_LENGTH"
         :disabled="!canEdit"
         :aria-invalid="failure?.kind === 'name_taken' || undefined"
-        @keydown.enter="submit"
+        :aria-describedby="nameErrorShown ? ERROR_ID : undefined"
+        @keydown.enter="onNameEnter"
       />
     </div>
 
@@ -71,7 +72,7 @@
         :model-value="runOn"
         :options="runOnOptions"
         :accessible-label="$t('projects.form.runOn')"
-        :disabled="!canEdit"
+        :disabled="!canEditRunOn"
         @update:model-value="runOn = $event === OWN ? OWN : SHARED"
       >
         <template #icon>
@@ -100,8 +101,12 @@
 </template>
 
 <script setup lang="ts">
-import type { Project, ProjectMemberInput } from '@comfyorg/ingest-types'
-import { computed, onMounted, ref, useTemplateRef } from 'vue'
+import type {
+  Project,
+  ProjectMemberInput,
+  UpdateProjectRequest
+} from '@comfyorg/ingest-types'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
@@ -124,7 +129,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 const NAME_MAX_LENGTH = 80
 const DESCRIPTION_MAX_LENGTH = 500
-const UNTITLED = 'Untitled'
+const ERROR_ID = 'project-form-error'
 const SHARED = 'shared'
 const OWN = 'own'
 
@@ -138,7 +143,7 @@ const toast = useToast()
 const dialogStore = useDialogStore()
 const projectsStore = useProjectsStore()
 const workspaceStore = useTeamWorkspaceStore()
-const { userDisplayName, userEmail } = useCurrentUser()
+const { userDisplayName, userEmail, resolvedUserInfo } = useCurrentUser()
 
 const nameInput = useTemplateRef<InstanceType<typeof Input>>('nameInput')
 
@@ -154,12 +159,31 @@ const failure = ref<ProjectFailure | null>(null)
 const workspaceName = computed(() => workspaceStore.workspaceName)
 const ownerName = computed(() => userDisplayName.value ?? userEmail.value ?? '')
 const ownerEmail = computed(() => userEmail.value ?? '')
-const maxActive = computed(() => projectsStore.quota?.max_active ?? 0)
+const currentUserId = computed(() => resolvedUserInfo.value?.id)
+const limitMaxActive = computed(() =>
+  failure.value?.kind === 'limit_reached' && failure.value.maxActive
+    ? failure.value.maxActive
+    : projectsStore.quota?.max_active
+)
+const nameErrorShown = computed(
+  () =>
+    failure.value?.kind === 'name_taken' ||
+    failure.value?.kind === 'invalid_request'
+)
 
 const candidates = computed(() =>
-  workspaceStore.members.filter(
-    ({ email }) => email.toLowerCase() !== userEmail.value?.toLowerCase()
-  )
+  workspaceStore.members.filter(({ id }) => id !== currentUserId.value)
+)
+
+watch(
+  () => [workspaceStore.membersLoaded, candidates.value] as const,
+  ([loaded]) => {
+    if (loaded) dropMembers((id) => !candidateIds.value.has(id))
+  }
+)
+
+const candidateIds = computed(
+  () => new Set(candidates.value.map(({ id }) => id))
 )
 
 const isFrozen = computed(() => project !== undefined && !project.writable)
@@ -170,11 +194,28 @@ const canEdit = computed(
       !project.is_default &&
       project.permissions.project === 'write')
 )
+const canEditRunOn = computed(
+  () =>
+    canEdit.value &&
+    (project === undefined ||
+      project.permissions['project.deployments'] === 'write')
+)
+const changes = computed<UpdateProjectRequest>(() => ({
+  ...(name.value.trim() !== project?.name && { name: name.value.trim() }),
+  ...(description.value.trim() !== (project?.description ?? '') && {
+    description: description.value.trim()
+  }),
+  ...(canEditRunOn.value &&
+    (runOn.value === SHARED) !== project?.shared_cloud_allowed && {
+      shared_cloud_allowed: runOn.value === SHARED
+    })
+}))
 const canSubmit = computed(
   () =>
     canEdit.value &&
     !saving.value &&
-    (project === undefined || name.value.trim() !== '')
+    name.value.trim() !== '' &&
+    (project === undefined || Object.keys(changes.value).length > 0)
 )
 
 const runOnOptions = computed(() => [
@@ -204,6 +245,11 @@ const failureMessage = computed(() => {
   }
 })
 
+function dropMembers(shouldDrop: (userId: string) => boolean) {
+  const kept = members.value.filter(({ user_id }) => !shouldDrop(user_id))
+  if (kept.length !== members.value.length) members.value = kept
+}
+
 function namesOf(userIds: string[]): string {
   const names = userIds.flatMap(
     (id) =>
@@ -218,27 +264,31 @@ function close() {
   dialogStore.closeDialog({ key: PROJECT_FORM_DIALOG_KEY })
 }
 
+function onNameEnter(event: KeyboardEvent) {
+  if (!event.isComposing) void submit()
+}
+
 async function submit() {
   if (!canSubmit.value) return
   saving.value = true
   failure.value = null
-  const fields = {
-    description: description.value.trim(),
-    shared_cloud_allowed: runOn.value === SHARED
-  }
   const outcome = project
-    ? await projectsStore.update(project.id, {
-        ...fields,
-        name: name.value.trim()
-      })
+    ? await projectsStore.update(project.id, changes.value)
     : await projectsStore.create({
-        ...fields,
-        name: name.value.trim() || UNTITLED,
-        members: members.value
+        name: name.value.trim(),
+        description: description.value.trim(),
+        shared_cloud_allowed: runOn.value === SHARED,
+        members: members.value.filter(
+          ({ user_id }) => user_id !== currentUserId.value
+        )
       })
   saving.value = false
   if (!outcome.ok) {
     failure.value = outcome.failure
+    if (outcome.failure.kind === 'not_workspace_member') {
+      const gone = new Set(outcome.failure.userIds)
+      dropMembers((id) => gone.has(id))
+    }
     return
   }
   onSaved?.(outcome.project)

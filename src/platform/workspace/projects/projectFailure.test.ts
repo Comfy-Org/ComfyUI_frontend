@@ -19,7 +19,6 @@ function apiError(code: string | undefined, details?: Record<string, unknown>) {
 
 describe('projectFailureFrom', () => {
   it.for<[string, ProjectFailure]>([
-    ['project_limit_reached', { kind: 'limit_reached' }],
     ['projects_not_available', { kind: 'not_available' }],
     ['permission_denied', { kind: 'permission_denied' }],
     ['project_frozen', { kind: 'project_frozen' }],
@@ -29,6 +28,23 @@ describe('projectFailureFrom', () => {
   ])('maps $0 to its own state', ([code, expected]) => {
     expect(projectFailureFrom(apiError(code))).toEqual(expected)
   })
+
+  it('carries the plan limit from a limit refusal', () => {
+    expect(
+      projectFailureFrom(apiError('project_limit_reached', { max_active: 3 }))
+    ).toEqual({ kind: 'limit_reached', maxActive: 3 })
+  })
+
+  it.for([[undefined], [0], ['3']])(
+    'leaves the limit out when the server sent %s',
+    ([maxActive]) => {
+      expect(
+        projectFailureFrom(
+          apiError('project_limit_reached', { max_active: maxActive })
+        )
+      ).toEqual({ kind: 'limit_reached', maxActive: undefined })
+    }
+  )
 
   it('names the people who are not in the workspace', () => {
     expect(

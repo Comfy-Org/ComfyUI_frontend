@@ -19,6 +19,11 @@ export type ProjectOutcome =
 
 export type CreateEntry = 'hidden' | 'allowed' | 'limit_reached' | 'frozen'
 
+const unavailable: ProjectOutcome = {
+  ok: false,
+  failure: { kind: 'not_available' }
+}
+
 export const useProjectsStore = defineStore('projects', () => {
   const { flags } = useFeatureFlags()
 
@@ -76,6 +81,7 @@ export const useProjectsStore = defineStore('projects', () => {
   async function create(
     payload: CreateProjectRequest
   ): Promise<ProjectOutcome> {
+    if (!flags.projectsEnabled) return unavailable
     const outcome = await settle(projectsApi.create(payload), [
       'limit_reached',
       'not_available'
@@ -88,6 +94,7 @@ export const useProjectsStore = defineStore('projects', () => {
     projectId: string,
     payload: UpdateProjectRequest
   ): Promise<ProjectOutcome> {
+    if (!flags.projectsEnabled) return unavailable
     const outcome = await settle(projectsApi.update(projectId, payload), [
       'project_frozen'
     ])
