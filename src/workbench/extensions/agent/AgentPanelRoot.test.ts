@@ -17906,6 +17906,28 @@ describe('AgentPanelRoot workflow binding', () => {
     )
   })
 
+  it('loads the sending chat and its edits when a background result tab is reopened', async () => {
+    const { releaseFirstAck } = await sendThenStartNewChat()
+    releaseFirstAck()
+    const bindings = useAgentWorkflowTabBindingStore()
+    await vi.waitFor(
+      () => expect(bindings.tabPathFor('wf-imported-1')).toBeDefined(),
+      { timeout: 3000 }
+    )
+    await settleFollow()
+    const tab = workflowStore.getWorkflowByPath(
+      bindings.tabPathFor('wf-imported-1')!
+    )!
+
+    await useWorkflowService().openWorkflow(tab)
+    workflowStore.reportUserActivation(tab)
+
+    await vi.waitFor(() => {
+      expect(useAgentConversationStore().threadId).toBe('th-1')
+      expect(subscribedDocumentIds()).toContain('wf-imported-1')
+    })
+  })
+
   function holdNextOpen(): () => void {
     const openWorkflow = vi.mocked(useWorkflowService().openWorkflow)
     const open = openWorkflow.getMockImplementation()
