@@ -130,12 +130,15 @@ export function retainDocOpMinterForPage(
             return path === undefined ? [] : [path]
           })
           .sort()
-          .join('\n')
       },
-      (joined) =>
-        owner.inputs.showWaitingEdits?.(
-          joined === '' ? [] : joined.split('\n')
-        ),
+      (tabPaths, previous: string[] | undefined) => {
+        if (
+          previous?.length === tabPaths.length &&
+          previous.every((path, index) => path === tabPaths[index])
+        )
+          return
+        owner.inputs.showWaitingEdits?.(tabPaths)
+      },
       { immediate: true }
     )
   })

@@ -176,6 +176,10 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
     expect(shown.at(-1)).toEqual(['workflows/renamed.json'])
 
+    boundPath.value = 'workflows/line\nbreak.json'
+    await afterFlush()
+    expect(shown.at(-1)).toEqual(['workflows/line\nbreak.json'])
+
     boundPath.value = undefined
     await afterFlush()
     expect(shown.at(-1)).toEqual([])
