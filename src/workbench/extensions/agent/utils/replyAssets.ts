@@ -245,25 +245,23 @@ function splitInlineLines(tokens: InlineToken[] | undefined): InlineToken[][] {
   return lines
 }
 
+const LABEL_TEXT_TYPES = new Set(['text', 'escape', 'space'])
+const LABEL_WRAPPER_TYPES = new Set(['strong', 'em'])
+
+function tokenLabelText(token: InlineToken): string | null {
+  if (LABEL_TEXT_TYPES.has(token.type)) return token.text ?? ' '
+  if (LABEL_WRAPPER_TYPES.has(token.type) && token.tokens) {
+    return extractLabelText(token.tokens)
+  }
+  return null
+}
+
 function extractLabelText(tokens: InlineToken[]): string | null {
   let out = ''
   for (const token of tokens) {
-    if (
-      token.type === 'text' ||
-      token.type === 'escape' ||
-      token.type === 'space'
-    ) {
-      out += token.text ?? ' '
-    } else if (
-      (token.type === 'strong' || token.type === 'em') &&
-      token.tokens
-    ) {
-      const inner = extractLabelText(token.tokens)
-      if (inner === null) return null
-      out += inner
-    } else {
-      return null
-    }
+    const part = tokenLabelText(token)
+    if (part === null) return null
+    out += part
   }
   return out
 }
