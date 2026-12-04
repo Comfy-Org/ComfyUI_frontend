@@ -58,7 +58,7 @@ function namesTakenFor(
   slot: number
 ): string[] {
   const type = String(node.outputs.at(slot)?.type)
-  return graph.nodes.flatMap((other) =>
+  return [...new Set([...graph.nodes, node])].flatMap((other) =>
     other.outputs.flatMap((output, otherSlot) => {
       if (other === node && otherSlot === slot) return []
       if (String(output.type) !== type) return []

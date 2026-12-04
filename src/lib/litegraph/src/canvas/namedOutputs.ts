@@ -76,6 +76,9 @@ export function connectWithHiddenLink(
       undefined
     )
     if (!link) return
+    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
+      hidden: true
+    })
     const name =
       getStoredOutputName(graph, output.nodeId, output.slot) ??
       setStoredOutputName(
@@ -85,13 +88,23 @@ export function connectWithHiddenLink(
         getOutputName(graph, output.nodeId, output.slot) ??
           slotDisplayName(outputSlot)
       )
-    useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
-      hidden: true,
-      label: name
-    })
+    relabelHiddenLinks(graph, output, name)
     connected = true
   })
   return connected
+}
+
+function relabelHiddenLinks(
+  graph: LGraph,
+  output: SlotRef,
+  name: string | undefined
+): void {
+  const scope = graphScopeOf(graph)
+  const presentations = useLinkPresentationStore()
+  for (const linkId of outputLinkIds(graph, output.nodeId, output.slot)) {
+    if (presentations.getPresentation(scope, linkId)?.hidden)
+      presentations.patch(scope, linkId, { label: name })
+  }
 }
 
 /** Names an output and renames its hidden links, as one undo step; a blank name clears it. */
@@ -103,14 +116,12 @@ export function setOutputName(
 ): void {
   const node = graph.getNodeById(output.nodeId)
   if (!node) return
-  const scope = graphScopeOf(graph)
   mutateLink(host, () => {
-    const name = setStoredOutputName(graph, node, output.slot, value)
-    const presentations = useLinkPresentationStore()
-    for (const linkId of outputLinkIds(graph, output.nodeId, output.slot)) {
-      if (presentations.getPresentation(scope, linkId)?.hidden)
-        presentations.patch(scope, linkId, { label: name })
-    }
+    relabelHiddenLinks(
+      graph,
+      output,
+      setStoredOutputName(graph, node, output.slot, value)
+    )
   })
 }
 

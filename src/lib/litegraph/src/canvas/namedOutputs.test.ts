@@ -82,6 +82,36 @@ describe('named outputs', () => {
     ).toEqual(['backbone', 'backbone'])
   })
 
+  it('gives every hidden link of an unnamed output the suffixed name it claims on connect', () => {
+    const graph = new LGraph()
+    const named = createTestNode(graph, [], ['MODEL'])
+    const unnamed = createTestNode(graph, [], ['MODEL'])
+    const a = createTestNode(graph, ['MODEL'])
+    const b = createTestNode(graph, ['MODEL'])
+    const host = createHost()
+    const scope = graphScopeOf(graph)
+    setOutputName(host, graph, { nodeId: named.id, slot: 0 }, 'model')
+    const existing = unnamed.connect(0, a, 0)
+    assert.exists(existing)
+    useLinkPresentationStore().patch(scope, existing.id, {
+      hidden: true,
+      label: 'model'
+    })
+
+    connectWithHiddenLink(
+      host,
+      graph,
+      { nodeId: unnamed.id, slot: 0 },
+      { nodeId: b.id, slot: 0 }
+    )
+
+    expect(
+      outputLinkIds(graph, unnamed.id, 0).map(
+        (id) => useLinkPresentationStore().getPresentation(scope, id)?.label
+      )
+    ).toEqual(['model_1', 'model_1'])
+  })
+
   it('suffixes a name another output of the same type holds, groups same-name outputs of other types, and offers only type-compatible outputs', () => {
     const graph = new LGraph()
     const first = createTestNode(graph, [], ['MODEL'], 'Loader A')
@@ -152,23 +182,21 @@ describe('named outputs', () => {
     }
   )
 
-  it('copies an output name with its node, suffixed when the same type already holds it', () => {
+  it('copies output names with their node, suffixed apart from every same-type name including those of the copy', () => {
     const graph = new LGraph()
-    const source = createTestNode(graph, [], ['MODEL'])
-    setOutputName(
-      createHost(),
-      graph,
-      { nodeId: source.id, slot: 0 },
-      'backbone'
-    )
+    const source = createTestNode(graph, [], ['MODEL', 'MODEL'])
+    const host = createHost()
+    for (const slot of [0, 1])
+      setOutputName(host, graph, { nodeId: source.id, slot }, 'backbone')
     const copy = source.clone()
     assert.exists(copy)
 
     graph.add(copy)
 
-    expect([
-      getOutputName(graph, source.id, 0),
-      getOutputName(graph, copy.id, 0)
-    ]).toEqual(['backbone', 'backbone_1'])
+    expect(
+      [source, copy].flatMap((node) =>
+        [0, 1].map((slot) => getOutputName(graph, node.id, slot))
+      )
+    ).toEqual(['backbone', 'backbone_1', 'backbone_2', 'backbone_1_1'])
   })
 })
