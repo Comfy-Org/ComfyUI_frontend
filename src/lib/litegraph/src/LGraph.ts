@@ -154,6 +154,7 @@ import {
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import { CustomEventTarget } from './infrastructure/CustomEventTarget'
 import type { LGraphEventMap } from '@comfyorg/graph-model/LGraphEventMap'
+import { graphNodeEvents } from './graphNodeEvents'
 import type { SubgraphEventMap } from '@comfyorg/graph-model/SubgraphEventMap'
 import type {
   DefaultConnectionColors,
@@ -1278,6 +1279,7 @@ export class LGraph
     }
 
     emitGraphIntent({ type: 'add_node', graph: this, node })
+    graphNodeEvents.dispatch('node:attached', { node })
 
     // to chain actions
     return node

@@ -3,6 +3,7 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
@@ -461,6 +462,7 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 

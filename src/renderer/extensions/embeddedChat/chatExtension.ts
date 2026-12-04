@@ -5,11 +5,13 @@ import type { ComfyExtension } from '@/types/comfy'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
 import ChatWidget from './ChatWidget.vue'
-import { connectChat } from './chatGraph'
 import { useChatSessionStore } from './chatSessionStore'
 
 export const chatExtension: ComfyExtension = {
   name: 'Comfy.Chat',
+  init() {
+    useChatSessionStore()
+  },
   nodeCreated(node) {
     if (node.comfyClass !== 'Chat') return
     const widget = new ComponentWidgetImpl({
@@ -33,11 +35,7 @@ export const chatExtension: ComfyExtension = {
     const store = useChatSessionStore()
     for (const node of mapUniqueNodes(graph, (node) =>
       node.comfyClass === 'Chat' ? node : undefined
-    )) {
-      const session = store.openSession(graph.rootGraph, node.id)
-      const draft = connectChat(node)
-      session?.seedDraft(draft)
-      void session?.loadHistory(true)
-    }
+    ))
+      store.attachNode(node)
   }
 }

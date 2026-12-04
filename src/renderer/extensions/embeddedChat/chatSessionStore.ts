@@ -10,15 +10,20 @@ import {
 } from 'vue'
 import { z } from 'zod'
 
+import { zJobDetail } from '@comfyorg/api-client/jobTypes'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { getGraphLoadGeneration } from '@/core/graph/graphLoadState'
+import {
+  getGraphLoadGeneration,
+  isGraphLoading
+} from '@/core/graph/graphLoadState'
 import { t } from '@/i18n'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
+import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useLinkStore } from '@/stores/linkStore'
@@ -76,6 +81,9 @@ type ChatSession = {
   run: ChatRun
 }
 
+type Turn = Extract<ChatRun, { phase: 'turn' }>
+const zJobState = zJobDetail.pick({ status: true })
+
 export type ChatController = ReturnType<typeof createChatSession>['controller']
 
 export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
@@ -84,9 +92,191 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
   const sessions = shallowReactive(
     new Map<WidgetId, { controller: ChatController; dispose: () => void }>()
   )
+  const prompts = new Map<
+    string,
+    ReturnType<typeof createChatSession>['protocol']
+  >()
+  const abandonedPrompts = new Set<string>()
+  const cancellingAbandoned = new Set<string>()
+  const listeners = new AbortController()
+  let executingPromptId: string | undefined
+  let connection = 0
+
+  async function cancelAbandoned(promptId: string) {
+    if (cancellingAbandoned.has(promptId)) return
+    cancellingAbandoned.add(promptId)
+    try {
+      if ((await api.cancelJob(promptId))?.cancelled)
+        abandonedPrompts.delete(promptId)
+    } catch (problem) {
+      reportError(problem, { surface: 'graph', errorType: 'chat_stop_failed' })
+    } finally {
+      cancellingAbandoned.delete(promptId)
+    }
+  }
+
+  function waiting(waiter: ChatWaiter) {
+    if (abandonedPrompts.has(waiter.prompt_id)) {
+      void cancelAbandoned(waiter.prompt_id)
+      return
+    }
+    prompts.get(waiter.prompt_id)?.waiting(waiter)
+  }
+
+  async function resume(promptId?: string) {
+    if ((!prompts.size && !abandonedPrompts.size) || !api.clientId) return
+    const requestedConnection = connection
+    const turns = [...prompts].flatMap(([id, protocol]) => {
+      if (promptId && id !== promptId) return []
+      const turn = protocol.activeTurn()
+      return turn ? [{ protocol, turn }] : []
+    })
+    const result = await chatRequest(
+      `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
+      async (response) => z.array(zChatWaiter).parse(await response.json())
+    )
+    if (connection !== requestedConnection) return
+    if (!result.ok) {
+      for (const { protocol, turn } of turns)
+        protocol.resumeFailed(turn.promptId, result.error)
+      return
+    }
+    const waiters = new Map(
+      result.data.map((waiter) => [waiter.prompt_id, waiter])
+    )
+    for (const waiter of result.data) {
+      if (abandonedPrompts.has(waiter.prompt_id))
+        void cancelAbandoned(waiter.prompt_id)
+    }
+    for (const { protocol, turn } of turns)
+      void protocol.reconcileWaiterSnapshot(turn, waiters.get(turn.promptId))
+  }
+
+  const options = { signal: listeners.signal }
+  graphNodeEvents.addEventListener(
+    'node:attached',
+    ({ detail: { node } }) => {
+      const root = node.graph?.rootGraph
+      if (
+        node.comfyClass === 'Chat' &&
+        root &&
+        !isGraphLoading(root) &&
+        !useApp().configuringGraph
+      )
+        attachNode(node)
+    },
+    options
+  )
+  api.addCustomEventListener(
+    'chat.waiting',
+    ({ detail }) => {
+      const result = zChatWaiter.safeParse(detail)
+      if (result.success) waiting(result.data)
+    },
+    options
+  )
+  api.addCustomEventListener(
+    'chat.input_closed',
+    ({ detail }) => {
+      const result = zChatInputClosed.safeParse(detail)
+      if (result.success)
+        prompts.get(result.data.prompt_id)?.inputClosed(result.data)
+    },
+    options
+  )
+  api.addCustomEventListener(
+    'chat.output',
+    ({ detail }) => {
+      const result = zChatMessage.safeParse(detail)
+      if (result.success)
+        prompts.get(result.data.prompt_id)?.output(result.data)
+    },
+    options
+  )
+  api.addEventListener(
+    'executed',
+    ({ detail }) => {
+      const protocol = prompts.get(detail.prompt_id)
+      if (
+        !protocol ||
+        protocol.activeTurn()?.nodeId !==
+          String(detail.display_node || detail.node)
+      )
+        return
+      const result = z
+        .object({ chat: z.array(zChatMessage) })
+        .safeParse(detail.output)
+      if (result.success)
+        result.data.chat.forEach((message) => protocol.output(message))
+    },
+    options
+  )
+  api.addEventListener(
+    'execution_start',
+    ({ detail }) => {
+      executingPromptId = detail.prompt_id
+    },
+    options
+  )
+  api.addEventListener(
+    'progress_text',
+    ({ detail }) => {
+      const promptId = detail.prompt_id ?? executingPromptId
+      if (promptId)
+        prompts
+          .get(promptId)
+          ?.preview(promptId, String(detail.nodeId), detail.text)
+    },
+    options
+  )
+  for (const type of [
+    'execution_success',
+    'execution_interrupted',
+    'execution_error'
+  ] as const)
+    api.addEventListener(
+      type,
+      ({ detail }) => {
+        const promptId = detail.prompt_id
+        abandonedPrompts.delete(promptId)
+        if (executingPromptId === promptId) executingPromptId = undefined
+        const protocol = prompts.get(promptId)
+        void protocol?.finish(
+          promptId,
+          type === 'execution_error' ? t('chat.executionFailed') : '',
+          type === 'execution_success' && !protocol.activeTurn()?.receivedReply
+        )
+      },
+      options
+    )
+  api.addEventListener(
+    'reconnecting',
+    () => {
+      executingPromptId = undefined
+      connection++
+    },
+    options
+  )
+  api.addEventListener('reconnected', () => void resume(), options)
+  api.addEventListener(
+    'status',
+    () => {
+      for (const protocol of prompts.values()) protocol.reconcileStatus()
+    },
+    options
+  )
 
   function getSession(rootId: string, nodeId: NodeId) {
     return sessions.get(widgetId(rootId, nodeId, 'conversation'))?.controller
+  }
+
+  function attachNode(node: LGraphNode) {
+    const root = node.graph?.rootGraph
+    if (!root) return
+    const session = openSession(root, node.id)
+    if (!session) return
+    session.seedDraft(connectChat(node))
+    void session.loadHistory(true)
   }
 
   function openSession(root: LGraph, nodeId: NodeId) {
@@ -97,7 +287,17 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
     return effects.run(() => {
       const owner = () => nodes.getNode(root.id, nodeId)
       if (!owner()) return
-      const { controller, dispose } = createChatSession(root, nodeId)
+      const { controller, dispose, protocol } = createChatSession(
+        root,
+        nodeId,
+        {
+          claim: (promptId) => prompts.set(promptId, protocol),
+          release: (promptId) => prompts.delete(promptId),
+          abandon: (promptId) => abandonedPrompts.add(promptId),
+          isExecuting: (promptId) => executingPromptId === promptId,
+          resume
+        }
+      )
       const stopWatchingOwner = watch(owner, () => close(), { flush: 'sync' })
       function close() {
         stopWatchingOwner()
@@ -111,9 +311,13 @@ export const useChatSessionStore = defineStore('embeddedChatSessions', () => {
 
   onScopeDispose(() => {
     for (const session of sessions.values()) session.dispose()
+    listeners.abort()
+    connection++
+    prompts.clear()
+    abandonedPrompts.clear()
   })
 
-  return { getSession, openSession }
+  return { getSession, attachNode }
 })
 
 async function chatRequest<T>(
@@ -142,7 +346,17 @@ function postChat(path: string, body: object) {
   })
 }
 
-function createChatSession(root: LGraph, nodeId: NodeId) {
+function createChatSession(
+  root: LGraph,
+  nodeId: NodeId,
+  prompts: {
+    claim: (promptId: string) => void
+    release: (promptId: string) => void
+    abandon: (promptId: string) => void
+    isExecuting: (promptId: string) => boolean
+    resume: (promptId: string) => Promise<void>
+  }
+) {
   const app = useApp()
   const rootId = root.id
   const nodes = useNodeDataStore()
@@ -169,25 +383,19 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
     draft: DraftRevision
     waiter: ChatWaiter
   }>()
-  const abandonedPrompts = new Set<string>()
-  const cancellingAbandoned = new Set<string>()
   let detached = false
   function activeTurn() {
     const current = run.value
-    return !listeners.signal.aborted && current.phase === 'turn'
-      ? current
-      : undefined
+    return current.phase === 'turn' ? current : undefined
   }
   function turnFor(promptId: string) {
     const current = activeTurn()
     return current?.promptId === promptId ? current : undefined
   }
-  type Turn = NonNullable<ReturnType<typeof activeTurn>>
-  const listeners = new AbortController()
   let historyFilename: string | null = null
   let historyRequest = 0
-  let executingPromptId: string | undefined
   let reconcilingPromptId: string | undefined
+  let jobLookup: string | undefined
 
   function reportFailure(problem: unknown, message: string) {
     error.value = message
@@ -306,13 +514,11 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
 
   function finish(promptId: string, message = '', refreshHistory = false) {
     if (activeTurn()?.promptId !== promptId) return
+    prompts.release(promptId)
     reconcilingPromptId = undefined
-    if (detached) {
-      listeners.abort()
-      return
-    }
-    error.value = message
     run.value = { phase: 'idle' }
+    if (detached) return
+    error.value = message
     return loadHistory(refreshHistory)
   }
 
@@ -401,6 +607,7 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
                     initial: submittedDraft,
                     receivedReply: false
                   }
+                  prompts.claim(promptId)
                   return turn.output
                 },
                 settle: resolve
@@ -411,31 +618,32 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
       )
       settleSubmission(promptId, outcome)
     } catch (problem) {
+      prompts.release(promptId)
       reportFailure(problem, t('chat.queueFailed'))
       run.value = { phase: 'idle' }
     }
   }
 
   function settleSubmission(promptId: string, outcome: SubmissionOutcome) {
-    if (listeners.signal.aborted) return
     const current = run.value
     if (!('promptId' in current) || current.promptId !== promptId) return
     if (current.phase === 'queueing' || outcome === 'rejected') {
-      rejectSubmission()
+      rejectSubmission(promptId)
     } else {
       run.value = {
         ...current,
         submission: current.submission === 'accepted' ? 'accepted' : outcome
       }
       if (detached) void stop()
-      else if (outcome === 'unknown') void resume()
+      else if (outcome === 'unknown') void prompts.resume(promptId)
     }
   }
 
-  function rejectSubmission() {
-    if (detached) return listeners.abort()
-    error.value ||= t('chat.queueFailed')
+  function rejectSubmission(promptId: string) {
+    prompts.release(promptId)
     run.value = { phase: 'idle' }
+    if (detached) return
+    error.value ||= t('chat.queueFailed')
     void loadHistory()
   }
 
@@ -450,10 +658,6 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
   }
 
   function waiting(waiter: ChatWaiter) {
-    if (abandonedPrompts.has(waiter.prompt_id)) {
-      void cancelAbandoned(waiter.prompt_id)
-      return
-    }
     const current = turnForWaiter(waiter)
     if (!current) return
     if (detached) {
@@ -474,71 +678,63 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
     if (current.initial !== null) void submitWaiting(current.initial)
   }
 
-  async function resume() {
-    const current = activeTurn()
-    if ((!current && !abandonedPrompts.size) || !api.clientId) return
-    const result = await chatRequest(
-      `/chat/waiting?client_id=${encodeURIComponent(api.clientId)}`,
-      async (response) => z.array(zChatWaiter).parse(await response.json())
-    )
-    if (result.ok) {
-      await reconcileWaiterSnapshot(current, result.data)
-    } else {
-      if (current && turnFor(current.promptId) && !detached)
-        reportFailure(result.error, t('chat.resumeFailed'))
-    }
+  function resumeFailed(promptId: string, error: unknown) {
+    if (turnFor(promptId) && !detached)
+      reportFailure(error, t('chat.resumeFailed'))
   }
 
   async function reconcileWaiterSnapshot(
-    current: Turn | undefined,
-    snapshot: ChatWaiter[]
+    current: Turn,
+    waiter: ChatWaiter | undefined
   ) {
-    for (const waiter of snapshot) {
-      if (abandonedPrompts.has(waiter.prompt_id))
-        void cancelAbandoned(waiter.prompt_id)
-    }
-    if (!current) return
     const updated = turnFor(current.promptId)
-    if (!updated) return
-    const waiter = snapshot.find(
-      (item) =>
-        item.prompt_id === current.promptId && item.node_id === current.nodeId
-    )
-    if (waiter) return waiting(waiter)
-    if (current.waiter && updated.waiter === current.waiter)
-      run.value = { ...updated, waiter: null }
-    if (detached) return stop()
+    if (!updated || updated.waiter !== current.waiter) return
+    if (waiter && turnForWaiter(waiter)) return waiting(waiter)
+    if (current.waiter) run.value = { ...updated, waiter: null }
     reconcilingPromptId = updated.promptId
-    await reconcileJob(updated)
+    await reconcileJob(updated.promptId)
   }
 
-  async function cancelAbandoned(promptId: string) {
-    if (cancellingAbandoned.has(promptId)) return
-    cancellingAbandoned.add(promptId)
-    try {
-      if ((await api.cancelJob(promptId))?.cancelled)
-        abandonedPrompts.delete(promptId)
-    } catch (problem) {
-      reportError(problem, { surface: 'graph', errorType: 'chat_stop_failed' })
-    } finally {
-      cancellingAbandoned.delete(promptId)
-    }
+  function reconcileStatus() {
+    if (reconcilingPromptId) void reconcileJob(reconcilingPromptId)
   }
 
-  async function reconcileJob(current: Turn) {
+  async function reconcileJob(promptId: string) {
+    if (jobLookup === promptId) return
+    const missingIsTerminal =
+      reconcilingPromptId === promptId &&
+      turnFor(promptId)?.submission === 'accepted'
+    jobLookup = promptId
     try {
-      const job = await api.getJobDetail(current.promptId)
-      if (!turnFor(current.promptId)) return
-      if (job && ['completed', 'cancelled', 'failed'].includes(job.status)) {
+      const response = await api.fetchApi(
+        `/jobs/${encodeURIComponent(promptId)}`
+      )
+      if (response.status === 404) {
+        if (missingIsTerminal && reconcilingPromptId === promptId)
+          await finish(promptId, '', true)
+        return
+      }
+      if (!response.ok)
+        return resumeFailed(
+          promptId,
+          new Error(`Chat job lookup: ${response.status}`)
+        )
+      const { status } = zJobState.parse(await response.json())
+      if (
+        status === 'completed' ||
+        status === 'cancelled' ||
+        status === 'failed'
+      ) {
         await finish(
-          current.promptId,
-          job.status === 'failed' ? t('chat.executionFailed') : '',
+          promptId,
+          status === 'failed' ? t('chat.executionFailed') : '',
           true
         )
       }
     } catch (problem) {
-      if (turnFor(current.promptId))
-        reportFailure(problem, t('chat.resumeFailed'))
+      resumeFailed(promptId, problem)
+    } finally {
+      if (jobLookup === promptId) jobLookup = undefined
     }
   }
 
@@ -570,9 +766,9 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
         t('chat.stopFailed')
       )
     if (!cancelled) return settleUnconfirmedStop(current)
-    if (executingPromptId !== promptId && !current.seen.size)
+    if (!prompts.isExecuting(promptId) && !current.seen.size)
       return finish(promptId)
-    return reconcileJob(current)
+    return reconcileJob(promptId)
   }
 
   function canAbandonUnconfirmedTurn(turn: Turn) {
@@ -580,144 +776,65 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
   }
 
   async function settleUnconfirmedStop(turn: Turn) {
-    if (!canAbandonUnconfirmedTurn(turn)) return reconcileJob(turn)
+    if (!canAbandonUnconfirmedTurn(turn)) return reconcileJob(turn.promptId)
     const { promptId } = turn
     const job = await api.fetchApi(`/jobs/${encodeURIComponent(promptId)}`)
     const current = turnFor(promptId)
     if (!current) return
     if (job.status !== 404 || !canAbandonUnconfirmedTurn(current))
-      return reconcileJob(current)
-    abandonedPrompts.add(promptId)
+      return reconcileJob(promptId)
+    prompts.abandon(promptId)
     await finish(promptId)
   }
 
-  async function reset() {
+  function reset() {
     if (detached || run.value.phase !== 'idle') return
     const name = filename()
     const confirmedDraft = draft.value
     run.value = { phase: 'resetting' }
     error.value = ''
-    const result = await postChat('/chat/reset', { filename: name })
-    if (listeners.signal.aborted) return
-    if (result.ok) {
-      restoreHistory(name, [])
-      if (draft.value === confirmedDraft) draft.value = ''
-      historyRequest++
-    } else {
-      reportFailure(result.error, t('chat.resetFailed'))
-    }
-    run.value = { phase: 'idle' }
-    if (name !== filename()) void loadHistory()
+    return postChat('/chat/reset', { filename: name }).then((result) => {
+      if (detached) return
+      if (result.ok) {
+        restoreHistory(name, [])
+        if (draft.value === confirmedDraft) draft.value = ''
+        historyRequest++
+      } else {
+        reportFailure(result.error, t('chat.resetFailed'))
+      }
+      run.value = { phase: 'idle' }
+      if (name !== filename()) void loadHistory()
+    })
   }
 
-  const options = { signal: listeners.signal }
-  api.addCustomEventListener(
-    'chat.waiting',
-    ({ detail }) => {
-      const result = zChatWaiter.safeParse(detail)
-      if (result.success) waiting(result.data)
-    },
-    options
-  )
-  api.addCustomEventListener(
-    'chat.input_closed',
-    ({ detail }) => {
-      const result = zChatInputClosed.safeParse(detail)
-      const current = activeTurn()
-      if (
-        result.success &&
-        current?.promptId === result.data.prompt_id &&
-        current.nodeId === result.data.node_id
+  function inputClosed(detail: z.infer<typeof zChatInputClosed>) {
+    const current = turnFor(detail.prompt_id)
+    if (current?.nodeId !== detail.node_id) return
+    run.value = {
+      ...current,
+      seen: new Set([...current.seen, detail.request_id]),
+      waiter:
+        current.waiter?.request_id === detail.request_id ? null : current.waiter
+    }
+  }
+
+  function preview(promptId: string, generatorId: string, rawText: string) {
+    const current = turnFor(promptId)
+    if (!current || generatorId !== current.generatorId) return
+    const text = assistantPreview(rawText, { thinking: current.thinking })
+    if (text)
+      output(
+        {
+          node_id: current.nodeId,
+          prompt_id: promptId,
+          message_id: `${promptId}:${current.nodeId}:assistant:0`,
+          kind: 'assistant',
+          text,
+          replacements: []
+        },
+        true
       )
-        run.value = {
-          ...current,
-          seen: new Set([...current.seen, result.data.request_id]),
-          waiter:
-            current.waiter?.request_id === result.data.request_id
-              ? null
-              : current.waiter
-        }
-    },
-    options
-  )
-  api.addCustomEventListener(
-    'chat.output',
-    ({ detail }) => {
-      const result = zChatMessage.safeParse(detail)
-      if (result.success) output(result.data)
-    },
-    options
-  )
-  api.addEventListener(
-    'executed',
-    ({ detail }) => {
-      const current = turnFor(detail.prompt_id)
-      if (current?.nodeId !== String(detail.display_node || detail.node)) return
-      const result = z
-        .object({ chat: z.array(zChatMessage) })
-        .safeParse(detail.output)
-      if (result.success) result.data.chat.forEach((message) => output(message))
-    },
-    options
-  )
-  api.addEventListener(
-    'execution_start',
-    ({ detail }) => {
-      executingPromptId = detail.prompt_id
-    },
-    options
-  )
-  api.addEventListener(
-    'progress_text',
-    ({ detail }) => {
-      const current = activeTurn()
-      if (!current || String(detail.nodeId) !== current.generatorId) return
-      if ((detail.prompt_id ?? executingPromptId) !== current.promptId) return
-      const text = assistantPreview(detail.text, { thinking: current.thinking })
-      if (text)
-        output(
-          {
-            node_id: current.nodeId,
-            prompt_id: current.promptId,
-            message_id: `${current.promptId}:${current.nodeId}:assistant:0`,
-            kind: 'assistant',
-            text,
-            replacements: []
-          },
-          true
-        )
-    },
-    options
-  )
-  for (const type of [
-    'execution_success',
-    'execution_interrupted',
-    'execution_error'
-  ] as const)
-    api.addEventListener(
-      type,
-      ({ detail }) => {
-        abandonedPrompts.delete(detail.prompt_id)
-        if (executingPromptId === detail.prompt_id)
-          executingPromptId = undefined
-        void finish(
-          detail.prompt_id,
-          type === 'execution_error' ? t('chat.executionFailed') : '',
-          type === 'execution_success' && !activeTurn()?.receivedReply
-        )
-      },
-      options
-    )
-  api.addEventListener('reconnected', () => void resume(), options)
-  api.addEventListener(
-    'status',
-    () => {
-      const current = activeTurn()
-      if (current && current.promptId === reconcilingPromptId)
-        void reconcileJob(current)
-    },
-    options
-  )
+  }
   function seedDraft(value: string) {
     if (!draft.value) draft.value = value
   }
@@ -745,8 +862,7 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
     detached = true
     historyRequest++
     const current = activeTurn()
-    if (!current) listeners.abort()
-    else if (current.submission !== 'pending') void stop()
+    if (current && current.submission !== 'pending') void stop()
   }
   const controller = {
     identity: Symbol(),
@@ -763,10 +879,16 @@ function createChatSession(root: LGraph, nodeId: NodeId) {
     loadHistory,
     seedDraft
   }
-  if (!app.configuringGraph) {
-    const node = liveNode()
-    if (node) seedDraft(connectChat(node))
-    void loadHistory()
+  const protocol = {
+    activeTurn,
+    finish,
+    inputClosed,
+    output,
+    preview,
+    reconcileStatus,
+    reconcileWaiterSnapshot,
+    resumeFailed,
+    waiting
   }
-  return { controller, dispose }
+  return { controller, dispose, protocol }
 }

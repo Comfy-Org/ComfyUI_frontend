@@ -7,6 +7,7 @@ import {
   createTestSubgraph,
   createTestSubgraphNode
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { api } from '@/scripts/api'
 import * as appInstance from '@/scripts/appInstance'
 import { graphToPrompt } from '@/utils/executionUtil'
 
@@ -203,6 +204,45 @@ describe('chat graph', () => {
       })
     }
   )
+
+  it('initializes and wires a newly attached Chat before its widget mounts', async () => {
+    const graph = new LGraph()
+    const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
+      rootGraph: graph,
+      configuringGraph: false
+    })
+    vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
+    vi.spyOn(api, 'fetchApi').mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/history?filename=demo'
+          ? [{ message_id: 'prior', kind: 'assistant', text: 'Saved reply' }]
+          : []
+      )
+    )
+    await chatExtension.init?.(app)
+    const generator = addGenerator(graph)
+    generator.addWidget('text', 'prompt', 'Draft from generator', () => {})
+    const chat = new LGraphNode('Chat', 'Chat')
+    chat.comfyClass = 'Chat'
+    chat.addInput('text', 'STRING')
+    chat.addInput('model_state', 'MODEL_STATE')
+    chat.addInput('user_message', 'STRING')
+    chat.addWidget('text', 'filename', 'demo', () => {})
+    chatExtension.nodeCreated?.(chat, app)
+    graph.add(chat)
+    generator.connect(0, chat, 'text')
+
+    const session = useChatSessionStore().getSession(graph.id, chat.id)
+    assert(session)
+    await vi.waitFor(() =>
+      expect(session.messages.value.map(({ text }) => text)).toEqual([
+        'Saved reply'
+      ])
+    )
+    expect(session.draft.value).toBe('Draft from generator')
+    expect(chat.getInputNode(2)).toBe(generator.getInputNode(0))
+    expect(chat.getInputNode(2)?.type).toBe('ChatInput')
+  })
 
   it('wires Chat in a nested subgraph of the configured workflow, not the active workflow', async () => {
     const root = new LGraph()

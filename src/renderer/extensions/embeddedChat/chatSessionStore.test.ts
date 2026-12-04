@@ -20,8 +20,7 @@ const mocks = vi.hoisted(() => {
     fetchApi: vi.fn(),
     queuePrompt: vi.fn(),
     enqueue: vi.fn(),
-    cancelJob: vi.fn(),
-    getJobDetail: vi.fn()
+    cancelJob: vi.fn()
   }
 })
 vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
@@ -29,6 +28,7 @@ vi.mock<unknown>(import('@/scripts/appInstance'), () => ({
     get rootGraph() {
       return mocks.state.graph
     },
+    configuringGraph: false,
     queuePrompt: mocks.enqueue
   })
 }))
@@ -42,8 +42,7 @@ vi.mock<unknown>(import('@/scripts/api'), () => {
       dispatchCustomEvent: (name: string, detail: unknown) =>
         bus.dispatchEvent(new CustomEvent(name, { detail })),
       fetchApi: mocks.fetchApi,
-      cancelJob: mocks.cancelJob,
-      getJobDetail: mocks.getJobDetail
+      cancelJob: mocks.cancelJob
     }
   }
 })
@@ -105,10 +104,12 @@ function setup() {
   generator.addOutput('thinking', 'STRING')
   generator.addOutput('state', 'MODEL_STATE')
   const chat = new LGraphNode('Chat')
+  chat.comfyClass = 'Chat'
   chat.addInput('text', 'STRING')
   chat.addInput('model_state', 'MODEL_STATE')
   chat.addInput('user_message', 'STRING')
   const filename = chat.addWidget('text', 'filename', 'chat', () => {})
+  const store = useChatSessionStore()
   graph.add(source)
   graph.add(generator)
   graph.add(chat)
@@ -117,12 +118,11 @@ function setup() {
   generator.connect(0, chat, 0)
   generator.connect(2, chat, 1)
   source.connect(0, chat, 2)
-  const store = useChatSessionStore()
   let session: ChatController | undefined
   const wrapper = render(
     defineComponent({
       setup() {
-        session = store.openSession(graph, chat.id)
+        session = store.getSession(graph.id, chat.id)
         return {}
       },
       template: '<div />'
@@ -382,8 +382,8 @@ describe('embedded Chat lifecycle', () => {
     }
   )
 
-  it('unlocks an unreceived submission on Stop and cancels a late waiter without answering it', async () => {
-    const { session, chat, source, generator } = setup()
+  it('cancels a late waiter after Stop releases the draft and the node is removed', async () => {
+    const { session, chat, source, generator, graph } = setup()
     await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
     mocks.queuePrompt.mockRejectedValueOnce(new Error('Connection lost'))
     mocks.cancelJob
@@ -401,6 +401,7 @@ describe('embedded Chat lifecycle', () => {
     await session.stop()
     expect(session.canSend.value).toBe(true)
     expect(session.draft.value).toBe('keep this draft')
+    graph.remove(chat)
     emit('chat.waiting', {
       prompt_id: promptId,
       request_id: 'late-request',
@@ -415,6 +416,46 @@ describe('embedded Chat lifecycle', () => {
       mocks.fetchApi.mock.calls.some(([url]) => url === '/chat/input')
     ).toBe(false)
     expect(mocks.queuePrompt).toHaveBeenCalledOnce()
+  })
+
+  it('ignores unscoped progress after reconnect until an execution starts on the new socket', async () => {
+    const { session, generator } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.draft.value = 'first'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    const nodeId = String(generator.id)
+    emit('execution_start', { prompt_id: promptId })
+    emit('progress_text', { nodeId, text: 'my reply' })
+    expect(session.messages.value.map(({ text }) => text)).toEqual(['my reply'])
+
+    emit('reconnecting', null)
+    emit('reconnected', null)
+    emit('progress_text', { nodeId, text: 'other job' })
+    expect(session.messages.value.map(({ text }) => text)).toEqual(['my reply'])
+
+    emit('progress_text', { nodeId, prompt_id: promptId, text: 'my update' })
+    expect(session.messages.value.map(({ text }) => text)).toEqual([
+      'my update'
+    ])
+  })
+
+  it('unlocks an accepted turn after reconnect confirms that the job is gone', async () => {
+    const { session } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.draft.value = 'keep this draft'
+    await session.send()
+    expect(session.canSend.value).toBe(false)
+
+    mocks.fetchApi.mockImplementation(async (url: string) =>
+      url.startsWith('/jobs/')
+        ? new Response(null, { status: 404 })
+        : Response.json([])
+    )
+    emit('reconnecting', null)
+    emit('reconnected', null)
+    await vi.waitFor(() => expect(session.canSend.value).toBe(true))
+    expect(session.draft.value).toBe('keep this draft')
   })
 
   it('ignores a reconnect snapshot that arrives after the waiter has closed', async () => {
@@ -463,11 +504,12 @@ describe('embedded Chat lifecycle', () => {
   it('retires a missed waiter on reconnect and picks up completion on the next queue update', async () => {
     const { session, chat, generator, source } = setup()
     await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
-    mocks.fetchApi.mockImplementation(async (url: string) =>
-      url === '/chat/input'
-        ? new Response(null, { status: 404 })
-        : Response.json([])
-    )
+    let jobStatus = 'in_progress'
+    mocks.fetchApi.mockImplementation(async (url: string) => {
+      if (url === '/chat/input') return new Response(null, { status: 404 })
+      if (url.startsWith('/jobs/')) return Response.json({ status: jobStatus })
+      return Response.json([])
+    })
     session.draft.value = 'first'
     await session.send()
     const promptId: string = mocks.queuePrompt.mock.calls[0][0]
@@ -482,12 +524,10 @@ describe('embedded Chat lifecycle', () => {
     })
     await vi.waitFor(() => expect(session.canSend.value).toBe(true))
     session.draft.value = 'next turn'
-    mocks.getJobDetail
-      .mockResolvedValueOnce({ status: 'in_progress' })
-      .mockResolvedValueOnce({ status: 'completed' })
     emit('reconnected', null)
-    await vi.waitFor(() => expect(mocks.getJobDetail).toHaveBeenCalledOnce())
-    expect(session.canSend.value).toBe(false)
+    await vi.waitFor(() => expect(session.canSend.value).toBe(false))
+    await flushPromises()
+    jobStatus = 'completed'
     emit('status', { status: { exec_info: { queue_remaining: 0 } } })
     await vi.waitFor(() => expect(session.canSend.value).toBe(true))
     expect(session.draft.value).toBe('next turn')
