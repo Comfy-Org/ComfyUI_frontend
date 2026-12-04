@@ -116,6 +116,31 @@ describe('agentPanelStore engagement telemetry', () => {
     expect(store.comfyAgent).toBeUndefined()
   })
 
+  it.for(['close_button', 'topbar_button'] as const)(
+    'stops the panel opening by itself after the user closes it (%s)',
+    (source) => {
+      localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+      const store = useConsentedAgentPanelStore()
+      store.open('activation')
+
+      store.close(source)
+
+      expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe(
+        '2'
+      )
+    }
+  )
+
+  it('keeps the automatic opens when the page goes away without a close', () => {
+    localStorage.setItem('Comfy.AgentPanel.activationVisits', '1')
+    const store = useConsentedAgentPanelStore()
+    store.open('activation')
+
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+
+    expect(localStorage.getItem('Comfy.AgentPanel.activationVisits')).toBe('1')
+  })
+
   it('emits a restored open only once the rehydrated panel actually docks', async () => {
     localStorage.setItem(OPEN_STORAGE_KEY, 'true')
     const store = useConsentedAgentPanelStore()

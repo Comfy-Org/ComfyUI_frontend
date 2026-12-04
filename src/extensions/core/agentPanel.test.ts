@@ -589,7 +589,7 @@ describe('AgentPanel extension flag gate', () => {
       { session: 'signed out', user: null },
       { session: 'signed in', user: { id: 'account-a' } }
     ])(
-      'remembers a $session Skip across launches and opens the panel only for the two activation visits',
+      'remembers a $session Skip across launches and stops opening the panel once the user closes it',
       async ({ user }) => {
         currentUser.value = user
         vi.mocked(useAgentConsent().withConsent).mockImplementationOnce(
@@ -612,7 +612,7 @@ describe('AgentPanel extension flag gate', () => {
         expect(agentStore.isVisible).toBe(true)
 
         await relaunch()
-        expect(agentStore.isVisible).toBe(true)
+        expect(agentStore.isVisible).toBe(false)
         expect(localStorage.getItem(ACTIVATION_VISITS_STORAGE_KEY)).toBe('2')
         expect(useAgentConsent().withConsent).toHaveBeenCalledOnce()
 

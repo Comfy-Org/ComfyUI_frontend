@@ -22,6 +22,10 @@ import {
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
 import { registerWorkflowTabActivityTracker } from '@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'
 import {
+  automaticActivationVisitsComplete,
+  claimAutomaticActivationVisit
+} from '@/workbench/extensions/agent/services/agent/automaticPanelOpens'
+import {
   agentConsentErrorTags,
   useAgentConsentStore
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
@@ -39,36 +43,6 @@ import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent
 import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import { useDialogStore } from '@/stores/dialogStore'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-
-const ACTIVATION_VISITS_STORAGE_KEY = 'Comfy.AgentPanel.activationVisits'
-const AUTOMATIC_ACTIVATION_VISITS = 2
-
-function claimAutomaticActivationVisit(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return false
-  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
-  if (!stored.ok) return false
-  const storedVisits = Number(stored.value ?? 0)
-  const priorVisits =
-    Number.isSafeInteger(storedVisits) && storedVisits >= 0 ? storedVisits : 0
-  if (priorVisits >= AUTOMATIC_ACTIVATION_VISITS) return false
-
-  return (
-    safeLocalStorage.setItem(
-      ACTIVATION_VISITS_STORAGE_KEY,
-      String(priorVisits + 1)
-    ) === 'ok'
-  )
-}
-
-function automaticActivationVisitsComplete(): boolean {
-  if (safeLocalStorage.backend !== 'localStorage') return true
-  const stored = safeLocalStorage.read(ACTIVATION_VISITS_STORAGE_KEY)
-  if (!stored.ok) return true
-  const storedVisits = Number(stored.value ?? 0)
-  return Number.isSafeInteger(storedVisits)
-    ? storedVisits >= AUTOMATIC_ACTIVATION_VISITS
-    : false
-}
 
 let registered = false
 
