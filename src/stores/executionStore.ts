@@ -198,6 +198,7 @@ function buildExecutionNodeLookup(
  * prevent unbounded memory growth in long-running sessions.
  */
 export const MAX_PROGRESS_JOBS = 1000
+const MAX_RUNNING_START_ORDER_JOBS = MAX_PROGRESS_JOBS * 2
 
 export type WorkflowExecutionStatus = 'running' | 'completed' | 'failed'
 
@@ -931,14 +932,10 @@ export const useExecutionStore = defineStore('execution', () => {
       runningStartOrderByJob.get(jobId) ?? [],
       e.detail.nodes
     )
-    // Re-insert so the Map stays ordered by last update; the cap below then
-    // drops the least recently updated jobs. It is twice the progress-job cap
-    // so a job evicted from that cache keeps its order while it still runs.
-    // Finished jobs leave in forgetJob.
     runningStartOrderByJob.delete(jobId)
     runningStartOrderByJob.set(jobId, startOrder)
     for (const staleJobId of runningStartOrderByJob.keys()) {
-      if (runningStartOrderByJob.size <= MAX_PROGRESS_JOBS * 2) break
+      if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
       runningStartOrderByJob.delete(staleJobId)
     }
     pendingProgressStatesByJob.delete(jobId)

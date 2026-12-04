@@ -2306,8 +2306,6 @@ describe('useExecutionStore - primary running node', () => {
       vi.advanceTimersToNextFrame()
     }
 
-    // Same frame: a new job is applied first (evicting), then job-1, whose
-    // node '12' has started but whose snapshot is not applied yet.
     api.dispatchCustomEvent('progress_state', {
       prompt_id: 'filler-new',
       nodes: { '1': { ...runningNode('1', 0, 1), prompt_id: 'filler-new' } }
@@ -2323,7 +2321,6 @@ describe('useExecutionStore - primary running node', () => {
       '12': runningNode('12', 0, 1)
     })
 
-    // '12' started first, so '5' (started last) is the primary node.
     expect(store.executingNodeId).toBe('5')
   })
 
@@ -2337,7 +2334,6 @@ describe('useExecutionStore - primary running node', () => {
       vi.advanceTimersToNextFrame()
     }
 
-    // job-1 was evicted from the progress cache; its next snapshots return.
     fireProgressState({ '12': runningNode('12', 0, 1) })
     fireProgressState({
       '5': runningNode('5', 2, 20),
