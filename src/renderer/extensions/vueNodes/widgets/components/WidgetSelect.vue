@@ -60,7 +60,10 @@ const { widgetId, displayLabel, nodeType } = defineProps<{
 const modelValue = defineModel<WidgetValue>()
 const filenameSummary = computed(() => {
   const source = widgetSourceInput(widgetId)
-  return assetService.isAssetBrowserEligible(source.nodeType, source.name)
+  return assetService.isAssetBrowserEligible(
+    source.nodeType ?? nodeType,
+    source.name
+  )
 })
 
 const comboSpec = computed<ComboInputSpec | undefined>(() => {

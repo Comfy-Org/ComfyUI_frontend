@@ -6,7 +6,6 @@ import { createI18n } from 'vue-i18n'
 
 import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { assetService } from '@/platform/assets/services/assetService'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
 import { app } from '@/scripts/app'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -73,18 +72,19 @@ const globalConfig = {
 it.for([
   {
     name: 'model',
-    eligible: true,
     value: 'studio/model.safetensors',
     expected: 'model.safetensors'
   },
   {
     name: 'schedule',
-    eligible: false,
     value: 'schedule/custom',
     expected: 'schedule/custom'
   }
-])('summarizes $name', ({ name, eligible, value, expected }) => {
-  vi.mocked(assetService.isAssetBrowserEligible).mockReturnValue(eligible)
+])('summarizes $name', ({ name, value, expected }) => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, widgetName) =>
+      nodeType === 'ModelLoader' && widgetName === 'model'
+  )
   render(WidgetSelect, {
     props: {
       widgetId: registerTestWidget({
@@ -108,19 +108,7 @@ it('summarizes a model widget promoted from a subgraph by its interior node', ()
     (nodeType, name) =>
       nodeType === 'CheckpointLoaderSimple' && name === 'ckpt_name'
   )
-  useSettingStore().settingValues['Comfy.VueNodes.HideSafeModelExtensions'] =
-    true
   const value = 'studio/model.safetensors'
-  const registerNode = (id: WidgetId, type: string) => {
-    const { graphId, nodeId } = parseWidgetId(id)
-    useNodeDataStore().registerNode(
-      {
-        rootGraphId: toRootGraphId(graphId),
-        owningGraphId: toOwningGraphId(graphId)
-      },
-      createNodeState({ id: nodeId, graphId, type })
-    )
-  }
   const sourceWidgetId = registerTestWidget({
     name: 'ckpt_name',
     nodeId: toNodeId(2),
@@ -128,29 +116,38 @@ it('summarizes a model widget promoted from a subgraph by its interior node', ()
     value,
     options: { values: [value] }
   })
-  registerNode(sourceWidgetId, 'CheckpointLoaderSimple')
-  const subgraphType = '11111111-1111-4111-8111-111111111111'
-  const hostWidgetId = registerTestWidget(
+  const { graphId } = parseWidgetId(sourceWidgetId)
+  useNodeDataStore().registerNode(
     {
-      name: 'checkpoint',
-      type: 'combo',
-      value,
-      options: { values: [value] }
+      rootGraphId: toRootGraphId(graphId),
+      owningGraphId: toOwningGraphId(graphId)
     },
-    { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } }
+    createNodeState({
+      id: toNodeId(2),
+      graphId,
+      type: 'CheckpointLoaderSimple'
+    })
   )
-  registerNode(hostWidgetId, subgraphType)
 
   render(WidgetSelect, {
     props: {
-      widgetId: hostWidgetId,
-      nodeType: subgraphType,
+      widgetId: registerTestWidget(
+        {
+          name: 'checkpoint',
+          type: 'combo',
+          value,
+          options: { values: [value] }
+        },
+        { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } }
+      ),
       modelValue: value
     },
     global: { plugins: [i18n] }
   })
 
-  expect(screen.getByRole('combobox').textContent.trim()).toBe('model')
+  expect(screen.getByRole('combobox').textContent.trim()).toBe(
+    'model.safetensors'
+  )
 })
 
 describe('WidgetSelect Value Binding', () => {
