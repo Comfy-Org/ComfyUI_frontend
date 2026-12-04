@@ -33,7 +33,7 @@ function graphChanged() {
 }
 
 describe('missing model rescan when the graph changes', () => {
-  it('rescans after each change of the wrapper pick', () => {
+  it('rescans on graphChanged after each change of the wrapper pick', () => {
     const wrapper = addWrapper(
       rootGraph(),
       rootGraph(),
