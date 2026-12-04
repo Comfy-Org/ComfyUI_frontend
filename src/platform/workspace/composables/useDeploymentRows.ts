@@ -412,8 +412,10 @@ export function useDeploymentRows() {
   const pickedRow = computed(() =>
     pickedDeployment.value ? deploymentRow(pickedDeployment.value) : null
   )
-  const isAnyStarting = computed(() =>
-    rows.value.some((row) => row.tone === 'pending')
+  const isAnyStarting = computed(
+    () =>
+      isInFlight(frames.build) ||
+      rows.value.some((row) => row.tone === 'pending')
   )
 
   const listsDeployments = computed(() => rows.value.length > 1)

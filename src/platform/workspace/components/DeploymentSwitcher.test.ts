@@ -1141,6 +1141,37 @@ describe('DeploymentSwitcher', () => {
     )
   })
 
+  it('keeps reading the listing with the menu open while a new deployment is not listed yet', async () => {
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    Object.assign(usePlatformFrameStore(), {
+      build: {
+        kind: 'new',
+        buildId: 'b-4',
+        accountId: 'uid-ana',
+        workspaceId: 'ws-1',
+        deploymentId: '',
+        deploymentName: 'lora-stack-demo',
+        releaseId: 'r-4',
+        version: 1,
+        previousReleaseId: null,
+        previousVersion: null,
+        stage: 'building',
+        progress: null,
+        startedAt: 0
+      } satisfies FollowedBuild
+    })
+    const user = renderSwitcher()
+    await openList(user)
+    await vi.advanceTimersByTimeAsync(0)
+    const readsWhenOpened = mockWorkspaceApi.listDeployments.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(DEPLOYMENT_START_POLL_MS)
+
+    expect(mockWorkspaceApi.listDeployments).toHaveBeenCalledTimes(
+      readsWhenOpened + 1
+    )
+  })
+
   it('keeps reading the listing when it mounts on a pick that is already starting', async () => {
     mockWorkspaceApi.listDeployments.mockResolvedValue({
       ...listing,
