@@ -247,6 +247,12 @@ const nestedHasClassRestriction = {
     'This compiles to :has() inside :is() or :not() ahead of a descendant combinator, which makes Chrome restyle the whole document on any DOM insertion. Use an arbitrary variant such as [.group:has(:focus-visible)_&]: instead.'
 }
 
+const darkVariantRestriction = {
+  pattern: '(?:^|:)dark(?:-theme)?:',
+  message:
+    'Do not use the dark: variant. Use a semantic token from the design-system theme, such as bg-node-component-surface, which already resolves per theme.'
+}
+
 const tailwindConfigs = defineConfig([
   betterTailwindcss.configs.recommended,
   {
@@ -283,7 +289,7 @@ const tailwindConfigs = defineConfig([
       'better-tailwindcss/no-deprecated-classes': 'error',
       'better-tailwindcss/no-restricted-classes': [
         'error',
-        { restrict: [nestedHasClassRestriction] }
+        { restrict: [darkVariantRestriction, nestedHasClassRestriction] }
       ]
     }
   },
@@ -293,7 +299,13 @@ const tailwindConfigs = defineConfig([
     rules: {
       'better-tailwindcss/no-restricted-classes': [
         'error',
-        { restrict: [layerClassRestriction, nestedHasClassRestriction] }
+        {
+          restrict: [
+            darkVariantRestriction,
+            layerClassRestriction,
+            nestedHasClassRestriction
+          ]
+        }
       ]
     }
   },
@@ -308,6 +320,7 @@ const tailwindConfigs = defineConfig([
         'error',
         {
           restrict: [
+            darkVariantRestriction,
             layerClassRestriction,
             nestedHasClassRestriction,
             {
@@ -436,8 +449,6 @@ export default defineConfig([
           '@typescript-eslint/prefer-as-const': 'off',
           '@typescript-eslint/consistent-type-imports': 'error',
           'vue/no-v-html': 'off',
-          // Prohibit dark-theme: and dark: prefixes
-          'vue/no-restricted-class': ['error', '/^dark(-theme)?:/'],
           'vue/multi-word-component-names': 'off', // TODO: fix
           'vue/no-template-shadow': 'off', // TODO: fix
           'vue/match-component-import-name': 'error',
