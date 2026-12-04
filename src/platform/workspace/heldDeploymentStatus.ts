@@ -56,7 +56,7 @@ export function releaseHeldStatuses(
   if (held.size === 0) return held
   return new Map(
     [...held].filter(([deploymentId, kept]) => {
-      if (requestedAt < kept.heldAt) return true
+      if (requestedAt <= kept.heldAt) return true
       if (requestedAt >= kept.heldUntil) return false
       const listed = deployments.find((d) => d.deployment_id === deploymentId)
       return listed?.status === 'ready'

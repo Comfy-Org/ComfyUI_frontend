@@ -175,9 +175,19 @@ describe('handledNotRunningDeployment', () => {
     expect(useDeploymentPickStore().pickedDeployment?.status).toBe('ready')
   })
 
+  it('keeps the hold against a listing asked for in the same millisecond', async () => {
+    await loadListing('ready')
+    handledNotRunningDeployment(stoppedRefusal())
+
+    await loadListing('ready')
+
+    expect(useDeploymentPickStore().pickedDeployment?.status).toBe('stopped')
+  })
+
   it('follows the listing once it shows the deployment is not ready', async () => {
     await loadListing('ready')
     handledNotRunningDeployment(stoppedRefusal())
+    vi.advanceTimersByTime(1)
 
     await loadListing('starting')
     await loadListing('ready')
