@@ -1265,7 +1265,7 @@ describe('useUploadModelFile', () => {
       })
     })
 
-    describe('also to the build', () => {
+    describe('to the build', () => {
       interface PendingBuildSave {
         resolve: (release: { releaseId: string }) => void
         reject: (error: unknown) => void
@@ -1286,29 +1286,28 @@ describe('useUploadModelFile', () => {
         })
       })
 
-      async function uploadTicked() {
+      async function uploadToBuild() {
         const mounted = await setupOnDeployment()
         const server = pendingDeploymentUpload()
         mounted.upload.choose(lora)
-        mounted.upload.alsoToBuild.value = true
         const result = mounted.upload.upload()
         return { ...mounted, server, result }
       }
 
       it.for([
-        { to: 'deployment' as const, buildId: 'build-1', offered: true },
-        { to: 'deployment' as const, buildId: undefined, offered: false },
-        { to: 'library' as const, buildId: 'build-1', offered: false }
+        { to: 'deployment' as const, buildId: 'build-1', adds: true },
+        { to: 'deployment' as const, buildId: undefined, adds: false },
+        { to: 'library' as const, buildId: 'build-1', adds: false }
       ])(
-        'offers adding to the build on $to with build $buildId: $offered',
-        ({ to, buildId, offered }) => {
+        'adds the upload to the build on $to with build $buildId: $adds',
+        ({ to, buildId, adds }) => {
           Object.assign(useDeploymentPickStore(), {
             bootDeployment: { ...deploymentWithBuild, build_id: buildId }
           })
 
           const { upload } = setup(to)
 
-          expect(upload.canAddToBuild.value).toBe(offered)
+          expect(upload.canAddToBuild.value).toBe(adds)
         }
       )
 
@@ -1321,7 +1320,7 @@ describe('useUploadModelFile', () => {
               answer = resolve
             })
           )
-        const { upload, server, result } = await uploadTicked()
+        const { upload, server, result } = await uploadToBuild()
         Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-2' })
         Object.assign(useDeploymentPickStore(), {
           bootDeployment: { ...deploymentWithBuild, deployment_id: 'dep-2' }
@@ -1358,7 +1357,7 @@ describe('useUploadModelFile', () => {
           deploymentModelUploadApi,
           'clearDeploymentModel'
         ).mockResolvedValue(true)
-        const { upload, server, result } = await uploadTicked()
+        const { upload, server, result } = await uploadToBuild()
         server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-1' })
         await result
         server.settle('failed')
@@ -1387,7 +1386,7 @@ describe('useUploadModelFile', () => {
         const addToBuild = vi
           .spyOn(workspaceApi, 'addDeploymentBuildModel')
           .mockResolvedValue({ releaseId: 'release-2' })
-        const { upload, server, result } = await uploadTicked()
+        const { upload, server, result } = await uploadToBuild()
         server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
         await result
         server.settle(undefined)
@@ -1411,7 +1410,7 @@ describe('useUploadModelFile', () => {
 
       it('tells the person the model was not added to the build when the dialog closes before the deployment has it', async () => {
         const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
-        const { app, server, result } = await uploadTicked()
+        const { app, server, result } = await uploadToBuild()
         server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
         await result
 
@@ -1434,16 +1433,18 @@ describe('useUploadModelFile', () => {
       })
 
       it.for([
-        { ticked: true, warned: 1 },
-        { ticked: false, warned: 0 }
+        { buildId: 'build-1', warned: 1 },
+        { buildId: undefined, warned: 0 }
       ])(
-        'warns $warned time(s) when the dialog closes while the file is still sending, ticked: $ticked',
-        async ({ ticked, warned }) => {
+        'warns $warned time(s) when the dialog closes while the file is still sending, with build $buildId',
+        async ({ buildId, warned }) => {
+          Object.assign(useDeploymentPickStore(), {
+            bootDeployment: { ...deploymentWithBuild, build_id: buildId }
+          })
           const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
           const { app, upload } = await setupOnDeployment()
           const server = pendingDeploymentUpload()
           upload.choose(lora)
-          upload.alsoToBuild.value = ticked
           const result = upload.upload()
           await vi.waitFor(() => expect(server.spy).toHaveBeenCalledOnce())
 
@@ -1465,7 +1466,10 @@ describe('useUploadModelFile', () => {
         }
       )
 
-      it('adds nothing to the build when the box is left unticked', async () => {
+      it('adds nothing to the build when the deployment has no build', async () => {
+        Object.assign(useDeploymentPickStore(), {
+          bootDeployment: { ...deploymentWithBuild, build_id: undefined }
+        })
         const addToBuild = vi.spyOn(workspaceApi, 'addDeploymentBuildModel')
         const { upload } = await setupOnDeployment()
         const server = pendingDeploymentUpload()
@@ -1507,7 +1511,7 @@ describe('useUploadModelFile', () => {
           vi.spyOn(workspaceApi, 'addDeploymentBuildModel').mockRejectedValue(
             error
           )
-          const { upload, server, result } = await uploadTicked()
+          const { upload, server, result } = await uploadToBuild()
 
           server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
           await result
@@ -1580,7 +1584,7 @@ describe('useUploadModelFile', () => {
                 build = { resolve, reject }
               })
           )
-          const { app, server, result } = await uploadTicked()
+          const { app, server, result } = await uploadToBuild()
           server.finish({ ok: true, modelId: 'model-1', blobId: 'blob-9' })
           await result
           server.settle('ready')

@@ -156,7 +156,6 @@ export function useUploadModelFile(
       goesToDeployment.value
     )
   )
-  const alsoToBuild = ref(false)
   const buildAdd = shallowRef<BuildModelAdd>()
 
   function defaultModelType() {
@@ -678,7 +677,7 @@ export function useUploadModelFile(
     const { run, signal } = beginAttempt()
     const type = modelType.value
     const target = goesToDeployment.value ? deploymentTarget.value : undefined
-    const toBuild = canAddToBuild.value && alsoToBuild.value
+    const toBuild = canAddToBuild.value
     buildAdd.value = undefined
     buildSave = undefined
     buildIntent = toBuild ? current.file.name : undefined
@@ -721,7 +720,6 @@ export function useUploadModelFile(
     destination,
     goesToDeployment,
     canAddToBuild,
-    alsoToBuild,
     buildAdd,
     state,
     modelType,

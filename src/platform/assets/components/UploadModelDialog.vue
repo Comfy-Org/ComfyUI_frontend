@@ -3,7 +3,6 @@
     <UploadModelDestination
       v-if="showStartDestination"
       v-model="fileDestination"
-      v-model:also-to-build="alsoToBuild"
       :build-offered="buildModels.bootDeploymentId.value !== undefined"
       :can-add-to-build="fileUpload.canAddToBuild.value"
       @build="openBuildModels"
@@ -12,7 +11,6 @@
       v-if="fileState.status !== 'idle'"
       v-model="fileModelType"
       v-model:destination="fileDestination"
-      v-model:also-to-build="alsoToBuild"
       :state="fileState"
       :folders="fileUpload.typeFolders.value"
       :can-choose-destination="showFileDestination"
@@ -115,8 +113,7 @@ const fileUpload = useUploadModelFile(initialDestination)
 const {
   state: fileState,
   modelType: fileModelType,
-  destination: fileDestination,
-  alsoToBuild
+  destination: fileDestination
 } = fileUpload
 const { modelTypes, fetchModelTypes } = useModelTypes()
 

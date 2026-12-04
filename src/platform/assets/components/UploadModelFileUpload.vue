@@ -32,7 +32,6 @@
       <UploadModelDestination
         v-if="showDestination"
         v-model="destination"
-        v-model:also-to-build="alsoToBuild"
         :can-add-to-build="canAddToBuild"
       />
 
@@ -189,7 +188,6 @@ const modelType = defineModel<string>({ required: true })
 const destination = defineModel<UploadDestination>('destination', {
   default: 'library'
 })
-const alsoToBuild = defineModel<boolean>('alsoToBuild', { default: false })
 
 const emit = defineEmits<{
   upload: []

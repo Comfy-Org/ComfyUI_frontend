@@ -235,40 +235,7 @@ describe('UploadModelDialog destination', () => {
     ).not.toBeInTheDocument()
   })
 
-  it.for([
-    {
-      case: 'this deployment with a build',
-      buildId: 'build-1',
-      destination: 'deployment' as const,
-      shown: true
-    },
-    {
-      case: 'this deployment without a build',
-      buildId: undefined,
-      destination: 'deployment' as const,
-      shown: false
-    },
-    {
-      case: 'the workspace library',
-      buildId: 'build-1',
-      destination: 'library' as const,
-      shown: false
-    }
-  ])(
-    'offers adding to the build, unticked, only for $case',
-    ({ buildId, destination, shown }) => {
-      pickDeployment(buildId)
-      renderDialog({ initialDestination: destination })
-
-      const uncheckedBox = screen.queryByRole('checkbox', {
-        name: copy.alsoToBuild,
-        checked: false
-      })
-      expect(uncheckedBox !== null).toBe(shown)
-    }
-  )
-
-  async function uploadAlsoToBuild() {
+  async function uploadToBuild() {
     pickDeployment('build-1')
     let finish!: (result: DeploymentModelUploadResult) => void
     vi.spyOn(
@@ -287,7 +254,6 @@ describe('UploadModelDialog destination', () => {
     const user = userEvent.setup()
     renderDialog({ initialDestination: 'deployment' })
 
-    await user.click(screen.getByRole('checkbox', { name: copy.alsoToBuild }))
     await user.upload(screen.getByTestId('upload-model-file-input'), lora)
     const uploadButton = screen.getByRole('button', { name: copy.upload })
     await vi.waitFor(() => expect(uploadButton).toBeEnabled())
@@ -300,7 +266,7 @@ describe('UploadModelDialog destination', () => {
       .spyOn(workspaceApi, 'addDeploymentBuildModel')
       .mockResolvedValue({ releaseId: 'release-2' })
 
-    await uploadAlsoToBuild()
+    await uploadToBuild()
 
     expect(await screen.findByText(copy.ready)).toBeInTheDocument()
     expect(await screen.findByText(copy.addedToBuild)).toBeInTheDocument()
@@ -318,7 +284,7 @@ describe('UploadModelDialog destination', () => {
       new WorkspaceApiError(message, 409, 'MODEL_NAME_TAKEN')
     )
 
-    await uploadAlsoToBuild()
+    await uploadToBuild()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       `${copy.notAddedToBuild} ${message}`
@@ -340,7 +306,7 @@ describe('UploadModelDialog destination', () => {
       linkShown: true
     }
   ])(
-    'shows the build link only where the build box is not offered, for $case',
+    'shows the build link only where the upload does not already go to the build, for $case',
     ({ destination, linkShown }) => {
       pickDeployment('build-1')
       vi.spyOn(usePlatformFrameStore(), 'isAvailable').mockReturnValue(true)

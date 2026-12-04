@@ -20,17 +20,6 @@
         {{ option.label }}
       </label>
     </RadioGroup>
-    <label
-      v-if="canAddToBuild"
-      class="flex cursor-pointer items-center gap-2 self-start pl-6 text-foreground"
-    >
-      <Checkbox
-        v-model="alsoToBuild"
-        :disabled="disabled"
-        data-attr="upload-model-also-to-build"
-      />
-      {{ $t('assetBrowser.fileUpload.alsoToBuild') }}
-    </label>
     <Button
       v-if="buildOffered && !canAddToBuild"
       variant="link"
@@ -49,7 +38,6 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
-import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import RadioGroup from '@comfyorg/design-system/radio-group/RadioGroup'
 import RadioGroupItem from '@comfyorg/design-system/radio-group/RadioGroupItem'
 import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
@@ -69,7 +57,6 @@ const emit = defineEmits<{
 }>()
 
 const destination = defineModel<UploadDestination>({ required: true })
-const alsoToBuild = defineModel<boolean>('alsoToBuild', { default: false })
 
 const { t } = useI18n()
 const labelId = useId()
