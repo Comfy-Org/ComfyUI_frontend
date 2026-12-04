@@ -145,11 +145,10 @@ describe('reduceTour', () => {
   it('lets a reservation ask for the tour it reserved', () => {
     const asking: TourEvent = { type: 'requested', tour: 'appMode', run: RUN }
     const after = reduceTour(STATES.committed, asking)
-    if (after.phase !== 'resolving') throw new Error(`entered ${after.phase}`)
     expect(
-      after.run,
+      after,
       'a reservation that cannot be cashed in stops the tour it was taken for'
-    ).toBe(RUN)
+    ).toMatchObject({ phase: 'resolving', run: RUN })
   })
 
   it('refuses a request for a tour the reservation was not taken for', () => {

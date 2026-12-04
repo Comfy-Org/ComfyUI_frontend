@@ -350,6 +350,7 @@ function useFirstRunTourControllerInternal() {
     const previousStart = tourStart
     if (previousStart.phase === 'idle') return
     const ownership = Symbol('cancelled-first-run-tour-start')
+    engine.releaseTour('firstRun')
     try {
       const restoreRenderer = await claimTourStart(ownership)
       if (

@@ -15,7 +15,10 @@ import type { BillingStatusResponse } from '@comfyorg/billing-core'
 
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { createMockRelease } from '@e2e/fixtures/helpers/HelpCenterHelper'
+import {
+  HelpCenterHelper,
+  createMockRelease
+} from '@e2e/fixtures/helpers/HelpCenterHelper'
 import { onboardingFixture } from '@e2e/fixtures/tourFixture'
 import type { Position } from '@e2e/fixtures/types'
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
@@ -315,13 +318,9 @@ test.describe(
         let releaseLoaded: Promise<unknown>
 
         test.beforeEach(async ({ page }) => {
-          await page.route('**/releases**', (route) =>
-            route.fulfill(
-              jsonRoute([
-                createMockRelease({ version: '0.3.10', attention: 'high' })
-              ])
-            )
-          )
+          await new HelpCenterHelper(page).mockReleases([
+            createMockRelease({ version: '0.3.10', attention: 'high' })
+          ])
           releaseLoaded = page.waitForResponse('**/releases**')
         })
 

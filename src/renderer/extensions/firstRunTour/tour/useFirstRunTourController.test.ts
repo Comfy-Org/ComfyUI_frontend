@@ -529,6 +529,26 @@ describe('useFirstRunTourController', () => {
       )
     })
 
+    it('releases a cancelled reservation while the renderer write is pending', async () => {
+      useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
+      const finishRendererSetup = deferRendererEnable()
+      let accountAIsStale = false
+      const controller = await freshController()
+
+      const accountAStart = controller.beginTour(
+        'image_z_image_turbo',
+        () => accountAIsStale
+      )
+      await vi.advanceTimersByTimeAsync(0)
+      accountAIsStale = true
+      const cancelling = controller.cancelPendingStart()
+
+      expect(useOnboardingTourStore().activeTour).toBeNull()
+      finishRendererSetup()
+      await expect(accountAStart).resolves.toBe(false)
+      await cancelling
+    })
+
     it('transfers a pending renderer enable to the next handoff for cleanup', async () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
       const finishRendererSetup = deferRendererEnable()
