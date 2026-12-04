@@ -650,7 +650,9 @@ describe('useFirstRunTourController', () => {
       useSettingStore().settingValues['Comfy.VueNodes.Enabled'] = false
       vi.mocked(useSettingStore().set).mockImplementation((key, value) => {
         Object.assign(useSettingStore().settingValues, { [key]: value })
-        return value ? Promise.resolve() : new Promise<void>(() => {})
+        return value
+          ? Promise.resolve({ status: 'saved' })
+          : new Promise(() => {})
       })
       vi.mocked(useOnboardingTourStore().startTour).mockResolvedValue(false)
       const controller = await freshController()
