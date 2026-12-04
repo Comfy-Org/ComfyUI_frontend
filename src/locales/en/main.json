@@ -7024,6 +7024,8 @@
     "toolFailedSkill": "Failed to load {skill}",
     "toolLoadingSkill": "Loading {skill}",
     "toolDownloadingModel": "Downloading {file}",
+    "toolDownloadingModelPercent": "Downloading {file} ({percent}%)",
+    "toolDownloadingModelBytes": "Downloading {file} ({size})",
     "toolDownloadedModel": "Downloaded {file}",
     "toolFailedDownload": "Failed to download {file}",
     "toolSwitchedTabs": "Switched tabs",
