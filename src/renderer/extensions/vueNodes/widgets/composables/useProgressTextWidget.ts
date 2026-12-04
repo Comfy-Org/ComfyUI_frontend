@@ -20,6 +20,18 @@ export function useTextPreviewWidget(
     node: LGraphNode,
     inputSpec: InputSpec
   ): IBaseWidget {
+    function storedWidget() {
+      const graphId = resolveNodeRootGraphId(
+        node,
+        useApp().rootGraphOrUndefined?.id
+      )
+      return graphId
+        ? useWidgetValueStore().getWidget(
+            widgetId(graphId, node.id, inputSpec.name)
+          )
+        : undefined
+    }
+
     const widget = new ComponentWidgetImpl<string | object>({
       node,
       name: inputSpec.name,
@@ -27,23 +39,13 @@ export function useTextPreviewWidget(
       inputSpec,
       options: {
         getValue: () => {
-          const value =
-            useWidgetValueStore().getWidget(
-              widgetId(
-                resolveNodeRootGraphId(node, useApp().rootGraph.id),
-                node.id,
-                inputSpec.name
-              )
-            )?.value ?? ''
+          const value = storedWidget()?.value ?? ''
           return typeof value === 'number' || typeof value === 'boolean'
             ? String(value)
             : value
         },
         setValue: (value: string | object) => {
-          const graphId = resolveNodeRootGraphId(node, useApp().rootGraph.id)
-          const widgetState = useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, inputSpec.name)
-          )
+          const widgetState = storedWidget()
           if (widgetState)
             widgetState.value =
               typeof value === 'string' ? value : String(value)
