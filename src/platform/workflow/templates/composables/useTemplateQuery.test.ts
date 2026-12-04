@@ -70,6 +70,7 @@ const search: TemplateQuery = { ...browse, q: 'flux' }
 const readyPage: TemplatePage = {
   items: answer(['a', 'b']).items,
   total: 4,
+  scopeTotal: 9,
   nextCursor: 'cursor-1',
   facets: answer([]).facets
 }
@@ -212,7 +213,7 @@ describe('nextTemplateQueryState', () => {
     ).toBe(mode)
   })
 
-  it('appends the next page and drops names already shown', () => {
+  it('appends the next page, drops names already shown and keeps the first page scope total', () => {
     const loadingMore = nextTemplateQueryState(ready, { type: 'load_more' })
     const next = nextTemplateQueryState(loadingMore, {
       type: 'more_answer',
@@ -226,6 +227,7 @@ describe('nextTemplateQueryState', () => {
         ? next.page.items.map(({ name }) => name)
         : []
     ).toEqual(['a', 'b', 'c', 'd'])
+    expect(next).toMatchObject({ page: { scopeTotal: 9 } })
   })
 })
 
