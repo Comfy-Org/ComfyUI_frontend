@@ -2259,6 +2259,26 @@ describe('useExecutionStore - primary running node', () => {
     )
   })
 
+  it('keeps the start order when both snapshots land in the same frame', () => {
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: { '12': runningNode('12', 0, 1) }
+    })
+    api.dispatchCustomEvent('progress_state', {
+      prompt_id: 'job-1',
+      nodes: {
+        '5': runningNode('5', 2, 20),
+        '12': runningNode('12', 0, 1)
+      }
+    })
+    vi.advanceTimersToNextFrame()
+
+    expect(store.executingNodeId).toBe('5')
+    expect(store._executingNodeProgress).toEqual(
+      expect.objectContaining({ value: 2, max: 20 })
+    )
+  })
+
   it('goes back to the switch once the sampler finishes', () => {
     fireProgressState({ '5': runningNode('5', 0, 1) })
     fireProgressState({

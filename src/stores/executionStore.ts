@@ -514,9 +514,10 @@ export const useExecutionStore = defineStore('execution', () => {
   // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
   /**
-   * Per job, running node ids in the order they started running. Not
-   * reactive: it only changes in `applyProgressState`, together with the
-   * reactive progress states that every reader also depends on.
+   * Per job, running node ids in the order they started running. Updated as
+   * each `progress_state` event arrives (before frame coalescing can drop an
+   * intermediate snapshot). Not reactive: readers also depend on the reactive
+   * progress states, which `applyProgressState` writes after this changes.
    */
   const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
@@ -910,8 +911,8 @@ export const useExecutionStore = defineStore('execution', () => {
       pruned[key] = current[key]
     }
     nodeProgressStatesByJob.value = pruned
-    for (const key of keys.slice(0, keys.length - MAX_PROGRESS_JOBS))
-      runningStartOrderByJob.delete(key)
+    for (const key of runningStartOrderByJob.keys())
+      if (!Object.hasOwn(pruned, key)) runningStartOrderByJob.delete(key)
   }
 
   const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
@@ -928,6 +929,13 @@ export const useExecutionStore = defineStore('execution', () => {
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)
     }
+    runningStartOrderByJob.set(
+      jobId,
+      nextRunningStartOrder(
+        runningStartOrderByJob.get(jobId) ?? [],
+        e.detail.nodes
+      )
+    )
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
@@ -961,12 +969,8 @@ export const useExecutionStore = defineStore('execution', () => {
       ...nodeProgressStatesByJob.value,
       [jobId]: nodes
     }
-    const startOrder = nextRunningStartOrder(
-      runningStartOrderByJob.get(jobId) ?? [],
-      nodes
-    )
-    runningStartOrderByJob.set(jobId, startOrder)
     evictOldProgressJobs()
+    const startOrder = runningStartOrderByJob.get(jobId)
 
     if (isShown) nodeProgressStates.value = nodes
     const running = findPrimaryRunningNode(nodes, startOrder)?.[1]
