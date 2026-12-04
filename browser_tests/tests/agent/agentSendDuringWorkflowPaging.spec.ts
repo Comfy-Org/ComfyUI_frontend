@@ -1,0 +1,161 @@
+import { expect } from '@playwright/test'
+import type { WebSocketRoute } from '@playwright/test'
+
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+
+import { AGENT_SOCKET_URL } from '@e2e/fixtures/agentSocket'
+import { workflowSelectionTest as test } from '@e2e/fixtures/agentWorkflowSelectionFixture'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+
+const ORIGINAL = 'Landscape Study'
+const TARGET = 'Portrait Study'
+const PROMPT = 'Describe this workflow'
+const REPLY = 'This is the Portrait Study workflow.'
+const THREAD_ID = 'cfed3583-4ff7-4233-9674-0e4547ea9343'
+const MESSAGE_ID = 'e7e55393-1235-4c3c-807e-11bb94250404'
+
+function holdResponse() {
+  let release!: () => void
+  const promise = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { promise, release }
+}
+
+// PM-2743: https://github.com/Comfy-Org/ComfyUI_frontend/pull/24868
+test(
+  'keeps the reply on the saved tab when a send starts during workflow paging',
+  { tag: ['@cloud', '@agent'] },
+  async ({ page, workflowSelection }) => {
+    const panel = new AgentPanel(page)
+    const topbar = new Topbar(page)
+    await workflowSelection.suppressActivationNudge()
+    await panel.open()
+    await panel.close()
+
+    for (const name of [ORIGINAL, TARGET]) {
+      const saving = topbar.saveWorkflowAs(name)
+      await expect
+        .poll(() => workflowSelection.savedPaths)
+        .toContain(`workflows/${name}.json`)
+      workflowSelection.finishSave(true)
+      await saving
+      if (name === ORIGINAL) await topbar.newWorkflowButton.click()
+    }
+
+    const originalId = workflowSelection.savedWorkflowId(ORIGINAL)!
+    const targetId = workflowSelection.savedWorkflowId(TARGET)!
+    const originalTab = topbar.getWorkflowTab(ORIGINAL)
+    const targetTab = topbar.getWorkflowTab(TARGET)
+    await expect(originalTab).toBeVisible()
+    await expect(targetTab.and(topbar.getActiveTab())).toBeVisible()
+
+    let socket: WebSocketRoute | undefined
+    await page.routeWebSocket(AGENT_SOCKET_URL, (connection) => {
+      socket = connection
+    })
+    await page.route('**/api/experiment/models', (route) =>
+      route.fulfill(jsonRoute([]))
+    )
+    await page.route('**/api/agent/run-mode', (route) =>
+      route.fulfill(jsonRoute({ mode: 'ask_approval', credit_limit: null }))
+    )
+    let reply = ''
+    await page.route('**/api/agent/threads/*/messages', (route) => {
+      const request = route.request()
+      if (request.method() !== 'POST') return route.fallback()
+      const { workflow_id } = zAgentPostMessageRequest.parse(
+        request.postDataJSON()
+      )
+      reply =
+        workflow_id === targetId ? REPLY : 'I could not find Portrait Study.'
+      return route.fulfill({
+        ...jsonRoute({
+          thread_id: THREAD_ID,
+          message_id: MESSAGE_ID,
+          workflow_id: workflow_id ?? originalId
+        }),
+        status: 202
+      })
+    })
+
+    const nextPage = holdResponse()
+    const releaseRestart = holdResponse()
+    let firstPageServed = false
+    await page.route('**/api/workflows?*', async (route) => {
+      const isNextPage = new URL(route.request().url()).searchParams.has(
+        'offset'
+      )
+      if (isNextPage) {
+        await nextPage.promise
+      } else if (firstPageServed) {
+        // A restarted walk cannot catch up before the composer sends.
+        await releaseRestart.promise
+        return route.fulfill({ status: 503 })
+      } else {
+        firstPageServed = true
+      }
+      return route.fulfill(
+        jsonRoute({
+          data: [
+            { id: originalId, name: ORIGINAL },
+            ...(isNextPage ? [{ id: targetId, name: TARGET }] : [])
+          ],
+          pagination: {
+            offset: 0,
+            limit: 100,
+            total: 2,
+            has_more: !isNextPage
+          }
+        })
+      )
+    })
+
+    try {
+      const pageRequested = page.waitForRequest((request) => {
+        const url = new URL(request.url())
+        return (
+          url.pathname === '/api/workflows' && url.searchParams.has('offset')
+        )
+      })
+      await panel.open()
+      await pageRequested
+      await panel.sendMessage(PROMPT)
+      await expect(panel.userMessageBubbles).toHaveText([PROMPT])
+      nextPage.release()
+
+      // The client persists the thread id only once the turn can take frames.
+      await page.waitForFunction(
+        (threadId) =>
+          Object.entries(localStorage).some(
+            ([key, value]) =>
+              key.startsWith('Comfy.Agent.ThreadId:') && value === threadId
+          ),
+        THREAD_ID
+      )
+      if (!socket) throw new Error('Agent WebSocket was not connected')
+      const ids = { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      socket.send(
+        JSON.stringify({
+          type: 'agent_message_delta',
+          data: { ...ids, delta: reply }
+        })
+      )
+      socket.send(JSON.stringify({ type: 'agent_message_done', data: ids }))
+      await panel.expectTurnSettled()
+
+      const answer = panel.root.getByText(REPLY, { exact: true })
+      await expect(targetTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(answer).toBeVisible()
+      await originalTab.click()
+      await expect(originalTab.and(topbar.getActiveTab())).toBeVisible()
+      await expect(answer).toHaveCount(0)
+      await expect(panel.userMessageBubbles).toHaveCount(0)
+    } finally {
+      nextPage.release()
+      releaseRestart.release()
+    }
+  }
+)

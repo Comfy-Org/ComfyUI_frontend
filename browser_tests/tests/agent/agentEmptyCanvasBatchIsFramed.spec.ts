@@ -73,11 +73,10 @@ test.describe(
       }
     )
 
-    test('keeps the camera still when the pending batch is removed after switching workflows', async ({
+    test('keeps the camera still when the pending batch is removed', async ({
       page,
       agentEmptyCanvasFraming
     }) => {
-      const originalGraphId = await page.evaluate(() => window.app!.graph.id)
       await agentEmptyCanvasFraming.sendPrompt(
         'Build me an image edit workflow'
       )
@@ -86,8 +85,8 @@ test.describe(
       await agentEmptyCanvasFraming.insertTemplate()
 
       await expect
-        .poll(() => page.evaluate(() => window.app!.graph.id))
-        .not.toBe(originalGraphId)
+        .poll(() => page.evaluate(() => window.app!.graph.nodes.length))
+        .toBe(TEMPLATE_NODE_IDS.length)
       await expect(
         page.getByRole('button', { name: 'View nodes' })
       ).toBeVisible()
