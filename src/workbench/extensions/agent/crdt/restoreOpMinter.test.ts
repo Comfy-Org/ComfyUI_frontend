@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import {
+  createTestSubgraph,
+  createTestSubgraphNode
+} from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 import type { GraphOperation } from './graphOperations'
 import {
@@ -48,6 +52,7 @@ describe('attachRestoreOpMinter', () => {
   let source: TestSource
   let sink: TestSink
   let docInputs: readonly (string | undefined)[] | null
+  let docDefinitions: Set<string>
 
   /** Run `mutate` as the ChangeTracker would: inside a graph load bracket. */
   function restoreThrough(mutate: () => void): void {
@@ -62,6 +67,7 @@ describe('attachRestoreOpMinter', () => {
     restoring = true
     bound = true
     docInputs = null
+    docDefinitions = new Set()
     source = new TestSource()
     sink = new TestSink()
     graph.add(source)
@@ -74,6 +80,7 @@ describe('attachRestoreOpMinter', () => {
       enqueue: (operations) => minted.push(...operations),
       getGraph: () => graph,
       docInputNames: () => docInputs,
+      docHasSubgraphDefinition: (id) => docDefinitions.has(id),
       isRestoringState: () => restoring
     })
   })
@@ -118,6 +125,50 @@ describe('attachRestoreOpMinter', () => {
         link_type: 'IMAGE'
       }
     ])
+  })
+
+  describe('a hand-added subgraph host brought back by undo/redo', () => {
+    function restoreHost() {
+      const subgraph = createTestSubgraph({
+        rootGraph: graph,
+        inputs: [{ name: 'image', type: 'IMAGE' }]
+      })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      const host = createTestSubgraphNode(subgraph)
+      restoreThrough(() => graph.add(host))
+      return { subgraph, host }
+    }
+
+    it('sends the definition after the add_node so the document can place its inputs', () => {
+      const { subgraph, host } = restoreHost()
+
+      expect(minted).toEqual([
+        expect.objectContaining({
+          op: 'add_node',
+          node_id: String(host.id),
+          class_type: subgraph.id
+        }),
+        {
+          op: 'define_subgraph',
+          subgraph_id: subgraph.id,
+          subgraph_definition: expect.objectContaining({
+            id: subgraph.id,
+            inputs: [expect.objectContaining({ name: 'image' })]
+          })
+        }
+      ])
+    })
+
+    it('sends no definition the document already holds', () => {
+      const subgraph = createTestSubgraph({ rootGraph: graph })
+      graph.subgraphs.set(subgraph.id, subgraph)
+      docDefinitions.add(subgraph.id)
+      const host = createTestSubgraphNode(subgraph)
+
+      restoreThrough(() => graph.add(host))
+
+      expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
+    })
   })
 
   it('maps a restored link target from live slot order to document order', () => {
