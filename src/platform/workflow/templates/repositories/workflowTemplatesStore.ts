@@ -12,6 +12,7 @@ import {
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
+import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import type {
   NavGroupData,
   NavItemData
@@ -363,22 +364,38 @@ export const useWorkflowTemplatesStore = defineStore(
     /**
      * New navigation structure dynamically built from JSON categories
      */
+    const extensionNavGroup = computed<NavGroupData | undefined>(() => {
+      const extensionModules = Array.from(
+        new Set(
+          enhancedTemplates.value
+            .filter((t) => t.sourceModule !== 'default')
+            .map((t) => t.sourceModule)
+        )
+      ).sort()
+      if (extensionModules.length === 0) return undefined
+      return {
+        title: st('templateWorkflows.category.Extensions', 'Extensions'),
+        items: extensionModules.map((moduleName) => ({
+          id: `extension-${moduleName}`,
+          label: st(
+            `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
+            moduleName
+          ),
+          icon: getCategoryIcon('extensions')
+        })),
+        collapsible: true
+      }
+    })
+
     const navGroupedTemplates = computed<(NavItemData | NavGroupData)[]>(() => {
       if (!isLoaded.value) return []
 
       const items: (NavItemData | NavGroupData)[] = []
 
-      items.push({
-        id: 'all',
-        label: st('templateWorkflows.category.All', 'All Templates'),
-        icon: getCategoryIcon('all')
-      })
-
-      items.push({
-        id: 'popular',
-        label: st('templateWorkflows.category.Popular', 'Popular'),
-        icon: 'icon-[lucide--flame]'
-      })
+      for (const key of ['all', 'popular']) {
+        const item = virtualNavItem(key)
+        if (item) items.push(item)
+      }
 
       const essentialCats = coreTemplates.value.filter(
         (cat) => cat.isEssential && cat.templates.length > 0
@@ -458,53 +475,19 @@ export const useWorkflowTemplatesStore = defineStore(
         (t) => t.isPartnerNode
       ).length
 
-      if (partnerNodeCount > 0) {
-        items.push({
-          id: 'partner-nodes',
-          label: st(
-            'templateWorkflows.category.Partner Nodes',
-            'Partner Nodes'
-          ),
-          icon: 'icon-[lucide--handshake]'
-        })
-      }
+      const partnerNodesItem = virtualNavItem('partner-nodes')
+      if (partnerNodeCount > 0 && partnerNodesItem) items.push(partnerNodesItem)
 
-      const extensionCounts = enhancedTemplates.value.filter(
-        (t) => t.sourceModule !== 'default'
-      ).length
-
-      if (extensionCounts > 0) {
-        const extensionModules = Array.from(
-          new Set(
-            enhancedTemplates.value
-              .filter((t) => t.sourceModule !== 'default')
-              .map((t) => t.sourceModule)
-          )
-        ).sort()
-
-        const extensionItems: NavItemData[] = extensionModules.map(
-          (moduleName) => ({
-            id: `extension-${moduleName}`,
-            label: st(
-              `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
-              moduleName
-            ),
-            icon: getCategoryIcon('extensions')
-          })
-        )
-
-        items.push({
-          title: st('templateWorkflows.category.Extensions', 'Extensions'),
-          items: extensionItems,
-          collapsible: true
-        })
-      }
+      if (extensionNavGroup.value) items.push(extensionNavGroup.value)
 
       return items
     })
 
-    function resolveCategoryId(categoryId: string) {
-      const categoryIds = navGroupedTemplates.value.flatMap((item) =>
+    function resolveCategoryId(
+      categoryId: string,
+      sidebar: (NavItemData | NavGroupData)[] = navGroupedTemplates.value
+    ) {
+      const categoryIds = sidebar.flatMap((item) =>
         'id' in item ? item.id : item.items.map(({ id }) => id)
       )
       if (categoryIds.includes(categoryId)) return categoryId
@@ -622,6 +605,7 @@ export const useWorkflowTemplatesStore = defineStore(
     return {
       groupedTemplates,
       navGroupedTemplates,
+      extensionNavGroup,
       enhancedTemplates,
       filterTemplatesByCategory,
       resolveCategoryId,

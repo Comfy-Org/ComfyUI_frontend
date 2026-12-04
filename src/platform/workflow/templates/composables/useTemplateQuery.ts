@@ -1,6 +1,12 @@
 import { refDebounced } from '@vueuse/core'
 import { isEqual } from 'es-toolkit'
-import { computed, onScopeDispose, readonly, shallowRef, watch } from 'vue'
+import {
+  computed,
+  onScopeDispose,
+  shallowReadonly,
+  shallowRef,
+  watch
+} from 'vue'
 import type { Ref } from 'vue'
 
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
@@ -29,6 +35,7 @@ export interface TemplateQuery {
 export interface TemplatePage {
   items: CatalogTemplatesPage['items']
   total: number
+  scopeTotal?: number
   nextCursor?: string
   facets?: CatalogTemplatesPage['facets']
   logoUrls?: CatalogTemplatesPage['logoUrls']
@@ -91,6 +98,7 @@ function toPage(answer: CatalogTemplatesPage): TemplatePage {
   return {
     items: answer.items,
     total: answer.total,
+    scopeTotal: answer.scope_total,
     nextCursor: answer.next_cursor,
     facets: answer.facets,
     logoUrls: answer.logoUrls
@@ -284,5 +292,5 @@ export function useTemplateQuery(
   watch([query, locale], () => runQuery(query.value), { immediate: true })
   onScopeDispose(() => controller?.abort())
 
-  return { state: readonly(state), loadMore }
+  return { state: shallowReadonly(state), loadMore }
 }
