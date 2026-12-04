@@ -52,7 +52,7 @@ describe('Global Settings transport', () => {
     { cloud: true, openOnCloudEnabled: false, host: '' },
     { cloud: true, openOnCloudEnabled: true, host: '' },
     { cloud: false, openOnCloudEnabled: false, host: 'https://api.comfy.test' },
-    { cloud: false, openOnCloudEnabled: true, host: 'https://cloud.comfy.test' }
+    { cloud: false, openOnCloudEnabled: true, host: 'https://api.comfy.test' }
   ]
 
   it.for(hosts)(
@@ -140,6 +140,39 @@ describe('Global Settings transport', () => {
     )
   })
 
+  it.for([
+    { serverCode: 'session_revoked', code: 'SESSION_REVOKED' },
+    { serverCode: 'TOKEN_REVOKED', code: 'TOKEN_REVOKED' }
+  ])(
+    'rejects a read refused for a revoked session with $code',
+    async ({ serverCode, code }) => {
+      respondWith({ code: serverCode, message: 'revoked' }, 401)
+      await expect(getGlobalSetting(key, authHeader)).rejects.toMatchObject({
+        name: 'SessionRevokedError',
+        code
+      })
+    }
+  )
+
+  it('rejects a write refused for a revoked session the same way', async () => {
+    respondWith({ code: 'session_revoked', message: 'revoked' }, 401)
+    await expect(
+      setGlobalSetting({ key, value: true }, authHeader)
+    ).rejects.toMatchObject({ name: 'SessionRevokedError' })
+  })
+
+  it.for([
+    { name: 'a session that ended', body: { code: 'session_expired' } },
+    { name: 'a request with no session', body: { code: 'no_session' } },
+    { name: 'a refusal with no code', body: { message: 'Unauthorized' } }
+  ])('keeps the 401 for $name an ordinary failure', async ({ body }) => {
+    respondWith(body, 401)
+    await expect(getGlobalSetting(key, authHeader)).rejects.toMatchObject({
+      name: 'GlobalSettingsApiError',
+      status: 401
+    })
+  })
+
   it('surfaces rejected writes', async () => {
     respondWith(
       { code: 'INTERNAL_ERROR', message: 'Failed to store setting' },
@@ -148,6 +181,45 @@ describe('Global Settings transport', () => {
     await expect(
       setGlobalSetting({ key, value: true }, authHeader)
     ).rejects.toMatchObject({ status: 500 })
+  })
+
+  // The agent's credential off cloud is a non-expiring `X-API-KEY`. A custom
+  // header survives a cross-origin redirect where `Authorization` would be
+  // dropped, so following one would hand that key to the redirect target.
+  describe('carrying a credential through a redirect', () => {
+    it('refuses redirects on a read', async () => {
+      respondWith(stored)
+
+      await expect(getGlobalSetting(key, authHeader)).resolves.toEqual(stored)
+      expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' }),
+        false
+      )
+    })
+
+    it('refuses redirects on a write', async () => {
+      respondWith(stored)
+
+      await expect(
+        setGlobalSetting({ key, value: true }, authHeader)
+      ).resolves.toEqual(stored)
+      expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' }),
+        false
+      )
+    })
+
+    it('refuses redirects on the web session too, where the header differs but the exposure does not', async () => {
+      const send = vi.fn<WebSessionSend>(async () => Response.json(stored))
+
+      await expect(getGlobalSetting(key, send)).resolves.toEqual(stored)
+      expect(send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ redirect: 'error' })
+      )
+    })
   })
 
   describe('on the web session', () => {

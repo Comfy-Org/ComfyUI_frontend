@@ -19,8 +19,8 @@ import { t } from '@/i18n'
 import { useBillingPlans } from '@/platform/billing/subscription/composables/useBillingPlans'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { categorizeBillingApiError } from '@/platform/telemetry/utils/billingFailureCategory'
-import { createBillingPortalReporter } from '@/platform/telemetry/utils/billingPortalTelemetry'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { createBillingPortalReporter } from '@/platform/billing/utils/billingPortalTelemetry'
 import type {
   BillingBalanceResponse,
   BillingStatusResponse,
@@ -54,6 +54,7 @@ import type {
   BillingActions,
   BillingPortalOutcome,
   BillingState,
+  BillingStatusReadOptions,
   SubscriptionInfo
 } from '@/platform/billing/composables/types'
 
@@ -259,6 +260,8 @@ export function useWorkspaceBilling(): WorkspaceBilling {
       effectiveBalanceMicros:
         data.effective_balance_micros ?? data.amount_micros,
       effectiveBalanceAuthoritative: data.effective_balance_authoritative,
+      pendingChargesCents:
+        data.pending_charges_cents ?? data.pending_charges_micros,
       prepaidBalanceMicros: data.prepaid_balance_micros ?? 0,
       cloudCreditBalanceMicros: data.cloud_credit_balance_micros ?? 0,
       cloudCreditDisplayBalanceCents: data.cloud_credit_display_balance_cents,
@@ -374,7 +377,16 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     return adoption
   }
 
-  async function fetchStatus(): Promise<void> {
+  function adoptStatus(status: BillingStatusResponse): void {
+    seatCapacity.value = seatCapacityFrom(status)
+    statusData.value = status
+    statusReadAuthoritative.value = true
+    adoption = resumePendingOperation(status)
+  }
+
+  async function fetchStatusFresh(
+    options?: BillingStatusReadOptions
+  ): Promise<boolean> {
     adoption = Promise.resolve(false)
     const requestId = ++latestBillingReadIds.status
     const workspaceId = workspaceStore.activeWorkspace?.id
@@ -383,18 +395,16 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     error.value = null
     try {
       const status = rail
-        ? await readOnRail(rail.readStatus, 'getBillingStatus')
+        ? await readOnRail(() => rail.readStatus(options), 'getBillingStatus')
         : await billingApi.getBillingStatus()
       if (
         status === undefined ||
         isStaleBillingRead('status', requestId, workspaceId)
       )
-        return
+        return false
 
-      seatCapacity.value = seatCapacityFrom(status)
-      statusData.value = status
-      statusReadAuthoritative.value = true
-      adoption = resumePendingOperation(status)
+      adoptStatus(status)
+      return true
     } catch (err) {
       if (requestId === latestBillingReadIds.status) {
         statusReadAuthoritative.value = false
@@ -407,7 +417,15 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     }
   }
 
-  async function fetchBalance(): Promise<void> {
+  async function fetchStatus(
+    options?: BillingStatusReadOptions
+  ): Promise<void> {
+    await fetchStatusFresh(options)
+  }
+
+  async function fetchBalance(
+    options?: BillingStatusReadOptions
+  ): Promise<void> {
     const requestId = ++latestBillingReadIds.balance
     const workspaceId = workspaceStore.activeWorkspace?.id
     const rail: BillingReadRail | null = useBillingReadRail()
@@ -415,7 +433,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     error.value = null
     try {
       const balance = rail
-        ? await readOnRail(rail.readBalance, 'getBillingBalance')
+        ? await readOnRail(() => rail.readBalance(options), 'getBillingBalance')
         : await billingApi.getBillingBalance()
       if (
         balance !== undefined &&
@@ -886,6 +904,7 @@ export function useWorkspaceBilling(): WorkspaceBilling {
     // Actions
     initialize,
     fetchStatus,
+    fetchStatusFresh,
     fetchBalance,
     subscribe,
     previewSubscribe,

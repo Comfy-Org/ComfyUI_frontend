@@ -28,11 +28,7 @@ import {
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
 import type { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
-import {
-  agentTest,
-  bootAgentApp,
-  mockWorkflowPersistence
-} from '@e2e/fixtures/agentPanelFixture'
+import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -42,6 +38,7 @@ import {
   announceHandledAgentFrames
 } from '@e2e/fixtures/agentSocket'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
 import type {
   ClientDocFrame,
   HumanOpsHost
@@ -52,9 +49,9 @@ import { TestIds } from '@e2e/fixtures/selectors'
 import type {
   AgentConversation,
   AgentConversationTurn,
-  RecordedGraphOperation,
   RecordedWsEvent
 } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { loadAgentConversation } from '@e2e/fixtures/data/agent/agentConversation'
 import {
   agentHumanAddBlueprint,
@@ -215,12 +212,16 @@ interface DroppedWorkflowScope {
   graphId: string
 }
 
-type WorkflowTarget = 'saved-via-picker' | 'unsaved-draft'
-
 interface ReplayResponseOptions {
   beforeFirstGraphOps?: () => Promise<void>
   beforeGraphOps?: (ops: readonly RecordedGraphOperation[]) => Promise<void>
   waitForGraphOpsDelivery?: (ops: readonly RecordedGraphOperation[]) => boolean
+  /**
+   * Apply graph ops to the host document without sending their frames, as a
+   * host does for a client that is not subscribed. The page then only sees
+   * them through a later subscribe catch-up.
+   */
+  withholdGraphOpsFrames?: boolean
 }
 
 export class AgentConversationHarness {
@@ -252,8 +253,7 @@ export class AgentConversationHarness {
     readonly replayTiming: ReplayTiming,
     caseId: string,
     private readonly extraNodeDefs: Record<string, ComfyNodeDef> = {},
-    humanOpsHost: HumanOpsHost = 'hold',
-    private readonly workflowTarget: WorkflowTarget = 'saved-via-picker'
+    humanOpsHost: HumanOpsHost = 'hold'
   ) {
     const { workflow } = conversation
     this.host = new HostDoc(workflow.id, workflow.seed, workflow.catalog)
@@ -350,29 +350,22 @@ export class AgentConversationHarness {
     ).filter((type) => !this.displayNames.has(type))
     if (unregistered.length > 0)
       throw new Error(
-        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/README.md, "Replay coverage for agent bug fixes")`
+        `${this.page.url()} serves no node definitions for ${unregistered.join(', ')}; the replay needs a ComfyUI backend behind the dev server (browser_tests/fixtures/data/agent/README.md, "Replaying")`
       )
 
     await loadSeedIntoActiveTab(this.page, this.conversation.workflow.seed)
     await new AgentPanel(this.page).open(PANEL_MOUNT_TIMEOUT)
-    if (this.workflowTarget === 'saved-via-picker')
-      await this.selectWorkflowTarget()
-  }
-
-  private async selectWorkflowTarget(name = 'Unsaved Workflow'): Promise<void> {
-    await mockWorkflowPersistence(this.page, this.conversation.workflow.id)
-    const picker = this.panel.getByRole('button', {
-      name: enMessages.agent.switchWorkflow
-    })
-    await picker.click()
-    await this.page.getByRole('menuitemradio', { name, exact: true }).click()
-    await expect(picker).toHaveText(name)
   }
 
   async persistSavedWorkflow(): Promise<void> {
     this.savedWorkflow = await mockSavedWorkflowPersistence(
       this.page,
       this.conversation.workflow.id
+    )
+    await mockAgentSavedWorkflowSidebarFile(
+      this.page,
+      this.conversation.workflow.id,
+      this.savedWorkflow
     )
   }
 
@@ -463,10 +456,13 @@ export class AgentConversationHarness {
     const { content } = this.conversation.turns[turn].request
     await this.composer.fill(content)
     await this.panel.getByRole('button', { name: SEND_LABEL }).click()
-    // Replay frames are dropped until the page has applied the ack's thread id.
-    // useAgentSession records the user turn straight after storing that id, so
-    // the rendered turn says the ack landed without reading private storage.
+    // Replay frames are buffered until the page has applied the ack's thread id,
+    // and canvas catch-up baselines start right before POST /messages. Waiting
+    // for the posted turn and its cleared spinner proves the ack landed before
+    // replayResponse starts emitting server/canvas frames.
+    await expect.poll(() => this.postedTurns).toBeGreaterThanOrEqual(turn + 1)
     await expect(this.panel.getByText(content).first()).toBeVisible()
+    await expect(this.panel.getByTestId('pending-send-spinner')).toHaveCount(0)
   }
 
   private async waitForRecordedOffset(
@@ -500,10 +496,12 @@ export class AgentConversationHarness {
         await this.hostSocket.waitForSubscribe()
         if (index === firstGraphOps) await options.beforeFirstGraphOps?.()
         await options.beforeGraphOps?.(entry.ops)
-        await this.sendHostFrame(
-          this.host.apply(entry.ops),
-          options.waitForGraphOpsDelivery?.(entry.ops) === true
-        )
+        if (options.withholdGraphOpsFrames) this.host.apply(entry.ops)
+        else
+          await this.sendHostFrame(
+            this.host.apply(entry.ops),
+            options.waitForGraphOpsDelivery?.(entry.ops) === true
+          )
         for (const id of Object.keys(this.host.graph().nodes))
           this.seenIds.add(id)
       }
@@ -581,23 +579,29 @@ export class AgentConversationHarness {
     ).toHaveCount(0)
   }
 
+  private recordWidgetOp(
+    graph: ReturnType<HostDoc['graph']>,
+    op: RecordedGraphOperation,
+    latest: Map<string, RecordedWidgetValue>
+  ): void {
+    if (op.op !== 'set_widget' || typeof op.widget !== 'string') return
+    const nodeId = String(op.node_id)
+    const widget = op.widget
+    const widgets = graph.nodes[nodeId]?.widgets as
+      | Record<string, unknown>
+      | undefined
+    const value = widgets?.[widget]
+    if (typeof value === 'string' || typeof value === 'number')
+      latest.set(`${nodeId}/${widget}`, { nodeId, widget, value })
+  }
+
   // Last write wins per widget; the rendered control shows only the final value.
   private recordedWidgetValues(throughTurn: number): RecordedWidgetValue[] {
     const graph = this.host.graph()
     const latest = new Map<string, RecordedWidgetValue>()
     for (const entry of this.entries(throughTurn)) {
       if (entry.kind !== 'graph_ops') continue
-      for (const op of entry.ops) {
-        if (op.op !== 'set_widget' || typeof op.widget !== 'string') continue
-        const nodeId = String(op.node_id)
-        const widget = op.widget
-        const widgets = graph.nodes[nodeId]?.widgets as
-          | Record<string, unknown>
-          | undefined
-        const value = widgets?.[widget]
-        if (typeof value === 'string' || typeof value === 'number')
-          latest.set(`${nodeId}/${widget}`, { nodeId, widget, value })
-      }
+      for (const op of entry.ops) this.recordWidgetOp(graph, op, latest)
     }
     return [...latest.values()]
   }
@@ -857,7 +861,7 @@ export class AgentConversationHarness {
     return this.hostSocket.clientDocFrames()
   }
 
-  async activateEmptyWorkflow(workflowId: string, name: string): Promise<void> {
+  private addEmptyWorkflow(workflowId: string): void {
     const seed = structuredClone(this.conversation.workflow.seed)
     seed.nodes = []
     seed.links = []
@@ -866,6 +870,39 @@ export class AgentConversationHarness {
       workflowId,
       new HostDoc(workflowId, seed, this.conversation.workflow.catalog)
     )
+  }
+
+  /** Opens an empty workflow whose first subscribe ack is held. */
+  async activateEmptyWorkflowBeforeSubscribeAck(
+    workflowId: string,
+    name: string
+  ): Promise<void> {
+    this.addEmptyWorkflow(workflowId)
+    await this.activateWorkflowBeforeSubscribeAck(workflowId, name)
+  }
+
+  /** Makes an open workflow's tab active and holds its subscribe ack. */
+  async activateWorkflowBeforeSubscribeAck(
+    workflowId: string,
+    name: string
+  ): Promise<void> {
+    this.hostSocket.pauseSubscribes(workflowId)
+    const subscribesSent = () =>
+      this.clientDocFrames().filter(
+        (frame) =>
+          frame.type === 'doc_subscribe' && frame.workflowId === workflowId
+      ).length
+    const sent = subscribesSent()
+    this.hostSocket.send({
+      type: 'agent_active_tab',
+      data: { workflow_id: workflowId, name }
+    })
+    await expect(this.topbar.getActiveTab()).toContainText(name)
+    await expect.poll(subscribesSent).toBeGreaterThanOrEqual(sent + 1)
+  }
+
+  async activateEmptyWorkflow(workflowId: string, name: string): Promise<void> {
+    this.addEmptyWorkflow(workflowId)
     const subscribes = this.subscribeCount(workflowId)
     this.hostSocket.send({
       type: 'agent_active_tab',
@@ -1020,12 +1057,22 @@ export class AgentConversationHarness {
 
   // Rises once per follower subscribe; a tab return re-subscribes and the
   // host answers with the catch-up frame this counter has just sent.
+  /** How many turns the page has posted to the Agent so far. */
+  postedTurnCount(): number {
+    return this.postedTurns
+  }
+
   subscribeCount(workflowId?: string): number {
     return this.hostSocket.subscribeCount(workflowId)
   }
 
   humanOpFrames(): ClientDocFrame[] {
     return this.clientDocFrames().filter((frame) => frame.type === 'doc_ops')
+  }
+
+  /** Every op this client has sent so far, in frame order, as `op:node_id`. */
+  humanOps(): string[] {
+    return this.humanOpFrames().flatMap((frame) => frame.ops)
   }
 
   async humanAddNodeBaseVersion(
@@ -1157,20 +1204,15 @@ export class AgentConversationHarness {
     return this.lastAddGhosted
   }
 
-  // Records the live node set the moment a tab's canvas finishes rebuilding,
-  // and every node the live graph drops afterwards, so a node present after
-  // configure() and gone later is distinguishable from one never rebuilt.
   installTabSwitchObserver(): Promise<void> {
     return this.page.evaluate(() => {
-      const lens: TabSwitchLens = { afterConfigure: [], removed: [] }
+      const lens: TabSwitchLens = { afterLoad: [], removed: [] }
       window.__tabSwitchLens = lens
       const app = window.app!
       app.registerExtension({
         name: 'TabSwitchLens',
-        afterConfigureGraph() {
-          lens.afterConfigure.push(
-            app.graph.nodes.map((node) => String(node.id))
-          )
+        afterLoadGraph() {
+          lens.afterLoad.push(app.graph.nodes.map((node) => String(node.id)))
         }
       })
       app.rootGraph.events.addEventListener('node:removed', (event) => {
@@ -1316,7 +1358,9 @@ export class AgentConversationHarness {
     await settings.setSetting('Comfy.Workflow.Persist', persist)
     await settings.setSetting('Comfy.Window.UnloadConfirmation', confirm)
     await expect(this.panel).toBeVisible({ timeout: PANEL_MOUNT_TIMEOUT })
-    await this.selectWorkflowTarget()
+    await this.panel
+      .getByRole('button', { name: enMessages.agent.newChat })
+      .click()
   }
 
   // A reload that carries the canvas over the way the app's own persistence
@@ -1331,11 +1375,9 @@ export class AgentConversationHarness {
     await this.comfyPage.workflow.newBlankWorkflow()
     await this.comfyPage.workflow.loadGraphData(graph)
     await expect(this.panel).toBeVisible({ timeout: PANEL_MOUNT_TIMEOUT })
-    const name = await this.topbar
-      .getActiveTab()
-      .locator('.workflow-label')
-      .innerText()
-    await this.selectWorkflowTarget(name)
+    await this.panel
+      .getByRole('button', { name: enMessages.agent.newChat })
+      .click()
   }
 
   // Sends one more doc_update that resyncs `widget` on `nodeId` to its
@@ -1546,7 +1588,6 @@ interface ConversationFixtures {
   // Node definitions this case needs beyond the recorded core subset.
   extraNodeDefs: Record<string, ComfyNodeDef>
   humanOpsHost: HumanOpsHost
-  workflowTarget: WorkflowTarget
   // Assets the boot mock serves for every /api/assets query, so combo widgets
   // loaded with the seed already see them.
   bootAssets: ListAssetsResponse
@@ -1566,7 +1607,6 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
   replayTiming: [defaultReplayTiming(), { option: true }],
   extraNodeDefs: [{}, { option: true }],
   humanOpsHost: ['hold', { option: true }],
-  workflowTarget: ['saved-via-picker', { option: true }],
   bootAssets: [{ assets: [], total: 0, has_more: false }, { option: true }],
   telemetryEnabled: [false, { option: true }],
   seedPassthrough: [{}, { option: true }],
@@ -1587,7 +1627,6 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       replayTiming,
       extraNodeDefs,
       humanOpsHost,
-      workflowTarget,
       bootAssets,
       telemetryEnabled,
       crdtDebugEnabled,
@@ -1615,8 +1654,7 @@ export const agentConversationTest = agentTest.extend<ConversationFixtures>({
       replayTiming,
       conversationCase,
       extraNodeDefs,
-      humanOpsHost,
-      workflowTarget
+      humanOpsHost
     )
     await harness.boot(
       agentFlagEnabled,

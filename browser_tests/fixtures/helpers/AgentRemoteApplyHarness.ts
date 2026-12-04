@@ -20,7 +20,7 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/agentConversation'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { catalog, emptySeed } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -140,10 +140,9 @@ export class AgentRemoteApplyHarness {
     await mockWorkflowPersistence(page, WORKFLOW_ID)
   }
 
-  /** Opens the panel and points the composer at the canvas tab. */
+  /** Opens the panel on the active canvas tab. */
   async openAndTarget(): Promise<void> {
     await this.agentPanel.open()
-    await this.agentPanel.selectWorkflow()
   }
 
   /**

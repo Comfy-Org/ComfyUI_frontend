@@ -7,11 +7,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useAuthDialogs } from '@/composables/auth/useAuthDialogs'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
 import { AuthStoreError, useAuthStore } from '@/stores/authStore'
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   AuthCredential,
   AuthHeader,
@@ -22,12 +26,15 @@ import {
   agentSocketAuthParams,
   ensureSignedIn,
   agentSettingsAuthHeader,
+  agentSettingsCredentialRail,
+  hasAgentCredential,
   peekLastAgentCredential,
   withAgentAuth
 } from './agentAuth'
 
 beforeEach(() => {
   distribution.isCloud = false
+  localStorage.removeItem('comfy_api_key')
 })
 
 function userHeader(header: AuthHeader | null): void {
@@ -47,6 +54,25 @@ function storedApiKey(key: string): void {
   vi.spyOn(useApiKeyAuthStore(), 'getAuthHeader').mockReturnValue({
     'X-API-KEY': key
   })
+}
+
+type CreateCustomerResponse = Awaited<
+  ReturnType<ReturnType<typeof useAuthStore>['createCustomer']>
+>
+
+function validationPending(): () => Promise<void> {
+  let resolveValidation: (value: CreateCustomerResponse) => void = () => {}
+  vi.spyOn(useAuthStore(), 'createCustomer').mockReturnValue(
+    new Promise((resolve) => {
+      resolveValidation = resolve
+    })
+  )
+  return async () => {
+    resolveValidation({ id: 'api-key-user' })
+    await vi.waitFor(() =>
+      expect(useApiKeyAuthStore().isAuthenticated).toBe(true)
+    )
+  }
 }
 
 function signInPersonal(): void {
@@ -119,6 +145,47 @@ describe('agentSettingsAuthHeader', () => {
     )
 
     await expect(agentSettingsAuthHeader()).resolves.toBeNull()
+  })
+})
+
+describe('hasAgentCredential', () => {
+  it('is false with no account and no stored key, which is what opens the sign-in dialog', () => {
+    expect(hasAgentCredential()).toBe(false)
+  })
+
+  it('is true for a signed-in account', () => {
+    Object.assign(useAuthStore(), { isAuthenticated: true })
+
+    expect(hasAgentCredential()).toBe(true)
+  })
+
+  it('is true for a stored API key with no account', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-persisted')
+    const keys = useApiKeyAuthStore()
+
+    try {
+      expect(keys.getAuthHeader()).toEqual({
+        'X-API-KEY': 'comfyui-persisted'
+      })
+      expect(hasAgentCredential()).toBe(true)
+    } finally {
+      await finishValidation()
+    }
+  })
+
+  it('is true for a persisted key still validating, while the credential is not', async () => {
+    const finishValidation = validationPending()
+    localStorage.setItem('comfy_api_key', 'comfyui-unvalidated')
+    const keys = useApiKeyAuthStore()
+
+    try {
+      expect(keys.isAuthenticated).toBe(false)
+      expect(hasAgentCredential()).toBe(true)
+      await expect(agentSettingsAuthHeader()).resolves.toBeNull()
+    } finally {
+      await finishValidation()
+    }
   })
 })
 
@@ -332,6 +399,27 @@ describe('ensureSignedIn', () => {
     await expect(ensureSignedIn()).resolves.toBe(false)
   })
 
+  it('reports the failure that kept the sign-in dialog from opening', async () => {
+    const failure = new Error('chunk failed')
+    userHeader(null)
+    vi.mocked(useAuthDialogs().showSignInDialog).mockRejectedValue(failure)
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(reportError).toHaveBeenCalledWith(failure, {
+      surface: 'agent',
+      errorType: 'failure_opening_agent_sign_in_dialog',
+      level: 'warning'
+    })
+  })
+
+  it('does not report when the user simply declines to sign in', async () => {
+    userHeader(null)
+    vi.mocked(useAuthDialogs().showSignInDialog).mockResolvedValue(false)
+
+    await expect(ensureSignedIn()).resolves.toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it.for([
     { mode: 'development', proxyCredential: 'true', asks: false },
     { mode: 'development', proxyCredential: '', asks: true },
@@ -350,4 +438,37 @@ describe('ensureSignedIn', () => {
       )
     }
   )
+})
+
+describe('agentSettingsCredentialRail', () => {
+  it('names the signed-out rail off Cloud without an account', () => {
+    expect(agentSettingsCredentialRail()).toBe('signed_out')
+  })
+
+  it('names the workspace token rail for a signed-in local account', () => {
+    signInPersonal()
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
+
+  it('names the API key rail when only a stored key signs the tab in', () => {
+    storedApiKey('stored-key')
+    expect(agentSettingsCredentialRail()).toBe('api_key')
+  })
+
+  it('names the workspace token rail on Cloud even with a web session provider', () => {
+    distribution.isCloud = true
+    const restore = provideWebSessionRequests(
+      fromPartial<WebSessionRequests>({})
+    )
+    try {
+      expect(agentSettingsCredentialRail()).toBe('workspace_token')
+    } finally {
+      restore()
+    }
+  })
+
+  it('names the workspace token rail on Cloud', () => {
+    distribution.isCloud = true
+    expect(agentSettingsCredentialRail()).toBe('workspace_token')
+  })
 })

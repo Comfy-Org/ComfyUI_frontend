@@ -4,13 +4,16 @@ import type {
   AgentErrorContextScope,
   AgentErrorProblem
 } from '@/platform/workflowErrors/agentErrorContext'
+import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
 const CATEGORY_LABELS: Record<AgentErrorCategory, string> = {
   missing_model: 'Missing model',
   missing_media: 'Missing media',
   missing_node: 'Missing node',
   validation: 'Validation error',
-  execution_failure: 'Execution failure'
+  execution_failure: 'Execution failure',
+  search_no_results: 'No search results',
+  download_failure: 'Download failure'
 }
 
 const SCOPE_NOTES: Record<AgentErrorContextScope, string> = {
@@ -30,6 +33,9 @@ const GUIDANCE =
   'Re-check the current graph state before proposing changes, distinguish stale errors from current problems, ' +
   'and do not treat passing graph validation as resolving missing assets, inputs, or runtime failures. ' +
   'Ask me for any file or decision you cannot supply automatically.'
+
+const REF_GUIDANCE =
+  'A Ref line names the error catalog id and, when known, the failed job id; look that job up rather than guessing which run failed.'
 
 function dataText(value: string): string {
   return value.replaceAll(FENCE, "'''")
@@ -51,6 +57,17 @@ function formatNodeReference(problem: AgentErrorProblem): string {
   return singleLine(parts.join(', '))
 }
 
+function formatProblemRef(problem: AgentErrorProblem): string | undefined {
+  if (!problem.catalogId && !problem.jobId) return undefined
+  const ref = {
+    catalog_id: problem.catalogId || undefined,
+    job_id: problem.jobId || undefined,
+    node_id: problem.nodeId || undefined,
+    node_type: problem.nodeType?.slice(0, MAX_LINE_LENGTH) || undefined
+  }
+  return `   Ref: ${dataText(JSON.stringify(ref))}`
+}
+
 function truncateDetails(details: string): string {
   const trimmed = details.trim()
   if (trimmed.length <= MAX_PROBLEM_DETAILS_LENGTH) return trimmed
@@ -65,6 +82,8 @@ function formatProblem(problem: AgentErrorProblem, index: number): string {
     }`,
     `   ${singleLine(problem.message)}`
   ]
+  const ref = formatProblemRef(problem)
+  if (ref) lines.push(ref)
   if (problem.details?.trim()) {
     const details = dataText(truncateDetails(problem.details)).replaceAll(
       '\n',
@@ -80,9 +99,10 @@ export function formatAgentErrorContext(
   userText = ''
 ): string {
   const header: string[] = [
-    `I need help with ${context.count} workflow ${
-      context.count === 1 ? 'issue' : 'issues'
-    } (${SCOPE_NOTES[context.scope]}).`
+    (context.entryPoint && ENTRY_POINTS[context.entryPoint].intro) ??
+      `I need help with ${context.count} workflow ${
+        context.count === 1 ? 'issue' : 'issues'
+      } (${SCOPE_NOTES[context.scope ?? 'all']}).`
   ]
   const workflowLine = context.workflowName?.trim()
     ? [`Workflow: ${singleLine(context.workflowName)}`]
@@ -90,6 +110,7 @@ export function formatAgentErrorContext(
 
   const listed = context.problems.slice(0, MAX_LISTED_PROBLEMS)
   const omitted = context.problems.length - listed.length
+  const hasRef = listed.some((problem) => problem.catalogId || problem.jobId)
   const block = [
     ...header,
     '',
@@ -100,7 +121,7 @@ export function formatAgentErrorContext(
     ...(omitted > 0 ? [`${omitted} more problems not listed`] : []),
     FENCE,
     '',
-    GUIDANCE
+    hasRef ? `${GUIDANCE} ${REF_GUIDANCE}` : GUIDANCE
   ].join('\n')
 
   return userText ? `${userText}\n\n${block}` : block

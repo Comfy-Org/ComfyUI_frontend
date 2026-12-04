@@ -12,7 +12,10 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import { useApp } from '@/scripts/appInstance'
 import { isCloud } from '@/platform/distribution/types'
-import { useBootDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
+import {
+  useBootBuildName,
+  useBootDeploymentLabel
+} from '@/platform/workspace/composables/useDeploymentLabels'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
@@ -308,6 +311,7 @@ export function useErrorGroups(
 
   const errorClassification = useErrorClassification()
   const deploymentLabel = isCloud ? useBootDeploymentLabel() : undefined
+  const buildLabel = isCloud ? useBootBuildName() : undefined
 
   const selectedNodeInfo = computed(() => {
     const rootGraph = useApp().rootGraphOrUndefined
@@ -547,9 +551,10 @@ export function useErrorGroups(
     if (filterBySelection && !nodeId) return
     const cataloguedError = {
       message: `${error.exception_type}: ${error.exception_message}`,
-      details: error.traceback.join('\n'),
+      details: error.traceback?.join('\n'),
       isRuntimeError: true,
       exceptionType: error.exception_type,
+      jobId: error.prompt_id,
       ...resolveRunErrorMessage({
         kind: 'execution',
         error,
@@ -772,7 +777,8 @@ export function useErrorGroups(
           nodeTypes: error.nodeTypes,
           count: packCount,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       })
     }
@@ -803,7 +809,8 @@ export function useErrorGroups(
           groups: missingModelGroups.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]
@@ -917,7 +924,8 @@ export function useErrorGroups(
           groups: missingModelGroupsForSelection.value,
           count,
           isCloud,
-          deploymentLabel: deploymentLabel?.value
+          deploymentLabel: deploymentLabel?.value,
+          buildLabel: buildLabel?.value
         })
       }
     ]

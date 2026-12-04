@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-import RunModePopover from './RunModePopover.vue'
+import ComposerModelRunControl from './ComposerModelRunControl.vue'
 
 const {
   editing,
@@ -13,6 +13,7 @@ const {
   shortcut,
   blockedReason,
   ariaDisabled,
+  cancelEditDisabled,
   disabled
 } = defineProps<{
   editing: boolean
@@ -22,6 +23,7 @@ const {
   shortcut?: string
   blockedReason?: string
   ariaDisabled?: boolean
+  cancelEditDisabled?: boolean
   disabled: boolean
 }>()
 
@@ -34,14 +36,15 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div class="flex items-center gap-1">
-    <RunModePopover />
+  <div class="flex min-w-0 items-center gap-1">
+    <ComposerModelRunControl />
     <Button
       v-show="editing"
       type="button"
       variant="muted-textonly"
       size="sm"
       :aria-label="t('agent.queue.cancelEdit')"
+      :disabled="cancelEditDisabled"
       @click="emit('cancelEdit')"
     >
       {{ t('agent.queue.cancelEdit') }}
