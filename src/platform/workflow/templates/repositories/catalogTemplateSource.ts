@@ -22,18 +22,18 @@ export function catalogTemplatesEndpoint(): string {
 
 type EndpointQuery = ListCatalogTemplatesData['query']
 
-type CatalogTemplateQuery = Omit<
+export type CatalogTemplateQuery = Omit<
   EndpointQuery,
   'surface' | 'view' | 'locale' | 'comfyui_version' | 'distribution'
 >
 
-type CatalogLocale = NonNullable<EndpointQuery['locale']>
+export type CatalogLocale = NonNullable<EndpointQuery['locale']>
 
-type CatalogFetchFailure =
+export type CatalogFetchFailure =
   | { reason: 'timeout' | 'offline' | 'parse' | 'aborted' }
   | { reason: 'http'; status: number }
 
-type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
+export type CatalogTemplatesPage = z.output<typeof zCatalogTemplatesPage>
 type CatalogTemplatesFullList = z.output<typeof zCatalogTemplatesFullList>
 
 type CatalogFetchResult<T> =
