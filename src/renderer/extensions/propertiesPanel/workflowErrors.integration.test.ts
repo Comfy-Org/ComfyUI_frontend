@@ -12,7 +12,7 @@ import {
   onTestFinished,
   vi
 } from 'vitest'
-import { defineComponent, nextTick, provide } from 'vue'
+import { defineComponent, nextTick, provide, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { testI18n } from '@/utils/__tests__/testI18n'
@@ -48,6 +48,8 @@ import {
 } from '@/utils/__tests__/nodeErrorHelpers'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
 
 import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
@@ -176,7 +178,7 @@ function seedTwoErrorGroups(pinia: Pinia) {
   })
 }
 
-function renderList(pinia: Pinia) {
+function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
   const router = createRouter({
     history: createMemoryHistory(),
@@ -186,6 +188,7 @@ function renderList(pinia: Pinia) {
     components: { ErrorGroupList },
     setup() {
       provide(WorkflowErrorManagerKey, createWorkflowErrorManager())
+      if (askAgentPort) provide(AskAgentPortKey, askAgentPort)
       const { selectedItems } = storeToRefs(useCanvasStore(pinia))
       const { focusNode } = useFocusNode()
       return { selectedItems, focusNode }
@@ -450,7 +453,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         within(hero).queryByText(
-          "Add these to production's build on Platform, then deploy a new version."
+          'Add these to video-minimax-h3 copy, then deploy a new version.'
         ) !== null
       ).toBe(sendsToBuild)
       expect(
@@ -500,9 +503,23 @@ describe('ErrorGroupList selection emphasis', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('names the deployment in the summary as its owner wrote it', () => {
+  it('names the Build in the summary as its owner wrote it', () => {
     const hero = showMissingModelOn({
       ...production,
+      build_name: "R&D's studio"
+    })
+
+    expect(
+      within(hero).getByText(
+        "Add these to R&D's studio, then deploy a new version."
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('names the deployment in the summary when its Build has no name', () => {
+    const hero = showMissingModelOn({
+      ...production,
+      build_name: '  ',
       deployment_name: "R&D's studio"
     })
 
@@ -551,6 +568,28 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(
       within(hero).getByRole('button', { name: 'Set up a Custom Build' })
     ).toBeInTheDocument()
+  })
+
+  it('puts Ask agent beside Set up a Custom Build, leaving the title and description full width', () => {
+    renderList(showMissingCustomNodesOnComfyCloud(), {
+      canAskAgent: ref(true),
+      askAgentAboutIssues: vi.fn(() => Promise.resolve())
+    })
+
+    const actions = screen.getByTestId('errors-summary-custom-deployment')
+    expect(
+      within(actions).getByRole('button', { name: 'Set up a Custom Build' })
+    ).toBeInTheDocument()
+    expect(
+      within(actions).getByTestId('error-card-ask-agent')
+    ).toBeInTheDocument()
+    expect(screen.getAllByTestId('error-card-ask-agent')).toHaveLength(1)
+    expect(screen.getByTestId('errors-summary-title')).toHaveTextContent(
+      'Setup required'
+    )
+    expect(screen.getByTestId('errors-summary-description')).toHaveTextContent(
+      "Comfy Cloud doesn't have these custom nodes"
+    )
   })
 
   it('keeps the general setup line beside the offer when other setup is also missing', () => {
