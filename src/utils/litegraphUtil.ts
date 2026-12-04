@@ -70,7 +70,6 @@ export function isVideoOutput(
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
-  // Merged outputs can hold null entries at runtime despite the schema type.
   const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
     img?.filename?.endsWith('.webp')
   )
