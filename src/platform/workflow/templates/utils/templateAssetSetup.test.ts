@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 
 import {
   needsTemplateAssetSetup,
@@ -13,12 +16,84 @@ vi.mock(import('@/utils/envUtil'), () => ({
   isSelfHostedBrowser: () => env.selfHosted
 }))
 
+const SAMPLE = 'kitten.png'
+const SOURCE_REVISION = '0123456789abcdef0123456789abcdef01234567'
+
+type Availability = Pick<ResolvedTemplateModelAvailability, 'status'>
+
 function prepared(): PreparedWorkflowTemplate {
   return {
     id: 'flux',
     sourceModule: 'default',
-    data: { json: {}, strict: false }
-  } as unknown as PreparedWorkflowTemplate
+    workflowName: 'Flux',
+    controller: new AbortController(),
+    data: {
+      json: { version: 0.4, nodes: [] },
+      strict: false,
+      template: undefined
+    }
+  }
+}
+
+function strictWithSample(): PreparedWorkflowTemplate {
+  const json: ComfyWorkflowJSON = {
+    version: 0.4,
+    last_node_id: 7,
+    last_link_id: 0,
+    links: [],
+    nodes: [
+      {
+        id: 7,
+        type: 'LoadImage',
+        pos: [0, 0],
+        size: [300, 200],
+        flags: {},
+        order: 0,
+        mode: 0,
+        properties: {},
+        widgets_values: [SAMPLE, 'image'],
+        widgets_values_named: { image: SAMPLE, upload: 'image' }
+      }
+    ]
+  }
+  return {
+    ...prepared(),
+    data: {
+      strict: true,
+      json,
+      template: {
+        name: 'flux',
+        mediaType: 'image',
+        mediaSubtype: 'webp',
+        description: '',
+        sourceModule: 'default',
+        io: {
+          inputs: [
+            {
+              nodeId: 7,
+              nodeType: 'LoadImage',
+              file: SAMPLE,
+              mediaType: 'image',
+              sourceRevision: SOURCE_REVISION
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+
+function inputAsset(
+  availability: ComfyTemplateInputAsset['availability'],
+  filename = SAMPLE
+): ComfyTemplateInputAsset {
+  return {
+    assetId: filename,
+    filename,
+    mediaType: 'image',
+    previewUrl: `https://example.com/${filename}`,
+    availability
+  }
 }
 
 describe('offersTemplateAssetChoice', () => {
@@ -37,27 +112,39 @@ describe('offersTemplateAssetChoice', () => {
 })
 
 describe('needsTemplateAssetSetup', () => {
+  const available: Availability[] = [{ status: 'installed' }]
+
   it('is false when every model and input asset is present', () => {
     expect(
-      needsTemplateAssetSetup(
-        prepared(),
-        [{ status: 'available' }] as never,
-        [{ availability: 'available' }] as never
-      )
+      needsTemplateAssetSetup(prepared(), available, [
+        inputAsset('present', 'other.png')
+      ])
     ).toBe(false)
   })
 
   it('is true when a model is missing', () => {
     expect(
-      needsTemplateAssetSetup(prepared(), [{ status: 'missing' }] as never, [])
+      needsTemplateAssetSetup(prepared(), [{ status: 'missing' }], [])
     ).toBe(true)
   })
 
   it('is true when an input asset is missing', () => {
     expect(
-      needsTemplateAssetSetup(prepared(), [], [
-        { availability: 'missing' }
-      ] as never)
+      needsTemplateAssetSetup(prepared(), [], [inputAsset('missing')])
     ).toBe(true)
+  })
+
+  it('is true when a strict template would still fetch a declared sample input', () => {
+    expect(needsTemplateAssetSetup(strictWithSample(), available, [])).toBe(
+      true
+    )
+  })
+
+  it('is false when the declared sample input is already present', () => {
+    expect(
+      needsTemplateAssetSetup(strictWithSample(), available, [
+        inputAsset('present')
+      ])
+    ).toBe(false)
   })
 })

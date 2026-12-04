@@ -122,7 +122,6 @@ import { sameTarget } from './search/startScreenResults'
 import { resultOptionId } from './startScreenIds'
 import type { RecentRow } from './search/useRecentWorkflows'
 import { useRecentWorkflows } from './search/useRecentWorkflows'
-import { forgetRemainingDownloads } from './search/useRemainingDownload'
 import { useStartScreenSearch } from './search/useStartScreenSearch'
 import { startScreenEscape } from './startScreenEscape'
 import { startScreenExitClasses } from './startScreenExit'
@@ -247,10 +246,8 @@ watch(
   visible,
   (shown) => {
     markStartScreen(screenId, shown)
-    if (shown) {
-      forgetRemainingDownloads()
-      tracking.shown()
-    } else tracking.closed()
+    if (shown) tracking.shown()
+    else tracking.closed()
   },
   { immediate: true }
 )

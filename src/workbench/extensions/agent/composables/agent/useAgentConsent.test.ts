@@ -29,6 +29,7 @@ import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError
 import { useAgentConsent } from './useAgentConsent'
 import { useOpenAgentPanel } from './useOpenAgentPanel'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
 
 vi.mock(import('@/composables/auth/useCurrentUser'))
 
@@ -814,9 +815,9 @@ describe('useAgentConsent', () => {
     onTestFinished(() => scope.stop())
     const opener = scope.run(() => useOpenAgentPanel('new_tab'))
     assert.exists(opener)
-    const workflowReferences = [
-      { workflowId: 'wf-1', name: 'Street night' }
-    ] as never
+    const workflowReferences: AgentPromptDraft['workflowReferences'] = [
+      { id: 'wf-1', name: 'Street night', textOffset: 0 }
+    ]
 
     await opener.open(
       { text: 'Make it rain', attachments: [], workflowReferences },

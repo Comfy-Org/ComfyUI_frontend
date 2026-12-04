@@ -7,14 +7,29 @@ import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkfl
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type {
+  PreparedWorkflowTemplate,
+  useTemplateWorkflows
+} from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 
 import { useStartScreenActions } from './useStartScreenActions'
+
+type TemplateWorkflows = ReturnType<typeof useTemplateWorkflows>
+type TemplateWorkflowsMock = Pick<
+  TemplateWorkflows,
+  | 'loadWorkflowTemplate'
+  | 'prepareWorkflowTemplate'
+  | 'openPreparedWorkflowTemplate'
+  | 'discardPreparedWorkflowTemplate'
+  | 'loadingTemplateId'
+>
 
 const mocks = vi.hoisted(() => ({
   open: vi.fn(async () => true),
   showDialog: vi.fn(),
-  loadWorkflowTemplate: vi.fn(),
-  prepareWorkflowTemplate: vi.fn(),
+  loadWorkflowTemplate: vi.fn<TemplateWorkflows['loadWorkflowTemplate']>(),
+  prepareWorkflowTemplate:
+    vi.fn<TemplateWorkflows['prepareWorkflowTemplate']>(),
   offersChoice: false,
   needsSetup: false
 }))
@@ -39,17 +54,19 @@ vi.mock(
     })
   })
 )
-vi.mock(
+vi.mock<{ useTemplateWorkflows: () => TemplateWorkflowsMock }>(
   import('@/platform/workflow/templates/composables/useTemplateWorkflows'),
   () => ({
-    useTemplateWorkflows: () =>
-      ({
-        loadWorkflowTemplate: mocks.loadWorkflowTemplate,
-        prepareWorkflowTemplate: mocks.prepareWorkflowTemplate,
-        openPreparedWorkflowTemplate: vi.fn(async () => 'loaded'),
-        discardPreparedWorkflowTemplate: vi.fn(),
-        loadingTemplateId: computed(() => null)
-      }) as never
+    useTemplateWorkflows: () => ({
+      loadWorkflowTemplate: mocks.loadWorkflowTemplate,
+      prepareWorkflowTemplate: mocks.prepareWorkflowTemplate,
+      openPreparedWorkflowTemplate: vi.fn<
+        TemplateWorkflows['openPreparedWorkflowTemplate']
+      >(async () => 'loaded'),
+      discardPreparedWorkflowTemplate:
+        vi.fn<TemplateWorkflows['discardPreparedWorkflowTemplate']>(),
+      loadingTemplateId: computed(() => null)
+    })
   })
 )
 vi.mock(
@@ -134,11 +151,18 @@ describe('useStartScreenActions', () => {
     const { actions } = setup()
     mocks.offersChoice = true
     mocks.needsSetup = true
-    mocks.prepareWorkflowTemplate.mockResolvedValueOnce({
+    const prepared: PreparedWorkflowTemplate = {
       id: 'flux',
       sourceModule: 'default',
-      data: { json: {}, strict: false }
-    })
+      workflowName: 'Flux',
+      controller: new AbortController(),
+      data: {
+        json: { version: 0.4, nodes: [] },
+        strict: false,
+        template: undefined
+      }
+    }
+    mocks.prepareWorkflowTemplate.mockResolvedValueOnce(prepared)
 
     await actions.openTemplate(flux)
 

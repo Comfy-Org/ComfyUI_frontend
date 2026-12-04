@@ -11,17 +11,20 @@
       <i class="icon-[lucide--astroid]" />
     </template>
     <template #title>
-      <span class="text-muted-foreground group-data-active/row:text-foreground">
-        {{ t('newTabStart.askTheAgent') }}
-      </span>
-      “{{ query }}”
+      <i18n-t
+        keypath="newTabStart.askTheAgentAbout"
+        tag="span"
+        class="text-muted-foreground group-data-active/row:text-foreground"
+      >
+        <template #query>
+          <span class="text-foreground">{{ query }}</span>
+        </template>
+      </i18n-t>
     </template>
   </StartScreenResultRow>
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import StartScreenResultRow from './StartScreenResultRow.vue'
 
 const {
@@ -35,6 +38,4 @@ const {
 }>()
 
 const emit = defineEmits<{ select: []; hover: [] }>()
-
-const { t } = useI18n()
 </script>

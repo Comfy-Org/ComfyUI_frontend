@@ -2,6 +2,7 @@ import { ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
@@ -11,21 +12,70 @@ import {
 } from '@/platform/workflow/templates/utils/templateModelSetup'
 import { isModelDownloadable } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { api } from '@/scripts/api'
+import { useModelStore } from '@/stores/modelStore'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
+
+type Requirements = ReturnType<typeof extractTemplateModelRequirementDetails>
 
 const IDLE_DOWNLOADS = {
   stateFor: () => ({ status: 'idle' }),
   canResume: () => false
 }
 
-const remainingByTemplate = new Map<string, Promise<number | null>>()
+const requirementsByTemplate = new Map<string, Promise<Requirements | null>>()
 
-async function resolveRemainingBytes(name: string): Promise<number | null> {
-  const response = await fetch(api.fileURL(`/templates/${name}.json`))
-  if (!response.ok) return null
-  const requirements = extractTemplateModelRequirementDetails(
-    await response.json()
-  )
+function requirementsFailed(
+  name: string,
+  reason: 'network' | 'http' | 'parse',
+  cause: unknown
+): null {
+  reportError(cause, {
+    surface: 'graph',
+    errorType: 'new_tab_template_requirements_failed',
+    level: 'warning',
+    tags: { reason },
+    context: { template: name }
+  })
+  return null
+}
+
+async function fetchRequirements(name: string): Promise<Requirements | null> {
+  let response: Response
+  try {
+    response = await fetch(api.fileURL(`/templates/${name}.json`))
+  } catch (cause) {
+    return requirementsFailed(name, 'network', cause)
+  }
+  if (!response.ok)
+    return requirementsFailed(
+      name,
+      'http',
+      new Error(`Template ${name} returned HTTP ${response.status}`)
+    )
+  let json: Parameters<typeof extractTemplateModelRequirementDetails>[0]
+  try {
+    json = await response.json()
+  } catch (cause) {
+    return requirementsFailed(name, 'parse', cause)
+  }
+  return extractTemplateModelRequirementDetails(json)
+}
+
+function templateRequirements(name: string): Promise<Requirements | null> {
+  let pending = requirementsByTemplate.get(name)
+  if (!pending) {
+    pending = fetchRequirements(name)
+    requirementsByTemplate.set(name, pending)
+    void pending.then((requirements) => {
+      if (requirements === null) requirementsByTemplate.delete(name)
+    })
+  }
+  return pending
+}
+
+async function remainingBytes(name: string): Promise<number | null> {
+  const requirements = await templateRequirements(name)
+  if (!requirements) return null
   if (requirements.length === 0) return 0
   const models = requirements.map(({ model }) => model)
   const [availability, metadata] = await Promise.all([
@@ -39,37 +89,23 @@ async function resolveRemainingBytes(name: string): Promise<number | null> {
   return total.isComplete ? total.bytes : null
 }
 
-/** Drops the cached totals, so they are worked out again against the current model inventory. */
-export function forgetRemainingDownloads(): void {
-  remainingByTemplate.clear()
-}
-
-function remainingBytes(name: string): Promise<number | null> {
-  let pending = remainingByTemplate.get(name)
-  if (!pending) {
-    pending = resolveRemainingBytes(name).catch(() => null)
-    remainingByTemplate.set(name, pending)
-    void pending.then((bytes) => {
-      if (bytes === null) remainingByTemplate.delete(name)
-    })
-  }
-  return pending
-}
-
-/** Bytes a template still needs to download, as the templates dialog counts them; local only. */
+/** Bytes a template still needs to download, as the templates dialog counts them, kept current with the model inventory; local only. */
 export function useRemainingDownload(
   template: () => TemplateInfo
 ): Ref<number | undefined> {
+  const modelStore = useModelStore()
   const bytes = ref<number>()
+  let run = 0
   watch(
-    () => template().name,
-    async (name) => {
-      bytes.value = undefined
+    [() => template().name, () => modelStore.models],
+    async ([name], [previousName]) => {
+      const current = ++run
+      if (name !== previousName) bytes.value = undefined
       const { sourceModule = 'default' } = template()
       if (sourceModule !== 'default') return
       if (!isLocalDesktopHost() && !isSelfHostedBrowser()) return
-      const remaining = await remainingBytes(name)
-      if (template().name !== name) return
+      const remaining = await remainingBytes(name).catch(() => null)
+      if (current !== run) return
       bytes.value = remaining && remaining > 0 ? remaining : undefined
     },
     { immediate: true }

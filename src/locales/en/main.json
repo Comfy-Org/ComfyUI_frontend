@@ -6630,7 +6630,7 @@
     "openFileHint": "Load a workflow from a .json, image, or video",
     "askAgentHint": "Describe what you want to make",
     "askAgent": "Ask agent",
-    "askTheAgent": "Ask the agent",
+    "askTheAgentAbout": "Ask the agent “{query}”",
     "results": "Workflows and templates",
     "finding": "Finding…",
     "noMatches": "No matches",
@@ -6646,6 +6646,8 @@
     "audioGeneration": "Audio generation",
     "threeDGeneration": "3D generation",
     "downloadSize": "{size} download",
+    "sizeGigabytes": "{size} GB",
+    "sizeMegabytes": "{size} MB",
     "partner": "Partner"
   },
   "agent": {

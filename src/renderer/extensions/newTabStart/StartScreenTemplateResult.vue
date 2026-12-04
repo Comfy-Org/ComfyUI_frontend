@@ -62,7 +62,7 @@ const {
 
 const emit = defineEmits<{ select: []; hover: [] }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { getTemplateThumbnailUrl, getTemplateTitle } = useTemplateWorkflows()
 
 const AUDIO_THUMBNAIL_STYLE = {
@@ -79,6 +79,10 @@ const title = computed(() => getTemplateTitle(template, sourceModule.value))
 
 const downloadBytes = useRemainingDownload(() => template)
 const details = computed(() =>
-  templateResultDetailParts(template, { downloadBytes: downloadBytes.value, t })
+  templateResultDetailParts(template, {
+    downloadBytes: downloadBytes.value,
+    t,
+    locale: locale.value
+  })
 )
 </script>
