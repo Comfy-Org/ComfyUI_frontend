@@ -116,6 +116,11 @@ backend for it. See
 - success changed → advance the workflow
 - an effect that writes state a second effect reads
 
+An effect with no component owner, such as one a store or service starts, runs
+inside an `effectScope()`. The feature stops that scope at its real ownership
+boundary, such as workflow close or graph teardown; otherwise the effect
+outlives its subject and keeps stale subscriptions alive.
+
 ### Keep rendering out of implicit dependency collection
 
 Never call canvas `draw()` or `setDirty()` from `watchEffect`. Rendering reads
