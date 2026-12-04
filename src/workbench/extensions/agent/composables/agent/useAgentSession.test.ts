@@ -7542,6 +7542,77 @@ describe('useAgentSession (v1 composition root)', () => {
     }
   })
 
+  it('(g36b) a streaming row whose ask is already resolved neither reopens nor confirms the card', async () => {
+    vi.useFakeTimers()
+    try {
+      const question: NonNullable<AgentMessages[number]['pending_ask']> = {
+        message_id: 'msg-1',
+        ask_id: 'turn-1:call-1',
+        kind: 'ask_user',
+        prompt: 'Which models?',
+        options: [
+          { id: 'sdxl', label: 'SDXL', description: 'Fast' },
+          { id: 'flux', label: 'Flux' }
+        ],
+        min_selections: 1,
+        max_selections: 2,
+        allow_other: true
+      }
+      const rest = fakeRest({
+        getMessages: vi.fn(async (): Promise<AgentMessages> => [
+          historyRow(1, 'user', 'msg-1', 'go'),
+          {
+            ...historyRow(2, 'assistant', 'msg-1', '', 'msg-1'),
+            content: {},
+            status: 'streaming',
+            pending_ask: question,
+            resolved_asks: [
+              { ...question, status: 'answered', selected: ['flux'] }
+            ]
+          }
+        ])
+      })
+      const { source, emit, status } = fakeEvents()
+      const session = useAgentSession({ rest, events: source })
+      const store = useAgentConversationStore()
+      session.start()
+      status(true)
+
+      const confirmAskPending = vi.spyOn(store, 'confirmAskPending')
+      const ingest = vi.spyOn(store, 'ingest')
+      const askIngests = () =>
+        ingest.mock.calls.filter(
+          ([event]) =>
+            event.type === 'agent_ask' && event.data.ask_id === 'turn-1:call-1'
+        )
+
+      await session.sendMessage('go')
+      emit(askUser('msg-1'))
+      emit(askResolved('msg-1', 'turn-1:call-1', ['flux']))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(askIngests()).toHaveLength(1)
+
+      status(false)
+      status(true)
+      await vi.advanceTimersByTimeAsync(31_000)
+
+      expect(confirmAskPending).not.toHaveBeenCalled()
+      expect(askIngests()).toHaveLength(1)
+      const assistant = session.entries.value.at(-1)
+      assert(assistant !== undefined && 'parts' in assistant)
+      expect(assistant.parts.filter((part) => part.type === 'askUser')).toEqual(
+        [
+          expect.objectContaining({
+            askId: 'turn-1:call-1',
+            resolution: { status: 'answered', selected: ['flux'] }
+          })
+        ]
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   // A frame published while the first history fetch is still in flight has no
   // turn in memory to reach: `ingest` drops it. Recovery is the only thing
   // left that can draw the card, so the drop must not be recorded as a
