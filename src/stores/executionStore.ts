@@ -911,8 +911,6 @@ export const useExecutionStore = defineStore('execution', () => {
       pruned[key] = current[key]
     }
     nodeProgressStatesByJob.value = pruned
-    for (const key of keys)
-      if (!Object.hasOwn(pruned, key)) runningStartOrderByJob.delete(key)
   }
 
   const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
@@ -929,13 +927,20 @@ export const useExecutionStore = defineStore('execution', () => {
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)
     }
-    runningStartOrderByJob.set(
-      jobId,
-      nextRunningStartOrder(
-        runningStartOrderByJob.get(jobId) ?? [],
-        e.detail.nodes
-      )
+    const startOrder = nextRunningStartOrder(
+      runningStartOrderByJob.get(jobId) ?? [],
+      e.detail.nodes
     )
+    // Re-insert so the Map stays ordered by last update; the cap below then
+    // drops the least recently updated jobs. It is twice the progress-job cap
+    // so a job evicted from that cache keeps its order while it still runs.
+    // Finished jobs leave in forgetJob.
+    runningStartOrderByJob.delete(jobId)
+    runningStartOrderByJob.set(jobId, startOrder)
+    for (const staleJobId of runningStartOrderByJob.keys()) {
+      if (runningStartOrderByJob.size <= MAX_PROGRESS_JOBS * 2) break
+      runningStartOrderByJob.delete(staleJobId)
+    }
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
