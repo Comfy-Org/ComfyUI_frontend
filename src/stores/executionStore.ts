@@ -911,7 +911,7 @@ export const useExecutionStore = defineStore('execution', () => {
       pruned[key] = current[key]
     }
     nodeProgressStatesByJob.value = pruned
-    for (const key of runningStartOrderByJob.keys())
+    for (const key of keys)
       if (!Object.hasOwn(pruned, key)) runningStartOrderByJob.delete(key)
   }
 
