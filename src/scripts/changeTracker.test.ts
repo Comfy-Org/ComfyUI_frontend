@@ -2530,6 +2530,20 @@ describe('ChangeTracker', () => {
       expect(useNodeOutputStore().snapshotOutputs).toHaveBeenCalled()
     })
 
+    it('records whether the user left the workflow with no nodes', () => {
+      const tracker = createTracker(createState(1))
+      const nodes = vi.spyOn(app.rootGraph, 'nodes', 'get')
+      onTestFinished(() => nodes.mockRestore())
+
+      nodes.mockReturnValue([])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(true)
+
+      nodes.mockReturnValue([new LGraphNode('Note')])
+      tracker.deactivate()
+      expect(tracker.leftEmpty).toBe(false)
+    })
+
     it('is a full no-op and calls assert when called on inactive tracker', () => {
       const tracker = createTracker()
       useWorkflowStore().activeWorkflow = fromPartial({

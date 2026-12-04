@@ -437,6 +437,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when this tracker last stored its view. */
+  leftEmpty = false
   nodeOutputs?: NodeOutputLayers
 
   private subgraphState?: {
@@ -474,6 +476,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       graph && app.hasPendingCamera(graph)
         ? undefined
         : { scale: ds.scale, offset: [ds.offset[0], ds.offset[1]] }
+    this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
     // Always store the navigation state, even if empty (root level)
