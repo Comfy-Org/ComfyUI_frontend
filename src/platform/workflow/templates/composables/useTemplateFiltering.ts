@@ -6,6 +6,19 @@ import {
   createTemplateSearchIndex,
   searchTemplates
 } from '@comfyorg/shared-frontend-utils/templateSearch'
+import {
+  RUNS_ON_COMFYUI,
+  RUNS_ON_EXTERNAL_API,
+  filterByAnySelected,
+  filterByRunsOn,
+  isTemplateVisibleForDistributions,
+  largestUsage,
+  sortTemplates
+} from '@comfyorg/shared-frontend-utils/templateFilters'
+import type {
+  TemplateBrowseSort,
+  TemplateSortMode
+} from '@comfyorg/shared-frontend-utils/templateFilters'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -16,52 +29,7 @@ import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
 import { debounce } from 'es-toolkit/compat'
 
-type TemplateBrowseSort =
-  | 'recommended'
-  | 'popular'
-  | 'alphabetical'
-  | 'newest'
-  | 'vram-low-to-high'
-  | 'model-size-low-to-high'
-
-export type TemplateSortMode = TemplateBrowseSort | 'relevance'
-
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
-
-/** The title shown on the card, trimmed for stable sorting. */
-function displayTitle(template: TemplateInfo): string {
-  return (
-    template.localizedTitle ||
-    template.title ||
-    template.name ||
-    ''
-  ).trim()
-}
-
-/** A→Z by displayed title, with number-prefixed titles grouped after letters. */
-function compareAlphabetical(a: TemplateInfo, b: TemplateInfo): number {
-  const titleA = displayTitle(a)
-  const titleB = displayTitle(b)
-  const numericA = /^\d/.test(titleA)
-  const numericB = /^\d/.test(titleB)
-  if (numericA !== numericB) return numericA ? 1 : -1
-  return titleA.localeCompare(titleB, undefined, {
-    numeric: true,
-    sensitivity: 'base'
-  })
-}
-
-/**
- * Checks whether a template is visible for the given set of distributions.
- * Templates without `includeOnDistributions` are visible everywhere.
- */
-function isTemplateVisibleForDistributions(
-  template: TemplateInfo,
-  distributions: TemplateIncludeOnDistributionEnum[]
-): boolean {
-  if (!template.includeOnDistributions?.length) return true
-  return distributions.some((d) => template.includeOnDistributions!.includes(d))
-}
 
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[]
@@ -140,11 +108,11 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return Array.from(tagSet).sort()
   })
 
-  const availableRunsOn = computed(() => {
-    return ['ComfyUI', 'External or Remote API']
-  })
+  const availableRunsOn = computed(() => [
+    RUNS_ON_COMFYUI,
+    RUNS_ON_EXTERNAL_API
+  ])
 
-  // Compute which selected filters are actually applicable to the current scope
   const activeModels = computed(() =>
     selectedModels.value.filter((model) =>
       availableModels.value.includes(model)
@@ -206,117 +174,43 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       .filter((template): template is T => template !== undefined)
   })
 
-  const filteredByModels = computed(() => {
-    // Use active models instead of selected models for filtering
-    if (activeModels.value.length === 0) {
-      return filteredBySearch.value
-    }
+  const filteredByModels = computed(() =>
+    filterByAnySelected(
+      filteredBySearch.value,
+      activeModels.value,
+      (template) => template.models
+    )
+  )
 
-    return filteredBySearch.value.filter((template) => {
-      if (!template.models || !Array.isArray(template.models)) {
-        return false
-      }
-      return activeModels.value.some((activeModel) =>
-        template.models?.includes(activeModel)
-      )
-    })
-  })
+  const filteredByUseCases = computed(() =>
+    filterByAnySelected(
+      filteredByModels.value,
+      activeUseCases.value,
+      (template) => template.tags
+    )
+  )
 
-  const filteredByUseCases = computed(() => {
-    // Use active use cases instead of selected use cases for filtering
-    if (activeUseCases.value.length === 0) {
-      return filteredByModels.value
-    }
-
-    return filteredByModels.value.filter((template) => {
-      if (!template.tags || !Array.isArray(template.tags)) {
-        return false
-      }
-      return activeUseCases.value.some((activeUseCase) =>
-        template.tags?.includes(activeUseCase)
-      )
-    })
-  })
-
-  const filteredByRunsOn = computed(() => {
-    // RunsOn filters are scope-independent
-    if (selectedRunsOn.value.length === 0) {
-      return filteredByUseCases.value
-    }
-
-    return filteredByUseCases.value.filter((template) => {
-      // Use openSource field to determine where template runs
-      // openSource === false -> External/Remote API
-      // openSource !== false -> ComfyUI (includes true and undefined)
-      const isExternalAPI = template.openSource === false
-      const isComfyUI = template.openSource !== false
-
-      return selectedRunsOn.value.some((runsOn) => {
-        if (runsOn === 'External or Remote API') {
-          return isExternalAPI
-        } else if (runsOn === 'ComfyUI') {
-          return isComfyUI
-        }
-        return false
-      })
-    })
-  })
+  const filteredByRunsOn = computed(() =>
+    filterByRunsOn(filteredByUseCases.value, selectedRunsOn.value)
+  )
 
   watch(
     filteredByRunsOn,
     (templates) => {
-      rankingStore.largestUsageScore = templates.reduce(
-        (max, template) => Math.max(max, template.usage ?? 0),
-        0
-      )
+      rankingStore.largestUsageScore = largestUsage(templates)
     },
     { immediate: true }
   )
 
-  const sortedTemplates = computed(() => {
-    const templates = [...filteredByRunsOn.value]
-
-    switch (activeSort.value) {
-      case 'relevance':
-        return templates
-      case 'recommended':
-        // Curated: usage × 0.5 + internal × 0.3 + freshness × 0.2
-        return templates.sort((a, b) => {
-          const scoreA = rankingStore.computeDefaultScore(
-            a.date,
-            a.searchRank,
-            a.usage
-          )
-          const scoreB = rankingStore.computeDefaultScore(
-            b.date,
-            b.searchRank,
-            b.usage
-          )
-          return scoreB - scoreA
-        })
-      case 'popular':
-        return templates.sort((a, b) => (b.usage ?? 0) - (a.usage ?? 0))
-      case 'alphabetical':
-        return templates.sort(compareAlphabetical)
-      case 'newest':
-        return templates.sort((a, b) => {
-          const dateA = new Date(a.date || '1970-01-01')
-          const dateB = new Date(b.date || '1970-01-01')
-          return dateB.getTime() - dateA.getTime()
-        })
-      case 'model-size-low-to-high':
-        return templates.sort((a, b) => {
-          const sizeA =
-            typeof a.size === 'number' ? a.size : Number.POSITIVE_INFINITY
-          const sizeB =
-            typeof b.size === 'number' ? b.size : Number.POSITIVE_INFINITY
-          if (sizeA === sizeB) return 0
-          return sizeA - sizeB
-        })
-      default:
-        return templates
-    }
-  })
+  const sortedTemplates = computed(() =>
+    sortTemplates(filteredByRunsOn.value, activeSort.value, (template) =>
+      rankingStore.computeDefaultScore(
+        template.date,
+        template.searchRank,
+        template.usage
+      )
+    )
+  )
 
   const filteredTemplates = computed(() => sortedTemplates.value)
 
@@ -345,7 +239,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   const totalCount = computed(() => visibleTemplates.value.length)
   useSearchQueryTracking('templates', searchQuery, filteredTemplates)
 
-  // Template filter tracking (debounced to avoid excessive events)
   const debouncedTrackFilterChange = debounce(() => {
     useTelemetry()?.trackTemplateFilterChanged({
       search_query: searchQuery.value || undefined,
@@ -358,11 +251,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     })
   }, 500)
 
-  // Watch for filter changes and track them
   watch(
     [searchQuery, selectedModels, selectedUseCases, selectedRunsOn, activeSort],
     () => {
-      // Only track if at least one filter is active (to avoid tracking initial state)
       const hasActiveFilters =
         searchQuery.value.trim() !== '' ||
         selectedModels.value.length > 0 ||
@@ -377,7 +268,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     { deep: true }
   )
 
-  // Persist filter changes to settings (debounced to avoid excessive saves)
   watchDebounced(
     selectedModels,
     (newValue) => {
@@ -411,7 +301,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   )
 
   return {
-    // State
     searchQuery,
     selectedModels,
     selectedUseCases,
@@ -420,24 +309,16 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     sortSelection,
     categorySort,
     hasActiveQuery,
-
-    // Computed - Active filters (actually applied)
     activeModels,
     activeUseCases,
-
-    // Computed - Inactive filters (selected but not applicable)
     inactiveModels,
     inactiveUseCases,
-
-    // Computed
     filteredTemplates,
     availableModels,
     availableUseCases,
     availableRunsOn,
     filteredCount,
     totalCount,
-
-    // Methods
     resetFilters,
     removeModelFilter,
     removeUseCaseFilter,
