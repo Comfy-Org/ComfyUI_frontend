@@ -378,9 +378,10 @@ describe('GlobalDialog', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Return focus' })).toBeNull()
     )
-    await waitFor(() =>
-      expect(settings).toContainElement(document.activeElement as HTMLElement)
-    )
+    const settingsClose = within(settings).getByRole('button', {
+      name: 'Close'
+    })
+    await waitFor(() => expect(settingsClose).toHaveFocus())
     expect(outside).not.toHaveFocus()
   })
 
