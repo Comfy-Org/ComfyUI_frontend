@@ -25,6 +25,12 @@ describe('tablesToTsv', () => {
     ).toBe('a b\tc')
   })
 
+  it('keeps a space where a cell has a line break', () => {
+    expect(tablesToTsv([table('<tr><td>first<br>second</td></tr>')])).toBe(
+      'first second'
+    )
+  })
+
   it('separates several tables with a blank line', () => {
     expect(
       tablesToTsv([table('<tr><td>1</td></tr>'), table('<tr><td>2</td></tr>')])

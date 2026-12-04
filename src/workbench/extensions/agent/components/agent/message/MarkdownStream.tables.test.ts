@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'
 
@@ -90,6 +90,29 @@ describe('MarkdownStream wide tables', () => {
 
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Expand table' })).toHaveFocus()
+  })
+
+  it('does not claim success when both clipboard paths fail', async () => {
+    setTableOverflow(true)
+    const user = userEvent.setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new Error('denied')
+    )
+    const execCommand = vi.fn(() => false)
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: execCommand
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'execCommand')
+    })
+    renderReply()
+    const copyButton = await screen.findByRole('button', { name: 'Copy table' })
+    await user.click(copyButton)
+    await waitFor(() => expect(execCommand).toHaveBeenCalledWith('copy'))
+    expect(copyButton).toHaveTextContent('Copy')
+    expect(copyButton).not.toHaveTextContent('Copied!')
   })
 
   it('closes the expanded table with the close button', async () => {
@@ -102,5 +125,6 @@ describe('MarkdownStream wide tables', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Table' })
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Expand table' })).toHaveFocus()
   })
 })

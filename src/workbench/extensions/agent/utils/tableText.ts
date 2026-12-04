@@ -1,5 +1,10 @@
 function cellText(cell: HTMLTableCellElement): string {
-  return cell.textContent.replace(/\s+/g, ' ').trim()
+  const copy = cell.cloneNode(true)
+  if (!(copy instanceof HTMLElement)) return ''
+  for (const lineBreak of copy.querySelectorAll('br')) {
+    lineBreak.replaceWith(' ')
+  }
+  return copy.textContent.replace(/\s+/g, ' ').trim()
 }
 
 /**

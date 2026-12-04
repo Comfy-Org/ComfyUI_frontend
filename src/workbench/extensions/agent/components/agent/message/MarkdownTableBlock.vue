@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useClipboard, useResizeObserver } from '@vueuse/core'
+import { refAutoReset, useResizeObserver } from '@vueuse/core'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -15,6 +15,7 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { tablesToTsv } from '@/workbench/extensions/agent/utils/tableText'
 
 const { html, proseClass } = defineProps<{
@@ -23,7 +24,8 @@ const { html, proseClass } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { copy, copied } = useClipboard({ copiedDuring: 2000, legacy: true })
+const { copyToClipboard } = useCopyToClipboard()
+const copied = refAutoReset(false, 2000)
 
 const block = useTemplateRef('block')
 const wide = ref(false)
@@ -49,8 +51,20 @@ watch(
   { immediate: true }
 )
 
-function copyTables(): void {
-  void copy(tablesToTsv(tables()))
+async function copyTables(): Promise<void> {
+  copied.value = false
+  copied.value = await copyToClipboard(tablesToTsv(tables()), {
+    toastOnSuccess: false
+  })
+}
+
+// The Expand button is not a registered dialog trigger, so Reka cannot
+// return focus to it on close; do it here for keyboard users.
+function restoreExpandFocus(event: Event): void {
+  const button = block.value?.querySelector<HTMLElement>('[data-table-expand]')
+  if (!button) return
+  event.preventDefault()
+  button.focus()
 }
 </script>
 
@@ -77,6 +91,7 @@ function copyTables(): void {
         {{ copied ? t('agent.copied') : t('agent.copy') }}
       </Button>
       <Button
+        data-table-expand
         type="button"
         variant="outline"
         size="sm"
@@ -92,7 +107,11 @@ function copyTables(): void {
     <Dialog v-model:open="expanded">
       <DialogPortal>
         <DialogOverlay />
-        <DialogContent size="fit" :aria-describedby="undefined">
+        <DialogContent
+          size="fit"
+          :aria-describedby="undefined"
+          @close-auto-focus="restoreExpandFocus"
+        >
           <DialogHeader class="border-b pb-3">
             <DialogTitle>{{ t('agent.table') }}</DialogTitle>
             <div class="flex items-center gap-1">
