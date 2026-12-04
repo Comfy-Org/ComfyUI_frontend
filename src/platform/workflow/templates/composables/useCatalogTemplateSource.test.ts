@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type FlagCallback = (
+  flags: string[],
+  variants: Record<string, unknown>,
+  context?: { errorsLoading?: boolean }
+) => void
+
+const mocks = vi.hoisted(() => ({
+  isCloud: true,
+  isFeatureEnabled:
+    vi.fn<
+      (key: string, options?: { fresh?: boolean }) => boolean | undefined
+    >(),
+  onFeatureFlags: vi.fn<(callback: FlagCallback) => void>(),
+  trackCatalogTemplatesSessionStarted: vi.fn()
+}))
+
+vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
+  useTelemetry: () => ({
+    trackCatalogTemplatesSessionStarted:
+      mocks.trackCatalogTemplatesSessionStarted
+  })
+}))
+
+vi.mock<unknown>(import('posthog-js'), () => ({
+  default: {
+    isFeatureEnabled: mocks.isFeatureEnabled,
+    onFeatureFlags: mocks.onFeatureFlags
+  }
+}))
+
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return mocks.isCloud
+  }
+}))
+
+async function loadSource() {
+  vi.resetModules()
+  return import('./useCatalogTemplateSource')
+}
+
+function deliverFlag(enabled: boolean, context = { errorsLoading: false }) {
+  mocks.isFeatureEnabled.mockImplementation(
+    (key, options) =>
+      options?.fresh === true && key === 'catalog_templates_enabled' && enabled
+  )
+  for (const [callback] of mocks.onFeatureFlags.mock.calls) {
+    callback([], {}, context)
+  }
+}
+
+describe('useCatalogTemplateSource', () => {
+  beforeEach(() => {
+    mocks.isCloud = true
+    mocks.isFeatureEnabled.mockReturnValue(undefined)
+  })
+
+  it.for([
+    { name: 'no flag delivery yet', deliveries: [], expected: 'static' },
+    {
+      name: 'a failed delivery that says on',
+      deliveries: [{ enabled: true, errorsLoading: true }],
+      expected: 'static'
+    },
+    {
+      name: 'a delivery that says off',
+      deliveries: [{ enabled: false, errorsLoading: false }],
+      expected: 'static'
+    },
+    {
+      name: 'a delivery that says on',
+      deliveries: [{ enabled: true, errorsLoading: false }],
+      expected: 'catalog'
+    },
+    {
+      name: 'a good delivery that says on, then a failed one that says off',
+      deliveries: [
+        { enabled: true, errorsLoading: false },
+        { enabled: false, errorsLoading: true }
+      ],
+      expected: 'catalog'
+    }
+  ])('uses $expected after $name', async ({ deliveries, expected }) => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    for (const { enabled, errorsLoading } of deliveries) {
+      deliverFlag(enabled, { errorsLoading })
+    }
+
+    expect(useCatalogTemplateSource().source()).toBe(expected)
+  })
+
+  it.for([
+    { flag: true, starts: 1 },
+    { flag: false, starts: 0 }
+  ])(
+    'marks the session start on the catalog $starts time(s) when the flag is $flag',
+    async ({ flag, starts }) => {
+      const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+        await loadSource()
+      await watchCatalogTemplatesFlag()
+      deliverFlag(flag)
+
+      useCatalogTemplateSource().source()
+      useCatalogTemplateSource().source()
+
+      expect(mocks.trackCatalogTemplatesSessionStarted).toHaveBeenCalledTimes(
+        starts
+      )
+    }
+  )
+
+  it('uses the static list when PostHog replays a flag saved in an earlier session', async () => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    mocks.isFeatureEnabled.mockImplementation((_key, options) =>
+      options?.fresh ? undefined : true
+    )
+    for (const [callback] of mocks.onFeatureFlags.mock.calls) {
+      callback([], {})
+    }
+
+    expect(useCatalogTemplateSource().source()).toBe('static')
+  })
+
+  it('uses the static list outside Cloud, even when the flag is on', async () => {
+    mocks.isCloud = false
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    deliverFlag(true)
+
+    expect(mocks.onFeatureFlags).not.toHaveBeenCalled()
+    expect(useCatalogTemplateSource().source()).toBe('static')
+  })
+
+  it('keeps the first source for the session when the flag changes later', async () => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    const { source } = useCatalogTemplateSource()
+
+    expect(source()).toBe('static')
+    deliverFlag(true)
+    expect(source()).toBe('static')
+  })
+
+  it('stays on the static list for the session after a fallback', async () => {
+    const { watchCatalogTemplatesFlag, useCatalogTemplateSource } =
+      await loadSource()
+    await watchCatalogTemplatesFlag()
+    deliverFlag(true)
+    const { source, fallBackToStatic } = useCatalogTemplateSource()
+
+    expect(source()).toBe('catalog')
+    fallBackToStatic()
+    deliverFlag(true)
+    expect(source()).toBe('static')
+  })
+})
