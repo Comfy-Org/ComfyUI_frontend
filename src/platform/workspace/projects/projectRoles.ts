@@ -1,6 +1,6 @@
 import type { ProjectRole } from '@comfyorg/ingest-types'
 
-import { projectRoles } from '@/platform/workspace/api/__fixtures__/projects'
+import { projectRoles } from '@/platform/workspace/api/projectRoles'
 
 export const projectRoleOptions = [
   { key: 'admin', value: projectRoles.admin },
