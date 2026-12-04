@@ -86,6 +86,7 @@ import type {
   ReservedIdIndex
 } from './idAllocation'
 import { isRootGraphDocBound } from './docBoundGraphs'
+import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import {
   collectingSeveredLinks,
   emitGraphIntent,
@@ -344,6 +345,7 @@ function groupIdReservations(rootGraph: LGraph): ReservedIdIndex {
 function fireNodeRemovalLifecycle(node: LGraphNode): void {
   const graph: LGraph | null = node.graph
   graph?.events.dispatch('node:before-removed', { node })
+  closeSubgraphNodeLifetime(node)
   node.onRemoved?.()
   clearNodeOwnedStoreState(node)
   graph?.onNodeRemoved?.(node)
@@ -355,7 +357,10 @@ function fireNodeRemovalLifecycles(nodes: LGraphNode[]): void {
   try {
     for (const node of pending) fireNodeRemovalLifecycle(node)
   } finally {
-    for (const node of pending) nodesBeingRemoved.delete(node)
+    for (const node of pending) {
+      closeSubgraphNodeLifetime(node)
+      nodesBeingRemoved.delete(node)
+    }
   }
 }
 
@@ -385,6 +390,7 @@ function teardownOwnedGraphs(owner: LGraph): void {
       for (const node of graph._nodes) nodes.add(node)
     }
     for (const node of nodes) {
+      closeSubgraphNodeLifetime(node)
       const order = node.order
       detachNodeFromStores(owner, node, 'discard-values')
       node.graph = null
@@ -1341,7 +1347,6 @@ export class LGraph
   }
 
   private removeNode(node: LGraphNode, options: GraphRemoveOptions): void {
-    // sure? - almost sure is wrong
     this.beforeChange()
 
     this.events.dispatch('node:before-removed', { node })
@@ -1350,18 +1355,15 @@ export class LGraph
     const { inputs, outputs } = node
 
     collectingSeveredLinks(removedLinkIds, () => {
-      // disconnect inputs
       for (const [i] of inputs.entries()) {
         if (inputHasLink(this, node.id, i)) node.disconnectInput(i, true)
       }
 
-      // disconnect outputs
       for (const i of outputs.keys()) {
         if (outputHasLinks(this, node.id, i)) node.disconnectOutput(i)
       }
     })
 
-    // Floating links
     for (const link of this.floatingLinks.values()) {
       if (link.origin_id === node.id || link.target_id === node.id) {
         this.removeFloatingLink(link)
@@ -1373,6 +1375,7 @@ export class LGraph
     }
 
     try {
+      closeSubgraphNodeLifetime(node)
       node.onRemoved?.()
     } finally {
       const order = node.order
@@ -1410,11 +1413,9 @@ export class LGraph
     this.events.dispatch('node:removed', { node })
     emitGraphIntent({ type: 'remove_node', graph: this, node, removedLinkIds })
 
-    // close panels
     this.canvasAction((c) => c.checkPanels())
 
     this.setDirtyCanvas(true, true)
-    // sure? - almost sure is wrong
     this.afterChange()
     this.change()
 
@@ -2171,6 +2172,7 @@ export class LGraph
 
     // Create subgraph node object
     const subgraphNode = LiteGraph.createNode(subgraph.id, subgraph.name, {
+      targetGraph: this,
       outputs: structuredClone(outputs)
     })
     if (!subgraphNode) throw new Error('Failed to create subgraph node')
@@ -2972,7 +2974,9 @@ export class LGraph
 
           for (const n_info of effectiveNodesData) {
             // stored info
-            let node = LiteGraph.createNode(n_info.type, n_info.title)
+            let node = LiteGraph.createNode(n_info.type, n_info.title, {
+              targetGraph: this
+            })
             if (!node) {
               if (LiteGraph.debug)
                 console.warn('Node not found or has errors:', n_info.type)
