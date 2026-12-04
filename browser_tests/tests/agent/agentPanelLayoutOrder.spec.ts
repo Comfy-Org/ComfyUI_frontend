@@ -9,6 +9,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow
 } from '@e2e/fixtures/agentPanelFixture'
+import { ComfyActionbar } from '@e2e/fixtures/components/Actionbar'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -41,6 +42,30 @@ async function requireBox(locator: Locator) {
   return box!
 }
 
+async function assertActionBarControlsUnclipped(
+  actionBarCard: Locator,
+  leftBound: number,
+  rightBound: number
+) {
+  const cardBox = await requireBox(actionBarCard)
+  expect(cardBox.x).toBeGreaterThanOrEqual(leftBound - 1)
+  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(rightBound + 1)
+
+  const buttons = actionBarCard.locator('button:visible')
+  const count = await buttons.count()
+  expect(count).toBeGreaterThan(0)
+
+  for (let index = 0; index < count; index++) {
+    const button = buttons.nth(index)
+    const box = await requireBox(button)
+    expect(box.x).toBeGreaterThanOrEqual(cardBox.x - 1)
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 1)
+    expect(box.x).toBeGreaterThanOrEqual(leftBound - 1)
+    expect(box.x + box.width).toBeLessThanOrEqual(rightBound + 1)
+    await expect(button).toBeInViewport({ ratio: 1 })
+  }
+}
+
 test.describe(
   'Agent and properties panel ordering',
   { tag: ['@cloud', '@agent', '@ui'] },
@@ -60,8 +85,8 @@ test.describe(
         })
 
         const agentPanel = new AgentPanel(page)
+        const actionbar = new ComfyActionbar(page)
         const properties = page.getByTestId(TestIds.propertiesPanel.root)
-        const actionBar = page.getByTestId('action-bar-card')
         const canvas = page.locator('#graph-canvas-panel')
         const sidebarTab = page.getByTestId(
           TestIds.sidebar.tabButton('node-library')
@@ -71,75 +96,79 @@ test.describe(
         await expect(properties).toBeVisible()
         await agentPanel.open()
         await agentPanel.close()
-        const actionBarBeforeAgent = await requireBox(actionBar)
+        const actionBarBeforeAgent = await requireBox(actionbar.card)
 
         await agentPanel.open()
 
         await test.step('keeps the Run action bar on the canvas side of the agent', async () => {
-          const [agentBox, actionBarWithAgent] = await Promise.all([
-            requireBox(agentPanel.dockedPanel),
-            requireBox(actionBar)
-          ])
-          if (sidebarLocation === 'left') {
-            expect(
-              actionBarWithAgent.x + actionBarWithAgent.width
-            ).toBeLessThanOrEqual(agentBox.x + 1)
-            expect(actionBarWithAgent.x).toBeLessThan(actionBarBeforeAgent.x)
-            await expect(agentPanel.resizeHandle).toHaveAttribute(
-              'data-handle-side',
-              'left'
-            )
-          } else {
-            expect(actionBarWithAgent.x).toBeGreaterThanOrEqual(
-              agentBox.x + agentBox.width - 1
-            )
-            await expect(agentPanel.resizeHandle).toHaveAttribute(
-              'data-handle-side',
-              'right'
-            )
-          }
+          await expect(async () => {
+            const [agentBox, actionBarWithAgent] = await Promise.all([
+              requireBox(agentPanel.dockedPanel),
+              requireBox(actionbar.card)
+            ])
+            if (sidebarLocation === 'left') {
+              expect(
+                actionBarWithAgent.x + actionBarWithAgent.width
+              ).toBeLessThanOrEqual(agentBox.x + 1)
+              expect(actionBarWithAgent.x).toBeLessThan(actionBarBeforeAgent.x)
+              await expect(agentPanel.resizeHandle).toHaveAttribute(
+                'data-handle-side',
+                'left'
+              )
+            } else {
+              expect(actionBarWithAgent.x).toBeGreaterThanOrEqual(
+                agentBox.x + agentBox.width - 1
+              )
+              await expect(agentPanel.resizeHandle).toHaveAttribute(
+                'data-handle-side',
+                'right'
+              )
+            }
+          }).toPass({ timeout: 5_000 })
         })
 
         await test.step('orders sidebar, canvas, agent, and properties with properties on the outer edge', async () => {
           await sidebarTab.click()
           await expect(sidebarPanel).toBeVisible()
 
-          const [toolbarBox, sidebarBox, canvasBox, agentBox, propertiesBox] =
-            await Promise.all([
-              requireBox(page.locator('.side-toolbar-container')),
-              requireBox(sidebarPanel),
-              requireBox(canvas),
-              requireBox(agentPanel.dockedPanel),
-              requireBox(properties)
-            ])
+          await expect(async () => {
+            const [toolbarBox, sidebarBox, canvasBox, agentBox, propertiesBox] =
+              await Promise.all([
+                requireBox(page.locator('.side-toolbar-container')),
+                requireBox(sidebarPanel),
+                requireBox(canvas),
+                requireBox(agentPanel.dockedPanel),
+                requireBox(properties)
+              ])
 
-          if (sidebarLocation === 'left') {
-            expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(
-              sidebarBox.x + 1
-            )
-            expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
-              canvasBox.x + 1
-            )
-            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
-              agentBox.x + 1
-            )
-            expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
-              propertiesBox.x + 1
-            )
-          } else {
-            expect(propertiesBox.x + propertiesBox.width).toBeLessThanOrEqual(
-              agentBox.x + 1
-            )
-            expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
-              canvasBox.x + 1
-            )
-            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
-              sidebarBox.x + 1
-            )
-            expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
-              toolbarBox.x + 1
-            )
-          }
+            if (sidebarLocation === 'left') {
+              expect(toolbarBox.x + toolbarBox.width).toBeLessThanOrEqual(
+                sidebarBox.x + 1
+              )
+              expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+                canvasBox.x + 1
+              )
+              expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+                agentBox.x + 1
+              )
+              expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+                propertiesBox.x + 1
+              )
+            } else {
+              expect(propertiesBox.x + propertiesBox.width).toBeLessThanOrEqual(
+                agentBox.x + 1
+              )
+              expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+                canvasBox.x + 1
+              )
+              expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+                sidebarBox.x + 1
+              )
+              expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+                toolbarBox.x + 1
+              )
+            }
+          }).toPass({ timeout: 5_000 })
         })
 
         await test.step('moves keyboard Tab focus through properties, agent, and workspace in visual order', async () => {
@@ -153,14 +182,14 @@ test.describe(
               ? properties.getByRole('button', {
                   name: enMessages.rightSidePanel.togglePanel
                 })
-              : actionBar.locator('button:not([disabled])').first()
+              : actionbar.card.locator('button:not([disabled])').first()
 
           await startControl.focus()
           await expect(startControl).toBeFocused()
 
           const getActiveRegion = () =>
             page.evaluate(
-              ({ propertiesTestId }) => {
+              ({ actionBarCardTestId, propertiesTestId }) => {
                 const active = document.activeElement
                 if (!active) return null
                 if (active.closest(`[data-testid="${propertiesTestId}"]`))
@@ -168,13 +197,16 @@ test.describe(
                 if (active.closest('[data-testid="docked-agent-panel"]'))
                   return 'agent'
                 if (
-                  active.closest('[data-testid="action-bar-card"]') ||
+                  active.closest(`[data-testid="${actionBarCardTestId}"]`) ||
                   active.closest('#graph-canvas-panel')
                 )
                   return 'workspace'
                 return null
               },
-              { propertiesTestId: TestIds.propertiesPanel.root }
+              {
+                actionBarCardTestId: TestIds.topbar.actionBarCard,
+                propertiesTestId: TestIds.propertiesPanel.root
+              }
             )
 
           const visited: string[] = []
@@ -212,27 +244,29 @@ test.describe(
             .toBeGreaterThan(initialAgentBox.width)
 
           const assertDockedBesideProperties = async () => {
-            await expect(agentPanel.dockedPanel).not.toHaveCSS(
-              'position',
-              'fixed'
-            )
-            await expect(agentPanel.resizeHandle).toBeVisible()
-            const [canvasBox, agentBox, propertiesBox] = await Promise.all([
-              requireBox(canvas),
-              requireBox(agentPanel.dockedPanel),
-              requireBox(properties)
-            ])
-            expect(canvasBox.width).toBeGreaterThanOrEqual(140)
-            expect(propertiesBox.width).toBeGreaterThanOrEqual(239)
-            if (sidebarLocation === 'left') {
-              expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
-                propertiesBox.x + 1
+            await expect(async () => {
+              await expect(agentPanel.dockedPanel).not.toHaveCSS(
+                'position',
+                'fixed'
               )
-            } else {
-              expect(propertiesBox.x + propertiesBox.width).toBeLessThanOrEqual(
-                agentBox.x + 1
-              )
-            }
+              await expect(agentPanel.resizeHandle).toBeVisible()
+              const [canvasBox, agentBox, propertiesBox] = await Promise.all([
+                requireBox(canvas),
+                requireBox(agentPanel.dockedPanel),
+                requireBox(properties)
+              ])
+              expect(canvasBox.width).toBeGreaterThanOrEqual(140)
+              expect(propertiesBox.width).toBeGreaterThanOrEqual(239)
+              if (sidebarLocation === 'left') {
+                expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+                  propertiesBox.x + 1
+                )
+              } else {
+                expect(
+                  propertiesBox.x + propertiesBox.width
+                ).toBeLessThanOrEqual(agentBox.x + 1)
+              }
+            }).toPass({ timeout: 5_000 })
           }
 
           await assertDockedBesideProperties()
@@ -245,56 +279,62 @@ test.describe(
           await agentPanel.resizeTo(440, agentPanel.dockedPanel)
         })
 
-        await test.step('keeps maximized agent docked in the remaining space when both sidebar and properties are open', async () => {
+        await test.step('keeps maximized agent docked in the remaining space and action bar controls unclipped when both sidebar and properties are open', async () => {
           await agentPanel.dockedPanel
             .getByRole('button', { name: enMessages.agent.maximize })
             .click()
 
-          await expect
-            .poll(
-              async () =>
-                (await agentPanel.dockedPanel.boundingBox())?.width ?? 0
+          await expect(async () => {
+            await expect(agentPanel.dockedPanel).not.toHaveCSS(
+              'position',
+              'fixed'
             )
-            .toBe(670)
+            await expect(agentPanel.resizeHandle).toBeVisible()
 
-          await expect(agentPanel.dockedPanel).not.toHaveCSS(
-            'position',
-            'fixed'
-          )
-          await expect(agentPanel.resizeHandle).toBeVisible()
+            const [sidebarBox, canvasBox, maxAgentBox, maxPropsBox] =
+              await Promise.all([
+                requireBox(sidebarPanel),
+                requireBox(canvas),
+                requireBox(agentPanel.dockedPanel),
+                requireBox(properties)
+              ])
+            expect(maxAgentBox.width).toBe(670)
+            expect(sidebarBox.width).toBeGreaterThanOrEqual(311)
+            expect(canvasBox.width).toBeGreaterThanOrEqual(140)
+            expect(maxPropsBox.width).toBeGreaterThanOrEqual(239)
 
-          const [sidebarBox, canvasBox, maxAgentBox, maxPropsBox] =
-            await Promise.all([
-              requireBox(sidebarPanel),
-              requireBox(canvas),
-              requireBox(agentPanel.dockedPanel),
-              requireBox(properties)
-            ])
-          expect(sidebarBox.width).toBeGreaterThanOrEqual(311)
-          expect(canvasBox.width).toBeGreaterThanOrEqual(140)
-          expect(maxPropsBox.width).toBeGreaterThanOrEqual(239)
-
-          if (sidebarLocation === 'left') {
-            expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
-              canvasBox.x + 1
-            )
-            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
-              maxAgentBox.x + 1
-            )
-            expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
-              maxPropsBox.x + 1
-            )
-          } else {
-            expect(maxPropsBox.x + maxPropsBox.width).toBeLessThanOrEqual(
-              maxAgentBox.x + 1
-            )
-            expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
-              canvasBox.x + 1
-            )
-            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
-              sidebarBox.x + 1
-            )
-          }
+            if (sidebarLocation === 'left') {
+              expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+                canvasBox.x + 1
+              )
+              expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+                maxAgentBox.x + 1
+              )
+              expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
+                maxPropsBox.x + 1
+              )
+              await assertActionBarControlsUnclipped(
+                actionbar.card,
+                sidebarBox.x + sidebarBox.width,
+                maxAgentBox.x
+              )
+            } else {
+              expect(maxPropsBox.x + maxPropsBox.width).toBeLessThanOrEqual(
+                maxAgentBox.x + 1
+              )
+              expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
+                canvasBox.x + 1
+              )
+              expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+                sidebarBox.x + 1
+              )
+              await assertActionBarControlsUnclipped(
+                actionbar.card,
+                maxAgentBox.x + maxAgentBox.width,
+                sidebarBox.x
+              )
+            }
+          }).toPass({ timeout: 5_000 })
 
           await agentPanel.dockedPanel
             .getByRole('button', { name: enMessages.agent.minimize })
@@ -312,28 +352,24 @@ test.describe(
             .getByRole('button', { name: enMessages.agent.maximize })
             .click()
 
-          await expect
-            .poll(
-              async () =>
-                (await agentPanel.dockedPanel.boundingBox())?.width ?? 0
-            )
-            .toBe(960)
+          await expect(async () => {
+            const [maxAgentBox, maxPropsBox] = await Promise.all([
+              requireBox(agentPanel.dockedPanel),
+              requireBox(properties)
+            ])
+            expect(maxAgentBox.width).toBe(960)
+            expect(maxPropsBox.width).toBeGreaterThanOrEqual(239)
 
-          const [maxAgentBox, maxPropsBox] = await Promise.all([
-            requireBox(agentPanel.dockedPanel),
-            requireBox(properties)
-          ])
-          expect(maxPropsBox.width).toBeGreaterThanOrEqual(239)
-
-          if (sidebarLocation === 'left') {
-            expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
-              maxPropsBox.x + 1
-            )
-          } else {
-            expect(maxPropsBox.x + maxPropsBox.width).toBeLessThanOrEqual(
-              maxAgentBox.x + 1
-            )
-          }
+            if (sidebarLocation === 'left') {
+              expect(maxAgentBox.x + maxAgentBox.width).toBeLessThanOrEqual(
+                maxPropsBox.x + 1
+              )
+            } else {
+              expect(maxPropsBox.x + maxPropsBox.width).toBeLessThanOrEqual(
+                maxAgentBox.x + 1
+              )
+            }
+          }).toPass({ timeout: 5_000 })
         })
 
         await test.step('keeps agent on its docked side when properties closes', async () => {
@@ -347,19 +383,21 @@ test.describe(
             .click()
           await expect(properties).toBeHidden()
 
-          const [canvasBox, agentBox] = await Promise.all([
-            requireBox(canvas),
-            requireBox(agentPanel.dockedPanel)
-          ])
-          if (sidebarLocation === 'left') {
-            expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
-              agentBox.x + 1
-            )
-          } else {
-            expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
-              canvasBox.x + 1
-            )
-          }
+          await expect(async () => {
+            const [canvasBox, agentBox] = await Promise.all([
+              requireBox(canvas),
+              requireBox(agentPanel.dockedPanel)
+            ])
+            if (sidebarLocation === 'left') {
+              expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+                agentBox.x + 1
+              )
+            } else {
+              expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+                canvasBox.x + 1
+              )
+            }
+          }).toPass({ timeout: 5_000 })
         })
 
         await test.step('keeps bottom panel inside the canvas column beside the agent', async () => {
@@ -369,19 +407,21 @@ test.describe(
             )
           )
           const bottomPanel = page.locator('#bottom-panel')
-          const [bottomBox, agentBox] = await Promise.all([
-            requireBox(bottomPanel),
-            requireBox(agentPanel.dockedPanel)
-          ])
-          if (sidebarLocation === 'left') {
-            expect(bottomBox.x + bottomBox.width).toBeLessThanOrEqual(
-              agentBox.x + 1
-            )
-          } else {
-            expect(bottomBox.x).toBeGreaterThanOrEqual(
-              agentBox.x + agentBox.width - 1
-            )
-          }
+          await expect(async () => {
+            const [bottomBox, agentBox] = await Promise.all([
+              requireBox(bottomPanel),
+              requireBox(agentPanel.dockedPanel)
+            ])
+            if (sidebarLocation === 'left') {
+              expect(bottomBox.x + bottomBox.width).toBeLessThanOrEqual(
+                agentBox.x + 1
+              )
+            } else {
+              expect(bottomBox.x).toBeGreaterThanOrEqual(
+                agentBox.x + agentBox.width - 1
+              )
+            }
+          }).toPass({ timeout: 5_000 })
         })
       })
     }
@@ -407,29 +447,33 @@ test.describe(
 
       await loadIntoBootWorkflow(page, MISSING_NODE_WORKFLOW)
       const errorOverlay = page.getByTestId(TestIds.dialogs.errorOverlay)
-      const dismissButton = errorOverlay.getByTestId('error-overlay-dismiss')
+      const dismissButton = errorOverlay.getByTestId(
+        TestIds.dialogs.errorOverlayDismiss
+      )
       const askAgentButton = errorOverlay.getByTestId('error-overlay-ask-agent')
       await expect(errorOverlay).toBeVisible({ timeout: 10_000 })
 
-      const [agentBox, propertiesBox, errorBox, dismissBox, askBox] =
-        await Promise.all([
-          requireBox(agentPanel.dockedPanel),
-          requireBox(properties),
-          requireBox(errorOverlay),
-          requireBox(dismissButton),
-          requireBox(askAgentButton)
-        ])
+      await expect(async () => {
+        const [agentBox, propertiesBox, errorBox, dismissBox, askBox] =
+          await Promise.all([
+            requireBox(agentPanel.dockedPanel),
+            requireBox(properties),
+            requireBox(errorOverlay),
+            requireBox(dismissButton),
+            requireBox(askAgentButton)
+          ])
 
-      expect(propertiesBox.width).toBeGreaterThanOrEqual(239)
-      expect(agentBox.width).toBe(420)
-      expect(errorBox.x).toBeGreaterThanOrEqual(56)
-      expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(agentBox.x + 1)
-      expect(dismissBox.x + dismissBox.width).toBeLessThanOrEqual(
-        errorBox.x + errorBox.width + 1
-      )
-      expect(askBox.x + askBox.width).toBeLessThanOrEqual(
-        errorBox.x + errorBox.width + 1
-      )
+        expect(propertiesBox.width).toBeGreaterThanOrEqual(239)
+        expect(agentBox.width).toBe(420)
+        expect(errorBox.x).toBeGreaterThanOrEqual(56)
+        expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(agentBox.x + 1)
+        expect(dismissBox.x + dismissBox.width).toBeLessThanOrEqual(
+          errorBox.x + errorBox.width + 1
+        )
+        expect(askBox.x + askBox.width).toBeLessThanOrEqual(
+          errorBox.x + errorBox.width + 1
+        )
+      }).toPass({ timeout: 5_000 })
 
       await test.step('falls back to existing overlay when sidebar also opens at 1024px', async () => {
         await page
@@ -440,7 +484,7 @@ test.describe(
       })
     })
 
-    test('keeps canvas usable and both error actions visible at 1100px with sidebar, properties, and agent open', async ({
+    test('keeps canvas usable, action bar unclipped, and both error actions visible at 1100px with sidebar, properties, and agent open', async ({
       page
     }) => {
       await page.setViewportSize({ width: 1100, height: 768 })
@@ -455,6 +499,7 @@ test.describe(
       })
 
       const agentPanel = new AgentPanel(page)
+      const actionbar = new ComfyActionbar(page)
       const properties = page.getByTestId(TestIds.propertiesPanel.root)
       const sidebarPanel = page.locator('.side-bar-panel')
       const canvas = page.locator('#graph-canvas-panel')
@@ -467,57 +512,69 @@ test.describe(
       await loadIntoBootWorkflow(page, MISSING_NODE_WORKFLOW)
       const errorOverlay = page.getByTestId(TestIds.dialogs.errorOverlay)
       const seeErrorsButton = errorOverlay.getByTestId(
-        'error-overlay-see-errors'
+        TestIds.dialogs.errorOverlaySeeErrors
       )
       const askAgentButton = errorOverlay.getByTestId('error-overlay-ask-agent')
-      const dismissButton = errorOverlay.getByTestId('error-overlay-dismiss')
+      const dismissButton = errorOverlay.getByTestId(
+        TestIds.dialogs.errorOverlayDismiss
+      )
       await expect(errorOverlay).toBeVisible({ timeout: 10_000 })
 
-      await expect(agentPanel.dockedPanel).not.toHaveCSS('position', 'fixed')
+      await expect(async () => {
+        await expect(agentPanel.dockedPanel).not.toHaveCSS('position', 'fixed')
 
-      const [
-        sidebarBox,
-        canvasBox,
-        agentBox,
-        propertiesBox,
-        errorBox,
-        seeErrorsBox,
-        askBox,
-        dismissBox
-      ] = await Promise.all([
-        requireBox(sidebarPanel),
-        requireBox(canvas),
-        requireBox(agentPanel.dockedPanel),
-        requireBox(properties),
-        requireBox(errorOverlay),
-        requireBox(seeErrorsButton),
-        requireBox(askAgentButton),
-        requireBox(dismissButton)
-      ])
+        const [
+          sidebarBox,
+          canvasBox,
+          agentBox,
+          propertiesBox,
+          errorBox,
+          seeErrorsBox,
+          askBox,
+          dismissBox
+        ] = await Promise.all([
+          requireBox(sidebarPanel),
+          requireBox(canvas),
+          requireBox(agentPanel.dockedPanel),
+          requireBox(properties),
+          requireBox(errorOverlay),
+          requireBox(seeErrorsButton),
+          requireBox(askAgentButton),
+          requireBox(dismissButton)
+        ])
 
-      expect(canvasBox.width).toBeGreaterThanOrEqual(140)
-      expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
-        canvasBox.x + 1
-      )
-      expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(agentBox.x + 1)
-      expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
-        propertiesBox.x + 1
-      )
-
-      expect(errorBox.x).toBeGreaterThanOrEqual(
-        sidebarBox.x + sidebarBox.width - 1
-      )
-      expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(agentBox.x + 1)
-
-      for (const actionBox of [seeErrorsBox, askBox, dismissBox]) {
-        expect(actionBox.x).toBeGreaterThanOrEqual(errorBox.x - 1)
-        expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(
-          errorBox.x + errorBox.width + 1
+        expect(canvasBox.width).toBeGreaterThanOrEqual(140)
+        expect(sidebarBox.x + sidebarBox.width).toBeLessThanOrEqual(
+          canvasBox.x + 1
         )
-      }
+        expect(canvasBox.x + canvasBox.width).toBeLessThanOrEqual(
+          agentBox.x + 1
+        )
+        expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+          propertiesBox.x + 1
+        )
 
-      await expect(seeErrorsButton).toBeInViewport({ ratio: 1 })
-      await expect(askAgentButton).toBeInViewport({ ratio: 1 })
+        await assertActionBarControlsUnclipped(
+          actionbar.card,
+          sidebarBox.x + sidebarBox.width,
+          agentBox.x
+        )
+
+        expect(errorBox.x).toBeGreaterThanOrEqual(
+          sidebarBox.x + sidebarBox.width - 1
+        )
+        expect(errorBox.x + errorBox.width).toBeLessThanOrEqual(agentBox.x + 1)
+
+        for (const actionBox of [seeErrorsBox, askBox, dismissBox]) {
+          expect(actionBox.x).toBeGreaterThanOrEqual(errorBox.x - 1)
+          expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(
+            errorBox.x + errorBox.width + 1
+          )
+        }
+
+        await expect(seeErrorsButton).toBeInViewport({ ratio: 1 })
+        await expect(askAgentButton).toBeInViewport({ ratio: 1 })
+      }).toPass({ timeout: 5_000 })
     })
   }
 )

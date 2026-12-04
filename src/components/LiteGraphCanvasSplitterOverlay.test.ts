@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
@@ -18,7 +18,23 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { SidebarTabExtension } from '@/types/extensionTypes'
 vi.mock(import('firebase/auth'))
 
+const PROBE_SIDEBAR_TAB: SidebarTabExtension = {
+  id: 'probe',
+  title: 'Probe',
+  type: 'custom',
+  render: () => {}
+}
+
 describe('LiteGraphCanvasSplitterOverlay', () => {
+  const initialInnerWidth = window.innerWidth
+
+  afterEach(() => {
+    if (window.innerWidth !== initialInnerWidth) {
+      window.innerWidth = initialInnerWidth
+      window.dispatchEvent(new Event('resize'))
+    }
+  })
+
   function renderStatefulSidePanels() {
     vi.mocked(useSettingStore().get).mockImplementation((id) => {
       if (id === 'Comfy.Sidebar.Location') return 'left'
@@ -26,9 +42,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
       return false
     })
     const sidebarTabStore = useSidebarTabStore()
-    sidebarTabStore.sidebarTabs = [
-      { id: 'probe', title: 'Probe', type: 'custom', render: () => {} }
-    ]
+    sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
     sidebarTabStore.activeSidebarTabId = 'probe'
     const i18n = createI18n({
       legacy: false,
@@ -228,9 +242,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     await nextTick()
     const widthWithoutSidebar = agentPanelStore.width
 
-    sidebarTabStore.sidebarTabs = [
-      { id: 'probe', title: 'Probe' } as SidebarTabExtension
-    ]
+    sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
     sidebarTabStore.activeSidebarTabId = 'probe'
     await nextTick()
 
@@ -316,9 +328,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
     expect(widthWithProperties).toBe(1100 - 56 - 241 - 160)
     expect(agentPanelStore.isOverlay).toBe(false)
 
-    sidebarTabStore.sidebarTabs = [
-      { id: 'probe', title: 'Probe' } as SidebarTabExtension
-    ]
+    sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
     sidebarTabStore.activeSidebarTabId = 'probe'
     await nextTick()
     expect(agentPanelStore.width).toBe(420)
@@ -450,9 +460,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
       })
 
       const sidebarTabStore = useSidebarTabStore()
-      sidebarTabStore.sidebarTabs = [
-        { id: 'probe', title: 'Probe', type: 'custom', render: () => {} }
-      ]
+      sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
       sidebarTabStore.activeSidebarTabId = 'probe'
 
       const i18n = createI18n({
@@ -524,9 +532,7 @@ describe('LiteGraphCanvasSplitterOverlay', () => {
         }
       })
       const sidebarTabStore = useSidebarTabStore()
-      sidebarTabStore.sidebarTabs = [
-        { id: 'probe', title: 'Probe' } as SidebarTabExtension
-      ]
+      sidebarTabStore.sidebarTabs = [PROBE_SIDEBAR_TAB]
       sidebarTabStore.activeSidebarTabId = 'probe'
       const agentPanelStore = useAgentPanelStore()
       agentPanelStore.enabled = true
