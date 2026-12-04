@@ -16,6 +16,7 @@ import type {
 import { serialisableLinkType } from '@/lib/litegraph/src/LLink'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
+import { useOutputNameStore } from '@/stores/outputNameStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
 import type {
@@ -225,6 +226,19 @@ function writeLinkPresentation(
   return { ...extra, linkPresentation }
 }
 
+function writeOutputNames(extra: LGraphExtra, graph: LGraph): LGraphExtra {
+  const outputNames = useOutputNameStore()
+    .graphNames(graphScopeOf(graph))
+    .filter(({ nodeId, slot }) => graph.getNodeById(nodeId)?.outputs[slot])
+    .map(({ nodeId, slot, name }) => ({
+      nodeId: serializeNodeId(nodeId),
+      slot,
+      name
+    }))
+  if (!outputNames.length) return omit(extra, ['outputNames'])
+  return { ...extra, outputNames }
+}
+
 function writeReroutes(
   extra: LGraphExtra,
   reroutes: SerialisableReroute[] | undefined
@@ -242,7 +256,10 @@ export function serializeGraphDocument(
   const nodes = serialiseStoredNodes(graph, options?.sortNodes ?? false)
   const groups = serialiseStoredGroups(graph)
   const topology = serialiseOwnedTopology(graph)
-  const extra = writeViewport({ ...graph.extra }, graph)
+  const extra = writeOutputNames(
+    writeViewport({ ...graph.extra }, graph),
+    graph
+  )
 
   const data: SerialisedGraphDocument = {
     id,
@@ -342,6 +359,6 @@ export function serializeSubgraphDocument(
     groups: serialiseStoredGroups(subgraph),
     ...topology,
     links: topology.links ?? [],
-    extra: subgraph.extra
+    extra: writeOutputNames(subgraph.extra, subgraph)
   }
 }

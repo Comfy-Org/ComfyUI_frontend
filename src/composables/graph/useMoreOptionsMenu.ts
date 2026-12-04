@@ -6,6 +6,15 @@ import {
   getSlotLinksToHide,
   hideLinks
 } from '@/lib/litegraph/src/canvas/linkVisibility'
+import {
+  connectWithHiddenLink,
+  getInputTargetPicker,
+  getNamedOutputPicker,
+  getOutputName,
+  setOutputName
+} from '@/lib/litegraph/src/canvas/namedOutputs'
+import type { SlotPickerEntry } from '@/lib/litegraph/src/canvas/namedOutputs'
+import { useDialogService } from '@/services/dialogService'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
@@ -34,7 +43,7 @@ import { useGroupMenuOptions } from './useGroupMenuOptions'
 import { useImageMenuOptions } from './useImageMenuOptions'
 import { useNodeMenuOptions } from './useNodeMenuOptions'
 import { useSelectionMenuOptions } from './useSelectionMenuOptions'
-import type { MenuOption } from './menuOption'
+import type { MenuOption, SubMenuOption } from './menuOption'
 import { useSelectionState } from './useSelectionState'
 
 // Global singleton for NodeOptions component reference
@@ -178,6 +187,68 @@ export function useMoreOptionsMenu() {
     }
   }
 
+  function toSubmenu(entries: SlotPickerEntry[]): SubMenuOption[] {
+    return entries.map(({ label, action, children }) => ({
+      label,
+      action,
+      submenu: children && toSubmenu(children)
+    }))
+  }
+
+  function getNamedLinkSlotOptions(
+    context: NodeOptionsContext | undefined
+  ): MenuOption[] {
+    const slot = context?.slot
+    const graph = canvasStore.currentGraph
+    const canvas = canvasStore.canvas
+    if (!slot || !canvas || graph?.id !== slot.graphId) return []
+    const ref = { nodeId: context.nodeId, slot: slot.index }
+    const picker = (
+      id: 'connectNamedOutput' | 'connectToInput',
+      label: string,
+      entries: SlotPickerEntry[]
+    ): MenuOption[] =>
+      entries.length
+        ? [
+            {
+              id,
+              label,
+              hasSubmenu: true,
+              submenu: toSubmenu(entries)
+            }
+          ]
+        : []
+    if (slot.direction === 'input')
+      return picker(
+        'connectNamedOutput',
+        t('contextMenu.Connect to Named Output'),
+        getNamedOutputPicker(graph, ref, (output) =>
+          connectWithHiddenLink(canvas, graph, output, ref)
+        )
+      )
+    return [
+      {
+        id: 'nameOutput',
+        label: t('contextMenu.Name Output'),
+        action: async () => {
+          const value = await useDialogService().prompt({
+            title: t('contextMenu.Name Output'),
+            message: t('contextMenu.Name Output'),
+            defaultValue: getOutputName(graph, ref.nodeId, ref.slot) ?? ''
+          })
+          if (value !== null) setOutputName(canvas, graph, ref, value)
+        }
+      },
+      ...picker(
+        'connectToInput',
+        t('contextMenu.Connect to Input'),
+        getInputTargetPicker(graph, ref, (input) =>
+          connectWithHiddenLink(canvas, graph, ref, input)
+        )
+      )
+    ]
+  }
+
   const menuOptions = computed((): MenuOption[] => {
     void optionsVersion.value
     const states = computeSelectionFlags()
@@ -318,6 +389,7 @@ export function useMoreOptionsMenu() {
 
     const hideSlotLinks = getHideSlotLinksOption(invocationContext.value)
     if (hideSlotLinks) options.push(hideSlotLinks)
+    options.push(...getNamedLinkSlotOptions(invocationContext.value))
 
     options.push(
       getDeleteOption(

@@ -52,7 +52,11 @@ import {
 import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { changeCanvasSelection } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import type { LinkPresentation } from '@comfyorg/graph-model/linkPresentation'
+import { useOutputNameStore } from '@/stores/outputNameStore'
+import type {
+  LinkPresentation,
+  SerialisedOutputName
+} from '@comfyorg/graph-model/linkPresentation'
 import { useLinkStore } from '@/stores/linkStore'
 import type { EndpointUpdate } from '@/stores/linkStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
@@ -313,6 +317,7 @@ export interface LGraphExtra extends Dictionary<unknown> {
   reroutes?: SerialisableReroute[]
   linkExtensions?: { id: LinkId; parentId: RerouteId | undefined }[]
   linkPresentation?: Record<string, LinkPresentation>
+  outputNames?: SerialisedOutputName[]
   ds?: DragAndScaleState
   workflowRendererVersion?: RendererType
 }
@@ -799,6 +804,7 @@ export class LGraph
       useWidgetValueStore().clearGraph(graphId)
       useLinkStore().clearGraph(toRootGraphId(graphId))
       useLinkPresentationStore().clearGraph(toRootGraphId(graphId))
+      useOutputNameStore().clearGraph(toRootGraphId(graphId))
       useRerouteStore().clearGraph(toRootGraphId(graphId))
       useNodeDataStore().clearGraph(graphId)
       useSelectionStore().clearRoot(toRootGraphId(graphId))
@@ -2766,6 +2772,7 @@ export class LGraph
     // Ensure auto-generated serialisation data is removed from extra
     delete this.extra.linkExtensions
     delete this.extra.linkPresentation
+    delete this.extra.outputNames
   }
 
   /**
@@ -2815,6 +2822,7 @@ export class LGraph
           if (this.isRootGraph) {
             useLinkStore().clearGraph(topologyScope.rootGraphId)
             useLinkPresentationStore().clearGraph(topologyScope.rootGraphId)
+            useOutputNameStore().clearGraph(topologyScope.rootGraphId)
             useRerouteStore().clearGraph(topologyScope.rootGraphId)
             useNodeDataStore().clearGraph(this.id)
             useWidgetValueStore().clearGraph(this.id)
@@ -2823,6 +2831,7 @@ export class LGraph
           } else {
             useLinkStore().clearOwner(topologyScope)
             useLinkPresentationStore().clearOwner(topologyScope)
+            useOutputNameStore().clearOwner(topologyScope)
             useRerouteStore().clearOwner(topologyScope)
             useNodeDataStore().clearOwner(topologyScope)
           }
@@ -3066,6 +3075,16 @@ export class LGraph
               )
             }
           }
+        }
+
+        for (const { nodeId, slot, name } of payload.extra?.outputNames ?? []) {
+          const id = toNodeId(nodeId)
+          useOutputNameStore().setName(
+            graphScopeOf(this),
+            remintedIds.get(id) ?? id,
+            slot,
+            name
+          )
         }
 
         realignInputLinkSlots(this, realignmentDataMap.entries())

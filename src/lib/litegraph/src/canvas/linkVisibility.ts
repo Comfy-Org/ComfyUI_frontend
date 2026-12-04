@@ -6,6 +6,8 @@ import type {
 import { st, t } from '@/i18n'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkStore } from '@/stores/linkStore'
+import { useOutputNameStore } from '@/stores/outputNameStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -51,6 +53,19 @@ export function hideLink(
   hideLinks(host, scope, [linkId])
 }
 
+function originOutputName(
+  scope: GraphScope,
+  linkId: LinkId
+): string | undefined {
+  const topology = useLinkStore().getTopology(scope.rootGraphId, linkId)
+  if (!topology || topology.graphId !== scope.owningGraphId) return
+  return useOutputNameStore().getName(
+    scope,
+    topology.originNodeId,
+    topology.originSlot
+  )
+}
+
 export function hideLinks(
   host: LinkMutationHost,
   scope: GraphScope,
@@ -60,8 +75,12 @@ export function hideLinks(
     const store = useLinkPresentationStore()
     const newlyHidden: LinkId[] = []
     for (const linkId of linkIds) {
-      if (store.getPresentation(scope, linkId)?.hidden === true) continue
-      store.patch(scope, linkId, { hidden: true })
+      const presentation = store.getPresentation(scope, linkId)
+      if (presentation?.hidden === true) continue
+      store.patch(scope, linkId, {
+        hidden: true,
+        label: presentation?.label ?? originOutputName(scope, linkId)
+      })
       if (store.getPresentation(scope, linkId)?.hidden === true)
         newlyHidden.push(linkId)
     }
