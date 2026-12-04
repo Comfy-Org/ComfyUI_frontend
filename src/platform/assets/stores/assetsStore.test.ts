@@ -14,7 +14,7 @@ import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import type { AssetItem, AssetResponse } from '@comfyorg/assets-core/schema'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { JobListItem } from '@comfyorg/api-client/jobTypes'
+import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -157,6 +157,26 @@ describe('assetsStore - OSS history pagination', () => {
     expect(
       vi.mocked(api.getHistory).mock.calls.map(([, options]) => options?.offset)
     ).toEqual([0, 200])
+  })
+
+  it('lists input files added since load after invalidating everything', async () => {
+    const inputFiles = ['example.png']
+    vi.mocked(fetch).mockImplementation(
+      async () => new Response(JSON.stringify(inputFiles))
+    )
+    vi.mocked(api.getHistory).mockResolvedValue([])
+    const store = useAssetsStore()
+    await vi.waitFor(() =>
+      expect(toValue(store.inputAssets.items)).toHaveLength(1)
+    )
+
+    inputFiles.push('uploaded-elsewhere.png')
+    await store.invalidateAll()
+
+    expect(toValue(store.inputAssets.items).map(({ name }) => name)).toEqual([
+      'example.png',
+      'uploaded-elsewhere.png'
+    ])
   })
 
   it('stops looking when history has no more pages', async () => {

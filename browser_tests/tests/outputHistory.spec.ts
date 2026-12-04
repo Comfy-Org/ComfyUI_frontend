@@ -1,7 +1,7 @@
 import type { WebSocketRoute } from '@playwright/test'
 import { mergeTests } from '@playwright/test'
 
-import type { RawJobListItem } from '@comfyorg/api-client/jobTypes'
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import {
   comfyPageFixture,
   comfyExpect as expect
@@ -25,9 +25,6 @@ async function startExecution(
 ) {
   exec ??= new ExecutionHelper(comfyPage, ws)
   const jobId = await exec.run()
-  // Allow storeJob() to complete before sending WS events
-  await comfyPage.nextFrame()
-  exec.executionStart(jobId)
   return { exec, jobId }
 }
 
@@ -201,7 +198,7 @@ test.describe('Output History', { tag: '@ui' }, () => {
   }) => {
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
-    const jobId = await exec.run()
+    const jobId = await exec.run({ start: false })
 
     const job: RawJobListItem = {
       id: jobId,
