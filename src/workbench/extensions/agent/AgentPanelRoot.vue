@@ -654,7 +654,7 @@ const { dismissedSelectionSignature, enabled: agentEnabled } =
 const workflowResolver = useAgentWorkflowResolver({
   workflows: workflowStore,
   bindings: bindingStore,
-  listCloudWorkflows: () => rest.listCloudWorkflows(),
+  listCloudWorkflows: (options) => rest.listCloudWorkflows(options),
   getCloudWorkflow: (workflowId) => rest.getCloudWorkflow(workflowId),
   getWorkflowDraft: (workflowId) => rest.getWorkflowDraft(workflowId),
   getWorkflowContent: (workflowId) => rest.getWorkflowContent(workflowId),

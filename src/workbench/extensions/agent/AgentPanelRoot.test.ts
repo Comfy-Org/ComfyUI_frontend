@@ -7513,16 +7513,16 @@ describe('AgentPanelRoot history', () => {
     function respondWithOffsetPagedWorkflows(
       laterPage: { id: string; name: string }[]
     ) {
+      const first = { id: 'wf-first', name: 'first' }
       const page = (data: typeof laterPage, hasMore: boolean) =>
         json(200, {
           data,
           pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
         })
-      respondToFetch(/\/api\/workflows\?limit=100$/, () =>
-        page([{ id: 'wf-first', name: 'first' }], true)
-      )
-      respondToFetch(/\/api\/workflows\?limit=100&offset=1$/, () =>
-        page(laterPage, false)
+      respondToFetch(/\/api\/workflows\?limit=100$/, () => page([first], true))
+      // The next offset page starts by re-reading the previous page's last row.
+      respondToFetch(/\/api\/workflows\?limit=100&offset=0$/, () =>
+        page([first, ...laterPage], false)
       )
     }
 

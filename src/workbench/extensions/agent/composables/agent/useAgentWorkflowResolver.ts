@@ -69,6 +69,7 @@ export function useAgentWorkflowResolver({
   const ambiguousCloudNames = ref<ReadonlySet<string>>(new Set())
   const listingComplete = ref(false)
   let refreshGeneration = 0
+  let refreshController: AbortController | null = null
   let latestRefreshPromise: Promise<CloudWorkflowRefreshOutcome> | null = null
   const cloudIdsByName = computed(() => {
     const counts = new Map<string, number>()
@@ -85,9 +86,15 @@ export function useAgentWorkflowResolver({
 
   function refreshCloudWorkflowListing(): Promise<CloudWorkflowRefreshOutcome> {
     const generation = ++refreshGeneration
+    // A newer refresh supersedes this one: stop walking its remaining pages.
+    refreshController?.abort()
+    const controller = new AbortController()
+    refreshController = controller
     const run = (async (): Promise<CloudWorkflowRefreshOutcome> => {
       try {
-        const { entries, complete } = await listCloudWorkflows()
+        const { entries, complete } = await listCloudWorkflows({
+          signal: controller.signal
+        })
         if (generation !== refreshGeneration)
           return await (latestRefreshPromise ?? Promise.resolve('failed'))
         listedCloudIds.value = new Set(entries.map(({ id }) => id))

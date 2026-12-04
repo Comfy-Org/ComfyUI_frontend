@@ -76,6 +76,8 @@ import type {
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const LIST_PAGE_SIZE = 100
+/** Upper bound on pages one listing walk requests, whatever the server claims. */
+const MAX_LIST_PAGES = 100
 const POST_MESSAGE_TIMEOUT_MS = 60_000
 
 /**
@@ -304,6 +306,8 @@ type PaginationStopReason =
   | 'missing_cursor'
   | 'repeated_cursor'
   | 'request_failed'
+  | 'offset_shifted'
+  | 'page_limit'
 
 type RequestResult<T> = { ok: true; value: T } | { ok: false; cause: unknown }
 
@@ -685,41 +689,115 @@ function getNextPageCursor(
   return { ok: true, cursor }
 }
 
-function reportLaterOffsetPageFailure(
-  pageQuery: string,
-  cause: unknown
-): boolean {
-  if (!pageQuery.startsWith('&offset=')) return false
-  reportError(cause, {
-    surface: 'agent',
-    errorType: 'agent_cloud_workflow_later_page_failed'
-  })
-  return true
+/**
+ * A later page of the Cloud workflow list failed. Keep the pages already read
+ * (as an incomplete listing) only when the failure is transient - a network
+ * error or a 5xx. An auth rejection, rate limit or unreadable page fails the
+ * whole listing, exactly as it would on the first page.
+ */
+function retainWorkflowPagesAfterFailure(cause: unknown): boolean {
+  const transient =
+    cause instanceof AgentApiError
+      ? cause.status >= 500
+      : cause instanceof TypeError
+  if (transient)
+    reportError(cause, {
+      surface: 'agent',
+      errorType: 'agent_cloud_workflow_later_page_failed'
+    })
+  return transient
 }
 
+type OffsetPage<Item> = { items: Item[]; total: number }
+
+/**
+ * Cloud pages its workflow list by `offset` with no snapshot and orders it by
+ * `create_time` alone, so a workflow created or deleted between two requests
+ * shifts every later row, and no requestable sort is stable. Each offset page
+ * therefore re-reads the last row of the page before it. The walk stays
+ * certain only while that row is still first, the total is unchanged and
+ * every other row is new; anything else is reported as `offset_shifted`, so
+ * a skipped workflow is never presented as a complete listing.
+ */
+function createOffsetWalk<Item>(idOf: (item: Item) => string) {
+  const seenIds = new Set<string>()
+  let anchorId: string | undefined
+  let total: number | undefined
+
+  return {
+    /** Returns the page's new rows, or `undefined` when the list shifted. */
+    accept({ items, total: pageTotal }: OffsetPage<Item>): Item[] | undefined {
+      if (total !== undefined && pageTotal !== total) return undefined
+      total = pageTotal
+      let rows = items
+      if (anchorId !== undefined) {
+        if (rows.length === 0 || idOf(rows[0]) !== anchorId) return undefined
+        rows = rows.slice(1)
+      }
+      for (const row of rows) {
+        const id = idOf(row)
+        if (seenIds.has(id)) return undefined
+        seenIds.add(id)
+      }
+      if (rows.length > 0) anchorId = idOf(rows[rows.length - 1])
+      return rows
+    },
+    /** Query for the next page: one row of overlap with the rows read so far. */
+    nextQuery(): string | undefined {
+      return anchorId === undefined ? undefined : `&offset=${seenIds.size - 1}`
+    }
+  }
+}
+
+type PageStep<Item> = {
+  /** Rows this page adds to the listing. */
+  rows: Item[]
+  /** Query for the next page; absent when the walk ends here. */
+  query?: string
+  /** Why the walk ended before the server's last page. */
+  stopReason?: PaginationStopReason
+}
+
+/**
+ * Decides, page by page, how a listing walk continues: by cursor when the
+ * server sends one on its first page, otherwise by offset when an
+ * `offsetIdOf` is given, and never past {@link MAX_LIST_PAGES}.
+ */
 function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
   const seenCursors = new Set<string>()
-  const offsetIds = new Set<string>()
+  let offsetWalk: ReturnType<typeof createOffsetWalk<Item>> | undefined
+  let pageCount = 0
 
-  function addsOffsetIds(pageItems: Item[]): boolean {
-    if (!offsetIdOf) return false
-    const known = offsetIds.size
-    for (const item of pageItems) offsetIds.add(offsetIdOf(item))
-    return offsetIds.size > known
+  function nextQuery(
+    nextCursor: PaginationInfo['next_cursor'],
+    rows: Item[]
+  ): Omit<PageStep<Item>, 'rows'> {
+    if (offsetWalk) {
+      const query = rows.length > 0 ? offsetWalk.nextQuery() : undefined
+      return query === undefined ? { stopReason: 'offset_shifted' } : { query }
+    }
+    const next = getNextPageCursor(nextCursor, seenCursors)
+    if (!next.ok) return { stopReason: next.reason }
+    seenCursors.add(next.cursor)
+    return { query: `&after=${encodeURIComponent(next.cursor)}` }
   }
 
-  return function nextPageQuery(
-    nextCursor: PaginationInfo['next_cursor'],
-    pageItems: Item[],
-    offset: number
-  ): { ok: true; query: string } | { ok: false; reason: PaginationStopReason } {
-    const advancedByOffset = addsOffsetIds(pageItems)
-    if (!nextCursor && advancedByOffset)
-      return { ok: true, query: `&offset=${offset}` }
-    const next = getNextPageCursor(nextCursor, seenCursors)
-    if (!next.ok) return next
-    seenCursors.add(next.cursor)
-    return { ok: true, query: `&after=${encodeURIComponent(next.cursor)}` }
+  return {
+    get byOffset(): boolean {
+      return offsetWalk !== undefined
+    },
+    advance(pagination: PaginationInfo, pageItems: Item[]): PageStep<Item> {
+      pageCount++
+      if (pageCount === 1 && offsetIdOf && !pagination.next_cursor)
+        offsetWalk = createOffsetWalk(offsetIdOf)
+      const rows = offsetWalk
+        ? offsetWalk.accept({ items: pageItems, total: pagination.total })
+        : pageItems
+      if (rows === undefined) return { rows: [], stopReason: 'offset_shifted' }
+      if (!pagination.has_more) return { rows }
+      if (pageCount >= MAX_LIST_PAGES) return { rows, stopReason: 'page_limit' }
+      return { rows, ...nextQuery(pagination.next_cursor, rows) }
+    }
   }
 }
 
@@ -988,17 +1066,24 @@ export function createAgentRestClient() {
     path: string,
     schema: z.ZodType<Page>,
     itemsOf: (page: Page) => Item[],
-    signal?: AbortSignal,
-    retainItemsOnFailure = false,
-    offsetIdOf?: (item: Item) => string
+    {
+      signal,
+      retainItemsOnFailure = () => false,
+      offsetIdOf
+    }: {
+      signal?: AbortSignal
+      /** Whether a failed later page keeps the pages already read. */
+      retainItemsOnFailure?: (cause: unknown, byOffset: boolean) => boolean
+      /** Lets the walk follow `offset` when the server sends no cursor. */
+      offsetIdOf?: (item: Item) => string
+    } = {}
   ): Promise<
     RequestResult<{ items: Item[]; stopReason?: PaginationStopReason }>
   > {
     const items: Item[] = []
-    const nextPageQuery = createPageAdvancer(offsetIdOf)
+    const advancer = createPageAdvancer(offsetIdOf)
     let pageQuery = ''
-    let hasMore: boolean
-    do {
+    for (;;) {
       const separator = path.includes('?') ? '&' : '?'
       const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${pageQuery}`
       const result = await requestResult(
@@ -1015,25 +1100,19 @@ export function createAgentRestClient() {
             cause: rememberAgentRequestFailure(result.cause, route)
           },
           items,
-          reportLaterOffsetPageFailure(pageQuery, result.cause) ||
-            retainItemsOnFailure
+          items.length > 0 &&
+            retainItemsOnFailure(result.cause, advancer.byOffset)
         )
-      const page = result.value
-      const pageItems = itemsOf(page)
-      items.push(...pageItems)
-      hasMore = page.pagination.has_more
-      if (hasMore) {
-        const next = nextPageQuery(
-          page.pagination.next_cursor,
-          pageItems,
-          items.length
-        )
-        if (!next.ok)
-          return { ok: true, value: { items, stopReason: next.reason } }
-        pageQuery = next.query
-      }
-    } while (hasMore)
-    return { ok: true, value: { items } }
+      const step = advancer.advance(
+        result.value.pagination,
+        itemsOf(result.value)
+      )
+      items.push(...step.rows)
+      if (step.stopReason)
+        return { ok: true, value: { items, stopReason: step.stopReason } }
+      if (step.query === undefined) return { ok: true, value: { items } }
+      pageQuery = step.query
+    }
   }
 
   async function postMessage(
@@ -1124,8 +1203,7 @@ export function createAgentRestClient() {
       `/agent/threads${workflowQuery}`,
       zAgentThreads,
       (page) => page.threads,
-      options.signal,
-      true
+      { signal: options.signal, retainItemsOnFailure: () => true }
     )
     if (options.signal?.aborted) return { status: 'aborted' }
     if (!result.ok) return { status: 'failed', cause: result.cause }
@@ -1207,15 +1285,21 @@ export function createAgentRestClient() {
     )
   }
 
-  async function listCloudWorkflows(): Promise<CloudWorkflowListing> {
+  async function listCloudWorkflows(
+    options: { signal?: AbortSignal } = {}
+  ): Promise<CloudWorkflowListing> {
     const result = await listAllPages(
       'list_cloud_workflows',
       '/workflows',
       zCloudWorkflowIndex,
       (page) => page.data,
-      undefined,
-      false,
-      (workflow) => workflow.id
+      {
+        signal: options.signal,
+        // The local cursor walk keeps failing whole, as it always has.
+        retainItemsOnFailure: (cause, byOffset) =>
+          byOffset && retainWorkflowPagesAfterFailure(cause),
+        offsetIdOf: (workflow) => workflow.id
+      }
     )
     if (!result.ok) throw result.cause
     const { items, stopReason } = result.value

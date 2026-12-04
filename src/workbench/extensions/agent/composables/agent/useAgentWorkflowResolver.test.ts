@@ -40,8 +40,10 @@ function setup(
     }
   })
   const bindings = useAgentWorkflowTabBindingStore()
-  const listCloudWorkflows = vi.fn(async (): Promise<CloudWorkflowListing> =>
-    listing(cloud)
+  const listCloudWorkflows = vi.fn(
+    async (_options?: {
+      signal?: AbortSignal
+    }): Promise<CloudWorkflowListing> => listing(cloud)
   )
   const getCloudWorkflow = vi.fn(
     async (workflowId: string): Promise<WorkflowResponse> =>
@@ -420,6 +422,23 @@ describe('Agent workflow resolution', () => {
     expect(await second).toBe('complete')
     resolveFirst(listing([{ id: 'stale', name: 'Current' }], false))
     expect(await first).toBe('complete')
+  })
+
+  it('aborts the page walk of a refresh a newer refresh supersedes', async () => {
+    const { resolver, listCloudWorkflows } = setup([
+      workflow('workflows/current.json', 'Current')
+    ])
+    const signals: (AbortSignal | undefined)[] = []
+    listCloudWorkflows.mockImplementation(async (options) => {
+      signals.push(options?.signal)
+      return listing([{ id: 'latest', name: 'Current' }], true)
+    })
+
+    const first = resolver.refreshCloudWorkflowListing()
+    const second = resolver.refreshCloudWorkflowListing()
+    await Promise.all([first, second])
+
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false])
   })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {

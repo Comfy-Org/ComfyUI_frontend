@@ -10,7 +10,8 @@ for (const library of [
   {
     title: 'listed beyond the first page',
     fillerCount: CLOUD_WORKFLOW_PAGE_SIZE,
-    listOffsets: [0, CLOUD_WORKFLOW_PAGE_SIZE]
+    // Each offset page re-reads the previous page's last row.
+    listOffsets: [0, CLOUD_WORKFLOW_PAGE_SIZE - 1]
   },
   { title: 'in a single-page library', fillerCount: 0, listOffsets: [0] }
 ]) {
