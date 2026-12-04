@@ -6,19 +6,35 @@ import type { ExtApiHost, HostDocumentBackend } from '@/platform/extApi/host'
 import { getExtensionNodeId } from '@/platform/extApi/nodeIdentity'
 import {
   collectExtMenuActionsForActiveDoc,
+  dispatchExtNodeDoubleClick,
   documentUidForGraphId,
+  evaluateExtNodePresentationForNode,
+  executeExtTextCommand,
   extOverlayVersion,
+  extPresentationVersion,
   extRegistryVersion,
+  getExtCustomTypeColor,
+  getExtNodeBadgesForNode,
   getExtNodeOverlayForNode,
   getExtWidgetType,
   hasExtAssetMetadataProviders,
   hasExtCompletionProviders,
+  listExtAttachedWidgets,
   queryExtCompletions,
   resolveExtAssetMetadata,
   setActiveExtensionRuntime
 } from '@/platform/extApi/registryAccess'
 import { createExtensionRuntime } from '@/platform/extApi/runtime'
-import type { DocumentInfo, GraphScopeId } from '@/platform/extApi/types'
+import { t } from '@/platform/extApi/schema'
+import { defineNodeSpec } from '@/platform/extApi/tokens'
+import type {
+  DocumentInfo,
+  GraphScopeId,
+  NodeId,
+  NodeRecord,
+  PackId,
+  WidgetId
+} from '@/platform/extApi/types'
 import { applyCompletionItem } from '@/renderer/extensions/vueNodes/widgets/composables/useExtCompletionPopover'
 import {
   getComponent,
@@ -292,5 +308,142 @@ describe('extApi UI consumer wiring', () => {
       nextText: 'hello @alice world',
       nextCursor: 12
     })
+  })
+
+  it('wires Proposal H presentation lattice, multi-badge tray, text commands, double-click, custom type colors, and companion widgets', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('VideoExport')
+    node.type = 'VideoExport'
+    graph.add(node)
+    const extNodeId = getExtensionNodeId(graph, node)
+
+    const nodeRecord: NodeRecord = {
+      id: extNodeId,
+      graphId: graph.id as GraphScopeId,
+      type: 'VideoExport',
+      title: 'VideoExport',
+      mode: 'always',
+      collapsed: false,
+      pinned: false,
+      color: undefined,
+      bgColor: undefined,
+      position: { x: 0, y: 0 },
+      size: { width: 220, height: 140 },
+      inputs: [],
+      outputs: [],
+      widgets: [
+        {
+          id: `${extNodeId}:format` as WidgetId,
+          name: 'format',
+          type: 'combo',
+          label: 'format',
+          value: 'gif',
+          disabled: false,
+          hidden: false
+        }
+      ]
+    }
+
+    const host = createMinimalHost(graph.id)
+    const activeBackend = host.documents.active()!
+    activeBackend.getNode = (id: NodeId) =>
+      id === extNodeId ? nodeRecord : undefined
+
+    const runtime = createExtensionRuntime(host)
+    setActiveExtensionRuntime(runtime)
+
+    const initialPresVersion = extPresentationVersion.value
+    const doubleClicked: NodeId[] = []
+
+    const VideoSpec = defineNodeSpec('VideoExport', {
+      widgets: {
+        format: t.enum(['mp4', 'gif'], { default: 'mp4' }),
+        crf: t.number({ default: 19 })
+      }
+    })
+
+    const packA = await runtime.activatePack('hybrid-a', (ctx) => {
+      ctx.present.forNode(VideoSpec, (n) => ({
+        widgets: {
+          crf:
+            n.widgets.format === 'gif'
+              ? { state: 'hidden' }
+              : { state: 'visible' }
+        },
+        badges: [{ id: 'codec', text: 'GIF', tone: 'info' }]
+      }))
+      ctx.editors.registerTextCommand({
+        id: 'a:up',
+        keybinding: 'Ctrl+ArrowUp',
+        inputTypes: ['STRING'],
+        apply: ({ text }) => ({
+          text: `${text}!`,
+          selectionStart: 0,
+          selectionEnd: text.length + 1
+        })
+      })
+      ctx.rules.onNodeDoubleClick(({ nodeId }) => doubleClicked.push(nodeId))
+      ctx.defs.setTypeColor('CUSTOM_BUS', '#f59e0b')
+      ctx.widgets.attachToNodeTypes(['VideoExport'], {
+        id: 'companion-preview',
+        render: () => {}
+      })
+    })
+    expect(packA.ok).toBe(true)
+
+    // Second pack adds an ephemeral timing badge to the same node without clobbering packA
+    const writer = runtime.presentation.createEphemeralWriter(
+      'hybrid-b' as PackId,
+      documentUidForGraphId(graph.id),
+      {
+        setStatus: () => {},
+        setProgress: () => {},
+        setEphemeralComponent: () => false,
+        onAuditedEdit: () => {}
+      }
+    )
+    writer.setBadge(extNodeId, 'timing', { text: '84ms', tone: 'ok' })
+
+    expect(extPresentationVersion.value).toBeGreaterThan(initialPresVersion)
+    const pres = evaluateExtNodePresentationForNode(graph, node)
+    expect(pres?.widgets.crf.state).toBe('hidden')
+
+    const trayBadges = getExtNodeBadgesForNode(graph, node)
+    expect(trayBadges.map((b) => b.text)).toEqual(['GIF', '84ms'])
+
+    const computedRows = computeBadges({
+      nodeId: toNodeId(9),
+      nodeDef: null,
+      badgeModes: {
+        id: NodeBadgeMode.None,
+        lifecycle: NodeBadgeMode.None,
+        source: NodeBadgeMode.None
+      },
+      colors: { fgColor: '#fff', bgColor: '#000', creditsBgColor: '#111' },
+      pricing: { kind: 'none' },
+      trayBadges
+    })
+    expect(computedRows.map((r) => `${r.kind}:${r.text}`)).toEqual([
+      'tray:GIF',
+      'tray:84ms'
+    ])
+
+    expect(
+      executeExtTextCommand(
+        'Ctrl+ArrowUp',
+        {
+          text: 'sunset',
+          selectionStart: 0,
+          selectionEnd: 6,
+          nodeType: 'CLIPTextEncode'
+        },
+        { inputType: 'STRING' }
+      )?.text
+    ).toBe('sunset!')
+
+    dispatchExtNodeDoubleClick(graph, node)
+    expect(doubleClicked).toEqual([extNodeId])
+    expect(getExtCustomTypeColor('CUSTOM_BUS')).toBe('#f59e0b')
+    expect(listExtAttachedWidgets('VideoExport')).toHaveLength(1)
   })
 })

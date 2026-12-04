@@ -77,7 +77,7 @@
       @pointermove.capture.stop
       @pointerup.capture.stop
       @contextmenu.capture="handleContextMenu"
-      @keydown="completion.onKeydown"
+      @keydown="handleTextareaKeydown"
       @blur="completion.close"
       @update:model-value="handleTextUpdate"
     />
@@ -136,6 +136,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
 import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import { executeExtTextCommand } from '@/platform/extApi/registryAccess'
 import { useExtCompletionPopover } from '@/renderer/extensions/vueNodes/widgets/composables/useExtCompletionPopover'
 import {
   useWidgetBorderStyle,
@@ -187,12 +188,27 @@ function resolveTextareaEl(): HTMLTextAreaElement | null {
   return el instanceof HTMLTextAreaElement ? el : el.querySelector('textarea')
 }
 
-const completion = useExtCompletionPopover({
-  getNodeType: () =>
+function formatTextCommandKeybinding(event: KeyboardEvent): string {
+  const parts: string[] = []
+  if (event.ctrlKey) parts.push('Ctrl')
+  if (event.metaKey) parts.push('Meta')
+  if (event.altKey) parts.push('Alt')
+  if (event.shiftKey) parts.push('Shift')
+  parts.push(event.key)
+  return parts.join('+')
+}
+
+function resolveCurrentNodeType(): string {
+  return (
     nodeType ??
     (nodeId !== undefined
       ? (useCanvasStore().currentGraph?.getNodeById(nodeId)?.type ?? '')
-      : ''),
+      : '')
+  )
+}
+
+const completion = useExtCompletionPopover({
+  getNodeType: resolveCurrentNodeType,
   getWidgetName: () => widgetName(widgetId) ?? '',
   getText: () => text.value,
   isReadOnly: () => isReadOnly.value,
@@ -206,6 +222,34 @@ const completion = useExtCompletionPopover({
     })
   }
 })
+
+function handleTextareaKeydown(event: KeyboardEvent): void {
+  completion.onKeydown(event)
+  if (event.defaultPrevented || isReadOnly.value) return
+  if (!event.ctrlKey && !event.metaKey && !event.altKey) return
+  const textarea = resolveTextareaEl()
+  if (!textarea) return
+  const edited = executeExtTextCommand(
+    formatTextCommandKeybinding(event),
+    {
+      text: text.value,
+      selectionStart: textarea.selectionStart ?? 0,
+      selectionEnd: textarea.selectionEnd ?? 0,
+      nodeType: resolveCurrentNodeType(),
+      widgetName: widgetName(widgetId) ?? undefined
+    },
+    { inputType: 'STRING' }
+  )
+  if (!edited) return
+  event.preventDefault()
+  modelValue.value = edited.text
+  void nextTick(() => {
+    const el = resolveTextareaEl()
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(edited.selectionStart, edited.selectionEnd)
+  })
+}
 
 function handleTextUpdate(value: string | number | undefined): void {
   modelValue.value = String(value ?? '')

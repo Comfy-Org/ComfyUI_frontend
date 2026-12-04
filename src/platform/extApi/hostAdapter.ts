@@ -863,6 +863,25 @@ export function createComfyExtApiHost(): ExtApiHost {
         api.addEventListener('status', handler)
         return () => api.removeEventListener('status', handler)
       },
+      onNodeExecuting(listener) {
+        const handler: Parameters<
+          typeof api.addEventListener<'executing'>
+        >[1] = (event) => {
+          const root = getActiveRootGraph()
+          const execId = event.detail
+          if (!root || !execId) return
+          const node = getNodeByExecutionId(root, String(execId))
+          if (!node?.graph) return
+          listener({
+            docUid: getOrCreateDocumentUid(root),
+            nodeId: getExtensionNodeId(node.graph, node),
+            nodeType: node.type,
+            at: Date.now()
+          })
+        }
+        api.addEventListener('executing', handler)
+        return () => api.removeEventListener('executing', handler)
+      },
       onNodeExecuted(listener) {
         const handler = (event: CustomEvent<ExecutedWsMessage>) => {
           const root = getActiveRootGraph()
@@ -875,6 +894,8 @@ export function createComfyExtApiHost(): ExtApiHost {
           listener({
             docUid: getOrCreateDocumentUid(root),
             nodeId: getExtensionNodeId(node.graph, node),
+            nodeType: node.type,
+            at: Date.now(),
             output: toSafeJson(event.detail.output) as Readonly<
               Record<string, JsonValue>
             >
@@ -1176,6 +1197,54 @@ export function createComfyExtApiHost(): ExtApiHost {
           return undefined
         }
       }
+    },
+
+    assets: {
+      async upload(blob, options) {
+        try {
+          const form = new FormData()
+          form.append('image', blob, options.filename)
+          form.append('type', options.type)
+          if (options.subfolder) form.append('subfolder', options.subfolder)
+          const response = await api.fetchApi('/upload/image', {
+            method: 'POST',
+            body: form
+          })
+          if (!response.ok) return undefined
+          const body = (await response.json()) as {
+            name?: string
+            subfolder?: string
+            type?: 'input' | 'temp' | 'output'
+          }
+          const name = body.name ?? options.filename
+          const subfolder = body.subfolder ?? options.subfolder ?? ''
+          const type = body.type ?? options.type
+          const params = new URLSearchParams({ filename: name, type })
+          if (subfolder) params.set('subfolder', subfolder)
+          return {
+            name,
+            subfolder,
+            type,
+            url: api.apiURL(`/view?${params.toString()}`)
+          }
+        } catch (error) {
+          reportError(error, {
+            errorType: 'ext_api_asset_upload_failed',
+            surface: 'platform'
+          })
+          return undefined
+        }
+      }
+    },
+
+    reportDeprecation(packId, feature, detail) {
+      reportError(new Error(detail), {
+        errorType: 'ext_api_deprecated_feature',
+        surface: 'platform',
+        level: 'warning',
+        sentryMode: 'never',
+        tags: { pack_id: packId, feature }
+      })
     },
 
     reportFailure(packId, area, error, context) {

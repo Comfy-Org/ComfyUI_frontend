@@ -9,7 +9,10 @@ import type {
   SubgraphNode
 } from '@/lib/litegraph/src/litegraph'
 import { registerBadgeRowsProvider } from '@/lib/litegraph/src/nodeBadgeDraw'
-import { getExtNodeOverlayForNode } from '@/platform/extApi/registryAccess'
+import {
+  getExtNodeBadgesForNode,
+  getExtNodeOverlayForNode
+} from '@/platform/extApi/registryAccess'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useLinkStore } from '@/stores/linkStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
@@ -56,6 +59,11 @@ export interface BadgeSources {
     level: 'info' | 'warning' | 'error'
     text: string
   } | null
+  trayBadges?: readonly {
+    readonly id: string
+    readonly text: string
+    readonly tone?: 'neutral' | 'info' | 'active' | 'ok' | 'warn' | 'error'
+  }[]
 }
 
 const STATUS_OVERLAY_COLORS: Record<
@@ -64,6 +72,18 @@ const STATUS_OVERLAY_COLORS: Record<
 > = {
   info: { bgColor: '#2563eb', fgColor: '#ffffff' },
   warning: { bgColor: '#d97706', fgColor: '#ffffff' },
+  error: { bgColor: '#dc2626', fgColor: '#ffffff' }
+}
+
+const TRAY_BADGE_COLORS: Record<
+  'neutral' | 'info' | 'active' | 'ok' | 'warn' | 'error',
+  { bgColor: string; fgColor: string }
+> = {
+  neutral: { bgColor: '#3f3f46', fgColor: '#f4f4f5' },
+  info: { bgColor: '#2563eb', fgColor: '#ffffff' },
+  active: { bgColor: '#7c3aed', fgColor: '#ffffff' },
+  ok: { bgColor: '#059669', fgColor: '#ffffff' },
+  warn: { bgColor: '#d97706', fgColor: '#ffffff' },
   error: { bgColor: '#dc2626', fgColor: '#ffffff' }
 }
 
@@ -118,6 +138,19 @@ export function computeBadges(sources: BadgeSources): BadgeData[] {
       kind: 'status',
       level: sources.statusOverlay.level,
       text: sources.statusOverlay.text,
+      fgColor: style.fgColor,
+      bgColor: style.bgColor
+    })
+  }
+  for (const badge of sources.trayBadges ?? []) {
+    if (!badge.text) continue
+    const tone = badge.tone ?? 'neutral'
+    const style = TRAY_BADGE_COLORS[tone]
+    rows.push({
+      kind: 'tray',
+      id: badge.id,
+      tone,
+      text: badge.text,
       fgColor: style.fgColor,
       bgColor: style.bgColor
     })
@@ -259,7 +292,8 @@ function gatherSources(node: LGraphNode): BadgeSources {
     pricing: showApiPricing ? gatherPricing(node) : { kind: 'none' },
     statusOverlay: node.graph
       ? (getExtNodeOverlayForNode(node.graph, node)?.status ?? null)
-      : null
+      : null,
+    trayBadges: node.graph ? getExtNodeBadgesForNode(node.graph, node) : []
   }
 }
 

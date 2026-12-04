@@ -470,10 +470,10 @@ describe('extApi devtools simulacra packs', () => {
 
     deactivateSimulacrumPack(runtime, 'simulacra/vhs')
     expect(runtime.activePacks()).toEqual([])
-    expect(SIMULACRUM_PACKS).toHaveLength(14)
+    expect(SIMULACRUM_PACKS).toHaveLength(19)
   })
 
-  it('activates, mounts every widget, and cleanly tears down all 14 simulacrum packs', async () => {
+  it('activates, mounts every widget, and cleanly tears down all 19 simulacrum packs', async () => {
     const sim = createSimHost()
     const runtime = createExtensionRuntime(sim.host)
 

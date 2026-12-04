@@ -4,6 +4,19 @@ import type {
 } from '@/platform/extApi/runtime'
 import type { ExtensionActivate } from '@/platform/extApi/types'
 
+import { activateBenCorpusHardeningHybrid } from './hybrid/benCorpusHardeningHybrid'
+import {
+  activateCloudChromeHybrid,
+  activateDynamicPromptsHybrid,
+  activateEditAttentionHybrid,
+  activateGroupOptionsHybrid,
+  activateImageCompositorHybrid,
+  activatePreviewAnyHybrid,
+  activateSaveImageTemplatesHybrid
+} from './hybrid/coreExtensionsHybrid'
+import { activateSmartSwitchHybrid } from './hybrid/smartSwitchHybrid'
+import { activateTimingBadgesHybrid } from './hybrid/timingAndBadgesHybrid'
+import { activateVideoExportHybrid } from './hybrid/videoExportHybrid'
 import { activateKjNodesSimulacrum } from './kjNodesSimulacrum'
 import { activateLoraManagerSimulacrum } from './loraManagerSimulacrum'
 import { activateAudioRegionSimulacrum } from './prototypes/audioRegionSimulacrum'
@@ -21,6 +34,7 @@ import { activateVhsSimulacrum } from './vhsSimulacrum'
 
 export type SimulacrumCategory =
   | 'flagship'
+  | 'hybrid'
   | 'prompt'
   | 'workspace'
   | 'topology'
@@ -259,6 +273,92 @@ export const SIMULACRUM_PACKS: readonly SimulacrumPackEntry[] = [
     capabilities: ['widgets.defineType', 'documents.registerImporter'],
     widgetTypes: ['LAYERSTYLE_COLOR_GRADE'],
     activate: activateLayerStyleSimulacrum
+  },
+  {
+    id: 'simulacra/hybrid-smart-switch',
+    label: 'SmartSwitch (Hybrid H)',
+    sourcePack: 'Proposal H · Op 1',
+    category: 'hybrid',
+    summary:
+      'Dynamic input_N slot growth/pruning via onLocalCommit (ignores undo/redo/remote/load with 4-pass cap).',
+    capabilities: [
+      'documents.onLocalCommit',
+      'tx.node.addInput',
+      'tx.node.removeInput'
+    ],
+    widgetTypes: [],
+    activate: activateSmartSwitchHybrid
+  },
+  {
+    id: 'simulacra/hybrid-video-export',
+    label: 'VideoExport NodeSpec (Hybrid H)',
+    sourcePack: 'Proposal H · Ops 2 & 8',
+    category: 'hybrid',
+    summary:
+      'Typed Python V3 NodeSpec presentation rule with monotone visibility lattice, typed setting/component tokens, and custom slot color.',
+    capabilities: [
+      'present.forNode',
+      'defineNodeSpec',
+      'defineSetting',
+      'defs.setTypeColor'
+    ],
+    widgetTypes: [],
+    activate: activateVideoExportHybrid
+  },
+  {
+    id: 'simulacra/hybrid-timing-badges',
+    label: 'Timing Badge Tray (Hybrid H)',
+    sourcePack: 'Proposal H · Op 5',
+    category: 'hybrid',
+    summary:
+      'Live per-node execution timing badges written into the pack-keyed multi-badge tray via ephemeral present writer.',
+    capabilities: [
+      'queue.onNodeExecuting',
+      'queue.onNodeExecuted',
+      'present.setBadge'
+    ],
+    widgetTypes: [],
+    activate: activateTimingBadgesHybrid
+  },
+  {
+    id: 'simulacra/hybrid-core-bundle',
+    label: 'Core Extensions Bundle (Hybrid H)',
+    sourcePack: 'Proposal H · Ops 9-17',
+    category: 'hybrid',
+    summary:
+      'Internal core archetypes on Proposal H: dynamicPrompts, groupOptions, editAttention (Ctrl+ArrowUp), saveTemplates, imageCompositor, previewAny, cloudChrome.',
+    capabilities: [
+      'queue.registerPromptTransform',
+      'editors.registerTextCommand',
+      'widgets.attachToNodeTypes',
+      'present.appChrome'
+    ],
+    widgetTypes: [],
+    async activate(ctx) {
+      await activateDynamicPromptsHybrid(ctx)
+      await activateGroupOptionsHybrid(ctx)
+      await activateEditAttentionHybrid(ctx)
+      await activateSaveImageTemplatesHybrid(ctx)
+      await activateImageCompositorHybrid(ctx)
+      await activatePreviewAnyHybrid(ctx)
+      await activateCloudChromeHybrid(ctx)
+    }
+  },
+  {
+    id: 'simulacra/hybrid-ben-hardening',
+    label: 'Corpus Hardening (Hybrid H)',
+    sourcePack: 'Proposal H · Ben Audit',
+    category: 'hybrid',
+    summary:
+      'Single-undo pre-commit widget normalizer, node double-click, Q9 wildcard presentation, protected custom type color, and @deprecated virtual bridge.',
+    capabilities: [
+      'rules.registerWidgetNormalizer',
+      'rules.onNodeDoubleClick',
+      'present.forAllNodes',
+      'queue.registerLegacyVirtualResolver'
+    ],
+    widgetTypes: [],
+    activate: activateBenCorpusHardeningHybrid
   }
 ]
 
