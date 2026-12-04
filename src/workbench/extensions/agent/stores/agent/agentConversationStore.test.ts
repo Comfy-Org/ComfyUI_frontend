@@ -5597,6 +5597,38 @@ describe('useAgentConversationStore', () => {
       expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:background')
     })
 
+    it('holds only the played blob of an off-screen video turn and releases it when the chat is deleted mid-turn', () => {
+      vi.spyOn(URL, 'createObjectURL')
+        .mockReturnValueOnce('blob:clip')
+        .mockReturnValueOnce('blob:clip-thumb')
+      const revoke = vi
+        .spyOn(URL, 'revokeObjectURL')
+        .mockImplementation(() => {})
+      const media = createSharedObjectUrl(new Blob())
+      const thumbnail = createSharedObjectUrl(new Blob())
+      const store = useAgentConversationStore()
+      store.startBackgroundTurn({
+        threadId: 'th-deleted-video',
+        turnId: toTurnId('msg-deleted-video'),
+        text: 'with video',
+        attachments: [
+          {
+            name: 'clip.mp4',
+            ref: 'clip.mp4',
+            mediaUrl: media,
+            previewUrl: thumbnail
+          }
+        ],
+        tab: { status: 'unknown' }
+      })
+      releaseSharedObjectUrl(media)
+      releaseSharedObjectUrl(thumbnail)
+      expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:clip-thumb')
+
+      store.dropTurnsForThread('th-deleted-video')
+      expect(revoke).toHaveBeenLastCalledWith('blob:clip')
+    })
+
     it('includes in-flight pending sends in turnTabs immediately, clears on failure, restores on retry, and tracks tab renames and closes', async () => {
       const workflowStore = useWorkflowStore()
       const tabA = fromPartial<LoadedComfyWorkflow>({

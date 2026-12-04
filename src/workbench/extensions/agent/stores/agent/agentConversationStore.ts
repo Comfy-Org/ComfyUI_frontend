@@ -2353,12 +2353,12 @@ export const useAgentConversationStore = defineStore(
     function holdTranscriptBlobUrls(
       attachments: readonly UserAttachment[] | undefined
     ): void {
-      const urls = new Set<string>()
-      addBlobUrls(attachments, urls)
-      for (const url of urls) {
-        if (transcriptBlobUrls.has(url)) continue
-        transcriptBlobUrls.add(url)
-        retainSharedObjectUrl(url)
+      for (const { previewUrl, mediaUrl } of attachments ?? []) {
+        const displayedUrl = mediaUrl ?? previewUrl
+        if (!displayedUrl?.startsWith('blob:')) continue
+        if (transcriptBlobUrls.has(displayedUrl)) continue
+        transcriptBlobUrls.add(displayedUrl)
+        retainSharedObjectUrl(displayedUrl)
       }
     }
 
@@ -2483,6 +2483,7 @@ export const useAgentConversationStore = defineStore(
     }
 
     function dropBackgroundTurnsForThread(targetThreadId: string): void {
+      const discarded: BackgroundTurn[] = []
       for (const [turnId, entry] of backgroundTurns) {
         if (entry.threadId !== targetThreadId) continue
         rememberDepartedTurn(
@@ -2493,7 +2494,11 @@ export const useAgentConversationStore = defineStore(
         entry.transport.settle()
         entry.transport.dispose()
         backgroundTurns.delete(turnId)
+        discarded.push(entry)
       }
+      const owned = collectOwnedBlobUrls(true)
+      for (const entry of discarded)
+        releaseUnownedBlobUrls(entry.attachments, owned)
     }
 
     function dropPendingSendsForThread(targetThreadId: string): string[] {
