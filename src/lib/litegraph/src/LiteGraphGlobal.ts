@@ -5,7 +5,7 @@ import { LGraph } from './LGraph'
 import { LGraphCanvas } from './LGraphCanvas'
 import { LGraphGroup } from './LGraphGroup'
 import { LGraphNode } from './LGraphNode'
-import type { NodeProperty } from '@/types/nodeProperty'
+import type { NodeProperty } from '@comfyorg/graph-model/nodeProperty'
 import { LLink } from './LLink'
 import { Reroute } from './Reroute'
 import { InputIndicators } from './canvas/InputIndicators'
@@ -15,15 +15,20 @@ import type {
   Dictionary,
   INodeFlags,
   ISlotType,
-  Point,
-  Rect,
-  Size,
   WhenNullish
-} from './interfaces'
+} from '@comfyorg/graph-model/interfaces'
+import type {
+  PointTuple as Point,
+  Rect,
+  SizeTuple as Size
+} from '@comfyorg/shared-frontend-utils/geometry'
 import { distance, isInsideRectangle, overlapBounding } from './measure'
 import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphSlot } from './subgraph/SubgraphSlotBase'
-import type { INodeInputSlot, INodeOutputSlot } from './types/slots'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot
+} from '@comfyorg/graph-model/slots'
 import {
   LGraphEventMode,
   LinkDirection,
@@ -31,11 +36,15 @@ import {
   NodeSlotType,
   RenderShape,
   TitleMode
-} from './types/globalEnums'
+} from '@comfyorg/graph-model/globalEnums'
 import { createUuidv4 } from '@/utils/uuid'
+import type { GraphOrSubgraph } from '@comfyorg/graph-model/entityRegistry'
 
-/** Options for {@link LiteGraphGlobal.createNode}. Shallow-copied onto the new node. */
+import { createLegacyNode } from './nodeConstruction'
+
+/** Options for {@link LiteGraphGlobal.createNode}. Node fields are shallow-copied onto the new node. */
 export interface CreateNodeOptions {
+  targetGraph?: GraphOrSubgraph
   pos?: Point
   size?: Size
   properties?: Dictionary<NodeProperty | undefined>
@@ -81,6 +90,7 @@ export class LiteGraphGlobal {
   NODE_TITLE_TEXT_Y = 20
   NODE_SLOT_HEIGHT = 20
   NODE_WIDGET_HEIGHT = 20
+  NODE_WIDGET_GAP = 4
   NODE_WIDTH = 140
   NODE_MIN_WIDTH = 50
   NODE_COLLAPSED_RADIUS = 10
@@ -97,15 +107,15 @@ export class LiteGraphGlobal {
   NODE_DEFAULT_SHAPE = RenderShape.ROUND
   NODE_BOX_OUTLINE_COLOR = '#FFF'
   NODE_ERROR_COLOUR = '#E00'
-  NODE_FONT = 'Inter'
+  NODE_FONT = 'Inter, sans-serif'
   NODE_DEFAULT_BYPASS_COLOR = '#FF00FF'
   NODE_OPACITY = 0.9
 
-  DEFAULT_FONT = 'Inter'
+  DEFAULT_FONT = 'Inter, sans-serif'
   DEFAULT_SHADOW_COLOR = 'rgba(0,0,0,0.5)'
 
   GROUP_TEXT_SIZE = 20
-  GROUP_FONT = 'Inter'
+  GROUP_FONT = 'Inter, sans-serif'
 
   WIDGET_BGCOLOR = '#222'
   WIDGET_OUTLINE_COLOR = '#666'
@@ -252,24 +262,78 @@ export class LiteGraphGlobal {
   auto_load_slot_types = false
 
   // set these values if not using auto_load_slot_types
+  private registeredSlotInTypes: Record<string, { nodes: string[] }> = {}
+  private registeredSlotOutTypes: Record<string, { nodes: string[] }> = {}
+  private slotTypesOut: string[] = []
+  private slotTypesDefaultIn: Record<string, SlotTypeDefault> = {}
+  private slotTypesDefaultOut: Record<string, SlotTypeDefault> = {}
+  private fillSlotTypeTables?: () => void
+
   /** slot types for nodeclass */
-  registered_slot_in_types: Record<string, { nodes: string[] }> = {}
+  get registered_slot_in_types(): Record<string, { nodes: string[] }> {
+    this.flushSlotTypeTables()
+    return this.registeredSlotInTypes
+  }
+  set registered_slot_in_types(value: Record<string, { nodes: string[] }>) {
+    this.flushSlotTypeTables()
+    this.registeredSlotInTypes = value
+  }
   /** slot types for nodeclass */
-  registered_slot_out_types: Record<string, { nodes: string[] }> = {}
+  get registered_slot_out_types(): Record<string, { nodes: string[] }> {
+    this.flushSlotTypeTables()
+    return this.registeredSlotOutTypes
+  }
+  set registered_slot_out_types(value: Record<string, { nodes: string[] }>) {
+    this.flushSlotTypeTables()
+    this.registeredSlotOutTypes = value
+  }
   /** slot types IN */
   slot_types_in: string[] = []
   /** slot types OUT */
-  slot_types_out: string[] = []
+  get slot_types_out(): string[] {
+    this.flushSlotTypeTables()
+    return this.slotTypesOut
+  }
+  set slot_types_out(value: string[]) {
+    this.flushSlotTypeTables()
+    this.slotTypesOut = value
+  }
   /**
    * specify for each IN slot type a(/many) default node(s), use single string, array, or object
    * (with node, title, parameters, ..) like for search
    */
-  slot_types_default_in: Record<string, SlotTypeDefault> = {}
+  get slot_types_default_in(): Record<string, SlotTypeDefault> {
+    this.flushSlotTypeTables()
+    return this.slotTypesDefaultIn
+  }
+  set slot_types_default_in(value: Record<string, SlotTypeDefault>) {
+    this.flushSlotTypeTables()
+    this.slotTypesDefaultIn = value
+  }
   /**
    * specify for each OUT slot type a(/many) default node(s), use single string, array, or object
    * (with node, title, parameters, ..) like for search
    */
-  slot_types_default_out: Record<string, SlotTypeDefault> = {}
+  get slot_types_default_out(): Record<string, SlotTypeDefault> {
+    this.flushSlotTypeTables()
+    return this.slotTypesDefaultOut
+  }
+  set slot_types_default_out(value: Record<string, SlotTypeDefault>) {
+    this.flushSlotTypeTables()
+    this.slotTypesDefaultOut = value
+  }
+
+  /** Defers filling the slot type tables until one is read or {@link flushSlotTypeTables} runs. */
+  deferSlotTypeTables(fill: () => void): void {
+    this.fillSlotTypeTables = fill
+  }
+
+  /** Runs the fill passed to {@link deferSlotTypeTables}, if it has not run yet. */
+  flushSlotTypeTables(): void {
+    const fill = this.fillSlotTypeTables
+    this.fillSlotTypeTables = undefined
+    fill?.()
+  }
 
   /** [true!] very handy, ALT click to clone and drag the new node */
   alt_drag_do_clone_nodes = false
@@ -392,6 +456,7 @@ export class LiteGraphGlobal {
   // Special Rendering Values pulled out of app.ts patches
   nodeOpacity = 1
   nodeLightness: number | undefined = undefined
+  linkStyle: 'solid' | 'chalk' | undefined = undefined
 
   // TODO: Remove legacy accessors
   LGraph = LGraph
@@ -530,15 +595,14 @@ export class LiteGraphGlobal {
       if (slotType === '') slotType = '*'
 
       const register = out
-        ? this.registered_slot_out_types
-        : this.registered_slot_in_types
+        ? this.registeredSlotOutTypes
+        : this.registeredSlotInTypes
       register[slotType] ??= { nodes: [] }
 
       const { nodes } = register[slotType]
       if (class_type && !nodes.includes(class_type)) nodes.push(class_type)
 
-      // check if is a new type
-      const types = out ? this.slot_types_out : this.slot_types_in
+      const types = out ? this.slotTypesOut : this.slot_types_in
       const type = slotType.toLowerCase()
 
       if (!types.includes(type)) {
@@ -569,39 +633,7 @@ export class LiteGraphGlobal {
     title?: string,
     options?: CreateNodeOptions
   ): LGraphNode | null {
-    const base_class = Object.hasOwn(this.registered_node_types, type)
-      ? this.registered_node_types[type]
-      : undefined
-    if (!base_class) {
-      if (this.debug) console.warn(`GraphNode type "${type}" not registered.`)
-      return null
-    }
-
-    title = title || base_class.title || type
-
-    let node: LGraphNode
-
-    try {
-      node = new base_class(title)
-      node._state.type = type
-    } catch (error) {
-      if (!this.catch_exceptions) throw error
-      console.error(error)
-      return null
-    }
-
-    if (!node.title && title) node.title = title
-    // call onresize?
-    node.mode ||= LGraphEventMode.ALWAYS
-
-    // extra options
-    if (options) {
-      Object.assign(node, options)
-    }
-
-    // callback
-    node.onNodeCreated?.()
-    return node
+    return createLegacyNode(this, type, title, options)
   }
 
   /**
@@ -1028,7 +1060,7 @@ export class LiteGraphGlobal {
 type RegisteredSlotTypeDefaultNodeOpts = SlotTypeDefaultNodeOpts
 type RegisteredLiteGraphGlobal = LiteGraphGlobal
 
-declare module './types/entityRegistry' {
+declare module '@comfyorg/graph-model/entityRegistry' {
   interface SlotTypeDefaultNodeOpts extends RegisteredSlotTypeDefaultNodeOpts {}
   interface LiteGraphGlobal extends RegisteredLiteGraphGlobal {}
 }

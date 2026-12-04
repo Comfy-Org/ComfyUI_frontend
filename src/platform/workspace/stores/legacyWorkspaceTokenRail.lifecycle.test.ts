@@ -14,8 +14,8 @@ const mockDistributionTypes = vi.hoisted(() => ({ isCloud: true }))
 
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
 
-vi.mock(import('@/platform/workspace/api/workspaceApiUrl'), () => ({
-  workspaceApiUrl: (route: string) => `https://api.example.com/api${route}`
+vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
+  ingestApiUrl: (route: string) => `https://api.example.com/api${route}`
 }))
 
 const mockEnsureSessionCookie = vi.fn<() => Promise<void>>()
@@ -74,7 +74,9 @@ function createRail() {
     }),
     persistWorkspaceIdentity: vi.fn(),
     clearSessionStorage: vi.fn(),
-    surfacePermanentAuthError: vi.fn()
+    surfacePermanentAuthError: vi.fn(),
+    reportTransientRecoveryFailure: vi.fn(),
+    reportPermanentAuthFailure: vi.fn()
   }
   const rail = createLegacyWorkspaceTokenRail(deps)
   return { rail, deps, identity }
@@ -386,7 +388,8 @@ describe('ensureWorkspaceToken', () => {
       signedIn: true,
       response: () => failedResponse(403),
       ended: [['workspace-999', 'ACCESS_DENIED']],
-      surfaced: 1
+      surfaced: 1,
+      reported: 0
     },
     {
       failure: 'a 404',
@@ -394,7 +397,8 @@ describe('ensureWorkspaceToken', () => {
       signedIn: true,
       response: () => failedResponse(404),
       ended: [['workspace-999', 'WORKSPACE_NOT_FOUND']],
-      surfaced: 1
+      surfaced: 1,
+      reported: 0
     },
     {
       failure: 'a 401',
@@ -402,7 +406,8 @@ describe('ensureWorkspaceToken', () => {
       signedIn: true,
       response: () => failedResponse(401),
       ended: [[undefined, 'INVALID_FIREBASE_TOKEN']],
-      surfaced: 1
+      surfaced: 1,
+      reported: 0
     },
     {
       failure: 'a 500',
@@ -410,7 +415,8 @@ describe('ensureWorkspaceToken', () => {
       signedIn: true,
       response: () => failedResponse(500),
       ended: [],
-      surfaced: 0
+      surfaced: 0,
+      reported: 1
     },
     {
       failure: 'a missing identity token while signed in',
@@ -418,7 +424,8 @@ describe('ensureWorkspaceToken', () => {
       signedIn: true,
       response: tokenResponse,
       ended: [],
-      surfaced: 0
+      surfaced: 0,
+      reported: 1
     },
     {
       failure: 'a missing identity token after sign-out',
@@ -426,11 +433,12 @@ describe('ensureWorkspaceToken', () => {
       signedIn: false,
       response: tokenResponse,
       ended: [[undefined, 'NOT_AUTHENTICATED']],
-      surfaced: 1
+      surfaced: 1,
+      reported: 0
     }
   ])(
     'classifies $failure during recovery',
-    async ({ idToken, signedIn, response, ended, surfaced }) => {
+    async ({ idToken, signedIn, response, ended, surfaced, reported }) => {
       const { rail, deps } = createRail()
       await rail.switchLegacyWorkspace('workspace-123')
       vi.mocked(deps.getIdToken).mockResolvedValue(idToken)
@@ -443,8 +451,83 @@ describe('ensureWorkspaceToken', () => {
 
       expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual(ended)
       expect(deps.surfacePermanentAuthError).toHaveBeenCalledTimes(surfaced)
+      expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledTimes(
+        reported
+      )
     }
   )
+
+  it('reports a run of transient recovery failures once, with the mint error', async () => {
+    const { rail, deps } = createRail()
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    vi.advanceTimersByTime(recoveryCooldownMs)
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    vi.advanceTimersByTime(recoveryCooldownMs)
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' })
+    )
+  })
+
+  it('reports again once a recovered token ends the failure run', async () => {
+    const { rail, deps } = createRail()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(failedResponse(500))
+      .mockResolvedValueOnce(tokenResponse())
+      .mockResolvedValueOnce(failedResponse(500))
+
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    vi.advanceTimersByTime(recoveryCooldownMs)
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBe(
+      'token-workspace-123'
+    )
+    await expect(rail.ensureWorkspaceToken('workspace-999')).resolves.toBeNull()
+
+    expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the failure run open when the recovery switch resolves without a legacy token', async () => {
+    const { rail, deps } = createRail()
+    const firstFailure = new Error('network down')
+    vi.mocked(deps.switchWorkspace)
+      .mockRejectedValueOnce(firstFailure)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('network down again'))
+
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    vi.advanceTimersByTime(recoveryCooldownMs)
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    vi.advanceTimersByTime(recoveryCooldownMs)
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+
+    expect(deps.switchWorkspace).toHaveBeenCalledTimes(3)
+    expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledOnce()
+    expect(
+      vi.mocked(deps.reportTransientRecoveryFailure).mock.calls[0][0]
+    ).toBe(firstFailure)
+  })
+
+  it('reports again after the legacy context is cleared', async () => {
+    const { rail, deps } = createRail()
+    const failureBeforeClear = new Error('network down')
+    const failureAfterClear = new Error('network down again')
+    vi.mocked(deps.switchWorkspace)
+      .mockRejectedValueOnce(failureBeforeClear)
+      .mockRejectedValueOnce(failureAfterClear)
+
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+    rail.clearLegacyContext()
+    await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
+
+    const reported = vi.mocked(deps.reportTransientRecoveryFailure).mock.calls
+    expect(reported).toHaveLength(2)
+    expect(reported[0][0]).toBe(failureBeforeClear)
+    expect(reported[1][0]).toBe(failureAfterClear)
+  })
 
   it('collapses concurrent callers onto the in-flight mint', async () => {
     const { rail } = createRail()
@@ -643,5 +726,78 @@ describe('refreshToken', () => {
 
     expect(fetch).toHaveBeenCalledTimes(17)
     expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
+  })
+
+  // Permanent refresh failures ended the session with nothing but a
+  // console.error, so the most actionable auth failure there is produced no
+  // telemetry at all. The transient path reports; these did not.
+  it('reports a permanent refresh failure with the code that caused it', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockResolvedValue(failedResponse(403))
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'ACCESS_DENIED' }),
+      'legacy_refresh_permanent'
+    )
+  })
+
+  // The error here is not a transient one, so it skips the retry chain and
+  // settles terminally on the first attempt. That is a different route into the
+  // same reporting branch than exhausting the retries, and both need covering.
+  it('reports a non-transient refresh error that settles without retrying', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    const failure = new Error('network down')
+    vi.mocked(deps.switchWorkspace).mockRejectedValue(failure)
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(deps.switchWorkspace).toHaveBeenCalledOnce()
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      failure,
+      'legacy_refresh_exhausted'
+    )
+    expect(deps.endWorkspaceSession).toHaveBeenCalled()
+  })
+
+  // The case the stage is named for: transient failures all the way through the
+  // retry chain, with nothing left to keep at the end. A held token that is
+  // still valid takes the preserve branch instead and must not report.
+  it('reports retries exhausted with no token left to keep', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+    vi.setSystemTime(Date.now() + expiresInMs + 1)
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(retryBackoffTotalMs)
+    await refreshing
+
+    expect(fetch).toHaveBeenCalledTimes(5)
+    expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' }),
+      'legacy_refresh_exhausted'
+    )
+    expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
+  })
+
+  it('does not call a transient exhaustion that kept its token permanent', async () => {
+    const { rail, deps } = createRail()
+    await rail.switchLegacyWorkspace('workspace-123')
+    vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
+
+    const refreshing = rail.refreshToken()
+    await vi.advanceTimersByTimeAsync(60_000)
+    await refreshing
+
+    expect(rail.getWorkspaceToken()).toBe('token-workspace-123')
+    expect(deps.reportPermanentAuthFailure).not.toHaveBeenCalled()
   })
 })

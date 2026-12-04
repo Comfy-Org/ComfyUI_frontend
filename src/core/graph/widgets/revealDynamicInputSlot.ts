@@ -1,12 +1,13 @@
 import { isEqual } from 'es-toolkit'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { InputSpec as InputSpecV2 } from '@/schemas/nodeDef/nodeDefSchemaV2'
-import type { IBaseWidget } from '@/lib/litegraph/src/types/widgets'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   dynamicComboOptionTypes,
   inputSpecTree
-} from '@/schemas/nodeDef/inputSpecTree'
+} from '@/core/graph/nodeDef/inputSpecInterpreter'
 
 /**
  * Select DynamicCombo options so that `node` exposes a socket of `wantedType`.
@@ -29,11 +30,9 @@ export function revealDynamicInputSlot(
 ): boolean {
   if (node.findInputByType(wantedType)) return false
 
-  const defInputs = node.constructor.nodeData?.inputs
+  const defInputs = nodeDefinition(node)?.inputs
   if (!defInputs) return false
 
-  // Each root input is attempted independently so a root that fails cannot
-  // leave a combo selected on the way to a different root that succeeds.
   for (const rootSpec of Object.values(defInputs)) {
     if (revealWithin(node, rootSpec, wantedType)) return true
   }

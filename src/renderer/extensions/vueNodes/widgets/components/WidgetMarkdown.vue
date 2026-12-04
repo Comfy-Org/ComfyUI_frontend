@@ -1,21 +1,16 @@
 <template>
   <div class="widget-markdown relative w-full" @dblclick="startEditing">
-    <SanitizedHtml
-      class="comfy-markdown-content size-full min-h-[60px] overflow-y-auto rounded-lg"
-      :class="isEditing ? 'invisible' : 'visible'"
-      tabindex="0"
-      data-capture-wheel="true"
-      role="textarea"
-      :aria-label="widget.name || $t('g.markdown')"
-      aria-readonly="true"
-      :html="renderedHtml"
+    <MarkdownView
+      :class="isEditing && 'invisible'"
+      :aria-label="widgetName(widgetId) || $t('g.markdown')"
+      :markdown="modelValue"
     />
 
     <Textarea
-      v-show="isEditing"
+      v-if="isEditing"
       ref="textareaRef"
       v-model="modelValue"
-      :aria-label="`${$t('g.edit')} ${widget.name || $t('g.markdown')} ${$t('g.content')}`"
+      :aria-label="`${$t('g.edit')} ${widgetName(widgetId) || $t('g.markdown')} ${$t('g.content')}`"
       class="absolute inset-0 min-h-[60px] resize-none font-mono text-(length:--comfy-textarea-font-size)"
       data-capture-wheel="true"
       @blur="handleBlur"
@@ -29,16 +24,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
-import SanitizedHtml from '@/components/common/SanitizedHtml.vue'
-import Textarea from '@/components/ui/textarea/Textarea.vue'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
+import {
+  widgetName,
+  widgetOptions
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget<string>
+import MarkdownView from './MarkdownView.vue'
+
+const { widgetId } = defineProps<{
+  widgetId: WidgetId
 }>()
 
 const modelValue = defineModel<string>({ default: '' })
@@ -46,12 +45,8 @@ const modelValue = defineModel<string>({ default: '' })
 const isEditing = ref(false)
 const textareaRef = ref<InstanceType<typeof Textarea>>()
 
-const renderedHtml = computed(() =>
-  renderMarkdownToHtml(modelValue.value || '')
-)
-
 async function startEditing() {
-  if (isEditing.value || widget.options?.read_only) return
+  if (isEditing.value || widgetOptions(widgetId).read_only) return
 
   isEditing.value = true
   await nextTick()
