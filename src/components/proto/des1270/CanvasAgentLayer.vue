@@ -13,7 +13,10 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
-import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
+import type {
+  CanvasChat,
+  ReplyAttachments
+} from '@/workbench/extensions/agent/proto/des1270'
 import {
   chatForNodes,
   composerFor,
@@ -25,6 +28,7 @@ import {
   panelChatId,
   pinShows,
   reply,
+  stop,
   scopeOf
 } from '@/workbench/extensions/agent/proto/des1270'
 
@@ -259,6 +263,10 @@ const card = computed(() => {
   return chat && pin ? { chat, box: pin.box } : undefined
 })
 
+function replyInCard(text: string, attachments?: ReplyAttachments): void {
+  if (card.value) reply(card.value.chat.id, text, attachments)
+}
+
 function openInPanel(chat: CanvasChat): void {
   panelChatId.value = chat.id
   panel.view = { screen: 'chat' }
@@ -342,7 +350,8 @@ const at = (box: Box) => ({
         :chat="card.chat"
         @close="openCardId = null"
         @open-in-panel="openInPanel(card.chat)"
-        @reply="reply(card.chat.id, $event)"
+        @reply="replyInCard"
+        @stop="stop(card.chat.id)"
       />
     </div>
     <CanvasAgentBottomComposer v-if="atBottom && options.reveal !== 'off'" />

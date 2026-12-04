@@ -68,11 +68,9 @@ export function usePanelChatSend() {
     }
     const chat = panelChat.value
     if (options.value.sendTo !== 'panelChat' || !chat) return false
-    reply(
-      chat.id,
-      question,
-      nodes.map((node) => node.title)
-    )
+    reply(chat.id, question, {
+      nodeTitles: nodes.map((node) => node.title)
+    })
     composer.clearDraft()
     return true
   }

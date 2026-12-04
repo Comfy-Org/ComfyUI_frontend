@@ -23,7 +23,8 @@ import {
   reply,
   resetChats,
   scopeOf,
-  showsPinsControl
+  showsPinsControl,
+  stop
 } from './des1270'
 
 const TAB_A = 'doc:aaaa'
@@ -68,6 +69,48 @@ describe('DES-1270 fake canvas agent', () => {
     ask(TAB_A, ['1', '2'], ['A', 'B'], 'Second')
 
     expect(chatsIn(TAB_A)).toHaveLength(2)
+  })
+
+  it('stop ends the turn without the answer, as already seen', () => {
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
+
+    stop(id)
+    vi.advanceTimersByTime(WORK_MS)
+
+    expect(chats.value[0].status).toBe('seen')
+    expect(chats.value[0].messages.map((m) => m.text)).toEqual([
+      'Q',
+      'Stopped.'
+    ])
+  })
+
+  it('stop leaves a chat that is not working alone', () => {
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
+    forceWaiting(id)
+
+    stop(id)
+
+    expect(chats.value[0].status).toBe('waiting')
+  })
+
+  it('a reply carries its nodes and files, and leaves out empty ones', () => {
+    const { id } = ask(TAB_A, ['1'], ['A'], 'Q')
+    finish(id)
+
+    reply(id, 'With these', { nodeTitles: ['KSampler'], files: ['ref.png'] })
+    finish(id)
+    reply(id, 'Plain', { nodeTitles: [], files: [] })
+
+    expect(chats.value[0].messages.filter((m) => m.role === 'user')).toEqual([
+      { role: 'user', text: 'Q' },
+      {
+        role: 'user',
+        text: 'With these',
+        nodeTitles: ['KSampler'],
+        files: ['ref.png']
+      },
+      { role: 'user', text: 'Plain' }
+    ])
   })
 
   it('opening the card counts as seen, so green clears', () => {

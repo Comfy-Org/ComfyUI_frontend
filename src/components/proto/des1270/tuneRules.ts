@@ -16,7 +16,10 @@ export function inapplicable(
   const hidden = new Set<keyof Des1270Options>()
   if (current.reveal === 'off') COMPOSER_KEYS.forEach((key) => hidden.add(key))
   if (current.reveal === 'hover') hidden.add('toolbarFill')
-  if (current.sendTo === 'panelChat') hidden.add('actionPrompts')
+  if (current.sendTo === 'panelChat') {
+    hidden.add('actionPrompts')
+    hidden.add('cardComposer')
+  }
   if (current.canvasPins === 'off') {
     hidden.add('pinStyle')
     hidden.add('pinsControl')

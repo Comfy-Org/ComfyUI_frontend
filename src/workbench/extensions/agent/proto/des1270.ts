@@ -22,6 +22,7 @@ export interface Des1270Options {
   sendTo: 'canvasChat' | 'panelChat'
   chatLanding: 'off' | 'titleList' | 'hybrid'
   historyTiles: 'rows' | 'tiles'
+  cardComposer: 'plain' | 'mini'
 }
 
 /** The shipped MVP: the tune panel's first milestone and the first-load default. */
@@ -41,7 +42,8 @@ export const MVP_OPTIONS: Des1270Options = {
   composerNodePick: 'show',
   sendTo: 'panelChat',
   chatLanding: 'off',
-  historyTiles: 'rows'
+  historyTiles: 'rows',
+  cardComposer: 'plain'
 }
 
 export const options = useLocalStorage<Des1270Options>(
@@ -74,6 +76,7 @@ interface CanvasChatMessage {
   choices?: string[]
   error?: boolean
   nodeTitles?: string[]
+  files?: string[]
 }
 
 export interface CanvasChat {
@@ -161,6 +164,8 @@ const ANSWER =
   'Your negative prompt has no blur terms, and CFG is 4. Add "blurry, soft focus" to the negative prompt and raise CFG to 7.'
 const QUESTION = 'I can fix this two ways. Which one?'
 const CHOICES = ['Add blur terms to the negative prompt', 'Raise CFG to 7']
+const STOPPED = 'Stopped.'
+
 const FAILURE =
   "I couldn't finish: the workflow failed to load the checkpoint. Try again?"
 
@@ -295,16 +300,37 @@ export interface PanelDraft {
 /** The draft waiting for the side panel's composer; the panel clears it. */
 export const pendingPanelDraft = ref<PanelDraft | null>(null)
 
+/** What a reply carries along besides its text. */
+export interface ReplyAttachments {
+  nodeTitles?: string[]
+  files?: string[]
+}
+
 /** Sends a reply in an existing canvas chat. */
-export function reply(id: string, text: string, nodeTitles?: string[]): void {
+export function reply(
+  id: string,
+  text: string,
+  { nodeTitles, files }: ReplyAttachments = {}
+): void {
   const chat = find(id)
   if (!chat || !text.trim()) return
-  chat.messages.push(
-    nodeTitles?.length
-      ? { role: 'user', text, nodeTitles }
-      : { role: 'user', text }
-  )
+  chat.messages.push({
+    role: 'user',
+    text,
+    ...(nodeTitles?.length && { nodeTitles }),
+    ...(files?.length && { files })
+  })
   startWork(chat)
+}
+
+/** Stops the agent's turn; the chat keeps what it said so far. */
+export function stop(id: string): void {
+  const chat = find(id)
+  if (chat?.status !== 'working') return
+  stopTimer(chat.id)
+  chat.status = 'seen'
+  chat.messages.push({ role: 'assistant', text: STOPPED })
+  chat.updatedAt = Date.now()
 }
 
 function pick(idOrScope?: string | null): CanvasChat | undefined {

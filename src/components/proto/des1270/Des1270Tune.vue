@@ -204,6 +204,14 @@ const GROUPS = [
     ]
   },
   {
+    key: 'cardComposer',
+    label: 'Chat card composer',
+    choices: [
+      { value: 'plain', label: 'Text box' },
+      { value: 'mini', label: 'Mini panel composer' }
+    ]
+  },
+  {
     key: 'actionPrompts',
     label: 'Action prompts',
     choices: [

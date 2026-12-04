@@ -21,7 +21,8 @@ const OLD_M1: Des1270Options = {
   composerNodePick: 'show',
   sendTo: 'canvasChat',
   chatLanding: 'hybrid',
-  historyTiles: 'tiles'
+  historyTiles: 'tiles',
+  cardComposer: 'mini'
 }
 
 const preset = (id: string) =>
@@ -69,10 +70,11 @@ describe('tune milestones', () => {
         'nodeMenuAsk',
         'sendTo',
         'chatLanding',
-        'historyTiles'
+        'historyTiles',
+        'cardComposer'
       ])
     )
-    expect(changedKeys(mvp, OLD_M1)).toHaveLength(6)
+    expect(changedKeys(mvp, OLD_M1)).toHaveLength(7)
     expect(mvp).toMatchObject({
       reveal: 'toolbar',
       toolbarFill: 'white',

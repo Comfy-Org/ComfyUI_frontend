@@ -14,7 +14,10 @@ function setup() {
         h('div', [
           h('div', { ref: card, 'data-testid': 'card' }),
           h('canvas', { 'data-testid': 'canvas' }),
-          h('button', { 'data-pin': '', 'data-testid': 'pin' })
+          h('button', { 'data-pin': '', 'data-testid': 'pin' }),
+          h('div', { role: 'menu' }, [
+            h('div', { role: 'menuitem', 'data-testid': 'menu-item' })
+          ])
         ])
     }
   })
@@ -50,10 +53,11 @@ describe('useCanvasClickOutside', () => {
     expect(handler).toHaveBeenCalledOnce()
   })
 
-  it('ignores clicks inside, on an ignored element, and drags', () => {
+  it('ignores clicks inside, in an open menu, on an ignored element, and drags', () => {
     const { handler, getByTestId } = setup()
 
     press(getByTestId('card'), [10, 10])
+    press(getByTestId('menu-item'), [10, 10])
     press(getByTestId('pin'), [10, 10])
     press(getByTestId('canvas'), [10, 10], [60, 40])
 

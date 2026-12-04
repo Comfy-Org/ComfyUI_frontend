@@ -5,13 +5,20 @@ import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
 
-import type { CanvasChat } from '@/workbench/extensions/agent/proto/des1270'
+import type {
+  CanvasChat,
+  ReplyAttachments
+} from '@/workbench/extensions/agent/proto/des1270'
+import { options } from '@/workbench/extensions/agent/proto/des1270'
+
+import CanvasAgentCardComposer from './CanvasAgentCardComposer.vue'
 
 const { chat } = defineProps<{ chat: CanvasChat }>()
 const emit = defineEmits<{
   close: []
   openInPanel: []
-  reply: [text: string]
+  reply: [text: string, attachments?: ReplyAttachments]
+  stop: []
 }>()
 
 const { t } = useI18n()
@@ -65,12 +72,37 @@ function onKeydown(event: KeyboardEvent): void {
       class="flex max-h-72 flex-col gap-3 overflow-y-auto overscroll-contain"
     >
       <template v-for="(message, i) in chat.messages" :key="i">
-        <p
+        <div
           v-if="message.role === 'user'"
-          class="m-0 self-end rounded-lg bg-secondary px-3 py-2"
+          class="flex flex-col items-end gap-1 self-end"
         >
-          {{ message.text }}
-        </p>
+          <ul
+            v-if="message.nodeTitles?.length || message.files?.length"
+            class="m-0 flex list-none flex-wrap justify-end gap-1 p-0"
+          >
+            <li
+              v-for="title in message.nodeTitles"
+              :key="`node:${title}`"
+              class="flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground"
+            >
+              <i aria-hidden="true" class="icon-[comfy--node] size-3" />{{
+                title
+              }}
+            </li>
+            <li
+              v-for="name in message.files"
+              :key="`file:${name}`"
+              class="flex items-center gap-1 rounded-md bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground"
+            >
+              <i aria-hidden="true" class="icon-[lucide--paperclip] size-3" />{{
+                name
+              }}
+            </li>
+          </ul>
+          <p class="m-0 rounded-lg bg-secondary px-3 py-2">
+            {{ message.text }}
+          </p>
+        </div>
         <p v-else :class="cn('m-0', message.error && 'text-destructive')">
           {{ message.text }}
         </p>
@@ -96,7 +128,16 @@ function onKeydown(event: KeyboardEvent): void {
         >
       </div>
     </div>
+    <CanvasAgentCardComposer
+      v-if="options.cardComposer === 'mini'"
+      :running="chat.status === 'working'"
+      :placeholder
+      @send="(text, attachments) => emit('reply', text, attachments)"
+      @stop="emit('stop')"
+      @close="emit('close')"
+    />
     <div
+      v-else
       class="flex items-center gap-2 rounded-lg border border-border py-1.5 pr-1.5 pl-3"
     >
       <input

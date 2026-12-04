@@ -47,6 +47,7 @@ describe('tune rows that cannot apply', () => {
   it('hides action prompts but keeps the pin rows when sending to the panel chat', () => {
     const hidden = inapplicable({ ...preset('threads'), sendTo: 'panelChat' })
     expect(hidden.has('actionPrompts')).toBe(true)
+    expect(hidden.has('cardComposer')).toBe(true)
     expect(hidden.has('canvasPins')).toBe(false)
     expect(hidden.has('pinStyle')).toBe(false)
   })

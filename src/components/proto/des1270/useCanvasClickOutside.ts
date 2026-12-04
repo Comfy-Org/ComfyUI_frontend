@@ -8,7 +8,7 @@ const CLICK_SLOP = 4
  * Calls `handler` for a click outside `target`, including on the litegraph
  * canvas, which stops `pointerdown` from bubbling. Listens in the capture
  * phase, ignores drags (so panning doesn't count) and clicks that start
- * inside `target` or on an element matching `ignore`.
+ * inside `target`, in an open menu, or on an element matching `ignore`.
  */
 export function useCanvasClickOutside(
   target: MaybeRefOrGetter<HTMLElement | null | undefined>,
@@ -21,7 +21,7 @@ export function useCanvasClickOutside(
     const el = toValue(target)
     const node = event.target as Element | null
     if (!el || !node) return false
-    if (el.contains(node)) return false
+    if (el.contains(node) || node.closest('[role="menu"]')) return false
     return !(ignore && node.closest(ignore))
   }
 
