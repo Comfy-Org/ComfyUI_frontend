@@ -112,7 +112,7 @@ describe('useProjectsStore create', () => {
 
     expect(outcome).toEqual({
       ok: true,
-      project: { ...projectAsOwner, name: 'Brand' }
+      project: { ...projectAsOwner, id: 'proj-created', name: 'Brand' }
     })
     expect(projectsApi.list).toHaveBeenCalledOnce()
   })
