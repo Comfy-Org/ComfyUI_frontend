@@ -82,7 +82,10 @@ import * as litegraphUtil from '@/utils/litegraphUtil'
 import { createNode } from '@/utils/createNode'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 import { graphToPrompt } from '@/utils/executionUtil'
-import { addTwoLoaderBranch } from '@/utils/__tests__/branchGraphFixture'
+import {
+  addSave,
+  addTwoLoaderBranch
+} from '@/utils/__tests__/branchGraphFixture'
 import { applyTextReplacements } from '@/utils/searchAndReplace'
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
@@ -3633,6 +3636,47 @@ describe('ComfyApp', () => {
 
       expect(queued[0]).toContain(String(b.id))
       expect(queued[0]).not.toContain(String(a.id))
+    })
+
+    it('queues a run whose only Chat input feeds an unpicked Branch option', async () => {
+      prepareEmptyPromptQueue()
+      useNodeDefStore().updateNodeDefs([
+        {
+          name: 'ChatInput',
+          display_name: 'ChatInput',
+          category: 'test',
+          python_module: 'comfy_extras.nodes_chat',
+          description: '',
+          output: [],
+          output_node: false,
+          input: {}
+        }
+      ])
+      addSave(app.rootGraph)
+      vi.mocked(app.graphToPrompt).mockResolvedValue({
+        workflow: createWorkflowGraphData(),
+        output: {
+          '1': { class_type: 'ChatInput', inputs: {} },
+          '2': { class_type: 'EmptyImage', inputs: {} },
+          '3': {
+            class_type: 'BranchNode',
+            inputs: {
+              branch: 'B',
+              branch_names: { __value__: ['A', 'B'] },
+              'autogrow.branch0': ['1', 0],
+              'autogrow.branch1': ['2', 0]
+            }
+          },
+          '4': { class_type: 'SaveImage', inputs: { images: ['3', 0] } }
+        }
+      })
+      const post = vi
+        .spyOn(api, 'queuePrompt')
+        .mockResolvedValue({ prompt_id: 'job' })
+
+      await expect(app.queuePrompt(0)).resolves.toBe(true)
+
+      expect(Object.keys(post.mock.calls[0][1].output)).toEqual(['2', '3', '4'])
     })
 
     it('advances widgets of the submitted workflow when another graph is shown during serialization', async () => {
