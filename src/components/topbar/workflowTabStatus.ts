@@ -11,6 +11,7 @@ export type TabPrimaryStatus =
 export type TabPopoverStatusKind =
   | 'waiting'
   | 'failed'
+  | 'edit-waiting'
   | 'agent-working'
   | 'workflow-running'
   | 'agent-replied'
@@ -21,6 +22,8 @@ export interface TabStatusSignals {
   awaitingApproval: boolean
   agentWorking: boolean
   agentReplied: boolean
+  /** A hand edit on this tab has not reached the agent yet. */
+  editWaiting?: boolean
   workflowStatus?: WorkflowExecutionStatus
   unsaved?: boolean
 }
@@ -37,6 +40,7 @@ export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
 > = {
   waiting: 'sideToolbar.workflowTab.status.waitingForAnswer',
   failed: 'sideToolbar.workflowTab.status.runFailed',
+  'edit-waiting': 'sideToolbar.workflowTab.status.editNotSent',
   'agent-working': 'sideToolbar.workflowTab.status.agentWorking',
   'workflow-running': 'sideToolbar.workflowTab.status.workflowRunning',
   'agent-replied': 'sideToolbar.workflowTab.status.agentReplied',
@@ -53,6 +57,9 @@ export function resolvePrimaryTabStatus(
   }
   if (signals.workflowStatus === 'failed') {
     return { kind: 'failed', labelKey: WORKFLOW_STATUS_I18N_KEYS.failed }
+  }
+  if (signals.editWaiting) {
+    return { kind: 'waiting', labelKey: 'g.agentEditNotSent' }
   }
   const workflowRunning = signals.workflowStatus === 'running'
   if (signals.agentWorking && workflowRunning) {
@@ -83,6 +90,9 @@ export function resolveTabPopoverStatuses(
   }
   if (signals.workflowStatus === 'failed') {
     statuses.push('failed')
+  }
+  if (signals.editWaiting) {
+    statuses.push('edit-waiting')
   }
   if (!signals.awaitingApproval && signals.agentWorking) {
     statuses.push('agent-working')

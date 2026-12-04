@@ -41,9 +41,13 @@ function afterFlush(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve))
 }
 
-function fakeSession(sink: GraphOperation[]): AgentFollowerSession {
+function fakeSession(
+  sink: GraphOperation[],
+  waitingEditWorkflowIds = shallowRef<ReadonlySet<string>>(new Set())
+): AgentFollowerSession {
   return fromPartial<AgentFollowerSession>({
     status: shallowRef({ connected: true }),
+    waitingEditWorkflowIds,
     subscriptionSent: () => true,
     enqueueHumanOperations: (operations: GraphOperation[]) =>
       sink.push(...operations),
@@ -118,6 +122,32 @@ describe('retainDocOpMinterForPage', () => {
     expect(rebound.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('keeps reporting waiting edits from the page-held session after the panel answers change', async () => {
+    const waiting = shallowRef<ReadonlySet<string>>(new Set())
+    held.value = fakeSession(minted, waiting)
+    const firstPanel: string[][] = []
+    const remountedPanel: string[][] = []
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({ showWaitingEdits: (ids) => firstPanel.push([...ids]) })
+    )
+    expect(firstPanel).toEqual([[]])
+
+    retainDocOpMinterForPage(
+      transport,
+      panelInputs({ showWaitingEdits: (ids) => remountedPanel.push([...ids]) })
+    )
+    waiting.value = new Set([VISIBLE_WORKFLOW_ID])
+    await afterFlush()
+
+    expect(firstPanel).toEqual([[]])
+    expect(remountedPanel).toEqual([[VISIBLE_WORKFLOW_ID]])
+
+    held.value = null
+    await afterFlush()
+    expect(remountedPanel.at(-1)).toEqual([])
+  })
+
   it('attaches one producer across a remount rather than a second', async () => {
     retainDocOpMinterForPage(transport, panelInputs())
     retainDocOpMinterForPage(transport, panelInputs())
@@ -145,6 +175,7 @@ describe('retainDocOpMinterForPage', () => {
     const noted: string[] = []
     held.value = fromPartial<AgentFollowerSession>({
       status: shallowRef({ connected: false }),
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => false,
       noteUnboundLocalIntent: () => noted.push('noted'),
       docInputNames: () => null,
@@ -169,6 +200,7 @@ describe('retainDocOpMinterForPage', () => {
     let subscribed = false
     held.value = fromPartial<AgentFollowerSession>({
       status,
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => subscribed,
       enqueueHumanOperations: (operations: GraphOperation[]) =>
         minted.push(...operations),
@@ -223,6 +255,7 @@ describe('retainDocOpMinterForPage', () => {
     const noted: string[] = []
     held.value = fromPartial<AgentFollowerSession>({
       status: shallowRef({ connected: true }),
+      waitingEditWorkflowIds: shallowRef(new Set()),
       subscriptionSent: () => true,
       noteUnboundLocalIntent: (target?: string) => noted.push(String(target)),
       docInputNames: () => null,

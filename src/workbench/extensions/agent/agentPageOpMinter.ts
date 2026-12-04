@@ -23,7 +23,15 @@ export interface AgentPanelOpMinterInputs {
   /** The bound workflow's own serialized root graph id. */
   boundRootGraphId(): RootGraphId | null
   visibleWorkflowIdFor(rootGraph: LGraph): string | null
+  /**
+   * Show which workflows hold a hand edit the agent has not acknowledged for a
+   * while. Driven by the page-held session, so it keeps updating after the
+   * panel closes.
+   */
+  showWaitingEdits?(workflowIds: ReadonlySet<string>): void
 }
+
+const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 interface PageOpMinter {
   readonly transport: AgentDocFrameTransport
@@ -108,6 +116,12 @@ export function retainDocOpMinterForPage(
         () => pageHeldSession.value?.status.value.connected ?? false
       ],
       () => attached.deliverHeldRestores()
+    )
+    watch(
+      () =>
+        pageHeldSession.value?.waitingEditWorkflowIds.value ?? NO_WAITING_EDITS,
+      (workflowIds) => owner.inputs.showWaitingEdits?.(workflowIds),
+      { immediate: true }
     )
   })
   return { deliverHeldRestores: () => attached.deliverHeldRestores() }
