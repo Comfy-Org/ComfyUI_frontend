@@ -9,10 +9,11 @@ import { AssetKindKey } from './types'
 import type { FormDropdownItem } from './types'
 
 const variedImages: FormDropdownItem[] = Object.entries(
-  import.meta.glob<string>(
-    '../../../../../../../../browser_tests/assets/images/picker-*',
-    { eager: true, query: '?url', import: 'default' }
-  )
+  import.meta.glob<string>('@e2e/assets/images/picker-*', {
+    eager: true,
+    query: '?url',
+    import: 'default'
+  })
 ).map(([path, url]) => {
   const name = path.slice(path.lastIndexOf('/') + 1)
   return { id: name, name, preview_url: url }
