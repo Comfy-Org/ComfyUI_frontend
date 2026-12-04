@@ -193,12 +193,6 @@ class AgentEmptyCanvasFramingHarness {
     )
   }
 
-  /**
-   * Binds the turn to the current tab and empties it, lets `whileAway` set
-   * the tab up and move the user to another tab, then delivers the template
-   * to the bound tab in the background. Completes the turn unless
-   * `finishTurn` is false.
-   */
   async insertTemplateWhileAway(
     whileAway: () => Promise<void>,
     { finishTurn = true }: { finishTurn?: boolean } = {}

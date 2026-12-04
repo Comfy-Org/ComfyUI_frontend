@@ -5,11 +5,6 @@ import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFi
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
-// Control for https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7393743860:
-// a Cloud report of the canvas showing an older prompt than the one a run
-// used. This separates "the graph is off screen" from "the graph is on screen
-// with a stale widget value": the visible prompt text and the prompt the
-// browser submits must agree before and after a tab switch.
 const PROMPT_NODE_ID = '6'
 const SEED_PROMPT = 'a photo of a pier'
 const AGENT_PROMPT = 'a watercolor of a lighthouse at dusk'

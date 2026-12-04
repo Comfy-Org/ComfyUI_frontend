@@ -1022,14 +1022,7 @@ export class ComfyApp implements IComfyApp {
 
   private emptyWorkflowReturn?: { dispose: () => void }
 
-  /**
-   * Call when the user returns to a workflow tab they left with no nodes.
-   * Nodes delivered while the tab was in the background (an Agent turn, for
-   * example) can sit outside the camera the tab saved, so the canvas looks
-   * empty although the minimap shows the graph. Frames them once, unless some
-   * node is already in view or the user moves the camera first. Leaving the
-   * tab cancels it. A workflow that already had nodes keeps its saved view.
-   */
+  /** Frames the first nodes to reach a tab left empty, unless the camera moves. */
   frameNodesArrivingInEmptyWorkflow(graph: LGraph): void {
     this.emptyWorkflowReturn?.dispose()
     const { ds } = this.canvas
