@@ -685,6 +685,32 @@ function getNextPageCursor(
   return { ok: true, cursor }
 }
 
+function createPageAdvancer<Item>(offsetIdOf?: (item: Item) => string) {
+  const seenCursors = new Set<string>()
+  const offsetIds = new Set<string>()
+
+  function addsOffsetIds(pageItems: Item[]): boolean {
+    if (!offsetIdOf) return false
+    const known = offsetIds.size
+    for (const item of pageItems) offsetIds.add(offsetIdOf(item))
+    return offsetIds.size > known
+  }
+
+  return function nextPageQuery(
+    nextCursor: PaginationInfo['next_cursor'],
+    pageItems: Item[],
+    offset: number
+  ): { ok: true; query: string } | { ok: false; reason: PaginationStopReason } {
+    const advancedByOffset = addsOffsetIds(pageItems)
+    if (!nextCursor && advancedByOffset)
+      return { ok: true, query: `&offset=${offset}` }
+    const next = getNextPageCursor(nextCursor, seenCursors)
+    if (!next.ok) return next
+    seenCursors.add(next.cursor)
+    return { ok: true, query: `&after=${encodeURIComponent(next.cursor)}` }
+  }
+}
+
 export function createAgentRestClient() {
   async function readOptionalErrorText(response: Response): Promise<string> {
     try {
@@ -957,13 +983,12 @@ export function createAgentRestClient() {
     RequestResult<{ items: Item[]; stopReason?: PaginationStopReason }>
   > {
     const items: Item[] = []
-    const offsetIds = new Set<string>()
-    let nextPage = ''
+    const nextPageQuery = createPageAdvancer(offsetIdOf)
+    let pageQuery = ''
     let hasMore: boolean
-    const seenCursors = new Set<string>()
     do {
       const separator = path.includes('?') ? '&' : '?'
-      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${nextPage}`
+      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${pageQuery}`
       const result = await requestResult(
         operation,
         route,
@@ -984,19 +1009,16 @@ export function createAgentRestClient() {
       const pageItems = itemsOf(page)
       items.push(...pageItems)
       hasMore = page.pagination.has_more
-      if (!hasMore) continue
-      const known = offsetIds.size
-      if (offsetIdOf)
-        for (const item of pageItems) offsetIds.add(offsetIdOf(item))
-      if (!page.pagination.next_cursor && offsetIds.size > known) {
-        nextPage = `&offset=${items.length}`
-        continue
+      if (hasMore) {
+        const next = nextPageQuery(
+          page.pagination.next_cursor,
+          pageItems,
+          items.length
+        )
+        if (!next.ok)
+          return { ok: true, value: { items, stopReason: next.reason } }
+        pageQuery = next.query
       }
-      const next = getNextPageCursor(page.pagination.next_cursor, seenCursors)
-      if (!next.ok)
-        return { ok: true, value: { items, stopReason: next.reason } }
-      seenCursors.add(next.cursor)
-      nextPage = `&after=${encodeURIComponent(next.cursor)}`
     } while (hasMore)
     return { ok: true, value: { items } }
   }
