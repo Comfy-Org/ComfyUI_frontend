@@ -14,6 +14,8 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
+import type { SettingParams } from '@comfyorg/settings-core/types'
+import { flattenTree } from '@/utils/treeUtil'
 
 import { useSettingUI as useSettingUIComposable } from './useSettingUI'
 
@@ -243,6 +245,46 @@ describe('useSettingUI', () => {
       'Comfy'
     )?.children?.map((group) => group.label)
     expect(comfyGroups).toEqual(['Locale'])
+  })
+
+  it('keeps every setting of a two-level category', () => {
+    Object.assign(useSettingStore(), {
+      settingsById: {
+        ...mockSettings,
+        'Comfy.UI.TabBarLayout': {
+          id: 'Comfy.UI.TabBarLayout',
+          name: 'Tab Bar Layout',
+          type: 'combo',
+          defaultValue: 'Default',
+          category: ['Appearance', 'General']
+        },
+        'Comfy.Appearance.DisableAnimations': {
+          id: 'Comfy.Appearance.DisableAnimations',
+          name: 'Disable animations',
+          type: 'boolean',
+          defaultValue: false,
+          category: ['Appearance', 'General']
+        }
+      }
+    })
+
+    const { settingCategories } = useSettingUI()
+
+    const general = findCategory(
+      settingCategories.value,
+      'Appearance'
+    )?.children?.find((group) => group.label === 'General')
+    expect(general).toBeDefined()
+    const ids = flattenTree<SettingParams>(general!).map(
+      (setting) => setting.id
+    )
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'Comfy.Appearance.DisableAnimations',
+        'Comfy.UI.TabBarLayout'
+      ])
+    )
+    expect(ids).toHaveLength(2)
   })
 
   it('gives defaultPanel precedence over scrollToSettingId', () => {
