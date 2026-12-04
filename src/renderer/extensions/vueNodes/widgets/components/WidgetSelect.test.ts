@@ -6,8 +6,17 @@ import { createI18n } from 'vue-i18n'
 
 import type { ComboInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { assetService } from '@/platform/assets/services/assetService'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import WidgetSelect from '@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'
 import { app } from '@/scripts/app'
+import { useNodeDataStore } from '@/stores/nodeDataStore'
+import { createNodeState } from '@/utils/__tests__/litegraphTestUtils'
+import {
+  toOwningGraphId,
+  toRootGraphId
+} from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { parseWidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { addControlledWidget } from './controlledWidgetFixture'
 import { registerTestWidget } from './widgetTestUtils'
@@ -92,6 +101,56 @@ it.for([
     }
   })
   expect(screen.getByRole('combobox').textContent.trim()).toBe(expected)
+})
+
+it('summarizes a model widget promoted from a subgraph by its interior node', () => {
+  vi.mocked(assetService.isAssetBrowserEligible).mockImplementation(
+    (nodeType, name) =>
+      nodeType === 'CheckpointLoaderSimple' && name === 'ckpt_name'
+  )
+  useSettingStore().settingValues['Comfy.VueNodes.HideSafeModelExtensions'] =
+    true
+  const value = 'studio/model.safetensors'
+  const registerNode = (id: WidgetId, type: string) => {
+    const { graphId, nodeId } = parseWidgetId(id)
+    useNodeDataStore().registerNode(
+      {
+        rootGraphId: toRootGraphId(graphId),
+        owningGraphId: toOwningGraphId(graphId)
+      },
+      createNodeState({ id: nodeId, graphId, type })
+    )
+  }
+  const sourceWidgetId = registerTestWidget({
+    name: 'ckpt_name',
+    nodeId: toNodeId(2),
+    type: 'combo',
+    value,
+    options: { values: [value] }
+  })
+  registerNode(sourceWidgetId, 'CheckpointLoaderSimple')
+  const subgraphType = '11111111-1111-4111-8111-111111111111'
+  const hostWidgetId = registerTestWidget(
+    {
+      name: 'checkpoint',
+      type: 'combo',
+      value,
+      options: { values: [value] }
+    },
+    { promotion: { sourceWidgetId, nodePath: [toNodeId(2)] } }
+  )
+  registerNode(hostWidgetId, subgraphType)
+
+  render(WidgetSelect, {
+    props: {
+      widgetId: hostWidgetId,
+      nodeType: subgraphType,
+      modelValue: value
+    },
+    global: { plugins: [i18n] }
+  })
+
+  expect(screen.getByRole('combobox').textContent.trim()).toBe('model')
 })
 
 describe('WidgetSelect Value Binding', () => {
