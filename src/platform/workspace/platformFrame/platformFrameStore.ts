@@ -14,6 +14,7 @@ import { skipLeavePromptOnce } from '@/platform/workflow/management/leavePrompt'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import {
   trackDeploymentCreateClicked,
@@ -21,17 +22,26 @@ import {
 } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   advanceBuild,
+  followingListed,
   forgetBuild,
   holdsFrame,
   isAbout,
   isInFlight,
+  isListedInFlight,
   isOwnedBy,
   isReadyNewsFor,
   isStale,
   keepBuild,
   keepParked,
+  listedBuildStage,
+  listedReleaseKey,
+  listedCreatedAt,
+  keepStartedHere,
+  keepTold,
   readKeptBuild,
   readParked,
+  readStartedHere,
+  readTold,
   startFollowing
 } from '@/platform/workspace/platformFrame/platformFrameBuild'
 import type {
@@ -63,6 +73,7 @@ import {
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
 import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandoff'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useAuthStore } from '@/stores/authStore'
 import { createToastId } from '@/types/toastId'
@@ -104,6 +115,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   const isLimitShown = ref(false)
   const isSignedOut = ref(false)
   const isHidden = ref(false)
+  const isShown = computed(() => session.value !== null && !isHidden.value)
   const buildSessionId = ref<number | null>(null)
   const followsBuild = computed(
     () =>
@@ -113,6 +125,9 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   )
   let buildNotice: ToastId | undefined
   let parked: ParkedBuild[] = []
+  const toldReleases = new Set<string>(readTold())
+  const startedHere = new Set<string>(readStartedHere())
+  const settledReleases = new Set<string>()
   const parkedBuilds = shallowRef<FollowedBuild[]>([])
   const ownedNotices = new Set<ToastId>()
   let sessions = 0
@@ -428,6 +443,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellListedFailure(failed: FollowedBuild, id: ToastId) {
+    markTold(failed)
     const message = {
       type: 'deploy-failed' as const,
       deploymentId: failed.deploymentId,
@@ -445,6 +461,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellStale(stale: FollowedBuild, id: ToastId) {
+    markTold(stale)
     reflectInBuildModels(stale, {
       type: 'build-failed',
       releaseId: stale.releaseId,
@@ -458,7 +475,24 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     )
   }
 
+  function isAbandoned(followed: FollowedBuild): boolean {
+    if (!followed.adopted) return false
+    const pickStore = useDeploymentPickStore()
+    const { state } = pickStore
+    if (!('buildsVisible' in state)) return false
+    const listed = pickStore.deployments.find(
+      (deployment) =>
+        deployment.deployment_id === followed.deploymentId &&
+        deployment.release_id === followed.releaseId
+    )
+    return !listed || listed.status === 'stopped'
+  }
+
   function isSettledByListing(waiting: ParkedBuild): boolean {
+    if (isAbandoned(waiting.build)) {
+      markTold(waiting.build)
+      return true
+    }
     const landed = landedDeployment(waiting.build)
     if (landed) {
       finishBuildModels(waiting.build)
@@ -482,18 +516,26 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     if (waiting.length !== parked.length) setParked(waiting)
   }
 
+  function letGo() {
+    forgetBuild()
+    if (!followsBuild.value) build.value = null
+    else if (parked.length > 0) closeThenFollowParked()
+    else close()
+  }
+
   function checkUnsettled(current: FollowedBuild, id: ToastId) {
-    if (failedDeployment(current)) {
+    if (isAbandoned(current)) {
+      markTold(current)
+      useToast().dismiss(id)
+      letGo()
+    } else if (failedDeployment(current)) {
       settle({ ...current, stage: 'failed' })
       tellListedFailure(current, id)
       if (followsBuild.value && isHidden.value && parked.length > 0)
         closeThenFollowParked()
     } else if (isStale(current)) {
       tellStale(current, id)
-      forgetBuild()
-      if (!followsBuild.value) build.value = null
-      else if (parked.length > 0) closeThenFollowParked()
-      else close()
+      letGo()
     }
   }
 
@@ -514,7 +556,19 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
         { ...current, deploymentId: landed.deployment_id },
         buildNotice
       )
+    else if (isListedDeploying(current))
+      settle({ ...current, stage: 'deploying' })
     else checkUnsettled(current, buildNotice)
+  }
+
+  function isListedDeploying(current: FollowedBuild): boolean {
+    if (current.stage !== 'building' || !current.deploymentId) return false
+    const listed = useDeploymentPickStore().deployments.find(
+      (deployment) =>
+        deployment.deployment_id === current.deploymentId &&
+        deployment.release_id === current.releaseId
+    )
+    return !!listed && listedBuildStage(listed) === 'deploying'
   }
 
   function checkWhileQuiet() {
@@ -554,7 +608,112 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     keepBuild(kept)
     mountFollow(kept, origin)
     isHidden.value = true
-    if (!showBuildModels(kept)) noticeBuildStarted(kept, notice)
+    if (!kept.adopted && !showBuildModels(kept))
+      noticeBuildStarted(kept, notice)
+    checkWhileQuiet()
+    return true
+  }
+
+  function markTold(followed: FollowedBuild) {
+    toldReleases.delete(followed.releaseId)
+    toldReleases.add(followed.releaseId)
+    keepTold(toldReleases)
+  }
+
+  function isSameBuild(known: FollowedBuild, listed: FollowedBuild): boolean {
+    return (
+      known.releaseId === listed.releaseId &&
+      (!known.deploymentId || known.deploymentId === listed.deploymentId)
+    )
+  }
+
+  function isTracked(listed: FollowedBuild): boolean {
+    const followed = [build.value, ...parked.map((entry) => entry.build)]
+    return (
+      toldReleases.has(listed.releaseId) ||
+      followed.some((known) => known !== null && isSameBuild(known, listed))
+    )
+  }
+
+  function listedInFlight(owner: BuildOwner): FollowedBuild[] {
+    const pickStore = useDeploymentPickStore()
+    const { state } = pickStore
+    if (!('buildsVisible' in state) || !state.buildsVisible) return []
+    const now = Date.now()
+    return [...pickStore.deployments]
+      .filter((deployment) => !startedHere.has(deployment.deployment_id))
+      .filter(
+        (deployment) => !settledReleases.has(listedReleaseKey(deployment))
+      )
+      .sort((a, b) => listedCreatedAt(a) - listedCreatedAt(b))
+      .map((deployment) => followingListed(deployment, owner, now))
+      .filter(
+        (listed): listed is FollowedBuild =>
+          listed !== null && !isTracked(listed)
+      )
+  }
+
+  function noteStartedHere(deployments: readonly WorkspaceDeployment[]) {
+    const before = startedHere.size
+    for (const [deploymentId, start] of useDeploymentStartStore().starts)
+      if (start.phase === 'requested') startedHere.add(deploymentId)
+    let changed = startedHere.size !== before
+    for (const deploymentId of startedHere) {
+      const listed = deployments.find(
+        (deployment) => deployment.deployment_id === deploymentId
+      )
+      if (listed && !isListedInFlight(listed)) {
+        startedHere.delete(deploymentId)
+        changed = true
+      }
+    }
+    if (changed) keepStartedHere(startedHere)
+  }
+
+  function noteSettled(deployments: readonly WorkspaceDeployment[]) {
+    for (const deployment of deployments)
+      if (!isListedInFlight(deployment))
+        settledReleases.add(listedReleaseKey(deployment))
+  }
+
+  function isFrameFree(): boolean {
+    if (!session.value) return build.value === null
+    return followsBuild.value && isHidden.value && !holdsFrame(build.value)
+  }
+
+  function adoptNewest(listed: FollowedBuild[], origin: string) {
+    const newest = listed.at(-1)
+    if (!newest) return
+    const waiting = parked
+    if (session.value) close()
+    setParked([
+      ...listed
+        .slice(0, -1)
+        .map((older) => ({ build: older, notice: ownNotice() })),
+      ...waiting
+    ])
+    build.value = newest
+    nextBuildNotice()
+    keepBuild(newest)
+    mountFollow(newest, origin)
+    isHidden.value = true
+  }
+
+  function followListed(): boolean {
+    const { deployments } = useDeploymentPickStore()
+    noteStartedHere(deployments)
+    noteSettled(deployments)
+    if (resume()) return true
+    const origin = platformFrameOrigin()
+    if (!isResumable() || origin === null) return false
+    const listed = listedInFlight(currentOwner())
+    if (listed.length === 0) return false
+    if (isFrameFree()) adoptNewest(listed, origin)
+    else
+      setParked([
+        ...listed.map((waiting) => ({ build: waiting, notice: ownNotice() })),
+        ...parked
+      ])
     checkWhileQuiet()
     return true
   }
@@ -634,6 +793,7 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   }
 
   function tellReady(done: FollowedBuild, id: ToastId) {
+    markTold(done)
     const pickStore = useDeploymentPickStore()
     const runsHere =
       done.kind === 'update' &&
@@ -688,13 +848,17 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
   function settle(next: FollowedBuild) {
     build.value = next
     if (isInFlight(next)) keepBuild(next)
-    else forgetBuild()
+    else {
+      markTold(next)
+      forgetBuild()
+    }
   }
 
   function reportFailure(
     failed: FollowedBuild,
     message: Extract<FrameMessage, { type: 'build-failed' | 'deploy-failed' }>
   ) {
+    if (failed.adopted) return
     reportError(new Error(message.reason || message.type), {
       surface: 'workspace',
       errorType:
@@ -842,10 +1006,12 @@ export const usePlatformFrameStore = defineStore('platformFrame', () => {
     parkedBuilds,
     followsBuild,
     isHidden,
+    isShown,
     isAvailable,
     isResumable,
     open,
     resume,
+    followListed,
     attach,
     reveal,
     dismiss,
