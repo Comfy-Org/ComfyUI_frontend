@@ -9384,9 +9384,9 @@ describe('AgentPanelRoot history', () => {
         expect(loadedThreads).toContain('th-unlisted')
         expect(useAgentConversationStore().threadId).toBeNull()
         expect(useAgentOpenChatsStore().recall('wf-second')).toBeUndefined()
-        expect(useAgentWorkflowTabBindingStore().tabPathFor('wf-first')).not.toBe(
-          'workflows/second.json'
-        )
+        expect(
+          useAgentWorkflowTabBindingStore().tabPathFor('wf-first')
+        ).not.toBe('workflows/second.json')
       })
 
       it('does not confirm the current thread against its transport boundWorkflowId when History omits workflow_id', async () => {
