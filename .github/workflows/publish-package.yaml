@@ -17,9 +17,6 @@ on:
         required: true
         default: next
         type: string
-      # Pins every package of one release to its merge commit. It must already
-      # be on main, so nobody who can press the button hands NPM_TOKEN an
-      # arbitrary commit.
       sha:
         description: 'Commit on main to publish (defaults to the dispatched ref)'
         required: false
@@ -46,9 +43,6 @@ on:
           'true' when this run uploaded a tarball, 'false' when the version
           was already on npm and the publish step was skipped.
         value: ${{ jobs.publish_package.outputs.published }}
-    secrets:
-      NPM_TOKEN:
-        required: true
 
 concurrency:
   group: publish-package-${{ inputs.package }}
@@ -134,8 +128,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version-file: '.nvmrc'
-          cache: 'pnpm'
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -190,9 +183,6 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # pnpm publish rewrites each workspace: dependency to the version in the
-      # checked-out manifest, so that exact version must already be on npm.
-      # It may still be publishing from an earlier dispatch or another merge.
       - name: Wait for workspace dependencies on npm
         env:
           DIRECTORY: ${{ steps.resolve.outputs.directory }}
@@ -255,10 +245,21 @@ jobs:
           DIST_TAG: ${{ inputs.dist_tag }}
         run: pnpm exec tsx "$(git ls-files -- tools/ci/src/cicd/resolve-npm-dist-tag.ts scripts/cicd/resolve-npm-dist-tag.ts)"
 
+      - name: Pack package
+        if: steps.check_npm.outputs.exists == 'false'
+        working-directory: ${{ steps.resolve.outputs.directory }}
+        run: pnpm pack --ignore-scripts --out "$RUNNER_TEMP/package.tgz"
+
+      - name: Set up Node.js for npm Trusted Publishing
+        if: steps.check_npm.outputs.exists == 'false'
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
       - name: Publish package
         if: steps.check_npm.outputs.exists == 'false'
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DIST_TAG: ${{ steps.dist_tag.outputs.tag }}
-        run: pnpm publish --access public --tag "$DIST_TAG" --no-git-checks --ignore-scripts --provenance
-        working-directory: ${{ steps.resolve.outputs.directory }}
+        run: npm publish "$RUNNER_TEMP/package.tgz" --access public --tag "$DIST_TAG" --ignore-scripts --loglevel=verbose

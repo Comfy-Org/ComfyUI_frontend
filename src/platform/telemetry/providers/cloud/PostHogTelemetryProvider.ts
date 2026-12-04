@@ -60,6 +60,7 @@ import type {
   AgentRunApprovalAnswerFailedMetadata,
   AgentRunApprovalRecoveryAttemptedMetadata,
   AgentRunApprovalRecoveryOutcomeMetadata,
+  AgentRunApprovalRecoverySkippedMetadata,
   AgentRunApprovalResolvedMetadata,
   AgentRunApprovalShownMetadata,
   AgentRunModeChangedMetadata,
@@ -121,6 +122,8 @@ import type {
   TemplateLibraryMetadata,
   TemplateMetadata,
   UiButtonClickMetadata,
+  VersionUpdateSurfaceResolvedMetadata,
+  VersionUpdateSurfaceShownMetadata,
   WidgetFavoriteToggledMetadata,
   PromptEditorClosedMetadata,
   PromptEditorExposureMetadata,
@@ -1022,6 +1025,16 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
     )
   }
 
+  // fallow-ignore-next-line unused-class-member
+  trackAgentRunApprovalRecoverySkipped(
+    metadata: AgentRunApprovalRecoverySkippedMetadata
+  ): void {
+    this.trackEvent(
+      TelemetryEvents.AGENT_RUN_APPROVAL_RECOVERY_SKIPPED,
+      metadata
+    )
+  }
+
   trackAgentRunModeChanged(metadata: AgentRunModeChangedMetadata): void {
     this.trackEvent(TelemetryEvents.AGENT_RUN_MODE_CHANGED, metadata)
   }
@@ -1072,6 +1085,18 @@ export class PostHogTelemetryProvider implements TelemetryProvider {
 
   trackLinkDedupDrop(metadata: LinkDedupDropMetadata): void {
     this.trackEvent(TelemetryEvents.LINK_DEDUP_DROP, metadata)
+  }
+
+  trackVersionUpdateSurfaceShown(
+    metadata: VersionUpdateSurfaceShownMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_SHOWN, metadata)
+  }
+
+  trackVersionUpdateSurfaceResolved(
+    metadata: VersionUpdateSurfaceResolvedMetadata
+  ): void {
+    this.trackEvent(TelemetryEvents.VERSION_UPDATE_SURFACE_RESOLVED, metadata)
   }
 
   trackNamedValuesShadowDiffMismatch(

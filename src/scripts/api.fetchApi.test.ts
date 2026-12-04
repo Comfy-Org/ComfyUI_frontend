@@ -22,6 +22,7 @@ import {
   DEFAULT_RETRY_POLICY,
   NO_RETRY_POLICY
 } from '@comfyorg/api-client/retryPolicy'
+import { clearStatusRetryBudget } from '@comfyorg/api-client/statusRetryTelemetry'
 
 const { addBreadcrumb } = vi.hoisted(() => ({
   addBreadcrumb: vi.fn()
@@ -328,6 +329,136 @@ describe('api.fetchApi', () => {
 
         expect(response.status).toBe(503)
         expect(send).toHaveBeenCalledOnce()
+      })
+
+      describe('on a write the sign-in check refused', () => {
+        const trackedRetries = () =>
+          vi.mocked(useTelemetry()!.trackFetchStatusRetry)
+
+        function signInRefusal(
+          message = 'authentication service unavailable',
+          headers: Record<string, string> = { 'Retry-After': '5' }
+        ) {
+          return new Response(
+            JSON.stringify({ code: 'unavailable', message }),
+            { status: 503, headers }
+          )
+        }
+
+        beforeEach(() => clearStatusRetryBudget())
+
+        it('sends a Run once more 5 to 5.25 seconds later and returns its answer', async () => {
+          const send = provideSessionSending(
+            signInRefusal(),
+            new Response('{}', { status: 200 })
+          )
+
+          const pending = api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}'
+          })
+          await vi.advanceTimersByTimeAsync(4_999)
+          expect(send).toHaveBeenCalledOnce()
+          await vi.advanceTimersByTimeAsync(251)
+
+          expect((await pending).status).toBe(200)
+          expect(send).toHaveBeenCalledTimes(2)
+          expect(trackedRetries()).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              method: 'POST',
+              route: '/prompt',
+              attempts: 2,
+              final_status: 200,
+              outcome: 'recovered'
+            })
+          )
+        })
+
+        it('returns the second refusal when the stall outlasts the resend', async () => {
+          const send = provideSessionSending(signInRefusal(), signInRefusal())
+
+          const pending = api.fetchApi('/queue', {
+            method: 'POST',
+            body: '{}'
+          })
+          await vi.advanceTimersByTimeAsync(5_250)
+
+          expect((await pending).status).toBe(503)
+          expect(send).toHaveBeenCalledTimes(2)
+          expect(trackedRetries()).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({
+              route: '/queue',
+              attempts: 2,
+              final_status: 503,
+              outcome: 'failed'
+            })
+          )
+        })
+
+        it.for([
+          {
+            name: 'a 503 with another message',
+            answer: () => signInRefusal('down')
+          },
+          {
+            name: 'a 503 without Retry-After',
+            answer: () => signInRefusal(undefined, {})
+          },
+          {
+            name: 'a 500 with the sign-in message',
+            answer: () =>
+              new Response(
+                JSON.stringify({
+                  message: 'authentication service unavailable'
+                }),
+                { status: 500, headers: { 'Retry-After': '5' } }
+              )
+          }
+        ])('sends a Run once on $name', async ({ answer }) => {
+          const send = provideSessionSending(answer())
+
+          const pending = api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}'
+          })
+          await vi.advanceTimersByTimeAsync(10_000)
+
+          expect(send).toHaveBeenCalledOnce()
+          expect(trackedRetries()).not.toHaveBeenCalled()
+          await pending
+        })
+
+        it('sends once when skipStatusRetry is set', async () => {
+          const send = provideSessionSending(signInRefusal())
+
+          const response = await api.fetchApi('/prompt', {
+            method: 'POST',
+            body: '{}',
+            skipStatusRetry: true
+          })
+
+          expect(response.status).toBe(503)
+          expect(send).toHaveBeenCalledOnce()
+        })
+
+        it('sends nothing more when the caller aborts during the wait', async () => {
+          const controller = new AbortController()
+          const send = provideSessionSending(signInRefusal())
+
+          const settled = api
+            .fetchApi('/prompt', {
+              method: 'POST',
+              body: '{}',
+              signal: controller.signal
+            })
+            .catch((reason: unknown) => reason)
+          await vi.advanceTimersByTimeAsync(1_000)
+          controller.abort('run cancelled')
+          await vi.advanceTimersByTimeAsync(10_000)
+
+          expect(await settled).toBe('run cancelled')
+          expect(send).toHaveBeenCalledOnce()
+        })
       })
     })
 
