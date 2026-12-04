@@ -91,9 +91,10 @@
     "format": "oxfmt --write",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "typecheck": "tsx ../../scripts/vue-tsc-native.ts --noEmit",
+    "typecheck": "tsx ../../scripts/vue-tsc-native.ts --noEmit && tsx ../../scripts/vue-tsc-native.ts --noEmit -p scripts/tsconfig.json",
     "build": "tsc -b tsconfig.declarations.json",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "golden:template-search": "LC_ALL=en_US.UTF-8 tsx scripts/generateTemplateSearchGolden.ts"
   },
   "dependencies": {
     "@comfyorg/object-info-parser": "workspace:*",
