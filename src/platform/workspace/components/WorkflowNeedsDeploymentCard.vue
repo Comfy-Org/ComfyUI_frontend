@@ -41,7 +41,10 @@ import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { trackDeploymentLinkClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
+import {
+  answersForWorkflow,
+  workflowDeploymentOffer
+} from '@/platform/workspace/workflowDeploymentOffer'
 import type { WorkflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
 const { entry = 'workflow_dialog' } = defineProps<{
@@ -75,8 +78,18 @@ const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
     markFor,
     checkedWorkflow
   )
-  return current.kind === 'unchecked' && shownOffer ? shownOffer : current
+  return current.kind === 'unchecked' && shownOffer && checkStillPending()
+    ? shownOffer
+    : current
 })
+
+function checkStillPending(): boolean {
+  if (!answersForWorkflow(markFor, checkedWorkflow)) return true
+  return deploymentPickStore.deployments.some((deployment) => {
+    const mark = markFor(deployment.deployment_id)
+    return mark === null || (mark.kind === 'unknown' && !mark.rechecked)
+  })
+}
 
 function row(key: string, names: readonly string[]): MissingItemsRow[] {
   const [name, ...rest] = names

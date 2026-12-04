@@ -24,7 +24,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
-/** Whether a deployment, or Comfy Cloud, can run the open workflow; an unknown mark is rechecked once a re-check still could not answer. */
+/** Whether a deployment, or Comfy Cloud, can run the open workflow; an unknown mark is rechecked once the answer before it could not answer either, or no re-check is left. */
 export type DeploymentCompatibilityMark =
   | { kind: 'runs' }
   | { kind: 'missing'; nodeTypes: string[] }
@@ -182,7 +182,16 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
         clearTimeout(recheck)
         clearTimeout(backstop)
       })
-      const unknownBefore = new Set<string>()
+      let unknownInLastAnswer: ReadonlySet<string> = new Set()
+      const countRemainingUnknownsAsRechecked = () => {
+        if (answer.value?.key !== key) return
+        answer.value = {
+          ...answer.value,
+          stillUnknown: new Set(
+            unknownDeploymentIds(answer.value.compatibility)
+          )
+        }
+      }
       const scheduleRecheck = (attempt: number) => {
         if (attempt >= UNKNOWN_RECHECK_DELAYS_MS.length) return
         recheck = setTimeout(
@@ -198,11 +207,14 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           )
           if (check !== latestCheck) return
           const unknownNow = unknownDeploymentIds(compatibility)
+          const rechecksLeft = attempt < UNKNOWN_RECHECK_DELAYS_MS.length
           const stillUnknown = new Set(
-            unknownNow.filter((id) => unknownBefore.has(id))
+            rechecksLeft
+              ? unknownNow.filter((id) => unknownInLastAnswer.has(id))
+              : unknownNow
           )
           answer.value = { key, compatibility, stillUnknown }
-          for (const id of unknownNow) unknownBefore.add(id)
+          unknownInLastAnswer = new Set(unknownNow)
           if (unknownNow.every((id) => stillUnknown.has(id))) {
             settledKey.value = key
           } else {
@@ -211,10 +223,11 @@ export const useDeploymentCompatibility = createSharedComposable(() => {
           if (unknownNow.length > 0) scheduleRecheck(attempt)
         } catch (error) {
           if (check === latestCheck) {
-            if (attempt > 0 && attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
+            if (attempt < UNKNOWN_RECHECK_DELAYS_MS.length) {
               scheduleRecheck(attempt)
               restartBackstop()
             } else {
+              countRemainingUnknownsAsRechecked()
               settledKey.value = key
             }
           }
