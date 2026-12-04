@@ -135,6 +135,26 @@ describe('AppToaster', () => {
     ).toHaveLength(1)
   })
 
+  it('keeps a notification announced as it was until a hold ends, then announces its update', async () => {
+    renderToaster()
+    const toast = useToast()
+    const id = createToastId()
+    toast.loading('Uploading', { id })
+    await nextTick()
+
+    const release = toast.hold()
+    toast.success('Upload complete', { id })
+    await nextTick()
+
+    const polite = screen.getByRole('status', { name: 'Notification' })
+    expect(polite).toHaveTextContent(/^Uploading$/)
+
+    release()
+    await nextTick()
+
+    expect(polite).toHaveTextContent(/^Upload complete$/)
+  })
+
   it('renders each notification once outside the live regions', async () => {
     renderToaster()
 
