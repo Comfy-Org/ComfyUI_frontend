@@ -2,15 +2,20 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { inputLink, outputLinkIds } from '@/lib/litegraph/src/node/slotLinks'
+import { inputLink } from '@/lib/litegraph/src/node/slotLinks'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+
+import { getOutputName } from '@/stores/outputNameStore'
+import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
+
+import { layoutGraphLinkBadges } from './linkBadgeRenderer'
+import { drawHiddenLinkBadges } from './linkBadges'
 
 import {
   connectWithHiddenLink,
   getInputTargetPicker,
   getNamedOutputPicker,
-  getOutputName,
   setOutputName
 } from './namedOutputs'
 import type { SlotPickerEntry } from './namedOutputs'
@@ -24,18 +29,29 @@ function createHost(events: string[] = []) {
 }
 
 function labels(entries: SlotPickerEntry[]): unknown[] {
-  return entries.map(({ label, children }) =>
-    children ? { [label]: labels(children) } : label
+  return entries.map(({ label, submenu }) =>
+    submenu ? { [label]: labels(submenu) } : label
   )
 }
 
+function badgeTexts(graph: LGraph): Set<unknown> {
+  const host = {}
+  const ctx = createMockCanvasRenderingContext2D({
+    measureText: vi
+      .fn()
+      .mockReturnValue({ width: 50, actualBoundingBoxAscent: 8 })
+  })
+  layoutGraphLinkBadges(host, ctx, graph, {}, '#fff')
+  drawHiddenLinkBadges(ctx, host, [-1e6, -1e6, 2e6, 2e6])
+  return new Set(vi.mocked(ctx.fillText).mock.calls.map(([text]) => text))
+}
+
 describe('named outputs', () => {
-  it('connects an input to a named output with one hidden link carrying the name, in one undo step', () => {
+  it('connects an input to a named output with one hidden link, in one undo step', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'], 'Loader')
     const target = createTestNode(graph, ['MODEL'], [], 'Sampler')
     const events: string[] = []
-    const scope = graphScopeOf(graph)
     setOutputName(
       createHost(),
       graph,
@@ -43,7 +59,7 @@ describe('named outputs', () => {
       ' model '
     )
 
-    const connected = connectWithHiddenLink(
+    connectWithHiddenLink(
       createHost(events),
       graph,
       { nodeId: source.id, slot: 0 },
@@ -52,17 +68,31 @@ describe('named outputs', () => {
 
     const link = inputLink(graph, target.id, 0)
     assert.exists(link)
-    expect(connected).toBe(true)
     expect(link.origin_id).toBe(source.id)
     expect(link.type).toBe('MODEL')
-    expect(useLinkPresentationStore().getPresentation(scope, link.id)).toEqual({
-      hidden: true,
-      label: 'model'
-    })
+    expect(
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), link.id)
+    ).toEqual({ hidden: true })
+    expect(getOutputName(graph, source.id, 0)).toBe('model')
     expect(events).toEqual(['before', 'after'])
   })
 
-  it('renames the hidden links of an output when the output is renamed', () => {
+  it('names an unnamed output after its slot when connecting from it', () => {
+    const graph = new LGraph()
+    const source = createTestNode(graph, [], ['MODEL'])
+    const target = createTestNode(graph, ['MODEL'])
+
+    connectWithHiddenLink(
+      createHost(),
+      graph,
+      { nodeId: source.id, slot: 0 },
+      { nodeId: target.id, slot: 0 }
+    )
+
+    expect(getOutputName(graph, source.id, 0)).toBe(source.outputs[0].name)
+  })
+
+  it('shows the current output name on its hidden links, except a link with its own label', () => {
     const graph = new LGraph()
     const source = createTestNode(graph, [], ['MODEL'])
     const a = createTestNode(graph, ['MODEL'])
@@ -71,45 +101,15 @@ describe('named outputs', () => {
     const output = { nodeId: source.id, slot: 0 }
     connectWithHiddenLink(host, graph, output, { nodeId: a.id, slot: 0 })
     connectWithHiddenLink(host, graph, output, { nodeId: b.id, slot: 0 })
+    const labelled = inputLink(graph, b.id, 0)
+    assert.exists(labelled)
+    useLinkPresentationStore().patch(graphScopeOf(graph), labelled.id, {
+      label: 'custom'
+    })
 
     setOutputName(host, graph, output, 'backbone')
 
-    const scope = graphScopeOf(graph)
-    expect(
-      outputLinkIds(graph, source.id, 0).map(
-        (id) => useLinkPresentationStore().getPresentation(scope, id)?.label
-      )
-    ).toEqual(['backbone', 'backbone'])
-  })
-
-  it('gives every hidden link of an unnamed output the suffixed name it claims on connect', () => {
-    const graph = new LGraph()
-    const named = createTestNode(graph, [], ['MODEL'])
-    const unnamed = createTestNode(graph, [], ['MODEL'])
-    const a = createTestNode(graph, ['MODEL'])
-    const b = createTestNode(graph, ['MODEL'])
-    const host = createHost()
-    const scope = graphScopeOf(graph)
-    setOutputName(host, graph, { nodeId: named.id, slot: 0 }, 'model')
-    const existing = unnamed.connect(0, a, 0)
-    assert.exists(existing)
-    useLinkPresentationStore().patch(scope, existing.id, {
-      hidden: true,
-      label: 'model'
-    })
-
-    connectWithHiddenLink(
-      host,
-      graph,
-      { nodeId: unnamed.id, slot: 0 },
-      { nodeId: b.id, slot: 0 }
-    )
-
-    expect(
-      outputLinkIds(graph, unnamed.id, 0).map(
-        (id) => useLinkPresentationStore().getPresentation(scope, id)?.label
-      )
-    ).toEqual(['model_1', 'model_1'])
+    expect(badgeTexts(graph)).toEqual(new Set(['backbone', 'custom']))
   })
 
   it('suffixes a name another output of the same type holds, groups same-name outputs of other types, and offers only type-compatible outputs', () => {

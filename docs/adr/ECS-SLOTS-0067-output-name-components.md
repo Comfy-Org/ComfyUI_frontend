@@ -28,8 +28,10 @@ a name already held by another output of the same type receives the next numeric
 suffix. Outputs of different types may share a name, and the picker groups them
 under it.
 
-New hidden links from a named output take its name, and renaming the output
-relabels its hidden links in the same undo step.
+A hidden link without a label of its own shows its output's name, read from the
+component when the badge is drawn. Renaming or copying an output therefore
+changes what its hidden links show without rewriting each link, and a label a
+user sets on one link still overrides it.
 
 ## Alternatives considered
 
@@ -37,11 +39,15 @@ relabels its hidden links in the same undo step.
   and broke when slots were reordered.
 - Storing the name on each consuming input duplicated it per link and could not
   name an output before it had links.
+- Copying the name into each hidden link's label left labels stale after a
+  rename while the link was shown, and after paste suffixed the output.
 - Allowing duplicate names of one type would make the picker ambiguous, unlike a
   single Set per name in KJNodes.
 
 ## Consequences
 
 The widget-component lifecycle covers node-level slot components as well as
-widget components. Subgraph boundaries are out of scope: names are unique only
+widget components, and its node adoption claims unique output names. Workflows
+opened by a frontend without this component show such hidden links with their
+type instead of the name. Subgraph boundaries are out of scope: names are unique only
 within one graph and are not offered across subgraph inputs or outputs.

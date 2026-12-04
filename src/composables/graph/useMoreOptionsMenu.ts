@@ -10,11 +10,11 @@ import {
   connectWithHiddenLink,
   getInputTargetPicker,
   getNamedOutputPicker,
-  getOutputName,
   setOutputName
 } from '@/lib/litegraph/src/canvas/namedOutputs'
 import type { SlotPickerEntry } from '@/lib/litegraph/src/canvas/namedOutputs'
 import { useDialogService } from '@/services/dialogService'
+import { getOutputName } from '@/stores/outputNameStore'
 import { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
@@ -43,7 +43,7 @@ import { useGroupMenuOptions } from './useGroupMenuOptions'
 import { useImageMenuOptions } from './useImageMenuOptions'
 import { useNodeMenuOptions } from './useNodeMenuOptions'
 import { useSelectionMenuOptions } from './useSelectionMenuOptions'
-import type { MenuOption, SubMenuOption } from './menuOption'
+import type { MenuOption } from './menuOption'
 import { useSelectionState } from './useSelectionState'
 
 // Global singleton for NodeOptions component reference
@@ -187,14 +187,6 @@ export function useMoreOptionsMenu() {
     }
   }
 
-  function toSubmenu(entries: SlotPickerEntry[]): SubMenuOption[] {
-    return entries.map(({ label, action, children }) => ({
-      label,
-      action,
-      submenu: children && toSubmenu(children)
-    }))
-  }
-
   function getNamedLinkSlotOptions(
     context: NodeOptionsContext | undefined
   ): MenuOption[] {
@@ -214,7 +206,7 @@ export function useMoreOptionsMenu() {
               id,
               label,
               hasSubmenu: true,
-              submenu: toSubmenu(entries)
+              submenu: entries
             }
           ]
         : []
@@ -233,7 +225,7 @@ export function useMoreOptionsMenu() {
         action: async () => {
           const value = await useDialogService().prompt({
             title: t('contextMenu.Name Output'),
-            message: t('contextMenu.Name Output'),
+            message: t('g.enterNewName'),
             defaultValue: getOutputName(graph, ref.nodeId, ref.slot) ?? ''
           })
           if (value !== null) setOutputName(canvas, graph, ref, value)

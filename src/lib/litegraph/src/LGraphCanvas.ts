@@ -147,12 +147,6 @@ import {
   showLinks
 } from './canvas/linkVisibility'
 import { getNamedLinkSlotMenuOptions } from './canvas/namedOutputMenu'
-import type {
-  ConnectingLink,
-  INodeInputSlot,
-  INodeOutputSlot,
-  INodeSlotContextItem
-} from '@comfyorg/graph-model/slots'
 import { cancelGhostPlacement } from './canvas/ghostPlacement'
 import {
   clearLinkSelection,
@@ -198,6 +192,12 @@ import type {
   Rect,
   SizeTuple as Size
 } from '@comfyorg/shared-frontend-utils/geometry'
+import type {
+  ConnectingLink,
+  INodeInputSlot,
+  INodeOutputSlot,
+  INodeSlotContextItem
+} from '@comfyorg/graph-model/slots'
 import type {
   ContextMenuDivElement,
   IContextMenuOptions,

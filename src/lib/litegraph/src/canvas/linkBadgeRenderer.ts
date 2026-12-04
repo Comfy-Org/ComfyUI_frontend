@@ -3,6 +3,7 @@ import type { LGraph, LLink } from '@comfyorg/graph-model/entityRegistry'
 import type { HiddenLinkBadge } from './linkBadges'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { getOutputName } from '@/stores/outputNameStore'
 import {
   layoutHiddenLinkBadges,
   queryLinkBadgeAtPoint,
@@ -67,7 +68,12 @@ export function layoutGraphLinkBadges(
 
     hiddenLinks.push({
       link,
-      presentation,
+      presentation: presentation.label?.trim()
+        ? presentation
+        : {
+            ...presentation,
+            label: getOutputName(graph, link.origin_id, link.origin_slot)
+          },
       startPos: endpoints[0],
       endPos: endpoints[1],
       color:

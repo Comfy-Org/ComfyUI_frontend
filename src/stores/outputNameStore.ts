@@ -3,9 +3,7 @@ import { z } from 'zod'
 import type { LGraph, LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { nextUniqueName } from '@/lib/litegraph/src/strings'
-import type { UUID } from '@/utils/uuid'
 
 import { defineWidgetComponentStore } from './widgetComponentStore'
 
@@ -21,15 +19,6 @@ export const useOutputNameStore = defineWidgetComponentStore({
   encode: ({ name }) => name
 })
 
-/** The component key of an output slot. */
-export function outputNameId(
-  rootGraphId: UUID,
-  nodeId: NodeId,
-  outputName: string
-): WidgetId {
-  return widgetId(rootGraphId, nodeId, outputName)
-}
-
 function storedName(
   graph: Pick<LGraph, 'rootGraph'>,
   node: Pick<LGraphNode, 'id' | 'outputs'>,
@@ -38,12 +27,12 @@ function storedName(
   const output = node.outputs.at(slot)
   if (!output) return
   return useOutputNameStore().get(
-    outputNameId(graph.rootGraph.id, node.id, output.name)
+    widgetId(graph.rootGraph.id, node.id, output.name)
   )?.name
 }
 
-/** The name stored for an output, if any. */
-export function getStoredOutputName(
+/** The name of an output, which its hidden links show, if any. */
+export function getOutputName(
   graph: Pick<LGraph, 'rootGraph' | 'getNodeById'>,
   nodeId: NodeId,
   slot: number
@@ -85,7 +74,7 @@ export function setStoredOutputName(
     ? nextUniqueName(trimmed, namesTakenFor(graph, node, slot))
     : undefined
   useOutputNameStore().set(
-    outputNameId(graph.rootGraph.id, node.id, output.name),
+    widgetId(graph.rootGraph.id, node.id, output.name),
     name === undefined ? undefined : { name }
   )
   return name

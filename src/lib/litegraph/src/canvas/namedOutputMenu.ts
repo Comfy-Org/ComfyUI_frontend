@@ -10,18 +10,18 @@ import {
   connectWithHiddenLink,
   getInputTargetPicker,
   getNamedOutputPicker,
-  getOutputName,
   setOutputName
 } from './namedOutputs'
+import { getOutputName } from '@/stores/outputNameStore'
 import type { SlotPickerEntry } from './namedOutputs'
 
 function toMenu(entries: SlotPickerEntry[]): IContextMenuValue[] {
-  return entries.map(({ label, action, children }) =>
-    children
+  return entries.map(({ label, action, submenu }) =>
+    submenu
       ? {
           content: label,
           has_submenu: true,
-          submenu: { options: toMenu(children) }
+          submenu: { options: toMenu(submenu) }
         }
       : { content: label, callback: action }
   )
