@@ -28,9 +28,10 @@ import { testI18n } from '@/utils/__tests__/testI18n'
 
 import WorkflowNeedsDeploymentCard from './WorkflowNeedsDeploymentCard.vue'
 
-const marks = vi.hoisted(
-  () => new Map<string, DeploymentCompatibilityMark | null>()
-)
+const marks = await vi.hoisted(async () => {
+  const { reactive } = await import('vue')
+  return reactive(new Map<string, DeploymentCompatibilityMark | null>())
+})
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
   () => ({
@@ -275,6 +276,26 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(
       await screen.findByRole('option', { name: /experiments/ })
     ).toHaveTextContent('Missing 1 node')
+  })
+
+  it('turns Create into Switch when a later re-check finds a deployment that runs it', async () => {
+    renderCard({
+      checked: {
+        production: { kind: 'unknown', rechecked: true },
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] }
+      }
+    })
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+
+    marks.set('production', { kind: 'runs' })
+    await nextTick()
+
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /Create a Custom Build/ })
+    ).not.toBeInTheDocument()
   })
 
   it('asks for a Custom Build under the same title when the check finds each deployment lacks nodes', () => {
