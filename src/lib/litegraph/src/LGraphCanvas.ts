@@ -4485,10 +4485,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
       if (!this.selectOnly) {
         for (const node of selectedCanvasNodes(this)) {
-          if (!node.onKeyDown) continue
-          keyReachedNodeHandler = true
           try {
-            node.onKeyDown(e)
+            const { onKeyDown } = node
+            if (!onKeyDown) continue
+            keyReachedNodeHandler = true
+            onKeyDown.call(node, e)
           } catch (cause) {
             reportKeyboardCallbackFailure(cause, node, e)
           }
