@@ -325,11 +325,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     )
   }
 
-  // One rule for every tour: lose the context its steps point at, lose the tour.
-  // A tour that is only committed is not one of them — the reducer refuses
-  // `ended` before a run has started, because there is no ending to report for
-  // a tour that never opened. Whoever holds the reservation re-checks the
-  // context before it starts, and gives the reservation back if it is gone.
   for (const entryPath of ENTRY_PATHS) {
     watch(
       () => tourHolds(entryPath),
