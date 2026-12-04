@@ -303,7 +303,7 @@ A setting can define an `onChange` callback. It is extension-facing public API
 and receives **the new value and the old value** — not the setting definition:
 
 ```typescript
-// From src/platform/settings/types.ts
+// From packages/settings-core/src/types.ts
 onChange?(newValue: TValue, oldValue?: TValue): void | Promise<void>
 ```
 
@@ -346,7 +346,7 @@ Settings are automatically grouped for UI based on their `category` or derived f
 ## Related Documentation
 
 - Feature flag system: `docs/FEATURE_FLAGS.md`
-- Frontend settings types: `src/platform/settings/types.ts` (`Settings`)
+- Frontend settings types: `packages/settings-core/src/types.ts` (`Settings`, imported as `@comfyorg/settings-core/types`)
 - Server configuration (separate from user settings): `src/constants/serverConfig.ts`
 
 ## Summary
