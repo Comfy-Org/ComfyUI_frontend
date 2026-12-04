@@ -319,7 +319,11 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'), {
 })
 
 import type { ComposerReference } from './types/composerPrompt'
-import type { AgentMessages, TurnId } from './schemas/agentApiSchema'
+import type {
+  AgentMessages,
+  CloudWorkflowEntry,
+  TurnId
+} from './schemas/agentApiSchema'
 import { toTurnId, zAgentWsEvent } from './schemas/agentApiSchema'
 import { pendingAssetOwnerKey } from './composables/agent/useAgentDraftSubmission'
 import {
@@ -7508,6 +7512,57 @@ describe('AgentPanelRoot history', () => {
       expect(userPrompts()).toEqual([])
       expect(useAgentPanelStore().selectedWorkflow?.path).toBe(unlisted.path)
       expect(screen.queryByText(mismatchNotice())).toBeNull()
+    })
+
+    function respondWithOffsetPagedWorkflows(laterPage: CloudWorkflowEntry[]) {
+      const page = (data: CloudWorkflowEntry[], hasMore: boolean) =>
+        json(200, {
+          data,
+          pagination: { offset: 0, limit: 100, total: 2, has_more: hasMore }
+        })
+      respondToFetch(/\/api\/workflows\?limit=100$/, () =>
+        page([{ id: 'wf-first', name: 'first' }], true)
+      )
+      respondToFetch(/\/api\/workflows\?limit=100&offset=1$/, () =>
+        page(laterPage, false)
+      )
+    }
+
+    it('shows starter prompts for a tab that no offset-paged workflow listing contains', async () => {
+      await openFirstChatWithHistory([])
+      const unlisted = addTab('workflows/fourth.json')
+      respondWithOffsetPagedWorkflows([{ id: 'wf-other', name: 'other' }])
+
+      await activateTabAsUser(unlisted)
+
+      expect(await screen.findByTestId('suggested-prompts')).toBeVisible()
+      expect(
+        screen.queryByText(
+          i18n.global.t('agent.followedChatOpenFailed', {
+            workflowName: 'fourth'
+          })
+        )
+      ).toBeNull()
+    })
+
+    it('opens the chat of a tab listed beyond the first offset page', async () => {
+      const { loadedThreads } = await openFirstChatWithHistory([
+        agentThread({
+          id: 'th-fourth',
+          title: 'Fourth chat',
+          last_message_at: '2026-09-22T10:00:00Z',
+          workflow_id: 'wf-fourth'
+        })
+      ])
+      const later = addTab('workflows/fourth.json')
+      respondWithOffsetPagedWorkflows([{ id: 'wf-fourth', name: 'fourth' }])
+
+      await activateTabAsUser(later)
+
+      await vi.waitFor(() =>
+        expect(useAgentConversationStore().threadId).toBe('th-fourth')
+      )
+      expect(loadedThreads).toEqual(['th-first', 'th-fourth'])
     })
 
     it.for([

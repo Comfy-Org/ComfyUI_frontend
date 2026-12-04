@@ -667,9 +667,9 @@ function asDelaySeconds(seconds: number): number | undefined {
   return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds : undefined
 }
 
-function uniqueById(threads: AgentThreadSummary[]): AgentThreadSummary[] {
+function uniqueById<Item extends { id: string }>(items: Item[]): Item[] {
   const seen = new Set<string>()
-  return threads.filter(({ id }) => {
+  return items.filter(({ id }) => {
     if (seen.has(id)) return false
     seen.add(id)
     return true
@@ -951,18 +951,19 @@ export function createAgentRestClient() {
     schema: z.ZodType<Page>,
     itemsOf: (page: Page) => Item[],
     signal?: AbortSignal,
-    retainItemsOnFailure = false
+    retainItemsOnFailure = false,
+    offsetIdOf?: (item: Item) => string
   ): Promise<
     RequestResult<{ items: Item[]; stopReason?: PaginationStopReason }>
   > {
     const items: Item[] = []
-    let cursor: string | undefined
+    const offsetIds = new Set<string>()
+    let nextPage = ''
     let hasMore: boolean
     const seenCursors = new Set<string>()
     do {
-      const after = cursor ? `&after=${encodeURIComponent(cursor)}` : ''
       const separator = path.includes('?') ? '&' : '?'
-      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${after}`
+      const route = `${path}${separator}limit=${LIST_PAGE_SIZE}${nextPage}`
       const result = await requestResult(
         operation,
         route,
@@ -980,15 +981,22 @@ export function createAgentRestClient() {
           retainItemsOnFailure
         )
       const page = result.value
-      items.push(...itemsOf(page))
+      const pageItems = itemsOf(page)
+      items.push(...pageItems)
       hasMore = page.pagination.has_more
-      if (hasMore) {
-        const next = getNextPageCursor(page.pagination.next_cursor, seenCursors)
-        if (!next.ok)
-          return { ok: true, value: { items, stopReason: next.reason } }
-        seenCursors.add(next.cursor)
-        cursor = next.cursor
+      if (!hasMore) continue
+      const known = offsetIds.size
+      if (offsetIdOf)
+        for (const item of pageItems) offsetIds.add(offsetIdOf(item))
+      if (!page.pagination.next_cursor && offsetIds.size > known) {
+        nextPage = `&offset=${items.length}`
+        continue
       }
+      const next = getNextPageCursor(page.pagination.next_cursor, seenCursors)
+      if (!next.ok)
+        return { ok: true, value: { items, stopReason: next.reason } }
+      seenCursors.add(next.cursor)
+      nextPage = `&after=${encodeURIComponent(next.cursor)}`
     } while (hasMore)
     return { ok: true, value: { items } }
   }
@@ -1169,11 +1177,14 @@ export function createAgentRestClient() {
       'list_cloud_workflows',
       '/workflows',
       zCloudWorkflowIndex,
-      (page) => page.data
+      (page) => page.data,
+      undefined,
+      false,
+      (workflow) => workflow.id
     )
     if (!result.ok) throw result.cause
     const { items, stopReason } = result.value
-    return { entries: items, complete: stopReason === undefined }
+    return { entries: uniqueById(items), complete: stopReason === undefined }
   }
 
   async function getCloudWorkflow(

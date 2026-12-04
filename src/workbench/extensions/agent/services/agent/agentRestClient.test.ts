@@ -491,23 +491,50 @@ describe('agentRestClient route + method', () => {
     expect(listing.complete).toBe(true)
   })
 
-  // A listing that gave up mid-walk must say so. Callers use an absent id as
-  // proof a workflow is gone, and a page it never read is not proof of
-  // anything.
-  it('stops pagination when the server does not provide a new cursor', async () => {
-    respond(
+  it('listCloudWorkflows pages by offset when the server sends no cursor', async () => {
+    const page = (offset: number, ids: string[], hasMore: boolean) =>
       jsonResponse(200, {
-        data: [{ id: 'wf-1', name: 'one' }],
-        pagination: { offset: 0, limit: 100, total: 2, has_more: true }
+        data: ids.map((id) => ({ id, name: id })),
+        pagination: { offset, limit: 100, total: 3, has_more: hasMore }
       })
-    )
+    respond(page(0, ['wf-1', 'wf-2'], true))
+    respond(page(2, ['wf-2', 'wf-3'], false))
 
     const listing = await makeClient().listCloudWorkflows()
 
-    expect(api.fetchApi).toHaveBeenCalledTimes(1)
-    expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1'])
-    expect(listing.complete).toBe(false)
+    expect(vi.mocked(api.fetchApi).mock.calls.map(([route]) => route)).toEqual([
+      '/workflows?limit=100',
+      '/workflows?limit=100&offset=2'
+    ])
+    expect(listing.entries.map(({ id }) => id)).toEqual([
+      'wf-1',
+      'wf-2',
+      'wf-3'
+    ])
+    expect(listing.complete).toBe(true)
   })
+
+  it.for([
+    { name: 'an empty page', pages: [['wf-1'], []] },
+    { name: 'a repeated page', pages: [['wf-1'], ['wf-1']] }
+  ])(
+    'stops offset pagination on $name that claims more rows',
+    async ({ pages }) => {
+      for (const ids of pages)
+        respond(
+          jsonResponse(200, {
+            data: ids.map((id) => ({ id })),
+            pagination: { offset: 0, limit: 100, total: 2, has_more: true }
+          })
+        )
+
+      const listing = await makeClient().listCloudWorkflows()
+
+      expect(api.fetchApi).toHaveBeenCalledTimes(2)
+      expect(listing.entries.map(({ id }) => id)).toEqual(['wf-1'])
+      expect(listing.complete).toBe(false)
+    }
+  )
 
   it('stops when pagination cycles through previously seen cursors', async () => {
     for (const cursor of ['a', 'b', 'a']) {
