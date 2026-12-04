@@ -4491,6 +4491,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             keyReachedNodeHandler = true
             onKeyDown.call(node, e)
           } catch (cause) {
+            keyReachedNodeHandler = true
             reportKeyboardCallbackFailure(cause, node, e)
           }
         }

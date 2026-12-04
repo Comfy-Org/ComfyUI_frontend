@@ -1462,6 +1462,18 @@ describe('LGraphCanvas selection', () => {
       canvas.select(node)
     }
 
+    const selectNodeWithThrowingKeyHandlerGetter = (
+      canvas: LGraphCanvas,
+      node: LGraphNode
+    ) => {
+      Object.defineProperty(node, 'onKeyDown', {
+        get() {
+          throw new Error('onKeyDown getter failed')
+        }
+      })
+      canvas.select(node)
+    }
+
     it.for<{
       name: string
       event: KeyboardEvent
@@ -1499,6 +1511,12 @@ describe('LGraphCanvas selection', () => {
         name: 'a held key repeat on a node whose onKeyDown removes itself',
         event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
         arrange: selectNodeWithOneShotKeyHandler,
+        redraws: true
+      },
+      {
+        name: 'a held key repeat on a node whose onKeyDown getter throws',
+        event: keyEvent('keydown', 'ArrowRight', { repeat: true }),
+        arrange: selectNodeWithThrowingKeyHandlerGetter,
         redraws: true
       }
     ])('$name redraws: $redraws', ({ event, arrange, redraws }) => {
