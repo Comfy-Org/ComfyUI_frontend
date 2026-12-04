@@ -1,11 +1,7 @@
 import {
   autoAppliesCode,
-  awaitPromotion,
   createAutoApplyClaim
 } from '@/checkout/promoAutoApply'
-import { awaitPromoAutoApply } from '@/config/checkoutUi'
-
-vi.mock(import('@/config/checkoutUi'), { spy: true })
 
 function memoryStorage(): Storage {
   const items = new Map<string, string>()
@@ -20,23 +16,6 @@ function memoryStorage(): Storage {
     setItem: (key, value) => void items.set(key, value)
   }
 }
-
-describe('awaitPromotion', () => {
-  it.for([
-    {
-      flag: true,
-      expected: { promotionCode: 'BLACKFRIDAY26', autoApply: true }
-    },
-    { flag: false, expected: null }
-  ])(
-    'serves $expected while the stand-in flag reads $flag',
-    async ({ flag, expected }) => {
-      vi.mocked(awaitPromoAutoApply).mockResolvedValue(flag)
-
-      expect(await awaitPromotion()).toEqual(expected)
-    }
-  )
-})
 
 describe('autoAppliesCode', () => {
   const promotion = { promotionCode: 'BLACKFRIDAY26', autoApply: true }

@@ -7,10 +7,10 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 export const inlineReferenceChipClass = cn(
   tagVariants({ interactive: true, removable: true }),
-  'group/inline-reference h-4 p-0 align-middle whitespace-nowrap'
+  'group/inline-reference h-5 px-1 py-0.5 align-top whitespace-nowrap'
 )
 export const inlineReferenceRemoveAnchorClass =
-  'relative inline-block h-4 w-0 align-middle'
+  'relative -mr-1 inline-block h-5 w-0 align-middle'
 export const inlineReferenceRemoveButtonClass = cn(
   buttonVariants({ variant: 'textonly', size: 'icon-sm' }),
   tagRemoveButtonVariants(),

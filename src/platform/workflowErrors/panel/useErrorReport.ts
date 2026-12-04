@@ -53,11 +53,10 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
             await systemStatsStore.refetchSystemStats()
           } catch (e) {
             console.warn('Failed to fetch system stats for error report:', e)
-            return
           }
         }
       }
-      if (!systemStatsStore.systemStats || isCancelled()) return
+      if (isCancelled()) return
 
       const logs = await api
         .getLogs()
@@ -72,13 +71,13 @@ export function useErrorReport(cardSource: MaybeRefOrGetter<ErrorCardData>) {
           return null
         }
       })()
-      if (!workflow) return
 
       for (const { error, idx } of runtimeErrors) {
         try {
           const report = generateErrorReport({
             exceptionType: error.exceptionType ?? FALLBACK_EXCEPTION_TYPE,
             exceptionMessage: error.message,
+            displayMessage: error.displayMessage,
             traceback: error.details,
             nodeId: card.nodeId,
             nodeType: card.title,
