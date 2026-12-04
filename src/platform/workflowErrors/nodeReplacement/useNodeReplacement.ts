@@ -3,8 +3,10 @@ import {
   transferReplacementOwnership
 } from '@/core/graph/nodeShell/nodeShellState'
 import { growAutogrowInput } from '@/core/graph/widgets/dynamicWidgets'
+import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   inputLink,
   inputLinkId,
@@ -461,6 +463,7 @@ function replaceWithMapping(
   } catch (error) {
     console.error(`Failed to dispatch replacement node ${newNode.id}`, error)
   }
+  graphNodeEvents.dispatch('node:attached', { node: newNode })
   return true
 }
 
@@ -479,7 +482,9 @@ function replacePlaceholder(
   const idx = nodeGraph._nodes.indexOf(node)
   if (idx === -1) return false
 
-  const newNode = LiteGraph.createNode(replacement.new_node_id)
+  const newNode = LiteGraph.createNode(replacement.new_node_id, undefined, {
+    targetGraph: nodeGraph
+  })
   if (!newNode) return false
 
   const hasMapping =
@@ -527,7 +532,7 @@ export function useNodeReplacement() {
 
     try {
       const placeholders = collectAllNodes(graph, (n) => {
-        if (!n.last_serialization && !n.constructor.nodeData?.deprecated)
+        if (!n.last_serialization && !nodeDefinition(n)?.deprecated)
           return false
         const originalType = n.last_serialization?.type || n.type
         return !!originalType && targetTypes.has(originalType)
