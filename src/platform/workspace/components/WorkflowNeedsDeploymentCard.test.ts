@@ -340,7 +340,7 @@ describe('WorkflowNeedsDeploymentCard', () => {
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
   })
 
-  it('keeps offering Switch while a failed new check of the workflow is retried', async () => {
+  it('keeps offering Switch when a new check of the workflow fails or hangs', async () => {
     renderCard({
       checked: {
         experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
@@ -354,10 +354,33 @@ describe('WorkflowNeedsDeploymentCard', () => {
 
     marks.clear()
     failedCheck.nodeTypes = ['RMBG', 'SaveImage']
-    failedCheck.retryPending = true
     await nextTick()
 
     expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+  })
+
+  it('keeps the checked Create offer when a new check of the workflow fails', async () => {
+    renderCard({
+      checked: { production: { kind: 'missing', nodeTypes: ['RMBG'] } },
+      nodeTypes: [{ type: 'RMBG', isReplaceable: false }]
+    })
+    marks.set('', { kind: 'missing', nodeTypes: ['RMBG'] })
+    await nextTick()
+    expect(trackBuildOfferShown).toHaveBeenLastCalledWith({
+      surface: 'dialog',
+      offer: 'create',
+      basis: 'check'
+    })
+    vi.mocked(trackBuildOfferShown).mockClear()
+
+    marks.clear()
+    failedCheck.nodeTypes = ['RMBG', 'SaveImage']
+    await nextTick()
+
+    expect(
+      screen.getByRole('link', { name: /Create a Custom Build/ })
+    ).toBeInTheDocument()
+    expect(trackBuildOfferShown).not.toHaveBeenCalled()
   })
 
   it('offers to create a Custom Build from the editor’s missing list once every retry of the check has failed', async () => {

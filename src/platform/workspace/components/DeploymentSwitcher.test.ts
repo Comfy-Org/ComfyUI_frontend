@@ -1276,6 +1276,23 @@ describe('DeploymentSwitcher', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   })
 
+  it('counts a Run on switch when an owner moves the default this browser follows', async () => {
+    asOwner()
+    mockWorkspaceApi.listDeployments.mockResolvedValue(listing)
+    mockWorkspaceApi.setDefaultDeployment.mockResolvedValue(undefined)
+    const user = renderSwitcher()
+    await openList(user)
+    await openDefaultMenu(user)
+
+    await user.click(screen.getByTestId(`default-row-${D1}`))
+
+    expect(trackDeploymentSwitchClicked).toHaveBeenCalledExactlyOnceWith(
+      'run_on',
+      D1
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  })
+
   it('lets an owner make any deployment the workspace default without switching to it, and names its Build', async () => {
     asOwner()
     mockWorkspaceApi.listDeployments.mockResolvedValue({

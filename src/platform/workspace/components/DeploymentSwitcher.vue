@@ -330,6 +330,7 @@ async function follow(deploymentId: string) {
 
 async function changeDefault(deploymentId: string | null) {
   const reloads = store.defaultMovesThisBrowser(deploymentId)
+  if (reloads) trackDeploymentSwitchClicked('run_on', deploymentId)
   if (reloads && !(await confirmSwitchTo(targetLabel(deploymentId)))) return
   switchingTo.value = null
   report(

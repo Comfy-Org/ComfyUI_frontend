@@ -66,8 +66,7 @@ const { entry = 'workflow_dialog' } = defineProps<{
 }>()
 
 const { t } = useI18n()
-const { markFor, failedCheckNodeTypes, retryPending } =
-  useDeploymentCompatibility()
+const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
 
 const missingNodes = nodesNeedingDeployment(
@@ -102,7 +101,7 @@ const savedOffer = computed<WorkflowDeploymentOffer>((saved) => {
   const keepSaved =
     workflowStore.activeWorkflow !== openedWorkflow ||
     (current.kind === 'unchecked' && checkStillPending()) ||
-    (saved.kind === 'switch' && retryingFailedCheck(current))
+    (confirmedByCheck(saved) && fellBackToEditorList(current))
   return keepSaved ? saved : current
 })
 const offer = computed<WorkflowDeploymentOffer>(() =>
@@ -155,12 +154,15 @@ function withCurrentDeployments(
   }
 }
 
-function retryingFailedCheck(current: WorkflowDeploymentOffer): boolean {
+function confirmedByCheck(saved: WorkflowDeploymentOffer): boolean {
   return (
-    retryPending.value &&
-    current.kind === 'noneRunIt' &&
-    current.basis === 'editor_missing_list'
+    saved.kind === 'switch' ||
+    (saved.kind === 'noneRunIt' && saved.basis === 'check')
   )
+}
+
+function fellBackToEditorList(current: WorkflowDeploymentOffer): boolean {
+  return current.kind === 'noneRunIt' && current.basis === 'editor_missing_list'
 }
 
 function checkStillPending(): boolean {
