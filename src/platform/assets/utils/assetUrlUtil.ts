@@ -82,9 +82,9 @@ export function getApiMediaRoute(href: string): string | undefined {
   const basePath = apiBase.pathname.replace(/\/$/, '')
   if (url?.origin !== apiBase.origin) return undefined
   if (!url.pathname.startsWith(`${basePath}/`)) return undefined
-  const route = `${url.pathname.slice(basePath.length)}${url.search}`
-  const isUnambiguous =
-    !url.pathname.includes('%') && !route.startsWith('/api/')
+  const routePath = url.pathname.slice(basePath.length)
+  const route = `${routePath}${url.search}`
+  const isUnambiguous = !routePath.includes('%') && !route.startsWith('/api/')
   return isUnambiguous && isMediaRoute(route) ? route : undefined
 }
 

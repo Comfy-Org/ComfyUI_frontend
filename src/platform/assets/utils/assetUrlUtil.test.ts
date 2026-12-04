@@ -341,15 +341,14 @@ describe('getApiMediaRoute', () => {
     expect(getApiMediaRoute(href)).toBeUndefined()
   })
 
-  it('strips a subpath install API base', () => {
-    vi.mocked(api.apiURL).mockImplementation(
-      (route) => `/ComfyBackendDirect/api${route}`
-    )
+  it.for(['/ComfyBackendDirect/api', '/Comfy%20UI/api'])(
+    'strips the subpath install API base %s',
+    (base) => {
+      vi.mocked(api.apiURL).mockImplementation((route) => `${base}${route}`)
 
-    expect(
-      getApiMediaRoute(
-        `${origin}/ComfyBackendDirect/api/view?filename=a.png&type=output`
-      )
-    ).toBe('/view?filename=a.png&type=output')
-  })
+      expect(
+        getApiMediaRoute(`${origin}${base}/view?filename=a.png&type=output`)
+      ).toBe('/view?filename=a.png&type=output')
+    }
+  )
 })
