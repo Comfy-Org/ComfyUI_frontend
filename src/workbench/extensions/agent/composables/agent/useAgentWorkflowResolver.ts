@@ -75,6 +75,7 @@ export function useAgentWorkflowResolver({
   let joinableWalk: {
     run: Promise<CloudWorkflowRefreshOutcome>
     savedPaths: ReadonlySet<string>
+    refusedId: boolean
   } | null = null
   let disposed = false
   const cloudIdsByName = computed(() => {
@@ -145,7 +146,8 @@ export function useAgentWorkflowResolver({
     latestRefreshPromise = run
     joinableWalk = {
       run,
-      savedPaths: new Set(savedPaths(workflows.workflows))
+      savedPaths: new Set(savedPaths(workflows.workflows)),
+      refusedId: false
     }
     void run.finally(() => {
       if (joinableWalk?.run === run) joinableWalk = null
@@ -166,12 +168,14 @@ export function useAgentWorkflowResolver({
    */
   async function cloudWorkflowListingForSend(): Promise<CloudWorkflowRefreshOutcome> {
     const walk = joinableWalk
+    // Coverage is judged after the wait: tabs and refusals can change during it.
     if (
       walk &&
+      (await walk.run) === 'complete' &&
+      !walk.refusedId &&
       savedPaths(workflows.openWorkflows).every((path) =>
         walk.savedPaths.has(path)
-      ) &&
-      (await walk.run) === 'complete'
+      )
     )
       return 'complete'
     return refreshCloudWorkflowListing()
@@ -199,7 +203,7 @@ export function useAgentWorkflowResolver({
    */
   function forgetCloudWorkflowId(workflowId: string): void {
     // A walk already running may still list the refused id.
-    joinableWalk = null
+    if (joinableWalk) joinableWalk.refusedId = true
     cloudIndex.value = cloudIndex.value.filter(({ id }) => id !== workflowId)
   }
 

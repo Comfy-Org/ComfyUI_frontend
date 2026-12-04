@@ -487,36 +487,49 @@ describe('Agent workflow resolution', () => {
       expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
     })
 
-    it('lists again when a tab was saved after the walk in flight began', async () => {
-      const { resolver, listCloudWorkflows, workflows } = setup(
-        [workflow('workflows/current.json', 'Current')],
-        [{ id: 'saved', name: 'Later' }]
-      )
-      const walk = holdNextWalk(listCloudWorkflows)
-      void resolver.refreshCloudWorkflowListing()
-      const later = workflow('workflows/later.json', 'Later')
-      workflows.openWorkflows.push(later)
-      workflows.workflows.push(later)
+    it.for(['before', 'during'])(
+      'lists again when a tab was saved %s the wait',
+      async (when) => {
+        const { resolver, listCloudWorkflows, workflows } = setup(
+          [workflow('workflows/current.json', 'Current')],
+          [{ id: 'saved', name: 'Later' }]
+        )
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        const later = workflow('workflows/later.json', 'Later')
+        function save() {
+          workflows.openWorkflows.push(later)
+          workflows.workflows.push(later)
+        }
+        if (when === 'before') save()
 
-      expect(await resolver.cloudWorkflowListingForSend()).toBe('complete')
+        const forSend = resolver.cloudWorkflowListingForSend()
+        if (when === 'during') save()
+        walk.resolve(listing([]))
 
-      expect(walk.signal?.aborted).toBe(true)
-      expect(resolver.cloudIdFor(later)).toBe('saved')
-    })
+        expect(await forSend).toBe('complete')
+        expect(resolver.cloudIdFor(later)).toBe('saved')
+      }
+    )
 
-    it('lists again when the server refused an id during the walk in flight', async () => {
-      const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
-      ])
-      const walk = holdNextWalk(listCloudWorkflows)
-      void resolver.refreshCloudWorkflowListing()
-      resolver.forgetCloudWorkflowId('refused')
+    it.for(['before', 'during'])(
+      'lists again when the server refused an id %s the wait',
+      async (when) => {
+        const { resolver, listCloudWorkflows } = setup([
+          workflow('workflows/current.json', 'Current')
+        ])
+        const walk = holdNextWalk(listCloudWorkflows)
+        void resolver.refreshCloudWorkflowListing()
+        if (when === 'before') resolver.forgetCloudWorkflowId('refused')
 
-      await resolver.cloudWorkflowListingForSend()
+        const forSend = resolver.cloudWorkflowListingForSend()
+        if (when === 'during') resolver.forgetCloudWorkflowId('refused')
+        walk.resolve(listing([{ id: 'refused', name: 'Current' }]))
 
-      expect(walk.signal?.aborted).toBe(true)
-      expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
-    })
+        expect(await forSend).toBe('complete')
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+      }
+    )
 
     it.for(['fails', 'stops early'])(
       'lists again when the walk it waited for %s',
