@@ -666,6 +666,7 @@ const workflowResolver = useAgentWorkflowResolver({
 const {
   refreshCloudWorkflowIds,
   refreshCloudWorkflowListing,
+  cloudWorkflowListingForSend,
   forgetCloudWorkflowId,
   cloudIdFor,
   authoritativeCloudIdFor,
@@ -1359,7 +1360,7 @@ const {
     adopted: onWorkflowAdopted,
     liveTabPath: (sent) => originWorkflow(sent)?.path,
     restored: restoreChatWorkflow,
-    prepare: async () => (await refreshCloudWorkflowListing()) === 'complete',
+    prepare: async () => (await cloudWorkflowListingForSend()) === 'complete',
     disowned: forgetCloudWorkflowId,
     ownsWorkflowId: (workflowId) => storedWorkflowFor(workflowId) !== null,
     tabs: openTabsSnapshot,
