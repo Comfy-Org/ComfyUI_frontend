@@ -640,6 +640,7 @@ describe('WidgetGrid', () => {
     part: keyof typeof widgetParts
     scrollWidth: number
     clientWidth: number
+    topmost?: keyof typeof widgetParts
     expected: RegExp
   }>([
     {
@@ -677,16 +678,33 @@ describe('WidgetGrid', () => {
       scrollWidth: 100,
       clientWidth: 100,
       expected: /^Row tip$/
+    },
+    {
+      part: 'value',
+      scrollWidth: 100,
+      clientWidth: 100,
+      topmost: 'label',
+      expected: /^Row tip$/
+    },
+    {
+      part: 'value',
+      scrollWidth: 100,
+      clientWidth: 100,
+      topmost: 'previous',
+      expected: /^Checkpoint Row tip$/
     }
   ])(
-    'shows $expected over the $part when the label scrolls $scrollWidth in $clientWidth',
-    async ({ part, scrollWidth, clientWidth, expected }) => {
+    'shows $expected over the $part when the label scrolls $scrollWidth in $clientWidth under the $topmost',
+    async ({ part, scrollWidth, clientWidth, topmost, expected }) => {
       vi.useFakeTimers({ shouldAdvanceTime: false })
       vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(
         scrollWidth
       )
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
         clientWidth
+      )
+      vi.spyOn(document, 'elementFromPoint').mockImplementation(() =>
+        topmost ? widgetParts[topmost]() : null
       )
       const processedWidgets = [
         {
