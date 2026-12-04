@@ -72,7 +72,7 @@ confidence as the cross product at a fraction of the runtime.
 
 ### Behavior coverage
 
-1. `browser_tests/JOURNEYS.md` lists the user journeys the suite protects,
+1. browser_tests/JOURNEYS.md lists the user journeys the suite protects,
    each with its spec and the observable it asserts. Exactly one spec per
    journey carries `@smoke`. A `smoke` project greps that tag. The sharded jobs
    start after it passes, avoiding a full run when a critical journey fails.
@@ -136,6 +136,6 @@ Planned as a stack, in this order, each independently mergeable:
 2. Coverage collection in the supported CI Playwright projects.
 3. Never-loaded files counted at 0% and the gap report in the package step.
 4. Codecov components for the feature areas in the analysis.
-5. `browser_tests/JOURNEYS.md`, `@smoke` retagging, and the `smoke` project.
+5. browser_tests/JOURNEYS.md, `@smoke` retagging, and the `smoke` project.
 6. New journey specs and gap-closing specs, one area per PR.
 7. Consolidation of the duplicated spec families.
