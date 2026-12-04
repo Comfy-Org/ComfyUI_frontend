@@ -218,6 +218,7 @@ describe('projectsApi', () => {
         projectsApi.removeMember('proj-studio', id)
       ).rejects.toThrow()
 
+      expect(auth.getWorkspaceAuthHeader).not.toHaveBeenCalled()
       expect(mockAxiosInstance.get).not.toHaveBeenCalled()
       expect(mockAxiosInstance.delete).not.toHaveBeenCalled()
     }
