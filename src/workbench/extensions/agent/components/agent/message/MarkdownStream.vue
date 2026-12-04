@@ -22,6 +22,7 @@ import {
   classifyAssetUrl,
   replyAssetResultItem,
   rewriteAgentAssetHtml,
+  splitReplyParagraph,
   tokenReplyAssets
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderShortcutKeycaps } from '@/workbench/extensions/agent/utils/shortcutKeycaps'
@@ -115,6 +116,16 @@ const segments = computed<Segment[]>(() => {
     out.push({ type: 'prose', blocks: splitTableBlocks(html) })
     prose = ''
   }
+  const pushResolvedAssets = (assets: ReplyAsset[]) => {
+    flushProse()
+    pushAssets(
+      out,
+      assets.map((asset) => ({
+        ...asset,
+        url: resolveMarkdownUrl(asset.url, normalizedBase)
+      }))
+    )
+  }
   for (const token of marked.lexer(text)) {
     if (isFencedCode(token)) {
       flushProse()
@@ -126,16 +137,19 @@ const segments = computed<Segment[]>(() => {
       continue
     }
     const assets = tokenReplyAssets(token)
-    if (!assets) {
+    if (assets) {
+      pushResolvedAssets(assets)
+      continue
+    }
+    const parts = splitReplyParagraph(token)
+    if (!parts) {
       prose += token.raw
       continue
     }
-    const resolved = assets.map((asset) => ({
-      ...asset,
-      url: resolveMarkdownUrl(asset.url, normalizedBase)
-    }))
-    flushProse()
-    pushAssets(out, resolved)
+    for (const part of parts) {
+      if (part.type === 'prose') prose += part.raw
+      else pushResolvedAssets(part.assets)
+    }
   }
   flushProse()
   return out

@@ -190,6 +190,7 @@ export function classifyAssetUrl(
 
 type InlineToken = {
   type: string
+  raw?: string
   href?: string
   text?: string
   tokens?: InlineToken[]
@@ -199,6 +200,16 @@ interface InlineScan {
   assets: ReplyAsset[]
   previewSingleImage: boolean
 }
+
+interface InlineLine {
+  tokens: InlineToken[]
+  raw: string
+  breakAfter: string
+}
+
+type ReplyTokenPart =
+  | { type: 'prose'; raw: string }
+  | { type: 'assets'; assets: ReplyAsset[] }
 
 const MAX_LABEL_WORDS = 4
 const MAX_LABEL_LENGTH = 40
@@ -215,33 +226,51 @@ function isAssetToken(token: InlineToken): boolean {
   return token.type === 'image' || token.type === 'link'
 }
 
-function splitInlineLines(tokens: InlineToken[] | undefined): InlineToken[][] {
-  const lines: InlineToken[][] = []
-  let current: InlineToken[] = []
+function splitTextLines(
+  text: string,
+  append: (token: InlineToken, raw: string) => void,
+  flush: (breakAfter: string) => void
+): void {
+  const parts = text.split(/(\r?\n)/)
+  for (let i = 0; i < parts.length; i += 2) {
+    const part = parts[i]
+    if (part) append({ type: 'text', raw: part, text: part }, part)
+    const sep = parts[i + 1]
+    if (sep) flush(sep)
+  }
+}
 
-  const flush = () => {
-    if (current.some((token) => !isWhitespaceToken(token))) {
-      lines.push(current)
+function splitInlineLines(tokens: InlineToken[] | undefined): InlineLine[] {
+  const lines: InlineLine[] = []
+  let currentTokens: InlineToken[] = []
+  let currentRaw = ''
+
+  const append = (token: InlineToken, raw: string) => {
+    currentTokens.push(token)
+    currentRaw += raw
+  }
+
+  const flush = (breakAfter: string) => {
+    if (currentTokens.some((token) => !isWhitespaceToken(token))) {
+      lines.push({ tokens: currentTokens, raw: currentRaw, breakAfter })
     }
-    current = []
+    currentTokens = []
+    currentRaw = ''
   }
 
   for (const token of tokens ?? []) {
     if (token.type === 'br') {
-      flush()
+      flush(token.raw ?? '\n')
       continue
     }
-    if (token.type === 'text' && token.text && /[\r\n]/.test(token.text)) {
-      const parts = token.text.split(/\r?\n/)
-      parts.forEach((part, index) => {
-        if (index > 0) flush()
-        if (part) current.push({ type: 'text', text: part })
-      })
+    const text = token.type === 'text' ? (token.raw ?? token.text ?? '') : ''
+    if (text && /[\r\n]/.test(text)) {
+      splitTextLines(text, append, flush)
       continue
     }
-    current.push(token)
+    append(token, token.raw ?? token.text ?? '')
   }
-  flush()
+  flush('')
   return lines
 }
 
@@ -321,12 +350,16 @@ function scanLabeledLine(line: InlineToken[]): InlineScan | null {
   return { assets: [asset], previewSingleImage: true }
 }
 
+function scanLine(tokens: InlineToken[]): InlineScan | null {
+  return scanBareLine(tokens) ?? scanLabeledLine(tokens)
+}
+
 function scanInline(tokens: InlineToken[] | undefined): InlineScan | null {
   const lines = splitInlineLines(tokens)
   if (!lines.length) return null
   const combined: InlineScan = { assets: [], previewSingleImage: false }
   for (const line of lines) {
-    const scan = scanBareLine(line) ?? scanLabeledLine(line)
+    const scan = scanLine(line.tokens)
     if (!scan) return null
     combined.assets.push(...scan.assets)
     combined.previewSingleImage ||= scan.previewSingleImage
@@ -334,12 +367,63 @@ function scanInline(tokens: InlineToken[] | undefined): InlineScan | null {
   return combined.assets.length ? combined : null
 }
 
+// A bare lone image link keeps FE-1328's link contract; image syntax, labeled
+// lines, non-image singles, and any multiple become the DES-530 asset treatment.
 function selectAssets(scan: InlineScan): ReplyAsset[] | null {
   const { assets, previewSingleImage } = scan
   if (assets.length > 1 || previewSingleImage) return assets
   return assets[0].kind === 'image' ? null : assets
 }
 
+function joinProseLines(lines: InlineLine[]): string {
+  let out = ''
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) out += lines[i - 1].breakAfter
+    out += lines[i].raw
+  }
+  return out
+}
+
+function trailingNewlines(raw: string): string {
+  const match = /\n+$/.exec(raw)
+  return match ? match[0] : ''
+}
+
+interface ParagraphAccumulator {
+  parts: ReplyTokenPart[]
+  proseLines: InlineLine[]
+  runLines: InlineLine[]
+  runScan: InlineScan
+  sawAssets: boolean
+}
+
+function flushProseLines(acc: ParagraphAccumulator, suffix = ''): void {
+  if (!acc.proseLines.length) return
+  acc.parts.push({
+    type: 'prose',
+    raw: `${joinProseLines(acc.proseLines)}${suffix}`
+  })
+  acc.proseLines = []
+}
+
+function flushAssetRun(acc: ParagraphAccumulator): void {
+  if (!acc.runLines.length) return
+  const assets = selectAssets(acc.runScan)
+  if (assets) {
+    flushProseLines(acc)
+    acc.parts.push({ type: 'assets', assets })
+    acc.sawAssets = true
+  } else {
+    acc.proseLines.push(...acc.runLines)
+  }
+  acc.runLines = []
+  acc.runScan = { assets: [], previewSingleImage: false }
+}
+
+/**
+ * Extracts assets from a paragraph or list when every line/item is a bare or
+ * short-labeled media link.
+ */
 export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
   if (token.type === 'paragraph') {
     const scan = scanInline(token.tokens)
@@ -358,6 +442,39 @@ export function tokenReplyAssets(token: Token): ReplyAsset[] | null {
     }
   }
   return combined.assets.length ? selectAssets(combined) : null
+}
+
+/**
+ * Splits a paragraph into prose and previewable asset runs when any line run
+ * qualifies as an inline preview.
+ */
+export function splitReplyParagraph(token: Token): ReplyTokenPart[] | null {
+  if (token.type !== 'paragraph') return null
+  const lines = splitInlineLines(token.tokens)
+  if (!lines.length) return null
+
+  const acc: ParagraphAccumulator = {
+    parts: [],
+    proseLines: [],
+    runLines: [],
+    runScan: { assets: [], previewSingleImage: false },
+    sawAssets: false
+  }
+  for (const line of lines) {
+    const scan = scanLine(line.tokens)
+    if (scan) {
+      acc.runLines.push(line)
+      acc.runScan.assets.push(...scan.assets)
+      acc.runScan.previewSingleImage ||= scan.previewSingleImage
+    } else {
+      flushAssetRun(acc)
+      acc.proseLines.push(line)
+    }
+  }
+  flushAssetRun(acc)
+  if (!acc.sawAssets) return null
+  flushProseLines(acc, trailingNewlines(token.raw))
+  return acc.parts
 }
 
 export function htmlReplyAssets(html: string): ReplyAsset[] {
