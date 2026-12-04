@@ -100,6 +100,13 @@ export function useServerTemplateBrowse(input: {
     if (shown.logoUrls) store.setCatalogLogoUrls(shown.logoUrls)
   })
 
+  watch(
+    () => state.value.mode,
+    (mode) => {
+      if (mode === 'browser') void store.loadStaticTemplates()
+    }
+  )
+
   const navItems = computed(() => {
     if (state.value.mode === 'browser') return undefined
     const categories = page.value?.facets?.categories ?? []
