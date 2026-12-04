@@ -339,6 +339,33 @@ describe('WorkflowNeedsDeploymentCard', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('stops offering Switch when the deployment it offered stops while a new check has not answered yet', async () => {
+    renderCard({
+      checked: {
+        experiments: { kind: 'missing', nodeTypes: ['RMBG'] },
+        production: { kind: 'runs' }
+      }
+    })
+    expect(screen.getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    marks.clear()
+    useDeploymentPickStore().state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: true,
+        items: [
+          deployment('experiments'),
+          { ...deployment('production'), status: 'stopped' }
+        ]
+      })
+    )
+    await nextTick()
+
+    expect(
+      screen.queryByRole('button', { name: 'Switch' })
+    ).not.toBeInTheDocument()
+  })
+
   it('keeps its offer when another workflow opens behind the dialog', async () => {
     renderCard({
       checked: {

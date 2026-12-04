@@ -43,6 +43,7 @@ import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import {
   answersForWorkflow,
+  canSwitchTo,
   workflowDeploymentOffer
 } from '@/platform/workspace/workflowDeploymentOffer'
 import type { WorkflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
@@ -70,18 +71,38 @@ const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
 const deploymentPickStore = useDeploymentPickStore()
 const checkedWorkflow = openWorkflowForCheck(missingNodes)
 const offer = computed<WorkflowDeploymentOffer>((shownOffer) => {
-  if (shownOffer && workflowStore.activeWorkflow !== openedWorkflow) {
-    return shownOffer
-  }
   const current = workflowDeploymentOffer(
     deploymentPickStore.deployments,
     markFor,
     checkedWorkflow
   )
-  return current.kind === 'unchecked' && shownOffer && checkStillPending()
-    ? shownOffer
-    : current
+  if (!shownOffer) return current
+  const keepShown =
+    workflowStore.activeWorkflow !== openedWorkflow ||
+    (current.kind === 'unchecked' && checkStillPending())
+  return keepShown ? withCurrentDeployments(shownOffer, current) : current
 })
+
+function withCurrentDeployments(
+  shownOffer: WorkflowDeploymentOffer,
+  current: WorkflowDeploymentOffer
+): WorkflowDeploymentOffer {
+  if (shownOffer.kind !== 'switch') return shownOffer
+  const choices = shownOffer.choices.flatMap(({ deployment, mark }) => {
+    const listed = deploymentPickStore.deployments.find(
+      (d) => d.deployment_id === deployment.deployment_id
+    )
+    return listed ? [{ deployment: listed, mark }] : []
+  })
+  if (!choices.some(canSwitchTo)) return current
+  return {
+    kind: 'switch',
+    choices: [
+      ...choices.filter(canSwitchTo),
+      ...choices.filter((choice) => !canSwitchTo(choice))
+    ]
+  }
+}
 
 function checkStillPending(): boolean {
   if (!answersForWorkflow(markFor, checkedWorkflow)) return true
