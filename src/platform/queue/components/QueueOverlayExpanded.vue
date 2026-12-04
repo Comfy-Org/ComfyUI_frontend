@@ -36,6 +36,7 @@
         v-model:selected-job-ids="selectedHeldJobIds"
         :displayed-job-groups="displayedJobGroups"
         :held-job-actions="flags.workspaceBudgetsHardCapsEnabled"
+        :reserve-selection-bar-space="isSelectionBarShown"
         @resume-item="resumeJobs([$event.id], 'row')"
         @cancel-item="onCancelItemEvent"
         @delete-item="onDeleteItemEvent"
@@ -43,7 +44,7 @@
         @menu="onMenuItem"
       />
       <HeldJobSelectionBar
-        v-if="flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.length"
+        v-if="isSelectionBarShown"
         :count="selectedHeldIds.length"
         :can-resume="selectedResumableJobIds.length > 0"
         @deselect="selectedHeldJobIds = []"
@@ -123,6 +124,10 @@ const resumableJobIds = computed(() =>
   heldJobs.value.filter((job) => job.canResume).map((job) => job.id)
 )
 const selectedHeldIds = computed(() => selectedAmong(heldJobs.value))
+const isSelectionBarShown = computed(
+  () =>
+    flags.workspaceBudgetsHardCapsEnabled && selectedHeldIds.value.length > 0
+)
 const selectedResumableJobIds = computed(() =>
   selectedAmong(heldJobs.value.filter((job) => job.canResume))
 )

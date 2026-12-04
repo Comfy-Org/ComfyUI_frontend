@@ -198,6 +198,7 @@ function buildExecutionNodeLookup(
  * prevent unbounded memory growth in long-running sessions.
  */
 export const MAX_PROGRESS_JOBS = 1000
+const MAX_RUNNING_START_ORDER_JOBS = MAX_PROGRESS_JOBS * 2
 
 export type WorkflowExecutionStatus = 'running' | 'completed' | 'failed'
 
@@ -911,8 +912,6 @@ export const useExecutionStore = defineStore('execution', () => {
       pruned[key] = current[key]
     }
     nodeProgressStatesByJob.value = pruned
-    for (const key of runningStartOrderByJob.keys())
-      if (!Object.hasOwn(pruned, key)) runningStartOrderByJob.delete(key)
   }
 
   const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
@@ -929,13 +928,16 @@ export const useExecutionStore = defineStore('execution', () => {
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)
     }
-    runningStartOrderByJob.set(
-      jobId,
-      nextRunningStartOrder(
-        runningStartOrderByJob.get(jobId) ?? [],
-        e.detail.nodes
-      )
+    const startOrder = nextRunningStartOrder(
+      runningStartOrderByJob.get(jobId) ?? [],
+      e.detail.nodes
     )
+    runningStartOrderByJob.delete(jobId)
+    runningStartOrderByJob.set(jobId, startOrder)
+    for (const staleJobId of runningStartOrderByJob.keys()) {
+      if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
+      runningStartOrderByJob.delete(staleJobId)
+    }
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
