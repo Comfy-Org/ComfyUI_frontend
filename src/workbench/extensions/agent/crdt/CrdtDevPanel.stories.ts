@@ -40,16 +40,25 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-export const Open: Story = {
-  beforeEach: () => {
-    localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'true')
-    localStorage.setItem('Comfy.Agent.CrdtDevPanel.hidden', 'false')
+function withPanelPreferences(open: boolean) {
+  return () => {
+    const keys = [
+      'Comfy.Agent.CrdtDevPanel.open',
+      'Comfy.Agent.CrdtDevPanel.hidden'
+    ]
+    const previous = keys.map((key) => localStorage.getItem(key))
+    localStorage.setItem(keys[0], String(open))
+    localStorage.setItem(keys[1], 'false')
+    return () => {
+      keys.forEach((key, index) => {
+        const value = previous[index]
+        if (value === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, value)
+      })
+    }
   }
 }
 
-export const Collapsed: Story = {
-  beforeEach: () => {
-    localStorage.setItem('Comfy.Agent.CrdtDevPanel.open', 'false')
-    localStorage.setItem('Comfy.Agent.CrdtDevPanel.hidden', 'false')
-  }
-}
+export const Open: Story = { beforeEach: withPanelPreferences(true) }
+
+export const Collapsed: Story = { beforeEach: withPanelPreferences(false) }
