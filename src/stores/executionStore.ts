@@ -51,6 +51,7 @@ import {
 import { executionIdToNodeLocatorId } from '@/utils/graphTraversalUtil'
 import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 import { createRafCoalescer } from '@/utils/rafBatch'
+import { findLast } from '@/utils/arrayUtil'
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { zQueueInfo } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
@@ -124,6 +125,47 @@ const defaultWorkflowExecutionIntent: WorkflowExecutionIntent = {
 
 function findRunningNode(nodes: Record<string, NodeProgressState>) {
   return Object.entries(nodes).find(([, node]) => node.state === 'running')
+}
+
+function runningNodeIds(nodes: Record<string, NodeProgressState>): string[] {
+  return Object.entries(nodes)
+    .filter(([, node]) => node.state === 'running')
+    .map(([nodeId]) => nodeId)
+}
+
+/**
+ * Updates the order in which a job's running nodes started: nodes that left
+ * `running` drop out, newly running nodes go to the end.
+ */
+function nextRunningStartOrder(
+  previous: readonly string[],
+  nodes: Record<string, NodeProgressState>
+): string[] {
+  const running = runningNodeIds(nodes)
+  const runningSet = new Set(running)
+  const kept = previous.filter((nodeId) => runningSet.has(nodeId))
+  const keptSet = new Set(kept)
+  return [...kept, ...running.filter((nodeId) => !keptSet.has(nodeId))]
+}
+
+/**
+ * The node to show as "the" running node when several are running.
+ *
+ * Picks the one that started last. A lazy node (an If/else switch) can stay
+ * `running` while the branch it asked for runs, and older backends report it
+ * that way; the node that started after it is the one doing the work. Without
+ * start order information, falls back to the first running node.
+ */
+function findPrimaryRunningNode(
+  nodes: Record<string, NodeProgressState>,
+  startOrder: readonly string[] = []
+): [string, NodeProgressState] | undefined {
+  for (let i = startOrder.length - 1; i >= 0; i--) {
+    const nodeId = startOrder[i]
+    if (!Object.hasOwn(nodes, nodeId)) continue
+    if (nodes[nodeId].state === 'running') return [nodeId, nodes[nodeId]]
+  }
+  return findRunningNode(nodes)
 }
 
 function startedJobIdsByStart(jobs: Record<JobId, QueuedJob>): JobId[] {
@@ -450,7 +492,12 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // @deprecated For backward compatibility - stores the primary executing node ID
   const executingNodeId = computed<string | null>(() => {
-    return executingNodeIds.value[0] ?? null
+    const startOrder = activeJobId.value
+      ? runningStartOrderByJob.get(activeJobId.value)
+      : undefined
+    return (
+      findPrimaryRunningNode(nodeProgressStates.value, startOrder)?.[0] ?? null
+    )
   })
 
   const uniqueExecutingNodeIdStrings = computed(
@@ -466,6 +513,13 @@ export const useExecutionStore = defineStore('execution', () => {
 
   // This is the progress of the currently executing node (for backward compatibility)
   const progressByJob = ref<Record<JobId, ProgressWsMessage>>({})
+  /**
+   * Per job, running node ids in the order they started running. Updated as
+   * each `progress_state` event arrives (before frame coalescing can drop an
+   * intermediate snapshot). Not reactive: readers also depend on the reactive
+   * progress states, which `applyProgressState` writes after this changes.
+   */
+  const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
     activeJobId.value ? (progressByJob.value[activeJobId.value] ?? null) : null
   )
@@ -491,8 +545,9 @@ export const useExecutionStore = defineStore('execution', () => {
   }
 
   function executingNodeForJob(jobId: JobId): ExecutionNodeInfo | null {
-    const nodeId = findRunningNode(
-      nodeProgressStatesByJob.value[jobId] ?? {}
+    const nodeId = findPrimaryRunningNode(
+      nodeProgressStatesByJob.value[jobId] ?? {},
+      runningStartOrderByJob.get(jobId)
     )?.[0]
     if (!nodeId || !Object.hasOwn(queuedJobs.value, jobId)) return null
     return queuedJobs.value[jobId].nodeLookup?.[nodeId] ?? null
@@ -634,7 +689,7 @@ export const useExecutionStore = defineStore('execution', () => {
   function focusedJobFor(workflow: ComfyWorkflow): JobId | undefined {
     const activeId = activeJobId.value
     if (activeId && isJobOwnedBy(activeId, workflow)) return activeId
-    return startedJobIdsByStart(queuedJobs.value).findLast((jobId) =>
+    return findLast(startedJobIdsByStart(queuedJobs.value), (jobId) =>
       isJobOwnedBy(jobId, workflow)
     )
   }
@@ -682,7 +737,9 @@ export const useExecutionStore = defineStore('execution', () => {
   function handOffActiveJob() {
     const started = startedJobIdsByStart(queuedJobs.value)
     setActiveJob(
-      started.findLast((jobId) => rememberStampAndCheckActiveWorkflow(jobId)) ??
+      findLast(started, (jobId) =>
+        rememberStampAndCheckActiveWorkflow(jobId)
+      ) ??
         started.at(-1) ??
         null
     )
@@ -854,6 +911,8 @@ export const useExecutionStore = defineStore('execution', () => {
       pruned[key] = current[key]
     }
     nodeProgressStatesByJob.value = pruned
+    for (const key of runningStartOrderByJob.keys())
+      if (!Object.hasOwn(pruned, key)) runningStartOrderByJob.delete(key)
   }
 
   const pendingProgressStatesByJob = new Map<JobId, ProgressStateWsMessage>()
@@ -870,6 +929,13 @@ export const useExecutionStore = defineStore('execution', () => {
       activateIfIdle(jobId)
       activateOverForeignJob(jobId)
     }
+    runningStartOrderByJob.set(
+      jobId,
+      nextRunningStartOrder(
+        runningStartOrderByJob.get(jobId) ?? [],
+        e.detail.nodes
+      )
+    )
     pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
@@ -904,9 +970,10 @@ export const useExecutionStore = defineStore('execution', () => {
       [jobId]: nodes
     }
     evictOldProgressJobs()
+    const startOrder = runningStartOrderByJob.get(jobId)
 
     if (isShown) nodeProgressStates.value = nodes
-    const running = findRunningNode(nodes)?.[1]
+    const running = findPrimaryRunningNode(nodes, startOrder)?.[1]
     if (!running) return
     progressByJob.value = {
       ...progressByJob.value,
@@ -1241,6 +1308,7 @@ export const useExecutionStore = defineStore('execution', () => {
       const { [jobId]: _, ...rest } = progressByJob.value
       progressByJob.value = rest
     }
+    runningStartOrderByJob.delete(jobId)
     useJobPreviewStore().clearPreview(jobId)
     jobIdToWorkflow.delete(jobId)
     jobIdToStampedWorkflowId.delete(jobId)
