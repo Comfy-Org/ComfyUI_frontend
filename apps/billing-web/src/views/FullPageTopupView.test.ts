@@ -2,6 +2,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { assert } from 'vitest'
 import type { VNode } from 'vue'
+import { nextTick } from 'vue'
 
 import type {
   AutoReloadSettings,
@@ -1430,14 +1431,32 @@ describe('FullPageTopupView paying a Cloud purchase', () => {
     })
     const hosted = vi.spyOn(fake.client.topup, 'createHostedTopupCheckout')
     await screen.findByRole('heading', { name: 'Payment in progress' })
+    expect(fake.recover).toHaveBeenCalledWith({
+      includeSettled: true,
+      operation: { id: pending.id, kind: 'topup' }
+    })
 
-    fake.publishOperation({
+    const failed: FailedBillingOperation = {
       ...pending,
       phase: 'failed',
       declineReason: 'generic',
       retryable: false,
       hostedCheckoutAmountCents: 2500
+    }
+    fake.publishOperation({
+      ...failed,
+      id: 'op_other_purchase',
+      hostedCheckoutAmountCents: 1000
     })
+    await nextTick()
+    expect(
+      screen.queryByRole('button', { name: 'Continue to Stripe Checkout' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Checkout not available' })
+    ).not.toBeInTheDocument()
+
+    fake.publishOperation(failed)
 
     expect(
       await screen.findByRole('button', { name: 'Continue to Stripe Checkout' })
